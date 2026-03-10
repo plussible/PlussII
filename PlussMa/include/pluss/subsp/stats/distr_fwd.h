@@ -3,13 +3,13 @@
 #include "pluss/codem/codem.h"
 #include "pluss/config.h"
 #include "pluss/export.h"
-#include "pluss/subsp/stat/rng.h"
+#include "pluss/subsp/stats/rng.h"
 
 #include <cstdint>
 #include <initializer_list>
 #include <span>
 
-namespace pluss::subsp::stat::distr {
+namespace pluss::subsp::stats::distr {
 
 namespace dst {
 
@@ -238,4 +238,4 @@ CODEM_API pluss::codem::Series logcdf(dst::Kind kind,
                                       const pluss::codem::Series& x,
                                       std::initializer_list<double> params);
 
-} // namespace pluss::subsp::stat::distr
+} // namespace pluss::subsp::stats::distr
