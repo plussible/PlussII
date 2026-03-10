@@ -8,7 +8,7 @@ namespace pluss::codem {
 class Series;
 }
 
-namespace pluss::subsp::stat {
+namespace pluss::subsp::stats {
 
 CODEM_API pluss::codem::Series mean(const pluss::codem::Series& x);
 CODEM_API pluss::codem::Series mean(const pluss::codem::Series& x, std::int64_t dim, bool keepdim = false);
@@ -45,4 +45,4 @@ CODEM_API pluss::codem::Series center(const pluss::codem::Series& x);
 CODEM_API pluss::codem::Series pdist2(const pluss::codem::Series& x, const pluss::codem::Series& y);
 CODEM_API pluss::codem::Series cdist(const pluss::codem::Series& x, const pluss::codem::Series& y);
 
-} // namespace pluss::subsp::stat
+} // namespace pluss::subsp::stats

@@ -7,9 +7,10 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
-namespace pluss::subsp::stat::ts {
+namespace pluss::subsp::stats::ts {
 
 enum class PartitionType : std::uint8_t {
   ExpandingWindow = 0,
@@ -290,6 +291,7 @@ struct GarchOptions {
   std::int64_t max_iterations = 800;
   std::int64_t max_evaluations = 6000;
   double simplex_delta = 0.05;
+  std::int64_t nm_restarts = 3;
 };
 
 struct GarchFit {
@@ -334,6 +336,7 @@ struct Garch11Options {
   std::int64_t max_iterations = 800;
   std::int64_t max_evaluations = 6000;
   double simplex_delta = 0.05;
+  std::int64_t nm_restarts = 3;
 };
 
 struct Garch11Fit {
@@ -380,6 +383,7 @@ struct EgarchOptions {
   std::int64_t max_iterations = 800;
   std::int64_t max_evaluations = 6000;
   double simplex_delta = 0.05;
+  std::int64_t nm_restarts = 3;
 };
 
 struct EgarchFit {
@@ -427,6 +431,7 @@ struct GjrOptions {
   std::int64_t max_iterations = 800;
   std::int64_t max_evaluations = 6000;
   double simplex_delta = 0.05;
+  std::int64_t nm_restarts = 3;
 };
 
 struct GjrFit {
@@ -475,6 +480,7 @@ struct ArimaOptions {
   std::vector<double> ma0{};
   std::vector<double> sar0{};
   std::vector<double> sma0{};
+  std::vector<double> beta0{};
   double variance_floor = 1e-12;
   double stationarity_margin = 1e-6;
   double finite_diff_eps = 1e-5;
@@ -491,6 +497,7 @@ struct ArimaFit {
   std::vector<double> ma{};
   std::vector<double> sar{};
   std::vector<double> sma{};
+  std::vector<double> beta{};
   std::int64_t diff_order = 0;
   std::int64_t seasonal_diff_order = 0;
   std::int64_t seasonal_period = 0;
@@ -499,14 +506,35 @@ struct ArimaFit {
   double finite_diff_eps = 1e-5;
 
   [[nodiscard]] pluss::codem::Series infer(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series infer(const pluss::codem::Series& y,
+                                           const pluss::codem::Series& x,
+                                           pluss::codem::Config cfg = {}) const;
   [[nodiscard]] double loglik(const pluss::codem::Series& y) const;
+  [[nodiscard]] double loglik(const pluss::codem::Series& y, const pluss::codem::Series& x) const;
   [[nodiscard]] pluss::codem::Series loglik_per_obs(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series loglik_per_obs(const pluss::codem::Series& y,
+                                                    const pluss::codem::Series& x,
+                                                    pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series score(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series score(const pluss::codem::Series& y,
+                                           const pluss::codem::Series& x,
+                                           pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series observed_inf(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series observed_inf(const pluss::codem::Series& y,
+                                                  const pluss::codem::Series& x,
+                                                  pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series forecast(std::int64_t horizon,
                                               const pluss::codem::Series& y,
                                               pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series forecast(std::int64_t horizon,
+                                              const pluss::codem::Series& y,
+                                              const pluss::codem::Series& x_hist,
+                                              const pluss::codem::Series& x_future,
+                                              pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series simulate(std::int64_t num_observations,
+                                              pluss::codem::Config cfg = {},
+                                              std::uint64_t seed = 0) const;
+  [[nodiscard]] pluss::codem::Series simulate(const pluss::codem::Series& x,
                                               pluss::codem::Config cfg = {},
                                               std::uint64_t seed = 0) const;
 };
@@ -514,6 +542,10 @@ struct ArimaFit {
 class CODEM_API Arima {
  public:
   static ArimaFit fit_mle(const pluss::codem::Series& y,
+                          const ArimaOptions& options = {},
+                          pluss::codem::Config cfg = {});
+  static ArimaFit fit_mle(const pluss::codem::Series& y,
+                          const pluss::codem::Series& x,
                           const ArimaOptions& options = {},
                           pluss::codem::Config cfg = {});
 };
@@ -532,6 +564,7 @@ struct SarimaOptions {
   std::vector<double> ma0{};
   std::vector<double> sar0{};
   std::vector<double> sma0{};
+  std::vector<double> beta0{};
   double variance_floor = 1e-12;
   double stationarity_margin = 1e-6;
   double finite_diff_eps = 1e-5;
@@ -551,14 +584,35 @@ struct SarimaFit {
   std::int64_t s = 0;
 
   [[nodiscard]] pluss::codem::Series infer(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series infer(const pluss::codem::Series& y,
+                                           const pluss::codem::Series& x,
+                                           pluss::codem::Config cfg = {}) const;
   [[nodiscard]] double loglik(const pluss::codem::Series& y) const;
+  [[nodiscard]] double loglik(const pluss::codem::Series& y, const pluss::codem::Series& x) const;
   [[nodiscard]] pluss::codem::Series loglik_per_obs(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series loglik_per_obs(const pluss::codem::Series& y,
+                                                    const pluss::codem::Series& x,
+                                                    pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series score(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series score(const pluss::codem::Series& y,
+                                           const pluss::codem::Series& x,
+                                           pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series observed_inf(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series observed_inf(const pluss::codem::Series& y,
+                                                  const pluss::codem::Series& x,
+                                                  pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series forecast(std::int64_t horizon,
                                               const pluss::codem::Series& y,
                                               pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series forecast(std::int64_t horizon,
+                                              const pluss::codem::Series& y,
+                                              const pluss::codem::Series& x_hist,
+                                              const pluss::codem::Series& x_future,
+                                              pluss::codem::Config cfg = {}) const;
   [[nodiscard]] pluss::codem::Series simulate(std::int64_t num_observations,
+                                              pluss::codem::Config cfg = {},
+                                              std::uint64_t seed = 0) const;
+  [[nodiscard]] pluss::codem::Series simulate(const pluss::codem::Series& x,
                                               pluss::codem::Config cfg = {},
                                               std::uint64_t seed = 0) const;
 };
@@ -568,6 +622,72 @@ class CODEM_API Sarima {
   static SarimaFit fit_mle(const pluss::codem::Series& y,
                            const SarimaOptions& options = {},
                            pluss::codem::Config cfg = {});
+  static SarimaFit fit_mle(const pluss::codem::Series& y,
+                           const pluss::codem::Series& x,
+                           const SarimaOptions& options = {},
+                           pluss::codem::Config cfg = {});
 };
 
-} // namespace pluss::subsp::stat::ts
+struct VarOptions {
+  std::int64_t lag_order = 1;
+  bool include_intercept = true;
+  bool include_trend = false;
+  double ridge = 0.0;
+  double pinv_rcond = 1e-12;
+};
+
+struct VarFit {
+  std::int64_t lag_order = 1;
+  bool include_intercept = true;
+  bool include_trend = false;
+  pluss::codem::Series constant = pluss::codem::Series::undefined();
+  pluss::codem::Series trend = pluss::codem::Series::undefined();
+  pluss::codem::Series ar = pluss::codem::Series::undefined();
+  pluss::codem::Series beta = pluss::codem::Series::undefined();
+  pluss::codem::Series covariance = pluss::codem::Series::undefined();
+  std::int64_t sample_size = 0;
+
+  [[nodiscard]] pluss::codem::Series infer(const pluss::codem::Series& y, pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series infer(const pluss::codem::Series& y,
+                                           const pluss::codem::Series& x,
+                                           pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] double loglik(const pluss::codem::Series& y) const;
+  [[nodiscard]] double loglik(const pluss::codem::Series& y, const pluss::codem::Series& x) const;
+  [[nodiscard]] pluss::codem::Series loglik_per_obs(const pluss::codem::Series& y,
+                                                    pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series loglik_per_obs(const pluss::codem::Series& y,
+                                                    const pluss::codem::Series& x,
+                                                    pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series forecast(std::int64_t horizon,
+                                              const pluss::codem::Series& y,
+                                              pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series forecast(std::int64_t horizon,
+                                              const pluss::codem::Series& y,
+                                              const pluss::codem::Series& x_future,
+                                              pluss::codem::Config cfg = {}) const;
+  [[nodiscard]] pluss::codem::Series simulate(std::int64_t num_observations,
+                                              pluss::codem::Config cfg = {},
+                                              std::uint64_t seed = 0) const;
+  [[nodiscard]] pluss::codem::Series simulate(const pluss::codem::Series& x,
+                                              pluss::codem::Config cfg = {},
+                                              std::uint64_t seed = 0) const;
+};
+
+class CODEM_API Var {
+ public:
+  static VarFit fit_mle(const pluss::codem::Series& y,
+                        const VarOptions& options = {},
+                        pluss::codem::Config cfg = {});
+  static VarFit fit_mle(const pluss::codem::Series& y,
+                        const pluss::codem::Series& x,
+                        const VarOptions& options = {},
+                        pluss::codem::Config cfg = {});
+};
+
+CODEM_API std::pair<pluss::codem::Series, pluss::codem::Series> var_to_vecm(const pluss::codem::Series& ar,
+                                                                             pluss::codem::Config cfg = {});
+CODEM_API pluss::codem::Series vecm_to_var(const pluss::codem::Series& short_run,
+                                           const pluss::codem::Series& impact,
+                                           pluss::codem::Config cfg = {});
+
+} // namespace pluss::subsp::stats::ts

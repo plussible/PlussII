@@ -1,8 +1,8 @@
 #pragma once
 
-#include "pluss/subsp/stat/distr_fwd.h"
+#include "pluss/subsp/stats/distr_fwd.h"
 
-namespace pluss::subsp::stat::distr {
+namespace pluss::subsp::stats::distr {
 
 struct Normal;
 struct Bernoulli;
@@ -781,4 +781,4 @@ struct CODEM_API GaussianMixture {
   GaussianMixtureFit MLE(const pluss::Series& x) const;
 };
 
-} // namespace pluss::subsp::stat::distr
+} // namespace pluss::subsp::stats::distr

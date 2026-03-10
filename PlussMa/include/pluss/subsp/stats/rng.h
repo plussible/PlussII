@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-namespace pluss::subsp::stat::rng {
+namespace pluss::subsp::stats::rng {
 
 enum class Method : std::uint8_t {
   Pseudo = 0,
@@ -162,12 +162,12 @@ inline pluss::codem::Series standard_normal(std::initializer_list<std::int64_t> 
   return standard_normal(std::span<const std::int64_t>(sizes.begin(), sizes.size()), method, cfg, seed_or_offset);
 }
 
-} // namespace pluss::subsp::stat::rng
+} // namespace pluss::subsp::stats::rng
 
 namespace pluss {
-namespace rng = ::pluss::subsp::stat::rng;
+namespace rng = ::pluss::subsp::stats::rng;
 }
 
 namespace pluss::ma {
-namespace rng = ::pluss::subsp::stat::rng;
+namespace rng = ::pluss::subsp::stats::rng;
 }
