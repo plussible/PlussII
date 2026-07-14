@@ -1,11 +1,11 @@
-# Thread::cases_
+# Thread::lxor
 
 [Back to Thread API Reference](../../thread_api_reference)
 
 ## Signature
 
 ```cpp
-Thread::cases_(const Thread& labels) -> Thread&
+Thread::lxor(const Thread& other) -> Thread
 ```
 
 ## What It Does
@@ -14,23 +14,23 @@ Uses the public contract shown above to inspect, transform, summarize, or combin
 
 ## Parameters
 
-**labels**
-    Optional integer labels assigned to the output buckets. Leave empty to let PlussMic use `0, 1, 2, ...`.
+**other**
+    Second frame, thread, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
 
 ## Returns
 
-`Thread&`
+`Thread`
     Value produced by this call.
 
 ## Examples
 
-Example 1. Apply `cases_` to the current thread using explicit `labels` arguments.
+Example 1. Apply `lxor` to the current thread using explicit `other` arguments.
 
 ```cpp
 auto thread = pluss::table::Thread(pluss::make_series({10.0, 20.0, 30.0}));
 auto other = pluss::table::Thread(pluss::make_series({15.0, 10.0, 35.0}));
 
-auto out = thread.cases_(other);
+auto out = thread.lxor(other);
 ```
 
 ### Output
@@ -41,12 +41,12 @@ auto out = thread.cases_(other);
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="cases.html">
+  <a class="prev-link" href="lt.html">
     <span class="label">Previous</span>
-    <span class="title">cases</span>
+    <span class="title">lt</span>
   </a>
-  <a class="next-link" href="cast.html">
+  <a class="next-link" href="map.html">
     <span class="label">Next</span>
-    <span class="title">cast</span>
+    <span class="title">map</span>
   </a>
 </div>

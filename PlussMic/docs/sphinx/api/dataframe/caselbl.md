@@ -1,16 +1,18 @@
-# DataFrame::cases
+# DataFrame::caselbl
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
-## Signature
+## Signatures
 
 ```cpp
-DataFrame::cases() -> const Thread&
+DataFrame::caselbl() -> const Thread&
+
+DataFrame::caselbl(const Thread& labels) -> DataFrame
 ```
 
 Return the current case axis exactly as it is stored on the frame.
 
-Use `DataFrame::cases()` when you want the row labels themselves as a thread-like object. This is the axis accessor, not a row-selection method.
+Use `DataFrame::caselbl()` when you want the row labels themselves as a thread-like object. This is the axis accessor, not a row-selection method.
 
 ## Parameters
 
@@ -32,9 +34,9 @@ Use `DataFrame::cases()` when you want the row labels themselves as a thread-lik
 
 ## Notes
 
-`cases()` does not copy or transform the axis. It exposes the current case labels in their native thread form.
+`caselbl()` does not copy or transform the axis. It exposes the current case labels in their native thread form.
 
-If you need row selection, use `case_study(...)`. If you need numeric labels as numeric data, call `cases().as_series()` explicitly when the case axis is series-backed.
+If you need row selection, use `case_study(...)`. If you need numeric labels as numeric data, call `caselbl().as_series()` explicitly when the case axis is series-backed.
 
 ## Examples
 
@@ -48,9 +50,9 @@ auto sales = DataFrame({
     {"region", pluss::make_note({"south", "south", "middle", "north"})},
     {"units", pluss::make_series({10.0, 7.0, 12.0, 5.0})},
     {"price", pluss::make_series({3.0, 4.0, 2.5, 5.0})},
-}).with_cases(pluss::make_note({"A100", "B200", "B200", "D400"}));
+}).caselbl(pluss::make_note({"A100", "B200", "B200", "D400"}));
 
-auto out = sales.cases();
+auto out = sales.caselbl();
 ```
 
 ### Output
@@ -70,8 +72,8 @@ dtype: Note
     <span class="label">Previous</span>
     <span class="title">case_study</span>
   </a>
-  <a class="next-link" href="cast.html">
+  <a class="next-link" href="caselbl_.html">
     <span class="label">Next</span>
-    <span class="title">cast</span>
+    <span class="title">caselbl_</span>
   </a>
 </div>
