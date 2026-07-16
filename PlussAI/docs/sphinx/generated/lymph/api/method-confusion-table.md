@@ -1,9 +1,9 @@
-# `confusion_matrix`
+# `confusion_table`
 
 ## API Signature
 
-- `confusion_matrix(truth_labels: const Series&, predicted_labels: const Series&, label_order: RangeView::Of<double>, normalize: ConfusionNormalize = ConfusionNormalize::None) -> ConfusionTable`
-- `confusion_matrix(truth_labels: const Series&, predicted_labels: const Series&, label_order: std::initializer_list<double>, normalize: ConfusionNormalize = ConfusionNormalize::None) -> ConfusionTable`
+- `confusion_table(truth_labels: const Series&, predicted_labels: const Series&, label_order: RangeView::Of<double>, normalize: ConfusionNormalize = ConfusionNormalize::None) -> ConfusionTable`
+- `confusion_table(truth_labels: const Series&, predicted_labels: const Series&, label_order: std::initializer_list<double>, normalize: ConfusionNormalize = ConfusionNormalize::None) -> ConfusionTable`
 
 ## Notes
 
@@ -34,12 +34,12 @@ No explicit option struct/enum parameters were detected for this method.
 
 ```cpp
 pluss::OutputEngine out;
-auto value = confusion_matrix(/* truth_labels */, /* predicted_labels */, /* label_order */, /* normalize */);
-out.info("confusion_matrix", value);
+auto value = confusion_table(/* truth_labels */, /* predicted_labels */, /* label_order */, /* normalize */);
+out.info("confusion_table", value);
 ```
 
 **Expected output**
 
 ```text
-confusion_matrix returned ConfusionTable
+confusion_table returned ConfusionTable
 ```

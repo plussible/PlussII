@@ -1,9 +1,9 @@
-# `classification_report`
+# `classification_summary`
 
 ## API Signature
 
-- `classification_report(truth_labels: const Series&, predicted_labels: const Series&, label_order: std::initializer_list<double>, zero_division: double = 0.0) -> StatusOr<ClassReport>`
-- `classification_report(truth_labels: const Series&, predicted_labels: const Series&, label_order: RangeView::Of<double>, zero_division: double = 0.0) -> StatusOr<ClassReport>`
+- `classification_summary(truth_labels: const Series&, predicted_labels: const Series&, label_order: std::initializer_list<double>, zero_division: double = 0.0) -> StatusOr<ClassReport>`
+- `classification_summary(truth_labels: const Series&, predicted_labels: const Series&, label_order: RangeView::Of<double>, zero_division: double = 0.0) -> StatusOr<ClassReport>`
 
 ## Notes
 
@@ -34,18 +34,18 @@ No explicit option struct/enum parameters were detected for this method.
 
 ```cpp
 pluss::OutputEngine out;
-auto res = classification_report(/* truth_labels */, /* predicted_labels */, /* label_order */, /* zero_division */);
+auto res = classification_summary(/* truth_labels */, /* predicted_labels */, /* label_order */, /* zero_division */);
 if (!res.ok()) {
-  out.error("classification_report failed", res.status().message);
+  out.error("classification_summary failed", res.status().message);
 } else {
-  out.info("classification_report ok");
+  out.info("classification_summary ok");
 }
 ```
 
 **Expected output**
 
 ```text
-classification_report: ok
+classification_summary: ok
 status.ok() == true
 result.value() is available
 ```

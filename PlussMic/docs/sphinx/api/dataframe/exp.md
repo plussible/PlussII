@@ -1,16 +1,16 @@
-# DataFrame::nfeats
+# DataFrame::exp
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
 ## Signature
 
 ```cpp
-DataFrame::nfeats() -> std::int64_t
+DataFrame::exp() -> DataFrame
 ```
 
 ## What It Does
 
-Returns the number of features in the current frame.
+Applies an elementwise cleanup or transformation while preserving the surrounding alignment, labels, and payload family whenever possible.
 
 ## Parameters
 
@@ -18,12 +18,12 @@ Returns the number of features in the current frame.
 
 ## Returns
 
-`std::int64_t`
-    Integer count, size, or positional result.
+`DataFrame`
+    Value produced by this call.
 
 ## Examples
 
-Example 1. Call the simplest overload.
+Example 1. Apply `exp` elementwise and inspect the returned result.
 
 ```cpp
 auto df = pluss::table::DataFrame({
@@ -32,23 +32,26 @@ auto df = pluss::table::DataFrame({
     {"city", pluss::table::Thread(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
 });
 
-auto out = df.nfeats();
+auto out = df.exp();
 ```
 
 ### Output
 
 ```text
-3
+id  sales  city
+1   100.0  Accra
+2   120.0  Tema
+3    90.0  Kumasi
 ```
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ne.html">
+  <a class="prev-link" href="equals.html">
     <span class="label">Previous</span>
-    <span class="title">ne</span>
+    <span class="title">equals</span>
   </a>
-  <a class="next-link" href="nfeatures.html">
+  <a class="next-link" href="extend_cases.html">
     <span class="label">Next</span>
-    <span class="title">nfeatures</span>
+    <span class="title">extend_cases</span>
   </a>
 </div>

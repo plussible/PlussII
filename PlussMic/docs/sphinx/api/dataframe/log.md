@@ -1,16 +1,16 @@
-# DataFrame::has_levels
+# DataFrame::log
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
 ## Signature
 
 ```cpp
-DataFrame::has_levels() -> bool
+DataFrame::log() -> DataFrame
 ```
 
 ## What It Does
 
-Reports whether the current case axis carries named levels rather than only a flat label thread.
+Applies an elementwise cleanup or transformation while preserving the surrounding alignment, labels, and payload family whenever possible.
 
 ## Parameters
 
@@ -18,12 +18,12 @@ Reports whether the current case axis carries named levels rather than only a fl
 
 ## Returns
 
-`bool`
-    Boolean status or membership result.
+`DataFrame`
+    Value produced by this call.
 
 ## Examples
 
-Example 1. Call the simplest overload.
+Example 1. Apply `log` elementwise and inspect the returned result.
 
 ```cpp
 auto df = pluss::table::DataFrame({
@@ -32,23 +32,26 @@ auto df = pluss::table::DataFrame({
     {"city", pluss::table::Thread(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
 });
 
-auto out = df.has_levels();
+auto out = df.log();
 ```
 
 ### Output
 
 ```text
-The call completes and returns the contract described under Output.
+id  sales  city
+1   100.0  Accra
+2   120.0  Tema
+3    90.0  Kumasi
 ```
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="has_feature.html">
+  <a class="prev-link" href="load_txt.html">
     <span class="label">Previous</span>
-    <span class="title">has_feature</span>
+    <span class="title">load_txt</span>
   </a>
-  <a class="next-link" href="head.html">
+  <a class="next-link" href="lor.html">
     <span class="label">Next</span>
-    <span class="title">head</span>
+    <span class="title">lor</span>
   </a>
 </div>

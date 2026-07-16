@@ -1,16 +1,16 @@
-# DataFrame::repeated_cases
+# DataFrame::invalid
 
 [Back to DataFrame API Reference](../../dataframe_api_reference)
 
 ## Signature
 
 ```cpp
-DataFrame::repeated_cases(pluss::RangeView<std::string_view> features = {}) -> pluss::Series
+DataFrame::invalid(pluss::RangeView<std::string_view> features = {}) -> DataFrame
 ```
 
 ## What It Does
 
-Returns the rows whose current case labels are duplicates of an earlier row.
+Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
 
 ## Parameters
 
@@ -19,7 +19,7 @@ Returns the rows whose current case labels are duplicates of an earlier row.
 
 ## Returns
 
-`pluss::Series`
+`DataFrame`
     Value produced by this call.
 
 ## Examples
@@ -33,24 +33,26 @@ auto df = pluss::table::DataFrame({
     {"city", pluss::table::Thread(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
 });
 
-auto dup = df.with_cases(pluss::table::Thread(pluss::make_note({"cs0", "cs0", "cs2"})));
-auto out = dup.repeated_cases();
+auto out = df.invalid();
 ```
 
 ### Output
 
 ```text
-[false, true, false]
+id  sales  city
+1   100.0  Accra
+2   120.0  Tema
+3    90.0  Kumasi
 ```
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="reorder_levels.html">
+  <a class="prev-link" href="interp.html">
     <span class="label">Previous</span>
-    <span class="title">reorder_levels</span>
+    <span class="title">interp</span>
   </a>
-  <a class="next-link" href="replace.html">
+  <a class="next-link" href="isnull.html">
     <span class="label">Next</span>
-    <span class="title">replace</span>
+    <span class="title">isnull</span>
   </a>
 </div>
