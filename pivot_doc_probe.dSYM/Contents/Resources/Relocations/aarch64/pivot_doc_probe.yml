@@ -1,0 +1,5 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     '/path/to/PlussII/pivot_doc_probe'
+relocations:     []
+...
