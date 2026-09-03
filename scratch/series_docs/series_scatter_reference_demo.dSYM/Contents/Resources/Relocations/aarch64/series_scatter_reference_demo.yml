@@ -1,0 +1,5 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     '/path/to/PlussII/scratch/series_docs/series_scatter_reference_demo'
+relocations:     []
+...
