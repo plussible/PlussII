@@ -90,7 +90,7 @@ Fetch the public source, configure it, and stage a local distribution folder.
 On macOS and Linux, run:
 
 ```bash
-git clone https://github.com/asanteyaw/PlussII.git
+git clone https://github.com/plussible/PlussII.git
 cd PlussII
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_TESTING=OFF -DPLUSSQIT_BUILD_TESTS=OFF -DPLUSSQIT_BUILD_EXAMPLES=OFF
