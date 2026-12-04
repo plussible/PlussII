@@ -52,6 +52,7 @@ PlussTils/include/pluss/bi/dashboard_assets.h
 # ===================================
 build/
 build-*/
+build_*/
 build_cpp_env/
 cmake-build-*/
 out/
@@ -68,6 +69,16 @@ CMakeCache.txt
 CMakeFiles/
 cmake_install.cmake
 compile_commands.json
+/Makefile
+**/_build/
+*.dSYM/
+/scratch/
+_probe.txt
+series_backward_manifest.txt
+series_routing_manifest.txt
+.claude/launch.json
+PlussQit/include/toolchain/cmake_run_commands.txt
+
 
 # ===================================
 # Research / calibration artifacts
