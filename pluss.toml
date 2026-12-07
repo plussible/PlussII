@@ -1,6 +1,6 @@
 # Written by tools/make_pluss_manifest.py from configured CMake builds; change that script, not this file.
 # PLUSS_DEPS names the folder holding the native dependencies (include/ and lib/): Arrow, Parquet, curl, libzip, SQLite.
-# Systems recorded: macos.
+# Systems recorded: macos, linux, windows.
 
 [project]
 name = "PlussII"
@@ -280,6 +280,13 @@ sources = [
   "PlussQit/src/CodeM/native/cuda/ScatterGatherOps.cpp",
   "PlussQit/src/CodeM/native/cuda/SelectionOps.cpp",
   "PlussQit/src/CodeM/native/cuda/StochasticOps.cpp",
+]
+include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include"]
+define = ["PLUSS_CODEM_GEN_AVAILABLE", "PLUSS_HAS_CUDA=0", "NDEBUG"]
+flags = ["-fno-omit-frame-pointer"]
+
+[target.plussqit_codem.macos]
+sources = [
   "PlussQit/src/CodeM/native/mps/BufferCache.mm",
   "PlussQit/src/CodeM/native/mps/Cast.mm",
   "PlussQit/src/CodeM/native/mps/Cum.mm",
@@ -296,18 +303,50 @@ sources = [
   "PlussQit/src/CodeM/native/mps/Sorting.mm",
   "PlussQit/src/CodeM/native/mps/Stochastic.mm",
 ]
-include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include"]
-define = [
-  "ACCELERATE_NEW_LAPACK=1",
-  "PLUSSQIT_CPU_BLAS_PROVIDER=1",
-  "PLUSS_CODEM_GEN_AVAILABLE",
-  "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_CUDA=0",
-  "PLUSS_HAS_MPS=1",
-  "NDEBUG",
-]
-flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
+define = ["ACCELERATE_NEW_LAPACK=1", "PLUSSQIT_CPU_BLAS_PROVIDER=1", "PLUSS_HAS_ACCELERATE=1", "PLUSS_HAS_MPS=1"]
+flags = ["-gline-tables-only"]
 objcxx-flags = ["-fobjc-arc"]
+
+[target.plussqit_codem.linux]
+sources = [
+  "PlussQit/src/CodeM/native/mps/BufferCacheStub.cpp",
+  "PlussQit/src/CodeM/native/mps/CastStub.cpp",
+  "PlussQit/src/CodeM/native/mps/CumStub.cpp",
+  "PlussQit/src/CodeM/native/mps/ElementwiseStub.cpp",
+  "PlussQit/src/CodeM/native/mps/GatherStub.cpp",
+  "PlussQit/src/CodeM/native/mps/LinalgStub.cpp",
+  "PlussQit/src/CodeM/native/mps/MPSAllocatorStub.cpp",
+  "PlussQit/src/CodeM/native/mps/MPSGraphCacheStub.cpp",
+  "PlussQit/src/CodeM/native/mps/MPSRuntimeStub.cpp",
+  "PlussQit/src/CodeM/native/mps/MatmulStub.cpp",
+  "PlussQit/src/CodeM/native/mps/NonzeroStub.cpp",
+  "PlussQit/src/CodeM/native/mps/ReductionsStub.cpp",
+  "PlussQit/src/CodeM/native/mps/ScatterStub.cpp",
+  "PlussQit/src/CodeM/native/mps/SortingStub.cpp",
+  "PlussQit/src/CodeM/native/mps/StochasticStub.cpp",
+]
+define = ["PLUSSQIT_CPU_BLAS_PROVIDER=0", "PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0"]
+
+[target.plussqit_codem.windows]
+sources = [
+  "PlussQit/src/CodeM/native/mps/BufferCacheStub.cpp",
+  "PlussQit/src/CodeM/native/mps/CastStub.cpp",
+  "PlussQit/src/CodeM/native/mps/CumStub.cpp",
+  "PlussQit/src/CodeM/native/mps/ElementwiseStub.cpp",
+  "PlussQit/src/CodeM/native/mps/GatherStub.cpp",
+  "PlussQit/src/CodeM/native/mps/LinalgStub.cpp",
+  "PlussQit/src/CodeM/native/mps/MPSAllocatorStub.cpp",
+  "PlussQit/src/CodeM/native/mps/MPSGraphCacheStub.cpp",
+  "PlussQit/src/CodeM/native/mps/MPSRuntimeStub.cpp",
+  "PlussQit/src/CodeM/native/mps/MatmulStub.cpp",
+  "PlussQit/src/CodeM/native/mps/NonzeroStub.cpp",
+  "PlussQit/src/CodeM/native/mps/ReductionsStub.cpp",
+  "PlussQit/src/CodeM/native/mps/ScatterStub.cpp",
+  "PlussQit/src/CodeM/native/mps/SortingStub.cpp",
+  "PlussQit/src/CodeM/native/mps/StochasticStub.cpp",
+]
+define = ["PLUSSQIT_CPU_BLAS_PROVIDER=0", "PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0", "WIN32", "_WINDOWS"]
+flags = ["-gline-tables-only"]
 
 [target.plussqit_coden]
 type = "static"
@@ -327,9 +366,18 @@ sources = [
   "PlussQit/src/CodeN/core/Tokenizer.cpp",
   "PlussQit/src/CodeN/native/cpu/TextKernels.cpp",
 ]
-include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include", "/opt/homebrew/include"]
-define = ["CODEN_BUILD_MAIN_LIB", "PLUSSQIT_HAS_LIBUNISTRING=1", "NDEBUG"]
-flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
+include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include"]
+define = ["CODEN_BUILD_MAIN_LIB", "NDEBUG"]
+flags = ["-fno-omit-frame-pointer"]
+
+[target.plussqit_coden.macos]
+include = ["/opt/homebrew/include"]
+define = ["PLUSSQIT_HAS_LIBUNISTRING=1"]
+flags = ["-gline-tables-only"]
+
+[target.plussqit_coden.windows]
+define = ["WIN32", "_WINDOWS"]
+flags = ["-gline-tables-only"]
 
 [target.plussqit_codeh]
 type = "static"
@@ -347,17 +395,25 @@ sources = [
 ]
 include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include"]
 define = [
-  "ACCELERATE_NEW_LAPACK=1",
   "CODEH_BUILD_MAIN_LIB",
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSS_HAS_ACCELERATE=1",
   "PLUSS_HAS_CUDA=0",
-  "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
-flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
+flags = ["-fno-omit-frame-pointer"]
+
+[target.plussqit_codeh.macos]
+define = ["ACCELERATE_NEW_LAPACK=1", "PLUSS_HAS_ACCELERATE=1", "PLUSS_HAS_MPS=1"]
+flags = ["-gline-tables-only"]
+
+[target.plussqit_codeh.linux]
+define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0"]
+
+[target.plussqit_codeh.windows]
+define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0", "WIN32", "_WINDOWS"]
+flags = ["-gline-tables-only"]
 
 [target.pluss]
 type = "static"
@@ -436,9 +492,7 @@ sources = [
   "PlussAI/NodeK/kernels/cudnn_attention.cpp",
   "PlussAI/NodeK/kernels/cudnn_conv.cpp",
   "PlussAI/NodeK/kernels/cudnn_rnn.cpp",
-  "PlussAI/NodeK/kernels/mps_conv.mm",
   "PlussAI/NodeK/kernels/mps_conv_stub.cpp",
-  "PlussAI/NodeK/kernels/mps_rnn.mm",
   "PlussAI/NodeK/kernels/mps_rnn_stub.cpp",
   "PlussAI/NodeK/kernels/transformer.cpp",
   "PlussAI/NodeK/models/policy.cpp",
@@ -573,16 +627,23 @@ include = [
   "PlussTils/include",
 ]
 define = [
-  "ACCELERATE_NEW_LAPACK=1",
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSS_HAS_ACCELERATE=1",
   "PLUSS_HAS_CUDA=0",
-  "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
+
+[target.pluss.macos]
+sources = ["PlussAI/NodeK/kernels/mps_conv.mm", "PlussAI/NodeK/kernels/mps_rnn.mm"]
+define = ["ACCELERATE_NEW_LAPACK=1", "PLUSS_HAS_ACCELERATE=1", "PLUSS_HAS_MPS=1"]
 objcxx-flags = ["-fobjc-arc"]
+
+[target.pluss.linux]
+define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0"]
+
+[target.pluss.windows]
+define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0", "WIN32", "_WINDOWS"]
 
 [target.PlussTilsCore]
 type = "static"
@@ -591,7 +652,14 @@ deps = []
 sources = ["PlussTils/src/doc/doc.cpp", "PlussTils/src/env/env.cpp"]
 include = ["${gen}/pluss/tils", "PlussQit/include", "PlussTils/include"]
 define = ["NDEBUG"]
-flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
+flags = ["-fno-omit-frame-pointer"]
+
+[target.PlussTilsCore.macos]
+flags = ["-gline-tables-only"]
+
+[target.PlussTilsCore.windows]
+define = ["WIN32", "_WINDOWS"]
+flags = ["-gline-tables-only"]
 
 [target.PlussTilsView]
 type = "static"
@@ -601,7 +669,6 @@ sources = [
   "PlussTils/view/src/core/html_window.cpp",
   "PlussTils/view/src/core/session.cpp",
   "PlussTils/view/src/platform/InHouseHtmlViewer.cpp",
-  "PlussTils/view/src/platform/MacHtmlViewer.mm",
   "PlussTils/view/src/window/core/runtime.cpp",
   "PlussTils/view/src/window/core/view_session.cpp",
   "PlussTils/view/src/window/core/window_registry.cpp",
@@ -615,26 +682,58 @@ sources = [
   "PlussTils/view/src/window/render/canvas.cpp",
   "PlussTils/view/src/window/render/software_renderer.cpp",
   "PlussTils/view/src/window/render/text_raster.cpp",
-  "PlussTils/view/src/window/render/text_raster_native_macos.mm",
   "PlussTils/view/src/window/scene/plot_builder.cpp",
   "PlussTils/view/src/window/scene/scene.cpp",
   "PlussTils/view/src/window/scene/table_builder.cpp",
-  "PlussTils/view/src/window/shell/CocoaWindowShell.mm",
   "PlussTils/view/src/window/shell/null_shell.cpp",
   "PlussTils/view/src/window/shell/shell_factory.cpp",
   "PlussTils/view/src/window/text/text_layout.cpp",
 ]
 include = ["PlussTils/include", "PlussTils/view/src"]
+define = ["PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0", "NDEBUG"]
+flags = ["-fno-omit-frame-pointer"]
+
+[target.PlussTilsView.macos]
+sources = [
+  "PlussTils/view/src/platform/MacHtmlViewer.mm",
+  "PlussTils/view/src/window/render/text_raster_native_macos.mm",
+  "PlussTils/view/src/window/shell/CocoaWindowShell.mm",
+]
 define = [
-  "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
   "PLUSSTILS_VIEW_HAVE_LIBZIP=1",
   "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
-  "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
   "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "NDEBUG",
 ]
-flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
+flags = ["-gline-tables-only"]
 objcxx-flags = ["-fobjc-arc"]
+
+[target.PlussTilsView.linux]
+sources = [
+  "PlussTils/view/src/window/render/text_raster_native_freetype.cpp",
+  "PlussTils/view/src/window/shell/X11WindowShell.cpp",
+]
+include = ["/usr/include/freetype2"]
+define = [
+  "PLUSSTILS_VIEW_HAVE_FREETYPE=1",
+  "PLUSSTILS_VIEW_HAVE_LIBZIP=1",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
+  "PLUSSTILS_VIEW_HAVE_XINPUT2=1",
+]
+
+[target.PlussTilsView.windows]
+sources = [
+  "PlussTils/view/src/window/render/text_raster_native_windows.cpp",
+  "PlussTils/view/src/window/shell/Win32WindowShell.cpp",
+]
+define = [
+  "PLUSSTILS_VIEW_HAVE_LIBZIP=0",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
+  "WIN32",
+  "_WINDOWS",
+]
+flags = ["-gline-tables-only"]
 
 [target.PlussBI]
 type = "static"
@@ -643,7 +742,14 @@ deps = []
 sources = ["PlussTils/src/PlussBI/runtime/BrowserExport.cpp"]
 include = ["PlussTils/include", "PlussTils/third_party/httplib"]
 define = ["NDEBUG"]
-flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
+flags = ["-fno-omit-frame-pointer"]
+
+[target.PlussBI.macos]
+flags = ["-gline-tables-only"]
+
+[target.PlussBI.windows]
+define = ["WIN32", "_WINDOWS"]
+flags = ["-gline-tables-only"]
 
 [target.PlussPl]
 type = "static"
@@ -688,20 +794,44 @@ include = [
   "PlussQit/src",
 ]
 define = [
-  "ACCELERATE_NEW_LAPACK=1",
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
   "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
   "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=1",
   "PLUSS_HAS_CUDA=0",
-  "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
-flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
+flags = ["-fno-omit-frame-pointer"]
+
+[target.PlussPl.macos]
+define = [
+  "ACCELERATE_NEW_LAPACK=1",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
+  "PLUSS_HAS_ACCELERATE=1",
+  "PLUSS_HAS_MPS=1",
+]
+flags = ["-gline-tables-only"]
+
+[target.PlussPl.linux]
+define = [
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+]
+
+[target.PlussPl.windows]
+define = [
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+  "WIN32",
+  "_WINDOWS",
+]
+flags = ["-gline-tables-only"]
 
 [target.PlussMic]
 type = "static"
@@ -787,7 +917,6 @@ include = [
   "PlussQit/src",
 ]
 define = [
-  "ACCELERATE_NEW_LAPACK=1",
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
@@ -795,15 +924,50 @@ define = [
   "PLUSSMIC_HAS_LIBZIP=1",
   "PLUSSMIC_HAS_PARQUET_CPP=1",
   "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
   "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=1",
   "PLUSS_HAS_CUDA=0",
-  "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
-flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
+flags = ["-fno-omit-frame-pointer"]
+
+[target.PlussMic.macos]
+define = [
+  "ACCELERATE_NEW_LAPACK=1",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
+  "PLUSS_HAS_ACCELERATE=1",
+  "PLUSS_HAS_MPS=1",
+]
+flags = ["-gline-tables-only"]
+
+[target.PlussMic.linux]
+define = [
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+  "SIMDJSON_THREADS_ENABLED=1",
+  "URI_STATIC_BUILD",
+]
+
+[target.PlussMic.windows]
+include = ["${env:PLUSS_DEPS}/include"]
+define = [
+  "ARROW_FLIGHT_SQL_STATIC",
+  "ARROW_FLIGHT_STATIC",
+  "ARROW_STATIC",
+  "CURL_STATICLIB",
+  "PARQUET_STATIC",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+  "SIMDJSON_THREADS_ENABLED=1",
+  "URI_STATIC_BUILD",
+  "WIN32",
+  "_WINDOWS",
+]
+flags = ["-gline-tables-only"]
 
 [dependency.plusstils_parallel_tests_links]
 
@@ -821,6 +985,12 @@ link = [
   "MetalPerformanceShadersGraph",
   "/opt/homebrew/lib/libunistring.dylib",
 ]
+
+[dependency.plusstils_parallel_tests_links.linux]
+link = []
+
+[dependency.plusstils_parallel_tests_links.windows]
+link = ["-lkernel32", "-luser32", "-lgdi32", "-lwinspool", "-lshell32", "-lole32", "-loleaut32", "-luuid", "-lcomdlg32", "-ladvapi32"]
 
 [target.plusstils_parallel_tests]
 type = "test"
@@ -850,15 +1020,21 @@ include = [
   "PlussQit/src",
 ]
 define = [
-  "ACCELERATE_NEW_LAPACK=1",
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSS_HAS_ACCELERATE=1",
   "PLUSS_HAS_CUDA=0",
-  "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
+
+[target.plusstils_parallel_tests.macos]
+define = ["ACCELERATE_NEW_LAPACK=1", "PLUSS_HAS_ACCELERATE=1", "PLUSS_HAS_MPS=1"]
+
+[target.plusstils_parallel_tests.linux]
+define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0"]
+
+[target.plusstils_parallel_tests.windows]
+define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0", "WIN32", "_WINDOWS"]
 
 [dependency.plussmic_kindle_catalog_tests_links]
 
@@ -897,6 +1073,79 @@ link = [
   "MetalPerformanceShadersGraph",
   "/opt/homebrew/lib/libunistring.dylib",
   "${env:PLUSS_DEPS}/lib/libsqlite3.dylib",
+]
+
+[dependency.plussmic_kindle_catalog_tests_links.linux]
+link = [
+  "${env:PLUSS_DEPS}/lib/libzip.a",
+  "${env:PLUSS_DEPS}/lib/libparquet.a",
+  "${env:PLUSS_DEPS}/lib/libthrift.a",
+  "-lpthread",
+  "${env:PLUSS_DEPS}/lib/libarrow.a",
+  "${env:PLUSS_DEPS}/lib/libbz2.a",
+  "${env:PLUSS_DEPS}/lib/libz.a",
+  "${env:PLUSS_DEPS}/lib/libssl.a",
+  "${env:PLUSS_DEPS}/lib/libcrypto.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlienc.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlidec.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlicommon.a",
+  "-lm",
+  "${env:PLUSS_DEPS}/lib/liblz4.a",
+  "${env:PLUSS_DEPS}/lib/libsimdjson.a",
+  "${env:PLUSS_DEPS}/lib/libsnappy.a",
+  "${env:PLUSS_DEPS}/lib/libzstd.a",
+  "${env:PLUSS_DEPS}/lib/liburiparser.a",
+  "-ldl",
+  "-lrt",
+  "-lcurl",
+  "${env:PLUSS_DEPS}/lib/libzip.a",
+  "-lXi",
+  "-lXext",
+  "-lX11",
+  "-lfreetype",
+  "-lsqlite3",
+]
+
+[dependency.plussmic_kindle_catalog_tests_links.windows]
+link = [
+  "${env:PLUSS_DEPS}/lib/zip.lib",
+  "${env:PLUSS_DEPS}/lib/parquet.lib",
+  "${env:PLUSS_DEPS}/lib/thriftmd.lib",
+  "${env:PLUSS_DEPS}/lib/arrow.lib",
+  "${env:PLUSS_DEPS}/lib/bz2.lib",
+  "${env:PLUSS_DEPS}/lib/libssl.lib",
+  "${env:PLUSS_DEPS}/lib/libcrypto.lib",
+  "${env:PLUSS_DEPS}/lib/brotlienc.lib",
+  "${env:PLUSS_DEPS}/lib/brotlidec.lib",
+  "${env:PLUSS_DEPS}/lib/brotlicommon.lib",
+  "${env:PLUSS_DEPS}/lib/lz4.lib",
+  "${env:PLUSS_DEPS}/lib/simdjson.lib",
+  "${env:PLUSS_DEPS}/lib/snappy.lib",
+  "${env:PLUSS_DEPS}/lib/zstd.lib",
+  "${env:PLUSS_DEPS}/lib/uriparser.lib",
+  "${env:PLUSS_DEPS}/lib/libcurl.lib",
+  "-ladvapi32",
+  "-lbcrypt",
+  "${env:PLUSS_DEPS}/lib/libzs.lib",
+  "-lcrypt32",
+  "-lsecur32",
+  "-lws2_32",
+  "-liphlpapi",
+  "-luser32",
+  "-lgdi32",
+  "-lcomdlg32",
+  "-lshell32",
+  "${env:PLUSS_DEPS}/lib/sqlite3.lib",
+  "-lkernel32",
+  "-luser32",
+  "-lgdi32",
+  "-lwinspool",
+  "-lshell32",
+  "-lole32",
+  "-loleaut32",
+  "-luuid",
+  "-lcomdlg32",
+  "-ladvapi32",
 ]
 
 [target.plussmic_kindle_catalog_tests]
@@ -944,19 +1193,43 @@ include = [
   "PlussQit/src",
 ]
 define = [
-  "ACCELERATE_NEW_LAPACK=1",
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
   "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\"",
   "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
   "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
+  "PLUSS_HAS_CUDA=0",
+  "NDEBUG",
+]
+
+[target.plussmic_kindle_catalog_tests.macos]
+define = [
+  "ACCELERATE_NEW_LAPACK=1",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
   "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
   "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_CUDA=0",
   "PLUSS_HAS_MPS=1",
-  "NDEBUG",
+]
+
+[target.plussmic_kindle_catalog_tests.linux]
+define = [
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+]
+
+[target.plussmic_kindle_catalog_tests.windows]
+include = ["${env:PLUSS_DEPS}/include"]
+define = [
+  "CURL_STATICLIB",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+  "WIN32",
+  "_WINDOWS",
 ]
 
 [dependency.plussmic_table_csv_tests_links]
@@ -996,6 +1269,79 @@ link = [
   "MetalPerformanceShadersGraph",
   "/opt/homebrew/lib/libunistring.dylib",
   "${env:PLUSS_DEPS}/lib/libsqlite3.dylib",
+]
+
+[dependency.plussmic_table_csv_tests_links.linux]
+link = [
+  "${env:PLUSS_DEPS}/lib/libzip.a",
+  "${env:PLUSS_DEPS}/lib/libparquet.a",
+  "${env:PLUSS_DEPS}/lib/libthrift.a",
+  "-lpthread",
+  "${env:PLUSS_DEPS}/lib/libarrow.a",
+  "${env:PLUSS_DEPS}/lib/libbz2.a",
+  "${env:PLUSS_DEPS}/lib/libz.a",
+  "${env:PLUSS_DEPS}/lib/libssl.a",
+  "${env:PLUSS_DEPS}/lib/libcrypto.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlienc.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlidec.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlicommon.a",
+  "-lm",
+  "${env:PLUSS_DEPS}/lib/liblz4.a",
+  "${env:PLUSS_DEPS}/lib/libsimdjson.a",
+  "${env:PLUSS_DEPS}/lib/libsnappy.a",
+  "${env:PLUSS_DEPS}/lib/libzstd.a",
+  "${env:PLUSS_DEPS}/lib/liburiparser.a",
+  "-ldl",
+  "-lrt",
+  "-lcurl",
+  "${env:PLUSS_DEPS}/lib/libzip.a",
+  "-lXi",
+  "-lXext",
+  "-lX11",
+  "-lfreetype",
+  "-lsqlite3",
+]
+
+[dependency.plussmic_table_csv_tests_links.windows]
+link = [
+  "${env:PLUSS_DEPS}/lib/zip.lib",
+  "${env:PLUSS_DEPS}/lib/parquet.lib",
+  "${env:PLUSS_DEPS}/lib/thriftmd.lib",
+  "${env:PLUSS_DEPS}/lib/arrow.lib",
+  "${env:PLUSS_DEPS}/lib/bz2.lib",
+  "${env:PLUSS_DEPS}/lib/libssl.lib",
+  "${env:PLUSS_DEPS}/lib/libcrypto.lib",
+  "${env:PLUSS_DEPS}/lib/brotlienc.lib",
+  "${env:PLUSS_DEPS}/lib/brotlidec.lib",
+  "${env:PLUSS_DEPS}/lib/brotlicommon.lib",
+  "${env:PLUSS_DEPS}/lib/lz4.lib",
+  "${env:PLUSS_DEPS}/lib/simdjson.lib",
+  "${env:PLUSS_DEPS}/lib/snappy.lib",
+  "${env:PLUSS_DEPS}/lib/zstd.lib",
+  "${env:PLUSS_DEPS}/lib/uriparser.lib",
+  "${env:PLUSS_DEPS}/lib/libcurl.lib",
+  "-ladvapi32",
+  "-lbcrypt",
+  "${env:PLUSS_DEPS}/lib/libzs.lib",
+  "-lcrypt32",
+  "-lsecur32",
+  "-lws2_32",
+  "-liphlpapi",
+  "-luser32",
+  "-lgdi32",
+  "-lcomdlg32",
+  "-lshell32",
+  "${env:PLUSS_DEPS}/lib/sqlite3.lib",
+  "-lkernel32",
+  "-luser32",
+  "-lgdi32",
+  "-lwinspool",
+  "-lshell32",
+  "-lole32",
+  "-loleaut32",
+  "-luuid",
+  "-lcomdlg32",
+  "-ladvapi32",
 ]
 
 [target.plussmic_table_csv_tests]
@@ -1043,19 +1389,43 @@ include = [
   "PlussQit/src",
 ]
 define = [
-  "ACCELERATE_NEW_LAPACK=1",
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
   "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\"",
   "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
   "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
+  "PLUSS_HAS_CUDA=0",
+  "NDEBUG",
+]
+
+[target.plussmic_table_csv_tests.macos]
+define = [
+  "ACCELERATE_NEW_LAPACK=1",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
   "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
   "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_CUDA=0",
   "PLUSS_HAS_MPS=1",
-  "NDEBUG",
+]
+
+[target.plussmic_table_csv_tests.linux]
+define = [
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+]
+
+[target.plussmic_table_csv_tests.windows]
+include = ["${env:PLUSS_DEPS}/include"]
+define = [
+  "CURL_STATICLIB",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+  "WIN32",
+  "_WINDOWS",
 ]
 
 [dependency.lymph_metrics_test_links]
@@ -1097,6 +1467,79 @@ link = [
   "Metal",
   "${env:PLUSS_DEPS}/lib/libsqlite3.dylib",
   "${env:PLUSS_DEPS}/lib/libCatch2.3.13.0.dylib",
+]
+
+[dependency.lymph_metrics_test_links.linux]
+link = [
+  "${env:PLUSS_DEPS}/lib/libzip.a",
+  "${env:PLUSS_DEPS}/lib/libparquet.a",
+  "${env:PLUSS_DEPS}/lib/libthrift.a",
+  "-lpthread",
+  "${env:PLUSS_DEPS}/lib/libarrow.a",
+  "${env:PLUSS_DEPS}/lib/libbz2.a",
+  "${env:PLUSS_DEPS}/lib/libz.a",
+  "${env:PLUSS_DEPS}/lib/libssl.a",
+  "${env:PLUSS_DEPS}/lib/libcrypto.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlienc.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlidec.a",
+  "${env:PLUSS_DEPS}/lib/libbrotlicommon.a",
+  "-lm",
+  "${env:PLUSS_DEPS}/lib/liblz4.a",
+  "${env:PLUSS_DEPS}/lib/libsimdjson.a",
+  "${env:PLUSS_DEPS}/lib/libsnappy.a",
+  "${env:PLUSS_DEPS}/lib/libzstd.a",
+  "${env:PLUSS_DEPS}/lib/liburiparser.a",
+  "-ldl",
+  "-lrt",
+  "-lcurl",
+  "${env:PLUSS_DEPS}/lib/libzip.a",
+  "-lXi",
+  "-lXext",
+  "-lX11",
+  "-lfreetype",
+  "-lsqlite3",
+]
+
+[dependency.lymph_metrics_test_links.windows]
+link = [
+  "${env:PLUSS_DEPS}/lib/zip.lib",
+  "${env:PLUSS_DEPS}/lib/parquet.lib",
+  "${env:PLUSS_DEPS}/lib/thriftmd.lib",
+  "${env:PLUSS_DEPS}/lib/arrow.lib",
+  "${env:PLUSS_DEPS}/lib/bz2.lib",
+  "${env:PLUSS_DEPS}/lib/libssl.lib",
+  "${env:PLUSS_DEPS}/lib/libcrypto.lib",
+  "${env:PLUSS_DEPS}/lib/brotlienc.lib",
+  "${env:PLUSS_DEPS}/lib/brotlidec.lib",
+  "${env:PLUSS_DEPS}/lib/brotlicommon.lib",
+  "${env:PLUSS_DEPS}/lib/lz4.lib",
+  "${env:PLUSS_DEPS}/lib/simdjson.lib",
+  "${env:PLUSS_DEPS}/lib/snappy.lib",
+  "${env:PLUSS_DEPS}/lib/zstd.lib",
+  "${env:PLUSS_DEPS}/lib/uriparser.lib",
+  "${env:PLUSS_DEPS}/lib/libcurl.lib",
+  "-ladvapi32",
+  "-lbcrypt",
+  "${env:PLUSS_DEPS}/lib/libzs.lib",
+  "-lcrypt32",
+  "-lsecur32",
+  "-lws2_32",
+  "-liphlpapi",
+  "-luser32",
+  "-lgdi32",
+  "-lcomdlg32",
+  "-lshell32",
+  "${env:PLUSS_DEPS}/lib/sqlite3.lib",
+  "-lkernel32",
+  "-luser32",
+  "-lgdi32",
+  "-lwinspool",
+  "-lshell32",
+  "-lole32",
+  "-loleaut32",
+  "-luuid",
+  "-lcomdlg32",
+  "-ladvapi32",
 ]
 
 [target.lymph_metrics_test]
@@ -1146,17 +1589,41 @@ include = [
   "PlussTils/third_party/httplib",
 ]
 define = [
-  "ACCELERATE_NEW_LAPACK=1",
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
   "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
   "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
+  "PLUSS_HAS_CUDA=0",
+  "NDEBUG",
+]
+
+[target.lymph_metrics_test.macos]
+define = [
+  "ACCELERATE_NEW_LAPACK=1",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
   "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
   "PLUSS_AI_HAS_CATCH2=1",
   "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_CUDA=0",
   "PLUSS_HAS_MPS=1",
-  "NDEBUG",
+]
+
+[target.lymph_metrics_test.linux]
+define = [
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+]
+
+[target.lymph_metrics_test.windows]
+include = ["${env:PLUSS_DEPS}/include"]
+define = [
+  "CURL_STATICLIB",
+  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
+  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
+  "PLUSS_HAS_ACCELERATE=0",
+  "PLUSS_HAS_MPS=0",
+  "WIN32",
+  "_WINDOWS",
 ]

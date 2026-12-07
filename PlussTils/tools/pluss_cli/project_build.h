@@ -447,6 +447,9 @@ class Planner {
       outputs.push_back(path.is_absolute() ? path.lexically_normal() : (gen_ / path).lexically_normal());
     }
     std::vector<std::string> command = expanded(generator.command);
+#if defined(_WIN32)
+    if (!command.empty() && command.front() == "python3") command.front() = "python";  // its name on Windows
+#endif
     const fs::path template_file = generator.template_file.empty() ? fs::path{} : absolute(expand(generator.template_file));
     std::map<std::string, std::string> values;
     for (const auto& [key, value] : generator.values) values[key] = expand(value);

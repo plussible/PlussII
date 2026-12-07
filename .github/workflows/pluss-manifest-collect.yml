@@ -72,7 +72,9 @@ jobs:
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
           cmake -S . -B build -G Ninja %CONFIGURE% -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DVCPKG_TARGET_TRIPLET=%PLUSSII_VCPKG_TRIPLET% -DCMAKE_TOOLCHAIN_FILE=%PLUSSII_VCPKG_TOOLCHAIN% || exit /b 1
-          python tools/make_pluss_manifest.py --collect build --deps "%VCPKG_ROOT%/installed/%PLUSSII_VCPKG_TRIPLET%" || exit /b 1
+          rem vcvars64 points VCPKG_ROOT at Visual Studio's own copy, so the folder is taken from the toolchain file.
+          set "ROOT_OF_DEPS=%PLUSSII_VCPKG_TOOLCHAIN:/scripts/buildsystems/vcpkg.cmake=%"
+          python tools/make_pluss_manifest.py --collect build --deps "%ROOT_OF_DEPS%/installed/%PLUSSII_VCPKG_TRIPLET%" || exit /b 1
 
       - name: Upload the record
         uses: actions/upload-artifact@v4
