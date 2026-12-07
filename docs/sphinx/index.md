@@ -100,7 +100,15 @@
 </div>
 </div>
 
-The most common CMake target for downstream projects:
+A downstream project built with the download's `pluss` command names PlussII in its `pluss.toml`:
+
+```toml
+[target.my_app]
+sources = ["main.cpp"]
+deps = ["pluss"]
+```
+
+With CMake, the target to link is:
 
 ```cmake
 find_package(Pluss CONFIG REQUIRED)

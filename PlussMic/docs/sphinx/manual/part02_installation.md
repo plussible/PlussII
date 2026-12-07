@@ -29,7 +29,26 @@ For code that only wants PlussMic:
 
 It also includes PlussPl when available, which enables table plotting.
 
-## Minimal consumer CMake
+## Minimal consumer project
+
+With the download's `pluss` command, a `pluss.toml` beside `main.cpp` is enough:
+
+```toml
+[project]
+name = "plussmic_app"
+
+[target.plussmic_app]
+sources = ["main.cpp"]
+deps = ["pluss"]
+```
+
+```bash
+/path/to/pluss-sdk/bin/pluss run
+```
+
+`pluss` builds projects this way in Transient builds and in releases from 0.0.7; with an earlier release use CMake.
+
+### With CMake
 
 ```cmake
 cmake_minimum_required(VERSION 3.28)
