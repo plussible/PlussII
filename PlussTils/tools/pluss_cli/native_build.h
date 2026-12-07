@@ -154,6 +154,16 @@ inline std::vector<std::string> system_flags() {
 #endif
 }
 
+// And what every link needs besides: clang++ names the static C runtime on its own, which must not be linked beside the DLL
+// one the objects and libraries ask for.
+inline std::vector<std::string> system_link_flags() {
+#if defined(_WIN32)
+  return {"-Wl,/NODEFAULTLIB:libcmt"};
+#else
+  return {};
+#endif
+}
+
 // ---- the download's records ------------------------------------------------------------------------
 
 struct Target {
@@ -297,7 +307,7 @@ class SdkReader {
       return true;
     }
 #if defined(_WIN32)
-    if (item == "Threads::Threads" || item == "pthread" || item == "dl" || item == "m") return true;
+    if (item == "Threads::Threads" || item == "pthread" || item == "dl" || item == "m" || item == "rt") return true;
     // A Windows download carries curl and SQLite itself.
     if (!bundle_.empty() && (item == "CURL::libcurl" || item == "CURL::libcurl_static" || item == "SQLite3::SQLite3" || item == "SQLite::SQLite3" ||
                              item == "Pluss::Zip")) {
@@ -336,6 +346,8 @@ class SdkReader {
       add_once(sdk_.libraries, item);
       return true;
     }
+    // A bare name is a system library, as it is to CMake; a name with :: is a target only CMake could look up.
+    if (item.find_first_of(":/\\$<> ") == std::string::npos) return add_system("-l" + item);
     why_ = "the download links '" + item + "', which only CMake knows how to find";
     return false;
   }
@@ -775,6 +787,7 @@ class Builder {
     command.push_back("-Wl,--end-group");
 #endif
     command.insert(command.end(), sdk_.system.begin(), sdk_.system.end());
+    for (const auto& flag : system_link_flags()) command.push_back(flag);
 #if !defined(_WIN32)
     command.push_back("-Wl,-rpath," + (options_.prefix / "lib").string());
 #endif

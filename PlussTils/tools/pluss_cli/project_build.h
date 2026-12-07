@@ -915,6 +915,7 @@ class Planner {
 #else
     (void)objc;
 #endif
+    for (const auto& word : native::system_link_flags()) words.push_back(word);
     for (const auto& word : native::words_of_variable("LDFLAGS")) words.push_back(word);
     return combine("link " + target.name, artifact_of(target), command, inputs, words, false);
   }
