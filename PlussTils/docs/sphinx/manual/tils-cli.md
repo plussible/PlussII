@@ -6,7 +6,7 @@
 
 [Back to PlussTils](../index.md) · [PlussTils Core Manual](core.md)
 
-`pluss` is a command in the `bin` folder of a PlussII download. It builds and runs C++ programs against that download, starts a new project, checks the build environment, and manages notebook kernels. The `run` and `check` workflows need CMake and a C++20 compiler. Kernel commands also need Python 3 and the notebook files in the download.
+`pluss` is a command in the `bin` folder of a PlussII download. It builds and runs C++ programs against that download, starts a new project, checks the build environment, and manages notebook kernels. To run or check programs, a C++20 compiler is all you need besides the download: `pluss` compiles and links them itself, without CMake. Project mode (a folder with its own `CMakeLists.txt`) uses those build rules internally and needs CMake; you still invoke `pluss`, not separate configure, build, and run commands. Kernel commands also need Python 3 and the notebook files in the download.
 
 ## How it works
 
@@ -14,6 +14,9 @@ The command finds everything from where it sits, so it works wherever the downlo
 
 | Command | What it does |
 |---|---|
+| `pluss run . [--target name] [-- arguments]` | configures the project in the current folder, builds the selected executable and its dependencies, then runs it; if exactly one executable exists, `--target` is optional |
+| `pluss run path/to/project --target name` | runs an executable from a project in another folder |
+| `pluss build . [--target name]` | builds a whole project or one named target without running it |
 | `pluss run program.cpp [more.cpp ...] [-- arguments]` | builds each program (a file with `int main()`) against this PlussII and runs them one after another; the implementation of each local header a program includes (beside it, or in the `src/` folder that mirrors `include/`) is built with it |
 | `pluss run --parallel a.cpp b.cpp` | builds the programs, then runs them at the same time; each one's output is printed whole, in the order named, under its name and exit code |
 | `pluss run --report file.cpp` | runs the program and also writes `file-report.html`: everything it printed, and every table and plot it showed, in order, with its source (`--report=page.html` names the page) |
@@ -29,13 +32,15 @@ The command finds everything from where it sits, so it works wherever the downlo
 | `pluss kernel purge [--yes]` | removes every PlussII kernel, after asking |
 | `pluss version` | prints the version and channel |
 
-`run` and `check` accept the common build options below. `run` additionally accepts `--parallel` and `--report`; `check` additionally accepts `--json`.
+`run`, `build`, and `check` accept the common build options below. Single-file `run` additionally accepts `--parallel` and `--report`; `check` additionally accepts `--json`.
 
 | Option | Meaning |
 |---|---|
 | `--release` or `--debug` | the build type; the default is `RelWithDebInfo`, which keeps the stack traces that errors print readable |
 | `--verbose` | show the build output instead of only showing it when the build fails |
 | `--clean` | discard the cached build and start again |
+| `--jobs N` | how many files to compile at once; the default is the number of cores, at most eight for programs and four for project folders |
+| `--build-dir path` | in project mode, use an existing build directory instead of the Pluss cache; useful when a large project already has a configured build |
 
 `pluss help` lists the commands, and `pluss version` prints the version and release channel. A source file ends in `.cpp`, `.cc`, or `.cxx`. Files named before the first program argument are treated as separate programs, each with its own `main()`. Put `--` before program arguments when an argument looks like a command option or source filename.
 
@@ -45,9 +50,25 @@ What `run` does for you:
 - **No work when nothing changed.** A program that has not changed since it was last built runs at once, without calling the build tool. A program that has changed is compiled again; the decision is made from the content of the files, not only their times, so a file you save and run again within the same second is never mistaken for an unchanged one.
 - **The program is yours.** It runs in your current folder, receives the arguments after the file (or after `--`), and its exit code is `pluss`'s exit code.
 
+For a project directory, the command reads the project's declared targets, selects an executable, builds its dependencies, and finds the output path from the build system's target graph. If there are several executable targets, it lists their names and asks for `--target`; it does not choose one silently. `pluss build .` can build libraries and generated targets that have no `main()`. Project builds have a separate cache per project, download, and build type. The build rules must already be declared in the project's `CMakeLists.txt`; source files alone cannot describe generated code, target dependencies, or platform-specific link options. A native Pluss project format is planned, but this project mode still requires CMake to be installed.
+Project builds stream compiler progress and diagnostics as they happen. Use `--jobs N` to adjust concurrency and `--verbose` to see full build commands. Native dependencies still need to be available to the project; if one is installed under a separate prefix, pass its location through `PLUSS_CMAKE_ARGS`.
+For an existing large build, `pluss build . --build-dir build_cpp_env --target my_target` can reuse its compiled objects. The directory must belong to the selected source tree. Select the same build type that it was configured with, such as `--release`, so changing profiles does not trigger a full rebuild.
+
 The cache is keyed by the extracted download and build type. `--clean` discards the cached build for that selection. When you update a header or implementation discovered alongside your program, the next run rebuilds affected targets. `--verbose` shows the build commands when you need to diagnose a configuration or compiler problem.
 
-On Windows `run` and `doctor` use the Visual Studio 2022 generator with the ClangCL toolset, which is what the download is built with. Set `PLUSS_CMAKE_ARGS` to add arguments to the CMake configure step on any system.
+Set `PLUSS_CACHE_DIR` to choose a different build-cache folder.
+
+### How a program is built
+
+On macOS and Linux `run`, `check` and `doctor` build with the compiler alone. The download records what its libraries need (definitions, header folders, libraries, frameworks) and `pluss` reads those records.
+
+- **Compiler.** `c++` from your `PATH`, or the one named by `CXX`. `CXXFLAGS` and `LDFLAGS` are added to every compile and link.
+- **What is rebuilt.** A source is compiled again when its text, or the text of a header it includes, has changed. Changing the flags, the compiler or the download rebuilds as well. Saving a file without changing it rebuilds nothing.
+- **At once.** Sources are compiled together, up to one per core and at most eight; `--jobs N` sets the number. When several programs are named, everything they need is compiled together before the first one runs.
+
+Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMAKE_ARGS` does the same, since only CMake reads those arguments.
+
+On Windows `run` and `doctor` still build with CMake, using the Visual Studio 2022 generator with the ClangCL toolset, which is what the download is built with. Set `PLUSS_CMAKE_ARGS` to add arguments to the CMake configure step on any system.
 
 ## Practical Examples
 
@@ -241,7 +262,7 @@ The report path follows the current directory; this example was run in a tempora
 
 ### Example 6
 
-`pluss new` creates a normal CMake project. The generated preset names the distribution that created it. Build and run the project using these commands:
+`pluss new` creates a normal CMake project. The generated preset names the distribution that created it. Without CMake installed, `pluss run main.cpp` builds and runs it. With CMake, build and run the project using these commands:
 
 ```text
 $ pluss new research_app
@@ -313,6 +334,8 @@ $ pluss help
 ```text
 0.0.6 development
 pluss 0.0.6 (development)
+  pluss run [project-dir] [--target name] [-- args]
+  pluss build [project-dir] [--target name]
   pluss run program.cpp [more.cpp ...] [-- args]
   pluss check file.cpp [--json]
   pluss new name
@@ -322,6 +345,69 @@ pluss 0.0.6 (development)
 ```
 
 Use `pluss kernel check` to diagnose notebook and VS Code integration before installing a kernel. It can report missing Python packages or an outdated editor extension independently of the C++ build. The [notebook guide](tils-notebook.md) covers installation, naming, checking, and removal in detail.
+
+### Example 10
+
+This project has a reusable library and two programs. Save the files under one folder. Each executable links `calc`, which links PlussII; `pluss run` builds that dependency before starting the selected program. The build rules state the target boundaries explicitly, so there is no need to guess which `.cpp` files belong together.
+
+`CMakeLists.txt`:
+
+```cmake
+cmake_minimum_required(VERSION 3.28)
+project(example LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+find_package(Pluss REQUIRED)
+add_library(calc STATIC calc.cpp)
+target_link_libraries(calc PUBLIC Pluss::PlussII)
+add_executable(alpha alpha.cpp)
+target_link_libraries(alpha PRIVATE calc)
+add_executable(beta beta.cpp)
+target_link_libraries(beta PRIVATE calc)
+```
+
+`calc.cpp`:
+
+```cpp
+#include <pluss/pluss.h>
+double total() {
+  return pluss::make_series({1.0, 2.0, 3.0}).sum().item<double>();
+}
+```
+
+`alpha.cpp`:
+
+```cpp
+#include <iostream>
+double total();
+int main(int argc, char**) {
+  std::cout << "alpha " << total() << " " << argc << '\n';
+}
+```
+
+`beta.cpp`:
+
+```cpp
+#include <iostream>
+double total();
+int main() { std::cout << "beta " << total() << '\n'; }
+```
+
+Run from the project folder, selecting `alpha` because the project has two executables:
+
+```text
+$ pluss run . --target alpha -- one two
+```
+
+**Output**
+
+```text
+pluss: configuring /path/to/example
+pluss: building alpha
+pluss: running alpha
+alpha 6 3
+```
+
+Use `pluss build . --target calc` to compile the library without running a program. On a machine with more than one executable, `pluss run .` lists the available targets and asks you to choose one. This example was compiled and run against a local PlussII distribution; it used that distribution's native dependency prefix during configuration.
 
 ## Pitfalls
 
