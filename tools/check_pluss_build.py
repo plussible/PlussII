@@ -44,6 +44,10 @@ def last_line(result):
     return lines[-1] if lines else ""
 
 
+# A fallback to CMake would pass the program checks below without testing anything.
+r = run("doctor", cwd=TOP)
+check("pluss doctor: programs are built without CMake", r.returncode == 0 and "built with CMake here" not in r.stdout, r)
+
 # ---- programs ----------------------------------------------------------------------------------------
 app = TOP / "my program"
 write(app, "include/shop/price.h", "#pragma once\n#include <string>\nnamespace shop { double price(double); std::string currency(); }\n")
@@ -156,9 +160,6 @@ write(slow, "value.cpp", "int value() { return 7; }\n")
 first.communicate(timeout=1500)
 r = run("run", cwd=slow)
 check("a source saved while it was compiling is compiled again", r.returncode == 0 and last_line(r) == "7", r)
-
-r = run("doctor", cwd=TOP)
-check("pluss doctor", r.returncode == 0, r)
 
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))

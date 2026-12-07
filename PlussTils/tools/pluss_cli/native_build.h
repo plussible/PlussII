@@ -158,9 +158,22 @@ inline std::vector<std::string> system_flags() {
 // one the objects and libraries ask for.
 inline std::vector<std::string> system_link_flags() {
 #if defined(_WIN32)
-  return {"-Wl,/NODEFAULTLIB:libcmt"};
+  return {"-Wl,/NODEFAULTLIB:libcmt", "-Wl,/INCREMENTAL:NO"};  // programs are linked afresh under a staging name
 #else
   return {};
+#endif
+}
+
+// Windows looks for a program's DLLs beside it, so the download's are copied there.
+inline void copy_download_dlls(const fs::path& prefix, const fs::path& folder) {
+#if defined(_WIN32)
+  std::error_code ec;
+  fs::create_directories(folder, ec);
+  for (const auto& entry : fs::directory_iterator(prefix / "bin", ec)) {
+    if (entry.path().extension() == ".dll") fs::copy_file(entry.path(), folder / entry.path().filename(), fs::copy_options::update_existing, ec);
+  }
+#else
+  (void)prefix, (void)folder;
 #endif
 }
 
@@ -811,9 +824,7 @@ class Builder {
 #if defined(_WIN32)
     // The objects and libraries are more than a Windows command line holds, so they are handed over in a file.
     command = in_response_file(command, folder / (program.stem + ".rsp"));
-    for (const auto& entry : fs::directory_iterator(options_.prefix / "bin", ec)) {  // DLLs are found beside the program
-      if (entry.path().extension() == ".dll") fs::copy_file(entry.path(), folder / entry.path().filename(), fs::copy_options::update_existing, ec);
-    }
+    copy_download_dlls(options_.prefix, folder);
 #endif
     const ToolResult done = options_.run(command);
     result.output += done.output;
