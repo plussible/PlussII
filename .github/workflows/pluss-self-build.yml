@@ -92,6 +92,7 @@ jobs:
         shell: bash
         run: tool/pluss build --keep-going
 
+      # All four are built above. The two PlussMic ones read data files that are not in the repository, so are not run here.
       - name: Run its test programs
         shell: bash
-        run: tool/pluss test
+        run: tool/pluss test plusstils_parallel_tests lymph_metrics_test
