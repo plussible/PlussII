@@ -27,25 +27,9 @@ The extracted folder is named like:
 plussii-cpp-<version>-<os>-<arch>/
 ```
 
-## 3. Create a consumer project
+## 3. Write the program
 
-Create this `CMakeLists.txt` in your application:
-
-```cmake
-cmake_minimum_required(VERSION 3.28)
-project(pluss_quickstart LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-
-find_package(Pluss CONFIG REQUIRED)
-
-add_executable(pluss_quickstart main.cpp)
-target_link_libraries(pluss_quickstart PRIVATE Pluss::PlussII)
-```
-
-Create `main.cpp`:
+Create `main.cpp` in an empty folder:
 
 ```cpp
 #include <iostream>
@@ -67,7 +51,49 @@ int main() {
 }
 ```
 
-Set `PLUSSII_DIR` to the extracted distribution folder, then configure and run:
+### Build and run it with pluss
+
+The download's `pluss` command builds the program itself; all it needs besides the download is a C++20 compiler (on
+Windows, `clang++` with the Visual Studio C++ build tools). Add `pluss.toml` beside `main.cpp`:
+
+```toml
+[project]
+name = "pluss_quickstart"
+
+[target.pluss_quickstart]
+sources = ["main.cpp"]
+deps = ["pluss"]
+```
+
+Set `PLUSSII_DIR` to the extracted distribution folder and run:
+
+```bash
+PLUSSII_DIR="/absolute/path/to/extracted/plussii-cpp-folder"
+"$PLUSSII_DIR/bin/pluss" run
+```
+
+`pluss` builds projects this way in Transient builds and in releases from 0.0.7; with an earlier release use CMake. The [pluss guide](https://plussible.org/docs/tils/manual/tils-cli) covers
+libraries, tests, generated files and dependencies.
+
+### Or with CMake
+
+Create this `CMakeLists.txt` beside `main.cpp`:
+
+```cmake
+cmake_minimum_required(VERSION 3.28)
+project(pluss_quickstart LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(Pluss CONFIG REQUIRED)
+
+add_executable(pluss_quickstart main.cpp)
+target_link_libraries(pluss_quickstart PRIVATE Pluss::PlussII)
+```
+
+Configure, build and run:
 
 ```bash
 PLUSSII_DIR="/absolute/path/to/extracted/plussii-cpp-folder"

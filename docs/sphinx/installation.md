@@ -1,12 +1,12 @@
-# Installation and CMake
+# Installation
 
-The PlussII C++ distribution contains headers, compiled libraries, and CMake
-package files. Download the archive directly from the [PlussII download page](https://plussible.org/download),
-extract it, and point your C++ project at the extracted folder.
+The PlussII C++ distribution contains headers, compiled libraries, the `pluss`
+command and CMake package files. Download the archive directly from the [PlussII download page](https://plussible.org/download),
+extract it, and build your C++ project against the extracted folder with `pluss` or with CMake.
 
 ## Requirements
 
-You need a C++20 compiler and CMake 3.28 or newer. The download page shows
+You need a C++20 compiler; CMake 3.28 or newer is needed only if you build with CMake. The download page shows
 the available macOS, Linux, and Windows archives by architecture. For a
 platform or configuration without an archive, use the source-build steps below.
 
@@ -19,13 +19,50 @@ required; the package configuration reports a missing dependency.
 Choose your operating system and architecture on the
 [PlussII download page](https://plussible.org/download), then download the
 matching ZIP. The page gives the checksum and extraction commands for your
-selection. The extracted folder contains `include/`, `lib/`, and
-`lib/cmake/Pluss/`. Keep that folder in any stable location and use its path
-as `CMAKE_PREFIX_PATH`.
+selection. The extracted folder contains `bin/`, `include/`, `lib/`, and
+`lib/cmake/Pluss/`. Keep that folder in any stable location.
 
 ## Consume PlussII from another project
 
-Minimal `CMakeLists.txt`:
+A minimal project is a `main.cpp`:
+
+```cpp
+#include <iostream>
+#include <pluss/pluss.h>
+
+int main() {
+  const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});
+  std::cout << x.mean().item<double>() << '\n';
+}
+```
+
+### With pluss
+
+Add `pluss.toml` beside it:
+
+```toml
+[project]
+name = "pluss_consumer"
+
+[target.pluss_consumer]
+sources = ["main.cpp"]
+deps = ["pluss"]
+```
+
+Then run the download's `pluss` in that folder:
+
+```bash
+PLUSSII_DIR="/absolute/path/to/extracted/plussii-cpp-folder"
+"$PLUSSII_DIR/bin/pluss" run
+```
+
+The example prints `2`. On Windows the command is `& "$env:PLUSSII_DIR\bin\pluss.exe" run`, and the compiler is
+`clang++` (from LLVM, or Visual Studio's "C++ Clang tools for Windows") with the Visual Studio C++ build tools.
+`pluss` builds projects this way in Transient builds and in releases from 0.0.7; with an earlier release use CMake.
+
+### With CMake
+
+Add this `CMakeLists.txt` beside `main.cpp`:
 
 ```cmake
 cmake_minimum_required(VERSION 3.28)
@@ -39,18 +76,6 @@ find_package(Pluss REQUIRED)
 
 add_executable(pluss_consumer main.cpp)
 target_link_libraries(pluss_consumer PRIVATE Pluss::PlussII)
-```
-
-Minimal `main.cpp`:
-
-```cpp
-#include <iostream>
-#include <pluss/pluss.h>
-
-int main() {
-  const pluss::Series x = pluss::make_series({1.0, 2.0, 3.0});
-  std::cout << x.mean().item<double>() << '\n';
-}
 ```
 
 Set `PLUSSII_DIR` to the extracted distribution folder, then configure:
