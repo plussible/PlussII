@@ -8,6 +8,9 @@
 //
 // A download whose records name something this does not know how to find is refused with the name, and the caller keeps
 // the CMake path for it.
+//
+// On Windows the download is built with ClangCL, so programs are built with clang++ (Visual Studio's "C++ Clang tools" or
+// LLVM) in its ordinary command-line form, against the same Microsoft C++ runtime as the libraries.
 #pragma once
 
 #include <algorithm>
@@ -81,6 +84,74 @@ inline std::vector<std::string> split(const std::string& text, char separator) {
     if (!part.empty()) parts.push_back(part);
   }
   return parts;
+}
+
+// ---- the compiler ----------------------------------------------------------------------------------
+
+struct Compiler {
+  std::string cxx, c, archiver;  // archiver is used on Windows, where it sits beside the compiler
+  std::string version;           // what `cxx --version` says
+};
+
+// CXX when it is set; else the system's c++. On Windows: clang++ from the path, from LLVM's own folder, or the one that
+// comes with Visual Studio.
+inline std::optional<Compiler> find_compiler(const Runner& run, std::string& why) {
+  const auto variable = [](const char* name) {
+    const char* value = std::getenv(name);
+    return std::string(value != nullptr ? value : "");
+  };
+  std::vector<std::string> candidates;
+  if (!variable("CXX").empty()) {
+    candidates = {variable("CXX")};
+  } else {
+#if defined(_WIN32)
+    candidates = {"clang++"};
+    const std::string programs = variable("ProgramFiles"), programs86 = variable("ProgramFiles(x86)");
+    if (!programs.empty()) candidates.push_back(programs + "/LLVM/bin/clang++.exe");
+    if (!programs86.empty()) {
+      const ToolResult found = run({programs86 + "/Microsoft Visual Studio/Installer/vswhere.exe", "-latest", "-products", "*", "-property", "installationPath"});
+      std::string folder = found.code == 0 ? found.output.substr(0, found.output.find_first_of("\r\n")) : std::string();
+      if (!folder.empty()) candidates.push_back(folder + "/VC/Tools/Llvm/x64/bin/clang++.exe");
+    }
+#else
+    candidates = {"c++"};
+#endif
+  }
+  for (const auto& candidate : candidates) {
+    const ToolResult version = run({candidate, "--version"});
+    if (version.code != 0) continue;
+    Compiler compiler{candidate, variable("CC"), "ar", version.output};
+#if defined(_WIN32)
+    if (version.output.find("clang") == std::string::npos || version.output.find("windows-msvc") == std::string::npos) {
+      why = "'" + candidate + "' is not clang++ for the Microsoft runtime, which this download needs";
+      continue;
+    }
+    const fs::path path(candidate);
+    const bool placed = path.has_parent_path();
+    if (compiler.c.empty()) compiler.c = placed ? (path.parent_path() / "clang.exe").string() : "clang";
+    compiler.archiver = placed ? (path.parent_path() / "llvm-ar.exe").string() : "llvm-ar";
+#else
+    if (compiler.c.empty()) compiler.c = "cc";
+#endif
+    return compiler;
+  }
+  if (why.empty()) {
+#if defined(_WIN32)
+    why = "no clang++ was found: install LLVM, or Visual Studio's \"C++ Clang tools for Windows\", or set CXX";
+#else
+    why = "no C++ compiler: '" + candidates.front() + "' does not run (set CXX to one that does)";
+#endif
+  }
+  return std::nullopt;
+}
+
+// Flags every compile and link needs on this system.
+inline std::vector<std::string> system_flags() {
+#if defined(_WIN32)
+  return {"-fms-runtime-lib=dll"};  // the runtime the download's libraries use
+#else
+  return {};
+#endif
 }
 
 // ---- the download's records ------------------------------------------------------------------------
@@ -196,9 +267,12 @@ class SdkReader {
     for (const auto& item : property("INTERFACE_LINK_LIBRARIES")) {
       if (!link(item)) return false;
     }
-    for (const auto& [key, value] : properties) {
-      if (key.rfind("IMPORTED_LOCATION", 0) == 0 && !value.empty()) {
-        add_once(sdk_.libraries, value.front());
+    // A DLL is linked through its import library; everything else is the library file itself.
+    for (const char* wanted : {"IMPORTED_IMPLIB", "IMPORTED_LOCATION"}) {
+      const auto located = std::find_if(properties.begin(), properties.end(),
+                                        [&](const auto& entry) { return entry.first.rfind(wanted, 0) == 0 && !entry.second.empty(); });
+      if (located != properties.end()) {
+        add_once(sdk_.libraries, located->second.front());
         break;
       }
     }
@@ -222,7 +296,20 @@ class SdkReader {
       if (seen_.insert(item).second) sdk_.system.insert(sdk_.system.end(), {"-framework", framework});
       return true;
     }
-#if defined(__APPLE__)
+#if defined(_WIN32)
+    if (item == "Threads::Threads" || item == "pthread" || item == "dl" || item == "m") return true;
+    // A Windows download carries curl and SQLite itself.
+    if (!bundle_.empty() && (item == "CURL::libcurl" || item == "CURL::libcurl_static" || item == "SQLite3::SQLite3" || item == "SQLite::SQLite3" ||
+                             item == "Pluss::Zip")) {
+      return link("Pluss::NativeBundle");
+    }
+    if (item.front() == '/' && item.find(':') != std::string::npos) return add_system("-Wl," + item);  // a linker option
+    if (item.front() != '-' && item.find("::") == std::string::npos && !fs::path(item).is_absolute()) {  // a system library by name
+      std::string name = item;
+      if (name.size() > 4 && (name.compare(name.size() - 4, 4, ".lib") == 0 || name.compare(name.size() - 4, 4, ".LIB") == 0)) name.resize(name.size() - 4);
+      return add_system("-l" + name);
+    }
+#elif defined(__APPLE__)
     if (item == "Threads::Threads" || item == "pthread") return true;
 #else
     if (item == "Threads::Threads" || item == "pthread") return add_system("-pthread");
@@ -297,6 +384,17 @@ inline std::vector<std::string> words_of_variable(const char* name) {
     while (stream >> word) words.push_back(word);
   }
   return words;
+}
+
+// A command's arguments written to a file the tool reads instead (@file). Forward slashes need no escaping.
+inline std::vector<std::string> in_response_file(const std::vector<std::string>& command, const fs::path& file) {
+  std::ofstream out(file, std::ios::binary | std::ios::trunc);
+  for (std::size_t i = 1; i < command.size(); ++i) {
+    std::string word = command[i];
+    std::replace(word.begin(), word.end(), '\\', '/');
+    out << '"' << replace_all(word, "\"", "\\\"") << "\"\n";
+  }
+  return {command.front(), "@" + file.string()};
 }
 
 // The files a compiler's dependency file (-MMD -MF) names: "object: file file \<newline> file", spaces escaped.
@@ -377,13 +475,13 @@ class Records {
       if (!fs::is_regular_file(set, ec)) {
         fs::create_directories(sets_, ec);
         const fs::path staged = sets_ / (name + "." + digest(built.string()) + ".tmp");
-        std::ofstream(staged, std::ios::trunc) << shared;
+        std::ofstream(staged, std::ios::binary | std::ios::trunc) << shared;
         fs::rename(staged, set, ec);
       }
       own += "set\t" + name + "\n";
     }
     const fs::path staged(key_of(built).string() + ".tmp");
-    std::ofstream(staged, std::ios::trunc) << own;
+    std::ofstream(staged, std::ios::binary | std::ios::trunc) << own;
     std::error_code ec;
     fs::rename(staged, key_of(built), ec);
     forget(key_of(built).string());
@@ -475,7 +573,14 @@ class Records {
     return now;
   }
 
-  bool of_a_library(const std::string& file) const {
+  bool of_a_library(const std::string& name) const {
+#if defined(_WIN32)
+    std::string file = name;
+    std::replace(file.begin(), file.end(), '\\', '/');
+    if (file.size() > 2 && file.compare(1, 2, ":/") == 0 && file.find("/Program Files") == 2) return true;
+#else
+    const std::string& file = name;
+#endif
     for (const std::string_view start : {std::string_view(library_prefix_), std::string_view("/Library/"), std::string_view("/Applications/"),
                                          std::string_view("/usr/"), std::string_view("/opt/")}) {
       if (!start.empty() && file.rfind(start, 0) == 0) return true;
@@ -498,6 +603,7 @@ class Builder {
         clang_(compiler_version.find("clang") != std::string::npos),
         records_(options_.prefix.generic_string() + "/", options_.work / "sets") {
     flags_ = {"-std=c++20"};
+    for (const auto& flag : system_flags()) flags_.push_back(flag);
     if (options_.type == "Release") flags_.insert(flags_.end(), {"-O3", "-DNDEBUG"});
     else if (options_.type == "Debug") flags_.push_back("-g");
     else flags_.insert(flags_.end(), {"-O2", "-g", "-DNDEBUG"});
@@ -647,14 +753,20 @@ class Builder {
 
   void link(const Program& program, const std::vector<fs::path>& objects, Result& result) {
     const fs::path folder = options_.work / "bin" / program.id;
+#if defined(_WIN32)
+    result.binary = folder / (program.stem + ".exe");
+#else
     result.binary = folder / program.stem;
+#endif
     std::vector<std::string> command{options_.compiler};
     // The compile-only flags mean nothing to the link; the optimisation, debug and target ones do.
     for (const auto& flag : flags_) {
       if (flag.rfind("-O", 0) == 0 || flag == "-g" || flag.rfind("-f", 0) == 0 || flag.rfind("-m", 0) == 0) command.push_back(flag);
     }
     for (const auto& object : objects) command.push_back(object.string());
-#if defined(__APPLE__)
+#if defined(_WIN32)
+    command.insert(command.end(), sdk_.libraries.begin(), sdk_.libraries.end());
+#elif defined(__APPLE__)
     command.insert(command.end(), {"-Wl,-search_paths_first", "-Wl,-headerpad_max_install_names"});
     command.insert(command.end(), sdk_.libraries.begin(), sdk_.libraries.end());
 #else
@@ -663,7 +775,9 @@ class Builder {
     command.push_back("-Wl,--end-group");
 #endif
     command.insert(command.end(), sdk_.system.begin(), sdk_.system.end());
+#if !defined(_WIN32)
     command.push_back("-Wl,-rpath," + (options_.prefix / "lib").string());
+#endif
     for (const auto& word : words_of_variable("LDFLAGS")) command.push_back(word);
 
     std::string wanted = identity_;
@@ -681,6 +795,13 @@ class Builder {
     command.insert(command.end(), {"-o", staged.string()});
     std::mutex printing;
     say(printing, "linking " + program.stem, command);
+#if defined(_WIN32)
+    // The objects and libraries are more than a Windows command line holds, so they are handed over in a file.
+    command = in_response_file(command, folder / (program.stem + ".rsp"));
+    for (const auto& entry : fs::directory_iterator(options_.prefix / "bin", ec)) {  // DLLs are found beside the program
+      if (entry.path().extension() == ".dll") fs::copy_file(entry.path(), folder / entry.path().filename(), fs::copy_options::update_existing, ec);
+    }
+#endif
     const ToolResult done = options_.run(command);
     result.output += done.output;
     if (done.code != 0) {

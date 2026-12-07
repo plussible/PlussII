@@ -24,6 +24,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <functional>
 #include <optional>
 #include <regex>
@@ -111,6 +112,10 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
   STARTUPINFOW startup{};
   startup.cb = sizeof(startup);
   PROCESS_INFORMATION process{};
+  // The output file's handle can be inherited, so no other program may be started between opening and closing it here, or
+  // it would hold this one's file open.
+  static std::mutex starting;
+  std::unique_lock<std::mutex> alone(starting);
   HANDLE log = INVALID_HANDLE_VALUE;
   fs::path log_path;
   if (capture) {
@@ -123,9 +128,11 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
     startup.hStdError = log;
   }
   const std::wstring where = folder.empty() ? std::wstring() : folder.wstring();
-  if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, capture, 0, nullptr, where.empty() ? nullptr : where.c_str(), &startup, &process)) {
+  const BOOL started = CreateProcessW(nullptr, command.data(), nullptr, nullptr, capture, 0, nullptr, where.empty() ? nullptr : where.c_str(), &startup, &process);
+  if (log != INVALID_HANDLE_VALUE) CloseHandle(log);  // the program has its own handle to it now
+  alone.unlock();
+  if (!started) {
     outcome.output = "could not start '" + args.front() + "'";
-    if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
     return outcome;
   }
   WaitForSingleObject(process.hProcess, INFINITE);
@@ -133,8 +140,7 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
   GetExitCodeProcess(process.hProcess, &code);
   CloseHandle(process.hProcess);
   CloseHandle(process.hThread);
-  if (log != INVALID_HANDLE_VALUE) {
-    CloseHandle(log);
+  if (capture) {
     std::ifstream in(log_path, std::ios::binary);
     outcome.output.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     std::error_code ignored;
@@ -309,8 +315,9 @@ void usage() {
             << "  pluss kernel purge [--yes]                         remove every PlussII kernel, after asking\n"
             << "  pluss doctor                                       check that this machine can build\n"
             << "  pluss version                                      print the version\n\n"
-            << "Programs are built by pluss itself with the C++ compiler (CXX, CXXFLAGS and LDFLAGS are honoured); no CMake\n"
-            << "is needed for them. Project folders use their CMakeLists.txt. PLUSS_USE_CMAKE=1 builds programs with CMake too.\n"
+            << "pluss builds programs and pluss.toml projects itself with the C++ compiler (CXX, CXXFLAGS and LDFLAGS are\n"
+            << "honoured; on Windows it is clang++); no CMake is needed. A folder with only a CMakeLists.txt is built with CMake,\n"
+            << "and PLUSS_USE_CMAKE=1 builds programs with CMake too.\n"
             << "Set PLUSS_CMAKE_ARGS to add arguments to the CMake configure step.\n";
 }
 
@@ -702,25 +709,21 @@ const NativeToolchain& native_toolchain(const fs::path& prefix) {
   static std::optional<NativeToolchain> found;
   if (found) return *found;
   NativeToolchain toolchain;
-#if defined(_WIN32)
-  toolchain.why = "the built-in builder does not cover Windows yet";
-#else
   if (std::getenv("PLUSS_USE_CMAKE") != nullptr) {
     toolchain.why = "PLUSS_USE_CMAKE is set";
   } else if (const char* args = std::getenv("PLUSS_CMAKE_ARGS"); args != nullptr && *args != '\0') {
     toolchain.why = "PLUSS_CMAKE_ARGS is set, which only CMake reads";
   } else {
-    const char* cxx = std::getenv("CXX");
-    toolchain.compiler = cxx != nullptr && *cxx != '\0' ? cxx : "c++";
-    const Outcome version = run_program({toolchain.compiler, "--version"}, /*capture=*/true);
-    if (version.code != 0) {
-      toolchain.why = "no C++ compiler: '" + toolchain.compiler + "' does not run (set CXX to one that does)";
-    } else {
-      toolchain.version = version.output;
+    const auto run = [](const std::vector<std::string>& command) {
+      const Outcome done = run_program(command, /*capture=*/true);
+      return pluss_cli::native::ToolResult{done.code, done.output};
+    };
+    if (const auto compiler = pluss_cli::native::find_compiler(run, toolchain.why)) {
+      toolchain.compiler = compiler->cxx;
+      toolchain.version = compiler->version;
       toolchain.sdk = pluss_cli::native::SdkReader::read(prefix, toolchain.why);
     }
   }
-#endif
   found = std::move(toolchain);
   return *found;
 }
@@ -1163,21 +1166,20 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
 // As many compiles at once as there are cores, and no more than the memory carries (large C++ files take gigabytes).
 unsigned project_jobs() {
   const unsigned cores = std::max(1u, std::thread::hardware_concurrency());
+  unsigned long long gigabytes = 0;
 #if defined(_WIN32)
-  return cores;
+  MEMORYSTATUSEX memory{};
+  memory.dwLength = sizeof(memory);
+  if (GlobalMemoryStatusEx(&memory)) gigabytes = memory.ullTotalPhys >> 30;
 #else
   const long pages = sysconf(_SC_PHYS_PAGES), size = sysconf(_SC_PAGE_SIZE);
-  if (pages <= 0 || size <= 0) return cores;
-  const auto gigabytes = static_cast<unsigned long long>(pages) * static_cast<unsigned long long>(size) >> 30;
-  return std::max(1u, std::min<unsigned>(cores, static_cast<unsigned>(std::max<unsigned long long>(2, gigabytes * 2 / 3))));
+  if (pages > 0 && size > 0) gigabytes = static_cast<unsigned long long>(pages) * static_cast<unsigned long long>(size) >> 30;
 #endif
+  if (gigabytes == 0) return cores;
+  return std::max(1u, std::min<unsigned>(cores, static_cast<unsigned>(std::max<unsigned long long>(2, gigabytes * 2 / 3))));
 }
 
 int command_native_project(const fs::path& prefix, const fs::path& file, const std::vector<std::string>& args, const std::string& command) {
-#if defined(_WIN32)
-  std::cerr << "pluss: pluss.toml projects are built on macOS and Linux; on Windows use the project's CMake files.\n";
-  return 2;
-#else
   namespace project = pluss_cli::project;
   const bool run = command == "run", test = command == "test";
   std::vector<std::string> wanted, filters, program_args;
@@ -1216,23 +1218,26 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
   }
   if (!program_args.empty() && !run) { std::cerr << "pluss " << command << ": program arguments are only for pluss run\n"; return 2; }
   try {
-#if defined(__APPLE__)
+#if defined(_WIN32)
+    const std::string platform = "windows";
+#elif defined(__APPLE__)
     const std::string platform = "macos";
 #else
     const std::string platform = "linux";
 #endif
     const project::Project loaded = project::ProjectReader::read(file, read_text(file), platform);
-    const auto variable = [](const char* name, const char* otherwise) {
-      const char* value = std::getenv(name);
-      return std::string(value != nullptr && *value != '\0' ? value : otherwise);
-    };
     options.prefix = prefix;
     options.profile = profile;
-    options.compiler = variable("CXX", "c++");
-    options.c_compiler = variable("CC", "cc");
-    const Outcome version = run_program({options.compiler, "--version"}, /*capture=*/true);
-    if (version.code != 0) { std::cerr << "pluss: no C++ compiler: '" << options.compiler << "' does not run (set CXX)\n"; return 1; }
-    options.compiler_version = version.output;
+    std::string why;
+    const auto compiler = pluss_cli::native::find_compiler([](const std::vector<std::string>& words) {
+      const Outcome done = run_program(words, /*capture=*/true);
+      return pluss_cli::native::ToolResult{done.code, done.output};
+    }, why);
+    if (!compiler) { std::cerr << "pluss: " << why << "\n"; return 1; }
+    options.compiler = compiler->cxx;
+    options.c_compiler = compiler->c;
+    options.archiver = compiler->archiver;
+    options.compiler_version = compiler->version;
     options.run = [root = loaded.root](const std::vector<std::string>& words) {
       const Outcome done = run_program(words, /*capture=*/true, root);
       return pluss_cli::native::ToolResult{done.code, done.code != 0 && done.output.empty() ? "'" + words.front() + "' failed\n" : done.output};
@@ -1324,7 +1329,6 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     std::cerr << "pluss: " << mistake.what << "\n";
     return 2;
   }
-#endif
 }
 
 int command_project(const fs::path& prefix, const std::vector<std::string>& args, bool run) {

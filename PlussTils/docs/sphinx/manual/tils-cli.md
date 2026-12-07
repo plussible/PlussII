@@ -21,7 +21,7 @@ The command finds everything from where it sits, so it works wherever the downlo
 | `pluss run --parallel a.cpp b.cpp` | builds the programs, then runs them at the same time; each one's output is printed whole, in the order named, under its name and exit code |
 | `pluss run --report file.cpp` | runs the program and also writes `file-report.html`: everything it printed, and every table and plot it showed, in order, with its source (`--report=page.html` names the page) |
 | `pluss check file.cpp [--json]` | builds without running and lists the compiler's and linker's errors (`--json` as data; `-` reads the code from standard input) |
-| `pluss new name` | creates a project folder with a `CMakeLists.txt`, a `main.cpp`, a CMake preset that points at this download, a `.gitignore` and a short README |
+| `pluss new name` | creates a project folder with a `pluss.toml`, a `main.cpp`, a `.gitignore`, a short README, and a `CMakeLists.txt` with a preset that points at this download for those who build with CMake |
 | `pluss doctor` | builds and runs a test program against this download, and says what is missing if it cannot |
 | `pluss kernel install [name]` | registers a notebook kernel for Jupyter and VS Code, under a name of your own if you give one (the name is also what they show) (see "Notebooks (preview)") |
 | `pluss kernel check [--name name] [--fix] [notebook ...]` | checks a kernel and VS Code, and the notebooks named |
@@ -60,19 +60,19 @@ Set `PLUSS_CACHE_DIR` to choose a different build-cache folder.
 
 ### How a program is built
 
-On macOS and Linux `run`, `check` and `doctor` build with the compiler alone. The download records what its libraries need (definitions, header folders, libraries, frameworks) and `pluss` reads those records.
+`run`, `check` and `doctor` build with the compiler alone. The download records what its libraries need (definitions, header folders, libraries, frameworks) and `pluss` reads those records.
 
-- **Compiler.** `c++` from your `PATH`, or the one named by `CXX`. `CXXFLAGS` and `LDFLAGS` are added to every compile and link.
+- **Compiler.** The one named by `CXX`; otherwise `c++` from your `PATH`, and on Windows `clang++` (see below). `CXXFLAGS` and `LDFLAGS` are added to every compile and link.
 - **What is rebuilt.** A source is compiled again when its text, or the text of a header it includes, has changed. Changing the flags, the compiler or the download rebuilds as well. Saving a file without changing it rebuilds nothing.
 - **At once.** Sources are compiled together, up to one per core and at most eight; `--jobs N` sets the number. When several programs are named, everything they need is compiled together before the first one runs.
 
 Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMAKE_ARGS` does the same, since only CMake reads those arguments.
 
-On Windows `run` and `doctor` still build with CMake, using the Visual Studio 2022 generator with the ClangCL toolset, which is what the download is built with. Set `PLUSS_CMAKE_ARGS` to add arguments to the CMake configure step on any system.
+**Windows.** The download is built with ClangCL, so `pluss` compiles with `clang++`: the one on your `PATH`, from LLVM, or the one Visual Studio installs with its "C++ Clang tools for Windows" component. The Visual Studio C++ build tools must be installed either way. Without a `clang++`, programs are built with CMake and the Visual Studio generator instead.
 
 ## Projects: pluss.toml
 
-A project of any size is described by one file, `pluss.toml`, at its top. It says what the targets are and what each is made of; `pluss` works out the order, builds as much at once as the machine takes, and rebuilds only what a change affects. No CMake is involved (macOS and Linux).
+A project of any size is described by one file, `pluss.toml`, at its top. It says what the targets are and what each is made of; `pluss` works out the order, builds as much at once as the machine takes, and rebuilds only what a change affects. No CMake is involved, on macOS, Linux and Windows.
 
 | Command | What it does |
 |---|---|
@@ -129,9 +129,11 @@ flags = ["-O1", "-g", "-fsanitize=address"]
 link = ["-fsanitize=address"]
 ```
 
-**Keys of a target.** `type`, `sources`, `exclude`, `deps`, `include`, `define`, `flags`, `link`, their `public-` forms, `objcxx-flags` (for `.mm` files), `standard`, `pch` (a header to precompile; targets that use `pluss` precompile it unless this is `"none"`), `args`, `cwd` and `needs` (generators to run first). A table such as `[target.core.macos]` or `[target.core.linux]` adds to the target on that system only.
+**Keys of a target.** `type`, `sources`, `exclude`, `deps`, `include`, `define`, `flags`, `link`, their `public-` forms, `objcxx-flags` (for `.mm` files), `standard`, `pch` (a header to precompile; targets that use `pluss` precompile it unless this is `"none"`), `args` (what `pluss run` and `pluss test` give the program; words after `--` follow them), `cwd` and `needs` (generators to run first). A table such as `[target.core.macos]`, `[target.core.linux]` or `[target.core.windows]` adds to the target on that system only.
 
 **Words that stand for something.** `${project}`, `${build}`, `${gen}` (where generated files go; it is on every target's include path), `${env:NAME}`, and `${target:name}` (the built file of a target, so a generator can run a program the project builds).
+
+**Shared libraries on Windows** export only what is marked `__declspec(dllexport)`, as with any DLL.
 
 **What is rebuilt.** A file is compiled again when it, a header it includes, or the way it is compiled changed. A generator runs again when one of its inputs or its command changed, and what depends on its output is rebuilt only if the output actually differs. Libraries and programs are linked again only when something in them changed. Nothing is written beside your sources: objects, libraries (`lib/`), programs (`bin/`), generated files and a `compile_commands.json` for editors are in the build folder.
 
@@ -153,15 +155,14 @@ $ pluss doctor
 
 ```text
 pluss 0.0.6 (development)
-  [ok]   CMake package files found
-  [ok]   a C++ compiler was found and CMake can use this download
+  [ok]   C++ compiler: Apple clang version 21.0.0 (clang-2100.4.1.1)
   [ok]   a test program compiled and linked against this download
   [ok]   the test program ran
 sum:       6
-Everything needed is in place.
+Everything needed to run programs is in place.
 ```
 
-The full result also names the detected package path, CMake and compiler versions, operating system, and compute platforms. This development build used a local dependency prefix; released archives may carry their own dependencies.
+The full result also names the download's path, the compiler the libraries were built with, the operating system and the compute platforms.
 
 ### Example 2
 
@@ -329,11 +330,17 @@ The report path follows the current directory; this example was run in a tempora
 
 ### Example 6
 
-`pluss new` creates a normal CMake project. The generated preset names the distribution that created it. Without CMake installed, `pluss run main.cpp` builds and runs it. With CMake, build and run the project using these commands:
+`pluss new` creates a project that `pluss` builds on its own:
 
 ```text
 $ pluss new research_app
 $ cd research_app
+$ pluss run
+```
+
+The folder also holds a `CMakeLists.txt`, with a preset that names the download that created it. To build with CMake instead:
+
+```text
 $ cmake --preset default
 $ cmake --build --preset default
 $ ./build/research_app
@@ -342,7 +349,6 @@ $ ./build/research_app
 **Output excerpts**
 
 ```text
-created /private/tmp/pluss-cli-doc/research_app
 -- Configuring done
 -- Generating done
 [100%] Built target research_app
@@ -351,7 +357,7 @@ created /private/tmp/pluss-cli-doc/research_app
 [8 cs x 3 feat]
 ```
 
-This development build required an extra CMake dependency prefix at configuration time. The generated `main.cpp` reads the built-in sales data and prints its first rows and summary statistics. Once the project grows, add sources and targets to its `CMakeLists.txt` as in any other CMake project.
+This development build required an extra CMake dependency prefix at configuration time. The generated `main.cpp` reads the built-in sales data and prints its first rows and summary statistics. Once the project grows, add sources and targets to its `pluss.toml` (see Projects: pluss.toml above), or to its `CMakeLists.txt` if you build with CMake.
 
 ### Example 7
 
