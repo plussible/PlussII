@@ -2,7 +2,8 @@
 
 ## Current implementation
 
-Nothing below uses CMake on macOS or Linux.
+Nothing below uses CMake, on macOS, Linux or Windows (`tools/check_pluss_build.py`, run on all three by the
+`pluss build check` workflow).
 
 **Programs** (`native_build.h`). The download's exported target files (`lib/cmake`) are read for definitions, include
 folders, link order, frameworks and bundled libraries; `<pluss/pluss.h>` is precompiled once per profile; each source is
@@ -10,7 +11,8 @@ compiled only when it or a header it includes changed (full compiler dependency 
 files, time and size for library and system headers); all programs named are compiled in parallel and linked. The identity
 of a build covers the compiler's version, the flags and the download's libraries. `--clean`, `--jobs`, `CXX`, `CXXFLAGS`
 and `LDFLAGS` are honoured. A download that links something the reader does not know is refused with its name and built
-with CMake instead; so are Windows, `PLUSS_USE_CMAKE` and `PLUSS_CMAKE_ARGS`.
+with CMake instead; so are `PLUSS_USE_CMAKE` and `PLUSS_CMAKE_ARGS`. On Windows the compiler is `clang++` for the
+Microsoft runtime, with the Visual Studio C++ build tools.
 
 **Projects** (`project_file.h`, `project_build.h`). `pluss.toml` declares executables, static and shared libraries,
 tests, generators (a template or a command given as a list of words), external dependencies (link words or pkg-config with
@@ -30,7 +32,7 @@ using its file API to find targets and artifacts. This is a compatibility bridge
 build: the libraries, their code generators and a few test programs. It is a proof that the engine handles a large
 project, not yet a replacement for the CMake build: it does not stage a distribution.
 
-**Not done.** Windows. Installation and staging rules. A newly added header that shadows one already used is not noticed
+**Not done.** Installation and staging rules. Building PlussII itself has been tried on macOS only. A newly added header that shadows one already used is not noticed
 until the source changes.
 
 ## Product contract
