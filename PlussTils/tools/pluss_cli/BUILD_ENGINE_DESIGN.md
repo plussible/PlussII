@@ -2,34 +2,36 @@
 
 ## Current implementation
 
-**Programs are built without CMake (macOS, Linux).** `native_build.h` reads the download's exported target files
-(`lib/cmake`) for definitions, include folders, link order, frameworks and bundled libraries; precompiles
-`<pluss/pluss.h>` once per profile; compiles each source only when it or a header it includes changed (full compiler
-dependency files, content digests for the user's files, time and size for library and system headers); compiles in
-parallel across all programs named; and links. The identity of a build covers the compiler's version, the flags and the
-download's libraries. `--clean`, `--jobs`, `CXX`, `CXXFLAGS`, `LDFLAGS` are honoured. A download that links something
-the reader does not know is refused with its name and built with CMake instead; so are Windows, `PLUSS_USE_CMAKE` and
-`PLUSS_CMAKE_ARGS`. This is release gate 1 for macOS; Linux is implemented and not yet verified, Windows is not done.
-Not handled: a newly added header that shadows one already used is not noticed until the source changes.
+Nothing below uses CMake on macOS or Linux.
 
-**Project folders still go through CMake**, as follows.
+**Programs** (`native_build.h`). The download's exported target files (`lib/cmake`) are read for definitions, include
+folders, link order, frameworks and bundled libraries; `<pluss/pluss.h>` is precompiled once per profile; each source is
+compiled only when it or a header it includes changed (full compiler dependency files, content digests for the user's
+files, time and size for library and system headers); all programs named are compiled in parallel and linked. The identity
+of a build covers the compiler's version, the flags and the download's libraries. `--clean`, `--jobs`, `CXX`, `CXXFLAGS`
+and `LDFLAGS` are honoured. A download that links something the reader does not know is refused with its name and built
+with CMake instead; so are Windows, `PLUSS_USE_CMAKE` and `PLUSS_CMAKE_ARGS`.
 
-The CLI now accepts `pluss run .`, `pluss run path/to/project --target app`,
-and `pluss build . --target library` for projects with existing CMake build
-rules. It uses CMake's file API to identify executable targets and their
-artifacts, so it does not guess a binary path. A single executable is selected
-automatically; multiple executables require `--target`. The project cache is
-separate from the single-file cache and keyed by project, distribution, and
-build type. The build is guarded by an operating-system file lock. This mode
-still invokes an installed CMake and is a compatibility bridge, not the native
-engine described below.
+**Projects** (`project_file.h`, `project_build.h`). `pluss.toml` declares executables, static and shared libraries,
+tests, generators (a template or a command given as a list of words), external dependencies (link words or pkg-config with
+a version), per-platform additions and profiles. The reader is strict: unknown keys, missing targets, cycles and patterns
+that match nothing are reported with their line before anything runs. Steps are scheduled longest remaining chain first,
+using the times of the last build. The build folder holds `bin/`, `lib/`, generated files and `compile_commands.json`.
 
-Locally verified on macOS: a generated Pluss project runs with no manual
-configure or build command; a project with a Pluss-linked static library and
-two executables selects and runs each target; an ambiguous run lists its
-executable choices; the PlussII source repository builds its own CLI target.
-Linux and Windows project-mode checks, full PlussII source staging, and the
-native no-CMake path remain release gates.
+**What makes an incremental build safe.** A record lists every input of an output. Library and system headers are listed
+once, in a set shared by all the records that use them. Before work starts the old record is removed and the file system's
+time is noted, so an interrupted run cannot leave an old record beside a new file, and an input saved while the work ran
+is treated as changed.
+
+**Existing CMake projects** (a folder with `CMakeLists.txt` and no `pluss.toml`) still run through the installed CMake,
+using its file API to find targets and artifacts. This is a compatibility bridge.
+
+**PlussII itself.** The repository's `pluss.toml` is written by `tools/make_pluss_manifest.py` from a configured CMake
+build: the libraries, their code generators and a few test programs. It is a proof that the engine handles a large
+project, not yet a replacement for the CMake build: it does not stage a distribution.
+
+**Not done.** Windows. Installation and staging rules. A newly added header that shadows one already used is not noticed
+until the source changes.
 
 ## Product contract
 
@@ -77,13 +79,6 @@ by an operating-system lock. Unchanged inputs do not recompile or relink.
 Changing a header, compiler flag, library, generated input, or dependency
 rebuilds precisely the affected targets. Generated files and intermediate
 objects stay outside source directories.
-
-The current command generates a temporary CMake project and invokes `cmake`.
-That remains a compatibility path until the native engine passes the gates
-below; it must not be silently described as a CMake-free build. An existing
-CMake project can be run through a compatibility adapter, but doing so uses its
-existing CMake rules. Porting that project to a native Pluss project file is
-required to remove CMake internally.
 
 ## Release gates
 
