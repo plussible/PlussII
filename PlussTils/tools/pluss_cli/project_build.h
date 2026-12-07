@@ -898,6 +898,7 @@ class Planner {
     }
     for (const Dependency* dependency : needs.dependencies) add(settings_of(*dependency).public_link);
     if (needs.pluss) {
+      native::copy_download_dlls(options_.prefix, options_.build / "bin");
       words.insert(words.end(), sdk().libraries.begin(), sdk().libraries.end());
       words.insert(words.end(), sdk().system.begin(), sdk().system.end());
 #if !defined(_WIN32)
