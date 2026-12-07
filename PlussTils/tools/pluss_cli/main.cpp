@@ -11,6 +11,7 @@
 #include <pluss/version.h>
 #include "cmake_file_api.h"
 #include "native_build.h"
+#include "project_build.h"
 
 #include <algorithm>
 #include <cctype>
@@ -102,7 +103,7 @@ struct Outcome {
   return out;
 }
 
-Outcome run_program(const std::vector<std::string>& args, bool capture) {
+Outcome run_program(const std::vector<std::string>& args, bool capture, const fs::path& folder = {}) {
   Outcome outcome;
   std::wstring command;
   for (const auto& arg : args) command += (command.empty() ? L"" : L" ") + quoted(wide(arg));
@@ -121,7 +122,8 @@ Outcome run_program(const std::vector<std::string>& args, bool capture) {
     startup.hStdOutput = log;
     startup.hStdError = log;
   }
-  if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, capture, 0, nullptr, nullptr, &startup, &process)) {
+  const std::wstring where = folder.empty() ? std::wstring() : folder.wstring();
+  if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, capture, 0, nullptr, where.empty() ? nullptr : where.c_str(), &startup, &process)) {
     outcome.output = "could not start '" + args.front() + "'";
     if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
     return outcome;
@@ -144,7 +146,7 @@ Outcome run_program(const std::vector<std::string>& args, bool capture) {
 
 #else
 
-Outcome run_program(const std::vector<std::string>& args, bool capture) {
+Outcome run_program(const std::vector<std::string>& args, bool capture, const fs::path& folder = {}) {
   Outcome outcome;
   std::vector<char*> argv;
   for (const auto& arg : args) argv.push_back(const_cast<char*>(arg.c_str()));
@@ -158,6 +160,12 @@ Outcome run_program(const std::vector<std::string>& args, bool capture) {
     posix_spawn_file_actions_addopen(&actions, 1, log_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
     posix_spawn_file_actions_adddup2(&actions, 1, 2);
   }
+  // The child's own working folder, so programs run at the same time can each have theirs.
+  const std::string where = folder.string();
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"  // the unsuffixed name only exists from macOS 26 on
+  if (!where.empty()) posix_spawn_file_actions_addchdir_np(&actions, where.c_str());
+#pragma GCC diagnostic pop
   pid_t pid = 0;
   const int started = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
   posix_spawn_file_actions_destroy(&actions);
@@ -276,10 +284,11 @@ bool write_if_changed(const fs::path& path, const std::string& text) {
 
 void usage() {
   std::cout << "pluss " << PLUSS_VERSION_STRING << " (" << PLUSS_RELEASE_CHANNEL << ")\n\n"
-            << "  pluss run [project-dir] [--target name] [-- args]  build and run an executable in a CMake project\n"
-            << "  pluss build [project-dir] [--target name]         build project targets without running\n"
-            << "      --jobs N                project build concurrency (default: up to 4 jobs)\n"
-            << "      --build-dir path        reuse a specified project build directory\n"
+            << "  pluss run [--target name] [-- args]               build and run a program of the project here (pluss.toml,\n"
+            << "                                                     or CMakeLists.txt)\n"
+            << "  pluss build [target ...]                          build the project's targets\n"
+            << "  pluss test [name ...]                             build and run the project's tests, several at once\n"
+            << "      --release | --debug | --profile name   --jobs N   --build-dir path   --clean   --verbose   -k (keep going)\n"
             << "  pluss run program.cpp [more.cpp ...] [-- args]     build each program (a file with main) and run it; the\n"
             << "                                                     .cpp beside each local header it includes is built in\n"
             << "      --release | --debug     build type (default: RelWithDebInfo)\n"
@@ -1121,6 +1130,203 @@ std::optional<std::vector<ProjectTarget>> project_targets(const fs::path& build,
   return result;
 }
 
+// ---- projects described by pluss.toml -----------------------------------------------------------------
+
+// The project file named by a folder argument, or the nearest one at or above the current folder. Where the words after a
+// command are names (targets for build, tests for test), only one written as a path, such as ./part, means a folder: a
+// project's targets are often called what its folders are called.
+std::optional<fs::path> project_file_for(const std::vector<std::string>& args, bool words_are_names = false) {
+  std::error_code ec;
+  bool in_a_project = false;
+  for (fs::path folder = fs::current_path(); words_are_names && !folder.empty(); folder = folder.parent_path()) {
+    in_a_project = fs::is_regular_file(folder / "pluss.toml", ec);
+    if (in_a_project || fs::is_regular_file(folder / "CMakeLists.txt", ec) || folder == folder.root_path()) break;
+  }
+  for (std::size_t i = 0; i < args.size() && args[i] != "--"; ++i) {
+    if (args[i] == "--target" || args[i] == "--build-dir" || args[i] == "--jobs" || args[i] == "--profile") {
+      ++i;
+      continue;
+    }
+    const bool path = args[i] == "." || args[i] == ".." || args[i].find_first_of("/\\") != std::string::npos;
+    if (args[i].rfind("-", 0) != 0 && (path || !in_a_project) && fs::is_directory(args[i], ec)) {
+      const fs::path file = fs::weakly_canonical(fs::path(args[i])) / "pluss.toml";
+      return fs::is_regular_file(file, ec) ? std::optional<fs::path>(file) : std::nullopt;
+    }
+  }
+  for (fs::path folder = fs::current_path(); !folder.empty(); folder = folder.parent_path()) {
+    if (fs::is_regular_file(folder / "pluss.toml", ec)) return folder / "pluss.toml";
+    if (fs::is_regular_file(folder / "CMakeLists.txt", ec) || folder == folder.root_path()) break;
+  }
+  return std::nullopt;
+}
+
+// As many compiles at once as there are cores, and no more than the memory carries (large C++ files take gigabytes).
+unsigned project_jobs() {
+  const unsigned cores = std::max(1u, std::thread::hardware_concurrency());
+#if defined(_WIN32)
+  return cores;
+#else
+  const long pages = sysconf(_SC_PHYS_PAGES), size = sysconf(_SC_PAGE_SIZE);
+  if (pages <= 0 || size <= 0) return cores;
+  const auto gigabytes = static_cast<unsigned long long>(pages) * static_cast<unsigned long long>(size) >> 30;
+  return std::max(1u, std::min<unsigned>(cores, static_cast<unsigned>(std::max<unsigned long long>(2, gigabytes * 2 / 3))));
+#endif
+}
+
+int command_native_project(const fs::path& prefix, const fs::path& file, const std::vector<std::string>& args, const std::string& command) {
+#if defined(_WIN32)
+  std::cerr << "pluss: pluss.toml projects are built on macOS and Linux; on Windows use the project's CMake files.\n";
+  return 2;
+#else
+  namespace project = pluss_cli::project;
+  const bool run = command == "run", test = command == "test";
+  std::vector<std::string> wanted, filters, program_args;
+  std::string profile = "relwithdebinfo";
+  std::optional<fs::path> build;
+  project::BuildOptions options;
+  options.jobs = project_jobs();
+  bool clean = false, after_separator = false;
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string& arg = args[i];
+    std::error_code ec;
+    if (after_separator) { program_args.push_back(arg); continue; }
+    if (arg == "--") { after_separator = true; continue; }
+    const bool takes_value = arg == "--target" || arg == "--profile" || arg == "--build-dir" || arg == "--jobs";
+    if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
+    if (arg == "--target") wanted.push_back(args[++i]);
+    else if (arg == "--profile") profile = args[++i];
+    else if (arg == "--release") profile = "release";
+    else if (arg == "--debug") profile = "debug";
+    else if (arg == "--build-dir") build = fs::absolute(args[++i]);
+    else if (arg == "--clean") clean = true;
+    else if (arg == "--verbose") options.verbose = true;
+    else if (arg == "-k" || arg == "--keep-going") options.keep_going = true;
+    else if (arg == "--jobs") {
+      const std::string value = args[++i];
+      if (value.empty() || value.size() > 3 || value.find_first_not_of("0123456789") != std::string::npos || std::stoul(value) == 0) {
+        std::cerr << "pluss " << command << ": --jobs needs a number from 1 to 999\n";
+        return 2;
+      }
+      options.jobs = static_cast<unsigned>(std::stoul(value));
+    }
+    else if (arg.rfind("-", 0) != 0 && fs::is_directory(arg, ec) && fs::weakly_canonical(fs::path(arg)) / "pluss.toml" == file) continue;
+    else if (arg.rfind("-", 0) != 0 && test) filters.push_back(arg);
+    else if (arg.rfind("-", 0) != 0 && command == "build") wanted.push_back(arg);
+    else { std::cerr << "pluss " << command << ": unexpected argument '" << arg << "' (put program arguments after --)\n"; return 2; }
+  }
+  if (!program_args.empty() && !run) { std::cerr << "pluss " << command << ": program arguments are only for pluss run\n"; return 2; }
+  try {
+#if defined(__APPLE__)
+    const std::string platform = "macos";
+#else
+    const std::string platform = "linux";
+#endif
+    const project::Project loaded = project::ProjectReader::read(file, read_text(file), platform);
+    const auto variable = [](const char* name, const char* otherwise) {
+      const char* value = std::getenv(name);
+      return std::string(value != nullptr && *value != '\0' ? value : otherwise);
+    };
+    options.prefix = prefix;
+    options.profile = profile;
+    options.compiler = variable("CXX", "c++");
+    options.c_compiler = variable("CC", "cc");
+    const Outcome version = run_program({options.compiler, "--version"}, /*capture=*/true);
+    if (version.code != 0) { std::cerr << "pluss: no C++ compiler: '" << options.compiler << "' does not run (set CXX)\n"; return 1; }
+    options.compiler_version = version.output;
+    options.run = [root = loaded.root](const std::vector<std::string>& words) {
+      const Outcome done = run_program(words, /*capture=*/true, root);
+      return pluss_cli::native::ToolResult{done.code, done.code != 0 && done.output.empty() ? "'" + words.front() + "' failed\n" : done.output};
+    };
+    const fs::path work = cache_root() / "built" / hash_hex(slashes(file) + "|" + profile);
+    options.build = build ? fs::weakly_canonical(*build) : work;
+    std::error_code ec;
+    const fs::path inside = loaded.root.lexically_relative(options.build);
+    if (!inside.empty() && *inside.begin() != "..") { std::cerr << "pluss: the build folder must not be the project or hold it\n"; return 2; }
+    const WorkLock lock(build ? fs::temp_directory_path() / "pluss-project-locks" / hash_hex(slashes(options.build)) : work);
+    if (!lock.acquired()) { std::cerr << "pluss: could not lock the build folder " << options.build.string() << "\n"; return 1; }
+    if (clean && fs::exists(options.build, ec)) {
+      // Only a folder pluss itself built into is deleted.
+      if (!fs::is_directory(options.build / "state", ec) && !fs::is_empty(options.build, ec)) {
+        std::cerr << "pluss: --clean would delete '" << options.build.string() << "', which pluss did not build; remove it yourself\n";
+        return 2;
+      }
+      for (const char* part : {"obj", "lib", "bin", "gen", "pch", "state"}) fs::remove_all(options.build / part, ec);
+      fs::remove(options.build / "compile_commands.json", ec);
+    }
+    if (run) {
+      if (wanted.size() > 1) { std::cerr << "pluss run: name one --target to run\n"; return 2; }
+      if (wanted.empty()) {
+        std::vector<std::string> programs;
+        for (const auto& target : loaded.targets) {
+          if (target.type == "executable") programs.push_back(target.name);
+        }
+        if (programs.size() != 1) {
+          std::cerr << (programs.empty() ? "pluss run: this project has no program; use pluss build or pluss test\n"
+                                         : "pluss run: several programs exist; choose one with --target:\n");
+          for (const auto& name : programs) std::cerr << "  " << name << "\n";
+          return 2;
+        }
+        wanted = programs;
+      }
+      const project::Target* target = loaded.target(wanted.front());
+      if (target != nullptr && target->type != "executable" && target->type != "test") {
+        std::cerr << "pluss run: '" << wanted.front() << "' is a library, not a program\n";
+        return 2;
+      }
+    }
+    if (test) {
+      wanted.clear();
+      for (const auto& target : loaded.targets) {
+        const bool chosen = filters.empty() || std::any_of(filters.begin(), filters.end(), [&](const std::string& f) { return target.name.find(f) != std::string::npos; });
+        if (target.type == "test" && chosen) wanted.push_back(target.name);
+      }
+      if (wanted.empty()) { std::cerr << "pluss test: " << (filters.empty() ? "this project has no target of type \"test\"" : "no test matches") << "\n"; return 2; }
+    }
+    const auto artifacts = project::build_project(loaded, options, wanted);
+    if (!artifacts) return 1;
+    if (command == "build") return 0;
+    if (run) {
+      const auto& program = artifacts->front();
+      std::vector<std::string> words{program.file.string()};
+      words.insert(words.end(), program.args.begin(), program.args.end());
+      words.insert(words.end(), program_args.begin(), program_args.end());
+      return run_program(words, /*capture=*/false, program.cwd).code;
+    }
+    // Tests run at the same time; each one's output is kept apart and shown when it failed.
+    std::atomic<std::size_t> next{0};
+    std::vector<Outcome> outcomes(artifacts->size());
+    std::mutex printing;
+    std::size_t failed = 0;
+    const auto worker = [&] {
+      for (std::size_t i = next++; i < artifacts->size(); i = next++) {
+        const auto& program = (*artifacts)[i];
+        std::vector<std::string> words{program.file.string()};
+        words.insert(words.end(), program.args.begin(), program.args.end());
+        outcomes[i] = run_program(words, /*capture=*/true, program.cwd.empty() ? loaded.root : program.cwd);
+        const std::lock_guard<std::mutex> hold(printing);
+        if (outcomes[i].code == 0) {
+          std::cout << "passed  " << program.name << "\n";
+        } else {
+          ++failed;
+          std::cout << "FAILED  " << program.name << " (exit code " << outcomes[i].code << ")\n" << outcomes[i].output;
+          if (!outcomes[i].output.empty() && outcomes[i].output.back() != '\n') std::cout << "\n";
+        }
+        std::cout.flush();
+      }
+    };
+    std::vector<std::thread> workers;
+    for (unsigned i = 1; i < std::min<std::size_t>(options.jobs, artifacts->size()); ++i) workers.emplace_back(worker);
+    worker();
+    for (auto& thread : workers) thread.join();
+    std::cout << artifacts->size() - failed << " of " << artifacts->size() << " tests passed\n";
+    return failed == 0 ? 0 : 1;
+  } catch (const project::Mistake& mistake) {
+    std::cerr << "pluss: " << mistake.what << "\n";
+    return 2;
+  }
+#endif
+}
+
 int command_project(const fs::path& prefix, const std::vector<std::string>& args, bool run) {
   fs::path source = fs::current_path();
   std::optional<fs::path> requested_build;
@@ -1258,6 +1464,9 @@ int command_run(const std::vector<std::string>& args) {
     return 2;
   }
   const bool has_source = std::any_of(args.begin(), args.end(), [](const std::string& arg) { return is_source(arg); });
+  if (!has_source) {
+    if (const auto file = project_file_for(args)) return command_native_project(prefix, *file, args, "run");
+  }
   if (!has_source && (args.empty() ||
       std::any_of(args.begin(), args.end(), [](const std::string& arg) { return fs::is_directory(arg); }) ||
       fs::is_regular_file(fs::current_path() / "CMakeLists.txt")))
@@ -1500,13 +1709,12 @@ int command_new(const std::vector<std::string>& args) {
                    "  \"buildPresets\": [ { \"name\": \"default\", \"configurePreset\": \"default\" } ]\n"
                    "}\n");
   write_if_changed(dir / ".gitignore", "build/\n");
+  write_if_changed(dir / "pluss.toml", "[project]\nname = \"" + target + "\"\n\n[target." + target + "]\nsources = [\"main.cpp\"]\ndeps = [\"pluss\"]\n");
   write_if_changed(dir / "README.md",
-                   "# " + name + "\n\nA PlussII project. From this folder, run:\n\n```sh\npluss run .\n```\n\n"
+                   "# " + name + "\n\nA PlussII project, described by pluss.toml. From this folder, run:\n\n```sh\npluss run\n```\n\n"
                    "To compile without running, use `pluss build .`. The command finds the PlussII download beside its own executable. "
                    "The CMake files are available for other build tools and editors.\n");
-  // Running the folder follows its CMakeLists.txt; without CMake the program itself is what to run.
-  const bool have_cmake = run_program({"cmake", "--version"}, /*capture=*/true).code == 0;
-  std::cout << "created " << dir.string() << "\n\n  cd " << name << "\n  pluss run " << (have_cmake ? "." : "main.cpp") << "\n";
+  std::cout << "created " << dir.string() << "\n\n  cd " << name << "\n  pluss run\n";
   return 0;
 }
 
@@ -1694,8 +1902,10 @@ int main(int argc, char** argv) {
   const std::string command = args[0];
   args.erase(args.begin());
   if (command == "run") return command_run(args);
-  if (command == "build") {
-    const fs::path prefix = sdk_prefix();
+  if (command == "build" || command == "test") {
+    const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still build
+    if (const auto file = project_file_for(args, true)) return command_native_project(prefix, *file, args, command);
+    if (command == "test") { std::cerr << "pluss test: there is no pluss.toml here or above\n"; return 2; }
     if (prefix.empty()) { std::cerr << "pluss: this program must stay in the extracted PlussII download.\n"; return 2; }
     return command_project(prefix, args, false);
   }

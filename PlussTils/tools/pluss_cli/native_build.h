@@ -29,6 +29,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 namespace pluss_cli::native {
@@ -321,10 +322,181 @@ inline std::vector<std::string> dependencies_in(const std::string& text) {
   return files;
 }
 
+// What built things were made from, and whether they still are. Shared by the program builder and the project builder, with
+// each file looked at once per run however many objects include it.
+class Records {
+ public:
+  Records(std::string library_prefix, fs::path sets) : library_prefix_(std::move(library_prefix)), sets_(std::move(sets)) {}
+
+  static fs::path key_of(const fs::path& built) { return fs::path(built.string() + ".key"); }
+
+  // Something built is current when every file it was made from still is as it was. A file whose time or size moved is read
+  // and compared, so saving a file without changing it rebuilds nothing. For a library's or the system's header an unmoved
+  // time and size is taken as unchanged without reading it; the user's own files are always read. A build's library headers
+  // are mostly the same ones for every object, so they are kept once as a set, which is looked at once per run.
+  bool current(const fs::path& built) {
+    std::error_code ec;
+    if (!fs::is_regular_file(built, ec)) return false;
+    const std::string text = text_of(key_of(built));
+    return !text.empty() && lines_current(text);
+  }
+
+  // Called before something is made again: its old record goes, so an interrupted run cannot leave it beside a new file,
+  // and the file system's own time is taken, to tell afterwards which inputs were written while the work ran.
+  static fs::file_time_type start(const fs::path& built) {
+    std::error_code ec;
+    fs::remove(key_of(built), ec);
+    const fs::path mark(built.string() + ".start");
+    std::ofstream(mark, std::ios::trunc) << '\n';
+    const auto time = fs::last_write_time(mark, ec);
+    fs::remove(mark, ec);
+    return time;
+  }
+
+  // An input written after `started` may not be what the work read, so it is recorded as changed and the next run does the
+  // work again.
+  void remember(const fs::path& built, const fs::path& source, std::vector<std::string> files, fs::file_time_type started) {
+    if (files.empty()) files.push_back(source.string());
+    std::string own, shared;
+    for (const auto& file : files) {
+      const State now = state(file);
+      if (!now.exists) continue;
+      std::string& out = of_a_library(file) ? shared : own;
+      std::error_code ec;
+      const auto written = fs::last_write_time(file, ec);
+      if (!ec && written > started) {
+        out += "0\t0\tchanged\t" + file + "\n";
+        continue;
+      }
+      out += now.time + "\t" + now.size + "\t" + digest_of(file) + "\t" + file + "\n";
+    }
+    if (!shared.empty()) {
+      const std::string name = digest(shared);
+      const fs::path set = sets_ / name;
+      std::error_code ec;
+      if (!fs::is_regular_file(set, ec)) {
+        fs::create_directories(sets_, ec);
+        const fs::path staged = sets_ / (name + "." + digest(built.string()) + ".tmp");
+        std::ofstream(staged, std::ios::trunc) << shared;
+        fs::rename(staged, set, ec);
+      }
+      own += "set\t" + name + "\n";
+    }
+    const fs::path staged(key_of(built).string() + ".tmp");
+    std::ofstream(staged, std::ios::trunc) << own;
+    std::error_code ec;
+    fs::rename(staged, key_of(built), ec);
+    forget(key_of(built).string());
+  }
+
+  // What a file holds now, as a digest.
+  std::string digest_of(const std::string& file) {
+    {
+      const std::lock_guard<std::mutex> lock(mutex_);
+      const auto found = states_.find(file);
+      if (found != states_.end() && !found->second.digest.empty()) return found->second.digest;
+    }
+    const std::string value = digest(text_of(file));
+    const std::lock_guard<std::mutex> lock(mutex_);
+    states_[file].digest = value;
+    return value;
+  }
+
+  // A file that was just written is looked at again.
+  void forget(const std::string& file) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    states_.erase(file);
+  }
+
+ private:
+  struct State {
+    bool looked = false, exists = false;
+    std::string time, size, digest;
+  };
+
+  bool lines_current(const std::string& text) {
+    for (std::size_t start = 0; start < text.size();) {
+      std::size_t end = text.find('\n', start);
+      if (end == std::string::npos) end = text.size();
+      const std::string_view line(text.data() + start, end - start);
+      start = end + 1;
+      if (line.rfind("set\t", 0) == 0) {
+        if (!set_current(std::string(line.substr(4)))) return false;
+        continue;
+      }
+      const std::size_t first = line.find('\t');
+      const std::size_t second = first == std::string_view::npos ? first : line.find('\t', first + 1);
+      const std::size_t third = second == std::string_view::npos ? second : line.find('\t', second + 1);
+      if (third == std::string_view::npos) return false;
+      const std::string file(line.substr(third + 1));
+      const State now = state(file);
+      if (!now.exists) return false;
+      const bool unmoved = line.substr(0, first) == now.time && line.substr(first + 1, second - first - 1) == now.size;
+      if (!(unmoved && of_a_library(file)) && digest_of(file) != line.substr(second + 1, third - second - 1)) return false;
+    }
+    return true;
+  }
+
+  bool set_current(const std::string& name) {
+    {
+      const std::lock_guard<std::mutex> lock(mutex_);
+      const auto found = set_results_.find(name);
+      if (found != set_results_.end()) return found->second;
+    }
+    const std::string text = text_of(sets_ / name);
+    const bool result = !text.empty() && lines_current(text);
+    const std::lock_guard<std::mutex> lock(mutex_);
+    set_results_[name] = result;
+    return result;
+  }
+
+  State state(const std::string& file) {
+    {
+      const std::lock_guard<std::mutex> lock(mutex_);
+      const auto found = states_.find(file);
+      if (found != states_.end() && found->second.looked) return found->second;
+    }
+    State now;
+    now.looked = true;
+    std::error_code ec;
+    const auto time = fs::last_write_time(file, ec);
+    if (!ec) {
+      const auto size = fs::file_size(file, ec);
+      if (!ec) {
+        now.exists = true;
+        now.time = std::to_string(static_cast<long long>(time.time_since_epoch().count()));
+        now.size = std::to_string(size);
+      }
+    }
+    const std::lock_guard<std::mutex> lock(mutex_);
+    State& stored = states_[file];
+    now.digest = stored.digest;
+    stored = now;
+    return now;
+  }
+
+  bool of_a_library(const std::string& file) const {
+    for (const std::string_view start : {std::string_view(library_prefix_), std::string_view("/Library/"), std::string_view("/Applications/"),
+                                         std::string_view("/usr/"), std::string_view("/opt/")}) {
+      if (!start.empty() && file.rfind(start, 0) == 0) return true;
+    }
+    return false;
+  }
+
+  std::string library_prefix_;
+  fs::path sets_;
+  std::mutex mutex_;
+  std::unordered_map<std::string, State> states_;
+  std::unordered_map<std::string, bool> set_results_;
+};
+
 class Builder {
  public:
   Builder(Options options, Sdk sdk, std::string compiler_version)
-      : options_(std::move(options)), sdk_(std::move(sdk)), clang_(compiler_version.find("clang") != std::string::npos) {
+      : options_(std::move(options)),
+        sdk_(std::move(sdk)),
+        clang_(compiler_version.find("clang") != std::string::npos),
+        records_(options_.prefix.generic_string() + "/", options_.work / "sets") {
     flags_ = {"-std=c++20"};
     if (options_.type == "Release") flags_.insert(flags_.end(), {"-O3", "-DNDEBUG"});
     else if (options_.type == "Debug") flags_.push_back("-g");
@@ -343,7 +515,7 @@ class Builder {
     fs::create_directories(options_.work / "obj", ec);
     std::vector<Result> results(programs.size());
     const fs::path header = precompiled_header();
-    const std::string header_made = header.empty() ? std::string("no header") : digest(text_of(key_of(fs::path(header.string() + (clang_ ? ".pch" : ".gch")))));
+    const std::string header_made = header.empty() ? std::string("no header") : digest(text_of(Records::key_of(fs::path(header.string() + (clang_ ? ".pch" : ".gch")))));
     struct Compile {
       fs::path source, object;
       std::vector<fs::path> include_dirs;
@@ -361,7 +533,7 @@ class Builder {
         for (const auto& dir : program.include_dirs[s]) name += "\n" + dir.generic_string();
         const fs::path object = options_.work / "obj" / (digest(name) + ".o");
         const auto [it, fresh] = by_object.emplace(object.string(), compiles.size());
-        if (fresh) compiles.push_back({program.sources[s], object, program.include_dirs[s], {}, !current(object), false, {}});
+        if (fresh) compiles.push_back({program.sources[s], object, program.include_dirs[s], {}, !records_.current(object), false, {}});
         compiles[it->second].programs.push_back(p);
         parts[p].push_back(it->second);
       }
@@ -384,6 +556,7 @@ class Builder {
         const fs::path staged = fs::path(compile.object).replace_extension(".tmp.o");
         command.insert(command.end(), {"-MD", "-MF", listed.string(), "-c", compile.source.string(), "-o", staged.string()});
         say(printing, "compiling " + compile.source.filename().string(), command);
+        const auto started = Records::start(compile.object);
         const ToolResult done = options_.run(command);
         compile.output = done.output;
         if (options_.verbose && !done.output.empty()) {
@@ -399,7 +572,8 @@ class Builder {
           continue;
         }
         fs::rename(staged, compile.object, ignored);
-        remember(compile.object, compile.source, dependencies_in(text_of(listed)));
+        records_.forget(compile.object.string());
+        records_.remember(compile.object, compile.source, dependencies_in(text_of(listed)), started);
       }
     };
     std::vector<std::thread> workers;
@@ -441,51 +615,6 @@ class Builder {
            digest(text_of(file)) + "\t" + file.string();
   }
 
-  // Whether a file belongs to the download or the system rather than to the user: there are thousands of those.
-  bool of_a_library(const std::string& file) const {
-    const std::string download = options_.prefix.generic_string() + "/";
-    for (const std::string_view start : {std::string_view(download), std::string_view("/Library/"), std::string_view("/Applications/"),
-                                         std::string_view("/usr/"), std::string_view("/opt/")}) {
-      if (file.rfind(start, 0) == 0) return true;
-    }
-    return false;
-  }
-
-  // Something built is current when every file it was made from still is as it was. A file whose time or size moved is read
-  // and compared, so saving a file without changing it rebuilds nothing. For a library's header an unmoved time and size is
-  // taken as unchanged without reading it; the user's own files are always read.
-  bool current(const fs::path& built) const {
-    std::error_code ec;
-    if (!fs::is_regular_file(built, ec)) return false;
-    std::ifstream key(key_of(built));
-    std::string line;
-    bool any = false;
-    while (std::getline(key, line)) {
-      const std::size_t first = line.find('\t');
-      const std::size_t second = first == std::string::npos ? first : line.find('\t', first + 1);
-      const std::size_t third = second == std::string::npos ? second : line.find('\t', second + 1);
-      if (third == std::string::npos) return false;
-      const fs::path file = line.substr(third + 1);
-      const auto time = fs::last_write_time(file, ec);
-      if (ec) return false;
-      const auto size = fs::file_size(file, ec);
-      if (ec) return false;
-      const bool unmoved = line.compare(0, first, std::to_string(static_cast<long long>(time.time_since_epoch().count()))) == 0 &&
-                           line.compare(first + 1, second - first - 1, std::to_string(size)) == 0;
-      if (!(unmoved && of_a_library(file.generic_string())) && digest(text_of(file)) != line.substr(second + 1, third - second - 1)) return false;
-      any = true;
-    }
-    return any;
-  }
-
-  static fs::path key_of(const fs::path& built) { return fs::path(built.string() + ".key"); }
-
-  static void remember(const fs::path& built, const fs::path& source, std::vector<std::string> files) {
-    if (files.empty()) files.push_back(source.string());
-    std::ofstream key(key_of(built), std::ios::trunc);
-    for (const auto& file : files) key << record_of(file) << "\n";
-  }
-
   // <pluss/pluss.h> parsed once per profile and reused by every source; without it each source parses it again. It records
   // every header it was made from and is made again when one of them changes: the compiler itself does not look at the
   // headers of a library again, and would go on using what it read before.
@@ -493,7 +622,7 @@ class Builder {
     const fs::path folder = options_.work / "pch" / identity_;
     const fs::path header = folder / "pluss_pch.hxx";
     const fs::path built = folder / (clang_ ? "pluss_pch.hxx.pch" : "pluss_pch.hxx.gch");
-    if (current(built)) return header;
+    if (records_.current(built)) return header;
     std::error_code ec;
     fs::create_directories(folder, ec);
     std::ofstream(header, std::ios::trunc) << "#include <pluss/pluss.h>\n";
@@ -504,6 +633,7 @@ class Builder {
     command.insert(command.end(), {"-MD", "-MF", listed.string(), "-x", "c++-header", header.string(), "-o", staged.string()});
     std::mutex printing;
     say(printing, "preparing the PlussII headers (once for this download and build type)", command);
+    const auto started = Records::start(built);
     if (options_.run(command).code != 0) {
       fs::remove(staged, ec);
       fs::remove(built, ec);
@@ -511,7 +641,7 @@ class Builder {
     }
     fs::rename(staged, built, ec);
     if (ec) return {};
-    remember(built, header, dependencies_in(text_of(listed)));
+    records_.remember(built, header, dependencies_in(text_of(listed)), started);
     return header;
   }
 
@@ -538,7 +668,7 @@ class Builder {
 
     std::string wanted = identity_;
     for (const auto& word : command) wanted += "\n" + word;
-    for (const auto& object : objects) wanted += "\n" + object.string() + "\n" + text_of(key_of(object));
+    for (const auto& object : objects) wanted += "\n" + object.string() + "\n" + text_of(Records::key_of(object));
     wanted = digest(wanted);
     std::error_code ec;
     const fs::path key = folder / (program.stem + ".linked");
@@ -558,6 +688,7 @@ class Builder {
       fs::remove(result.binary, ec);
       return;
     }
+    fs::remove(key, ec);
     fs::rename(staged, result.binary, ec);
     if (ec) {
       result.output += "could not put the program at " + result.binary.string() + ": " + ec.message() + "\n";
@@ -572,6 +703,7 @@ class Builder {
   bool clang_;
   std::vector<std::string> flags_;
   std::string identity_;
+  Records records_;
 };
 
 }  // namespace pluss_cli::native

@@ -50,7 +50,7 @@ What `run` does for you:
 - **No work when nothing changed.** A program that has not changed since it was last built runs at once, without calling the build tool. A program that has changed is compiled again; the decision is made from the content of the files, not only their times, so a file you save and run again within the same second is never mistaken for an unchanged one.
 - **The program is yours.** It runs in your current folder, receives the arguments after the file (or after `--`), and its exit code is `pluss`'s exit code.
 
-For a project directory, the command reads the project's declared targets, selects an executable, builds its dependencies, and finds the output path from the build system's target graph. If there are several executable targets, it lists their names and asks for `--target`; it does not choose one silently. `pluss build .` can build libraries and generated targets that have no `main()`. Project builds have a separate cache per project, download, and build type. The build rules must already be declared in the project's `CMakeLists.txt`; source files alone cannot describe generated code, target dependencies, or platform-specific link options. A native Pluss project format is planned, but this project mode still requires CMake to be installed.
+For a project directory, the command reads the project's declared targets, selects an executable, builds its dependencies, and finds the output path from the build system's target graph. If there are several executable targets, it lists their names and asks for `--target`; it does not choose one silently. `pluss build .` can build libraries and generated targets that have no `main()`. Project builds have a separate cache per project, download, and build type. This applies to a folder that has a `CMakeLists.txt` and no `pluss.toml`: the build rules are the ones declared there, and CMake must be installed. Projects described by `pluss.toml` (below) need no CMake.
 Project builds stream compiler progress and diagnostics as they happen. Use `--jobs N` to adjust concurrency and `--verbose` to see full build commands. Native dependencies still need to be available to the project; if one is installed under a separate prefix, pass its location through `PLUSS_CMAKE_ARGS`.
 For an existing large build, `pluss build . --build-dir build_cpp_env --target my_target` can reuse its compiled objects. The directory must belong to the selected source tree. Select the same build type that it was configured with, such as `--release`, so changing profiles does not trigger a full rebuild.
 
@@ -69,6 +69,73 @@ On macOS and Linux `run`, `check` and `doctor` build with the compiler alone. Th
 Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMAKE_ARGS` does the same, since only CMake reads those arguments.
 
 On Windows `run` and `doctor` still build with CMake, using the Visual Studio 2022 generator with the ClangCL toolset, which is what the download is built with. Set `PLUSS_CMAKE_ARGS` to add arguments to the CMake configure step on any system.
+
+## Projects: pluss.toml
+
+A project of any size is described by one file, `pluss.toml`, at its top. It says what the targets are and what each is made of; `pluss` works out the order, builds as much at once as the machine takes, and rebuilds only what a change affects. No CMake is involved (macOS and Linux).
+
+| Command | What it does |
+|---|---|
+| `pluss run [--target name] [-- arguments]` | builds a program and what it needs, then runs it; `--target` is needed when there are several |
+| `pluss build [target ...]` | builds every target that is not a test, or the ones named |
+| `pluss test [name ...]` | builds the targets of type `test` (those whose name contains one of the words) and runs them, several at once |
+
+The commands find `pluss.toml` in the current folder or any folder above it. After `build` and `test`, a bare word is a target or test name; write a folder as a path, such as `./tools`. `--release`, `--debug` and `--profile name` choose the build; `--jobs N`, `--build-dir path`, `--clean`, `--verbose` and `-k` (carry on after a failure) do what they say.
+
+```toml
+[project]
+name = "shop"
+standard = 20
+
+[all]                                  # added to every target
+define = ["SHOP=1"]
+
+[target.core]
+type = "static"                        # executable (default), static, shared or test
+sources = ["src/core/**/*.cpp"]        # * stays in one folder, ** crosses folders
+exclude = ["src/core/experimental/*"]
+public-include = ["include"]           # public-: also given to whatever depends on core
+
+[target.app]
+sources = ["src/app.cpp"]
+deps = ["core", "pluss", "compression"]  # targets, dependencies, and "pluss" for PlussII (unless a target of yours has that name)
+args = ["--data", "data"]
+cwd = "."
+
+[target.core_tests]
+type = "test"
+sources = ["tests/*.cpp"]
+deps = ["core"]
+
+[dependency.compression]               # something not built here
+link = ["-lz"]
+
+[dependency.tls]
+pkg-config = "openssl"
+version = ">=3"
+
+[generate.version]                     # a file filled in from a template
+template = "version.h.in"
+output = "shop/version.h"
+values = { VERSION = "1.2" }
+
+[generate.table]                       # a file a program makes; a list of words, never a shell line
+command = ["python3", "tools/table.py", "${gen}/shop/table.h"]
+inputs = ["tools/table.py"]
+outputs = ["shop/table.h"]
+
+[profile.checked]
+flags = ["-O1", "-g", "-fsanitize=address"]
+link = ["-fsanitize=address"]
+```
+
+**Keys of a target.** `type`, `sources`, `exclude`, `deps`, `include`, `define`, `flags`, `link`, their `public-` forms, `objcxx-flags` (for `.mm` files), `standard`, `pch` (a header to precompile; targets that use `pluss` precompile it unless this is `"none"`), `args`, `cwd` and `needs` (generators to run first). A table such as `[target.core.macos]` or `[target.core.linux]` adds to the target on that system only.
+
+**Words that stand for something.** `${project}`, `${build}`, `${gen}` (where generated files go; it is on every target's include path), `${env:NAME}`, and `${target:name}` (the built file of a target, so a generator can run a program the project builds).
+
+**What is rebuilt.** A file is compiled again when it, a header it includes, or the way it is compiled changed. A generator runs again when one of its inputs or its command changed, and what depends on its output is rebuilt only if the output actually differs. Libraries and programs are linked again only when something in them changed. Nothing is written beside your sources: objects, libraries (`lib/`), programs (`bin/`), generated files and a `compile_commands.json` for editors are in the build folder.
+
+**Mistakes are named.** A misspelled key, a dependency that does not exist, targets that need one another in a circle, a pattern that matches nothing or an unset environment variable is reported with the file's line before anything is built.
 
 ## Practical Examples
 

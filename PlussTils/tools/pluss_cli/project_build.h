@@ -1,0 +1,965 @@
+// Builds a project described by pluss.toml: generated files, compiles, libraries, programs and tests, as one graph of steps
+// run as many at once as the machine takes, the longest chain first, each step skipped when nothing it was made from
+// changed. Nothing is written beside the sources; everything goes to the build folder.
+#pragma once
+
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <iomanip>
+#include <iostream>
+#include <mutex>
+#include <queue>
+#include <sstream>
+#include <thread>
+
+#include "native_build.h"
+#include "project_file.h"
+
+namespace pluss_cli::project {
+
+using native::digest;
+using native::Records;
+using native::text_of;
+using native::ToolResult;
+
+struct BuildOptions {
+  fs::path prefix;  // the PlussII download, for the "pluss" dependency
+  fs::path build;   // everything built goes here
+  std::string profile = "relwithdebinfo";
+  std::string compiler, compiler_version, c_compiler;
+  unsigned jobs = 1;
+  bool verbose = false, keep_going = false, quiet = false;
+  native::Runner run;
+};
+
+// ---- steps ----------------------------------------------------------------------------------------
+
+struct Step {
+  std::string label;  // what it is, for progress and for remembering how long it takes
+  std::vector<std::size_t> after;
+  // Does the work if it is needed. Sets `did` when something was run, `output` to what it said.
+  std::function<bool(bool& did, std::string& output)> work;
+  double seconds = 1.0;  // how long it took last time, or a guess
+};
+
+// Runs the steps, each once its predecessors are done, longest remaining chain first.
+class Scheduler {
+ public:
+  struct Outcome {
+    bool ok = true;
+    std::size_t ran = 0, current = 0, failed = 0, skipped = 0;
+  };
+
+  static Outcome run(std::vector<Step>& steps, unsigned jobs, bool keep_going, bool quiet) {
+    const std::size_t n = steps.size();
+    std::vector<std::vector<std::size_t>> before(n);
+    std::vector<std::size_t> waiting(n, 0);
+    for (std::size_t i = 0; i < n; ++i) {
+      waiting[i] = steps[i].after.size();
+      for (const std::size_t a : steps[i].after) before[a].push_back(i);
+    }
+    // The priority of a step: its own time and that of the longest chain waiting on it.
+    std::vector<double> priority(n, -1.0);
+    std::vector<std::size_t> order;
+    {
+      std::vector<std::size_t> pending = waiting;
+      std::deque<std::size_t> open;
+      for (std::size_t i = 0; i < n; ++i) {
+        if (pending[i] == 0) open.push_back(i);
+      }
+      while (!open.empty()) {
+        const std::size_t i = open.front();
+        open.pop_front();
+        order.push_back(i);
+        for (const std::size_t next : before[i]) {
+          if (--pending[next] == 0) open.push_back(next);
+        }
+      }
+      if (order.size() != n) throw Mistake{"the build steps depend on one another in a circle (a generator that needs a target which needs it)"};
+      for (auto it = order.rbegin(); it != order.rend(); ++it) {
+        double longest = 0.0;
+        for (const std::size_t next : before[*it]) longest = std::max(longest, priority[next]);
+        priority[*it] = steps[*it].seconds + longest;
+      }
+    }
+
+    Outcome outcome;
+    std::mutex mutex;
+    std::condition_variable changed;
+    std::priority_queue<std::pair<double, std::size_t>> ready;
+    std::vector<char> blocked(n, 0);
+    std::size_t finished = 0;
+    bool stop = false;
+    for (std::size_t i = 0; i < n; ++i) {
+      if (waiting[i] == 0) ready.emplace(priority[i], i);
+    }
+    const auto finish = [&](std::size_t i, bool ok) {  // with the lock held
+      ++finished;
+      std::size_t opened = 0;
+      for (const std::size_t next : before[i]) {
+        if (!ok) blocked[next] = 1;
+        if (--waiting[next] == 0) {
+          ready.emplace(priority[next], next);
+          ++opened;
+        }
+      }
+      // This thread takes the next ready step itself; others are woken only for the ones beyond it.
+      if (finished == n || stop) changed.notify_all();
+      else for (std::size_t k = 1; k < std::max<std::size_t>(opened, ready.size()) && k <= jobs; ++k) changed.notify_one();
+    };
+    const auto worker = [&] {
+      std::unique_lock<std::mutex> lock(mutex);
+      while (true) {
+        changed.wait(lock, [&] { return !ready.empty() || finished == n || stop; });
+        if (finished == n || stop) return;
+        const std::size_t i = ready.top().second;
+        ready.pop();
+        if (blocked[i]) {
+          ++outcome.skipped;
+          finish(i, false);
+          continue;
+        }
+        lock.unlock();
+        bool did = false;
+        std::string output;
+        const auto start = std::chrono::steady_clock::now();
+        bool ok = false;
+        try {
+          ok = steps[i].work(did, output);
+        } catch (const Mistake& mistake) {
+          output += mistake.what + "\n";
+        } catch (const std::exception& error) {
+          output += std::string(error.what()) + "\n";
+        }
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        lock.lock();
+        if (did) {
+          ++outcome.ran;
+          steps[i].seconds = took;
+          if (!quiet) std::cerr << "[" << std::setw(3) << (finished + 1) << "/" << n << "] " << steps[i].label << "\n";
+        } else if (ok) {
+          ++outcome.current;
+        }
+        if (!output.empty()) std::cerr << output << (output.back() == '\n' ? "" : "\n");
+        if (!ok) {
+          outcome.ok = false;
+          ++outcome.failed;
+          std::cerr << "pluss: failed: " << steps[i].label << "\n";
+          if (!keep_going) stop = true;
+        }
+        finish(i, ok);
+      }
+    };
+    std::vector<std::thread> workers;
+    for (unsigned i = 1; i < std::max(1u, jobs); ++i) workers.emplace_back(worker);
+    worker();
+    for (auto& w : workers) w.join();
+    return outcome;
+  }
+};
+
+// ---- the plan -------------------------------------------------------------------------------------
+
+struct Artifact {
+  std::string name, type;
+  fs::path file, cwd;
+  std::vector<std::string> args;
+};
+
+class Planner {
+ public:
+  Planner(const Project& project, BuildOptions options)
+      : project_(project),
+        options_(std::move(options)),
+        records_(options_.prefix.empty() ? std::string() : options_.prefix.generic_string() + "/", fs::absolute(options_.build) / "state" / "sets") {
+    options_.build = fs::absolute(options_.build);
+    gen_ = options_.build / "gen";
+    clang_ = options_.compiler_version.find("clang") != std::string::npos;
+  }
+
+  // Plans the targets named (with all they need), or every target that is not a test when none is.
+  std::vector<Artifact> plan(std::vector<std::string> wanted, std::vector<Step>& steps) {
+    steps_ = &steps;
+    if (wanted.empty()) {
+      for (const auto& t : project_.targets) {
+        if (t.type != "test") wanted.push_back(t.name);
+      }
+    }
+    std::vector<Artifact> artifacts;
+    for (const auto& name : wanted) {
+      const Target* target = project_.target(name);
+      if (target == nullptr) throw Mistake{"there is no target '" + name + "' (the targets are: " + names() + ")"};
+      link_step(*target);
+      artifacts.push_back({target->name, target->type, artifact_of(*target),
+                           target->cwd.empty() ? fs::path{} : absolute(expand(target->cwd)), expanded(target->args)});
+    }
+    return artifacts;
+  }
+
+  // The compile commands of everything planned, for editors and tools.
+  std::string compile_commands() const {
+    std::string out = "[\n";
+    for (std::size_t i = 0; i < commands_.size(); ++i) {
+      out += std::string(i ? ",\n" : "") + " {\"directory\": " + quoted(project_.root.string()) + ", \"file\": " + quoted(commands_[i].first) +
+             ", \"arguments\": [";
+      for (std::size_t j = 0; j < commands_[i].second.size(); ++j) out += std::string(j ? ", " : "") + quoted(commands_[i].second[j]);
+      out += "]}";
+    }
+    return out + "\n]\n";
+  }
+
+ private:
+  static std::string quoted(const std::string& text) {
+    std::string out = "\"";
+    for (const char c : text) {
+      if (c == '"' || c == '\\') out += '\\';
+      out += c;
+    }
+    return out + "\"";
+  }
+
+  std::string names() const {
+    std::string list;
+    for (const auto& t : project_.targets) list += (list.empty() ? "" : ", ") + t.name;
+    return list;
+  }
+
+  // ${project}, ${build}, ${gen}, ${env:NAME}, ${target:name}
+  std::string expand(const std::string& text) {
+    std::string out;
+    for (std::size_t i = 0; i < text.size();) {
+      if (text.compare(i, 2, "${") != 0) {
+        out += text[i++];
+        continue;
+      }
+      const std::size_t end = text.find('}', i);
+      if (end == std::string::npos) throw Mistake{"'" + text + "': a ${ is not closed"};
+      const std::string name = text.substr(i + 2, end - i - 2);
+      if (name == "project") {
+        out += project_.root.string();
+      } else if (name == "build") {
+        out += options_.build.string();
+      } else if (name == "gen") {
+        out += gen_.string();
+      } else if (name.rfind("env:", 0) == 0) {
+        const char* value = std::getenv(name.c_str() + 4);
+        if (value == nullptr || *value == '\0') throw Mistake{"the project file uses ${" + name + "}, and the environment variable " + name.substr(4) + " is not set"};
+        out += value;
+      } else if (name.rfind("target:", 0) == 0) {
+        const Target* target = project_.target(name.substr(7));
+        if (target == nullptr) throw Mistake{"'" + text + "' names a target that does not exist"};
+        out += artifact_of(*target).string();
+      } else {
+        throw Mistake{"'" + text + "': ${" + name + "} is not known (${project}, ${build}, ${gen}, ${env:NAME}, ${target:name})"};
+      }
+      i = end + 1;
+    }
+    return out;
+  }
+
+  std::vector<std::string> expanded(const std::vector<std::string>& items) {
+    std::vector<std::string> out;
+    for (const auto& item : items) out.push_back(expand(item));
+    return out;
+  }
+
+  fs::path absolute(const std::string& path) const {
+    const fs::path given(path);
+    return (given.is_absolute() ? given : project_.root / given).lexically_normal();
+  }
+
+  fs::path artifact_of(const Target& target) const {
+    if (target.type == "static") return options_.build / "lib" / ("lib" + target.name + ".a");
+    if (target.type == "shared") {
+#if defined(__APPLE__)
+      return options_.build / "lib" / ("lib" + target.name + ".dylib");
+#else
+      return options_.build / "lib" / ("lib" + target.name + ".so");
+#endif
+    }
+    return options_.build / "bin" / target.name;
+  }
+
+  // Everything a target depends on, however far, each before the ones it needs: the order a link wants.
+  struct Needs {
+    std::vector<const Target*> targets;
+    std::vector<const Dependency*> dependencies;
+    bool pluss = false;
+  };
+
+  Needs needs_of(const Target& target) const {
+    Needs needs;
+    std::set<std::string> seen;
+    std::vector<const Target*> targets;
+    std::vector<const Dependency*> dependencies;
+    std::function<void(const Target&)> visit = [&](const Target& from) {
+      for (auto it = from.deps.rbegin(); it != from.deps.rend(); ++it) {
+        if (*it == "pluss" && project_.target(*it) == nullptr) {  // a target of the project's own takes the name
+          needs.pluss = true;
+        } else if (seen.insert(*it).second) {
+          if (const Dependency* external = project_.dependency(*it)) {
+            dependencies.push_back(external);
+          } else {
+            const Target* library = project_.target(*it);
+            visit(*library);
+            targets.push_back(library);
+          }
+        }
+      }
+    };
+    visit(target);
+    needs.targets.assign(targets.rbegin(), targets.rend());
+    needs.dependencies.assign(dependencies.rbegin(), dependencies.rend());
+    return needs;
+  }
+
+  // What an external dependency adds, with pkg-config asked when it is named.
+  const Settings& settings_of(const Dependency& dependency) {
+    if (const auto found = external_.find(dependency.name); found != external_.end()) return found->second;
+    Settings settings = dependency.settings;
+    if (!dependency.pkg_config.empty()) {
+      const auto ask = [&](const std::string& what) {
+        const ToolResult answer = options_.run({"pkg-config", what, dependency.pkg_config});
+        if (answer.code != 0) {
+          throw Mistake{"dependency '" + dependency.name + "': pkg-config does not find '" + dependency.pkg_config + "'\n" + answer.output};
+        }
+        return answer.output;
+      };
+      if (!dependency.version.empty()) check_version(dependency, ask("--modversion"));
+      std::istringstream cflags(ask("--cflags")), libs(ask("--libs"));
+      for (std::string flag; cflags >> flag;) {
+        if (flag.rfind("-I", 0) == 0) settings.public_include.push_back(flag.substr(2));
+        else settings.public_flags.push_back(flag);
+      }
+      for (std::string flag; libs >> flag;) settings.public_link.push_back(flag);
+    }
+    return external_.emplace(dependency.name, std::move(settings)).first->second;
+  }
+
+  static void check_version(const Dependency& dependency, const std::string& found) {
+    const auto numbers = [](const std::string& text) {
+      std::vector<long> parts;
+      std::string number;
+      for (const char c : text + ".") {
+        if (std::isdigit(static_cast<unsigned char>(c))) {
+          number += c;
+        } else if (!number.empty()) {
+          parts.push_back(std::stol(number));
+          number.clear();
+        }
+      }
+      return parts;
+    };
+    std::string wanted = dependency.version, op = ">=";
+    for (const char* candidate : {">=", "<=", "==", ">", "<", "="}) {
+      if (wanted.rfind(candidate, 0) == 0) {
+        op = candidate;
+        wanted = wanted.substr(std::string(candidate).size());
+        break;
+      }
+    }
+    const auto have = numbers(found), want = numbers(wanted);
+    const int order = have < want ? -1 : (have > want ? 1 : 0);
+    const bool fine = (op == ">=" && order >= 0) || (op == "<=" && order <= 0) || (op == ">" && order > 0) || (op == "<" && order < 0) ||
+                      ((op == "=" || op == "==") && order == 0);
+    if (!fine) {
+      std::string version = found;
+      while (!version.empty() && std::isspace(static_cast<unsigned char>(version.back()))) version.pop_back();
+      throw Mistake{"dependency '" + dependency.name + "' needs version " + dependency.version + "; " + dependency.pkg_config + " is " + version};
+    }
+  }
+
+  const native::Sdk& sdk() {
+    if (!sdk_) {
+      std::string why;
+      if (options_.prefix.empty()) throw Mistake{"the project depends on \"pluss\", and this pluss is not inside a PlussII download"};
+      sdk_ = native::SdkReader::read(options_.prefix, why);
+      if (!sdk_) throw Mistake{"the PlussII download cannot be used: " + why};
+    }
+    return *sdk_;
+  }
+
+  // ---- generators
+
+  // The steps a target's compiles must wait for: every generator that needs no built program, and those it names.
+  std::vector<std::size_t> generated_for(const Target& target) {
+    std::vector<std::size_t> after;
+    std::set<std::string> named(target.needs.begin(), target.needs.end());
+    for (const Target* library : needs_of(target).targets) named.insert(library->needs.begin(), library->needs.end());
+    for (const auto& generator : project_.generators) {
+      if (named.count(generator.name) != 0 || programs_used(generator).empty()) after.push_back(generator_step(generator));
+    }
+    return after;
+  }
+
+  std::vector<const Target*> programs_used(const Generator& generator) const {
+    std::vector<const Target*> used;
+    for (const auto& word : generator.command) {
+      for (std::size_t at = word.find("${target:"); at != std::string::npos; at = word.find("${target:", at + 1)) {
+        const std::size_t end = word.find('}', at);
+        if (end == std::string::npos) break;
+        if (const Target* target = project_.target(word.substr(at + 9, end - at - 9))) used.push_back(target);
+      }
+    }
+    return used;
+  }
+
+  std::size_t generator_step(const Generator& generator) {
+    if (const auto found = generator_steps_.find(generator.name); found != generator_steps_.end()) {
+      if (found->second == kPlanning) throw Mistake{"generator '" + generator.name + "' needs a target which needs the generator"};
+      return found->second;
+    }
+    generator_steps_[generator.name] = kPlanning;
+    Step step;
+    step.label = "generate " + generator.name;
+    step.seconds = 0.5;
+    for (const Target* program : programs_used(generator)) step.after.push_back(link_step(*program));
+    std::vector<fs::path> inputs, outputs;
+    for (const auto& input : generator.inputs) inputs.push_back(absolute(expand(input)));
+    for (const auto& output : generator.outputs) {
+      const std::string text = expand(output);
+      const fs::path path(text);
+      outputs.push_back(path.is_absolute() ? path.lexically_normal() : (gen_ / path).lexically_normal());
+    }
+    std::vector<std::string> command = expanded(generator.command);
+    const fs::path template_file = generator.template_file.empty() ? fs::path{} : absolute(expand(generator.template_file));
+    std::map<std::string, std::string> values;
+    for (const auto& [key, value] : generator.values) values[key] = expand(value);
+    for (const Target* program : programs_used(generator)) inputs.push_back(artifact_of(*program));
+    if (!template_file.empty()) inputs.push_back(template_file);
+    std::string how;
+    for (const auto& word : command) how += word + "\n";
+    for (const auto& [key, value] : values) how += key + "=" + value + "\n";
+    for (const auto& output : outputs) how += output.string() + "\n";
+    const fs::path stamp = options_.build / "state" / ("generate-" + generator.name);
+    step.work = [this, command, template_file, values, inputs, outputs, stamp, how = digest(how), name = generator.name](bool& did, std::string& output) {
+      std::error_code ec;
+      bool current = text_of(fs::path(stamp.string() + ".how")) == how && records_.current(stamp);
+      for (const auto& made : outputs) current = current && fs::is_regular_file(made, ec);
+      if (current) return true;
+      for (const auto& made : outputs) fs::create_directories(made.parent_path(), ec);
+      did = true;
+      fs::create_directories(stamp.parent_path(), ec);
+      const auto started = Records::start(stamp);
+      if (!template_file.empty()) {
+        std::string text = text_of(template_file);
+        if (text.empty()) {
+          output = "the template " + template_file.string() + " is missing or empty\n";
+          return false;
+        }
+        for (const auto& [key, value] : values) {
+          text = native::replace_all(text, "@" + key + "@", value);
+          text = native::replace_all(text, "${" + key + "}", value);
+        }
+        write_if_different(outputs.front(), text);
+      } else {
+        const ToolResult done = options_.run(command);
+        output = done.output;
+        if (done.code != 0) return false;
+      }
+      std::vector<std::string> files;
+      for (const auto& input : inputs) files.push_back(input.string());
+      for (const auto& made : outputs) {
+        records_.forget(made.string());
+        if (!fs::is_regular_file(made, ec)) {
+          output += "generator '" + name + "' did not make " + made.string() + "\n";
+          return false;
+        }
+      }
+      std::ofstream(stamp, std::ios::trunc) << how;
+      std::ofstream(stamp.string() + ".how", std::ios::trunc) << how;
+      records_.forget(stamp.string());
+      records_.remember(stamp, stamp, files, started);
+      return true;
+    };
+    steps_->push_back(std::move(step));
+    return generator_steps_[generator.name] = steps_->size() - 1;
+  }
+
+  static void write_if_different(const fs::path& file, const std::string& text) {
+    std::error_code ec;
+    if (fs::is_regular_file(file, ec) && text_of(file) == text) return;  // what depends on it is then left alone
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << text;
+  }
+
+  // ---- compiling
+
+  struct Flags {
+    std::vector<std::string> cxx;     // for C++
+    std::vector<std::string> objcxx;  // added for Objective-C++
+    std::vector<std::string> c;       // for C and Objective-C
+  };
+
+  Flags flags_of(const Target& target) {
+    const Needs needs = needs_of(target);
+    std::vector<std::string> shared;
+    if (options_.profile == "release") shared = {"-O3", "-DNDEBUG"};
+    else if (options_.profile == "debug") shared = {"-g"};
+    else if (options_.profile == "relwithdebinfo") shared = {"-O2", "-g", "-DNDEBUG"};
+    else if (project_.profiles.count(options_.profile) == 0) {
+      throw Mistake{"there is no profile '" + options_.profile + "' (debug, release, relwithdebinfo, or a [profile.<name>])"};
+    }
+#if !defined(__APPLE__)
+    shared.push_back("-fPIC");
+#endif
+    std::set<std::string> defined;
+    const auto define = [&](const std::vector<std::string>& list) {
+      for (const auto& item : list) {
+        const std::string flag = "-D" + expand(item);
+        if (defined.insert(flag).second) shared.push_back(flag);
+      }
+    };
+    std::set<std::string> searched;
+    const auto include = [&](const std::vector<std::string>& list, bool system) {
+      for (const auto& item : list) {
+        const fs::path folder = absolute(expand(item));
+        if (!searched.insert(folder.string()).second) continue;
+        if (system) shared.insert(shared.end(), {"-isystem", folder.string()});
+        else shared.push_back("-I" + folder.string());
+      }
+    };
+    const auto extra = [&](const std::vector<std::string>& list) {
+      for (const auto& item : list) shared.push_back(expand(item));
+    };
+    const Settings& own = target.settings;
+    const Settings& all = project_.all;
+    include(own.include, false);
+    include(own.public_include, false);
+    include(all.include, false);
+    include(all.public_include, false);
+    if (!project_.generators.empty()) include({gen_.string()}, false);
+    define(all.define);
+    define(all.public_define);
+    define(own.define);
+    define(own.public_define);
+    extra(all.flags);
+    extra(all.public_flags);
+    extra(own.flags);
+    extra(own.public_flags);
+    for (const Target* library : needs.targets) {
+      include(library->settings.public_include, false);
+      define(library->settings.public_define);
+      extra(library->settings.public_flags);
+    }
+    for (const Dependency* dependency : needs.dependencies) {
+      const Settings& settings = settings_of(*dependency);
+      include(settings.public_include, true);
+      define(settings.public_define);
+      extra(settings.public_flags);
+    }
+    if (needs.pluss) {
+      for (const auto& definition : sdk().definitions) shared.push_back("-D" + definition);
+      for (const auto& folder : sdk().includes) shared.insert(shared.end(), {"-isystem", folder});
+    }
+    if (const auto profile = project_.profiles.find(options_.profile); profile != project_.profiles.end()) {
+      include(profile->second.include, false);
+      define(profile->second.define);
+      extra(profile->second.flags);
+    }
+    Flags flags;
+    flags.cxx = {"-std=" + (target.standard.empty() ? project_.standard : target.standard)};
+    flags.cxx.insert(flags.cxx.end(), shared.begin(), shared.end());
+    for (const auto& word : native::words_of_variable("CXXFLAGS")) flags.cxx.push_back(word);
+    for (const auto& item : all.objcxx_flags) flags.objcxx.push_back(expand(item));
+    for (const auto& item : own.objcxx_flags) flags.objcxx.push_back(expand(item));
+    flags.c = shared;
+    for (const auto& word : native::words_of_variable("CFLAGS")) flags.c.push_back(word);
+    return flags;
+  }
+
+  std::vector<fs::path> sources_of(const Target& target) {
+    std::vector<fs::path> files;
+    std::set<std::string> taken;
+    std::vector<std::string> excluded;
+    for (const auto& pattern : target.exclude) excluded.push_back(absolute(expand(pattern)).generic_string());
+    for (const auto& pattern : target.sources) {
+      const std::string full = absolute(expand(pattern)).generic_string();
+      const std::size_t wild = full.find_first_of("*?");
+      std::vector<std::string> found;
+      if (wild == std::string::npos) {
+        std::error_code ec;
+        // A generated source does not exist yet; any other file named must.
+        if (!fs::is_regular_file(full, ec) && full.rfind(gen_.generic_string(), 0) != 0) {
+          throw Mistake{"target '" + target.name + "': there is no file " + full};
+        }
+        found.push_back(full);
+      } else {
+        const std::string base = full.substr(0, full.rfind('/', wild));
+        for (const auto& file : listing(base)) {
+          if (matches(full, file)) found.push_back(file);
+        }
+        if (found.empty()) throw Mistake{"target '" + target.name + "': no file matches " + pattern};
+      }
+      for (const auto& file : found) {
+        const bool skip = std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); });
+        if (!skip && taken.insert(file).second) files.emplace_back(file);
+      }
+    }
+    if (files.empty()) throw Mistake{"target '" + target.name + "' has no sources left after 'exclude'"};
+    return files;
+  }
+
+  const std::vector<std::string>& listing(const std::string& folder) {
+    if (const auto found = listings_.find(folder); found != listings_.end()) return found->second;
+    std::vector<std::string> files;
+    std::error_code ec;
+    for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+      const std::string name = it->path().filename().string();
+      if (it->is_directory(ec) && (name == ".git" || it->path() == options_.build)) {
+        it.disable_recursion_pending();
+        continue;
+      }
+      if (it->is_regular_file(ec)) files.push_back(it->path().generic_string());
+    }
+    std::sort(files.begin(), files.end());
+    return listings_.emplace(folder, std::move(files)).first->second;
+  }
+
+  // A header parsed once and reused by every C++ source built with the same flags.
+  struct Header {
+    std::size_t step;
+    fs::path include, built;
+  };
+
+  std::optional<Header> header_for(const Target& target, const Flags& flags, const std::vector<std::size_t>& generated) {
+    std::string text;
+    const bool pluss = needs_of(target).pluss;
+    if (target.pch == "pluss" || (!target.has_pch_key && pluss)) {
+      text = "#include <pluss/pluss.h>\n";
+    } else if (!target.pch.empty() && target.pch != "none") {
+      text = "#include \"" + absolute(expand(target.pch)).string() + "\"\n";
+    } else {
+      return std::nullopt;
+    }
+    std::string identity = options_.compiler + options_.compiler_version + text + (pluss ? sdk().stamp : std::string());
+    for (const auto& flag : flags.cxx) identity += "\n" + flag;
+    identity = digest(identity);
+    if (const auto found = headers_.find(identity); found != headers_.end()) return found->second;
+    const fs::path folder = options_.build / "pch" / identity;
+    const fs::path include = folder / "precompiled.hxx";
+    const fs::path built = folder / (clang_ ? "precompiled.hxx.pch" : "precompiled.hxx.gch");
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    write_if_different(include, text);
+    std::vector<std::string> command{options_.compiler};
+    command.insert(command.end(), flags.cxx.begin(), flags.cxx.end());
+    const fs::path listed = folder / "precompiled.d";
+    const fs::path staged = folder / "precompiled.tmp";
+    command.insert(command.end(), {"-MD", "-MF", listed.string(), "-x", "c++-header", include.string(), "-o", staged.string()});
+    Step step;
+    step.label = "precompile headers for " + target.name;
+    step.after = generated;
+    step.seconds = 5.0;
+    step.work = [this, command, built, include, listed, staged](bool& did, std::string& output) {
+      if (records_.current(built)) return true;
+      did = true;
+      if (options_.verbose) say(command);
+      std::error_code failed;
+      fs::create_directories(built.parent_path(), failed);
+      const auto started = Records::start(built);
+      const ToolResult done = options_.run(command);
+      output = done.output;
+      if (done.code != 0) {
+        fs::remove(staged, failed);
+        fs::remove(built, failed);
+        return false;
+      }
+      fs::rename(staged, built, failed);
+      records_.forget(built.string());
+      records_.remember(built, include, native::dependencies_in(text_of(listed)), started);
+      return !failed;
+    };
+    steps_->push_back(std::move(step));
+    return headers_.emplace(identity, Header{steps_->size() - 1, include, built}).first->second;
+  }
+
+  // ---- one target
+
+  std::size_t link_step(const Target& target) {
+    if (const auto found = link_steps_.find(target.name); found != link_steps_.end()) {
+      if (found->second == kPlanning) throw Mistake{"target '" + target.name + "' needs a generator which needs the target"};
+      return found->second;
+    }
+    link_steps_[target.name] = kPlanning;
+    const Needs needs = needs_of(target);
+    const Flags flags = flags_of(target);
+    const std::vector<std::size_t> generated = generated_for(target);
+    std::vector<std::size_t> after = generated;
+    for (const Target* library : needs.targets) after.push_back(link_step(*library));
+
+    const std::vector<fs::path> sources = sources_of(target);
+    const std::optional<Header> header = header_for(target, flags, generated);
+    std::vector<fs::path> objects;
+    bool objc = false;
+    for (const auto& source : sources) {
+      const std::string extension = source.extension().string();
+      const bool is_c = extension == ".c" || extension == ".m";
+      const bool is_objc = extension == ".mm" || extension == ".m";
+      objc = objc || is_objc;
+      const fs::path object = options_.build / "obj" / target.name / (source.stem().string() + "-" + digest(source.generic_string()) + ".o");
+      objects.push_back(object);
+      std::vector<std::string> command{is_c ? options_.c_compiler : options_.compiler};
+      const auto& base = is_c ? flags.c : flags.cxx;
+      command.insert(command.end(), base.begin(), base.end());
+      if (is_objc) command.insert(command.end(), flags.objcxx.begin(), flags.objcxx.end());
+      const bool with_header = header && !is_c && !is_objc;
+      if (with_header) command.insert(command.end(), {"-Winvalid-pch", "-include", header->include.string()});
+      commands_.emplace_back(source.string(), command);
+      commands_.back().second.insert(commands_.back().second.end(), {"-c", source.string(), "-o", object.string()});
+
+      std::string identity = options_.compiler_version + (needs.pluss ? sdk().stamp : std::string());
+      for (const auto& word : command) identity += "\n" + word;
+      identity = digest(identity);
+      Step step;
+      std::error_code ec;
+      const fs::path shown = fs::relative(source, project_.root, ec);
+      step.label = "compile " + target.name + ": " + (ec || shown.empty() ? source.string() : shown.generic_string());
+      step.after = generated;
+      if (with_header) step.after.push_back(header->step);
+      step.seconds = 2.0 + static_cast<double>(fs::file_size(source, ec)) / 20000.0 * (ec ? 0.0 : 1.0);
+      step.work = [this, command, source, object, identity, header = with_header ? header->built : fs::path{}](bool& did, std::string& output) {
+        const std::string how = digest(identity + (header.empty() ? std::string() : records_.digest_of(Records::key_of(header).string())));
+        const fs::path how_file = fs::path(object.string() + ".how");
+        if (text_of(how_file) == how && records_.current(object)) return true;
+        did = true;
+        std::error_code failed;
+        fs::create_directories(object.parent_path(), failed);
+        const fs::path listed = fs::path(object.string() + ".d");
+        const fs::path staged = fs::path(object.string() + ".tmp");
+        std::vector<std::string> full = command;
+        full.insert(full.end(), {"-MD", "-MF", listed.string(), "-c", source.string(), "-o", staged.string()});
+        if (options_.verbose) say(full);
+        const auto started = Records::start(object);
+        const ToolResult done = options_.run(full);
+        output = done.output;
+        if (done.code != 0) {
+          fs::remove(staged, failed);
+          fs::remove(object, failed);
+          return false;
+        }
+        fs::rename(staged, object, failed);
+        if (failed) return false;
+        records_.forget(object.string());
+        records_.remember(object, source, native::dependencies_in(text_of(listed)), started);
+        std::ofstream(how_file, std::ios::trunc) << how;
+        return true;
+      };
+      steps_->push_back(std::move(step));
+      after.push_back(steps_->size() - 1);
+    }
+
+    Step step = target.type == "static" ? archive(target, objects) : link(target, needs, objects, flags, objc);
+    step.after = after;
+    steps_->push_back(std::move(step));
+    return link_steps_[target.name] = steps_->size() - 1;
+  }
+
+  void say(const std::vector<std::string>& command) {
+    const std::lock_guard<std::mutex> lock(printing_);
+    std::cerr << " ";
+    for (const auto& word : command) std::cerr << " " << word;
+    std::cerr << "\n";
+  }
+
+  // A step that makes one file from others: run again when the command or any input's own record changed.
+  Step combine(const std::string& label, const fs::path& made, std::vector<std::string> command, const std::vector<fs::path>& inputs,
+               std::vector<std::string> list_words, bool remove_first) {
+    Step step;
+    step.label = label;
+    step.work = [this, made, command, inputs, list_words, remove_first](bool& did, std::string& output) {
+      std::string wanted;
+      for (const auto& word : command) wanted += word + "\n";
+      for (const auto& word : list_words) wanted += word + "\n";
+      for (const auto& input : inputs) {
+        // An object says what it was made from; a library built here says what went into it.
+        const std::string own = text_of(fs::path(input.string() + ".how"));
+        std::error_code ec;
+        const fs::path key = Records::key_of(input);
+        wanted += input.string() + " " +
+                  (own.empty() ? std::to_string(fs::file_size(input, ec)) : own + (fs::is_regular_file(key, ec) ? records_.digest_of(key.string()) : std::string())) + "\n";
+      }
+      wanted = digest(wanted);
+      std::error_code ec;
+      const fs::path how_file = fs::path(made.string() + ".how");
+      if (fs::is_regular_file(made, ec) && text_of(how_file) == wanted) return true;
+      did = true;
+      fs::create_directories(made.parent_path(), ec);
+      const fs::path list = fs::path(made.string() + ".list");
+      {
+        std::ofstream out(list, std::ios::trunc);
+        for (const auto& word : list_words) {
+#if defined(__APPLE__)
+          if (remove_first) {  // libtool's -filelist takes bare paths
+            out << word << "\n";
+            continue;
+          }
+#endif
+          std::string safe = "\"";
+          for (const char c : word) {
+            if (c == '"' || c == '\\') safe += '\\';
+            safe += c;
+          }
+          out << safe << "\"\n";
+        }
+      }
+      std::vector<std::string> full = command;
+      const fs::path staged = fs::path(made.string() + ".tmp");
+#if defined(__APPLE__)
+      if (remove_first) full.insert(full.end(), {"-o", staged.string(), "-filelist", list.string()});
+      else full.insert(full.end(), {"@" + list.string(), "-o", staged.string()});
+#else
+      if (remove_first) full.insert(full.end(), {staged.string(), "@" + list.string()});
+      else full.insert(full.end(), {"@" + list.string(), "-o", staged.string()});
+#endif
+      fs::remove(staged, ec);
+      if (options_.verbose) say(full);
+      const ToolResult done = options_.run(full);
+      output = done.output;
+      if (done.code != 0) {
+        fs::remove(staged, ec);
+        fs::remove(made, ec);
+        return false;
+      }
+      fs::remove(how_file, ec);
+      fs::rename(staged, made, ec);
+      if (ec) return false;
+      std::ofstream(how_file, std::ios::trunc) << wanted;
+      return true;
+    };
+    return step;
+  }
+
+  Step archive(const Target& target, const std::vector<fs::path>& objects) {
+    std::vector<std::string> words;
+    for (const auto& object : objects) words.push_back(object.string());
+#if defined(__APPLE__)
+    return combine("library " + target.name, artifact_of(target), {"libtool", "-static", "-no_warning_for_no_symbols"}, objects, words, true);
+#else
+    return combine("library " + target.name, artifact_of(target), {"ar", "rcsD"}, objects, words, true);
+#endif
+  }
+
+  Step link(const Target& target, const Needs& needs, const std::vector<fs::path>& objects, const Flags& flags, bool objc) {
+    std::vector<std::string> command{options_.compiler};
+    for (const auto& flag : flags.cxx) {
+      if (flag.rfind("-O", 0) == 0 || flag == "-g" || flag.rfind("-fsanitize", 0) == 0 || flag.rfind("-flto", 0) == 0 || flag.rfind("-m", 0) == 0 ||
+          flag == "-pthread" || flag == "-fopenmp") {
+        command.push_back(flag);
+      }
+    }
+    if (target.type == "shared") {
+#if defined(__APPLE__)
+      command.insert(command.end(), {"-dynamiclib", "-install_name", "@rpath/" + artifact_of(target).filename().string()});
+#else
+      command.insert(command.end(), {"-shared", "-fPIC"});
+#endif
+    }
+    std::vector<std::string> words;
+    std::vector<fs::path> inputs = objects;
+    for (const auto& object : objects) words.push_back(object.string());
+    std::vector<std::string> libraries;
+    for (const Target* library : needs.targets) {
+      libraries.push_back(artifact_of(*library).string());
+      inputs.push_back(artifact_of(*library));
+    }
+#if !defined(__APPLE__)
+    if (!libraries.empty()) libraries.insert(libraries.begin(), "-Wl,--start-group"), libraries.push_back("-Wl,--end-group");
+#endif
+    words.insert(words.end(), libraries.begin(), libraries.end());
+    const auto add = [&](const std::vector<std::string>& list) {
+      for (const auto& item : list) words.push_back(expand(item));
+    };
+    add(target.settings.link);
+    add(target.settings.public_link);
+    for (const Target* library : needs.targets) {
+      // A static library's own needs are linked by whatever takes it in; a shared one has linked its own already.
+      if (library->type == "static") add(library->settings.link);
+      add(library->settings.public_link);
+    }
+    for (const Dependency* dependency : needs.dependencies) add(settings_of(*dependency).public_link);
+    if (needs.pluss) {
+      words.insert(words.end(), sdk().libraries.begin(), sdk().libraries.end());
+      words.insert(words.end(), sdk().system.begin(), sdk().system.end());
+      words.push_back("-Wl,-rpath," + (options_.prefix / "lib").string());
+    }
+    add(project_.all.link);
+    add(project_.all.public_link);
+    if (const auto profile = project_.profiles.find(options_.profile); profile != project_.profiles.end()) add(profile->second.link);
+    words.push_back("-Wl,-rpath," + (options_.build / "lib").string());
+#if defined(__APPLE__)
+    if (objc) words.insert(words.end(), {"-framework", "Foundation"});
+#else
+    (void)objc;
+#endif
+    for (const auto& word : native::words_of_variable("LDFLAGS")) words.push_back(word);
+    return combine("link " + target.name, artifact_of(target), command, inputs, words, false);
+  }
+
+  static constexpr std::size_t kPlanning = static_cast<std::size_t>(-1);
+
+  const Project& project_;
+  BuildOptions options_;
+  Records records_;
+  fs::path gen_;
+  bool clang_ = true;
+  std::vector<Step>* steps_ = nullptr;
+  std::map<std::string, std::size_t> link_steps_, generator_steps_;
+  std::map<std::string, Header> headers_;
+  std::map<std::string, Settings> external_;
+  std::map<std::string, std::vector<std::string>> listings_;
+  std::vector<std::pair<std::string, std::vector<std::string>>> commands_;
+  std::optional<native::Sdk> sdk_;
+  std::mutex printing_;
+};
+
+// Builds the targets wanted. Returns their artifacts, or nothing when a step failed (already reported).
+inline std::optional<std::vector<Artifact>> build_project(const Project& project, const BuildOptions& options,
+                                                          const std::vector<std::string>& wanted) {
+  const auto started = std::chrono::steady_clock::now();
+  Planner planner(project, options);
+  std::vector<Step> steps;
+  const std::vector<Artifact> artifacts = planner.plan(wanted, steps);
+  std::error_code ec;
+  fs::create_directories(options.build / "state", ec);
+
+  // Steps take roughly what they took last time; that is what decides which chain to start first.
+  const fs::path times_file = options.build / "state" / "times";
+  std::map<std::string, double> times;
+  {
+    std::ifstream in(times_file);
+    for (std::string line; std::getline(in, line);) {
+      const std::size_t tab = line.find('\t');
+      if (tab != std::string::npos) times[line.substr(tab + 1)] = std::strtod(line.c_str(), nullptr);
+    }
+  }
+  for (auto& step : steps) {
+    if (const auto found = times.find(step.label); found != times.end()) step.seconds = found->second;
+  }
+  const std::string commands = planner.compile_commands();
+  const fs::path commands_file = options.build / "compile_commands.json";
+  if (text_of(commands_file) != commands) std::ofstream(commands_file, std::ios::trunc) << commands;
+
+  const Scheduler::Outcome outcome = Scheduler::run(steps, options.jobs, options.keep_going, options.quiet);
+
+  if (outcome.ran != 0) {
+    for (const auto& step : steps) times[step.label] = step.seconds;
+    std::ofstream out(times_file, std::ios::trunc);
+    for (const auto& [label, seconds] : times) out << seconds << "\t" << label << "\n";
+  }
+  const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+  if (!outcome.ok) {
+    std::cerr << "pluss: the build failed (" << outcome.failed << " step" << (outcome.failed == 1 ? "" : "s") << " failed"
+              << (outcome.skipped ? ", " + std::to_string(outcome.skipped) + " not attempted" : std::string()) << ")\n";
+    return std::nullopt;
+  }
+  if (!options.quiet && outcome.ran != 0) {
+    std::cerr << "pluss: built " << outcome.ran << " step" << (outcome.ran == 1 ? "" : "s") << " in " << std::fixed << std::setprecision(1)
+              << took << " s (" << outcome.current << " already up to date)\n";
+  }
+  return artifacts;
+}
+
+}  // namespace pluss_cli::project
