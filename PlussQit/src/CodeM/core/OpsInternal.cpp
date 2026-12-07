@@ -1,4 +1,5 @@
 #include "MSharp/Parallel.h"
+#include "CodeM/core/Errors.h"
 
 namespace pluss::msharp {
 
@@ -10,6 +11,16 @@ bool& parallel_worker_flag() noexcept {
 bool& pool_thread_flag() noexcept {
   thread_local bool flag = false;
   return flag;
+}
+
+std::atomic<bool>& stop_requested_flag() noexcept {
+  static std::atomic<bool> flag{false};
+  return flag;
+}
+
+[[noreturn]] void throw_stop_requested() {
+  stop_requested_flag().store(false, std::memory_order_relaxed);
+  PLUSS_FAIL("pluss: interrupted");
 }
 
 }  // namespace pluss::msharp
@@ -10933,3 +10944,20 @@ Series Series::grouped_mode(const Series& group_ids, std::int64_t group_count) c
 }
 
 } // namespace pluss::codem::ops_internal
+
+// For the notebook engine (it does not link this library; it finds this by name once the library is loaded): asks long
+// library work to stop (on = 1) or clears the request (on = 0). It only stores a flag, so a signal handler may call it.
+extern "C" __attribute__((visibility("default"))) void pluss_request_stop(int on) {
+  pluss::msharp::stop_requested_flag().store(on != 0, std::memory_order_relaxed);
+}
+
+// Whether the calling thread is inside a parallel loop. The engine must not jump out of one: its helpers still use the
+// loop's frame. Such a loop is stopped by the flag above and raises when it has ended.
+extern "C" __attribute__((visibility("default"))) int pluss_in_parallel(void) {
+  return pluss::msharp::parallel_worker_flag() ? 1 : 0;
+}
+
+// Called by the engine, on the cell's thread, once a cell has been stopped: drops the request.
+extern "C" __attribute__((visibility("default"))) void pluss_after_stop(void) {
+  pluss::msharp::stop_requested_flag().store(false, std::memory_order_relaxed);
+}

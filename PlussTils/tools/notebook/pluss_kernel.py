@@ -151,6 +151,9 @@ def missing_symbols(said):
             "in src/ (named like the header, e.g. include/x/y.h and src/y.cpp); a library function needs the library's header included." % listing)
 
 
+STOPPED_MESSAGE = "Interrupted. The cell stopped; the variables and functions from earlier cells are kept."
+
+
 def number_end(code, i):
     """Where the number that starts at i ends, or None when none starts there. A number keeps its digit separators
     (10'000), exponents (1e-5) and suffixes (2.5f) together, so a separator is never read as the start of a character."""
@@ -956,6 +959,8 @@ class PlussKernel(Kernel):
         return "", "\n".join(notes) + ("\n" if notes else "")
 
     def _start_engine(self):
+        self._engine_stopped_cell = False
+        self._cell_was_sent = False
         self._user_libs = {}  # implementation file -> the library built from it and loaded into this engine
         self._user_units = {}  # implementation file -> the headers its build depends on, for every one this session found
         self._user_headers = {}  # header file -> its text when it was included into this engine
@@ -1021,6 +1026,7 @@ class PlussKernel(Kernel):
             handle.write(text.rstrip("\n") + "\n")
         marker = 'std::cout << "\\x1e<<pluss-end>>" << std::endl; std::cerr << "\\x1e<<pluss-end>>" << std::endl;\n'
         self._cell_in_flight = True  # until both end markers have been read
+        self._cell_was_sent = True
         self._send('#include "%s"\n' % path + marker)
         self._last_path = path
         # Both outputs are read together, so a broken engine is seen as soon as it says so instead of after a marker
@@ -1057,6 +1063,8 @@ class PlussKernel(Kernel):
                 said = buffers[1].decode(errors="replace")
                 raise EngineBroken(said[:before].replace(self._last_path, "cell"), said)
         self._cell_in_flight = False
+        # Jupyter signals the kernel's whole process group, so the engine can stop a cell before this process has noticed Stop.
+        self._engine_stopped_cell = self._engine_stopped_cell or b"pluss-interrupted" in buffers[1]
         return buffers[0].decode(errors="replace"), buffers[1].decode(errors="replace").replace(self._last_path, "cell")
 
     # ---- cells ----------------------------------------------------------------------------------
@@ -1241,6 +1249,8 @@ class PlussKernel(Kernel):
             message = "the C++ engine did not start: %s" % self._start_failure
             return {"status": "error", "ename": "EngineError", "evalue": message, "traceback": [message]}
         self._remember_words(code)
+        self._engine_stopped_cell = False
+        self._cell_was_sent = False
         try:
             out, err = self._run_cell(code)
         except KeyboardInterrupt:
@@ -1278,6 +1288,10 @@ class PlussKernel(Kernel):
             message = ("The C++ engine stopped while running this cell (a crash in the code, such as using a null pointer, ends it). "
                        "It has been restarted, so the variables and functions from earlier cells are gone: run them again.")
             return self._fail(silent, "EngineRestarted", message, message)
+        if self._engine_stopped_cell:
+            if not silent and out.strip():
+                self._publish(self._tidy(out))
+            return self._fail(silent, "KeyboardInterrupt", STOPPED_MESSAGE, STOPPED_MESSAGE)
         out, err = self._tidy(out), self._tidy(err)
         thrown = re.search(r"\x1e<<pluss-uncaught>>(.*?)\x1e<<pluss-uncaught-end>>\n?", err, re.S)
         if thrown:
@@ -1332,8 +1346,13 @@ class PlussKernel(Kernel):
         """The user stopped the cell. The engine is asked to stop it (SIGINT: it jumps out of the cell and carries on), so what
         earlier cells made is still there; only when it does not answer is it restarted, as it always was."""
         if not getattr(self, "_cell_in_flight", False) and self._proc and self._proc.poll() is None:
-            # The cell had already finished when Stop arrived: nothing to stop, and nothing is lost.
-            message = "Interrupted. The cell had already finished; the variables and functions from earlier cells are kept."
+            # The cell is over when Stop reaches here: either the engine stopped it first, or it had finished. Nothing is lost.
+            if self._engine_stopped_cell:
+                message = STOPPED_MESSAGE
+            elif not self._cell_was_sent:
+                message = "Interrupted before the cell started running; the variables and functions from earlier cells are kept."
+            else:
+                message = "Interrupted. The cell had already finished; the variables and functions from earlier cells are kept."
             return self._fail(silent, "KeyboardInterrupt", message, message)
         stopped = None
         try:
@@ -1350,7 +1369,7 @@ class PlussKernel(Kernel):
             inflight = getattr(self, "_inflight", None)
             if inflight and "error:" not in err:
                 self._ran.append(inflight)  # what it declared before it stopped is in the engine: later cells are checked against it
-            message = ("Interrupted. The cell stopped; the variables and functions from earlier cells are kept." if "pluss-interrupted" in err
+            message = (STOPPED_MESSAGE if "pluss-interrupted" in err
                        else "Interrupted. The cell had already finished; the variables and functions from earlier cells are kept.")
             return self._fail(silent, "KeyboardInterrupt", message, message)
         self._restart_engine()

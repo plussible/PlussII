@@ -29,6 +29,7 @@
 #include <string>
 #include <vector>
 
+#include <dlfcn.h>
 #include <sys/time.h>
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -98,21 +99,54 @@ sigjmp_buf g_cell_jump;
 pthread_t g_cell_thread;  // the thread that runs cells: the only one that may jump back to the loop
 volatile sig_atomic_t g_cell_running = 0;
 volatile sig_atomic_t g_interrupt_wanted = 0;
+// What the PlussII library offers for stopping work that is inside it, found by name once the library is loaded (the engine
+// does not link it): ask long library work to stop, say whether this thread is in a parallel loop, and drop the request.
+void (*g_request_stop)(int) = nullptr;
+int (*g_in_parallel)() = nullptr;
+void (*g_after_stop)() = nullptr;
+
+void find_stop_functions() {
+  g_request_stop = reinterpret_cast<void (*)(int)>(dlsym(RTLD_DEFAULT, "pluss_request_stop"));
+  g_in_parallel = reinterpret_cast<int (*)()>(dlsym(RTLD_DEFAULT, "pluss_in_parallel"));
+  g_after_stop = reinterpret_cast<void (*)()>(dlsym(RTLD_DEFAULT, "pluss_after_stop"));
+}
 std::vector<std::pair<std::uintptr_t, std::uintptr_t>> g_library_code;  // where the loaded libraries' code is, set between cells
+std::vector<std::pair<std::uintptr_t, std::uintptr_t>> g_pluss_code;    // of those, PlussII's own
+std::uintptr_t g_stack_low = 0, g_stack_high = 0;                       // the stack of the thread that runs cells
+
+void find_cell_stack() {
+#if defined(__APPLE__)
+  g_stack_high = reinterpret_cast<std::uintptr_t>(pthread_get_stackaddr_np(pthread_self()));
+  g_stack_low = g_stack_high - pthread_get_stacksize_np(pthread_self());
+#elif defined(__linux__)
+  pthread_attr_t attributes;
+  if (pthread_getattr_np(pthread_self(), &attributes) == 0) {
+    void* base = nullptr;
+    std::size_t size = 0;
+    pthread_attr_getstack(&attributes, &base, &size);
+    g_stack_low = reinterpret_cast<std::uintptr_t>(base);
+    g_stack_high = g_stack_low + size;
+    pthread_attr_destroy(&attributes);
+  }
+#endif
+}
 
 void find_library_code() {
   g_library_code.clear();
+  g_pluss_code.clear();
 #if defined(__APPLE__)
   for (std::uint32_t i = 0; i < _dyld_image_count(); ++i) {
     const auto* header = reinterpret_cast<const mach_header_64*>(_dyld_get_image_header(i));
     if (header == nullptr || header->magic != MH_MAGIC_64) continue;
     const std::intptr_t slide = _dyld_get_image_vmaddr_slide(i);
+    const bool pluss = std::string(_dyld_get_image_name(i)).find("libpluss") != std::string::npos;
     const auto* command = reinterpret_cast<const load_command*>(header + 1);
     for (std::uint32_t c = 0; c < header->ncmds; ++c) {
       if (command->cmd == LC_SEGMENT_64) {
         const auto* segment = reinterpret_cast<const segment_command_64*>(command);
         if (std::string(segment->segname, strnlen(segment->segname, 16)) == "__TEXT") {
           g_library_code.emplace_back(segment->vmaddr + slide, segment->vmaddr + slide + segment->vmsize);
+          if (pluss) g_pluss_code.push_back(g_library_code.back());
         }
       }
       command = reinterpret_cast<const load_command*>(reinterpret_cast<const char*>(command) + command->cmdsize);
@@ -125,6 +159,7 @@ void find_library_code() {
           const auto& header = info->dlpi_phdr[i];
           if (header.p_type == PT_LOAD && (header.p_flags & PF_X)) {
             g_library_code.emplace_back(info->dlpi_addr + header.p_vaddr, info->dlpi_addr + header.p_vaddr + header.p_memsz);
+            if (std::string(info->dlpi_name).find("libpluss") != std::string::npos) g_pluss_code.push_back(g_library_code.back());
           }
         }
         return 0;
@@ -156,9 +191,45 @@ std::uintptr_t interrupted_pc(void* context) {
 #endif
 }
 
-void retry_soon() {
+// Whether a function of PlussII's is waiting somewhere below the interrupted one: a library that calls back into the cell
+// (an ODE's right-hand side, an optimiser's objective, a loop body) has work of its own in progress, and jumping over it would
+// skip its clean-up. Follows the chain of frame pointers, never reading outside the cell's stack.
+bool pluss_on_the_stack(void* context) {
+  const auto* uc = static_cast<const ucontext_t*>(context);
+  std::uintptr_t frame = 0, link = 0;
+#if defined(__APPLE__) && defined(__arm64__)
+  frame = static_cast<std::uintptr_t>(uc->uc_mcontext->__ss.__fp);
+  link = static_cast<std::uintptr_t>(uc->uc_mcontext->__ss.__lr);
+#elif defined(__APPLE__) && defined(__x86_64__)
+  frame = static_cast<std::uintptr_t>(uc->uc_mcontext->__ss.__rbp);
+#elif defined(__linux__) && defined(__x86_64__)
+  frame = static_cast<std::uintptr_t>(uc->uc_mcontext.gregs[REG_RBP]);
+#elif defined(__linux__) && defined(__aarch64__)
+  frame = static_cast<std::uintptr_t>(uc->uc_mcontext.regs[29]);
+  link = static_cast<std::uintptr_t>(uc->uc_mcontext.regs[30]);
+#else
+  (void)uc;
+#endif
+  const auto ours = [](std::uintptr_t address) {
+    for (const auto& range : g_pluss_code) {
+      if (address >= range.first && address < range.second) return true;
+    }
+    return false;
+  };
+  if (link != 0 && ours(link)) return true;
+  for (int depth = 0; depth < 1024; ++depth) {
+    if (frame < g_stack_low || frame + 2 * sizeof(std::uintptr_t) > g_stack_high || frame % sizeof(std::uintptr_t) != 0) break;
+    const auto* words = reinterpret_cast<const std::uintptr_t*>(frame);
+    if (ours(words[1])) return true;
+    if (words[0] <= frame) break;
+    frame = words[0];
+  }
+  return false;
+}
+
+void retry_in(long microseconds) {
   itimerval timer{};
-  timer.it_value.tv_usec = 5000;
+  timer.it_value.tv_usec = microseconds;
   setitimer(ITIMER_REAL, &timer, nullptr);
 }
 
@@ -171,12 +242,16 @@ void on_interrupt(int signal_number, siginfo_t*, void* context) {
     pthread_kill(g_cell_thread, signal_number == SIGINT ? SIGALRM : signal_number);
     return;
   }
-  if (interrupted_pc(context) != 0 && !in_library_code(interrupted_pc(context))) {
+  const bool parallel = g_in_parallel != nullptr && g_in_parallel() != 0;
+  if (!parallel && interrupted_pc(context) != 0 && !in_library_code(interrupted_pc(context)) && !pluss_on_the_stack(context)) {
     g_interrupt_wanted = 0;
     g_cell_running = 0;
     siglongjmp(g_cell_jump, 1);
   }
-  retry_soon();  // inside a library: look again shortly
+  // Inside a library or a parallel loop. The library raises an error at its next safe point once asked (as Python's
+  // long-running extensions do); give it a moment before looking whether the cell's own code can be left instead.
+  if (g_request_stop != nullptr) g_request_stop(1);
+  retry_in(g_request_stop != nullptr && signal_number == SIGINT ? 100000 : 5000);
 }
 
 void install_interrupt_handlers() {
@@ -193,10 +268,18 @@ template <class Body>
 bool run_stoppable(Body&& body) {
   if (sigsetjmp(g_cell_jump, 1) != 0) return true;
   g_interrupt_wanted = 0;
+  if (g_after_stop != nullptr) g_after_stop();  // a request left from before must not stop this cell
   g_cell_running = 1;
   body();
   g_cell_running = 0;
   return false;
+}
+
+// The cell is over, however it ended: no jump may happen and no stop request may linger.
+void cell_over() {
+  g_cell_running = 0;
+  g_interrupt_wanted = 0;
+  if (g_after_stop != nullptr) g_after_stop();
 }
 
 }  // namespace
@@ -265,6 +348,7 @@ int main(int argc, const char** argv) {
   };
 
   find_library_code();
+  find_cell_stack();
   g_cell_thread = pthread_self();
   install_interrupt_handlers();
 
@@ -275,17 +359,28 @@ int main(int argc, const char** argv) {
       if (line.rfind("%lib ", 0) == 0) {
         report_error((*interpreter)->LoadDynamicLibrary(line.substr(5).c_str()));
         find_library_code();
+        find_stop_functions();
       } else if (line.rfind("%userlib ", 0) == 0) {
         load_user_library(line.substr(9));
         find_library_code();
-      } else if (run_stoppable([&] { report_error((*interpreter)->ParseAndExecute(line)); })) {
-        std::cerr << "\x1e<<pluss-interrupted>>" << std::endl;
-        std::cout.clear();
-        std::cerr.clear();
+      } else {
+        const bool jumped = run_stoppable([&] { report_error((*interpreter)->ParseAndExecute(line)); });
+        cell_over();
+        if (jumped) {
+          std::cerr << "\x1e<<pluss-interrupted>>" << std::endl;
+          std::cout.clear();
+          std::cerr.clear();
+        }
       }
     } catch (const std::exception& e) {
-      report_thrown(e.what());
+      cell_over();
+      if (std::string(e.what()).find("pluss: interrupted") != std::string::npos) {
+        std::cerr << "\x1e<<pluss-interrupted>>" << std::endl;  // the library stopped where the cell asked it to
+      } else {
+        report_thrown(e.what());
+      }
     } catch (...) {
+      cell_over();
       report_thrown("an exception that is not a std::exception");
     }
     std::cout.flush();
