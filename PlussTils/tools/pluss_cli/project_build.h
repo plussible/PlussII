@@ -817,7 +817,13 @@ class Planner {
         }
       }
       std::vector<std::string> full = command;
+#if defined(_WIN32)
+      // A DLL's import library records the file name it was linked as, so it is staged under its own name, in a folder aside.
+      const fs::path staged = made.parent_path() / "staging" / made.filename();
+      fs::create_directories(staged.parent_path(), ec);
+#else
       const fs::path staged = fs::path(made.string() + ".tmp");
+#endif
 #if defined(__APPLE__)
       if (remove_first) full.insert(full.end(), {"-o", staged.string(), "-filelist", list.string()});
       else full.insert(full.end(), {"@" + list.string(), "-o", staged.string()});
