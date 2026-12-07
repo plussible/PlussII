@@ -1,5 +1,6 @@
-# Written by tools/make_pluss_manifest.py from a configured CMake build; change that script, not this file.
+# Written by tools/make_pluss_manifest.py from configured CMake builds; change that script, not this file.
 # PLUSS_DEPS names the folder holding the native dependencies (include/ and lib/): Arrow, Parquet, curl, libzip, SQLite.
+# Systems recorded: macos.
 
 [project]
 name = "PlussII"
@@ -200,11 +201,12 @@ outputs = ["pluss/bi/dashboard_assets.h"]
 [generate.version]
 template = "cmake/version.h.in"
 output = "pluss/version.h"
-values = { PLUSS_VERSION_MAJOR = "0", PLUSS_VERSION_MINOR = "0", PLUSS_VERSION_PATCH = "6", PLUSS_VERSION_TEXT = "0.0.6", PLUSS_RELEASE_CHANNEL = "development", PLUSS_BUILD_TYPE_TEXT = "Release", CMAKE_CXX_COMPILER_ID = "AppleClang", CMAKE_CXX_COMPILER_VERSION = "21.0.0.21000401" }
+values = { PLUSS_VERSION_MAJOR = "0", PLUSS_VERSION_MINOR = "0", PLUSS_VERSION_PATCH = "6", PLUSS_VERSION_TEXT = "0.0.6", PLUSS_RELEASE_CHANNEL = "development", PLUSS_BUILD_TYPE_TEXT = "Release", CMAKE_CXX_COMPILER_ID = "${compiler-id}", CMAKE_CXX_COMPILER_VERSION = "${compiler-version}" }
 
 [target.plussqit_codem]
 type = "static"
 standard = "c++20"
+deps = []
 sources = [
   "${gen}/CodeM/ops/ops_generated.cpp",
   "PlussQit/src/CodeM/Traverse/Traverse.cpp",
@@ -306,11 +308,11 @@ define = [
 ]
 flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
 objcxx-flags = ["-fobjc-arc"]
-deps = []
 
 [target.plussqit_coden]
 type = "static"
 standard = "c++20"
+deps = []
 sources = [
   "PlussQit/src/CodeN/compat/Dispatch.cpp",
   "PlussQit/src/CodeN/core/Note.cpp",
@@ -328,11 +330,11 @@ sources = [
 include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include", "/opt/homebrew/include"]
 define = ["CODEN_BUILD_MAIN_LIB", "PLUSSQIT_HAS_LIBUNISTRING=1", "NDEBUG"]
 flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
-deps = []
 
 [target.plussqit_codeh]
 type = "static"
 standard = "c++20"
+deps = ["plussqit_codem", "plussqit_coden"]
 sources = [
   "PlussQit/src/CodeH/compat/Dispatch.cpp",
   "PlussQit/src/CodeH/core/Duration.cpp",
@@ -356,11 +358,11 @@ define = [
   "NDEBUG",
 ]
 flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
-deps = ["plussqit_codem", "plussqit_coden"]
 
 [target.pluss]
 type = "static"
 standard = "gnu++20"
+deps = ["plussqit_codeh", "plussqit_codem", "plussqit_coden"]
 sources = [
   "PlussAI/Ice/core/callback.cpp",
   "PlussAI/Ice/core/coach.cpp",
@@ -581,20 +583,20 @@ define = [
   "NDEBUG",
 ]
 objcxx-flags = ["-fobjc-arc"]
-deps = ["plussqit_codeh", "plussqit_codem", "plussqit_coden"]
 
 [target.PlussTilsCore]
 type = "static"
 standard = "c++20"
+deps = []
 sources = ["PlussTils/src/doc/doc.cpp", "PlussTils/src/env/env.cpp"]
 include = ["${gen}/pluss/tils", "PlussQit/include", "PlussTils/include"]
 define = ["NDEBUG"]
 flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
-deps = []
 
 [target.PlussTilsView]
 type = "static"
 standard = "c++20"
+deps = []
 sources = [
   "PlussTils/view/src/core/html_window.cpp",
   "PlussTils/view/src/core/session.cpp",
@@ -633,20 +635,20 @@ define = [
 ]
 flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
 objcxx-flags = ["-fobjc-arc"]
-deps = []
 
 [target.PlussBI]
 type = "static"
 standard = "c++20"
+deps = []
 sources = ["PlussTils/src/PlussBI/runtime/BrowserExport.cpp"]
 include = ["PlussTils/include", "PlussTils/third_party/httplib"]
 define = ["NDEBUG"]
 flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
-deps = []
 
 [target.PlussPl]
 type = "static"
 standard = "c++20"
+deps = ["pluss"]
 sources = [
   "PlussPl/src/engines/spatex/spatex.cpp",
   "PlussPl/src/plotism/core/lens_trace.cpp",
@@ -700,11 +702,11 @@ define = [
   "NDEBUG",
 ]
 flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
-deps = ["pluss"]
 
 [target.PlussMic]
 type = "static"
 standard = "c++20"
+deps = ["PlussPl", "PlussTilsCore", "PlussTilsView", "PlussBI", "pluss"]
 sources = [
   "PlussMic/converters.cpp",
   "PlussMic/src/bundle/Locus.cpp",
@@ -802,9 +804,10 @@ define = [
   "NDEBUG",
 ]
 flags = ["-fno-omit-frame-pointer", "-gline-tables-only"]
-deps = ["PlussPl", "PlussTilsCore", "PlussTilsView", "PlussBI", "pluss"]
 
 [dependency.plusstils_parallel_tests_links]
+
+[dependency.plusstils_parallel_tests_links.macos]
 link = [
   "-framework",
   "Accelerate",
@@ -821,6 +824,15 @@ link = [
 
 [target.plusstils_parallel_tests]
 type = "test"
+deps = [
+  "PlussTilsCore",
+  "pluss",
+  "plussqit_codeh",
+  "plussqit_codem",
+  "plussqit_coden",
+  "plusstils_parallel_tests_links",
+]
+pch = "none"
 sources = ["PlussTils/test/parallel_tests.cpp"]
 include = [
   "PlussTils/include",
@@ -847,17 +859,10 @@ define = [
   "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
-deps = [
-  "PlussTilsCore",
-  "pluss",
-  "plussqit_codeh",
-  "plussqit_codem",
-  "plussqit_coden",
-  "plusstils_parallel_tests_links",
-]
-pch = "none"
 
 [dependency.plussmic_kindle_catalog_tests_links]
+
+[dependency.plussmic_kindle_catalog_tests_links.macos]
 link = [
   "-Wl,-rpath,${env:PLUSS_DEPS}/lib",
   "${env:PLUSS_DEPS}/lib/libparquet.1200.0.0.dylib",
@@ -896,6 +901,19 @@ link = [
 
 [target.plussmic_kindle_catalog_tests]
 type = "test"
+deps = [
+  "PlussMic",
+  "PlussPl",
+  "PlussTilsCore",
+  "PlussTilsView",
+  "PlussBI",
+  "pluss",
+  "plussqit_codeh",
+  "plussqit_codem",
+  "plussqit_coden",
+  "plussmic_kindle_catalog_tests_links",
+]
+pch = "none"
 sources = ["PlussMic/test/kindle_catalog_tests.cpp"]
 include = [
   "PlussMic",
@@ -940,21 +958,10 @@ define = [
   "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
-deps = [
-  "PlussMic",
-  "PlussPl",
-  "PlussTilsCore",
-  "PlussTilsView",
-  "PlussBI",
-  "pluss",
-  "plussqit_codeh",
-  "plussqit_codem",
-  "plussqit_coden",
-  "plussmic_kindle_catalog_tests_links",
-]
-pch = "none"
 
 [dependency.plussmic_table_csv_tests_links]
+
+[dependency.plussmic_table_csv_tests_links.macos]
 link = [
   "-Wl,-rpath,${env:PLUSS_DEPS}/lib",
   "${env:PLUSS_DEPS}/lib/libparquet.1200.0.0.dylib",
@@ -993,6 +1000,19 @@ link = [
 
 [target.plussmic_table_csv_tests]
 type = "test"
+deps = [
+  "PlussMic",
+  "PlussPl",
+  "PlussTilsCore",
+  "PlussTilsView",
+  "PlussBI",
+  "pluss",
+  "plussqit_codeh",
+  "plussqit_codem",
+  "plussqit_coden",
+  "plussmic_table_csv_tests_links",
+]
+pch = "none"
 sources = ["PlussMic/test/table_csv_parser_tests.cpp"]
 include = [
   "PlussMic",
@@ -1037,21 +1057,10 @@ define = [
   "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
-deps = [
-  "PlussMic",
-  "PlussPl",
-  "PlussTilsCore",
-  "PlussTilsView",
-  "PlussBI",
-  "pluss",
-  "plussqit_codeh",
-  "plussqit_codem",
-  "plussqit_coden",
-  "plussmic_table_csv_tests_links",
-]
-pch = "none"
 
 [dependency.lymph_metrics_test_links]
+
+[dependency.lymph_metrics_test_links.macos]
 link = [
   "-Wl,-rpath,${env:PLUSS_DEPS}/lib",
   "${env:PLUSS_DEPS}/lib/libCatch2Main.3.13.0.dylib",
@@ -1092,6 +1101,20 @@ link = [
 
 [target.lymph_metrics_test]
 type = "test"
+deps = [
+  "pluss",
+  "PlussMic",
+  "PlussPl",
+  "pluss",
+  "plussqit_codeh",
+  "plussqit_codem",
+  "plussqit_coden",
+  "PlussTilsCore",
+  "PlussTilsView",
+  "PlussBI",
+  "lymph_metrics_test_links",
+]
+pch = "none"
 sources = ["PlussAI/Lymph/test/lymph_metrics_test.cpp"]
 include = [
   "include",
@@ -1137,17 +1160,3 @@ define = [
   "PLUSS_HAS_MPS=1",
   "NDEBUG",
 ]
-deps = [
-  "pluss",
-  "PlussMic",
-  "PlussPl",
-  "pluss",
-  "plussqit_codeh",
-  "plussqit_codem",
-  "plussqit_coden",
-  "PlussTilsCore",
-  "PlussTilsView",
-  "PlussBI",
-  "lymph_metrics_test_links",
-]
-pch = "none"

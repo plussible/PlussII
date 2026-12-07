@@ -246,6 +246,8 @@ class Planner {
         out += options_.build.string();
       } else if (name == "gen") {
         out += gen_.string();
+      } else if (name == "compiler-id" || name == "compiler-version") {
+        out += compiler_part(name == "compiler-id");
       } else if (name.rfind("env:", 0) == 0) {
         const char* value = std::getenv(name.c_str() + 4);
         if (value == nullptr || *value == '\0') throw Mistake{"the project file uses ${" + name + "}, and the environment variable " + name.substr(4) + " is not set"};
@@ -255,11 +257,23 @@ class Planner {
         if (target == nullptr) throw Mistake{"'" + text + "' names a target that does not exist"};
         out += artifact_of(*target).string();
       } else {
-        throw Mistake{"'" + text + "': ${" + name + "} is not known (${project}, ${build}, ${gen}, ${env:NAME}, ${target:name})"};
+        throw Mistake{"'" + text + "': ${" + name + "} is not known (${project}, ${build}, ${gen}, ${env:NAME}, ${target:name}, ${compiler-id}, ${compiler-version})"};
       }
       i = end + 1;
     }
     return out;
+  }
+
+  // "Apple clang version 17.0.0 ..." or "g++ (Ubuntu ...) 13.3.0": the compiler's name and its version number.
+  std::string compiler_part(bool id) const {
+    const std::string line = options_.compiler_version.substr(0, options_.compiler_version.find('\n'));
+    if (id) return line.find("Apple") != std::string::npos ? "AppleClang" : line.find("clang") != std::string::npos ? "Clang" : "GNU";
+    for (std::size_t i = 0; i < line.size(); ++i) {
+      if (!std::isdigit(static_cast<unsigned char>(line[i])) || (i != 0 && line[i - 1] != ' ')) continue;
+      const std::string number = line.substr(i, line.find_first_not_of("0123456789.", i) - i);
+      if (number.find('.') != std::string::npos) return number;
+    }
+    return "unknown";
   }
 
   std::vector<std::string> expanded(const std::vector<std::string>& items) {
