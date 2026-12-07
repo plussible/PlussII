@@ -9,6 +9,8 @@
 // download needs anyway; it adds no library of its own.
 
 #include <pluss/version.h>
+#include "cmake_file_api.h"
+#include "native_build.h"
 
 #include <algorithm>
 #include <cctype>
@@ -38,6 +40,7 @@
 #else
 #include <fcntl.h>
 #include <spawn.h>
+#include <sys/file.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #if defined(__APPLE__)
@@ -205,6 +208,8 @@ Outcome run_program(const std::vector<std::string>& args, bool capture) {
 }
 
 [[nodiscard]] fs::path cache_root() {
+  if (const char* base = std::getenv("PLUSS_CACHE_DIR"); base != nullptr && *base != '\0')
+    return fs::absolute(base);
 #if defined(_WIN32)
   if (const char* base = std::getenv("LOCALAPPDATA")) return fs::path(base) / "pluss" / "cache";
 #elif defined(__APPLE__)
@@ -271,11 +276,16 @@ bool write_if_changed(const fs::path& path, const std::string& text) {
 
 void usage() {
   std::cout << "pluss " << PLUSS_VERSION_STRING << " (" << PLUSS_RELEASE_CHANNEL << ")\n\n"
+            << "  pluss run [project-dir] [--target name] [-- args]  build and run an executable in a CMake project\n"
+            << "  pluss build [project-dir] [--target name]         build project targets without running\n"
+            << "      --jobs N                project build concurrency (default: up to 4 jobs)\n"
+            << "      --build-dir path        reuse a specified project build directory\n"
             << "  pluss run program.cpp [more.cpp ...] [-- args]     build each program (a file with main) and run it; the\n"
             << "                                                     .cpp beside each local header it includes is built in\n"
             << "      --release | --debug     build type (default: RelWithDebInfo)\n"
             << "      --verbose               show the build output\n"
             << "      --clean                 discard the cached build first\n"
+            << "      --jobs N                how many files to compile at once (default: the cores, up to 8)\n"
             << "      --report[=page.html]    also write one page of everything it printed and showed (tables, plots)\n"
             << "      --parallel              run the programs at the same time (outputs printed whole, in order)\n"
             << "  pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)\n"
@@ -290,6 +300,8 @@ void usage() {
             << "  pluss kernel purge [--yes]                         remove every PlussII kernel, after asking\n"
             << "  pluss doctor                                       check that this machine can build\n"
             << "  pluss version                                      print the version\n\n"
+            << "Programs are built by pluss itself with the C++ compiler (CXX, CXXFLAGS and LDFLAGS are honoured); no CMake\n"
+            << "is needed for them. Project folders use their CMakeLists.txt. PLUSS_USE_CMAKE=1 builds programs with CMake too.\n"
             << "Set PLUSS_CMAKE_ARGS to add arguments to the CMake configure step.\n";
 }
 
@@ -310,33 +322,63 @@ bool is_source(std::string_view arg) {
   return std::nullopt;
 }
 
-// Only one `pluss run` at a time may change the shared project; the others wait their turn.
+// The build cache has one writer at a time. The operating system releases this lock if a
+// process exits unexpectedly, unlike a lock directory that can outlive its owner.
 class WorkLock {
  public:
-  explicit WorkLock(const fs::path& work) : path_(work / "lock") {
+  explicit WorkLock(const fs::path& work) {
     std::error_code ec;
     fs::create_directories(work, ec);
-    for (int attempt = 0; attempt < 1200; ++attempt) {  // up to a minute, then assume a crashed run left it
-      if (fs::create_directory(path_, ec)) {
-        held_ = true;
-        return;
-      }
-      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    if (ec) return;
+    const fs::path path = work / "lock.file";
+#if defined(_WIN32)
+    handle_ = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
+                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                          nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle_ == INVALID_HANDLE_VALUE) return;
+    if (!LockFileEx(handle_, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &overlapped_)) {
+      CloseHandle(handle_);
+      handle_ = INVALID_HANDLE_VALUE;
     }
-    held_ = true;
+#else
+    fd_ = open(path.c_str(), O_CREAT | O_RDWR, 0600);
+    if (fd_ < 0) return;
+    if (flock(fd_, LOCK_EX) != 0) {
+      close(fd_);
+      fd_ = -1;
+    }
+#endif
   }
   ~WorkLock() {
-    if (held_) {
-      std::error_code ec;
-      fs::remove(path_, ec);
+#if defined(_WIN32)
+    if (handle_ != INVALID_HANDLE_VALUE) {
+      UnlockFileEx(handle_, 0, 1, 0, &overlapped_);
+      CloseHandle(handle_);
     }
+#else
+    if (fd_ >= 0) {
+      flock(fd_, LOCK_UN);
+      close(fd_);
+    }
+#endif
+  }
+  [[nodiscard]] bool acquired() const {
+#if defined(_WIN32)
+    return handle_ != INVALID_HANDLE_VALUE;
+#else
+    return fd_ >= 0;
+#endif
   }
   WorkLock(const WorkLock&) = delete;
   WorkLock& operator=(const WorkLock&) = delete;
 
  private:
-  fs::path path_;
-  bool held_{false};
+#if defined(_WIN32)
+  HANDLE handle_{INVALID_HANDLE_VALUE};
+  OVERLAPPED overlapped_{};
+#else
+  int fd_{-1};
+#endif
 };
 
 struct Program {
@@ -556,6 +598,7 @@ struct BuildRequest {
   std::vector<std::string> program_args;
   std::string type = "RelWithDebInfo";
   bool verbose = false, clean = false;
+  unsigned jobs = 0;  // compiles at once; 0: as many as the machine has cores, up to eight
 };
 
 // How a build went: the stage it stopped at ("configure", "build" or "done"), the program when it was made, and what
@@ -583,6 +626,16 @@ std::optional<BuildRequest> read_request(const std::string& command, const std::
     else if (options && arg == "--debug") request.type = "Debug";
     else if (options && arg == "--verbose") request.verbose = true;
     else if (options && arg == "--clean") request.clean = true;
+    else if (options && arg == "--jobs") {
+      const std::string value = i + 1 < args.size() ? args[++i] : "";
+      unsigned long jobs = 0;
+      if (!value.empty() && value.size() < 4 && value.find_first_not_of("0123456789") == std::string::npos) jobs = std::stoul(value);
+      if (jobs == 0 || jobs > 256) {
+        std::cerr << "pluss " << command << ": --jobs needs a number from 1 to 256\n";
+        return std::nullopt;
+      }
+      request.jobs = static_cast<unsigned>(jobs);
+    }
     else if (options && extra(arg)) continue;
     else if (options && arg.rfind("--", 0) == 0) {
       std::cerr << "pluss " << command << ": unknown option '" << arg << "' (see: pluss)\n";
@@ -628,9 +681,108 @@ std::string link_advice(const std::string& output, const fs::path& main_file) {
   return {};
 }
 
-// Builds the program from its sources against this PlussII; `capture` keeps what CMake and the compiler print (for
-// reporting it) instead of showing it.
+// ---- building without CMake -----------------------------------------------------------------------------
+
+// What the built-in engine needs: the download's library records and a compiler. `why` says what is missing.
+struct NativeToolchain {
+  std::optional<pluss_cli::native::Sdk> sdk;
+  std::string compiler, version, why;
+};
+
+const NativeToolchain& native_toolchain(const fs::path& prefix) {
+  static std::optional<NativeToolchain> found;
+  if (found) return *found;
+  NativeToolchain toolchain;
+#if defined(_WIN32)
+  toolchain.why = "the built-in builder does not cover Windows yet";
+#else
+  if (std::getenv("PLUSS_USE_CMAKE") != nullptr) {
+    toolchain.why = "PLUSS_USE_CMAKE is set";
+  } else if (const char* args = std::getenv("PLUSS_CMAKE_ARGS"); args != nullptr && *args != '\0') {
+    toolchain.why = "PLUSS_CMAKE_ARGS is set, which only CMake reads";
+  } else {
+    const char* cxx = std::getenv("CXX");
+    toolchain.compiler = cxx != nullptr && *cxx != '\0' ? cxx : "c++";
+    const Outcome version = run_program({toolchain.compiler, "--version"}, /*capture=*/true);
+    if (version.code != 0) {
+      toolchain.why = "no C++ compiler: '" + toolchain.compiler + "' does not run (set CXX to one that does)";
+    } else {
+      toolchain.version = version.output;
+      toolchain.sdk = pluss_cli::native::SdkReader::read(prefix, toolchain.why);
+    }
+  }
+#endif
+  found = std::move(toolchain);
+  return *found;
+}
+
+// Builds the programs of these requests (which share their options) with the built-in engine, all their sources together.
+std::vector<Built> build_native(const fs::path& prefix, const std::vector<BuildRequest>& requests, bool capture) {
+  const NativeToolchain& toolchain = native_toolchain(prefix);
+  const BuildRequest& first = requests.front();
+  const fs::path work = cache_root() / "native" / hash_hex(slashes(prefix) + "|" + PLUSS_VERSION_STRING + "|" + first.type);
+  const WorkLock lock(work);
+  std::vector<Built> built(requests.size());
+  if (!lock.acquired()) {
+    for (auto& one : built) one = {.stage = "build", .output = "could not lock the build cache at " + work.string()};
+    return built;
+  }
+  static bool cleaned = false;  // --clean empties the cache once, not once for every program named
+  if (first.clean && !cleaned) {
+    std::error_code ignored;
+    fs::remove_all(work / "obj", ignored);
+    fs::remove_all(work / "pch", ignored);
+    fs::remove_all(work / "bin", ignored);
+    cleaned = true;
+  }
+  std::vector<pluss_cli::native::Program> programs;
+  for (const auto& request : requests) {
+    pluss_cli::native::Program program;
+    program.id = hash_hex(slashes(request.sources.front()));
+    program.stem = request.sources.front().stem().string();
+    program.sources = request.sources;
+    const auto dirs = program_include_dirs(request.sources.front());
+    program.include_dirs.assign(program.sources.size(), dirs);
+    programs.push_back(std::move(program));
+  }
+  pluss_cli::native::Options options;
+  options.prefix = prefix;
+  options.work = work;
+  options.type = first.type;
+  options.compiler = toolchain.compiler;
+  options.jobs = first.jobs != 0 ? first.jobs : std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
+  options.verbose = first.verbose && !capture;
+  options.run = [](const std::vector<std::string>& command) {
+    const Outcome done = run_program(command, /*capture=*/true);
+    return pluss_cli::native::ToolResult{done.code, done.output};
+  };
+  pluss_cli::native::Builder builder(options, *toolchain.sdk, toolchain.version);
+  const auto results = builder.build(programs);
+  for (std::size_t i = 0; i < results.size(); ++i) {
+    built[i].stage = results[i].ok ? "done" : "build";
+    built[i].output = results[i].output;
+    if (results[i].ok) built[i].binary = results[i].binary;
+  }
+  return built;
+}
+
+// Several programs named at once: compile everything they need together first, so the cores are not left idle while one
+// program compiles. What fails is reported when its turn comes, as if it had not been tried.
+void prepare_programs(const fs::path& prefix, const BuildRequest& request) {
+  if (request.sources.size() < 2 || !native_toolchain(prefix).sdk) return;
+  std::vector<BuildRequest> programs;
+  for (const auto& main_file : request.sources) programs.push_back(program_request(request, main_file));
+  (void)build_native(prefix, programs, /*capture=*/true);
+}
+
+// Builds the program from its sources against this PlussII; `capture` keeps what the tools print (for reporting it)
+// instead of showing it.
 Built build_program(const fs::path& prefix, const BuildRequest& request, bool capture) {
+  if (const NativeToolchain& toolchain = native_toolchain(prefix); toolchain.sdk) {
+    return build_native(prefix, {request}, capture).front();
+  } else if (run_program({"cmake", "--version"}, /*capture=*/true).code != 0) {
+    return {.stage = "configure", .output = "cannot build here: " + toolchain.why + ", and CMake (the other way) is not installed"};
+  }
   const auto& sources = request.sources;
   const auto& type = request.type;
   const bool clean = request.clean;
@@ -639,6 +791,7 @@ Built build_program(const fs::path& prefix, const BuildRequest& request, bool ca
   const fs::path work = cache_root() / "run" / hash_hex(slashes(prefix) + "|" + PLUSS_VERSION_STRING + "|" + type);
   const fs::path build = work / "build";
   const WorkLock lock(work);
+  if (!lock.acquired()) return {.stage = "build", .output = "could not lock the build cache at " + work.string()};
   if (clean) {
     std::error_code ignored;
     fs::remove_all(work / "build", ignored);
@@ -867,6 +1020,7 @@ std::string report_page(const BuildRequest& request, const std::vector<Shown>& p
 int run_parallel(const fs::path& prefix, const BuildRequest& request, bool report) {
   std::vector<BuildRequest> programs;
   std::vector<std::vector<std::string>> commands;
+  prepare_programs(prefix, request);
   for (const auto& main_file : request.sources) {
     BuildRequest one = program_request(request, main_file);
     const Built built = build_program(prefix, one, /*capture=*/!one.verbose);
@@ -913,12 +1067,201 @@ int run_parallel(const fs::path& prefix, const BuildRequest& request, bool repor
   return code;
 }
 
+struct ProjectTarget {
+  std::string name;
+  std::string type;
+  fs::path binary;
+};
+
+// Read the target graph and executable artifact paths CMake reports, rather than
+// guessing from a target's name or searching the build directory.
+std::optional<std::vector<ProjectTarget>> project_targets(const fs::path& build, const std::string& type) {
+  const fs::path reply = build / ".cmake" / "api" / "v1" / "reply";
+  fs::path index;
+  std::error_code ec;
+  for (const auto& entry : fs::directory_iterator(reply, ec)) {
+    const std::string name = entry.path().filename().string();
+    if (name.rfind("index-", 0) == 0 && entry.path().extension() == ".json" &&
+        (index.empty() || fs::last_write_time(entry.path(), ec) > fs::last_write_time(index, ec))) index = entry.path();
+  }
+  if (index.empty()) return std::nullopt;
+  const auto parsed = pluss_cli::JsonReader(read_text(index)).parse();
+  if (!parsed) return std::nullopt;
+  const auto* response = parsed->get("reply");
+  const auto* codemodel = response ? response->get("codemodel-v2") : nullptr;
+  const auto* model_file = codemodel ? codemodel->get("jsonFile") : nullptr;
+  if (!model_file) return std::nullopt;
+  const auto model = pluss_cli::JsonReader(read_text(reply / model_file->text())).parse();
+  const auto* configurations = model ? model->get("configurations") : nullptr;
+  if (!configurations) return std::nullopt;
+  const pluss_cli::Json* configuration = nullptr;
+  for (const auto& item : configurations->array) {
+    const auto* name = item.get("name");
+    if (name && name->text() == type) { configuration = &item; break; }
+  }
+  if (!configuration) configuration = configurations->at(0);
+  const auto* targets = configuration ? configuration->get("targets") : nullptr;
+  if (!targets) return std::nullopt;
+  std::vector<ProjectTarget> result;
+  for (const auto& target : targets->array) {
+    const auto* name = target.get("name");
+    const auto* file = target.get("jsonFile");
+    if (!name || !file) continue;
+    const auto detail = pluss_cli::JsonReader(read_text(reply / file->text())).parse();
+    const auto* kind = detail ? detail->get("type") : nullptr;
+    if (!kind) continue;
+    ProjectTarget found{name->text(), kind->text(), {}};
+    if (const auto* artifacts = detail->get("artifacts")) {
+      if (const auto* first = artifacts->at(0)) {
+        if (const auto* path = first->get("path")) found.binary = fs::path(path->text());
+      }
+    }
+    result.push_back(std::move(found));
+  }
+  return result;
+}
+
+int command_project(const fs::path& prefix, const std::vector<std::string>& args, bool run) {
+  fs::path source = fs::current_path();
+  std::optional<fs::path> requested_build;
+  std::string target, type = "RelWithDebInfo";
+  std::vector<std::string> program_args;
+  bool clean = false, verbose = false, have_source = false, after_separator = false;
+  unsigned jobs = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string& arg = args[i];
+    if (after_separator) { program_args.push_back(arg); continue; }
+    if (arg == "--") { after_separator = true; continue; }
+    if (arg == "--target" && i + 1 < args.size()) { target = args[++i]; continue; }
+    if (arg == "--build-dir" && i + 1 < args.size()) { requested_build = fs::absolute(args[++i]); continue; }
+    if (arg == "--jobs" && i + 1 < args.size()) {
+      const std::string value = args[++i];
+      if (value.empty() || !std::all_of(value.begin(), value.end(), [](unsigned char c) { return std::isdigit(c) != 0; })) {
+        std::cerr << "pluss: --jobs needs a positive integer\n"; return 2;
+      }
+      unsigned long requested = 0;
+      try { requested = std::stoul(value); } catch (...) { requested = 0; }
+      if (requested == 0 || requested > 256) { std::cerr << "pluss: --jobs must be between 1 and 256\n"; return 2; }
+      jobs = static_cast<unsigned>(requested);
+      continue;
+    }
+    if (arg == "--release") { type = "Release"; continue; }
+    if (arg == "--debug") { type = "Debug"; continue; }
+    if (arg == "--clean") { clean = true; continue; }
+    if (arg == "--verbose") { verbose = true; continue; }
+    if (!have_source && arg.rfind("-", 0) != 0 && fs::is_directory(arg)) {
+      source = fs::absolute(arg);
+      have_source = true;
+      continue;
+    }
+    std::cerr << "pluss " << (run ? "run" : "build") << ": unexpected argument '" << arg << "'\n";
+    return 2;
+  }
+  if (!run && !program_args.empty()) {
+    std::cerr << "pluss build: program arguments are only valid with pluss run\n";
+    return 2;
+  }
+  if (!fs::is_regular_file(source / "CMakeLists.txt")) {
+    std::cerr << "pluss: no CMakeLists.txt in '" << source.string() << "'; name a source file or a project directory\n";
+    return 2;
+  }
+  source = fs::weakly_canonical(source);
+  const fs::path work = cache_root() / "projects" /
+      hash_hex(slashes(source) + "|" + slashes(prefix) + "|" + type);
+  const fs::path build = requested_build ? fs::weakly_canonical(*requested_build) : work / "build";
+  if (build == source) { std::cerr << "pluss: the build directory must differ from the source directory\n"; return 2; }
+  if (fs::is_regular_file(build / "CMakeCache.txt")) {
+    const std::string cache = read_text(build / "CMakeCache.txt");
+    const std::string marker = "CMAKE_HOME_DIRECTORY:INTERNAL=";
+    const auto at = cache.find(marker);
+    if (at != std::string::npos) {
+      const auto end = cache.find('\n', at);
+      const fs::path previous = cache.substr(at + marker.size(), end - at - marker.size());
+      if (fs::weakly_canonical(previous) != source) {
+        std::cerr << "pluss: this build directory belongs to another source tree: " << previous.string() << "\n";
+        return 2;
+      }
+    }
+  }
+  const fs::path lock_path = requested_build ? fs::temp_directory_path() / "pluss-project-locks" / hash_hex(slashes(build)) : work;
+  const WorkLock lock(lock_path);
+  if (!lock.acquired()) { std::cerr << "pluss: could not lock the project build cache\n"; return 1; }
+  if (clean) {
+    // --clean deletes the whole build folder. A folder named with --build-dir is only deleted when it is plainly a build of
+    // this source tree (its CMakeCache says so, checked above) or empty, and never when the source tree is inside it.
+    std::error_code ec;
+    if (requested_build && fs::exists(build, ec)) {
+      const fs::path inside = source.lexically_relative(build);
+      const bool holds_source = !inside.empty() && *inside.begin() != "..";
+      if (holds_source || (!fs::is_regular_file(build / "CMakeCache.txt", ec) && !fs::is_empty(build, ec))) {
+        std::cerr << "pluss: --clean would delete '" << build.string() << "', which is not a build folder of this project; "
+                  << "remove it yourself if that is what you want\n";
+        return 2;
+      }
+    }
+    fs::remove_all(build, ec);
+  }
+  fs::create_directories(build / ".cmake" / "api" / "v1" / "query");
+  write_if_changed(build / ".cmake" / "api" / "v1" / "query" / "codemodel-v2", "");
+  std::vector<std::string> configure{"cmake", "-S", slashes(source), "-B", slashes(build),
+      "-DPluss_DIR=" + slashes(prefix / "lib" / "cmake" / "Pluss"), "-DCMAKE_BUILD_TYPE=" + type};
+#if defined(_WIN32)
+  configure.insert(configure.end(), {"-G", "Visual Studio 17 2022", "-T", "ClangCL"});
+#endif
+  for (auto& extra : extra_cmake_args()) configure.push_back(std::move(extra));
+  std::cerr << "pluss: configuring " << source.string() << "\n";
+  const Outcome configured = run_program(configure, !verbose);
+  if (configured.code != 0) {
+    std::cerr << configured.output << "\npluss: project configuration failed\n";
+    return 1;
+  }
+  const auto targets = project_targets(build, type);
+  if (!targets) { std::cerr << "pluss: CMake did not return a readable target graph\n"; return 1; }
+  if (run) {
+    if (target.empty()) {
+      for (const auto& item : *targets) if (item.type == "EXECUTABLE") {
+        if (!target.empty()) {
+          std::cerr << "pluss run: several executables exist; choose one with --target:\n";
+          for (const auto& choice : *targets) if (choice.type == "EXECUTABLE") std::cerr << "  " << choice.name << "\n";
+          return 2;
+        }
+        target = item.name;
+      }
+      if (target.empty()) { std::cerr << "pluss run: this project has no executable target; use pluss build\n"; return 2; }
+    }
+    const auto it = std::find_if(targets->begin(), targets->end(), [&](const ProjectTarget& item) { return item.name == target; });
+    if (it == targets->end() || it->type != "EXECUTABLE" || it->binary.empty()) {
+      std::cerr << "pluss run: '" << target << "' is not an executable target with an artifact\n";
+      return 2;
+    }
+  }
+  std::vector<std::string> command{"cmake", "--build", slashes(build), "--config", type, "--parallel", std::to_string(jobs)};
+  if (!target.empty()) command.insert(command.end(), {"--target", target});
+  if (verbose) command.push_back("--verbose");
+  std::cerr << "pluss: building " << (target.empty() ? "all targets" : target) << "\n";
+  const Outcome built = run_program(command, false);
+  if (built.code != 0) { std::cerr << built.output << "\npluss: project build failed\n"; return 1; }
+  if (!run) return 0;
+  const auto it = std::find_if(targets->begin(), targets->end(), [&](const ProjectTarget& item) { return item.name == target; });
+  const fs::path binary = it->binary.is_absolute() ? it->binary : build / it->binary;
+  if (!fs::is_regular_file(binary)) { std::cerr << "pluss: executable artifact is missing: " << binary.string() << "\n"; return 1; }
+  std::vector<std::string> execute{binary.string()};
+  execute.insert(execute.end(), program_args.begin(), program_args.end());
+  std::cerr << "pluss: running " << target << "\n";
+  return run_program(execute, false).code;
+}
+
 int command_run(const std::vector<std::string>& args) {
   const fs::path prefix = sdk_prefix();
   if (prefix.empty()) {
     std::cerr << "pluss: this program must stay in the bin folder of the extracted PlussII download.\n";
     return 2;
   }
+  const bool has_source = std::any_of(args.begin(), args.end(), [](const std::string& arg) { return is_source(arg); });
+  if (!has_source && (args.empty() ||
+      std::any_of(args.begin(), args.end(), [](const std::string& arg) { return fs::is_directory(arg); }) ||
+      fs::is_regular_file(fs::current_path() / "CMakeLists.txt")))
+    return command_project(prefix, args, true);
   std::optional<fs::path> report;
   bool parallel = false;
   const auto request = read_request("run", args, [&](const std::string& arg) {
@@ -940,11 +1283,12 @@ int command_run(const std::vector<std::string>& args) {
   }
   if (parallel && request->sources.size() > 1) return run_parallel(prefix, *request, report.has_value());
   // Each file named is a program of its own: built and run one after another, stopping at the first that fails.
+  prepare_programs(prefix, *request);
   for (const auto& main_file : request->sources) {
     const BuildRequest one = program_request(*request, main_file);
     const Built built = build_program(prefix, one, /*capture=*/!one.verbose);
     if (built.stage == "configure") {
-      std::cerr << built.output << "\npluss: CMake could not set up the build. Run 'pluss doctor' to see what is missing.\n";
+      std::cerr << built.output << "\npluss: the build could not be set up. Run 'pluss doctor' to see what is missing.\n";
       return 1;
     }
     if (built.stage != "done") {
@@ -1041,6 +1385,7 @@ int command_check(const std::vector<std::string>& args) {
   // Each file named is a program of its own and is checked on its own; with --json, several give a list.
   std::vector<std::string> answers;
   bool all_ok = true;
+  prepare_programs(prefix, *request);
   for (const auto& main_file : request->sources) {
     const BuildRequest one = program_request(*request, main_file);
     const Built built = build_program(prefix, one, /*capture=*/true);
@@ -1156,9 +1501,12 @@ int command_new(const std::vector<std::string>& args) {
                    "}\n");
   write_if_changed(dir / ".gitignore", "build/\n");
   write_if_changed(dir / "README.md",
-                   "# " + name + "\n\nA PlussII project.\n\n```sh\ncmake --preset default\ncmake --build --preset default\n./build/" + target + "\n```\n\n"
-                   "The preset points CMake at the PlussII download this project was made with:\n`" + slashes(prefix) + "`.\n");
-  std::cout << "created " << dir.string() << "\n\n  cd " << name << "\n  cmake --preset default\n  cmake --build --preset default\n  ./build/" << target << "\n";
+                   "# " + name + "\n\nA PlussII project. From this folder, run:\n\n```sh\npluss run .\n```\n\n"
+                   "To compile without running, use `pluss build .`. The command finds the PlussII download beside its own executable. "
+                   "The CMake files are available for other build tools and editors.\n");
+  // Running the folder follows its CMakeLists.txt; without CMake the program itself is what to run.
+  const bool have_cmake = run_program({"cmake", "--version"}, /*capture=*/true).code == 0;
+  std::cout << "created " << dir.string() << "\n\n  cd " << name << "\n  pluss run " << (have_cmake ? "." : "main.cpp") << "\n";
   return 0;
 }
 
@@ -1189,6 +1537,35 @@ int command_doctor() {
     return 1;
   }
   ok("PlussII download: " + prefix.string());
+
+  // Programs are built by pluss itself: a compiler and the download are all they need.
+  if (const NativeToolchain& toolchain = native_toolchain(prefix); toolchain.sdk) {
+    ok("C++ compiler: " + toolchain.version.substr(0, toolchain.version.find('\n')));
+    const fs::path work = cache_root() / "doctor";
+    write_if_changed(work / "probe.cpp", std::string(kProbe));
+    BuildRequest request;
+    request.sources = {work / "probe.cpp"};
+    const Built built = build_program(prefix, request, /*capture=*/true);
+    if (built.stage != "done") {
+      bad("building a test program", "the compiler or linker failed:\n" + built.output);
+      return 1;
+    }
+    ok("a test program compiled and linked against this download");
+    const Outcome ran = run_program({built.binary->string()}, true);
+    if (ran.code != 0) {
+      bad("running the test program", "it exited with code " + std::to_string(ran.code) + ":\n" + ran.output);
+      return 1;
+    }
+    ok("the test program ran");
+    std::cout << "\n" << ran.output << "\nEverything needed to run programs is in place.\n";
+    if (run_program({"cmake", "--version"}, true).code != 0) {
+      std::cout << "CMake is not installed; it is needed only to run or build a project folder that has a CMakeLists.txt.\n";
+    }
+    std::cout << "To check the notebook kernel and VS Code instead, run: pluss kernel check\n";
+    return 0;
+  } else {
+    std::cout << "  (programs are built with CMake here: " << toolchain.why << ")\n";
+  }
   if (fs::exists(prefix / "lib" / "cmake" / "Pluss" / "PlussConfig.cmake")) {
     ok("CMake package files found");
   } else {
@@ -1317,6 +1694,11 @@ int main(int argc, char** argv) {
   const std::string command = args[0];
   args.erase(args.begin());
   if (command == "run") return command_run(args);
+  if (command == "build") {
+    const fs::path prefix = sdk_prefix();
+    if (prefix.empty()) { std::cerr << "pluss: this program must stay in the extracted PlussII download.\n"; return 2; }
+    return command_project(prefix, args, false);
+  }
   if (command == "check") return command_check(args);
   if (command == "new") return command_new(args);
   if (command == "kernel") return command_kernel(args);

@@ -1,0 +1,577 @@
+// Builds single programs against a PlussII download without CMake.
+//
+// Everything CMake used to work out for `pluss run program.cpp` is already written down in the download: the files under
+// lib/cmake record, for each library, where it is, what it needs defined, which headers it adds and what it links. This
+// reads those records, compiles each source only when it or a header it includes has changed (the compiler's own
+// dependency file says which headers those are), several at a time, and links. Nothing is generated for another tool to
+// build, and nothing outside the C++ compiler is run.
+//
+// A download whose records name something this does not know how to find is refused with the name, and the caller keeps
+// the CMake path for it.
+#pragma once
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <iterator>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+namespace pluss_cli::native {
+
+namespace fs = std::filesystem;
+
+struct ToolResult {
+  int code{-1};
+  std::string output;
+};
+// Runs a program with these arguments (no shell) and returns what it printed.
+using Runner = std::function<ToolResult(const std::vector<std::string>&)>;
+
+// What every program built against a download is compiled and linked with.
+struct Sdk {
+  std::vector<std::string> definitions;  // NAME or NAME=value
+  std::vector<std::string> includes;     // searched as system headers
+  std::vector<std::string> libraries;    // in link order: each before the ones it needs
+  std::vector<std::string> system;       // system libraries and frameworks, after them
+  std::string stamp;                     // changes when any of the libraries does
+};
+
+inline std::string text_of(const fs::path& path) {
+  std::ifstream in(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+inline std::string digest(std::string_view text) {  // FNV-1a, 64-bit: names cache entries and tells changed files apart
+  std::uint64_t h = 1469598103934665603ULL;
+  for (const char c : text) {
+    h ^= static_cast<unsigned char>(c);
+    h *= 1099511628211ULL;
+  }
+  char out[17];
+  std::snprintf(out, sizeof out, "%016llx", static_cast<unsigned long long>(h));
+  return out;
+}
+
+inline std::string replace_all(std::string text, const std::string& from, const std::string& to) {
+  for (std::size_t at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size())) text.replace(at, from.size(), to);
+  return text;
+}
+
+inline std::vector<std::string> split(const std::string& text, char separator) {
+  std::vector<std::string> parts;
+  std::string part;
+  std::istringstream stream(text);
+  while (std::getline(stream, part, separator)) {
+    if (!part.empty()) parts.push_back(part);
+  }
+  return parts;
+}
+
+// ---- the download's records ------------------------------------------------------------------------
+
+struct Target {
+  std::map<std::string, std::vector<std::string>> properties;
+};
+
+// The `set_target_properties(name PROPERTIES KEY "value" ...)` blocks of one exported file.
+inline void read_targets(const std::string& text, const std::string& prefix, std::map<std::string, Target>& targets) {
+  const std::string opening = "set_target_properties(";
+  for (std::size_t at = text.find(opening); at != std::string::npos; at = text.find(opening, at + 1)) {
+    std::size_t i = at + opening.size();
+    const auto word = [&]() {
+      while (i < text.size() && std::isspace(static_cast<unsigned char>(text[i]))) ++i;
+      const std::size_t start = i;
+      while (i < text.size() && !std::isspace(static_cast<unsigned char>(text[i])) && text[i] != ')' && text[i] != '"') ++i;
+      return text.substr(start, i - start);
+    };
+    const std::string name = word();
+    if (word() != "PROPERTIES") continue;
+    while (i < text.size()) {
+      const std::string key = word();
+      if (key.empty()) break;
+      while (i < text.size() && std::isspace(static_cast<unsigned char>(text[i]))) ++i;
+      if (i >= text.size() || text[i] != '"') break;
+      std::string value;
+      for (++i; i < text.size() && text[i] != '"'; ++i) {
+        if (text[i] == '\\' && i + 1 < text.size()) ++i;
+        value += text[i];
+      }
+      ++i;
+      targets[name].properties[key] = split(replace_all(value, "${_IMPORT_PREFIX}", prefix), ';');
+    }
+  }
+}
+
+// The static libraries the download carries for its own use (Arrow, Parquet, libzip, ...).
+inline std::vector<std::string> read_bundle(const std::string& text, const std::string& folder) {
+  std::vector<std::string> items;
+  const std::string opening = "list(APPEND _pluss_native_libs ";
+  for (std::size_t at = text.find(opening); at != std::string::npos; at = text.find(opening, at + 1)) {
+    std::size_t start = at + opening.size();
+    const std::size_t end = text.find('\n', start);
+    std::string item = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
+    while (!item.empty() && (item.back() == ')' || std::isspace(static_cast<unsigned char>(item.back())))) item.pop_back();
+    if (item.rfind("[==[", 0) == 0 && item.size() >= 8) item = item.substr(4, item.size() - 8);
+    else if (item.size() >= 2 && item.front() == '"') item = item.substr(1, item.size() - 2);
+    items.push_back(replace_all(item, "${_pluss_native_dir}", folder));
+  }
+  return items;
+}
+
+class SdkReader {
+ public:
+  // The description, or why it cannot be built from here.
+  static std::optional<Sdk> read(const fs::path& prefix, std::string& why) {
+    SdkReader reader;
+    reader.prefix_ = prefix.generic_string();
+    const fs::path cmake = prefix / "lib" / "cmake";
+    std::error_code ec;
+    for (const fs::path folder : {cmake / "Pluss", cmake / "PlussQit"}) {
+      std::vector<fs::path> files;
+      for (const auto& entry : fs::directory_iterator(folder, ec)) files.push_back(entry.path());
+      std::sort(files.begin(), files.end());
+      for (const auto& file : files) {
+        const std::string name = file.filename().string();
+        if (name.find("Targets") != std::string::npos) read_targets(text_of(file), reader.prefix_, reader.targets_);
+        if (name == "PlussNativeBundle.cmake") reader.bundle_ = read_bundle(text_of(file), reader.prefix_ + "/lib/pluss-native");
+      }
+    }
+    if (reader.targets_.count("Pluss::pluss") == 0) {
+      why = "the download's library records (lib/cmake) were not found";
+      return std::nullopt;
+    }
+    for (const char* root : {"Pluss::pluss", "Pluss::PlussMic", "Pluss::PlussPl"}) {
+      if (reader.targets_.count(root) != 0 && !reader.visit(root)) {
+        why = reader.why_;
+        return std::nullopt;
+      }
+    }
+    // Libraries were recorded as their needs were finished with, so the reverse order puts each before what it needs.
+    std::reverse(reader.sdk_.libraries.begin(), reader.sdk_.libraries.end());
+    std::string stamp;
+    for (const auto& library : reader.sdk_.libraries) {
+      const auto size = fs::file_size(library, ec);
+      if (ec) {
+        why = "a library of the download is missing: " + library;
+        return std::nullopt;
+      }
+      stamp += library + " " + std::to_string(size) + " " + std::to_string(static_cast<long long>(fs::last_write_time(library, ec).time_since_epoch().count())) + "\n";
+    }
+    reader.sdk_.stamp = digest(stamp);
+    reader.sdk_.definitions.push_back("PLUSS_SDK_PREFIX=\"" + reader.prefix_ + "\"");
+    return reader.sdk_;
+  }
+
+ private:
+  static void add_once(std::vector<std::string>& list, const std::string& item) {
+    if (std::find(list.begin(), list.end(), item) == list.end()) list.push_back(item);
+  }
+
+  bool visit(const std::string& name) {
+    if (!seen_.insert(name).second) return true;
+    const auto found = targets_.find(name);
+    const auto& properties = found->second.properties;
+    const auto property = [&](const std::string& key) {
+      const auto it = properties.find(key);
+      return it == properties.end() ? std::vector<std::string>{} : it->second;
+    };
+    for (const auto& definition : property("INTERFACE_COMPILE_DEFINITIONS")) add_once(sdk_.definitions, definition);
+    for (const auto& include : property("INTERFACE_INCLUDE_DIRECTORIES")) add_once(sdk_.includes, include);
+    for (const auto& item : property("INTERFACE_LINK_LIBRARIES")) {
+      if (!link(item)) return false;
+    }
+    for (const auto& [key, value] : properties) {
+      if (key.rfind("IMPORTED_LOCATION", 0) == 0 && !value.empty()) {
+        add_once(sdk_.libraries, value.front());
+        break;
+      }
+    }
+    return true;
+  }
+
+  bool link(std::string item) {
+    if (item.rfind("$<LINK_ONLY:", 0) == 0 && item.back() == '>') item = item.substr(12, item.size() - 13);
+    if (item.empty()) return true;
+    if (targets_.count(item) != 0) return visit(item);
+    if (item == "Pluss::NativeBundle") {
+      if (!seen_.insert(item).second) return true;
+      // Recorded needed-first, so after the final reversal they come out in the bundle's own order.
+      for (auto it = bundle_.rbegin(); it != bundle_.rend(); ++it) {
+        if (!link(*it)) return false;
+      }
+      return true;
+    }
+    if (item.rfind("-framework ", 0) == 0) {
+      const std::string framework = item.substr(11);
+      if (seen_.insert(item).second) sdk_.system.insert(sdk_.system.end(), {"-framework", framework});
+      return true;
+    }
+#if defined(__APPLE__)
+    if (item == "Threads::Threads" || item == "pthread") return true;
+#else
+    if (item == "Threads::Threads" || item == "pthread") return add_system("-pthread");
+#endif
+    if (item == "dl" || item == "m") return add_system("-l" + item);
+    if (item == "CURL::libcurl" || item == "CURL::libcurl_static") return add_system("-lcurl");
+    if (item == "SQLite3::SQLite3" || item == "SQLite::SQLite3") return add_system("-lsqlite3");
+    if (item == "X11::X11") return add_system("-lX11");
+    if (item == "X11::Xi") return add_system("-lXi");
+    if (item == "Freetype::Freetype") return add_system("-lfreetype");
+    if (item == "Pluss::Zip") return bundle_.empty() ? add_system("-lzip") : link("Pluss::NativeBundle");
+    if (item == "Pluss::Unistring") {
+      std::error_code ec;
+      for (const auto& entry : fs::directory_iterator(fs::path(prefix_) / "lib", ec)) {
+        if (entry.path().filename().string().rfind("libunistring", 0) == 0) {
+          add_once(sdk_.libraries, entry.path().generic_string());
+          return true;
+        }
+      }
+      return add_system("-lunistring");
+    }
+    if (item.front() == '-') return add_system(item);
+    if (fs::path(item).is_absolute()) {
+      add_once(sdk_.libraries, item);
+      return true;
+    }
+    why_ = "the download links '" + item + "', which only CMake knows how to find";
+    return false;
+  }
+
+  bool add_system(const std::string& flag) {
+    add_once(sdk_.system, flag);
+    return true;
+  }
+
+  std::string prefix_, why_;
+  std::map<std::string, Target> targets_;
+  std::vector<std::string> bundle_;
+  std::set<std::string> seen_;
+  Sdk sdk_;
+};
+
+// ---- compiling and linking --------------------------------------------------------------------------
+
+struct Program {
+  std::string id, stem;
+  std::vector<fs::path> sources;
+  std::vector<std::vector<fs::path>> include_dirs;  // for each source, the folders its own headers are looked for in
+};
+
+struct Options {
+  fs::path prefix;
+  fs::path work;      // this build profile's cache folder
+  std::string type;   // RelWithDebInfo, Release or Debug
+  std::string compiler;
+  unsigned jobs = 1;
+  bool verbose = false;
+  Runner run;
+};
+
+struct Result {
+  bool ok = false;
+  fs::path binary;
+  std::string output;  // everything the compiler and linker said
+};
+
+inline std::vector<std::string> words_of_variable(const char* name) {
+  std::vector<std::string> words;
+  if (const char* raw = std::getenv(name)) {
+    std::istringstream stream(raw);
+    std::string word;
+    while (stream >> word) words.push_back(word);
+  }
+  return words;
+}
+
+// The files a compiler's dependency file (-MMD -MF) names: "object: file file \<newline> file", spaces escaped.
+inline std::vector<std::string> dependencies_in(const std::string& text) {
+  std::vector<std::string> files;
+  const std::size_t colon = text.find(": ");
+  if (colon == std::string::npos) return files;
+  std::string file;
+  for (std::size_t i = colon + 2; i < text.size(); ++i) {
+    const char c = text[i];
+    if (c == '\\' && i + 1 < text.size() && (text[i + 1] == ' ' || text[i + 1] == '#')) {
+      file += text[++i];
+    } else if (c == '\\' && i + 1 < text.size() && (text[i + 1] == '\n' || text[i + 1] == '\r')) {
+      ++i;
+    } else if (std::isspace(static_cast<unsigned char>(c))) {
+      if (!file.empty()) files.push_back(file);
+      file.clear();
+    } else {
+      file += c;
+    }
+  }
+  if (!file.empty()) files.push_back(file);
+  return files;
+}
+
+class Builder {
+ public:
+  Builder(Options options, Sdk sdk, std::string compiler_version)
+      : options_(std::move(options)), sdk_(std::move(sdk)), clang_(compiler_version.find("clang") != std::string::npos) {
+    flags_ = {"-std=c++20"};
+    if (options_.type == "Release") flags_.insert(flags_.end(), {"-O3", "-DNDEBUG"});
+    else if (options_.type == "Debug") flags_.push_back("-g");
+    else flags_.insert(flags_.end(), {"-O2", "-g", "-DNDEBUG"});
+    for (const auto& word : words_of_variable("CXXFLAGS")) flags_.push_back(word);
+    for (const auto& definition : sdk_.definitions) flags_.push_back("-D" + definition);
+    for (const auto& include : sdk_.includes) flags_.insert(flags_.end(), {"-isystem", include});
+    std::string identity = options_.compiler + "\n" + compiler_version + "\n" + sdk_.stamp;
+    for (const auto& flag : flags_) identity += "\n" + flag;
+    identity_ = digest(identity);
+  }
+
+  // Builds every program, compiling their sources together. A program that fails does not stop the others.
+  std::vector<Result> build(const std::vector<Program>& programs) {
+    std::error_code ec;
+    fs::create_directories(options_.work / "obj", ec);
+    std::vector<Result> results(programs.size());
+    const fs::path header = precompiled_header();
+    const std::string header_made = header.empty() ? std::string("no header") : digest(text_of(key_of(fs::path(header.string() + (clang_ ? ".pch" : ".gch")))));
+    struct Compile {
+      fs::path source, object;
+      std::vector<fs::path> include_dirs;
+      std::vector<std::size_t> programs;
+      bool needed = false, failed = false;
+      std::string output;
+    };
+    std::vector<Compile> compiles;
+    std::map<std::string, std::size_t> by_object;
+    std::vector<std::vector<std::size_t>> parts(programs.size());
+    for (std::size_t p = 0; p < programs.size(); ++p) {
+      const Program& program = programs[p];
+      for (std::size_t s = 0; s < program.sources.size(); ++s) {
+        std::string name = program.sources[s].generic_string() + "\n" + identity_ + "\n" + header_made;
+        for (const auto& dir : program.include_dirs[s]) name += "\n" + dir.generic_string();
+        const fs::path object = options_.work / "obj" / (digest(name) + ".o");
+        const auto [it, fresh] = by_object.emplace(object.string(), compiles.size());
+        if (fresh) compiles.push_back({program.sources[s], object, program.include_dirs[s], {}, !current(object), false, {}});
+        compiles[it->second].programs.push_back(p);
+        parts[p].push_back(it->second);
+      }
+    }
+
+    std::vector<std::size_t> needed;
+    for (std::size_t i = 0; i < compiles.size(); ++i) {
+      if (compiles[i].needed) needed.push_back(i);
+    }
+    std::atomic<std::size_t> next{0};
+    std::mutex printing;
+    const auto work = [&] {
+      for (std::size_t n = next++; n < needed.size(); n = next++) {
+        Compile& compile = compiles[needed[n]];
+        std::vector<std::string> command{options_.compiler};
+        command.insert(command.end(), flags_.begin(), flags_.end());
+        for (const auto& dir : compile.include_dirs) command.push_back("-I" + dir.string());
+        if (!header.empty()) command.insert(command.end(), {"-Winvalid-pch", "-include", header.string()});
+        const fs::path listed = fs::path(compile.object).replace_extension(".d");
+        const fs::path staged = fs::path(compile.object).replace_extension(".tmp.o");
+        command.insert(command.end(), {"-MD", "-MF", listed.string(), "-c", compile.source.string(), "-o", staged.string()});
+        say(printing, "compiling " + compile.source.filename().string(), command);
+        const ToolResult done = options_.run(command);
+        compile.output = done.output;
+        if (options_.verbose && !done.output.empty()) {
+          const std::lock_guard<std::mutex> lock(printing);
+          std::cerr << done.output;
+        }
+        std::error_code ignored;
+        if (done.code != 0) {
+          compile.failed = true;
+          if (compile.output.empty()) compile.output = "the compiler failed on " + compile.source.string() + "\n";
+          fs::remove(staged, ignored);
+          fs::remove(compile.object, ignored);
+          continue;
+        }
+        fs::rename(staged, compile.object, ignored);
+        remember(compile.object, compile.source, dependencies_in(text_of(listed)));
+      }
+    };
+    std::vector<std::thread> workers;
+    const unsigned count = std::max(1u, std::min<unsigned>(options_.jobs, static_cast<unsigned>(needed.size())));
+    for (unsigned i = 1; i < count; ++i) workers.emplace_back(work);
+    work();
+    for (auto& worker : workers) worker.join();
+
+    for (std::size_t p = 0; p < programs.size(); ++p) {
+      Result& result = results[p];
+      bool failed = false;
+      std::vector<fs::path> objects;
+      for (const std::size_t c : parts[p]) {
+        result.output += compiles[c].output;
+        failed = failed || compiles[c].failed;
+        objects.push_back(compiles[c].object);
+      }
+      if (!failed) link(programs[p], objects, result);
+    }
+    return results;
+  }
+
+ private:
+  void say(std::mutex& printing, const std::string& what, const std::vector<std::string>& command) const {
+    if (!options_.verbose) return;
+    const std::lock_guard<std::mutex> lock(printing);
+    std::cerr << "pluss: " << what << "\n ";
+    for (const auto& word : command) std::cerr << " " << word;
+    std::cerr << "\n";
+  }
+
+  // What a file was when something was made from it: its time, size and a digest of its text.
+  static std::string record_of(const fs::path& file) {
+    std::error_code ec;
+    const auto time = fs::last_write_time(file, ec);
+    const auto size = fs::file_size(file, ec);
+    if (ec) return {};
+    return std::to_string(static_cast<long long>(time.time_since_epoch().count())) + "\t" + std::to_string(size) + "\t" +
+           digest(text_of(file)) + "\t" + file.string();
+  }
+
+  // Whether a file belongs to the download or the system rather than to the user: there are thousands of those.
+  bool of_a_library(const std::string& file) const {
+    const std::string download = options_.prefix.generic_string() + "/";
+    for (const std::string_view start : {std::string_view(download), std::string_view("/Library/"), std::string_view("/Applications/"),
+                                         std::string_view("/usr/"), std::string_view("/opt/")}) {
+      if (file.rfind(start, 0) == 0) return true;
+    }
+    return false;
+  }
+
+  // Something built is current when every file it was made from still is as it was. A file whose time or size moved is read
+  // and compared, so saving a file without changing it rebuilds nothing. For a library's header an unmoved time and size is
+  // taken as unchanged without reading it; the user's own files are always read.
+  bool current(const fs::path& built) const {
+    std::error_code ec;
+    if (!fs::is_regular_file(built, ec)) return false;
+    std::ifstream key(key_of(built));
+    std::string line;
+    bool any = false;
+    while (std::getline(key, line)) {
+      const std::size_t first = line.find('\t');
+      const std::size_t second = first == std::string::npos ? first : line.find('\t', first + 1);
+      const std::size_t third = second == std::string::npos ? second : line.find('\t', second + 1);
+      if (third == std::string::npos) return false;
+      const fs::path file = line.substr(third + 1);
+      const auto time = fs::last_write_time(file, ec);
+      if (ec) return false;
+      const auto size = fs::file_size(file, ec);
+      if (ec) return false;
+      const bool unmoved = line.compare(0, first, std::to_string(static_cast<long long>(time.time_since_epoch().count()))) == 0 &&
+                           line.compare(first + 1, second - first - 1, std::to_string(size)) == 0;
+      if (!(unmoved && of_a_library(file.generic_string())) && digest(text_of(file)) != line.substr(second + 1, third - second - 1)) return false;
+      any = true;
+    }
+    return any;
+  }
+
+  static fs::path key_of(const fs::path& built) { return fs::path(built.string() + ".key"); }
+
+  static void remember(const fs::path& built, const fs::path& source, std::vector<std::string> files) {
+    if (files.empty()) files.push_back(source.string());
+    std::ofstream key(key_of(built), std::ios::trunc);
+    for (const auto& file : files) key << record_of(file) << "\n";
+  }
+
+  // <pluss/pluss.h> parsed once per profile and reused by every source; without it each source parses it again. It records
+  // every header it was made from and is made again when one of them changes: the compiler itself does not look at the
+  // headers of a library again, and would go on using what it read before.
+  fs::path precompiled_header() {
+    const fs::path folder = options_.work / "pch" / identity_;
+    const fs::path header = folder / "pluss_pch.hxx";
+    const fs::path built = folder / (clang_ ? "pluss_pch.hxx.pch" : "pluss_pch.hxx.gch");
+    if (current(built)) return header;
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    std::ofstream(header, std::ios::trunc) << "#include <pluss/pluss.h>\n";
+    const fs::path staged = folder / "pluss_pch.tmp";
+    const fs::path listed = folder / "pluss_pch.d";
+    std::vector<std::string> command{options_.compiler};
+    command.insert(command.end(), flags_.begin(), flags_.end());
+    command.insert(command.end(), {"-MD", "-MF", listed.string(), "-x", "c++-header", header.string(), "-o", staged.string()});
+    std::mutex printing;
+    say(printing, "preparing the PlussII headers (once for this download and build type)", command);
+    if (options_.run(command).code != 0) {
+      fs::remove(staged, ec);
+      fs::remove(built, ec);
+      return {};  // the sources are compiled without it, and report whatever is wrong
+    }
+    fs::rename(staged, built, ec);
+    if (ec) return {};
+    remember(built, header, dependencies_in(text_of(listed)));
+    return header;
+  }
+
+  void link(const Program& program, const std::vector<fs::path>& objects, Result& result) {
+    const fs::path folder = options_.work / "bin" / program.id;
+    result.binary = folder / program.stem;
+    std::vector<std::string> command{options_.compiler};
+    // The compile-only flags mean nothing to the link; the optimisation, debug and target ones do.
+    for (const auto& flag : flags_) {
+      if (flag.rfind("-O", 0) == 0 || flag == "-g" || flag.rfind("-f", 0) == 0 || flag.rfind("-m", 0) == 0) command.push_back(flag);
+    }
+    for (const auto& object : objects) command.push_back(object.string());
+#if defined(__APPLE__)
+    command.insert(command.end(), {"-Wl,-search_paths_first", "-Wl,-headerpad_max_install_names"});
+    command.insert(command.end(), sdk_.libraries.begin(), sdk_.libraries.end());
+#else
+    command.push_back("-Wl,--start-group");
+    command.insert(command.end(), sdk_.libraries.begin(), sdk_.libraries.end());
+    command.push_back("-Wl,--end-group");
+#endif
+    command.insert(command.end(), sdk_.system.begin(), sdk_.system.end());
+    command.push_back("-Wl,-rpath," + (options_.prefix / "lib").string());
+    for (const auto& word : words_of_variable("LDFLAGS")) command.push_back(word);
+
+    std::string wanted = identity_;
+    for (const auto& word : command) wanted += "\n" + word;
+    for (const auto& object : objects) wanted += "\n" + object.string() + "\n" + text_of(key_of(object));
+    wanted = digest(wanted);
+    std::error_code ec;
+    const fs::path key = folder / (program.stem + ".linked");
+    if (fs::is_regular_file(result.binary, ec) && text_of(key) == wanted) {
+      result.ok = true;
+      return;
+    }
+    fs::create_directories(folder, ec);
+    const fs::path staged = folder / (program.stem + ".tmp");
+    command.insert(command.end(), {"-o", staged.string()});
+    std::mutex printing;
+    say(printing, "linking " + program.stem, command);
+    const ToolResult done = options_.run(command);
+    result.output += done.output;
+    if (done.code != 0) {
+      fs::remove(staged, ec);
+      fs::remove(result.binary, ec);
+      return;
+    }
+    fs::rename(staged, result.binary, ec);
+    if (ec) {
+      result.output += "could not put the program at " + result.binary.string() + ": " + ec.message() + "\n";
+      return;
+    }
+    std::ofstream(key, std::ios::trunc) << wanted;
+    result.ok = true;
+  }
+
+  Options options_;
+  Sdk sdk_;
+  bool clang_;
+  std::vector<std::string> flags_;
+  std::string identity_;
+};
+
+}  // namespace pluss_cli::native
