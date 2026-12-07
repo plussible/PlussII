@@ -29,7 +29,7 @@ struct BuildOptions {
   fs::path prefix;  // the PlussII download, for the "pluss" dependency
   fs::path build;   // everything built goes here
   std::string profile = "relwithdebinfo";
-  std::string compiler, compiler_version, c_compiler;
+  std::string compiler, compiler_version, c_compiler, archiver = "ar";
   unsigned jobs = 1;
   bool verbose = false, keep_going = false, quiet = false;
   native::Runner run;
@@ -183,6 +183,8 @@ class Planner {
   // Plans the targets named (with all they need), or every target that is not a test when none is.
   std::vector<Artifact> plan(std::vector<std::string> wanted, std::vector<Step>& steps) {
     steps_ = &steps;
+    std::error_code made;
+    fs::create_directories(options_.build / "lib", made);  // a DLL's import library is written beside nothing else
     if (wanted.empty()) {
       for (const auto& t : project_.targets) {
         if (t.type != "test") wanted.push_back(t.name);
@@ -272,6 +274,11 @@ class Planner {
   }
 
   fs::path artifact_of(const Target& target) const {
+#if defined(_WIN32)
+    if (target.type == "static") return options_.build / "lib" / (target.name + ".lib");
+    if (target.type == "shared") return options_.build / "bin" / (target.name + ".dll");  // beside the programs that load it
+    return options_.build / "bin" / (target.name + ".exe");
+#else
     if (target.type == "static") return options_.build / "lib" / ("lib" + target.name + ".a");
     if (target.type == "shared") {
 #if defined(__APPLE__)
@@ -281,6 +288,7 @@ class Planner {
 #endif
     }
     return options_.build / "bin" / target.name;
+#endif
   }
 
   // Everything a target depends on, however far, each before the ones it needs: the order a link wants.
@@ -502,9 +510,10 @@ class Planner {
     else if (project_.profiles.count(options_.profile) == 0) {
       throw Mistake{"there is no profile '" + options_.profile + "' (debug, release, relwithdebinfo, or a [profile.<name>])"};
     }
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && !defined(_WIN32)
     shared.push_back("-fPIC");
 #endif
+    for (const auto& flag : native::system_flags()) shared.push_back(flag);
     std::set<std::string> defined;
     const auto define = [&](const std::vector<std::string>& list) {
       for (const auto& item : list) {
@@ -790,8 +799,10 @@ class Planner {
       const fs::path list = fs::path(made.string() + ".list");
       {
         std::ofstream out(list, std::ios::trunc);
-        for (const auto& word : list_words) {
-#if defined(__APPLE__)
+        for (std::string word : list_words) {
+#if defined(_WIN32)
+          std::replace(word.begin(), word.end(), '\\', '/');  // then nothing in a path needs escaping
+#elif defined(__APPLE__)
           if (remove_first) {  // libtool's -filelist takes bare paths
             out << word << "\n";
             continue;
@@ -838,7 +849,7 @@ class Planner {
 #if defined(__APPLE__)
     return combine("library " + target.name, artifact_of(target), {"libtool", "-static", "-no_warning_for_no_symbols"}, objects, words, true);
 #else
-    return combine("library " + target.name, artifact_of(target), {"ar", "rcsD"}, objects, words, true);
+    return combine("library " + target.name, artifact_of(target), {options_.archiver, "rcsD"}, objects, words, true);
 #endif
   }
 
@@ -846,12 +857,14 @@ class Planner {
     std::vector<std::string> command{options_.compiler};
     for (const auto& flag : flags.cxx) {
       if (flag.rfind("-O", 0) == 0 || flag == "-g" || flag.rfind("-fsanitize", 0) == 0 || flag.rfind("-flto", 0) == 0 || flag.rfind("-m", 0) == 0 ||
-          flag == "-pthread" || flag == "-fopenmp") {
+          flag == "-pthread" || flag == "-fopenmp" || flag.rfind("-fms-runtime-lib", 0) == 0) {
         command.push_back(flag);
       }
     }
     if (target.type == "shared") {
-#if defined(__APPLE__)
+#if defined(_WIN32)
+      command.insert(command.end(), {"-shared", "-Wl,/IMPLIB:" + import_library(target).generic_string()});
+#elif defined(__APPLE__)
       command.insert(command.end(), {"-dynamiclib", "-install_name", "@rpath/" + artifact_of(target).filename().string()});
 #else
       command.insert(command.end(), {"-shared", "-fPIC"});
@@ -862,10 +875,14 @@ class Planner {
     for (const auto& object : objects) words.push_back(object.string());
     std::vector<std::string> libraries;
     for (const Target* library : needs.targets) {
+#if defined(_WIN32)
+      libraries.push_back((library->type == "shared" ? import_library(*library) : artifact_of(*library)).string());
+#else
       libraries.push_back(artifact_of(*library).string());
+#endif
       inputs.push_back(artifact_of(*library));
     }
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && !defined(_WIN32)
     if (!libraries.empty()) libraries.insert(libraries.begin(), "-Wl,--start-group"), libraries.push_back("-Wl,--end-group");
 #endif
     words.insert(words.end(), libraries.begin(), libraries.end());
@@ -883,12 +900,16 @@ class Planner {
     if (needs.pluss) {
       words.insert(words.end(), sdk().libraries.begin(), sdk().libraries.end());
       words.insert(words.end(), sdk().system.begin(), sdk().system.end());
+#if !defined(_WIN32)
       words.push_back("-Wl,-rpath," + (options_.prefix / "lib").string());
+#endif
     }
     add(project_.all.link);
     add(project_.all.public_link);
     if (const auto profile = project_.profiles.find(options_.profile); profile != project_.profiles.end()) add(profile->second.link);
+#if !defined(_WIN32)
     words.push_back("-Wl,-rpath," + (options_.build / "lib").string());
+#endif
 #if defined(__APPLE__)
     if (objc) words.insert(words.end(), {"-framework", "Foundation"});
 #else
@@ -897,6 +918,9 @@ class Planner {
     for (const auto& word : native::words_of_variable("LDFLAGS")) words.push_back(word);
     return combine("link " + target.name, artifact_of(target), command, inputs, words, false);
   }
+
+  // Windows: what a program links to use a DLL.
+  fs::path import_library(const Target& target) const { return options_.build / "lib" / (target.name + ".lib"); }
 
   static constexpr std::size_t kPlanning = static_cast<std::size_t>(-1);
 
@@ -940,7 +964,7 @@ inline std::optional<std::vector<Artifact>> build_project(const Project& project
   }
   const std::string commands = planner.compile_commands();
   const fs::path commands_file = options.build / "compile_commands.json";
-  if (text_of(commands_file) != commands) std::ofstream(commands_file, std::ios::trunc) << commands;
+  if (text_of(commands_file) != commands) std::ofstream(commands_file, std::ios::binary | std::ios::trunc) << commands;
 
   const Scheduler::Outcome outcome = Scheduler::run(steps, options.jobs, options.keep_going, options.quiet);
 

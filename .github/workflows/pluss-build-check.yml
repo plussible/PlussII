@@ -1,0 +1,68 @@
+name: pluss build check
+
+# Compiles the `pluss` command from this commit and has it build programs and pluss.toml projects against the published
+# Transient download, on each system, without CMake. Minutes instead of the full archive build.
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview, main]
+    paths:
+      - PlussTils/tools/pluss_cli/**
+      - tools/check_pluss_build.py
+      - .github/workflows/pluss-build-check.yml
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, asset: plussii-cpp-transient-Linux-x86_64.zip }
+          - { os: windows-2022, asset: plussii-cpp-transient-Windows-AMD64.zip }
+          - { os: macos-15, asset: plussii-cpp-transient-Darwin-arm64.zip }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            PlussTils/tools/pluss_cli
+            tools
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Linux development files
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+
+      - name: Get the Transient download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download transient --repo "$GITHUB_REPOSITORY" --pattern "${{ matrix.asset }}" --dir fetched
+          python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('unpacked')" "fetched/${{ matrix.asset }}"
+          # zipfile drops the execute bit
+          chmod +x unpacked/*/bin/* 2>/dev/null || true
+
+      - name: Compile pluss from this commit
+        shell: bash
+        run: |
+          prefix="$(echo unpacked/*)"
+          out="$prefix/bin/pluss"
+          flags="-std=c++20 -O2"
+          if [ "$RUNNER_OS" = "Windows" ]; then out="$out.exe"; fi
+          if [ "$RUNNER_OS" = "Linux" ]; then flags="$flags -pthread"; fi
+          compiler=c++
+          if [ "$RUNNER_OS" = "Windows" ]; then compiler=clang++; fi
+          $compiler --version
+          $compiler $flags -I "$prefix/include" PlussTils/tools/pluss_cli/main.cpp -o "$out"
+          echo "PLUSS=$out" >> "$GITHUB_ENV"
+
+      - name: Build programs and projects with it
+        shell: bash
+        run: python tools/check_pluss_build.py "$PLUSS"

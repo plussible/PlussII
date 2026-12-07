@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Check that the `pluss` of a PlussII download builds programs and pluss.toml projects on this system, without CMake.
+
+    python3 tools/check_pluss_build.py path/to/download/bin/pluss
+
+Everything is made in a temporary folder with a space in its name and thrown away afterwards.
+"""
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+PLUSS = str(pathlib.Path(sys.argv[1]).resolve())
+WINDOWS = os.name == "nt"
+TOP = pathlib.Path(tempfile.mkdtemp(prefix="pluss check "))
+ENV = dict(os.environ, PLUSS_CACHE_DIR=str(TOP / "cache"))
+PYTHON = sys.executable.replace("\\", "/")
+failures = []
+
+
+def run(*args, cwd):
+    return subprocess.run([PLUSS, *args], cwd=cwd, env=ENV, capture_output=True, text=True, timeout=1500, errors="replace")
+
+
+def check(name, ok, result=None):
+    print(("ok    " if ok else "FAIL  ") + name, flush=True)
+    if not ok:
+        failures.append(name)
+        if result is not None:
+            print("      exit %s\n--- stdout\n%s\n--- stderr\n%s\n---" % (result.returncode, result.stdout[-2000:], result.stderr[-6000:]), flush=True)
+
+
+def write(root, name, text):
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def last_line(result):
+    lines = result.stdout.strip().splitlines()
+    return lines[-1] if lines else ""
+
+
+# ---- programs ----------------------------------------------------------------------------------------
+app = TOP / "my program"
+write(app, "include/shop/price.h", "#pragma once\n#include <string>\nnamespace shop { double price(double); std::string currency(); }\n")
+write(app, "include/shop/tax.h", "#pragma once\nnamespace shop { inline constexpr double rate = 0.2; }\n")
+source = '#include "shop/price.h"\n#include "shop/tax.h"\nnamespace shop { double price(double n) { return n * (1 + rate); } std::string currency() { return "EUR"; } }\n'
+write(app, "src/price.cpp", source)
+write(app, "src/main.cpp", '#include <iostream>\n#include "shop/price.h"\nint main(int argc, char**) { std::cout << shop::price(100) << " " << shop::currency() << " " << argc << std::endl; }\n')
+r = run("run", "src/main.cpp", "--", "a b", "c", cwd=app)
+check("a program and the file implementing its header", r.returncode == 0 and last_line(r) == "120 EUR 3", r)
+r = run("run", "--verbose", "src/main.cpp", cwd=app)
+check("nothing changed: nothing compiled or linked", r.returncode == 0 and "pluss: compiling" not in r.stderr and "pluss: linking" not in r.stderr, r)
+write(app, "include/shop/tax.h", "#pragma once\nnamespace shop { inline constexpr double rate = 0.1; }\n")
+r = run("run", "src/main.cpp", cwd=app)
+check("a changed header is rebuilt", r.returncode == 0 and last_line(r) == "110 EUR 1", r)
+write(app, "src/price.cpp", "int broken( {\n")
+r = run("run", "src/main.cpp", cwd=app)
+check("a compile error is reported with its file", r.returncode != 0 and "price.cpp" in r.stderr, r)
+write(app, "src/price.cpp", source)
+write(app, "src/series.cpp", '#include <pluss/pluss.h>\n#include <iostream>\nint main() { auto x = pluss::make_series({1.0, 2.0, 3.5}); std::cout << x.sum().item<double>() << std::endl; }\n')
+r = run("run", "src/series.cpp", cwd=app)
+check("a program using PlussII", r.returncode == 0 and last_line(r) == "6.5", r)
+
+# ---- a project ---------------------------------------------------------------------------------------
+shop = TOP / "my project"
+write(shop, "pluss.toml", '''[project]
+name = "shop"
+
+[all]
+define = ["SHOP=1"]
+
+[generate.version]
+template = "version.h.in"
+output = "shop/version.h"
+values = { VERSION = "1.2" }
+
+[generate.table]
+command = ["%s", "tools/table.py", "${gen}/shop/table.h"]
+inputs = ["tools/table.py"]
+outputs = ["shop/table.h"]
+
+[target.core]
+type = "static"
+sources = ["core/**/*.cpp"]
+public-include = ["include"]
+
+[target.core.windows]
+define = ["SYSTEM_CODE=1"]
+
+[target.core.macos]
+define = ["SYSTEM_CODE=2"]
+
+[target.core.linux]
+define = ["SYSTEM_CODE=3"]
+
+[target.plug]
+type = "shared"
+sources = ["plug/plug.cpp"]
+public-include = ["plug"]
+define = ["BUILDING_PLUG"]
+
+[target.app]
+sources = ["app.cpp"]
+deps = ["core", "plug", "pluss"]
+args = ["given"]
+
+[target.core_test]
+type = "test"
+sources = ["tests/core_test.cpp"]
+deps = ["core"]
+''' % PYTHON)
+write(shop, "version.h.in", '#pragma once\n#define SHOP_VERSION "@VERSION@"\n')
+write(shop, "tools/table.py", 'import sys\nopen(sys.argv[1], "w").write("#pragma once\\n#define TABLE_ROWS 4\\n")\n')
+write(shop, "include/core.h", "#pragma once\nint core_value();\nint system_code();\n")
+write(shop, "core/value.cpp", '#include "core.h"\nint core_value() { return 40; }\n')
+write(shop, "core/more/system.cpp", '#include "core.h"\nint system_code() { return SYSTEM_CODE; }\n')
+write(shop, "plug/plug.h", '#pragma once\n#if defined(_WIN32)\n#  if defined(BUILDING_PLUG)\n#    define PLUG_API __declspec(dllexport)\n#  else\n#    define PLUG_API __declspec(dllimport)\n#  endif\n#else\n#  define PLUG_API\n#endif\nPLUG_API int plug_value();\n')
+write(shop, "plug/plug.cpp", '#include "plug.h"\nint plug_value() { return 2; }\n')
+write(shop, "app.cpp", '#include <pluss/pluss.h>\n#include <iostream>\n#include "core.h"\n#include "plug.h"\n#include "shop/table.h"\n#include "shop/version.h"\nint main(int argc, char** argv) {\n  auto x = pluss::make_series({1.0 * core_value(), 1.0 * plug_value()});\n  std::cout << x.sum().item<double>() << " " << SHOP_VERSION << " " << TABLE_ROWS << " " << system_code();\n  for (int i = 1; i < argc; ++i) std::cout << " " << argv[i];\n  std::cout << std::endl;\n}\n')
+write(shop, "tests/core_test.cpp", '#include "core.h"\nint main() { return core_value() == 40 ? 0 : 1; }\n')
+code = 1 if WINDOWS else (2 if sys.platform == "darwin" else 3)
+r = run("run", cwd=shop)
+check("a project: static and shared libraries, generators, PlussII", r.returncode == 0 and last_line(r) == "42 1.2 4 %d given" % code, r)
+r = run("run", "--", "told", cwd=shop)
+check("arguments after -- follow the project's own", r.returncode == 0 and last_line(r).endswith("given told"), r)
+r = run("build", cwd=shop)
+check("nothing changed: nothing rebuilt", r.returncode == 0 and "[" not in r.stderr, r)
+os.utime(shop / "core/value.cpp")
+r = run("build", cwd=shop)
+check("saved without a change: nothing rebuilt", r.returncode == 0 and "[" not in r.stderr, r)
+write(shop, "core/value.cpp", '#include "core.h"\nint core_value() { return 140; }\n')
+r = run("run", cwd=shop)
+check("a changed source rebuilds what uses it", r.returncode == 0 and last_line(r).startswith("142 ") and "app.cpp" not in r.stderr, r)
+r = run("test", cwd=shop)
+check("a failing test fails pluss test", r.returncode != 0 and "0 of 1 tests passed" in r.stdout, r)
+write(shop, "core/value.cpp", '#include "core.h"\nint core_value() { return 40; }\n')
+r = run("test", cwd=shop)
+check("a passing test", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
+
+# a source saved while it is being compiled must not be taken as built
+slow = TOP / "slow"
+write(slow, "pluss.toml", '[project]\nname = "slow"\n[target.app]\nsources = ["*.cpp"]\ndeps = ["pluss"]\n')
+write(slow, "main.cpp", "#include <cstdio>\nint value();\nint main() { std::printf(\"%d\\n\", value()); }\n")
+write(slow, "value.cpp", "#include <pluss/pluss.h>\n#include <regex>\nint value() { std::regex r(\"a+\"); return std::regex_match(\"aa\", r) ? 1 : 0; }\n")
+first = subprocess.Popen([PLUSS, "build", "--verbose"], cwd=slow, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+for line in first.stderr:
+    if "value.cpp" in line and " -c " in line:
+        break
+time.sleep(1.0)
+write(slow, "value.cpp", "int value() { return 7; }\n")
+first.communicate(timeout=1500)
+r = run("run", cwd=slow)
+check("a source saved while it was compiling is compiled again", r.returncode == 0 and last_line(r) == "7", r)
+
+r = run("doctor", cwd=TOP)
+check("pluss doctor", r.returncode == 0, r)
+
+shutil.rmtree(TOP, ignore_errors=True)
+print("%d failed" % len(failures))
+sys.exit(1 if failures else 0)
