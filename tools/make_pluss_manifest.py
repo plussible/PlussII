@@ -186,7 +186,8 @@ def collect(build, deps):
                 link += ["-framework", words[i + 1]]
                 i += 1
             elif word.endswith((".dylib", ".tbd", ".a", ".so", ".lib")) and os.path.isabs(word):
-                link.append(relative(word, build, deps) if inside(slashes(word), deps) else slashes(word))
+                system = re.match(r"^/usr/lib(?:/[\w-]+-linux-gnu)?/lib([\w.+-]+)\.so$", word)
+                link.append("-l" + system.group(1) if system else relative(word, build, deps) if inside(slashes(word), deps) else slashes(word))
             elif word.endswith(".lib") and "/" not in word:
                 link.append("-l" + word[:-4])
             elif word.startswith(("-l", "-pthread")):
