@@ -1,5 +1,6 @@
 #include <atomic>
 #include "CodeM/core/Storage.h"
+#include "MSharp/Parallel.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/native/cuda/CUDARuntime.h"
 
@@ -163,6 +164,7 @@ static std::size_t round_up(std::size_t x, std::size_t a) { return (x + (a - 1))
 Storage::Storage(std::size_t nbytes, std::size_t alignment)
   : version_state_(std::make_shared<VersionState>()), nbytes_(nbytes), alignment_(alignment) {
   if (nbytes == 0) return;
+  pluss::msharp::check_stop();  // every Series operation allocates, so a loop of them is stopped here
   if (alignment == 0) alignment = 64;
   alignment_ = alignment;
   const std::size_t alloc_size = round_up(nbytes, alignment);

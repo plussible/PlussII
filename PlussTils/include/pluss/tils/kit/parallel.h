@@ -192,6 +192,7 @@ void parfor(std::int64_t begin, std::int64_t end, Body body, const ParforOptions
   if (detail::TaskPool::inside() || available <= 1 || n == 1) {
     detail::WorkerMark mark;
     for (std::int64_t i = begin; i < end; ++i) {
+      pluss::msharp::check_stop();
       try {
         detail::call_iteration(body, i, base);
       } catch (...) {
@@ -215,10 +216,18 @@ void parfor(std::int64_t begin, std::int64_t end, Body body, const ParforOptions
   auto shared = std::make_shared<Shared>();
   auto run = [shared, &body, begin, end, chunk, base] {
     while (!shared->failed.load(std::memory_order_relaxed)) {
+      if (pluss::msharp::stop_requested_flag().load(std::memory_order_relaxed)) {  // the user stopped the cell: take no more iterations
+        shared->failed.store(true, std::memory_order_relaxed);
+        break;
+      }
       const std::int64_t first = begin + shared->next.fetch_add(chunk, std::memory_order_relaxed);
       if (first >= end) break;
       const std::int64_t last = std::min(end, first + chunk);
       for (std::int64_t i = first; i < last; ++i) {
+        if (pluss::msharp::stop_requested_flag().load(std::memory_order_relaxed)) {  // looked at between iterations, not only between chunks
+          shared->failed.store(true, std::memory_order_relaxed);
+          return;
+        }
         try {
           detail::call_iteration(body, i, base);
         } catch (...) {
@@ -258,6 +267,7 @@ void parfor(std::int64_t begin, std::int64_t end, Body body, const ParforOptions
       return shared->active == 0 && (shared->failed.load() || shared->next.load() >= end - begin);
     });
   }
+  pluss::msharp::check_stop();
   if (shared->error) {
     PLUSS_FAIL("parfor: iteration " + std::to_string(shared->failed_at) + " failed: " + detail::thrown_text(shared->error));
   }

@@ -17,6 +17,17 @@ namespace pluss::msharp {
 bool& parallel_worker_flag() noexcept;
 bool& pool_thread_flag() noexcept;
 
+// Stopping long work, the way Python does: a signal handler only sets a flag, and code that runs for a long time looks at it at
+// points where stopping is safe (PyErr_CheckSignals). stop_requested_flag() is set by the notebook engine when the user stops a
+// cell; check_stop() raises pluss::Error ("pluss: interrupted") when it is set. Parallel loops stop taking blocks and the calling
+// thread raises after they end; every Series allocation checks, so a loop of Series operations (a solver, a training loop) stops
+// within one operation. Both are defined in a library, not here, so the notebook's just-in-time compiler never meets them as data.
+std::atomic<bool>& stop_requested_flag() noexcept;
+[[noreturn]] void throw_stop_requested();
+inline void check_stop() {
+  if (stop_requested_flag().load(std::memory_order_relaxed)) throw_stop_requested();
+}
+
 class ParallelRuntime final {
  public:
   ParallelRuntime() {
@@ -101,13 +112,15 @@ class ParallelRuntime final {
     std::unique_lock<std::mutex> lock(mu_);
     cv_done_.wait(lock, [&] { return remaining_.load(std::memory_order_acquire) == 0; });
     fn_ = nullptr;
+    lock.unlock();
+    check_stop();  // the blocks not taken were skipped because a stop was asked for
   }
 
  private:
   void run_blocks_() {
     while (true) {
       const std::int64_t b = next_block_.fetch_add(1, std::memory_order_relaxed);
-      if (b >= num_blocks_) break;
+      if (b >= num_blocks_ || stop_requested_flag().load(std::memory_order_relaxed)) break;
       const std::int64_t b0 = begin_ + b * grain_;
       const std::int64_t b1 = std::min(end_, b0 + grain_);
       fn_(b0, b1);
