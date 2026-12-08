@@ -316,7 +316,7 @@ void usage() {
             << "  pluss kernel remove name [name ...]                unregister kernels and delete their libraries\n"
             << "  pluss kernel clean [--yes]                         remove kernels whose download is gone, after asking\n"
             << "  pluss kernel purge [--yes]                         remove every PlussII kernel, after asking\n"
-            << "  pluss setup [--remove]                             make `pluss` a command in every new terminal, or undo that\n"
+            << "  pluss setup [--dir folder] [--remove]              make `pluss` a command in every new terminal, or undo that\n"
             << "  pluss doctor                                       check that this machine can build\n"
             << "  pluss version                                      print the version\n\n"
             << "pluss builds programs and pluss.toml projects itself with the C++ compiler (CXX, CXXFLAGS and LDFLAGS are\n"

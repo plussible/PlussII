@@ -85,6 +85,12 @@ says which file it changed. The line is added once: after unpacking a newer down
 that one and only the pointer moves. `pluss setup --remove` takes the pointer and the line away and leaves the download
 alone. Use `--no-path` to make the pointer and change your `PATH` yourself.
 
+To keep the pointer somewhere other than `~/.pluss`, name a folder of your own. Its `bin` goes on the `PATH`:
+
+```bash
+./pluss setup --dir /opt/tools/pluss
+```
+
 ## Projects with no build file
 
 A folder laid out as below needs no `pluss.toml` and no `CMakeLists.txt`. `pluss run`, `pluss build` and

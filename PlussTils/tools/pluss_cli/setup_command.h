@@ -1,6 +1,6 @@
-// pluss setup: make `pluss` a command in every terminal. One folder of the user's own, ~/.pluss/bin, goes on the PATH
-// once; in it is a pointer to the download in use (a link, and on Windows a pluss.cmd). Running setup from another
-// download only moves the pointer. `--remove` takes both away again.
+// pluss setup: make `pluss` a command in every terminal. One folder of the user's own, ~/.pluss/bin (or <dir>/bin with
+// --dir), goes on the PATH once; in it is a pointer to the download in use (a link, and on Windows a pluss.cmd).
+// Running setup from another download only moves the pointer. `--remove` takes both away again.
 #pragma once
 
 #include <cstdlib>
@@ -10,6 +10,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #if defined(_WIN32)
@@ -115,7 +116,10 @@ inline bool edit_user_path(const std::wstring& folder, bool add, bool& changed) 
     else if (!part.empty()) kept += (kept.empty() ? L"" : L";") + part;
     start = end + 1;
   }
-  changed = ok && present != add;
+  // Added in front, so that it wins over an older folder of the same kind further along.
+  const bool first = value.size() >= folder.size() && _wcsnicmp(value.c_str(), folder.c_str(), folder.size()) == 0 &&
+                     (value.size() == folder.size() || value[folder.size()] == L';');
+  changed = ok && (add ? !first : present);
   if (changed) {
     const std::wstring next = add ? folder + (kept.empty() ? L"" : L";") + kept : kept;
     ok = RegSetValueExW(key, L"Path", 0, type, reinterpret_cast<const BYTE*>(next.c_str()),
@@ -130,14 +134,51 @@ inline bool edit_user_path(const std::wstring& folder, bool add, bool& changed) 
 
 #endif
 
+// Whether `folder` holds a pointer setup made.
+inline bool holds_pointer(const fs::path& folder) {
+  std::error_code ec;
+#if defined(_WIN32)
+  const std::string text = text_of(folder / "pluss.cmd");
+  return text.rfind("@\"", 0) == 0 && text.find("pluss.exe\" %*") != std::string::npos;
+#else
+  const fs::path link = folder / "pluss";
+  if (!fs::is_symlink(fs::symlink_status(link, ec))) return false;
+  const fs::path target = fs::read_symlink(link, ec);
+  return target.filename() == "pluss" && target.parent_path().filename() == "bin";
+#endif
+}
+
+// The folders on this terminal's PATH that hold such a pointer: what --remove finds when --dir was used to set up.
+inline std::vector<fs::path> pointers_on_path() {
+  std::vector<fs::path> found;
+  const char* path = std::getenv("PATH");
+  const std::string all = path != nullptr ? path : "";
+#if defined(_WIN32)
+  const char separator = ';';
+#else
+  const char separator = ':';
+#endif
+  for (std::size_t start = 0; start < all.size();) {
+    std::size_t end = all.find(separator, start);
+    if (end == std::string::npos) end = all.size();
+    const fs::path folder = all.substr(start, end - start);
+    if (!folder.empty() && holds_pointer(folder)) found.push_back(folder);
+    start = end + 1;
+  }
+  return found;
+}
+
 // `program` is the pluss being set up. `--no-path` makes the pointer and leaves the PATH to the user.
 inline int command(const fs::path& program, const std::vector<std::string>& args) {
   bool remove = false, edit_path = true;
-  for (const auto& arg : args) {
+  std::optional<fs::path> chosen;
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string& arg = args[i];
     if (arg == "--remove") remove = true;
     else if (arg == "--no-path") edit_path = false;
+    else if (arg == "--dir" && i + 1 < args.size() && !args[i + 1].empty()) chosen = fs::absolute(args[++i]).lexically_normal();
     else {
-      std::cerr << "pluss setup: takes --remove or --no-path, not '" << arg << "'\n";
+      std::cerr << "pluss setup: takes --dir <folder>, --remove or --no-path, not '" << arg << "'\n";
       return 2;
     }
   }
@@ -146,26 +187,47 @@ inline int command(const fs::path& program, const std::vector<std::string>& args
     std::cerr << "pluss setup: the home folder is not known (HOME is not set)\n";
     return 1;
   }
-  const fs::path folder = *home / ".pluss" / "bin";
+  const fs::path usual = *home / ".pluss" / "bin";
+  const fs::path folder = chosen ? *chosen / "bin" : usual;
 #if defined(_WIN32)
-  const fs::path pointer = folder / "pluss.cmd";
+  const char* const name = "pluss.cmd";
+  const std::string_view unusable = ";\"\r\n";
 #else
-  const fs::path pointer = folder / "pluss";
+  const char* const name = "pluss";
+  const std::string_view unusable = ":\"$`\\\r\n";
 #endif
+  if (chosen && chosen->string().find_first_of(unusable) != std::string::npos && !remove) {
+#if !defined(_WIN32)
+    std::cerr << "pluss setup: a folder on the PATH cannot have : \" $ ` or \\ in its name\n";
+#else
+    std::cerr << "pluss setup: a folder on the PATH cannot have ; or \" in its name\n";
+#endif
+    return 2;
+  }
+  const fs::path pointer = folder / name;
   std::error_code ec;
 
   if (remove) {
-    if (fs::remove(pointer, ec)) std::cout << "Removed " << pointer.string() << "\n";
-    fs::remove(folder, ec);  // only when nothing else is in it
-    fs::remove(folder.parent_path(), ec);
-#if defined(_WIN32)
-    bool changed = false;
-    if (edit_path && !edit_user_path(folder.wstring(), false, changed)) {
-      std::cerr << "pluss setup: could not change your PATH; take " << folder.string() << " out of it yourself\n";
-      return 1;
+    std::vector<fs::path> folders{folder};
+    if (!chosen) {
+      for (const auto& found : pointers_on_path()) {
+        if (found != folder) folders.push_back(found);
+      }
     }
-    if (changed) std::cout << "Took " << folder.string() << " out of your PATH\n";
-#else
+    for (const auto& each : folders) {
+      if (fs::remove(each / name, ec)) std::cout << "Removed " << (each / name).string() << "\n";
+      fs::remove(each, ec);  // only when nothing else is in it
+      fs::remove(each.parent_path(), ec);
+#if defined(_WIN32)
+      bool changed = false;
+      if (edit_path && !edit_user_path(each.wstring(), false, changed)) {
+        std::cerr << "pluss setup: could not change your PATH; take " << each.string() << " out of it yourself\n";
+        return 1;
+      }
+      if (changed) std::cout << "Took " << each.string() << " out of your PATH\n";
+#endif
+    }
+#if !defined(_WIN32)
     if (edit_path) {
       for (const auto& file : startup_files(*home)) {
         const std::string text = text_of(file), cleaned = without_block(text);
@@ -215,7 +277,8 @@ inline int command(const fs::path& program, const std::vector<std::string>& args
   bool changed = false;
   for (const auto& file : startup_files(*home)) {
     const bool fish = file.extension() == ".fish";
-    const std::string line = fish ? "set -gx PATH \"$HOME/.pluss/bin\" $PATH\n" : "export PATH=\"$HOME/.pluss/bin:$PATH\"\n";
+    const std::string where = folder == usual ? "$HOME/.pluss/bin" : folder.string();
+    const std::string line = fish ? "set -gx PATH \"" + where + "\" $PATH\n" : "export PATH=\"" + where + ":$PATH\"\n";
     const std::string text = text_of(file);
     std::string next = without_block(text);
     if (!next.empty() && next.back() != '\n') next += '\n';
