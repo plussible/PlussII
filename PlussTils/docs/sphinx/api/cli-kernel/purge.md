@@ -1,6 +1,6 @@
 # pluss kernel purge
 
-[Back to the command reference](cli.md) · [pluss kernel](cli-kernel.md) · [Notebooks guide](../manual/tils-notebook.md)
+[Back to the command reference](../cli.md) · [pluss kernel](../cli-kernel.md) · [Notebooks guide](../../manual/tils-notebook.md)
 
 Removes every PlussII kernel, after listing them and asking. Kernels of other languages are not touched.
 
@@ -70,4 +70,4 @@ No PlussII kernel is installed: nothing to remove.
 
 ## See also
 
-[`pluss kernel remove`](cli-kernel-remove.md) · [`pluss kernel install`](cli-kernel-install.md)
+[`pluss kernel remove`](remove.md) · [`pluss kernel install`](install.md)

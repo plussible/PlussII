@@ -70,3 +70,7 @@ type | PlussTils/docs/sphinx/api/parallel-parmap.md | Root | user result returne
 type | PlussTils/docs/sphinx/api/parallel-parmap.md | Bootstrap | user class whose method the map calls
 type | PlussTils/docs/sphinx/api/parallel-spawn.md | Report | user class built by a task
 type | PlussTils/docs/sphinx/manual/tils-parallel.md | Market | user class that prices a strike table
+
+# --- the user's own price models, shown to demonstrate how to give the field a model of your own
+type | PlussMa/docs/manual/finance/pricing/*/custom_models.md* | Regimes | user model with switching volatility
+type | PlussMa/docs/manual/finance/pricing/*/custom_models.md* | Cev | user model with level-dependent volatility

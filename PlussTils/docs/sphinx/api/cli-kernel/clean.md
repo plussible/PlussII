@@ -1,6 +1,6 @@
 # pluss kernel clean
 
-[Back to the command reference](cli.md) · [pluss kernel](cli-kernel.md) · [Notebooks guide](../manual/tils-notebook.md)
+[Back to the command reference](../cli.md) · [pluss kernel](../cli-kernel.md) · [Notebooks guide](../../manual/tils-notebook.md)
 
 Removes what is left behind: kernels whose download or library is gone, and library folders that no kernel uses.
 Kernels that work are kept. It lists what it would remove and asks first.
@@ -81,4 +81,4 @@ pluss kernel list
 
 ## See also
 
-[`pluss kernel list`](cli-kernel-list.md) · [`pluss kernel purge`](cli-kernel-purge.md)
+[`pluss kernel list`](list.md) · [`pluss kernel purge`](purge.md)

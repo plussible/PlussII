@@ -1,6 +1,6 @@
 # pluss kernel rename
 
-[Back to the command reference](cli.md) · [pluss kernel](cli-kernel.md) · [Notebooks guide](../manual/tils-notebook.md)
+[Back to the command reference](../cli.md) · [pluss kernel](../cli-kernel.md) · [Notebooks guide](../../manual/tils-notebook.md)
 
 Gives a kernel another name. Nothing is built again. A notebook that used the old name asks for a kernel when it is
 next opened.
@@ -80,4 +80,4 @@ A notebook that used 'finance' asks for its kernel when it is opened again: pick
 
 ## See also
 
-[pluss kernel](cli-kernel.md)
+[pluss kernel](../cli-kernel.md)

@@ -1,6 +1,6 @@
 # pluss kernel remove
 
-[Back to the command reference](cli.md) · [pluss kernel](cli-kernel.md) · [Notebooks guide](../manual/tils-notebook.md)
+[Back to the command reference](../cli.md) · [pluss kernel](../cli-kernel.md) · [Notebooks guide](../../manual/tils-notebook.md)
 
 Unregisters the kernels named and deletes the libraries built for them. The download and your notebooks are not
 touched.
@@ -70,4 +70,4 @@ No PlussII kernel is installed. Run  pluss kernel install  (add a name to choose
 
 ## See also
 
-[`pluss kernel purge`](cli-kernel-purge.md) · [`pluss kernel clean`](cli-kernel-clean.md)
+[`pluss kernel purge`](purge.md) · [`pluss kernel clean`](clean.md)

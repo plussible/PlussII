@@ -1,6 +1,6 @@
 # pluss kernel list
 
-[Back to the command reference](cli.md) · [pluss kernel](cli-kernel.md) · [Notebooks guide](../manual/tils-notebook.md)
+[Back to the command reference](../cli.md) · [pluss kernel](../cli-kernel.md) · [Notebooks guide](../../manual/tils-notebook.md)
 
 Lists the PlussII kernels: each one's name and the download it runs from. A kernel that can no longer start is marked.
 
@@ -62,4 +62,4 @@ research
 
 ## See also
 
-[`pluss kernel clean`](cli-kernel-clean.md) · [`pluss kernel remove`](cli-kernel-remove.md)
+[`pluss kernel clean`](clean.md) · [`pluss kernel remove`](remove.md)
