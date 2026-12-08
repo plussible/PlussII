@@ -665,6 +665,37 @@ void test_catalog_plot3d_accessor() {
     (void)fig;
   }, "Catalog::plot3d().hist(CatalogHist3DPlotOptions) should honor an explicit Pos override");
 
+  // Every 3D plot follows a policy the catalog carries, and a passed one comes first. An Exact domain refuses uneven keys,
+  // so a plot that raises under it has used it.
+  pluss::kindle::RaggedPolicy exact_rows;
+  exact_rows.domain = pluss::mic::Policy::Domain::Exact;
+  const auto strict_carried = ragged_unlabeled.ragged(exact_rows);
+  expect_throw([&]() { (void)strict_carried.plot3d().scatter("x", "y", "z"); }, "plot3d().scatter follows the carried policy");
+  expect_throw([&]() { (void)strict_carried.plot3d().line("x", "y", "z"); }, "plot3d().line follows the carried policy");
+  expect_throw([&]() { (void)strict_carried.plot3d().hist("x", "y"); }, "plot3d().hist follows the carried policy");
+  expect_throw([&]() { (void)ragged_labeled.ragged(exact_rows).plot3d().surface("x", "y", "z"); },
+               "plot3d().surface follows the carried policy");
+  expect_throw([&]() { (void)ragged_labeled.ragged(exact_rows).plot3d().wireframe("x", "y", "z"); },
+               "plot3d().wireframe follows the carried policy");
+
+  pluss::kindle::CatalogSurface3DPlotOptions surface_rows;
+  surface_rows.ragged = exact_rows;
+  expect_throw([&]() { (void)ragged_labeled.plot3d().surface("x", "y", "z", pluss::table::DataFrame::GroupOp::Mean, surface_rows); },
+               "plot3d().surface follows a passed policy");
+  surface_rows.ragged = pluss::kindle::RaggedPolicy{};
+  surface_rows.ragged->alignment = pluss::mic::Policy::Matching::Label;
+  surface_rows.ragged->absent = pluss::mic::Policy::Absent::Fill;
+  surface_rows.ragged->fill = pluss::mic::FillValue(0.0);
+  surface_rows.ragged->materialize = pluss::mic::Policy::Materialize::Pad;
+  expect_no_throw([&]() {
+    (void)ragged_labeled.ragged(exact_rows).plot3d().surface("x", "y", "z", pluss::table::DataFrame::GroupOp::Mean, surface_rows);
+  }, "a passed Fill policy comes before the carried one and pads the surface");
+
+  pluss::kindle::CatalogWireframe3DPlotOptions wireframe_rows;
+  expect_no_throw([&]() {
+    (void)ragged_labeled.plot3d().wireframe("x", "y", "z", pluss::table::DataFrame::GroupOp::Mean, wireframe_rows);
+  }, "plot3d().wireframe with default options draws the rows all three keys have");
+
   pluss::table::Scatter3DPlotOptions scatter_strict;
   scatter_strict.align.mode = pluss::table::XYAlignMode::Strict;
   expect_throw(

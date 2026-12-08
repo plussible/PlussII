@@ -596,11 +596,6 @@ private:
     // complex-dtype implementation, so check the real/imaginary channels
     // independently via view_as_real_ (a no-op for a real-valued x).
     const Series finite_all = view_as_real_(x).isfinite().all();
-    if (finite_all.platform() == pluss::pCUDA && !pluss::cuda::cpu_bridge_enabled()) {
-      ::pluss::throw_error(
-          "pluss::ai::nn::optim::Optimizer: non-finite CUDA diagnostics require explicit CPU scalar "
-          "materialization; enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1 or disable the diagnostic option");
-    }
     return !finite_all.to(pluss::pCPU).item<bool>();
   }
 

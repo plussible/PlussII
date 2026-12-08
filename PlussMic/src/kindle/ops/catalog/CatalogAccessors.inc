@@ -379,6 +379,9 @@ CatalogPlotRows catalog_plot_rows(const Catalog& base, const std::vector<std::st
 RaggedPolicy catalog_plot_policy(const Catalog& base, const std::vector<std::string>& keys,
                                  const std::optional<RaggedPolicy>& passed, const pluss::table::XYAlignOptions& align);
 RaggedPolicy catalog_plot_policy(const Catalog& base, const std::vector<std::string>& keys,
+                                 const std::optional<RaggedPolicy>& passed, pluss::table::XYAlignMode mode,
+                                 pluss::table::XYAlignBy by, double pad, bool legacy_set);
+RaggedPolicy catalog_plot_policy(const Catalog& base, const std::vector<std::string>& keys,
                                  const std::optional<RaggedPolicy>& passed, const CatalogPairAlignOptions& align);
 double catalog_plot_value(const CatalogPlotRows& rows, std::size_t k, std::size_t row, const std::vector<double>& values);
 bool catalog_plot_row_kept(const CatalogPlotRows& rows, std::size_t row);
@@ -578,11 +581,14 @@ std::vector<std::vector<double>> catalog_plot_columns(const Catalog& base, const
   return out;
 }
 
-// The policy for a 3D plot's older options (align mode, align_by, pad) or the options' ragged.
+// The policy for a 3D plot: passed ragged, else the older options (align mode, align_by, pad) when they differ from this
+// plot's own defaults, else the catalog's carried policy, else those defaults.
 template <class Options>
 RaggedPolicy catalog_plot3d_policy(const Catalog& base, const std::vector<std::string>& keys, const Options& options) {
-  return catalog_plot_policy(base, keys, options.ragged,
-                             pluss::table::XYAlignOptions{options.align, options.align_by, options.pad_scalar});
+  const Options defaults{};
+  const bool set = options.align != defaults.align || options.align_by != defaults.align_by ||
+                   options.pad_scalar != defaults.pad_scalar;
+  return catalog_plot_policy(base, keys, options.ragged, options.align, options.align_by, options.pad_scalar, set);
 }
 
 // The pairs of a matrix plot (scatter_matrix, corr_heatmap): GlobalInner reads every pair on the rows all keys share;
@@ -1293,32 +1299,69 @@ pluss::pl::Studio CatalogPlot3DAccessor::hist(std::string_view x_key,
 }
 
 namespace {
-TabelizePolicy complete_triples() {
-  TabelizePolicy policy;
-  policy.align = Align::Inner;
-  return policy;
+
+// The x, y and z of a surface or wireframe as a frame, lined up by the passed or carried policy (else the rows all three
+// have). Each key keeps its kind; one the policy pads becomes numeric. Other keys of the catalog play no part.
+pluss::table::DataFrame catalog_grid_frame(const Catalog& base, const std::vector<std::string_view>& named,
+                                           const std::optional<RaggedPolicy>& passed,
+                                           const pluss::table::DataFramePlotOptions& plot_options,
+                                           std::string_view where) {
+  std::vector<std::string> keys;
+  for (std::size_t i = 0; i < named.size(); ++i) {
+    PLUSS_CHECK(base.contains(named[i]), std::string(where) + ": unknown " + "xyz"[i] + " key '" + std::string(named[i]) + "'");
+    keys.emplace_back(named[i]);
+  }
+  const auto policy = catalog_plot_policy(base, keys, passed, pluss::table::XYAlignMode::Inner,
+                                          pluss::table::XYAlignBy::Auto, 0.0, false);
+  const auto rows = catalog_plot_rows(base, keys, policy, plot_options, where);
+
+  const auto complete = [&](std::size_t row) {
+    for (std::size_t k = 0; k < keys.size(); ++k)
+      if (rows.positions[k][row] < 0 && rows.pads.empty()) return false;
+    return true;
+  };
+  std::vector<std::size_t> kept;
+  for (std::size_t r = 0; r < rows.positions.front().size(); ++r)
+    if (complete(r)) kept.push_back(r);
+
+  std::vector<std::pair<std::string, pluss::table::Shelf>> columns;
+  for (std::size_t k = 0; k < keys.size(); ++k) {
+    if (std::any_of(columns.begin(), columns.end(), [&](const auto& column) { return column.first == keys[k]; })) continue;
+    std::vector<std::int64_t> at;
+    at.reserve(kept.size());
+    for (const auto r : kept) at.push_back(rows.positions[k][r]);
+    if (std::none_of(at.begin(), at.end(), [](std::int64_t position) { return position < 0; })) {
+      columns.emplace_back(keys[k], base.keys(keys[k]).clear_label().to_shelf().take(at));
+      continue;
+    }
+    const auto values = catalog_stream_to_plot_numeric_values(base.keys(keys[k]));
+    std::vector<double> out;
+    out.reserve(kept.size());
+    for (const auto r : kept) out.push_back(catalog_plot_value(rows, k, r, values));
+    columns.emplace_back(keys[k], pluss::table::Shelf(pluss::make_series(out, {static_cast<std::int64_t>(out.size())})));
+  }
+  return pluss::table::DataFrame(std::move(columns));
 }
+
 }  // namespace
 
-// surface()/wireframe() need the same case/x/y pivot-grid aggregation that
-// DataFramePlot3DAccessor::surface/wireframe already implement (via
-// DataFrame::pivot_table + build_pivot_grid_3d) -- delegating through
-// tabelize() reuses that vectorized logic exactly rather than duplicating
-// it at the kindle layer. Projecting down to just {x_key, y_key, z_key}
-// before tabelizing matters: tabelizing the whole catalog would let an
-// unrelated ragged key elsewhere change the alignment of the three keys
-// actually being plotted. A surface needs complete (x, y, z) triples, so it
-// asks for Align::Inner explicitly rather than relying on the default (which
-// pads).
+// surface()/wireframe() line their three keys up as the other plots do, then use DataFrame's pivot-grid drawing.
 pluss::pl::Studio CatalogPlot3DAccessor::surface(std::string_view x_key,
                                                  std::string_view y_key,
                                                  std::string_view z_key,
                                                  pluss::table::DataFrame::GroupOp op,
                                                  const pluss::table::Surface3DPlotOptions& options) const {
-  PLUSS_CHECK(base_.contains(x_key), "Catalog::plot3d().surface: unknown x key '" + std::string(x_key) + "'");
-  PLUSS_CHECK(base_.contains(y_key), "Catalog::plot3d().surface: unknown y key '" + std::string(y_key) + "'");
-  PLUSS_CHECK(base_.contains(z_key), "Catalog::plot3d().surface: unknown z key '" + std::string(z_key) + "'");
-  return base_.keys({x_key, y_key, z_key}).tabelize(complete_triples()).plot3d(options_).surface(x_key, y_key, z_key, op, options);
+  return surface(x_key, y_key, z_key, op, CatalogSurface3DPlotOptions{options, std::nullopt});
+}
+
+pluss::pl::Studio CatalogPlot3DAccessor::surface(std::string_view x_key,
+                                                 std::string_view y_key,
+                                                 std::string_view z_key,
+                                                 pluss::table::DataFrame::GroupOp op,
+                                                 const CatalogSurface3DPlotOptions& options) const {
+  return catalog_grid_frame(base_, {x_key, y_key, z_key}, options.ragged, options_, "Catalog::plot3d().surface")
+      .plot3d(options_)
+      .surface(x_key, y_key, z_key, op, options.surface);
 }
 
 pluss::pl::Studio CatalogPlot3DAccessor::wireframe(std::string_view x_key,
@@ -1326,10 +1369,17 @@ pluss::pl::Studio CatalogPlot3DAccessor::wireframe(std::string_view x_key,
                                                    std::string_view z_key,
                                                    pluss::table::DataFrame::GroupOp op,
                                                    const pluss::table::Wireframe3DPlotOptions& options) const {
-  PLUSS_CHECK(base_.contains(x_key), "Catalog::plot3d().wireframe: unknown x key '" + std::string(x_key) + "'");
-  PLUSS_CHECK(base_.contains(y_key), "Catalog::plot3d().wireframe: unknown y key '" + std::string(y_key) + "'");
-  PLUSS_CHECK(base_.contains(z_key), "Catalog::plot3d().wireframe: unknown z key '" + std::string(z_key) + "'");
-  return base_.keys({x_key, y_key, z_key}).tabelize(complete_triples()).plot3d(options_).wireframe(x_key, y_key, z_key, op, options);
+  return wireframe(x_key, y_key, z_key, op, CatalogWireframe3DPlotOptions{options, std::nullopt});
+}
+
+pluss::pl::Studio CatalogPlot3DAccessor::wireframe(std::string_view x_key,
+                                                   std::string_view y_key,
+                                                   std::string_view z_key,
+                                                   pluss::table::DataFrame::GroupOp op,
+                                                   const CatalogWireframe3DPlotOptions& options) const {
+  return catalog_grid_frame(base_, {x_key, y_key, z_key}, options.ragged, options_, "Catalog::plot3d().wireframe")
+      .plot3d(options_)
+      .wireframe(x_key, y_key, z_key, op, options.wireframe);
 }
 
 CatalogKeyAccessor::CatalogKeyAccessor(Catalog base, std::vector<std::string> keys)

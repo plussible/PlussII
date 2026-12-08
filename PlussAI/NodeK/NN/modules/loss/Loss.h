@@ -64,6 +64,16 @@ struct CrossEntropyOptions {
   std::int64_t ignore_index{-100};
 };
 
+struct SigmoidFocalOptions {
+  double alpha{0.25};  // the weight of the positives against the negatives; below 0: none
+  double gamma{2.0};   // how strongly the easy examples are turned down
+  LossReduction reduction{LossReduction::Mean};
+};
+
+struct DiceOptions {
+  double smooth{1.0};  // added above and below, so that a class absent from both sides scores 1
+};
+
 namespace detail {
 
 inline Series scalar_on_(double value, const Series& like) {
@@ -434,6 +444,48 @@ inline Series CrossEntropy(const Series& logits, const Series& target, const Cro
   }
 
   return detail::reduce_loss_with_denom_(per, options.reduction, denom, "nn::losses::CrossEntropy");
+}
+
+// torchvision's sigmoid_focal_loss: binary cross entropy in which examples already predicted well count for little. For
+// detectors, where almost every place is background. `target` holds 0s and 1s in the shape of `logits`.
+inline Series SigmoidFocal(const Series& logits, const Series& target, const SigmoidFocalOptions& options = {}) {
+  PLUSS_CHECK(options.gamma >= 0.0 && options.alpha <= 1.0,
+              "pluss::nn::losses::SigmoidFocal: gamma must not be negative, and alpha at most 1");
+  const Series per = BCEWithLogits(logits, target, {.reduction = LossReduction::None});
+  const Series wanted = (target.scalar_type() == logits.scalar_type()) ? target : target.to(logits.scalar_type());
+  const Series probability = logits.sigmoid();
+  const Series right = probability.mul(wanted).add(probability.neg().add(1.0).mul(wanted.neg().add(1.0)));
+  Series out = per.mul(right.neg().add(1.0).pow(options.gamma));
+  if (options.alpha >= 0.0) out = out.mul(wanted.mul(2.0 * options.alpha - 1.0).add(1.0 - options.alpha));
+  return detail::reduce_loss_(out, options.reduction, "nn::losses::SigmoidFocal");
+}
+
+// One minus the Dice coefficient (twice the shared area over the two areas together), averaged over the classes: for
+// segmentation, where a small object would vanish in a mean over pixels. `logits` is [N, classes, ...]. With one class
+// `target` holds 0s and 1s, in the shape of `logits` or without its class dimension; with more it holds each element's
+// class number [N, ...].
+inline Series Dice(const Series& logits, const Series& target, const DiceOptions& options = {}) {
+  ::pluss::detail::nn::require_defined_(logits, "nn::losses::Dice");
+  ::pluss::detail::nn::require_defined_(target, "nn::losses::Dice");
+  ::pluss::detail::nn::require_training_float_dtype_(logits.scalar_type(), "nn::losses::Dice", "logits");
+  detail::require_same_platform_(logits, target, "nn::losses::Dice");
+  PLUSS_CHECK(logits.dim() >= 2, "pluss::nn::losses::Dice: logits are [N, classes, ...]");
+  const std::int64_t classes = logits.size(1);
+  const bool binary = classes == 1;
+  const Series truth = target.dim() == logits.dim() ? target.squeeze(1) : target;
+  const Series probability = binary ? logits.sigmoid() : logits.softmax(1);
+  PLUSS_CHECK(truth.dim() == logits.dim() - 1 && truth.numel() * classes == logits.numel(),
+              "pluss::nn::losses::Dice: target has one value for each element of a class plane");
+
+  Series total = detail::scalar_on_(0.0, logits);
+  for (std::int64_t c = 0; c < classes; ++c) {
+    const Series wanted = (binary ? truth : truth.eq(c)).to(logits.scalar_type());
+    const Series predicted = probability.select(1, c);
+    const Series shared = predicted.mul(wanted).sum();
+    const Series areas = predicted.sum().add(wanted.sum());
+    total = total.add(shared.mul(2.0).add(options.smooth).div(areas.add(options.smooth)));
+  }
+  return total.div(static_cast<double>(classes)).neg().add(1.0);
 }
 
 } // namespace losses

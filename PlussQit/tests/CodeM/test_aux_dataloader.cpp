@@ -263,10 +263,11 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "aux dataloader still throws a clear error when both materialize_fields() and get() are empty",
+    "aux dataloader throws a clear error at the first batch when both materialize_fields() and get() are empty",
     "[aux][dataloader]") {
   EmptyDataset dataset;
-  REQUIRE_THROWS(pluss::loader::DataLoader(dataset));
+  pluss::loader::DataLoader loader(dataset);  // no sample is read yet
+  REQUIRE_THROWS(loader.batch_at(0));
 }
 
 namespace {

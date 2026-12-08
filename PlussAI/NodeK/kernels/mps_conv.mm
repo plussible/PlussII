@@ -8,6 +8,7 @@
 #include "CodeM/native/mps/MPSRuntimeMM.h"
 
 #import <Metal/Metal.h>
+#import <MetalPerformanceShaders/MetalPerformanceShaders.h>
 #import <MetalPerformanceShadersGraph/MPSGraph.h>
 #import <MetalPerformanceShadersGraph/MPSGraphArithmeticOps.h>
 #import <MetalPerformanceShadersGraph/MPSGraphConvolutionOps.h>
@@ -17,8 +18,10 @@
 #include <atomic>
 #include <cctype>
 #include <cstdlib>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace pluss::ai::kernels::mps {
 namespace {
@@ -208,19 +211,19 @@ std::vector<std::int64_t> sizes_vector_(const Series& s) {
 }
 
 MPSGraphTensorData* tensor_data_for_read_(const Series& s, MPSShape* shape, id<MTLDevice> device, const char* op) {
-  id<MTLBuffer> buf = ::pluss::codem::native::mps::ensure_device_buffer_for_read_mm(s, device, byte_count_(s));
-  if (buf == nil) {
+  const ::pluss::codem::native::mps::Bound buf = ::pluss::codem::native::mps::bind_read_mm(s, byte_count_(s));
+  if (buf.buffer == nil) {
     ::pluss::throw_error(std::string(op) + ": failed to acquire input Metal buffer");
   }
-  return [[MPSGraphTensorData alloc] initWithMTLBuffer:buf shape:shape dataType:MPSDataTypeFloat32];
+  return [[MPSGraphTensorData alloc] initWithMTLBuffer: ::pluss::codem::native::mps::from_start(buf, byte_count_(s)) shape:shape dataType:MPSDataTypeFloat32];
 }
 
 MPSGraphTensorData* tensor_data_for_write_(const Series& s, MPSShape* shape, id<MTLDevice> device, const char* op) {
-  id<MTLBuffer> buf = ::pluss::codem::native::mps::ensure_device_buffer_for_write_mm(s, device, byte_count_(s));
-  if (buf == nil) {
+  const ::pluss::codem::native::mps::Bound buf = ::pluss::codem::native::mps::bind_write_mm(s, byte_count_(s));
+  if (buf.buffer == nil) {
     ::pluss::throw_error(std::string(op) + ": failed to acquire output Metal buffer");
   }
-  return [[MPSGraphTensorData alloc] initWithMTLBuffer:buf shape:shape dataType:MPSDataTypeFloat32];
+  return [[MPSGraphTensorData alloc] initWithMTLBuffer: ::pluss::codem::native::mps::at_start(buf) shape:shape dataType:MPSDataTypeFloat32];
 }
 
 void fill_conv3d_desc_(MPSGraphConvolution3DOpDescriptor* desc, const Conv3dGeometry& g) {
@@ -254,6 +257,222 @@ std::vector<std::int64_t> conv3d_output_sizes_(const Series& input, const Series
   return out;
 }
 
+// 2-D convolution. A graph is built once for each shape and geometry, and encoded on the shared queue without waiting.
+
+enum class Conv2dPass { Forward, ForwardWithBias, ToInput, ToWeight };
+
+}  // namespace
+}  // namespace pluss::ai::kernels::mps
+
+// What a built graph takes (in the order given to run_graph_) and gives.
+@interface PlussConv2dGraph : NSObject
+@property(nonatomic, strong) MPSGraph* graph;
+@property(nonatomic, strong) NSArray<MPSGraphTensor*>* inputs;
+@property(nonatomic, strong) MPSGraphTensor* output;
+@end
+@implementation PlussConv2dGraph
+@end
+
+namespace pluss::ai::kernels::mps {
+namespace {
+
+using ::pluss::ai::detail::conv::Geometry2d;
+namespace runtime = ::pluss::codem::native::mps;
+
+// The shape of the output convolved from [N,C,H,W] and [O,C/groups,kh,kw].
+std::vector<std::int64_t> conv2d_sizes_(const std::vector<std::int64_t>& input, const std::vector<std::int64_t>& weight,
+                                        const Geometry2d& g) {
+  const auto extent = [&](int axis) {
+    return (input[axis + 2] + 2 * g.padding[axis] - g.dilation[axis] * (weight[axis + 2] - 1) - 1) / g.stride[axis] + 1;
+  };
+  return {input[0], weight[0], extent(0), extent(1)};
+}
+
+PlussConv2dGraph* conv2d_graph_(Conv2dPass pass, const std::vector<std::int64_t>& input,
+                                const std::vector<std::int64_t>& weight, const Geometry2d& g) {
+  static std::mutex guard;
+  static NSMutableDictionary<NSString*, PlussConv2dGraph*>* made = [NSMutableDictionary new];
+  NSMutableString* key = [NSMutableString stringWithFormat:@"%d", static_cast<int>(pass)];
+  for (const auto& list : {input, weight}) {
+    for (const std::int64_t v : list) [key appendFormat:@",%lld", static_cast<long long>(v)];
+  }
+  for (const std::int64_t v : {g.stride[0], g.stride[1], g.padding[0], g.padding[1], g.dilation[0], g.dilation[1], g.groups}) {
+    [key appendFormat:@",%lld", static_cast<long long>(v)];
+  }
+  const std::lock_guard<std::mutex> lock(guard);
+  PlussConv2dGraph* built = made[key];
+  if (built != nil) return built;
+
+  built = [PlussConv2dGraph new];
+  MPSGraph* graph = [[MPSGraph alloc] init];
+  built.graph = graph;
+  MPSGraphConvolution2DOpDescriptor* desc = [MPSGraphConvolution2DOpDescriptor
+      descriptorWithStrideInX:static_cast<NSUInteger>(g.stride[1])
+                    strideInY:static_cast<NSUInteger>(g.stride[0])
+              dilationRateInX:static_cast<NSUInteger>(g.dilation[1])
+              dilationRateInY:static_cast<NSUInteger>(g.dilation[0])
+                       groups:static_cast<NSUInteger>(g.groups)
+                  paddingLeft:static_cast<NSUInteger>(g.padding[1])
+                 paddingRight:static_cast<NSUInteger>(g.padding[1])
+                   paddingTop:static_cast<NSUInteger>(g.padding[0])
+                paddingBottom:static_cast<NSUInteger>(g.padding[0])
+                 paddingStyle:MPSGraphPaddingStyleExplicit
+                   dataLayout:MPSGraphTensorNamedDataLayoutNCHW
+                weightsLayout:MPSGraphTensorNamedDataLayoutOIHW];
+  const std::vector<std::int64_t> output = conv2d_sizes_(input, weight, g);
+  const auto place = [&](const std::vector<std::int64_t>& sizes, NSString* name) {
+    return [graph placeholderWithShape:mps_shape_(sizes) dataType:MPSDataTypeFloat32 name:name];
+  };
+  if (pass == Conv2dPass::Forward || pass == Conv2dPass::ForwardWithBias) {
+    MPSGraphTensor* x = place(input, @"input");
+    MPSGraphTensor* w = place(weight, @"weight");
+    MPSGraphTensor* y = [graph convolution2DWithSourceTensor:x weightsTensor:w descriptor:desc name:nil];
+    if (pass == Conv2dPass::ForwardWithBias) {
+      MPSGraphTensor* b = place({1, output[1], 1, 1}, @"bias");
+      y = [graph additionWithPrimaryTensor:y secondaryTensor:b name:nil];
+      built.inputs = @[ x, w, b ];
+    } else {
+      built.inputs = @[ x, w ];
+    }
+    built.output = y;
+  } else if (pass == Conv2dPass::ToInput) {
+    MPSGraphTensor* d = place(output, @"arriving");
+    MPSGraphTensor* w = place(weight, @"weight");
+    built.output = [graph convolution2DDataGradientWithIncomingGradientTensor:d
+                                                                weightsTensor:w
+                                                                  outputShape:mps_shape_(input)
+                                                 forwardConvolutionDescriptor:desc
+                                                                         name:nil];
+    built.inputs = @[ d, w ];
+  } else {
+    MPSGraphTensor* d = place(output, @"arriving");
+    MPSGraphTensor* x = place(input, @"input");
+    built.output = [graph convolution2DWeightsGradientWithIncomingGradientTensor:d
+                                                                    sourceTensor:x
+                                                                     outputShape:mps_shape_(weight)
+                                                    forwardConvolutionDescriptor:desc
+                                                                            name:nil];
+    built.inputs = @[ d, x ];
+  }
+  made[key] = built;
+  return built;
+}
+
+// A Series the graph can read straight from its buffer.
+Series plain_(const Series& s) {
+  return s.is_contiguous() && s.storage_offset() == 0 ? s : s.clone().contiguous();
+}
+
+void run_graph_(PlussConv2dGraph* built, const std::vector<Series>& values, Series& target) {
+  @autoreleasepool {
+    auto& c = ctx_();
+    NSMutableDictionary<MPSGraphTensor*, MPSGraphTensorData*>* feeds = [NSMutableDictionary new];
+    for (std::size_t i = 0; i < values.size(); ++i) {
+      MPSGraphTensor* slot = built.inputs[i];
+      feeds[slot] = tensor_data_for_read_(values[i], mps_shape_(values[i].sizes()), c.device, "pluss::ai::conv");
+    }
+    NSDictionary<MPSGraphTensor*, MPSGraphTensorData*>* results = @{
+      built.output : tensor_data_for_write_(target, mps_shape_(target.sizes()), c.device, "pluss::ai::conv")
+    };
+    MPSCommandBuffer* commands =
+        [MPSCommandBuffer commandBufferWithCommandBuffer:runtime::create_command_buffer_mm(c.queue)];
+    [built.graph encodeToCommandBuffer:commands feeds:feeds targetOperations:nil resultsDictionary:results executionDescriptor:nil];
+    // The graph may have committed part of the work and moved to a new buffer; the last one is the one to wait for.
+    id<MTLCommandBuffer> last = commands.commandBuffer;
+    runtime::submit_command_buffer_mm(last, target.numel());
+    runtime::device_wrote_mm(target, last);
+  }
+}
+
+}  // namespace
+
+Series conv2d(const Series& input, const Series& weight, const Series& bias, const Geometry2d& geometry) {
+  namespace tape = ::pluss::codem::series_tape;
+  PLUSS_CHECK(ctx_().ready, "pluss::ai::conv: MPS is unavailable: " + ctx_().error);
+  PLUSS_CHECK(input.scalar_type() == ScalarType::Float32, "pluss::ai::conv: MPS has no Float64");
+  const Series x = plain_(input);
+  const Series w = plain_(weight);
+  const std::vector<std::int64_t> in_sizes = sizes_vector_(x);
+  const std::vector<std::int64_t> w_sizes = sizes_vector_(w);
+  const std::vector<std::int64_t> out_sizes = conv2d_sizes_(in_sizes, w_sizes, geometry);
+  Series output = pluss::series::empty(out_sizes, ScalarType::Float32, Platform::MPS);
+  if (output.numel() > 0) {
+    if (bias.defined()) {
+      const Series b = plain_(bias.reshape({1, bias.size(0), 1, 1}));
+      run_graph_(conv2d_graph_(Conv2dPass::ForwardWithBias, in_sizes, w_sizes, geometry), {x, w, b}, output);
+    } else {
+      run_graph_(conv2d_graph_(Conv2dPass::Forward, in_sizes, w_sizes, geometry), {x, w}, output);
+    }
+  }
+
+  const bool recording = tape::recording_enabled() &&
+                         (tape::tracks_slope(input) || tape::tracks_slope(weight) ||
+                          (bias.defined() && tape::tracks_slope(bias)));
+  if (!recording) return output;
+  auto link = std::make_shared<tape::SourceLink>();
+  link->op_name = "conv2d";
+  link->parents = {input, weight};
+  if (bias.defined()) link->parents.push_back(bias);
+  link->propagate = [input, weight, bias, x, w, in_sizes, w_sizes, geometry](const Series& arriving) {
+    const Series from = plain_(arriving.to(ScalarType::Float32));
+    if (tape::tracks_slope(input)) {
+      Series gradient = pluss::series::empty(in_sizes, ScalarType::Float32, Platform::MPS);
+      run_graph_(conv2d_graph_(Conv2dPass::ToInput, in_sizes, w_sizes, geometry), {from, w}, gradient);
+      tape::accumulate_sensitivity(input, gradient);
+    }
+    if (tape::tracks_slope(weight)) {
+      Series gradient = pluss::series::empty(w_sizes, ScalarType::Float32, Platform::MPS);
+      run_graph_(conv2d_graph_(Conv2dPass::ToWeight, in_sizes, w_sizes, geometry), {from, x}, gradient);
+      tape::accumulate_sensitivity(weight, gradient);
+    }
+    if (bias.defined() && tape::tracks_slope(bias)) {
+      tape::accumulate_sensitivity(bias, from.sum(0).sum(1).sum(1));
+    }
+  };
+  tape::bind_source_link(output, std::move(link));
+  return output;
+}
+
+Series conv_transpose2d(const Series& input, const Series& weight, std::array<std::int64_t, 2> size,
+                        const Geometry2d& geometry) {
+  namespace tape = ::pluss::codem::series_tape;
+  PLUSS_CHECK(ctx_().ready, "pluss::ai::conv_transpose2d: MPS is unavailable: " + ctx_().error);
+  PLUSS_CHECK(input.scalar_type() == ScalarType::Float32, "pluss::ai::conv_transpose2d: MPS has no Float64");
+  const Series x = plain_(input);
+  const Series w = plain_(weight);
+  const std::vector<std::int64_t> x_sizes = sizes_vector_(x);
+  const std::vector<std::int64_t> w_sizes = sizes_vector_(w);
+  // The convolution this is the transpose of takes these sizes to x's.
+  const std::vector<std::int64_t> out_sizes{x_sizes[0], geometry.groups * w_sizes[1], size[0], size[1]};
+  Series output = pluss::series::empty(out_sizes, ScalarType::Float32, Platform::MPS);
+  if (output.numel() > 0) {
+    run_graph_(conv2d_graph_(Conv2dPass::ToInput, out_sizes, w_sizes, geometry), {x, w}, output);
+  }
+
+  const bool recording = tape::recording_enabled() && (tape::tracks_slope(input) || tape::tracks_slope(weight));
+  if (!recording) return output;
+  auto link = std::make_shared<tape::SourceLink>();
+  link->op_name = "conv_transpose2d";
+  link->parents = {input, weight};
+  link->propagate = [input, weight, x, w, x_sizes, w_sizes, out_sizes, geometry](const Series& arriving) {
+    const Series from = plain_(arriving.to(ScalarType::Float32));
+    if (tape::tracks_slope(input)) {
+      Series gradient = pluss::series::empty(x_sizes, ScalarType::Float32, Platform::MPS);
+      run_graph_(conv2d_graph_(Conv2dPass::Forward, out_sizes, w_sizes, geometry), {from, w}, gradient);
+      tape::accumulate_sensitivity(input, gradient);
+    }
+    if (tape::tracks_slope(weight)) {
+      Series gradient = pluss::series::empty(w_sizes, ScalarType::Float32, Platform::MPS);
+      run_graph_(conv2d_graph_(Conv2dPass::ToWeight, out_sizes, w_sizes, geometry), {x, from}, gradient);
+      tape::accumulate_sensitivity(weight, gradient);
+    }
+  };
+  tape::bind_source_link(output, std::move(link));
+  return output;
+}
+
+namespace {
+
 Series run_conv3d_backward_input_(const std::vector<std::int64_t>& input_sizes,
                                   const Series& grad_output,
                                   const Series& weight,
@@ -284,7 +503,7 @@ Series run_conv3d_backward_input_(const std::vector<std::int64_t>& input_sizes,
     };
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:results];
   }
-  ::pluss::codem::native::mps::mark_device_data_dirty(grad_input, nullptr);
+  ::pluss::codem::native::mps::device_wrote(grad_input, nullptr);
   return grad_input;
 }
 
@@ -318,7 +537,7 @@ Series run_conv3d_backward_weight_(const std::vector<std::int64_t>& weight_sizes
     };
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:results];
   }
-  ::pluss::codem::native::mps::mark_device_data_dirty(grad_weight, nullptr);
+  ::pluss::codem::native::mps::device_wrote(grad_weight, nullptr);
   return grad_weight;
 }
 
@@ -363,7 +582,7 @@ Series run_conv3d_(const Series& input, const Series& weight, const Series& bias
     };
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:results];
   }
-  ::pluss::codem::native::mps::mark_device_data_dirty(output, nullptr);
+  ::pluss::codem::native::mps::device_wrote(output, nullptr);
   conv3d_calls_().fetch_add(1, std::memory_order_relaxed);
 
   const bool should_link =

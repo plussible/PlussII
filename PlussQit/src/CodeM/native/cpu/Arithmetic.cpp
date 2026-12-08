@@ -143,8 +143,23 @@ static void binary_apply(const Series& a, const Series& b, Series& out, Op&& op)
   const auto* ap = reinterpret_cast<const T*>(a.raw_data());
   const auto* bp = reinterpret_cast<const T*>(b.raw_data());
   auto* optr = reinterpret_cast<T*>(out.raw_data());
-  it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t bo, std::int64_t){
-    optr[lin] = op(ap[ao], bp[bo]);
+  it.for_each_run([&](std::int64_t lin, std::int64_t ao, std::int64_t bo, std::int64_t n, std::int64_t sa,
+                      std::int64_t sb) {
+    T* to = optr + lin;
+    const T* x = ap + ao;
+    const T* y = bp + bo;
+    // The usual shapes (both running, or one of them held) get loops the compiler can vectorise.
+    if (sa == 1 && sb == 1) {
+      for (std::int64_t i = 0; i < n; ++i) to[i] = op(x[i], y[i]);
+    } else if (sa == 1 && sb == 0) {
+      const T held = *y;
+      for (std::int64_t i = 0; i < n; ++i) to[i] = op(x[i], held);
+    } else if (sa == 0 && sb == 1) {
+      const T held = *x;
+      for (std::int64_t i = 0; i < n; ++i) to[i] = op(held, y[i]);
+    } else {
+      for (std::int64_t i = 0; i < n; ++i) to[i] = op(x[i * sa], y[i * sb]);
+    }
   });
 }
 
@@ -155,8 +170,14 @@ static void unary_apply(const Series& a, Series& out, Op&& op) {
   SeriesIterator it = SeriesIterator::unary(a, out);
   const auto* ap = reinterpret_cast<const T*>(a.raw_data());
   auto* optr = reinterpret_cast<T*>(out.raw_data());
-  it.for_each_index([&](std::int64_t lin, std::int64_t ao, std::int64_t, std::int64_t){
-    optr[lin] = op(ap[ao]);
+  it.for_each_run([&](std::int64_t lin, std::int64_t ao, std::int64_t, std::int64_t n, std::int64_t sa, std::int64_t) {
+    T* to = optr + lin;
+    const T* x = ap + ao;
+    if (sa == 1) {
+      for (std::int64_t i = 0; i < n; ++i) to[i] = op(x[i]);
+    } else {
+      for (std::int64_t i = 0; i < n; ++i) to[i] = op(x[i * sa]);
+    }
   });
 }
 

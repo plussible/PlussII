@@ -3,6 +3,8 @@
 #include <pluss/nn_detail.h>
 #include <NodeK/kernels/cudnn_conv.h>
 #include <NodeK/kernels/mps_conv.h>
+#include <NodeK/kernels/conv2d.h>
+#include <pluss/ai/pad.h>
 
 #include <array>
 #include <cctype>
@@ -176,33 +178,16 @@ inline Series conv2d_impl_(const Series& input,
       return batched ? *y : y->squeeze(0);
     }
   }
-  if (x.platform() == pluss::pMPS) {
-    const auto mps_conv_cpu_bridge_enabled_ = []() noexcept {
-      const char* raw = std::getenv("PLUSS_MPS_CONV_CPU_BRIDGE");
-      if (raw == nullptr || *raw == '\0') return true;
-      auto eq_lit = [&](const char* lit) noexcept {
-        const char* a = raw;
-        const char* b = lit;
-        while (*a != '\0' && *b != '\0') {
-          if (std::tolower(static_cast<unsigned char>(*a)) !=
-              std::tolower(static_cast<unsigned char>(*b))) {
-            return false;
-          }
-          ++a;
-          ++b;
-        }
-        return *a == '\0' && *b == '\0';
-      };
-      return eq_lit("1") || eq_lit("true") || eq_lit("yes") || eq_lit("on");
-    }();
-    if (mps_conv_cpu_bridge_enabled_) {
-      const Series x_cpu = x.to(pluss::pCPU, x.scalar_type());
-      const Series w_cpu = w.to(pluss::pCPU, w.scalar_type());
-      const Series b_cpu = b.defined() ? b.to(pluss::pCPU, b.scalar_type()) : pluss::series::undefined();
-      const Series out_cpu = conv2d_impl_(x_cpu, w_cpu, b_cpu, stride, padding, dilation, groups);
-      const Series out = out_cpu.to(x.platform(), x.scalar_type());
-      return batched ? out : out.squeeze(0);
-    }
+  const std::int64_t reach_h = dilation[0] * (kernel_h - 1) + 1;
+  const std::int64_t reach_w = dilation[1] * (kernel_w - 1) + 1;
+  PLUSS_CHECK(x.sizes()[2] + 2 * padding[0] >= reach_h && x.sizes()[3] + 2 * padding[1] >= reach_w,
+              "pluss::ai::conv: kernel larger than padded input");
+  const bool real = x.scalar_type() == ScalarType::Float32 || x.scalar_type() == ScalarType::Float64;
+  if (real && (x.platform() == pluss::pCPU || x.platform() == pluss::pMPS)) {
+    const Geometry2d geometry{stride, padding, dilation, groups};
+    const Series y = x.platform() == pluss::pCPU ? cpu_conv2d(x, w, b, geometry)
+                                                  : ::pluss::ai::kernels::mps::conv2d(x, w, b, geometry);
+    return batched ? y : y.squeeze(0);
   }
 
   const Series padded = pad_2d_(x, padding);
@@ -404,6 +389,82 @@ inline Series conv2d(const Series& input,
                      std::int64_t dilation = 1,
                      std::int64_t groups = 1) {
   return conv(input, weight, bias, stride, padding, dilation, groups);
+}
+
+// The transposed ("upsampling") convolution, following torch.nn.functional.conv_transpose2d: input [N,C,H,W] or
+// [C,H,W], weight [C, out/groups, kh, kw], and a result of (H - 1) * stride - 2 * padding + dilation * (kh - 1) +
+// output_padding + 1 rows, likewise columns. Float32 and Float64.
+inline Series conv_transpose2d(const Series& input,
+                               const Series& weight,
+                               const Series& bias = pluss::series::undefined(),
+                               std::array<std::int64_t, 2> stride = {1, 1},
+                               std::array<std::int64_t, 2> padding = {0, 0},
+                               std::array<std::int64_t, 2> output_padding = {0, 0},
+                               std::array<std::int64_t, 2> dilation = {1, 1},
+                               std::int64_t groups = 1) {
+  detail::conv::validate_pair_(stride, "conv_transpose2d stride");
+  detail::conv::validate_pair_(padding, "conv_transpose2d padding", true);
+  detail::conv::validate_pair_(output_padding, "conv_transpose2d output_padding", true);
+  detail::conv::validate_pair_(dilation, "conv_transpose2d dilation");
+  PLUSS_CHECK(input.defined() && (input.dim() == 3 || input.dim() == 4),
+              "pluss::ai::conv_transpose2d: expected input with shape [N,C,H,W] or [C,H,W]");
+  PLUSS_CHECK(weight.defined() && weight.dim() == 4,
+              "pluss::ai::conv_transpose2d: expected a weight with shape [C,out/groups,kh,kw]");
+  const bool batched = input.dim() == 4;
+  const Series x = batched ? input : input.unsqueeze(0);
+  PLUSS_CHECK(x.scalar_type() == ScalarType::Float32 || x.scalar_type() == ScalarType::Float64,
+              "pluss::ai::conv_transpose2d: Float32 or Float64 only");
+  PLUSS_CHECK(groups > 0 && x.sizes()[1] % groups == 0,
+              "pluss::ai::conv_transpose2d: input channels must be divisible by groups");
+  PLUSS_CHECK(weight.sizes()[0] == x.sizes()[1], "pluss::ai::conv_transpose2d: weight input channels mismatch");
+  PLUSS_CHECK(output_padding[0] < stride[0] && output_padding[1] < stride[1],
+              "pluss::ai::conv_transpose2d: output_padding must be smaller than the stride");
+  std::array<std::int64_t, 2> size{};
+  for (std::size_t axis = 0; axis < 2; ++axis) {
+    size[axis] = (x.sizes()[axis + 2] - 1) * stride[axis] - 2 * padding[axis] +
+                 dilation[axis] * (weight.sizes()[axis + 2] - 1) + output_padding[axis] + 1;
+    PLUSS_CHECK(size[axis] > 0, "pluss::ai::conv_transpose2d: the padding leaves no output");
+  }
+  const Series w = detail::conv::cast_like_(weight, x);
+  const detail::conv::Geometry2d geometry{stride, padding, dilation, groups};
+  Series y = x.platform() == pluss::pMPS    ? kernels::mps::conv_transpose2d(x, w, size, geometry)
+             : x.platform() == pluss::pCUDA ? detail::conv::matrix_conv_transpose2d(x, w, size, geometry)
+                                            : detail::conv::cpu_conv_transpose2d(x, w, size, geometry);
+  if (bias.defined()) {
+    PLUSS_CHECK(bias.dim() == 1 && bias.sizes()[0] == y.sizes()[1], "pluss::ai::conv_transpose2d: bias size mismatch");
+    y = detail::conv::add_bias_(y, detail::conv::cast_like_(bias, x));
+  }
+  return batched ? y : y.squeeze(0);
+}
+
+// TensorFlow's "SAME" padding, given in place of a padding: the output is ceil(input / stride), the input is padded with
+// as many zeros as that takes, and an odd one goes after (bottom, right).
+struct SamePadding {};
+inline constexpr SamePadding same_padding{};
+
+inline Series conv2d(const Series& input,
+                     const Series& weight,
+                     const Series& bias,
+                     SamePadding,
+                     std::array<std::int64_t, 2> stride = {1, 1},
+                     std::array<std::int64_t, 2> dilation = {1, 1},
+                     std::int64_t groups = 1) {
+  PLUSS_CHECK(input.defined() && weight.defined() && input.dim() >= 3 && weight.dim() == 4 && stride[0] > 0 && stride[1] > 0,
+              "pluss::ai::conv2d: expected input [N,C,H,W] or [C,H,W], weight [O,I,H,W] and positive strides");
+  std::array<std::int64_t, 4> around{};  // left, right, top, bottom
+  for (int axis = 0; axis < 2; ++axis) {
+    const std::int64_t in = input.size(input.dim() - 2 + axis);
+    const std::int64_t out = (in + stride[axis] - 1) / stride[axis];
+    const std::int64_t reach = dilation[axis] * (weight.size(2 + axis) - 1) + 1;
+    const std::int64_t extra = std::max<std::int64_t>((out - 1) * stride[axis] + reach - in, 0);
+    around[axis == 1 ? 0 : 2] = extra / 2;
+    around[axis == 1 ? 1 : 3] = extra - extra / 2;
+  }
+  // Equal on both sides, the convolution pads for itself.
+  if (around[0] == around[1] && around[2] == around[3]) {
+    return conv2d(input, weight, bias, stride, std::array<std::int64_t, 2>{around[2], around[0]}, dilation, groups);
+  }
+  return conv2d(::pluss::ai::pad(input, around), weight, bias, stride, std::array<std::int64_t, 2>{0, 0}, dilation, groups);
 }
 
 inline Series conv3d(const Series& input,

@@ -2,6 +2,8 @@
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/OpsInternal.h"
 #include "CodeM/native/mps/BufferCache.h"
+#include "CodeM/core/SeriesImpl.h"
+#include "CodeM/native/cuda/CUDARuntime.h"
 
 namespace pluss::codem {
 
@@ -101,18 +103,23 @@ Series SeriesBase::pos(std::int64_t i, std::int64_t j, std::int64_t k) const {
   const Series self = ops_internal::SeriesFactoryAccess::wrap(impl_);
   return self.select(0, i).select(0, j).select(0, k);
 }
-std::byte* SeriesBase::raw_data() {
+std::byte* SeriesBase::raw_data(std::source_location from) {
   if (!defined()) throw_error("SeriesBase: undefined");
+  if (impl_->storage().location() == StorageLocation::CudaDevice) native::cuda::note_host_access(from.function_name());
   if (impl_->platform() == Platform::MPS) {
-    native::mps::sync_host_if_needed(*this);
-    native::mps::mark_host_data_dirty(*this);
+    native::mps::host_writes(*this);
   }
   return impl_->raw_data();
 }
-const std::byte* SeriesBase::raw_data() const {
+std::byte* SeriesBase::device_data() const {
   if (!defined()) throw_error("SeriesBase: undefined");
+  return impl_->raw_data();
+}
+const std::byte* SeriesBase::raw_data(std::source_location from) const {
+  if (!defined()) throw_error("SeriesBase: undefined");
+  if (impl_->storage().location() == StorageLocation::CudaDevice) native::cuda::note_host_access(from.function_name());
   if (impl_->platform() == Platform::MPS) {
-    native::mps::sync_host_if_needed(*this);
+    native::mps::host_reads(*this);
   }
   return impl_->raw_data();
 }

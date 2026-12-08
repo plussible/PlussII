@@ -35,13 +35,23 @@ public:
     }
   }
 
+private:
+  // Moves a parameter and keeps it a leaf of its own. Converting it while it is tracked would leave a result of the
+  // conversion in its place, which never receives a gradient: the model would silently stop learning.
+  template <class Convert>
+  static void move_parameter_(Series& parameter, Convert convert) {
+    if (!parameter.defined()) return;
+    const bool tracks = parameter.tracks_slope();
+    Series moved = convert(parameter.detach());
+    if (moved.platform() == parameter.platform() && moved.scalar_type() == parameter.scalar_type()) return;
+    moved.tracks_slope_(tracks);
+    parameter = std::move(moved);
+  }
+
+public:
   Module& to(Platform platform) {
     for (auto& param : params_) {
-      if (param.series->defined()) {
-        const bool tracks = param.series->tracks_slope();
-        *param.series = param.series->to(platform);
-        param.series->tracks_slope_(tracks);
-      }
+      move_parameter_(*param.series, [&](const Series& value) { return value.to(platform); });
     }
     for (auto& buffer : buffers_) {
       if (buffer.series->defined()) {
@@ -57,11 +67,7 @@ public:
 
   Module& to(ScalarType dtype) {
     for (auto& param : params_) {
-      if (param.series->defined()) {
-        const bool tracks = param.series->tracks_slope();
-        *param.series = param.series->to(dtype);
-        param.series->tracks_slope_(tracks);
-      }
+      move_parameter_(*param.series, [&](const Series& value) { return value.to(dtype); });
     }
     for (auto& buffer : buffers_) {
       if (buffer.series->defined()) {
@@ -77,11 +83,7 @@ public:
 
   Module& to(Platform platform, ScalarType dtype) {
     for (auto& param : params_) {
-      if (param.series->defined()) {
-        const bool tracks = param.series->tracks_slope();
-        *param.series = param.series->to(platform, dtype);
-        param.series->tracks_slope_(tracks);
-      }
+      move_parameter_(*param.series, [&](const Series& value) { return value.to(platform, dtype); });
     }
     for (auto& buffer : buffers_) {
       if (buffer.series->defined()) {
@@ -226,13 +228,13 @@ public:
     for (const auto& named : named_parameters()) {
       SnapshotEntry entry{};
       entry.name = named.name;
-      entry.value = (named.series != nullptr && named.series->defined()) ? named.series->clone() : pluss::series::undefined();
+      entry.value = (named.series != nullptr && named.series->defined()) ? named.series->detach().clone() : pluss::series::undefined();
       out.parameters.push_back(std::move(entry));
     }
     for (const auto& named : named_buffers()) {
       SnapshotEntry entry{};
       entry.name = named.name;
-      entry.value = (named.series != nullptr && named.series->defined()) ? named.series->clone() : pluss::series::undefined();
+      entry.value = (named.series != nullptr && named.series->defined()) ? named.series->detach().clone() : pluss::series::undefined();
       out.buffers.push_back(std::move(entry));
     }
     return out;
@@ -267,11 +269,14 @@ public:
     auto assign_like = [](Series* target, const Series& source) {
       if (target == nullptr) return;
       if (!target->defined()) {
-        *target = source.defined() ? source.clone() : pluss::series::undefined();
+        *target = source.defined() ? source.detach().clone() : pluss::series::undefined();
       } else if (!source.defined()) {
         *target = pluss::series::undefined();
       } else {
-        *target = source.to(target->platform(), target->scalar_type());
+        PLUSS_CHECK(source.sizes() == target->sizes(),
+                    "pluss::nn::Module::restore: a saved value has a different shape from the model's");
+        // A copy of its own and a leaf: a tracked one would be the result of a copy, which gets no gradient.
+        *target = source.detach().to(target->platform(), target->scalar_type()).clone();
       }
     };
 

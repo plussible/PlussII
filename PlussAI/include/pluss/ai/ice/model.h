@@ -83,6 +83,9 @@ public:
   // an internal validation split is carved out for monitored validation /
   // early stopping (see Recipe / TrainOptions).
   void learn(Source& source, const TrainOptions& options = {});
+  // Trains from datasets read batch by batch (LoaderSource), such as folders of pictures; `valid` is what early stopping
+  // and the best weights are judged on.
+  void learn(const pluss::loader::Dataset& train, const pluss::loader::Dataset& valid, const TrainOptions& options = {});
   void learn(const Series& x_train, const Series& y_train, const TrainOptions& options = {});
 
   // Trains on an already-split train/val pair — for callers who manage
@@ -125,6 +128,7 @@ public:
   // silently wrong for a freshly loaded model. Pass the same LossKind used
   // to train.
   [[nodiscard]] AssessReport assess(Source& source, LossKind loss) const;
+  [[nodiscard]] AssessReport assess(const pluss::loader::Dataset& data, LossKind loss) const;
   [[nodiscard]] AssessReport assess(const Series& x, const Series& y, LossKind loss) const;
 
   // Tabular convenience mirroring learn(DataFrame, ...): pulls every column
@@ -166,6 +170,10 @@ protected:
   // Both are non-owning references into the subclass's own members.
   void register_parameter(Series& param);
   void register_module(pluss::nn::Module& module);
+  // For a subclass that brought in trained values itself, such as pretrained weights: infer() may then be used.
+  void mark_ready_() noexcept { trained_ = true; }
+  // The L1 and L2 penalties of the recipe added to a loss: for a subclass that computes its own from the batch.
+  [[nodiscard]] Series apply_objective_regularization_(const Series& base_loss, const StepContext& ctx) const;
 
 private:
   friend class Coach;
@@ -185,11 +193,10 @@ private:
   bool standardized_ = false;
 
   [[nodiscard]] std::vector<Series*> all_parameters_() const;
+  [[nodiscard]] std::vector<Series*> all_state_() const;  // parameters, then buffers such as BatchNorm's statistics
   [[nodiscard]] Series dataframe_matrix_(const pluss::table::DataFrame& df, std::string_view exclude) const;
   [[nodiscard]] Series fit_standardize_(const Series& x);
   [[nodiscard]] Series apply_standardize_(const Series& x) const;
-  [[nodiscard]] Series apply_objective_regularization_(const Series& base_loss,
-                                                       const StepContext& ctx) const;
 };
 
 } // namespace pluss::ai::ice

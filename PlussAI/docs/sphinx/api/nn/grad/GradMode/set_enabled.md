@@ -16,7 +16,7 @@ static void nn::GradMode::set_enabled(bool enabled) noexcept;
 Writes the current thread's grad-recording switch directly. After this
 call, [`is_enabled()`](is_enabled.md) returns `enabled` on the calling
 thread until something else changes it -- another `set_enabled` call, or an
-[`AutoGradMode`](../AutoGradMode.md)/[`NoGradGuard`](../NoGradGuard.md)
+[`AutoGradMode`](../AutoGradMode.md)/[`DisableGrad`](../DisableGrad.md)
 guard entering or leaving scope. This is the primitive
 [`AutoGradMode`](../AutoGradMode.md) is built from: its constructor reads
 the current value, calls `set_enabled(enabled)`, and its destructor calls
@@ -178,7 +178,7 @@ eval pass:     output.tracks_slope() = false
 ## See Also
 
 - [`is_enabled`](is_enabled.md) -- the corresponding read.
-- [`AutoGradMode`](../AutoGradMode.md) / [`NoGradGuard`](../NoGradGuard.md)
+- [`AutoGradMode`](../AutoGradMode.md) / [`DisableGrad`](../DisableGrad.md)
   -- the RAII guards that call this for you and restore it on scope exit,
   eliminating the manual-restore footgun in Example 2.
 

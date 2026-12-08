@@ -268,8 +268,8 @@ moves the model and both the training and validation data there, and wires the r
 into the `DataLoader` (`DataLoaderOptions::target_platform`) so every batch lands on the right
 device without the caller doing anything. `infer()`/`assess()` match their input to wherever the
 model's parameters currently live, so a model trained with `TrainPlatform::GPU` stays usable without
-the caller re-specifying a device. `TrainPlatform::GPU` warns (`pluss::validate::warn`) and falls
-back to CPU when no GPU is present; `TrainPlatform::Auto` does the same silently. Default is
+the caller re-specifying a device. With no GPU present, `TrainPlatform::GPU` raises `pluss::Error` and
+`TrainPlatform::Auto` warns (`pluss::validate::warn`) and trains on the CPU. Float64 values bound for MPS raise too. Default is
 `TrainPlatform::CPU`, matching ice's behavior before this option existed — opting into acceleration
 is always a deliberate choice, not an implicit one. Covered by
 `run_ice_platform_fallback_checks` in `ice_model_test.cpp` (exercises the actual fallback path,
@@ -285,10 +285,10 @@ existing NodeK capability, not new capability NodeK lacks). No stub/placeholder 
 it either, since an enum value that always throws "not implemented" adds API surface without adding
 value. Revisit if/when NodeK/CodeM grows device-indexing and a communication backend.
 
-**No-grad guard ownership.** `ice::NoGradGuard` (`pluss/ai/ice/no_grad.h`) remains ice-local for now
+**No-grad guard ownership.** `ice::DisableGrad` (`pluss/ai/ice/no_grad.h`) remains ice-local for now
 and is wired into `infer()`/`assess()`, but it's understood to be a stopgap: the user is building a
 proper NodeK/CodeM-level equivalent separately, using libtorch as reference/correctness inspiration.
-Once that lands, `ice::NoGradGuard` should be deleted in favor of it — ice's own version exists only
+Once that lands, `ice::DisableGrad` should be deleted in favor of it — ice's own version exists only
 because no engine-level one did yet, not because no-grad is conceptually an ice concern (it isn't;
 it belongs wherever `tracks_slope_` itself lives).
 
@@ -560,7 +560,7 @@ Covers: a custom `ice::Model` subclass built from raw `register_parameter()` (no
 layers), `ice::Outline`, all three `LossKind` values, all three `Model::learn()` overloads,
 `infer()` with and without `chunk_size`, `assess()`, `save()`/`load()`, the standalone
 `ice::make_optimizer()` escape hatch, `TrainPlatform`/`resolve_platform()`, `ice::io::save_parameters`/
-`load_parameters` used directly (not through `Model`), `ice::NoGradGuard` used directly, and
+`load_parameters` used directly (not through `Model`), `ice::DisableGrad` used directly, and
 `ice::models::TemporalFusionTransformer` end to end (both `learn()` overloads, `predict()`,
 `assess()`, `to()`), a `pluss::nn::TransformerEncoder` composed directly into an `ice::Outline`
 (its `forward(src, mask={}, padding={}, is_causal=false)` is Series-in/Series-out, so it — and a
@@ -596,7 +596,7 @@ One real gap surfaced by writing it against the raw API rather than through a wr
   file itself is read. Covered by `ice_model_test.cpp` and demonstrated end-to-end (including the
   save/load round trip) in the full-capability demo's section 3.
 - Nothing else rose to the level of a real gap — the rest of the surface (three `learn()` overloads,
-  chunked `infer()`, `save()`/`load()`, `make_optimizer()`, `resolve_platform()`, `NoGradGuard`, and
+  chunked `infer()`, `save()`/`load()`, `make_optimizer()`, `resolve_platform()`, `DisableGrad`, and
   the full `TemporalFusionTransformer` walkthrough) worked exactly as documented on the first real
   run once dtype mismatches in the demo's own synthetic-data setup (host `double` literals feeding
   a `Float32`-configured `Series`) were fixed — not an API gap, a demo bug.

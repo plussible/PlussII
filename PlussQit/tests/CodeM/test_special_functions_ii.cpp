@@ -13,7 +13,7 @@ TEST_CASE("autodiff recording guards are public pluss types", "[public-api][no-g
 
   auto untracked = pluss::series::undefined();
   {
-    pluss::NoGradGuard guard;
+    pluss::DisableGrad guard;
     untracked = x.square();
     REQUIRE_FALSE(untracked.tracks_slope());
   }

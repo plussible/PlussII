@@ -417,7 +417,6 @@ void validate_inputs_(const Series& out,
     }
   }
 
-  sync_host_if_needed(index);
   const auto* idx_ptr = reinterpret_cast<const std::int64_t*>(index.raw_data());
   const auto dim_size = out_sizes[static_cast<std::size_t>(d)];
   for (std::int64_t i = 0; i < index.numel(); ++i) {
@@ -456,10 +455,10 @@ void encode_scatter_(id<MTLComputePipelineState> pso,
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * elem_bytes;
     const std::size_t idx_bytes = static_cast<std::size_t>(index.numel()) * sizeof(std::int64_t);
     const std::size_t src_bytes = static_cast<std::size_t>(src.numel()) * elem_bytes;
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_read_mm(out, c.device, out_bytes);
-    id<MTLBuffer> idx_buf = ensure_device_buffer_for_read_mm(index, c.device, idx_bytes);
-    id<MTLBuffer> src_buf = ensure_device_buffer_for_read_mm(src, c.device, src_bytes);
-    if (out_buf == nil || idx_buf == nil || src_buf == nil) {
+    const Bound out_buf = bind_read_mm(out, out_bytes);
+    const Bound idx_buf = bind_read_mm(index, idx_bytes);
+    const Bound src_buf = bind_read_mm(src, src_bytes);
+    if (out_buf.buffer == nil || idx_buf.buffer == nil || src_buf.buffer == nil) {
       fail_(std::string(op_name) + ": failed to allocate Metal buffers");
     }
 
@@ -472,9 +471,9 @@ void encode_scatter_(id<MTLComputePipelineState> pso,
       fail_(std::string(op_name) + ": failed to create compute encoder");
     }
     [enc setComputePipelineState:pso];
-    [enc setBuffer:src_buf offset:0 atIndex:0];
-    [enc setBuffer:idx_buf offset:0 atIndex:1];
-    [enc setBuffer:out_buf offset:0 atIndex:2];
+    set_buffer(enc, src_buf, 0);
+    set_buffer(enc, idx_buf, 1);
+    set_buffer(enc, out_buf, 2);
     [enc setBytes:&meta length:sizeof(meta) atIndex:3];
 
     const NSUInteger grid_n = static_cast<NSUInteger>(src.numel());
@@ -484,7 +483,7 @@ void encode_scatter_(id<MTLComputePipelineState> pso,
     [enc dispatchThreads:MTLSizeMake(grid_n, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg, 1, 1)];
     [enc endEncoding];
     submit_command_buffer_mm(cb, src.numel());
-    mark_device_data_dirty_mm(out, cb);
+    device_wrote_mm(out, cb);
   }
 }
 

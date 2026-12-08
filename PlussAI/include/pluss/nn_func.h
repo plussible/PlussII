@@ -12,6 +12,11 @@
 #include "pluss/ai/conv.h"
 #include "pluss/ai/rnn.h"
 #include "pluss/ai/attention.h"
+#include "pluss/ai/interpolate.h"
+#include "pluss/ai/pad.h"
+#include "pluss/ai/pooling.h"
+#include "pluss/ai/norm.h"
+#include "pluss/ai/grid.h"
 
 namespace pluss::ai::nn {
 
@@ -31,6 +36,25 @@ using ::pluss::ai::conv;
 using ::pluss::ai::conv1d;
 using ::pluss::ai::conv2d;
 using ::pluss::ai::conv3d;
+using ::pluss::ai::SamePadding;
+using ::pluss::ai::same_padding;
+using ::pluss::ai::InterpolationMode;
+using ::pluss::ai::InterpolateOptions;
+using ::pluss::ai::interpolate;
+using ::pluss::ai::PadMode;
+using ::pluss::ai::pad;
+using ::pluss::ai::PoolOptions;
+using ::pluss::ai::PoolKind;
+using ::pluss::ai::max_pool2d;
+using ::pluss::ai::avg_pool2d;
+using ::pluss::ai::adaptive_pool2d;
+using ::pluss::ai::batch_norm;
+using ::pluss::ai::group_norm;
+using ::pluss::ai::instance_norm;
+using ::pluss::ai::conv_transpose2d;
+using ::pluss::ai::SamplePadding;
+using ::pluss::ai::SampleOptions;
+using ::pluss::ai::grid_sample;
 using ::pluss::ai::cudnn_conv_enabled;
 using ::pluss::ai::cudnn_conv_strict;
 using ::pluss::ai::cudnn_conv_ready;

@@ -1,4 +1,5 @@
 #include "pluss/ai/ice/models/rl/action_value_agent.h"
+#include "Ice/core/device_checks.h"
 
 #include "pluss/ai/ice/io.h"
 #include "pluss/ai/ice/callback.h"
@@ -183,10 +184,10 @@ void validate_batch_(const ActionValueBatch& batch,
 
 [[nodiscard]] ActionValueBatch move_batch_(const ActionValueBatch& batch, Platform platform) {
   return ActionValueBatch{
-      .observation = batch.observation.to(platform, batch.observation.scalar_type()),
+      .observation = ice::detail::on_platform(batch.observation, platform, "the observations"),
       .action = as_vector_(batch.action, "action").to(platform, ScalarType::Int64),
       .reward = as_vector_(batch.reward, "reward").to(platform, ScalarType::Float32),
-      .next_observation = batch.next_observation.to(platform, batch.next_observation.scalar_type()),
+      .next_observation = ice::detail::on_platform(batch.next_observation, platform, "the next observations"),
       .done = as_vector_(batch.done, "done").to(platform, ScalarType::Float32),
   };
 }
@@ -277,7 +278,7 @@ void sync_target_(DuelingTower& target, DuelingTower& online) {
                                 DuelingTower& target,
                                 const ActionValueAgentOptions& model_options,
                                 const ActionValueBatch& batch) {
-  ice::NoGradGuard no_grad;
+  ice::DisableGrad no_grad;
   const auto n = batch.next_observation.sizes()[0];
   Series next_value = pluss::series::undefined();
   if (model_options.double_estimate) {
@@ -378,7 +379,9 @@ void ActionValueAgent::learn(const ActionValueBatch& train,
   }
 
   impl_ = std::make_shared<Impl>();
-  options_.cfg = options_.cfg.with_platform(resolve_platform(options.execution.platform));
+  const Platform target_platform = resolve_platform(options.execution.platform);
+  ice::detail::require_dtype_on(target_platform, options_.cfg.dtype, "the agent's cfg.dtype");
+  options_.cfg = options_.cfg.with_platform(target_platform);
   impl_->platform = options_.cfg.platform;
   impl_->online = DuelingTower(options_, 0ULL);
   impl_->target = DuelingTower(options_, 100000ULL);
@@ -523,7 +526,7 @@ Series ActionValueAgent::predict(const Series& observations) const {
   PLUSS_CHECK(observations.defined() && observations.dim() == 2 &&
                   observations.sizes()[1] == options_.observation_size,
               "pluss::ai::ice::models::ActionValueAgent::predict: observations must be [N, observation_size].");
-  ice::NoGradGuard no_grad;
+  ice::DisableGrad no_grad;
   auto input = observations.to(impl_->platform, observations.scalar_type());
   return impl_->online.forward(input);
 }

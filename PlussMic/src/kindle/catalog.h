@@ -399,6 +399,19 @@ struct CatalogHist3DPlotOptions {
   std::optional<RaggedPolicy> ragged{};
 };
 
+// A surface or wireframe point needs x, y and z, so a row without all three (after the policy) is left out.
+struct CatalogSurface3DPlotOptions {
+  pluss::table::Surface3DPlotOptions surface{};
+  // How the keys are lined up; unset: the catalog's carried policy, else the rows every key has.
+  std::optional<RaggedPolicy> ragged{};
+};
+
+struct CatalogWireframe3DPlotOptions {
+  pluss::table::Wireframe3DPlotOptions wireframe{};
+  // How the keys are lined up; unset: the catalog's carried policy, else the rows every key has.
+  std::optional<RaggedPolicy> ragged{};
+};
+
 // A catalog's (or registry's) payloads by kind, with the key of each: the ragged counterpart of DataFrame::MatrixValues.
 // Each vector holds one payload per key of that kind, in key order; series_keys() names them, and so on.
 struct PayloadValues : std::tuple<std::vector<pluss::Series>, std::vector<pluss::Note>, std::vector<pluss::Timeline>,
@@ -1919,11 +1932,21 @@ public:
                             std::string_view z_key,
                             pluss::table::DataFrame::GroupOp op = pluss::table::DataFrame::GroupOp::Mean,
                             const pluss::table::Surface3DPlotOptions& options = {}) const;
+  pluss::pl::Studio surface(std::string_view x_key,
+                            std::string_view y_key,
+                            std::string_view z_key,
+                            pluss::table::DataFrame::GroupOp op,
+                            const CatalogSurface3DPlotOptions& options) const;
   pluss::pl::Studio wireframe(std::string_view x_key,
                               std::string_view y_key,
                               std::string_view z_key,
                               pluss::table::DataFrame::GroupOp op = pluss::table::DataFrame::GroupOp::Mean,
                               const pluss::table::Wireframe3DPlotOptions& options = {}) const;
+  pluss::pl::Studio wireframe(std::string_view x_key,
+                              std::string_view y_key,
+                              std::string_view z_key,
+                              pluss::table::DataFrame::GroupOp op,
+                              const CatalogWireframe3DPlotOptions& options) const;
 
 private:
   void apply_figure_options(pluss::pl::Studio& figure) const;

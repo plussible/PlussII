@@ -7,22 +7,22 @@ namespace pluss::ai::ice {
 // Ice keeps a local name for downstream source compatibility, but the
 // implementation now delegates to the lower-level NodeK/Series autodiff
 // gate so every op in the scope sees the same thread-local no-grad state.
-class NoGradGuard {
+class [[nodiscard]] DisableGrad {
 public:
-  NoGradGuard() noexcept = default;
+  DisableGrad() noexcept = default;
 
   template <class Range>
-  explicit NoGradGuard(const Range&) noexcept {}
+  explicit DisableGrad(const Range&) noexcept {}
 
-  ~NoGradGuard() = default;
+  ~DisableGrad() = default;
 
-  NoGradGuard(const NoGradGuard&) = delete;
-  NoGradGuard& operator=(const NoGradGuard&) = delete;
-  NoGradGuard(NoGradGuard&&) = delete;
-  NoGradGuard& operator=(NoGradGuard&&) = delete;
+  DisableGrad(const DisableGrad&) = delete;
+  DisableGrad& operator=(const DisableGrad&) = delete;
+  DisableGrad(DisableGrad&&) = delete;
+  DisableGrad& operator=(DisableGrad&&) = delete;
 
 private:
-  pluss::nn::NoGradGuard guard_{};
+  pluss::nn::DisableGrad guard_{};
 };
 
 } // namespace pluss::ai::ice

@@ -8,7 +8,7 @@ read/write is a single `thread_local` boolean shared by the whole engine
 particular `Module` or `Series`.
 
 You rarely call `GradMode` directly. [`AutoGradMode`](AutoGradMode.md) and
-[`NoGradGuard`](NoGradGuard.md) are the RAII wrappers built on top of it, and
+[`DisableGrad`](DisableGrad.md) are the RAII wrappers built on top of it, and
 cover the common "flip it for this scope, restore it afterward" need without
 a caller having to remember the restore call itself — see
 [`Introduction`](Introduction.md) for why the guards exist.
@@ -51,7 +51,7 @@ only records a node when the relevant input tracks its slope **and**
 
 - [`AutoGradMode`](AutoGradMode.md) -- the general RAII save/restore guard
   built on `set_enabled`/`is_enabled`.
-- [`NoGradGuard`](NoGradGuard.md) -- the common disable-for-this-scope case.
+- [`DisableGrad`](DisableGrad.md) -- the common disable-for-this-scope case.
 - [`module` Introduction](../module/Introduction.md) -- `tracks_slope_`, the
   per-value half of "does this op record a node".
 

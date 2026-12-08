@@ -424,19 +424,19 @@ MPSShape* mps_shape_(pluss::msharp::RangeView::Int sizes) {
 }
 
 MPSGraphTensorData* tensor_data_for_read_(const Series& s, MPSShape* shape, id<MTLDevice> device) {
-  id<MTLBuffer> buf = ::pluss::codem::native::mps::ensure_device_buffer_for_read_mm(s, device, byte_count_(s));
-  if (buf == nil) {
+  const ::pluss::codem::native::mps::Bound buf = ::pluss::codem::native::mps::bind_read_mm(s, byte_count_(s));
+  if (buf.buffer == nil) {
     ::pluss::throw_error("mps::lstm: failed to acquire input Metal buffer");
   }
-  return [[MPSGraphTensorData alloc] initWithMTLBuffer:buf shape:shape dataType:MPSDataTypeFloat32];
+  return [[MPSGraphTensorData alloc] initWithMTLBuffer: ::pluss::codem::native::mps::from_start(buf, byte_count_(s)) shape:shape dataType:MPSDataTypeFloat32];
 }
 
 MPSGraphTensorData* tensor_data_for_write_(const Series& s, MPSShape* shape, id<MTLDevice> device) {
-  id<MTLBuffer> buf = ::pluss::codem::native::mps::ensure_device_buffer_for_write_mm(s, device, byte_count_(s));
-  if (buf == nil) {
+  const ::pluss::codem::native::mps::Bound buf = ::pluss::codem::native::mps::bind_write_mm(s, byte_count_(s));
+  if (buf.buffer == nil) {
     ::pluss::throw_error("mps::lstm: failed to acquire output Metal buffer");
   }
-  return [[MPSGraphTensorData alloc] initWithMTLBuffer:buf shape:shape dataType:MPSDataTypeFloat32];
+  return [[MPSGraphTensorData alloc] initWithMTLBuffer: ::pluss::codem::native::mps::at_start(buf) shape:shape dataType:MPSDataTypeFloat32];
 }
 
 Series zeros_like_(const Series& s) {
@@ -545,11 +545,11 @@ RnnBackwardResult run_single_gate_rnn_backward_(const Series& source,
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:outputs];
   }
 
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_source, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_recurrent, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_input, nullptr);
-  if (result.grad_bias.defined()) ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_bias, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_hx0, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_source, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_recurrent, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_input, nullptr);
+  if (result.grad_bias.defined()) ::pluss::codem::native::mps::device_wrote(result.grad_bias, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_hx0, nullptr);
   return result;
 }
 
@@ -683,12 +683,12 @@ RnnBackwardResult run_gru_backward_(const Series& source,
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:outputs];
   }
 
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_source, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_recurrent, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_input, nullptr);
-  if (result.grad_bias.defined()) ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_bias, nullptr);
-  if (result.grad_secondary_bias.defined()) ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_secondary_bias, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_hx0, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_source, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_recurrent, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_input, nullptr);
+  if (result.grad_bias.defined()) ::pluss::codem::native::mps::device_wrote(result.grad_bias, nullptr);
+  if (result.grad_secondary_bias.defined()) ::pluss::codem::native::mps::device_wrote(result.grad_secondary_bias, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_hx0, nullptr);
   return result;
 }
 
@@ -818,11 +818,11 @@ LstmBackwardResult run_lstm_backward_(const Series& source,
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:outputs];
   }
 
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_source, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_recurrent, nullptr);
-  if (result.grad_bias.defined()) ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_bias, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_hx0, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(result.grad_cx0, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_source, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_recurrent, nullptr);
+  if (result.grad_bias.defined()) ::pluss::codem::native::mps::device_wrote(result.grad_bias, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_hx0, nullptr);
+  ::pluss::codem::native::mps::device_wrote(result.grad_cx0, nullptr);
   return result;
 }
 
@@ -900,9 +900,9 @@ RnnLayerResult run_single_gate_rnn_layer_(const Series& input,
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:results];
   }
 
-  ::pluss::codem::native::mps::mark_device_data_dirty(out, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(z_state, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(hy, nullptr);
+  ::pluss::codem::native::mps::device_wrote(out, nullptr);
+  ::pluss::codem::native::mps::device_wrote(z_state, nullptr);
+  ::pluss::codem::native::mps::device_wrote(hy, nullptr);
 
   const bool should_link =
       ::pluss::codem::series_tape::recording_enabled() &&
@@ -917,7 +917,7 @@ RnnLayerResult run_single_gate_rnn_layer_(const Series& input,
       link->op_name = op_name;
       link->parents = {input, p.weight_hh, p.weight_ih, hx0};
       if (bias.defined()) link->parents.push_back(bias);
-      link->propagate = [input, recurrent = p.weight_hh, input_weight = p.weight_ih, bias, hx0, z_state, out, cfg, lane](
+      link->propagate = [input, recurrent = p.weight_hh, input_weight = p.weight_ih, bias, hx0, z_state, out = ::pluss::codem::series_tape::separate(out), cfg, lane](
                             const Series& sens) {
         Series grad_y = zeros_like_(out);
         Series grad_hy = zeros_like_(hx0);
@@ -1040,9 +1040,9 @@ RnnLayerResult run_gru_layer_(const Series& input,
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:results];
   }
 
-  ::pluss::codem::native::mps::mark_device_data_dirty(out, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(z_state, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(hy, nullptr);
+  ::pluss::codem::native::mps::device_wrote(out, nullptr);
+  ::pluss::codem::native::mps::device_wrote(z_state, nullptr);
+  ::pluss::codem::native::mps::device_wrote(hy, nullptr);
 
   const bool should_link =
       ::pluss::codem::series_tape::recording_enabled() &&
@@ -1066,7 +1066,7 @@ RnnLayerResult run_gru_layer_(const Series& input,
                          secondary_bias,
                          hx0,
                          z_state,
-                         out,
+                         out = ::pluss::codem::series_tape::separate(out),
                          lane](const Series& sens) {
         Series grad_y = zeros_like_(out);
         Series grad_hy = zeros_like_(hx0);
@@ -1194,11 +1194,11 @@ LstmLayerResult run_lstm_layer_(const Series& input,
     [graph runWithMTLCommandQueue:c.queue feeds:feeds targetOperations:nil resultsDictionary:results];
   }
 
-  ::pluss::codem::native::mps::mark_device_data_dirty(out, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(cell_state_fwd, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(z_state, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(hy, nullptr);
-  ::pluss::codem::native::mps::mark_device_data_dirty(cy, nullptr);
+  ::pluss::codem::native::mps::device_wrote(out, nullptr);
+  ::pluss::codem::native::mps::device_wrote(cell_state_fwd, nullptr);
+  ::pluss::codem::native::mps::device_wrote(z_state, nullptr);
+  ::pluss::codem::native::mps::device_wrote(hy, nullptr);
+  ::pluss::codem::native::mps::device_wrote(cy, nullptr);
 
   const bool should_link =
       ::pluss::codem::series_tape::recording_enabled() &&
@@ -1213,7 +1213,7 @@ LstmLayerResult run_lstm_layer_(const Series& input,
       link->op_name = op_name;
       link->parents = {input_gates, p.weight_hh, hx0, cx0};
       if (bias.defined()) link->parents.push_back(bias);
-      link->propagate = [input_gates, recurrent = p.weight_hh, bias, hx0, cx0, z_state, cell_state_fwd, out, hy, cy, lane](
+      link->propagate = [input_gates, recurrent = p.weight_hh, bias, hx0, cx0, z_state, cell_state_fwd, out = ::pluss::codem::series_tape::separate(out), lane](
                             const Series& sens) {
         Series grad_y = zeros_like_(out);
         Series grad_hy = zeros_like_(hx0);

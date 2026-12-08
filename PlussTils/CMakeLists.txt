@@ -163,6 +163,13 @@ if(BUILD_TESTING)
         target_link_libraries(plusstils_parallel_tests PRIVATE PlussTilsCore PlussQit)
         target_compile_features(plusstils_parallel_tests PRIVATE cxx_std_20)
         add_test(NAME plusstils_parallel COMMAND plusstils_parallel_tests)
+
+        add_executable(plusstils_data_loader_tests
+            ${CMAKE_CURRENT_SOURCE_DIR}/test/data_loader_tests.cpp
+        )
+        target_link_libraries(plusstils_data_loader_tests PRIVATE PlussTilsCore PlussQit)
+        target_compile_features(plusstils_data_loader_tests PRIVATE cxx_std_20)
+        add_test(NAME plusstils_data_loader COMMAND plusstils_data_loader_tests)
     endif()
 
     add_executable(plusstils_core_info_tests

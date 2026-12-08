@@ -164,12 +164,6 @@ struct FactoryCore final {
           std::string(op_name) +
           ": strict native CUDA factory route requested but kernel is unsupported");
     }
-    if (!pluss::cuda::cpu_bridge_enabled()) {
-      pluss::codem::throw_error(
-          std::string(op_name) +
-          ": CUDA factory path unavailable in this tranche; no CPU fallback allowed. "
-          "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-    }
   }
 
   static Series move_factory_to_config_platform_with_cuda_policy(
@@ -178,29 +172,17 @@ struct FactoryCore final {
       std::string_view op_name,
       bool route_supported) {
     const Platform target = resolve_config_platform(cfg);
-    if (target != Platform::CUDA) {
-      return (s.platform() == target) ? s : s.to(target);
+    if (s.platform() == target) {
+      return s;
     }
-
-    const bool native_enabled = pluss::cuda::native_factory_enabled();
-    const bool native_strict = pluss::cuda::native_factory_strict();
-
-    if (native_enabled && route_supported) {
-      return (s.platform() == target) ? s : s.to(target);
+    if (target == Platform::CUDA) {
+      if (pluss::cuda::native_factory_strict() && !(pluss::cuda::native_factory_enabled() && route_supported)) {
+        pluss::codem::throw_error(
+            std::string(op_name) + ": strict native CUDA factory route requested but kernel is unsupported");
+      }
+      pluss::cuda::note_cpu_fallback(op_name);  // it was built on the host
     }
-    if (native_strict) {
-      pluss::codem::throw_error(
-          std::string(op_name) +
-          ": strict native CUDA factory route requested but kernel is unsupported");
-    }
-    if (pluss::cuda::cpu_bridge_enabled()) {
-      return (s.platform() == target) ? s : s.to(target);
-    }
-    pluss::codem::throw_error(
-        std::string(op_name) +
-        ": CUDA factory path unavailable in this tranche; no CPU fallback allowed. "
-        "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-    return s;
+    return s.to(target);
   }
 
   static Series move_stochastic_factory_to_config_platform_with_cuda_policy(
@@ -209,34 +191,17 @@ struct FactoryCore final {
       std::string_view op_name,
       bool route_supported) {
     const Platform target = resolve_config_platform(cfg);
-    if (target != Platform::CUDA) {
-      return (s.platform() == target) ? s : s.to(target);
+    if (s.platform() == target) {
+      return s;
     }
-
-    const bool native_enabled = pluss::cuda::native_stochastic_enabled();
-    const bool native_strict = pluss::cuda::native_stochastic_strict();
-
-    if (native_enabled && route_supported) {
-      if (!pluss::cuda::cpu_bridge_enabled()) {
+    if (target == Platform::CUDA) {
+      if (pluss::cuda::native_stochastic_strict() && !(pluss::cuda::native_stochastic_enabled() && route_supported)) {
         pluss::codem::throw_error(
-            std::string(op_name) +
-            ": CUDA native stochastic route declared but kernel is not implemented yet");
+            std::string(op_name) + ": strict native CUDA stochastic route requested but kernel is unsupported");
       }
-      return (s.platform() == target) ? s : s.to(target);
+      pluss::cuda::note_cpu_fallback(op_name);  // it was built on the host
     }
-    if (native_strict) {
-      pluss::codem::throw_error(
-          std::string(op_name) +
-          ": strict native CUDA stochastic route requested but kernel is unsupported");
-    }
-    if (pluss::cuda::cpu_bridge_enabled()) {
-      return (s.platform() == target) ? s : s.to(target);
-    }
-    pluss::codem::throw_error(
-        std::string(op_name) +
-        ": CUDA stochastic path unavailable in this tranche; no CPU fallback allowed. "
-        "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-    return s;
+    return s.to(target);
   }
 
   static void check_cuda_stochastic_host_staging_allowed(
@@ -251,20 +216,12 @@ struct FactoryCore final {
     const bool native_enabled = pluss::cuda::native_stochastic_enabled();
     const bool native_strict = pluss::cuda::native_stochastic_strict();
 
-    if (native_enabled && route_supported) {
-      return;
-    }
-    if (native_strict) {
+    if (native_strict && !(native_enabled && route_supported)) {
       pluss::codem::throw_error(
           std::string(op_name) +
           ": strict native CUDA stochastic route requested but kernel is unsupported");
     }
-    if (!pluss::cuda::cpu_bridge_enabled()) {
-      pluss::codem::throw_error(
-          std::string(op_name) +
-          ": CUDA stochastic path unavailable in this tranche; no CPU fallback allowed. "
-          "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-    }
+    pluss::cuda::note_cpu_fallback(op_name);
   }
 
   static std::mt19937_64 make_rng(std::uint64_t seed) {

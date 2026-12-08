@@ -16,7 +16,7 @@ int main() {
   weights.tracks_slope_(true);
   auto prediction = pluss::series::undefined();
   {
-    pluss::NoGradGuard guard;
+    pluss::DisableGrad guard;
     prediction = weights.square();
   }
   std::cout << "weights track: " << weights.tracks_slope() << "\n";
@@ -28,7 +28,7 @@ int main() {
   x.tracks_slope_(true);
   auto report = pluss::series::undefined();
   {
-    pluss::NoGradGuard guard;
+    pluss::DisableGrad guard;
     report = x.mul(10.0);
   }
   x.square().sum().reverse();
@@ -41,7 +41,7 @@ int main() {
   auto outside_graph = pluss::series::undefined();
   auto inside_graph = pluss::series::undefined();
   {
-    pluss::NoGradGuard guard;
+    pluss::DisableGrad guard;
     outside_graph = nested.add(1.0);
     {
       pluss::AutoGradMode enable(true);

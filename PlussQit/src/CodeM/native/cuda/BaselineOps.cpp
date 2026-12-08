@@ -46,7 +46,7 @@ bool supports_baseline_dtype_(ScalarType dtype) noexcept {
 } // namespace
 
 bool native_baseline_enabled() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_NATIVE_BASELINE", false);
+  return parse_bool_env_("PLUSS_CUDA_NATIVE_BASELINE", true);
 }
 
 bool supports_elementwise_lane(ScalarType dtype) noexcept {

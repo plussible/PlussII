@@ -29,6 +29,8 @@ std::unordered_map<const SeriesImpl*, TapeState>& g_states =
 thread_local int g_pause_depth = 0;
 thread_local bool g_grad_mode_enabled = true;
 thread_local ReverseDiagnostics g_reverse_diag{};
+// The graph node whose reverse rule is running, for SavedOutput.
+thread_local const std::shared_ptr<SourceLink>* g_running_link = nullptr;
 
 const SeriesImpl* key_of_(const Series& s) noexcept {
   return s.defined() ? s.unsafe_impl() : nullptr;
@@ -168,7 +170,7 @@ AutoGradMode::AutoGradMode(bool enabled) noexcept : previous_(grad_mode_enabled(
 
 AutoGradMode::~AutoGradMode() { set_grad_mode_enabled(previous_); }
 
-NoGradGuard::NoGradGuard() noexcept : guard_(false) {}
+DisableGrad::DisableGrad() noexcept : guard_(false) {}
 
 void set_reverse_diagnostics(bool enabled, bool check_non_finite) noexcept {
   g_reverse_diag.enabled = enabled;
@@ -476,6 +478,11 @@ void backpropagate(const Series& loss,
       }
     }
     try {
+      struct Running {
+        const std::shared_ptr<SourceLink>* before = g_running_link;
+        ~Running() { g_running_link = before; }
+      } running;
+      g_running_link = &link;
       link->propagate(*sens);
     } catch (const std::exception& e) {
       std::ostringstream oss;
@@ -541,8 +548,40 @@ Series separate(const Series& s) {
 
 void purge_impl_state(const SeriesImpl* impl) {
   if (impl == nullptr) return;
+  // Dropping a node frees the Series its rule holds, which brings their own purges here. They are queued instead of
+  // nested, so that a graph of any depth is freed without using up the stack.
+  thread_local std::vector<TapeState>* queue = nullptr;
+  std::vector<TapeState> pending;
+  {
+    std::scoped_lock lk(g_mu);
+    auto node = g_states.extract(impl);
+    if (node.empty()) return;
+    (queue ? *queue : pending).push_back(std::move(node.mapped()));
+  }
+  if (queue) return;
+  queue = &pending;
+  while (!pending.empty()) {
+    const TapeState dead = std::move(pending.back());
+    pending.pop_back();
+  }
+  queue = nullptr;
+}
+
+SavedOutput::SavedOutput(const Series& out) : values_(separate(out)) {}
+
+SavedOutput::operator Series() const {
+  if (!g_running_link || !recording_enabled()) return values_;
+  Series again = separate(values_);
   std::scoped_lock lk(g_mu);
-  g_states.erase(impl);
+  TapeState& state = ensure_locked_(again);
+  state.tracks_slope = true;
+  state.source_link = *g_running_link;
+  return again;
+}
+
+std::size_t live_states() noexcept {
+  std::scoped_lock lk(g_mu);
+  return g_states.size();
 }
 
 } // namespace pluss::codem::series_tape

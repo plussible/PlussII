@@ -5,21 +5,17 @@
 namespace pluss::ai::ice {
 
 // Enum, not a bool: a plain "use_gpu" flag can't distinguish "let ice pick
-// the best available device" from "I explicitly want acceleration, tell me
-// if you can't give it to me" — those two intents warrant different
-// fallback behavior (silent vs. warned), so they get distinct enumerators.
+// the best available device" from "I explicitly want a GPU, tell me if you
+// can't give it to me" — those two intents warrant different behavior when
+// there is none (a warning vs. an error), so they get distinct enumerators.
 enum class TrainPlatform : std::uint8_t {
   // Always trains on CPU, regardless of what's available. The default —
   // matches ice's behavior before this option existed, so opting in to GPU
   // acceleration is something a caller always does deliberately.
   CPU = 0,
-  // Explicit request for acceleration: CUDA if available, else MPS, else
-  // pluss::validate::warn(...) and fall back to CPU. Use this when the
-  // absence of a GPU is worth telling the caller about.
+  // A GPU is required: CUDA if available, else MPS, else pluss::Error.
   GPU = 1,
-  // Best-effort: CUDA if available, else MPS, else CPU — same fallback
-  // order as GPU, but quiet about it. Use this when either device is
-  // genuinely fine and a warning would just be noise.
+  // Best-effort: CUDA if available, else MPS, else a warning and the CPU.
   Auto = 2,
 };
 

@@ -1,6 +1,6 @@
 # NodeV and NodeA Implementation Plan
 
-Status: accepted architecture; implementation not yet started.
+Status: accepted architecture; NodeV implementation started 2026-12-07.
 
 ## Decision
 
@@ -20,13 +20,21 @@ into ordinary user code or public diagnostics.
 
 ## Ownership Boundaries
 
-| Layer | Responsibility |
-|---|---|
-| `Series` | Numeric storage, devices, dtypes, shape operations, autodiff graph, and general mathematical primitives. |
-| NodeK | Differentiable foundations shared across domains: convolution, pooling, interpolation, FFT/STFT primitives, tensor resampling, padding, normalization, and accelerated backend dispatch. |
-| NodeV | Image and video codecs, datasets, transforms, augmentations, vision metrics, pretrained weights, and ready-made vision architectures. |
-| NodeA | Waveform codecs, audio datasets, resampling, spectrograms, mel filter banks, MFCCs, augmentations, audio metrics, pretrained weights, and ready-made audio architectures. |
-| Ice | Generic training, validation, inference, callbacks, checkpointing, progress reporting, batching integration, and deployment workflows for models from every domain. |
+| Layer | Responsibility | Counterpart |
+|---|---|---|
+| `Series` | Numeric storage, devices, dtypes, shape operations, autodiff graph, and general mathematical primitives. | ATen tensors |
+| NodeK | Raw building blocks shared across domains: convolution, pooling, interpolation, padding, normalization, grid sampling, FFT/STFT primitives, and accelerated backend dispatch. | `torch.nn`, `torch.nn.functional` |
+| NodeV | Vision functionality: image and video codecs, transforms, augmentations, box and mask operations, vision metrics, loadable datasets, and model architectures. The user writes the training loop. | `torchvision` |
+| NodeA | Waveform codecs, resampling, spectrograms, mel filter banks, MFCCs, augmentations, audio metrics, and audio architectures. | `torchaudio` |
+| Ice | Higher-level training semantics (training, validation, inference, callbacks, checkpointing, progress, batching) plus ready-to-use pretrained models. Its dataset types wrap data the user already has; it ships no datasets to load. | Lightning with a model hub |
+
+Placement runs downward: what any domain could use goes in NodeK so NodeV and
+NodeA inherit it; what is specific to vision goes in NodeV so Ice can use it;
+training and pretrained weights go in Ice. Datasets that can be
+loaded by name (MNIST, CIFAR, image folders) go in NodeV, as in torchvision, and
+Ice adapts them for its training. A change to an Ice contract
+made for one domain must not change what Ice already does for the others (NLP,
+time series, reinforcement learning).
 
 Ice must not decode JPEG files, parse media containers, read waveform formats,
 or implement spectrogram algorithms. Conversely, NodeV and NodeA must not grow
@@ -44,8 +52,8 @@ The domain entry points are independent public headers and namespaces:
 #include <pluss/ai/ice.h>
 
 auto image = pluss::ai::vision::load("cat.jpg");
-auto model = pluss::ai::vision::models::resnet18(...);
-model.learn(dataset, ice_options);
+auto model = pluss::ai::vision::models::resnet18(...);  // a NodeK module; train it with your own loop
+// or, for the higher level: an Ice model built on it, with pretrained weights
 
 auto waveform = pluss::ai::audio::load("speech.wav");
 auto mel = pluss::ai::audio::mel_spectrogram(waveform, ...);
@@ -131,16 +139,62 @@ usable for image models as it is for text, forecasting, and other domains; see
    and batch shape.
 4. Add CPU-first codecs and deterministic transformations, keeping optional
    third-party codec support isolated behind build features.
-5. Add datasets, collation, augmentation policies, and domain metrics.
+5. Add augmentation policies, domain metrics and loadable datasets (lazy,
+   decoded as they are read) in NodeV; let Ice read them batch by batch.
 6. Add small reference architectures before large catalogs: one classifier
    and detector path for NodeV, and one classifier and spectrogram-based model
    for NodeA.
 7. Integrate those models with Ice through shared dataset/model adapters and
    prove that direct NodeK loops remain possible.
-8. Add pretrained-weight manifests, versioning, checksum validation, examples,
-   benchmarks, and complete API references only after the underlying contracts
-   are stable.
+8. Add pretrained-weight manifests (in Ice), versioning, checksum validation,
+   examples, benchmarks, and complete API references only after the underlying
+   contracts are stable.
 
 Correctness and a stable ownership boundary take precedence over catalog size.
 The first releases should prefer a few end-to-end, verified workflows over a
 wide surface of thin wrappers.
+
+## Audit against the code, 2026-12-07
+
+- NodeK `conv2d` has no CPU kernel (it is `unfold` + `matmul`), and on MPS it
+  copies to the CPU by default. Measured on CPU against torch 2.6, forward:
+  4-5x slower, depthwise about 35x; forward values agree to float rounding.
+- NodeK lacks: pooling (including adaptive), interpolation, `grid_sample` and
+  `affine_grid`, batch/group/instance norm, transposed convolution, pixel
+  shuffle, and non-zero padding modes.
+- Ice `Source` returns all batches as a ready-made list, so there is no lazy
+  decoding, per-epoch reshuffle or augmentation; a 1-D CrossSection target is
+  reshaped to `[n, 1]`, and there is no image layout.
+- Usable as is: custom gradients (`series_tape::bind_source_link`), module
+  buffers, `pluss::tils` parallel loops.
+- References: pytorch (checkout), pytorch/vision v0.21.0, keras-hub, and the
+  image parts of tensorflow, all under the thesis `Codes/` directory; `cpp_env`
+  has torch 2.6.0, torchvision 0.21.0 and libjpeg-turbo, libpng, libwebp.
+
+## Progress, 2026-12-07
+
+Built and compared with torch 2.6 / torchvision 0.21 on an Apple GPU and CPU:
+
+- NodeK: `pluss::ai::interpolate` (nearest, nearest-exact, bilinear, bicubic,
+  align_corners, antialias; Float32/Float64/UInt8) and `pluss::ai::pad`
+  (constant, reflect, replicate, circular), both differentiable. All compute is
+  one pass along an axis (`NodeK/kernels/axis_pass.h`) with CPU, Metal and CUDA
+  versions.
+- NodeV (`pluss::ai::vision`, target `pluss_vision`): JPEG/PNG/WebP decoding,
+  JPEG/PNG encoding; resize, crop, center_crop, resized_crop, hflip, vflip,
+  to_dtype, normalize, grayscale.
+- Each layer is compared and timed beside its own code, on `--device cpu|mps|cuda`: `NodeK/parity/` against torch,
+  `NodeV/parity/` against torchvision, sharing `tools/parity/`.
+
+Not verified: **the CUDA kernels (`NodeK/kernels/cuda/axis_pass.cu`) have never
+been compiled or run**, for lack of an NVIDIA machine. On one: configure with
+`PLUSSQIT_ENABLE_CUDA=ON` and `PLUSS_CUDA_DEVICE_STORAGE=1`, then run both
+scripts with `--device cuda`.
+
+Deliberate differences from torch and torchvision: grey requests on WebP return
+grey; Float32 1.0 converts to UInt16 65535; circular padding that would wrap
+more than once is an error.
+
+Open: `pluss_vision` is not yet part of the SDK install; area interpolation,
+codec batching on threads, random augmentations, datasets, then conv2d, pooling
+and batch norm in NodeK.

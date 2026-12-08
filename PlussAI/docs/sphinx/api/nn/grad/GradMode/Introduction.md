@@ -9,7 +9,7 @@ writes outlives any single call.
 
 The state defaults to `true` on every new thread, so recording happens by
 default and a caller opts *out* for a scope (via
-[`AutoGradMode`](../AutoGradMode.md)/[`NoGradGuard`](../NoGradGuard.md), or
+[`AutoGradMode`](../AutoGradMode.md)/[`DisableGrad`](../DisableGrad.md), or
 directly via `set_enabled(false)`) rather than opting in. It is `ANDed`
 with a `Series`' own per-value `tracks_slope()` flag, never a replacement
 for it: a tracked parameter run while `GradMode::is_enabled()` is `false`

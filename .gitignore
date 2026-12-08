@@ -107,6 +107,8 @@ data/
 # The nn API reference also uses "data" for its pluss::loader pages.
 !/PlussAI/docs/sphinx/api/nn/data/
 datasets/
+# NodeV's dataset sources live in a folder of that name.
+!/PlussAI/NodeV/datasets/
 *.csv
 !/PlussPl/data/flash_datasets/*.csv
 *.parquet

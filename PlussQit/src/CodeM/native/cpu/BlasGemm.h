@@ -22,5 +22,13 @@ bool gemm_f32(const float* a, const float* b, float* c,
 bool gemm_f64(const double* a, const double* b, double* c,
               std::int64_t m, std::int64_t n, std::int64_t k) noexcept;
 
+// c [m,n] = beta * c + op(a) [m,k] * op(b) [k,n], all row major; op transposes where asked. False if there is no BLAS
+// or a size does not fit in it, and nothing is done.
+bool gemm(const float* a, bool transpose_a, const float* b, bool transpose_b, float* c,
+          std::int64_t m, std::int64_t n, std::int64_t k, float beta) noexcept;
+
+bool gemm(const double* a, bool transpose_a, const double* b, bool transpose_b, double* c,
+          std::int64_t m, std::int64_t n, std::int64_t k, double beta) noexcept;
+
 } // namespace pluss::codem::native::cpu::blas
 

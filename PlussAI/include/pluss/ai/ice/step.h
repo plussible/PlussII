@@ -24,6 +24,9 @@ inline constexpr std::string_view encoder_inputs = "encoder_inputs";
 inline constexpr std::string_view decoder_inputs = "decoder_inputs";
 inline constexpr std::string_view encoder_target = "encoder_target";
 
+// What a dataset gives beyond its inputs and targets keeps its place in the sample: the third field is "field_2".
+inline std::string extra(std::size_t position) { return "field_" + std::to_string(position); }
+
 } // namespace batch_field_names
 
 class Batch {

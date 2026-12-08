@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pluss/ai/nn_grad.h"
+
 #include "../Module.h"
 
 namespace pluss::ai::nn {
@@ -242,6 +244,7 @@ public:
       : PReLUImpl(PReLUOptions{num_parameters, init, std::move(cfg)}) {}
 
   void reset_parameters() {
+    const ::pluss::ai::nn::DisableGrad initialising;  // setting values is not part of any computation
     weight_.copy_(pluss::series::full({options_.num_parameters}, options_.init, options_.cfg.dtype, options_.cfg.platform));
   }
 

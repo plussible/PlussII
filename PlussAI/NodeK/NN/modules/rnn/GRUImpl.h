@@ -82,7 +82,7 @@ public:
   }
 
   std::tuple<Series, Series> forward(const Series& input, const Series& hx = pluss::series::undefined()) const {
-    return pluss::ai::rnn::gru(input, hx, this->params_, detail::as_run_config_(this->options_));
+    return pluss::ai::rnn::gru(input, hx, this->params_, next_run_config_());
   }
 
   std::tuple<PackedSequence, Series> forward(const PackedSequence& input, const Series& hx = pluss::series::undefined()) const {
@@ -94,6 +94,15 @@ public:
   auto operator()(const Series& input, const Series& hx = pluss::series::undefined()) const { return forward(input, hx); }
   GRUImpl* operator->() noexcept { return this; }
   const GRUImpl* operator->() const noexcept { return this; }
+
+private:
+  // The run settings with the seed of this call's dropout masks.
+  pluss::ai::rnn::NetConfig next_run_config_() const {
+    pluss::ai::rnn::NetConfig run = detail::as_run_config_(this->options_);
+    run.seed = ::pluss::detail::nn::mask_seed_(run.seed, draws_);
+    return run;
+  }
+  mutable std::uint64_t draws_ = 0;
 };
 
 PLUSS_MODULE(GRU);

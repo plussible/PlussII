@@ -344,10 +344,10 @@ void validate_inputs_(const Series& input, const Series& index, const Series& ou
     }
   }
 
-  sync_host_if_needed(index);
   const auto* idx_ptr = reinterpret_cast<const std::int64_t*>(index.raw_data());
   const auto dim_size = in_sizes[static_cast<std::size_t>(d)];
-  for (std::int64_t i = 0; i < index.numel(); ++i) {
+  const std::int64_t count = index.numel();
+  for (std::int64_t i = 0; i < count; ++i) {
     const auto v = idx_ptr[i];
     if (v < -dim_size || v >= dim_size) {
       fail_("mps::gather: index out of range");
@@ -404,10 +404,10 @@ void gather(const Series& input, std::int64_t dim, const Series& index, Series& 
     const std::size_t in_bytes = static_cast<std::size_t>(input.numel()) * elem_bytes;
     const std::size_t idx_bytes = static_cast<std::size_t>(index.numel()) * sizeof(std::int64_t);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * elem_bytes;
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(input, c.device, in_bytes);
-    id<MTLBuffer> idx_buf = ensure_device_buffer_for_read_mm(index, c.device, idx_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || idx_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(input, in_bytes);
+    const Bound idx_buf = bind_read_mm(index, idx_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || idx_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::gather: failed to allocate Metal buffers");
     }
 
@@ -428,9 +428,9 @@ void gather(const Series& input, std::int64_t dim, const Series& index, Series& 
       pipeline = c.gather_i32_i64;
     }
     [enc setComputePipelineState:pipeline];
-    [enc setBuffer:in_buf offset:0 atIndex:0];
-    [enc setBuffer:idx_buf offset:0 atIndex:1];
-    [enc setBuffer:out_buf offset:0 atIndex:2];
+    set_buffer(enc, in_buf, 0);
+    set_buffer(enc, idx_buf, 1);
+    set_buffer(enc, out_buf, 2);
     [enc setBytes:&meta length:sizeof(meta) atIndex:3];
 
     const NSUInteger grid_n = static_cast<NSUInteger>(out.numel());
@@ -440,8 +440,123 @@ void gather(const Series& input, std::int64_t dim, const Series& index, Series& 
     [enc dispatchThreads:MTLSizeMake(grid_n, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg, 1, 1)];
     [enc endEncoding];
     submit_command_buffer_mm(cb, out.numel());
-    mark_device_data_dirty_mm(out, cb);
+    device_wrote_mm(out, cb);
   }
+}
+
+namespace {
+
+constexpr const char* kMoveSrc = R"metal(
+#include <metal_stdlib>
+using namespace metal;
+
+struct FlipShape { uint n; uint inner; };
+struct StrideShape { uint rank; uint sizes[8]; uint strides[8]; };
+
+#define MOVE_KERNELS(BYTES, T)                                                                            \
+  kernel void flip_##BYTES(const device T* in [[buffer(0)]], device T* out [[buffer(1)]],                  \
+                           constant FlipShape& s [[buffer(2)]], uint gid [[thread_position_in_grid]]) {    \
+    const uint i = (gid / s.inner) % s.n;                                                                  \
+    out[gid] = in[gid + (s.n - 1 - 2 * i) * s.inner];                                                      \
+  }                                                                                                        \
+  kernel void strided_##BYTES(const device T* in [[buffer(0)]], device T* out [[buffer(1)]],               \
+                              constant StrideShape& s [[buffer(2)]], uint gid [[thread_position_in_grid]]) {\
+    uint rest = gid;                                                                                       \
+    uint from = 0;                                                                                         \
+    for (uint d = s.rank; d-- > 0;) {                                                                      \
+      from += (rest % s.sizes[d]) * s.strides[d];                                                          \
+      rest /= s.sizes[d];                                                                                  \
+    }                                                                                                      \
+    out[gid] = in[from];                                                                                   \
+  }
+MOVE_KERNELS(1, uchar)
+MOVE_KERNELS(2, ushort)
+MOVE_KERNELS(4, uint)
+MOVE_KERNELS(8, uint2)
+)metal";
+
+constexpr std::int64_t kMostCopyRank = 8;            // the kernel's StrideShape
+constexpr std::int64_t kMostPositions = 0xffffffffLL;  // the kernels count in 32 bits
+
+id<MTLComputePipelineState> move_pipeline_(id<MTLDevice> device, const char* kind, std::size_t item) {
+  static std::mutex guard;
+  static NSMutableDictionary<NSString*, id<MTLComputePipelineState>>* made = nil;
+  static id<MTLLibrary> library = nil;
+  const std::lock_guard<std::mutex> lock(guard);
+  NSError* error = nil;
+  if (library == nil) {
+    library = [device newLibraryWithSource:[NSString stringWithUTF8String:kMoveSrc] options:nil error:&error];
+    if (library == nil) throw_error("mps: could not compile the data movement kernels");
+    made = [NSMutableDictionary new];
+  }
+  NSString* name = [NSString stringWithFormat:@"%s_%zu", kind, item];
+  if (made[name] == nil) {
+    made[name] = [device newComputePipelineStateWithFunction:[library newFunctionWithName:name] error:&error];
+    if (made[name] == nil) throw_error("mps: unsupported element size");
+  }
+  return made[name];
+}
+
+// The elements of storage a handle spans, from its first element to its last.
+std::int64_t spanned_(const Series& s) {
+  std::int64_t last = 0;
+  for (std::int64_t d = 0; d < s.dim(); ++d) last += (s.size(d) - 1) * s.strides()[static_cast<std::size_t>(d)];
+  return last + 1;
+}
+
+// One value of `out` per thread, read from `input` as the kernel and `shape` say.
+void move_(const char* kind, const Series& input, std::size_t input_bytes, Series& out, const void* shape,
+           std::size_t shape_bytes) {
+  @autoreleasepool {
+    id<MTLDevice> device = shared_device_mm();
+    const std::size_t item = static_cast<std::size_t>(input.itemsize());
+    id<MTLComputePipelineState> pipeline = move_pipeline_(device, kind, item);
+    const Bound in_buf = bind_read_mm(input, input_bytes);
+    const Bound out_buf =
+        bind_write_mm(out, static_cast<std::size_t>(out.numel()) * item);
+    id<MTLCommandBuffer> cb = create_command_buffer_mm(shared_queue_mm());
+    id<MTLComputeCommandEncoder> enc = create_compute_encoder_mm(cb);
+    if (in_buf.buffer == nil || out_buf.buffer == nil || enc == nil) throw_error("mps: failed to set up a data movement pass");
+    [enc setComputePipelineState:pipeline];
+    set_buffer(enc, in_buf, 0);
+    set_buffer(enc, out_buf, 1);
+    [enc setBytes:shape length:shape_bytes atIndex:2];
+    [enc dispatchThreads:MTLSizeMake(static_cast<NSUInteger>(out.numel()), 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(pipeline.threadExecutionWidth, 1, 1)];
+    [enc endEncoding];
+    submit_command_buffer_mm(cb, out.numel());
+    device_wrote_mm(out, cb);
+  }
+}
+
+} // namespace
+
+void flip(const Series& input, std::int64_t dim, Series& out) {
+  if (out.numel() == 0) return;
+  if (out.numel() > kMostPositions) throw_error("mps::flip: more than 2^32 elements");
+  std::uint32_t shape[2] = {static_cast<std::uint32_t>(input.size(dim)), 1};
+  for (std::int64_t d = dim + 1; d < input.dim(); ++d) shape[1] *= static_cast<std::uint32_t>(input.size(d));
+  move_("flip", input, static_cast<std::size_t>(input.numel()) * static_cast<std::size_t>(input.itemsize()), out,
+        shape, sizeof(shape));
+}
+
+bool supports_strided_copy(const Series& input) noexcept {
+  const std::int64_t item = input.itemsize();
+  if (item != 1 && item != 2 && item != 4 && item != 8) return false;
+  if (input.dim() > kMostCopyRank || input.numel() == 0 || input.numel() > kMostPositions) return false;
+  for (const auto stride : input.strides()) {
+    if (stride < 0) return false;
+  }
+  return spanned_(input) <= kMostPositions;
+}
+
+void strided_copy(const Series& input, Series& out) {
+  std::uint32_t shape[1 + 2 * kMostCopyRank] = {static_cast<std::uint32_t>(input.dim())};
+  for (std::int64_t d = 0; d < input.dim(); ++d) {
+    shape[1 + d] = static_cast<std::uint32_t>(input.size(d));
+    shape[1 + kMostCopyRank + d] = static_cast<std::uint32_t>(input.strides()[static_cast<std::size_t>(d)]);
+  }
+  move_("strided", input, static_cast<std::size_t>(spanned_(input) * input.itemsize()), out, shape, sizeof(shape));
 }
 
 } // namespace pluss::codem::native::mps

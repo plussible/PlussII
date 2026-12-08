@@ -394,8 +394,8 @@ ReduceMetaHost cached_reduce_meta_(const char* op_name, const Series& a, const S
 }
 
 void encode_reduce_(id<MTLComputePipelineState> pso,
-                    id<MTLBuffer> in_buf,
-                    id<MTLBuffer> out_buf,
+                    const Bound& in_buf,
+                    const Bound& out_buf,
                     const ReduceMetaHost& meta,
                     std::int64_t out_numel,
                     const Series& out_series,
@@ -421,8 +421,8 @@ void encode_reduce_(id<MTLComputePipelineState> pso,
       fail_(std::string(op) + ": failed to create compute encoder");
     }
     [enc setComputePipelineState:pso];
-    [enc setBuffer:in_buf offset:0 atIndex:0];
-    [enc setBuffer:out_buf offset:0 atIndex:1];
+    set_buffer(enc, in_buf, 0);
+    set_buffer(enc, out_buf, 1);
     id<MTLBuffer> meta_buf = acquire_pooled_buffer_mm(c.device, sizeof(meta), op);
     if (meta_buf == nil) {
       fail_(std::string(op) + ": failed to allocate metadata buffer");
@@ -438,7 +438,7 @@ void encode_reduce_(id<MTLComputePipelineState> pso,
     [enc endEncoding];
 
     submit_command_buffer_mm(cb, out_numel);
-    mark_device_data_dirty_mm(out_series, cb);
+    device_wrote_mm(out_series, cb);
     defer_release_pooled_buffer_mm(meta_buf, cb);
   }
 }
@@ -476,9 +476,9 @@ void sum_dim(const Series& a, std::int64_t dim, Series& out) {
     const std::size_t elem_bytes = a.scalar_type() == ScalarType::Complex64 ? sizeof(float) * 2u : sizeof(float);
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * elem_bytes;
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * elem_bytes;
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::sum_dim: failed to allocate Metal buffers");
     }
     const ReduceMetaHost meta = cached_reduce_meta_("mps::sum_dim", a, out, dim);
@@ -502,9 +502,9 @@ void prod_dim(const Series& a, std::int64_t dim, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(float);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(float);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::prod_dim: failed to allocate Metal buffers");
     }
     const ReduceMetaHost meta = cached_reduce_meta_("mps::prod_dim", a, out, dim);
@@ -521,9 +521,9 @@ void amax_dim(const Series& a, std::int64_t dim, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(float);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(float);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::amax_dim: failed to allocate Metal buffers");
     }
     const ReduceMetaHost meta = cached_reduce_meta_("mps::amax_dim", a, out, dim);
@@ -540,9 +540,9 @@ void amin_dim(const Series& a, std::int64_t dim, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(float);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(float);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::amin_dim: failed to allocate Metal buffers");
     }
     const ReduceMetaHost meta = cached_reduce_meta_("mps::amin_dim", a, out, dim);
@@ -559,9 +559,9 @@ void all_dim(const Series& a, std::int64_t dim, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(std::uint8_t);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(std::uint8_t);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::all_dim: failed to allocate Metal buffers");
     }
     const ReduceMetaHost meta = cached_reduce_meta_("mps::all_dim", a, out, dim);
@@ -578,9 +578,9 @@ void any_dim(const Series& a, std::int64_t dim, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(std::uint8_t);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(std::uint8_t);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::any_dim: failed to allocate Metal buffers");
     }
     const ReduceMetaHost meta = cached_reduce_meta_("mps::any_dim", a, out, dim);
@@ -597,9 +597,9 @@ void argmax_dim(const Series& a, std::int64_t dim, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(float);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(std::int64_t);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::argmax_dim: failed to allocate Metal buffers");
     }
     const ReduceMetaHost meta = cached_reduce_meta_("mps::argmax_dim", a, out, dim);
@@ -616,9 +616,9 @@ void argmin_dim(const Series& a, std::int64_t dim, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(float);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(std::int64_t);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::argmin_dim: failed to allocate Metal buffers");
     }
     const ReduceMetaHost meta = cached_reduce_meta_("mps::argmin_dim", a, out, dim);

@@ -70,6 +70,7 @@ Optional numeric key controlling each point's color, as a continuous color-mappe
 | `align` | Inner | Reconciles the requested keys before plotting. |
 | `align_by` | Auto | Chooses label or position matching. |
 | `pad_scalar` | 0 | Fill value when scalar padding is selected. |
+| `ragged` | unset | A full [ragged policy](../catalog/ragged.md). It comes before the three settings above; with it unset and those three at their defaults, the catalog's own policy applies. |
 
 The alignment mode can be Strict, Inner, or PadScalar. Matching can use Auto, Label, or Pos. Pass scene and trace settings through `Scatter3DPlotOptions`; the Catalog wrapper also exposes the alignment settings directly. See [`DataFramePlot3DAccessor::line()`](../dataframe-plot3d/line.md) for the scene and trace choices.
 

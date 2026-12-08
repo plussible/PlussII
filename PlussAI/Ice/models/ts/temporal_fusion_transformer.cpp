@@ -1,4 +1,5 @@
 #include "pluss/ai/ice/models/ts/temporal_fusion_transformer.h"
+#include "Ice/core/device_checks.h"
 
 #include "tft_blocks.h"
 #include "ts_artifact.h"
@@ -277,7 +278,7 @@ namespace {
 }
 
 [[nodiscard]] Series move_field_(const Series& field, Platform platform) {
-  return field.defined() ? field.to(platform) : field;
+  return ice::detail::on_platform(field, platform);
 }
 
 [[nodiscard]] TFTBatch move_batch_(const TFTBatch& batch, Platform platform) {
@@ -490,6 +491,7 @@ void TemporalFusionTransformer::learn(const TFTBatch& train, const TFTBatch& val
   validate_batch_shape_(train, options_, "pluss::ai::ice::models::TemporalFusionTransformer::learn(train)");
 
   const Platform target_platform = resolve_platform(options.execution.platform);
+  ice::detail::require_dtype_on(target_platform, options_.cfg.dtype, "the model's cfg.dtype");
   impl_->move_to(target_platform);
 
   const TFTBatch train_on_device = move_batch_(train, target_platform);
@@ -608,7 +610,7 @@ void TemporalFusionTransformer::learn(const TFTBatch& train, const TFTBatch& val
           ((epoch - options.validation.start_from_epoch) % options.validation.every_n_epochs == 0);
       if (should_validate) {
         impl_->set_training(false);
-        const NoGradGuard guard;
+        const DisableGrad guard;
         const TFTForecast val_forecast = impl_->forward(options_, val_on_device);
         const double val_loss_value =
             detail::quantile_loss(val_forecast.quantiles, val_on_device.target, options_.quantiles)
@@ -647,7 +649,7 @@ TFTForecast TemporalFusionTransformer::predict(const TFTBatch& batch) const {
   validate_batch_shape_(batch, options_, "pluss::ai::ice::models::TemporalFusionTransformer::predict");
 
   const auto parameters = impl_->all_parameters();
-  const NoGradGuard guard;
+  const DisableGrad guard;
   const Platform model_platform = parameters.front()->platform();
   const TFTBatch batch_on_device = move_batch_(batch, model_platform);
   return impl_->forward(options_, batch_on_device);

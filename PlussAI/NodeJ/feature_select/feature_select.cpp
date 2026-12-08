@@ -357,30 +357,30 @@ StatusOr<FeaturePickResult> pick_features(const LabeledBatch& batch, const Featu
   });
 }
 
-StatusOr<Series> f_score_rank(const LabeledBatch& batch, const ScoreRankOptions& options) {
+namespace {
+
+// The top_k feature ids by `mode`, where the features are.
+StatusOr<Series> top_ranked(const LabeledBatch& batch, const ScoreRankOptions& options, FeatureScoreMode mode,
+                            const char* where) {
   if (options.top_k <= 0) {
-    return StatusOr<Series>(Status::invalid_argument("f_score_rank requires ScoreRankOptions.top_k > 0."));
+    return StatusOr<Series>(Status::invalid_argument(std::string(where) + " requires ScoreRankOptions.top_k > 0."));
   }
   StatusOr<FeatureRankReport> rank_or =
-      rank_features(batch, FeatureRankOptions{.mode = FeatureScoreMode::ClassF, .absolute_score = options.absolute_score});
+      rank_features(batch, FeatureRankOptions{.mode = mode, .absolute_score = options.absolute_score});
   if (!rank_or.ok()) return StatusOr<Series>(rank_or.status());
-  const std::int64_t out_k = std::min<std::int64_t>(options.top_k, rank_or.value().ranked_feature_indices.numel());
-  const Series ids = rank_or.value().ranked_feature_indices.reshape({rank_or.value().ranked_feature_indices.numel()})
-                         .index_select(0, pluss::series::arange(0, out_k, i64_cpu()));
-  return StatusOr<Series>(ids);
+  const Series ranked = rank_or.value().ranked_feature_indices.reshape({rank_or.value().ranked_feature_indices.numel()});
+  const Series ids = ranked.slice(0, 0, std::min<std::int64_t>(options.top_k, ranked.numel())).contiguous();
+  return StatusOr<Series>(ids.to(batch.features.x.platform()));
+}
+
+} // namespace
+
+StatusOr<Series> f_score_rank(const LabeledBatch& batch, const ScoreRankOptions& options) {
+  return top_ranked(batch, options, FeatureScoreMode::ClassF, "f_score_rank");
 }
 
 StatusOr<Series> f_regression_rank(const LabeledBatch& batch, const ScoreRankOptions& options) {
-  if (options.top_k <= 0) {
-    return StatusOr<Series>(Status::invalid_argument("f_regression_rank requires ScoreRankOptions.top_k > 0."));
-  }
-  StatusOr<FeatureRankReport> rank_or =
-      rank_features(batch, FeatureRankOptions{.mode = FeatureScoreMode::RegressionF, .absolute_score = options.absolute_score});
-  if (!rank_or.ok()) return StatusOr<Series>(rank_or.status());
-  const std::int64_t out_k = std::min<std::int64_t>(options.top_k, rank_or.value().ranked_feature_indices.numel());
-  const Series ids = rank_or.value().ranked_feature_indices.reshape({rank_or.value().ranked_feature_indices.numel()})
-                         .index_select(0, pluss::series::arange(0, out_k, i64_cpu()));
-  return StatusOr<Series>(ids);
+  return top_ranked(batch, options, FeatureScoreMode::RegressionF, "f_regression_rank");
 }
 
 } // namespace pluss::ai::nodej

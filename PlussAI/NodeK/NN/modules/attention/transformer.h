@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pluss/ai/nn_grad.h"
+
 #include "multihead.h"
 #include "../fusion/fusion.h"
 
@@ -135,6 +137,7 @@ public:
   // (also in-place). Never reassigns norm1_weight_/norm2_weight_/etc, so
   // it's safe to call any number of times after construction.
   void reset_parameters() {
+    const ::pluss::ai::nn::DisableGrad initialising;  // setting values is not part of any computation
     self_attn_->reset_parameters();
     linear1_->reset_parameters();
     linear2_->reset_parameters();
@@ -154,15 +157,15 @@ public:
                  bool is_causal = false) const {
     const auto self_attn_block = [&](const Series& x) {
       auto [attn_out, _] = self_attn_->forward(x, x, x, src_mask, src_key_padding_mask, is_causal);
-      return pluss::ai::dropout(attn_out, options_.dropout, options_.training, options_.seed + 211ULL);
+      return pluss::ai::dropout(attn_out, options_.dropout, options_.training, ::pluss::detail::nn::mask_seed_(options_.seed + 211ULL, draws_));
     };
 
     const auto ff_block = [&](const Series& x) {
       Series y = linear1_->forward(x);
       y = detail::transformer::apply_activation_(y, options_.activation);
-      y = pluss::ai::dropout(y, options_.dropout, options_.training, options_.seed + 223ULL);
+      y = pluss::ai::dropout(y, options_.dropout, options_.training, ::pluss::detail::nn::mask_seed_(options_.seed + 223ULL, draws_));
       y = linear2_->forward(y);
-      return pluss::ai::dropout(y, options_.dropout, options_.training, options_.seed + 227ULL);
+      return pluss::ai::dropout(y, options_.dropout, options_.training, ::pluss::detail::nn::mask_seed_(options_.seed + 227ULL, draws_));
     };
 
     if (options_.norm_first) {
@@ -200,6 +203,7 @@ public:
   const Fusion& linear2() const noexcept { return linear2_; }
 
 private:
+  mutable std::uint64_t draws_ = 0;  // dropout masks drawn so far
   void validate_options_() const {
     PLUSS_CHECK(options_.d_model > 0, "pluss::ai::nn::TransformerEncoderLayer: d_model must be > 0");
     PLUSS_CHECK(options_.nhead > 0, "pluss::ai::nn::TransformerEncoderLayer: nhead must be > 0");
@@ -314,6 +318,7 @@ public:
   // Never reassigns norm_weight_/norm_bias_, so it's safe to call any
   // number of times after construction.
   void reset_parameters() {
+    const ::pluss::ai::nn::DisableGrad initialising;  // setting values is not part of any computation
     for (auto& layer : layers_) {
       layer->reset_parameters();
     }
@@ -515,6 +520,7 @@ public:
   // reset_parameters() (also in-place). Never reassigns norm1_weight_/etc,
   // so it's safe to call any number of times after construction.
   void reset_parameters() {
+    const ::pluss::ai::nn::DisableGrad initialising;  // setting values is not part of any computation
     self_attn_->reset_parameters();
     cross_attn_->reset_parameters();
     linear1_->reset_parameters();
@@ -541,7 +547,7 @@ public:
                  bool memory_is_causal = false) const {
     const auto self_attn_block = [&](const Series& x) {
       auto [attn_out, _] = self_attn_->forward(x, x, x, tgt_mask, tgt_key_padding_mask, tgt_is_causal);
-      return pluss::ai::dropout(attn_out, options_.dropout, options_.training, options_.seed + 431ULL);
+      return pluss::ai::dropout(attn_out, options_.dropout, options_.training, ::pluss::detail::nn::mask_seed_(options_.seed + 431ULL, draws_));
     };
 
     const auto cross_attn_block = [&](const Series& x) {
@@ -552,15 +558,15 @@ public:
           memory_mask,
           memory_key_padding_mask,
           memory_is_causal);
-      return pluss::ai::dropout(attn_out, options_.dropout, options_.training, options_.seed + 433ULL);
+      return pluss::ai::dropout(attn_out, options_.dropout, options_.training, ::pluss::detail::nn::mask_seed_(options_.seed + 433ULL, draws_));
     };
 
     const auto ff_block = [&](const Series& x) {
       Series y = linear1_->forward(x);
       y = detail::transformer::apply_activation_(y, options_.activation);
-      y = pluss::ai::dropout(y, options_.dropout, options_.training, options_.seed + 439ULL);
+      y = pluss::ai::dropout(y, options_.dropout, options_.training, ::pluss::detail::nn::mask_seed_(options_.seed + 439ULL, draws_));
       y = linear2_->forward(y);
-      return pluss::ai::dropout(y, options_.dropout, options_.training, options_.seed + 443ULL);
+      return pluss::ai::dropout(y, options_.dropout, options_.training, ::pluss::detail::nn::mask_seed_(options_.seed + 443ULL, draws_));
     };
 
     if (options_.norm_first) {
@@ -612,6 +618,7 @@ public:
   const Fusion& linear2() const noexcept { return linear2_; }
 
 private:
+  mutable std::uint64_t draws_ = 0;  // dropout masks drawn so far
   void validate_options_() const {
     PLUSS_CHECK(options_.d_model > 0, "pluss::ai::nn::TransformerDecoderLayer: d_model must be > 0");
     PLUSS_CHECK(options_.nhead > 0, "pluss::ai::nn::TransformerDecoderLayer: nhead must be > 0");
@@ -730,6 +737,7 @@ public:
   // Never reassigns norm_weight_/norm_bias_, so it's safe to call any
   // number of times after construction.
   void reset_parameters() {
+    const ::pluss::ai::nn::DisableGrad initialising;  // setting values is not part of any computation
     for (auto& layer : layers_) {
       layer->reset_parameters();
     }

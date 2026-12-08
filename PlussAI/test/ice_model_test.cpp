@@ -342,11 +342,10 @@ bool run_ice_numerical_safety_checks(std::ostream* err = nullptr) {
   return true;
 }
 
-// TrainPlatform::GPU on a machine with no GPU must warn and fall back to
-// CPU, not throw — resolve_platform()'s job is to make GPU opt-in safe to
-// request unconditionally. Also exercises TrainPlatform::Auto (same
-// fallback, silent) and confirms infer()/assess() still work against a
-// model that went through platform resolution.
+// TrainPlatform::GPU on a machine with no GPU raises; TrainPlatform::Auto warns
+// and trains on the CPU. Where there is a GPU both use it. Also confirms
+// infer()/assess() still work against a model that went through platform
+// resolution.
 bool run_ice_platform_fallback_checks(std::ostream* err = nullptr) {
   const auto data = make_classification_data(200, 21);
 
@@ -362,11 +361,17 @@ bool run_ice_platform_fallback_checks(std::ostream* err = nullptr) {
     options.seed = 5;
     options.execution.platform = platform;
 
+    const bool refused_expected =
+        platform == ice::TrainPlatform::GPU && !pluss::cuda::is_ready() && !pluss::mps::is_ready();
     try {
       model.learn(data.x, data.y, options);
-    } catch (const std::exception& e) {
-      if (err) *err << "ice Model::learn with a GPU-preferring TrainPlatform should fall back to CPU "
-                       "rather than throw when no GPU is present; got: " << e.what() << "\n";
+    } catch (const pluss::Error& e) {
+      if (refused_expected) continue;
+      if (err) *err << "ice Model::learn should not raise here; got: " << e.message() << "\n";
+      return false;
+    }
+    if (refused_expected) {
+      if (err) *err << "TrainPlatform::GPU with no GPU should raise\n";
       return false;
     }
     if (!model.ready()) {
@@ -386,6 +391,38 @@ bool run_ice_platform_fallback_checks(std::ostream* err = nullptr) {
     }
   }
   return true;
+}
+
+// MPS has no Float64: a Float64 run is refused with a message saying what to do, while Float64 data in a Float32 run
+// is cast and trains.
+bool run_ice_mps_float64_checks(std::ostream* err = nullptr) {
+  if (!pluss::mps::is_ready() || pluss::cuda::is_ready()) return true;
+  const auto data = make_classification_data(200, 21);
+  const Series x = data.x.to(ScalarType::Float64);
+
+  ice::TrainOptions options{};
+  options.loss = ice::LossKind::BCEWithLogits;
+  options.execution.max_epochs = 2;
+  options.execution.platform = ice::TrainPlatform::GPU;
+
+  auto cast = ice::Outline(pluss::nn::Fusion(4, 16), pluss::nn::ReLU(), pluss::nn::Fusion(16, 1));
+  cast.learn(x, data.y, options);
+  if (cast.infer(x).sizes()[0] != x.sizes()[0]) {
+    if (err) *err << "Float64 data in a Float32 MPS run should train and infer\n";
+    return false;
+  }
+
+  options.execution.precision = ScalarType::Float64;
+  auto refused = ice::Outline(pluss::nn::Fusion(4, 16), pluss::nn::ReLU(), pluss::nn::Fusion(16, 1));
+  try {
+    refused.learn(x, data.y, options);
+  } catch (const pluss::Error& e) {
+    if (e.message().find("execution.precision is Float64, which MPS does not support") != std::string::npos) return true;
+    if (err) *err << "unexpected message for a Float64 MPS run: " << e.message() << "\n";
+    return false;
+  }
+  if (err) *err << "a Float64 run on MPS should raise\n";
+  return false;
 }
 
 // learn(DataFrame, target, standardize=true) must fit standardization stats
@@ -539,6 +576,7 @@ TEST_CASE("ice model tranche", "[ice][model]") {
   if (!run_ice_step_lifecycle_checks(&std::cerr)) FAIL("ice step lifecycle checks failed");
   if (!run_ice_numerical_safety_checks(&std::cerr)) FAIL("ice numerical safety checks failed");
   if (!run_ice_platform_fallback_checks(&std::cerr)) FAIL("ice platform fallback checks failed");
+  if (!run_ice_mps_float64_checks(&std::cerr)) FAIL("ice MPS Float64 checks failed");
   if (!run_ice_dataframe_standardize_checks(&std::cerr)) FAIL("ice DataFrame standardize checks failed");
   if (!run_ice_label_smoothing_checks(&std::cerr)) FAIL("ice label_smoothing checks failed");
 }
@@ -551,6 +589,7 @@ int main() {
   ok = run_ice_step_lifecycle_checks(&std::cerr) && ok;
   ok = run_ice_numerical_safety_checks(&std::cerr) && ok;
   ok = run_ice_platform_fallback_checks(&std::cerr) && ok;
+  ok = run_ice_mps_float64_checks(&std::cerr) && ok;
   ok = run_ice_dataframe_standardize_checks(&std::cerr) && ok;
   ok = run_ice_label_smoothing_checks(&std::cerr) && ok;
   if (!ok) return 1;

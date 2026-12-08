@@ -53,20 +53,18 @@ std::int64_t normalize_dim_(std::int64_t dim, std::int64_t rank) noexcept {
   return dim < 0 ? dim + rank : dim;
 }
 
-bool supports_sum_dtype_(ScalarType dtype) noexcept {
+bool supports_number_dtype_(ScalarType dtype) noexcept {
   switch (dtype) {
-    case ScalarType::Float64:
+    case ScalarType::UInt8:
+    case ScalarType::UInt16:
+    case ScalarType::UInt32:
+    case ScalarType::UInt64:
+    case ScalarType::Int8:
+    case ScalarType::Int16:
+    case ScalarType::Int32:
+    case ScalarType::Int64:
     case ScalarType::Float32:
-      return true;
-    default:
-      return false;
-  }
-}
-
-bool supports_prod_dtype_(ScalarType dtype) noexcept {
-  switch (dtype) {
     case ScalarType::Float64:
-    case ScalarType::Float32:
       return true;
     default:
       return false;
@@ -74,31 +72,11 @@ bool supports_prod_dtype_(ScalarType dtype) noexcept {
 }
 
 bool supports_mean_dtype_(ScalarType dtype) noexcept {
-  switch (dtype) {
-    case ScalarType::Float32:
-    case ScalarType::Float64:
-      return true;
-    default:
-      return false;
-  }
-}
-
-bool supports_ordered_extrema_dtype_(ScalarType dtype) noexcept {
-  switch (dtype) {
-    case ScalarType::Float64:
-    case ScalarType::Float32:
-      return true;
-    default:
-      return false;
-  }
+  return dtype == ScalarType::Float32 || dtype == ScalarType::Float64;
 }
 
 bool supports_logical_dtype_(ScalarType dtype) noexcept {
   return dtype == ScalarType::Bool;
-}
-
-bool supports_arg_extrema_dtype_(ScalarType dtype) noexcept {
-  return dtype == ScalarType::Float64 || dtype == ScalarType::Float32;
 }
 
 bool supports_dim_(const Series& a, std::int64_t dim) noexcept {
@@ -111,7 +89,6 @@ bool supports_dim_(const Series& a, std::int64_t dim) noexcept {
 template <class BaselineFn>
 bool supports_common_(const Series& a, BaselineFn&& baseline_fn) noexcept {
   return is_cuda_series_(a) &&
-      a.is_contiguous() &&
       a.storage().location() == StorageLocation::CudaDevice &&
       baseline_fn(a.scalar_type());
 }
@@ -119,7 +96,7 @@ bool supports_common_(const Series& a, BaselineFn&& baseline_fn) noexcept {
 } // namespace
 
 bool native_reduction_enabled() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_NATIVE_REDUCTION", false);
+  return parse_bool_env_("PLUSS_CUDA_NATIVE_REDUCTION", true);
 }
 
 bool native_reduction_strict() noexcept {
@@ -127,11 +104,11 @@ bool native_reduction_strict() noexcept {
 }
 
 bool supports_sum_reduction_baseline(ScalarType dtype) noexcept {
-  return baseline_ready_() && supports_sum_dtype_(dtype);
+  return baseline_ready_() && supports_number_dtype_(dtype);
 }
 
 bool supports_prod_reduction_baseline(ScalarType dtype) noexcept {
-  return baseline_ready_() && supports_prod_dtype_(dtype);
+  return baseline_ready_() && supports_number_dtype_(dtype);
 }
 
 bool supports_mean_reduction_baseline(ScalarType dtype) noexcept {
@@ -139,7 +116,7 @@ bool supports_mean_reduction_baseline(ScalarType dtype) noexcept {
 }
 
 bool supports_ordered_extrema_reduction_baseline(ScalarType dtype) noexcept {
-  return baseline_ready_() && supports_ordered_extrema_dtype_(dtype);
+  return baseline_ready_() && supports_number_dtype_(dtype);
 }
 
 bool supports_logical_reduction_baseline(ScalarType dtype) noexcept {
@@ -147,7 +124,7 @@ bool supports_logical_reduction_baseline(ScalarType dtype) noexcept {
 }
 
 bool supports_arg_extrema_reduction_baseline(ScalarType dtype) noexcept {
-  return baseline_ready_() && supports_arg_extrema_dtype_(dtype);
+  return baseline_ready_() && supports_number_dtype_(dtype);
 }
 
 bool supports_sum_reduction(const Series& a) noexcept {

@@ -75,7 +75,7 @@ bool supports_float_stochastic_common_(ScalarType dtype) noexcept {
 } // namespace
 
 bool native_stochastic_enabled() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_NATIVE_STOCHASTIC", false);
+  return parse_bool_env_("PLUSS_CUDA_NATIVE_STOCHASTIC", true);
 }
 
 bool native_stochastic_strict() noexcept {

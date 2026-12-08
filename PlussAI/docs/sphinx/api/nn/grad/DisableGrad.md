@@ -1,10 +1,10 @@
-# `pluss::ai::nn::NoGradGuard`
+# `pluss::ai::nn::DisableGrad`
 
 An RAII guard that disables grad recording for its scope -- the common case
-built directly on [`AutoGradMode`](AutoGradMode.md): `NoGradGuard` is
+built directly on [`AutoGradMode`](AutoGradMode.md): `DisableGrad` is
 exactly `AutoGradMode` fixed to `false`, spelled out as its own type so the
 intent at a call site reads as "don't record a graph here" rather than
-"force the switch to some value". Reach for `NoGradGuard` by default;
+"force the switch to some value". Reach for `DisableGrad` by default;
 reach for [`AutoGradMode`](AutoGradMode.md) directly only when you
 specifically need to force **re-enabling** recording inside an
 already-disabled scope (see that page's Example 2).
@@ -12,28 +12,28 @@ already-disabled scope (see that page's Example 2).
 `pluss::tils::DataLoader`'s own batch-construction code uses exactly this
 guard: selecting and collating a batch out of tracked fields is bookkeeping
 that must never itself become part of a training graph, so it wraps that
-whole step in a `NoGradGuard` -- see Example 2 below for the same pattern.
+whole step in a `DisableGrad` -- see Example 2 below for the same pattern.
 
 ## Signature
 
 ```cpp
-nn::NoGradGuard::NoGradGuard() noexcept = default;
-nn::NoGradGuard::~NoGradGuard() = default;
+nn::DisableGrad::DisableGrad() noexcept = default;
+nn::DisableGrad::~DisableGrad() = default;
 
-nn::NoGradGuard::NoGradGuard(const NoGradGuard&) = delete;
-nn::NoGradGuard& nn::NoGradGuard::operator=(const NoGradGuard&) = delete;
-nn::NoGradGuard::NoGradGuard(NoGradGuard&&) = delete;
-nn::NoGradGuard& nn::NoGradGuard::operator=(NoGradGuard&&) = delete;
+nn::DisableGrad::DisableGrad(const DisableGrad&) = delete;
+nn::DisableGrad& nn::DisableGrad::operator=(const DisableGrad&) = delete;
+nn::DisableGrad::DisableGrad(DisableGrad&&) = delete;
+nn::DisableGrad& nn::DisableGrad::operator=(DisableGrad&&) = delete;
 ```
 
 ## Construction
 
 ```cpp
-const nn::NoGradGuard no_grad;  // disables recording for this scope
+const nn::DisableGrad no_grad;  // disables recording for this scope
 ```
 
 Takes no arguments -- unlike `AutoGradMode`, there is no value to choose;
-`NoGradGuard` always disables. Construction immediately sets
+`DisableGrad` always disables. Construction immediately sets
 `GradMode::is_enabled()` to `false` (after capturing whatever value was
 active, via its internal `AutoGradMode` member) and the destructor restores
 it. Neither copyable nor movable, for the same reason as `AutoGradMode`: it
@@ -41,7 +41,7 @@ is meant to guard exactly the scope it is declared in.
 
 ## State
 
-None directly on `NoGradGuard` itself -- it holds one private
+None directly on `DisableGrad` itself -- it holds one private
 `AutoGradMode(false)` member, which is where the previous-value bookkeeping
 actually lives.
 
@@ -70,7 +70,7 @@ int main() {
 
   std::cout << "before: " << std::boolalpha << nn::GradMode::is_enabled() << "\n";
   {
-    const nn::NoGradGuard guard;
+    const nn::DisableGrad guard;
     std::cout << "inside: " << nn::GradMode::is_enabled() << "\n";
   }
   std::cout << "after:  " << nn::GradMode::is_enabled() << "\n";
@@ -91,7 +91,7 @@ after:  true
 
 A tracked field is indexed to build a batch -- the same shape of call
 `pluss::tils::DataLoader`'s internal batch construction makes on every
-field of every batch. Wrapping the call in `NoGradGuard` keeps the
+field of every batch. Wrapping the call in `DisableGrad` keeps the
 selection itself out of the training graph, even though the field being
 read from tracks its slope; the identical call made outside the guard
 records normally.
@@ -119,7 +119,7 @@ int main() {
 
   Series batch = pluss::series::undefined();
   {
-    const nn::NoGradGuard no_grad;
+    const nn::DisableGrad no_grad;
     batch = x.index_select(0, idx);
   }
   std::cout << "batch.tracks_slope() = " << std::boolalpha << batch.tracks_slope() << " (bookkeeping, not recorded)\n";
@@ -140,10 +140,10 @@ same call without the guard: tracks_slope() = true
 
 ### Example 3
 
-Nested inside an outer `AutoGradMode(true)`, `NoGradGuard` still disables
+Nested inside an outer `AutoGradMode(true)`, `DisableGrad` still disables
 locally, and on exit restores to whatever was active right before it was
 constructed -- the outer guard's `true` -- matching `AutoGradMode`'s own
-restore contract exactly, since `NoGradGuard` is built on it.
+restore contract exactly, since `DisableGrad` is built on it.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -157,8 +157,8 @@ int main() {
   const nn::AutoGradMode outer(true);
   std::cout << "outer enabled:             " << std::boolalpha << nn::GradMode::is_enabled() << "\n";
   {
-    const nn::NoGradGuard guard;
-    std::cout << "nested NoGradGuard:        " << nn::GradMode::is_enabled() << "\n";
+    const nn::DisableGrad guard;
+    std::cout << "nested DisableGrad:        " << nn::GradMode::is_enabled() << "\n";
   }
   std::cout << "after nested guard exits: " << nn::GradMode::is_enabled() << "\n";
 
@@ -170,7 +170,7 @@ Output
 
 ```text
 outer enabled:             true
-nested NoGradGuard:        false
+nested DisableGrad:        false
 after nested guard exits: true
 ```
 

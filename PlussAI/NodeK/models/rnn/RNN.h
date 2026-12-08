@@ -187,7 +187,7 @@ inline std::tuple<Series, Series> rnn(const Series& input,
       layer_input = layer_out;
     }
     if (layer + 1 < cfg.num_layers && cfg.dropout > 0.0) {
-      layer_input = pluss::ai::dropout(layer_input, cfg.dropout, cfg.training, cfg.seed + static_cast<std::uint64_t>(layer));
+      layer_input = pluss::ai::dropout(layer_input, cfg.dropout, cfg.training, cfg.seed == 0 ? 0 : cfg.seed + static_cast<std::uint64_t>(layer));
     }
   }
   return {detail::maybe_time_major_to_batch_first(layer_input, cfg), detail::stack_dim0_(final_hidden)};
@@ -262,7 +262,7 @@ inline std::tuple<Series, Series> gru(const Series& input,
       layer_input = layer_out;
     }
     if (layer + 1 < cfg.num_layers && cfg.dropout > 0.0) {
-      layer_input = pluss::ai::dropout(layer_input, cfg.dropout, cfg.training, cfg.seed + 101ULL + static_cast<std::uint64_t>(layer));
+      layer_input = pluss::ai::dropout(layer_input, cfg.dropout, cfg.training, cfg.seed == 0 ? 0 : cfg.seed + 101ULL + static_cast<std::uint64_t>(layer));
     }
   }
   return {detail::maybe_time_major_to_batch_first(layer_input, cfg), detail::stack_dim0_(final_hidden)};
@@ -358,7 +358,7 @@ inline std::tuple<Series, LSTMState> lstm(const Series& input,
       layer_input = layer_out;
     }
     if (layer + 1 < cfg.num_layers && cfg.dropout > 0.0) {
-      layer_input = pluss::ai::dropout(layer_input, cfg.dropout, cfg.training, cfg.seed + 211ULL + static_cast<std::uint64_t>(layer));
+      layer_input = pluss::ai::dropout(layer_input, cfg.dropout, cfg.training, cfg.seed == 0 ? 0 : cfg.seed + 211ULL + static_cast<std::uint64_t>(layer));
     }
   }
   return {

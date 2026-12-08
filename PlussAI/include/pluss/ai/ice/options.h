@@ -27,6 +27,8 @@ enum class LossKind : std::uint8_t {
   MSE = 0,
   BCEWithLogits = 1,
   CrossEntropy = 2,
+  PixelCrossEntropy = 3,  // class scores [N, classes, H, W] against a class number per pixel [N, H, W]
+  PixelDice = 4,          // the same, with the Dice loss added: for classes that cover little of a picture
 };
 
 enum class MonitorDirection : std::uint8_t {

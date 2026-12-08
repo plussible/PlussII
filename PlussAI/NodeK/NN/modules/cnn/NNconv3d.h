@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pluss/ai/nn_grad.h"
+
 #include "../Module.h"
 #include <pluss/ai/conv.h>
 
@@ -60,6 +62,7 @@ public:
   // registration and tracks_slope_ (set once, in register_parameters_())
   // are never disturbed.
   void reset_parameters() {
+    const ::pluss::ai::nn::DisableGrad initialising;  // setting values is not part of any computation
     const Config cfg = ::pluss::detail::nn::floating_cfg_(options_.cfg);
     const std::int64_t group_in = weight_.sizes()[1];
     const double fan_in = static_cast<double>(group_in * options_.kernel_size[0] * options_.kernel_size[1] * options_.kernel_size[2]);

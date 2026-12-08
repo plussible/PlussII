@@ -14,36 +14,41 @@ pluss::pl::Studio CatalogPlot3DAccessor::surface(
     std::string_view z_key,
     pluss::table::DataFrame::GroupOp op = pluss::table::DataFrame::GroupOp::Mean,
     const pluss::table::Surface3DPlotOptions& options = {}) const
+
+pluss::pl::Studio CatalogPlot3DAccessor::surface(
+    std::string_view x_key,
+    std::string_view y_key,
+    std::string_view z_key,
+    pluss::table::DataFrame::GroupOp op,
+    const pluss::kindle::CatalogSurface3DPlotOptions& options) const
 ```
 
 ## What It Does
 
-Delegates straight to
-[`DataFramePlot3DAccessor::surface`](../dataframe-plot3d/surface.md) — the three keys are
-first validated against the catalog, then projected down to just those three
-(`base_.keys({x_key, y_key, z_key})`) and materialized into a `DataFrame` via
-[`tabelize()`](../catalog/tabelize.md) before calling `.plot3d(options_).surface(x_key,
-y_key, z_key, op, options)` on the result.
+Lines the three keys up row by row, then draws them with
+[`DataFramePlot3DAccessor::surface`](../dataframe-plot3d/surface.md). The keys may have different lengths, and other keys in
+the catalog play no part.
 
-```{important} Projecting to exactly {x_key, y_key, z_key} before tabelize() matters
-`tabelize()`'s default policy inner-joins by label across **every** key in the catalog, not
-just the three being plotted. If the whole catalog were tabelized instead of just the
-projected three-key slice, an unrelated ragged or mismatched key elsewhere in the catalog
-could silently narrow (or break) the alignment of the three keys actually being plotted —
-projecting first avoids that entirely.
-```
+Which rows are drawn:
 
-See [`DataFramePlot3DAccessor::surface`](../dataframe-plot3d/surface.md) for the full grid
-construction (pivoting `y_key`'s distinct values into rows, `x_key`'s into columns, and
-aggregating `z_key` into each cell with `op`), the numeric-grid requirement that still
-applies at render time, and how missing `(x, y)` combinations are filled.
+| Policy in force | Rows |
+|---|---|
+| `options.ragged`, when set | as it says |
+| otherwise the catalog's own, from [`ragged`](../catalog/ragged.md) | as it says |
+| otherwise | the rows all three keys have, matched by label when all three are labelled, else by position |
+
+A point needs an `x`, a `y` and a `z`, so a row left without one of them is not drawn. A policy that fills absent entries
+keeps such rows with the fill value.
+
+See [`DataFramePlot3DAccessor::surface`](../dataframe-plot3d/surface.md) for how the grid is built (the distinct values of
+`y_key` as rows, those of `x_key` as columns, `z_key` aggregated into each cell with `op`) and how missing `(x, y)`
+combinations are filled.
 
 ## Parameters
 
 **x_key**, **y_key**, **z_key** (`std::string_view`, required)
 
-Must all exist in the catalog — an unknown key throws before any projection/tabelize
-work happens.
+Must all exist in the catalog — an unknown key throws before anything is drawn.
 
 **op** (`pluss::table::DataFrame::GroupOp`, default `Mean`)
 
@@ -55,6 +60,13 @@ the remaining numeric-rendering constraints after pivoting.
 
 Same `scene`/`trace` shape documented on
 [`CatalogPlot3DAccessor::scatter`](scatter.md).
+
+**options** (`const pluss::kindle::CatalogSurface3DPlotOptions&`)
+
+| Field | Meaning |
+|---|---|
+| `surface` | the scene and trace settings of the first overload |
+| `ragged` | the policy that lines the keys up; unset leaves it to the catalog |
 
 ## Returns
 
@@ -107,15 +119,41 @@ chart.show();
 
 ![Output of Example 2](img/surface-2.svg)
 
+Example 3. Uneven keys. `depth_m` and `temp_c` have no reading for the last two hours, so only the labels all three keys
+share are drawn; a policy with a fill value keeps every `hour` instead.
+
+```cpp
+using namespace pluss::kindle::literals;
+
+const auto labelled = [](std::vector<double> values, std::vector<std::string> labels) {
+  return pluss::kindle::Stream(pluss::make_series(values), std::nullopt, pluss::table::Shelf(pluss::make_note(labels)));
+};
+auto grid_data = pluss::kindle::Catalog({
+    "hour"_k = labelled({0.0, 12.0, 0.0, 12.0, 0.0, 12.0}, {"a", "b", "c", "d", "e", "f"}),
+    "depth_m"_k = labelled({10.0, 10.0, 20.0, 20.0}, {"a", "b", "c", "d"}),
+    "temp_c"_k = labelled({18.0, 20.0, 15.0, 16.5}, {"a", "b", "c", "d"}),
+});
+
+auto shared = grid_data.plot3d().surface("hour", "depth_m", "temp_c");  // rows a to d
+
+pluss::kindle::CatalogSurface3DPlotOptions options;
+options.ragged = pluss::kindle::RaggedPolicy{};
+options.ragged->alignment = pluss::mic::Policy::Matching::Label;
+options.ragged->absent = pluss::mic::Policy::Absent::Fill;
+options.ragged->fill = pluss::mic::FillValue(0.0);
+options.ragged->materialize = pluss::mic::Policy::Materialize::Pad;
+auto padded = grid_data.plot3d().surface("hour", "depth_m", "temp_c", pluss::table::DataFrame::GroupOp::Mean, options);
+shared.show();
+padded.show();
+```
+
 ## Notes
 
 - All three keys must exist in the catalog — an unknown key throws
-  `"Catalog::plot3d().surface: unknown x key '<name>'"` (or `y`/`z`) before any tabelize work
-  runs.
-- Delegates to [`DataFramePlot3DAccessor::surface`](../dataframe-plot3d/surface.md) after
-  projecting to exactly the three requested keys — see the important callout above and that
-  page for the grid-aggregation rules and zero-fill behavior for missing `(x, y)`
-  combinations.
+  `"Catalog::plot3d().surface: unknown x key '<name>'"` (or `y`/`z`) before anything
+  is drawn.
+- See [`DataFramePlot3DAccessor::surface`](../dataframe-plot3d/surface.md) for the grid-aggregation rules and zero-fill
+  behavior for missing `(x, y)` combinations.
 - Returns a `pluss::pl::Studio` — see
   [`CatalogPlotAccessor::line`](../catalog-plot/line.md)'s important callout for how to view
   or save the result.
@@ -126,8 +164,7 @@ chart.show();
   rendered as mesh edges instead of a filled surface.
 - [`DataFramePlot3DAccessor::surface`](../dataframe-plot3d/surface.md): the full mechanics
   this method delegates to.
-- [`Catalog::tabelize`](../catalog/tabelize.md): the materialization step this method runs
-  internally on the projected three-key slice.
+- [`Catalog::ragged`](../catalog/ragged.md): the policy a catalog carries.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="scatter.html">

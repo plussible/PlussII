@@ -78,6 +78,12 @@ kernel void binary_f32(
   } else if (meta.mode == 2) {
     ao = static_cast<ulong>(gid);
     bo = 0;
+  } else if (meta.mode == 4 || meta.mode == 5) {
+    // One operand has the output's shape and the other is one block repeating: out_sizes holds how many elements each of
+    // its values covers, and how many values it has.
+    const uint repeated = (gid / uint(meta.out_sizes[0])) % uint(meta.out_sizes[1]);
+    ao = meta.mode == 4 ? static_cast<ulong>(gid) : static_cast<ulong>(repeated);
+    bo = meta.mode == 4 ? static_cast<ulong>(repeated) : static_cast<ulong>(gid);
   } else {
     ao = offset_from_linear(gid, meta.ndim, meta.out_sizes, meta.a_strides);
     bo = offset_from_linear(gid, meta.ndim, meta.out_sizes, meta.b_strides);
@@ -858,10 +864,10 @@ void validate_mps_tensor_(const Series& s, const char* op, bool allow_integer = 
 }
 
 id<MTLCommandBuffer> encode_op_(id<MTLComputePipelineState> pso,
-                                id<MTLBuffer> b0,
-                                id<MTLBuffer> b1,
-                                id<MTLBuffer> b2,
-                                id<MTLBuffer> b3,
+                                const Bound& b0,
+                                const Bound& b1,
+                                const Bound& b2,
+                                const Bound& b3,
                                 const void* meta_ptr,
                                 std::size_t meta_size,
                                 std::uint32_t meta_index,
@@ -887,10 +893,10 @@ id<MTLCommandBuffer> encode_op_(id<MTLComputePipelineState> pso,
       fail_(std::string(op_name) + ": failed to create compute encoder");
     }
     [enc setComputePipelineState:pso];
-    if (b0 != nil) [enc setBuffer:b0 offset:0 atIndex:0];
-    if (b1 != nil) [enc setBuffer:b1 offset:0 atIndex:1];
-    if (b2 != nil) [enc setBuffer:b2 offset:0 atIndex:2];
-    if (b3 != nil) [enc setBuffer:b3 offset:0 atIndex:3];
+    if (b0.buffer != nil) set_buffer(enc, b0, 0);
+    if (b1.buffer != nil) set_buffer(enc, b1, 1);
+    if (b2.buffer != nil) set_buffer(enc, b2, 2);
+    if (b3.buffer != nil) set_buffer(enc, b3, 3);
     id<MTLBuffer> meta_buf = acquire_pooled_buffer_mm(c.device, meta_size, op_name);
     if (meta_buf == nil) {
       fail_(std::string(op_name) + ": failed to allocate metadata buffer");
@@ -998,6 +1004,30 @@ std::uint32_t ternary_mode_(const Series& cond, const Series& a, const Series& b
     return 0; // linear
   }
   return 1; // general broadcast
+}
+
+// Whether `small` is one contiguous block of the output's dimensions repeated over the others, such as [3, 1, 1] over
+// [N, 3, H, W]. period is how many output elements one of its values covers.
+bool repeating_block_(const Series& small, const Series& out, std::uint64_t& period) {
+  if (!small.is_contiguous() || small.dim() > out.dim() || small.numel() >= out.numel() || small.numel() == 0) {
+    return false;
+  }
+  const std::int64_t lead = out.dim() - small.dim();
+  std::int64_t first = -1;
+  std::int64_t last = -1;
+  for (std::int64_t d = 0; d < small.dim(); ++d) {
+    if (small.size(d) > 1) {
+      if (first < 0) first = d;
+      last = d;
+    }
+  }
+  if (first < 0) return false;  // a single value: the scalar modes handle it
+  for (std::int64_t d = first; d <= last; ++d) {
+    if (small.size(d) != out.size(d + lead)) return false;
+  }
+  period = 1;
+  for (std::int64_t d = last + lead + 1; d < out.dim(); ++d) period *= static_cast<std::uint64_t>(out.size(d));
+  return true;
 }
 
 std::uint32_t binary_op_code_(cpu::BinaryOpId op, bool cmp) {
@@ -1216,10 +1246,10 @@ void binary(cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) {
     const std::size_t a_bytes = static_cast<std::size_t>(lhs.numel()) * elem_bytes;
     const std::size_t b_bytes = static_cast<std::size_t>(rhs.numel()) * elem_bytes;
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * (is_cmp ? sizeof(std::uint8_t) : elem_bytes);
-    id<MTLBuffer> a_buf = ensure_device_buffer_for_read_mm(lhs, c.device, a_bytes);
-    id<MTLBuffer> b_buf = ensure_device_buffer_for_read_mm(rhs, c.device, b_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (a_buf == nil || b_buf == nil || out_buf == nil) {
+    const Bound a_buf = bind_read_mm(lhs, a_bytes);
+    const Bound b_buf = bind_read_mm(rhs, b_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (a_buf.buffer == nil || b_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("binary: failed to allocate Metal buffers");
     }
     BinaryMetaHost meta{};
@@ -1227,7 +1257,18 @@ void binary(cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) {
     if (op_code == 999) {
       fail_("binary: unsupported op code on current MPS path");
     }
-    const std::uint32_t mode = binary_mode_(lhs, rhs, out);
+    std::uint32_t mode = binary_mode_(lhs, rhs, out);
+    std::uint64_t period = 1;
+    std::uint64_t block = 1;
+    if (mode == 3 && !is_cmp && compute_dt == ScalarType::Float32 && out.numel() <= 0xffffffffLL) {
+      if (lhs.is_contiguous() && same_shape_(lhs, out) && repeating_block_(rhs, out, period)) {
+        mode = 4;
+        block = static_cast<std::uint64_t>(rhs.numel());
+      } else if (rhs.is_contiguous() && same_shape_(rhs, out) && repeating_block_(lhs, out, period)) {
+        mode = 5;
+        block = static_cast<std::uint64_t>(lhs.numel());
+      }
+    }
     const auto aux = make_binary_cache_aux_(op_code, mode, lhs, rhs, out);
     const GraphCacheKeyView cache_key{
         is_cmp ? (compute_dt == ScalarType::Complex64 ? "elementwise.binary_cmp_c64" : "elementwise.binary_cmp")
@@ -1243,6 +1284,10 @@ void binary(cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) {
       if (meta.mode == 3) {
         fill_broadcast_strides_(lhs, out.sizes(), meta.a_strides, "binary", "lhs");
         fill_broadcast_strides_(rhs, out.sizes(), meta.b_strides, "binary", "rhs");
+      }
+      if (meta.mode == 4 || meta.mode == 5) {
+        meta.out_sizes[0] = period;
+        meta.out_sizes[1] = block;
       }
       graph_cache_store(cache_key, &meta, sizeof(meta));
     }
@@ -1267,7 +1312,7 @@ void binary(cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) {
         "binary");
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }
@@ -1292,9 +1337,9 @@ void complex_conj(const Series& a, Series& out) {
   auto& c = ctx_();
   @autoreleasepool {
     const std::size_t bytes = static_cast<std::size_t>(a.numel()) * sizeof(float) * 2;
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, bytes);
+    const Bound out_buf = bind_write_mm(out, bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("complex_conj: failed to allocate Metal buffers");
     }
     UnaryMetaHost meta{0};
@@ -1302,7 +1347,7 @@ void complex_conj(const Series& a, Series& out) {
         encode_op_(c.complex_conj_c64, in_buf, out_buf, nil, nil, &meta, sizeof(meta), 2, out.numel(), "complex_conj");
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }
@@ -1338,9 +1383,9 @@ void complex_component(ComplexComponentOp op, const Series& a, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(float) * 2;
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(float);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("complex_component: failed to allocate Metal buffers");
     }
     UnaryMetaHost meta{complex_component_code_(op)};
@@ -1360,7 +1405,7 @@ void complex_component(ComplexComponentOp op, const Series& a, Series& out) {
         "complex_component");
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }
@@ -1387,10 +1432,10 @@ void complex_from_parts(const Series& real, const Series& imag, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(real.numel()) * sizeof(float);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(float) * 2u;
-    id<MTLBuffer> real_buf = ensure_device_buffer_for_read_mm(real, c.device, in_bytes);
-    id<MTLBuffer> imag_buf = ensure_device_buffer_for_read_mm(imag, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (real_buf == nil || imag_buf == nil || out_buf == nil) {
+    const Bound real_buf = bind_read_mm(real, in_bytes);
+    const Bound imag_buf = bind_read_mm(imag, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (real_buf.buffer == nil || imag_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("complex_from_parts: failed to allocate Metal buffers");
     }
     UnaryMetaHost meta{0};
@@ -1407,7 +1452,7 @@ void complex_from_parts(const Series& real, const Series& imag, Series& out) {
         "complex_from_parts");
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }
@@ -1439,10 +1484,10 @@ void maxmin_impl_(const char* op_name,
     const std::size_t a_bytes = static_cast<std::size_t>(a.numel()) * sizeof(float);
     const std::size_t b_bytes = static_cast<std::size_t>(b.numel()) * sizeof(float);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(float);
-    id<MTLBuffer> a_buf = ensure_device_buffer_for_read_mm(a, c.device, a_bytes);
-    id<MTLBuffer> b_buf = ensure_device_buffer_for_read_mm(b, c.device, b_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (a_buf == nil || b_buf == nil || out_buf == nil) {
+    const Bound a_buf = bind_read_mm(a, a_bytes);
+    const Bound b_buf = bind_read_mm(b, b_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (a_buf.buffer == nil || b_buf.buffer == nil || out_buf.buffer == nil) {
       fail_(std::string(op_name) + ": failed to allocate Metal buffers");
     }
     BinaryMetaHost meta{};
@@ -1465,7 +1510,7 @@ void maxmin_impl_(const char* op_name,
         encode_op_(pso, a_buf, b_buf, out_buf, nil, &meta, sizeof(meta), 3, out.numel(), op_name);
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }
@@ -1515,11 +1560,11 @@ void where(const Series& cond, const Series& a, const Series& b, Series& out) {
     const std::size_t a_bytes = static_cast<std::size_t>(a.numel()) * elem_bytes;
     const std::size_t b_bytes = static_cast<std::size_t>(b.numel()) * elem_bytes;
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * elem_bytes;
-    id<MTLBuffer> cond_buf = ensure_device_buffer_for_read_mm(cond, c.device, cond_bytes);
-    id<MTLBuffer> a_buf = ensure_device_buffer_for_read_mm(a, c.device, a_bytes);
-    id<MTLBuffer> b_buf = ensure_device_buffer_for_read_mm(b, c.device, b_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (cond_buf == nil || a_buf == nil || b_buf == nil || out_buf == nil) {
+    const Bound cond_buf = bind_read_mm(cond, cond_bytes);
+    const Bound a_buf = bind_read_mm(a, a_bytes);
+    const Bound b_buf = bind_read_mm(b, b_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (cond_buf.buffer == nil || a_buf.buffer == nil || b_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("where: failed to allocate Metal buffers");
     }
     TernaryMetaHost meta{};
@@ -1554,7 +1599,7 @@ void where(const Series& cond, const Series& a, const Series& b, Series& out) {
         "where");
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }
@@ -1608,9 +1653,9 @@ void unary(cpu::UnaryOpId op, const Series& a, Series& out) {
     const std::size_t elem_bytes = complex_data ? sizeof(float) * 2u : sizeof(float);
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * elem_bytes;
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * elem_bytes;
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("unary: failed to allocate Metal buffers");
     }
     UnaryMetaHost meta{unary_op_code_(op)};
@@ -1622,7 +1667,7 @@ void unary(cpu::UnaryOpId op, const Series& a, Series& out) {
                                          2, out.numel(), "unary");
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }
@@ -1701,9 +1746,9 @@ void unary_math(UnaryMathOp op, const Series& a, Series& out) {
     const std::size_t elem_bytes = complex_data ? sizeof(float) * 2u : sizeof(float);
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * elem_bytes;
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * elem_bytes;
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("unary_math: failed to allocate Metal buffers");
     }
     UnaryMetaHost meta{unary_math_code_(op)};
@@ -1715,7 +1760,7 @@ void unary_math(UnaryMathOp op, const Series& a, Series& out) {
                                          2, out.numel(), "unary_math");
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }
@@ -1757,9 +1802,9 @@ void unary_pred(UnaryPredOp op, const Series& a, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(a.numel()) * sizeof(float);
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * sizeof(std::uint8_t);
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(a, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(a, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("unary_pred: failed to allocate Metal buffers");
     }
     UnaryMetaHost meta{unary_pred_code_(op)};
@@ -1769,7 +1814,7 @@ void unary_pred(UnaryPredOp op, const Series& a, Series& out) {
     id<MTLCommandBuffer> cb = encode_op_(c.unary_pred_f32, in_buf, out_buf, nil, nil, &meta, sizeof(meta), 2, out.numel(), "unary_pred");
     if (cb != nil) {
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
     }
   }
 }

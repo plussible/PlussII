@@ -81,7 +81,7 @@ restored
   concrete layer types built on `Module`.
 - [`optim`](optim.md) — optimizers take a `Module&` or the flat `Series*`
   list `Module::parameters()` returns.
-- [`grad`](grad.md) — `GradMode`/`NoGradGuard`, the global recording toggle
+- [`grad`](grad.md) — `GradMode`/`DisableGrad`, the global recording toggle
   that governs whether ops on a `Module`'s parameters build a reverse-mode
   graph at all.
 

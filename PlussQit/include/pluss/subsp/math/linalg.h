@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "pluss/codem/series_factory.h"
+#include "pluss/subsp/math/linalg_portable.h"
 
 #if defined(__APPLE__)
 #include <vecLib/lapack.h>
@@ -827,7 +828,7 @@ inline Series cholesky_solve(const Series& b, const Series& factor, bool upper =
   if (upper) l = l.transpose(0, 1).contiguous();
   const auto lrow = detail::flat_f64_(l);
   auto y = detail::triangular_solve_(detail::flat_f64_(rhs), lrow, n, nrhs, /*upper=*/false, /*unitriangular=*/false);
-  auto x = detail::triangular_solve_(y, lrow, n, nrhs, /*upper=*/true, /*unitriangular=*/false);
+  auto x = detail::triangular_solve_(y, detail::transpose_(lrow, n, n), n, nrhs, /*upper=*/true, /*unitriangular=*/false);
   return detail::matrix_from_row_major_(x, n, nrhs);
 #endif
 }
@@ -931,6 +932,85 @@ inline Series lu_solve(const Series& b, const Series& lu) {
   return detail::matrix_from_row_major_(out, lu.sizes()[0], rhs.sizes()[1]);
 #endif
 }
+
+namespace detail {
+
+// The portable decompositions as pluss values, in the types the LAPACK path returns. Used where there is no LAPACK.
+template <class T>
+inline portable::Matrix<T> to_portable_(const std::vector<T>& row, std::int64_t rows, std::int64_t cols) {
+  portable::Matrix<T> out;
+  out.rows = static_cast<std::size_t>(rows);
+  out.cols = static_cast<std::size_t>(cols);
+  out.values = row;
+  return out;
+}
+
+inline Series from_portable_(const portable::Matrix<double>& m, ScalarType) {
+  return matrix_from_row_major_(m.values, static_cast<std::int64_t>(m.rows), static_cast<std::int64_t>(m.cols));
+}
+inline Series from_portable_(const portable::Matrix<std::complex<double>>& m, ScalarType dtype) {
+  return complex_matrix_from_row_major_(m.values, static_cast<std::int64_t>(m.rows),
+                                        static_cast<std::int64_t>(m.cols), dtype);
+}
+
+inline QRResult qr_portable_(const Series& a, bool reduced) {
+  const auto m = a.sizes()[0];
+  const auto n = a.sizes()[1];
+  const auto run = [&](const auto& row) {
+    const auto factors = portable::qr(to_portable_(row, m, n), !reduced);
+    return QRResult{from_portable_(factors.q, a.scalar_type()), from_portable_(factors.r, a.scalar_type())};
+  };
+  return is_complex_(a) ? run(to_row_major_c128_(a)) : run(to_row_major_f64_(a));
+}
+
+inline SVDResult svd_portable_(const Series& a, bool full_matrices) {
+  const auto m = a.sizes()[0];
+  const auto n = a.sizes()[1];
+  const auto run = [&](const auto& row) {
+    const auto factors = portable::svd(to_portable_(row, m, n), full_matrices);
+    Series singular = vector_from_values_(factors.s);
+    if (a.scalar_type() == ScalarType::Complex64) singular = singular.to(ScalarType::Float32);
+    return SVDResult{from_portable_(factors.u, a.scalar_type()), std::move(singular),
+                     from_portable_(factors.vh, a.scalar_type())};
+  };
+  return is_complex_(a) ? run(to_row_major_c128_(a)) : run(to_row_major_f64_(a));
+}
+
+// `a` has been checked to be [..., n, n]. Only the named triangle is read.
+inline EighResult eigh_portable_(const Series& a, bool upper) {
+  const auto n = a.size(-1);
+  const std::int64_t area = n * n;
+  const std::int64_t pages = a.numel() / area;
+  const std::vector<std::int64_t> value_shape(a.sizes().begin(), a.sizes().end() - 1);
+  const std::vector<std::int64_t> vector_shape(a.sizes().begin(), a.sizes().end());
+  const ScalarType value_dtype =
+      a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Complex64 ? ScalarType::Float32
+                                                                                          : ScalarType::Float64;
+  const auto run = [&](const auto& row) {
+    using T = typename std::decay_t<decltype(row)>::value_type;
+    std::vector<double> values(static_cast<std::size_t>(pages * n), 0.0);
+    std::vector<T> vectors(row.size());
+    for (std::int64_t page = 0; page < pages; ++page) {
+      portable::Matrix<T> full(static_cast<std::size_t>(n), static_cast<std::size_t>(n));
+      for (std::int64_t r = 0; r < n; ++r) {
+        for (std::int64_t c = 0; c <= r; ++c) {
+          const T value = upper ? portable::conj_of(row[page * area + c * n + r]) : row[page * area + r * n + c];
+          full(r, c) = r == c ? T{portable::real_of(value)} : value;
+          full(c, r) = r == c ? full(r, c) : portable::conj_of(value);
+        }
+      }
+      const auto found = portable::eigh(std::move(full));
+      std::copy(found.values.begin(), found.values.end(), values.begin() + page * n);
+      std::copy(found.vectors.values.begin(), found.vectors.values.end(), vectors.begin() + page * area);
+    }
+    return EighResult{
+        pluss::make_series(values, value_shape, Config{}.with_dtype(value_dtype).with_platform(pluss::pCPU)),
+        pluss::make_series(vectors, vector_shape, Config{}.with_dtype(a.scalar_type()).with_platform(pluss::pCPU))};
+  };
+  return is_complex_(a) ? run(to_row_major_c128_(a)) : run(to_row_major_f64_(a));
+}
+
+}  // namespace detail
 
 inline QRResult qr(const Series& a, bool reduced = true) {
   detail::require_2d_(a, "subsp::math::linalg::qr");
@@ -1036,7 +1116,7 @@ inline QRResult qr(const Series& a, bool reduced = true) {
       detail::matrix_from_row_major_(detail::col_to_row_major_(qcol, m, q_cols), m, q_cols),
       detail::matrix_from_row_major_(rrow, r_rows, n)};
 #else
-  ::pluss::throw_error("subsp::math::linalg::qr: LAPACK path unavailable on this platform");
+  return detail::qr_portable_(a, reduced);
 #endif
 }
 
@@ -1116,7 +1196,7 @@ inline SVDResult svd(const Series& a, bool full_matrices = true) {
       detail::vector_from_values_(s),
       detail::matrix_from_row_major_(detail::col_to_row_major_(vtcol, vt_rows, n), vt_rows, n)};
 #else
-  ::pluss::throw_error("subsp::math::linalg::svd: LAPACK path unavailable on this platform");
+  return detail::svd_portable_(a, full_matrices);
 #endif
 }
 
@@ -1259,9 +1339,7 @@ inline EighResult eigh(const Series &a, bool upper = false) {
       Config{}.with_dtype(a.scalar_type()).with_platform(pluss::pCPU));
   return EighResult{std::move(values), std::move(basis)};
 #else
-  (void)upper;
-  (void)n64;
-  ::pluss::throw_error("subsp::math::linalg::eigh: LAPACK path unavailable on this platform");
+  return detail::eigh_portable_(a, upper);
 #endif
 }
 

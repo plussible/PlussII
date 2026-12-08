@@ -126,9 +126,12 @@ void trim_locked_(PoolState& p, std::size_t target_cached_bytes) {
   }
 }
 
+// A pooled buffer stays with its new owner until that Series is gone, so a much larger one is not lent to a small request.
+constexpr std::size_t kMostReuseFactor = 2;
+
 id<MTLBuffer> pop_reusable_buffer_(PoolState& p, std::size_t nbytes) {
   auto it = p.free_bins.lower_bound(nbytes);
-  if (it == p.free_bins.end()) {
+  if (it == p.free_bins.end() || it->first / kMostReuseFactor > nbytes) {
     return nil;
   }
 
@@ -196,15 +199,16 @@ void defer_release_pooled_buffer(void* buffer_handle, void* command_buffer_handl
   if (buffer == nil) {
     return;
   }
-  if (cb == nil) {
+  if (cb == nil || cb.status == MTLCommandBufferStatusCompleted || cb.status == MTLCommandBufferStatusError) {
     release_pooled_buffer(buffer_handle);
     return;
   }
 
-  std::scoped_lock lock(pool_mu_());
+  std::unique_lock lock(pool_mu_());
   auto& p = pool_();
   ensure_init_(p);
   recycle_completed_inflight_(p);
+  trim_locked_(p, 0);
 
   void* buffer_ref = (__bridge_retained void*)buffer;
   const std::size_t nbytes = buffer_size_from_ref_(buffer_ref);
@@ -216,6 +220,15 @@ void defer_release_pooled_buffer(void* buffer_handle, void* command_buffer_handl
   void* cb_ref = (__bridge_retained void*)cb;
   p.inflight.push_back(InFlightBuffer{buffer_ref, cb_ref, nbytes});
   p.inflight_bytes += nbytes;
+
+  // A host that runs far ahead of the GPU would keep allocating; past the pool's own size, let the GPU catch up.
+  if (p.inflight_bytes > p.max_cached_bytes && cb.status >= MTLCommandBufferStatusCommitted) {
+    lock.unlock();
+    [cb waitUntilCompleted];
+    lock.lock();
+    recycle_completed_inflight_(p);
+    trim_locked_(p, 0);
+  }
 }
 
 void trim_pooled_buffers(std::size_t target_cached_bytes) noexcept {

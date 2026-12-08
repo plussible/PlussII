@@ -45,7 +45,7 @@ options did not exist.
 - [`Sampler`](../Sampler.md) -- the pluggable alternative to plain
   `shuffle`.
 - [`grad`](../../grad.md) -- `DataLoader`'s own batch construction runs
-  under [`NoGradGuard`](../../grad/NoGradGuard.md).
+  under [`DisableGrad`](../../grad/DisableGrad.md).
 - [`split_loaders`](../split_loaders.md) /
   [`temporal_split_loaders`](../temporal_split_loaders.md) -- build a
   `DataLoader` per train/val/test part or fold directly, without

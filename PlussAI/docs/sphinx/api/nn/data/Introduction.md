@@ -84,6 +84,6 @@ right one matters:
 - [`optim`](../optim.md) -- the optimizers a `DataLoader`-fed training
   loop steps.
 - [`grad`](../grad.md) -- `DataLoader`'s own batch construction runs under
-  [`NoGradGuard`](../grad/NoGradGuard.md).
+  [`DisableGrad`](../grad/DisableGrad.md).
 - [`losses`](../losses.md) -- the loss functions a training loop calls on
   a batch's `x()`/`y()` fields.

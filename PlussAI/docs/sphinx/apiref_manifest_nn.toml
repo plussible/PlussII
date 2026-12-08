@@ -120,7 +120,7 @@ path = "nn/grad"
 page = "api/nn/grad.md"
 title = "grad"
 maxdepth = 2
-children = ["grad/Introduction", "grad/GradMode", "grad/AutoGradMode", "grad/NoGradGuard"]
+children = ["grad/Introduction", "grad/GradMode", "grad/AutoGradMode", "grad/DisableGrad"]
 
 [[family]]
 path = "nn/optim"
@@ -870,10 +870,10 @@ page = "api/nn/grad/AutoGradMode.md"
 summary = "An RAII guard that sets GradMode to a fixed value and restores the previous value on scope exit."
 
 [[symbol]]
-qualname = "pluss::ai::nn::NoGradGuard"
+qualname = "pluss::ai::nn::DisableGrad"
 kind = "class"
 family = "nn/grad"
-page = "api/nn/grad/NoGradGuard.md"
+page = "api/nn/grad/DisableGrad.md"
 summary = "An RAII guard that disables grad recording for its scope; the common case built on AutoGradMode."
 
 # --- optim ---------------------------------------------------------

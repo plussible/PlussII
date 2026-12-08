@@ -68,7 +68,7 @@ real training loop reaches for instead once data does not fit in one
 - [`optim`](optim.md) -- the optimizers a `DataLoader`-fed training loop
   steps each batch.
 - [`grad`](grad.md) -- `DataLoader`'s own batch construction wraps itself
-  in [`NoGradGuard`](grad/NoGradGuard.md), since selecting/collating a
+  in [`DisableGrad`](grad/DisableGrad.md), since selecting/collating a
   batch is bookkeeping that must never become part of a training graph.
 - [`module`](module.md) -- the `Module`/`Schedule` a batch's fields are
   typically fed into.

@@ -14,22 +14,26 @@ pluss::pl::Studio CatalogPlot3DAccessor::wireframe(
     std::string_view z_key,
     pluss::table::DataFrame::GroupOp op = pluss::table::DataFrame::GroupOp::Mean,
     const pluss::table::Wireframe3DPlotOptions& options = {}) const
+
+pluss::pl::Studio CatalogPlot3DAccessor::wireframe(
+    std::string_view x_key,
+    std::string_view y_key,
+    std::string_view z_key,
+    pluss::table::DataFrame::GroupOp op,
+    const pluss::kindle::CatalogWireframe3DPlotOptions& options) const
 ```
 
 ## What It Does
 
-The same projected-and-tabelized delegation as [`surface()`](surface.md) — validates the
-three keys, projects to just `{x_key, y_key, z_key}`, materializes via
-[`tabelize()`](../catalog/tabelize.md), and calls
-[`DataFramePlot3DAccessor::wireframe`](../dataframe-plot3d/wireframe.md) on the result — but
-drawn as an open mesh (a lattice of connecting lines) instead of a filled sheet.
+Lines the three keys up row by row, exactly as [`surface`](surface.md) does (a passed `options.ragged`, else the catalog's
+own policy, else the rows all three keys have), then draws the grid's mesh edges with
+[`DataFramePlot3DAccessor::wireframe`](../dataframe-plot3d/wireframe.md).
 
 ## Parameters
 
 **x_key**, **y_key**, **z_key** (`std::string_view`, required)
 
-Must all exist in the catalog — an unknown key throws before any projection/tabelize
-work happens.
+Must all exist in the catalog — an unknown key throws before anything is drawn.
 
 **op** (`pluss::table::DataFrame::GroupOp`, default `Mean`)
 
@@ -41,6 +45,13 @@ for the remaining numeric-rendering constraints after pivoting.
 
 Same `scene`/`trace` shape documented on
 [`CatalogPlot3DAccessor::scatter`](scatter.md).
+
+**options** (`const pluss::kindle::CatalogWireframe3DPlotOptions&`)
+
+| Field | Meaning |
+|---|---|
+| `wireframe` | the scene and trace settings of the first overload |
+| `ragged` | the policy that lines the keys up; unset leaves it to the catalog |
 
 ## Returns
 

@@ -353,10 +353,10 @@ Series matmul(const Series& a, const Series& b) {
     const std::size_t b_bytes = static_cast<std::size_t>(b.numel()) * elem_bytes;
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * elem_bytes;
 
-    id<MTLBuffer> a_buf = ensure_device_buffer_for_read_mm(a, c.device, a_bytes);
-    id<MTLBuffer> b_buf = ensure_device_buffer_for_read_mm(b, c.device, b_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (a_buf == nil || b_buf == nil || out_buf == nil) {
+    const Bound a_buf = bind_read_mm(a, a_bytes);
+    const Bound b_buf = bind_read_mm(b, b_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (a_buf.buffer == nil || b_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::matmul: failed to allocate Metal buffers");
     }
 
@@ -384,9 +384,9 @@ Series matmul(const Series& a, const Series& b) {
                                                rowBytes:out_row_bytes_f32
                                                dataType:MPSDataTypeFloat32];
 
-      MPSMatrix* a_mat = [[MPSMatrix alloc] initWithBuffer:a_buf descriptor:a_desc];
-      MPSMatrix* b_mat = [[MPSMatrix alloc] initWithBuffer:b_buf descriptor:b_desc];
-      MPSMatrix* out_mat = [[MPSMatrix alloc] initWithBuffer:out_buf descriptor:out_desc];
+      MPSMatrix* a_mat = [[MPSMatrix alloc] initWithBuffer:a_buf.buffer offset:a_buf.offset descriptor:a_desc];
+      MPSMatrix* b_mat = [[MPSMatrix alloc] initWithBuffer:b_buf.buffer offset:b_buf.offset descriptor:b_desc];
+      MPSMatrix* out_mat = [[MPSMatrix alloc] initWithBuffer:out_buf.buffer offset:out_buf.offset descriptor:out_desc];
 
       MPSMatrixMultiplication* mm = [[MPSMatrixMultiplication alloc] initWithDevice:c.device
                                                                        transposeLeft:false
@@ -404,7 +404,7 @@ Series matmul(const Series& a, const Series& b) {
       }
       [mm encodeToCommandBuffer:cb leftMatrix:a_mat rightMatrix:b_mat resultMatrix:out_mat];
       submit_command_buffer_mm(cb, out.numel());
-      mark_device_data_dirty_mm(out, cb);
+      device_wrote_mm(out, cb);
       return out;
     }
 
@@ -426,9 +426,9 @@ Series matmul(const Series& a, const Series& b) {
         : (dt == ScalarType::Int64) ? sctx.strict_i64
                                     : (dt == ScalarType::Complex64 ? sctx.strict_c64 : sctx.strict_f32);
     [enc setComputePipelineState:pso];
-    [enc setBuffer:a_buf offset:0 atIndex:0];
-    [enc setBuffer:b_buf offset:0 atIndex:1];
-    [enc setBuffer:out_buf offset:0 atIndex:2];
+    set_buffer(enc, a_buf, 0);
+    set_buffer(enc, b_buf, 1);
+    set_buffer(enc, out_buf, 2);
     struct Meta {
       std::uint32_t m;
       std::uint32_t n;
@@ -456,7 +456,7 @@ Series matmul(const Series& a, const Series& b) {
     [enc dispatchThreads:grid threadsPerThreadgroup:group];
     [enc endEncoding];
     submit_command_buffer_mm(cb, out.numel());
-    mark_device_data_dirty_mm(out, cb);
+    device_wrote_mm(out, cb);
   }
   return out;
 }

@@ -3,6 +3,7 @@
 #include "pluss/ai/ice/options.h"
 #include "pluss/nn.h"
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -27,6 +28,9 @@ namespace pluss::ai::ice::io {
 // before loading, then this restores the trained values into it.
 void save_parameters(std::string_view filepath, const std::vector<Series*>& parameters);
 void load_parameters(std::string_view filepath, const std::vector<Series*>& parameters);
+
+// The values of a .safetensors file under their names, on the CPU: how pretrained weights are exchanged.
+[[nodiscard]] std::map<std::string, Series> read_safetensors(const std::string& path);
 
 struct CheckpointState {
   TrainOptions recipe{};

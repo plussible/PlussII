@@ -1,4 +1,5 @@
 #include "pluss/ai/ice/coach.h"
+#include "Ice/core/device_checks.h"
 
 #include "pluss/ai/ice/io.h"
 #include "pluss/ai/ice/model.h"
@@ -20,11 +21,11 @@ namespace pluss::ai::ice {
 namespace {
 
 [[nodiscard]] std::int64_t batch_rows_(const Batch& batch) {
-  if (batch.has_targets() && !batch.targets().sizes().empty()) {
-    return batch.targets().sizes()[0];
-  }
   if (batch.has_inputs() && !batch.inputs().sizes().empty()) {
     return batch.inputs().sizes()[0];
+  }
+  if (batch.has_targets() && !batch.targets().sizes().empty()) {
+    return batch.targets().sizes()[0];
   }
   for (const auto& field : batch.fields()) {
     if (field.values.defined() && !field.values.sizes().empty()) {
@@ -40,6 +41,26 @@ namespace {
 
 [[nodiscard]] ScalarType resolve_precision_(ScalarType requested) {
   return is_floating_dtype_(requested) ? requested : ScalarType::Float32;
+}
+
+// The Source casts floating values to the run's dtype as it moves each batch. On MPS that silently loses precision
+// the user may not know they are losing, so say it: once per call, not once per batch.
+void warn_float64_cast_(const Source& source, StepStage stage, Platform platform, ScalarType dtype) {
+  if (platform != pluss::pMPS) return;
+  // A source that reads its data on demand is judged by its first batch alone: reading all of it here would cost an epoch.
+  const bool on_demand = dynamic_cast<const LoaderSource*>(&source) != nullptr;
+  const std::size_t count = on_demand ? std::min<std::size_t>(1, source.batch_count(stage)) : source.batch_count(stage);
+  const auto is_double = [](const Series& x) { return x.defined() && x.scalar_type() == ScalarType::Float64; };
+  for (std::size_t at = 0; at < count; ++at) {
+    const data::Batch batch = source.batch_at(stage, at);
+    bool found = is_double(batch.target());
+    for (const auto& field : batch.fields()) found = found || is_double(field.values);
+    if (!found) continue;
+    pluss::validate::warn(std::string("pluss::ai::ice: MPS does not support Float64, so the Float64 data is cast to ") +
+                          (dtype == ScalarType::Float16 ? "Float16" : "Float32") +
+                          " for this run. To keep Float64, use the CPU or CUDA.");
+    return;
+  }
 }
 
 [[nodiscard]] std::string lower_ascii_(std::string_view in) {
@@ -202,20 +223,23 @@ void Coach::train_loop_(Model& model, Source& source, const TrainOptions& option
               "pluss::ai::ice::Coach::learn: model has no registered parameters "
               "(call register_parameter/register_module in the constructor).");
   source.prepare();
-  const auto& learn_batches = source.learn_batches();
-  const auto& valid_batches = source.valid_batches();
-  PLUSS_CHECK(!learn_batches.empty(),
+  const std::size_t learn_count = source.batch_count(StepStage::Learn);
+  const std::size_t valid_count = source.batch_count(StepStage::Valid);
+  PLUSS_CHECK(learn_count > 0,
               "pluss::ai::ice::Coach::learn: source produced no learn batches.");
 
   const Platform target_platform = resolve_platform(options.execution.platform);
   const ScalarType target_dtype = resolve_precision_(options.execution.precision);
+  detail::require_dtype_on(target_platform, target_dtype, "execution.precision");
   model.to(target_platform, target_dtype);
+  warn_float64_cast_(source, StepStage::Learn, target_platform, target_dtype);
   if (options.execution.deterministic) {
     pluss::tils::rng_seed(options.seed);
   }
 
   auto optimizer = make_optimizer(parameters, options);
-  const bool has_val = !valid_batches.empty();
+  const auto kept = model.all_state_();  // what the best weights consist of: parameters and buffers
+  const bool has_val = valid_count > 0;
   CallbackChain callbacks = build_train_callbacks_(options, has_val);
   callbacks.add(std::make_shared<TrainingRecorder>(&model.training_report_));
   std::mt19937_64 rng(options.seed);
@@ -242,7 +266,7 @@ void Coach::train_loop_(Model& model, Source& source, const TrainOptions& option
       .global_step = 0,
       .rows = 0,
       .metrics = {},
-      .parameters = &parameters,
+      .parameters = &kept,
       .recipe = &options,
       .stop_requested = false,
       .stop_reason = {},
@@ -296,11 +320,13 @@ void Coach::train_loop_(Model& model, Source& source, const TrainOptions& option
       state.metrics.clear();
       callbacks.on_epoch_begin(state);
       if (state.stop_requested) break;
+      source.start_epoch(epoch);
 
       double train_weighted_loss_sum = 0.0;
       std::int64_t train_total_rows = 0;
       std::int64_t batch_index = 0;
-      for (const auto& raw_batch : learn_batches) {
+      for (std::size_t at = 0; at < learn_count; ++at) {
+        const data::Batch raw_batch = source.batch_at(StepStage::Learn, at);
         if (max_train_batches > 0 && batch_index >= max_train_batches) break;
         state.stage = StepStage::Learn;
         state.batch_index = batch_index;
@@ -340,8 +366,8 @@ void Coach::train_loop_(Model& model, Source& source, const TrainOptions& option
         callbacks.on_before_backward(state);
         if (state.stop_requested) break;
         const auto remaining_batches = max_train_batches > 0
-                                           ? std::min<std::int64_t>(max_train_batches, static_cast<std::int64_t>(learn_batches.size()))
-                                           : static_cast<std::int64_t>(learn_batches.size());
+                                           ? std::min<std::int64_t>(max_train_batches, static_cast<std::int64_t>(learn_count))
+                                           : static_cast<std::int64_t>(learn_count);
         const std::int64_t batches_left_in_epoch = remaining_batches - batch_index;
         const std::int64_t local_accumulation = std::min<std::int64_t>(accumulation_steps, batches_left_in_epoch);
         Series scaled_loss = step.loss.div(static_cast<double>(local_accumulation));
@@ -371,11 +397,12 @@ void Coach::train_loop_(Model& model, Source& source, const TrainOptions& option
           ((epoch - options.validation.start_from_epoch) % options.validation.every_n_epochs == 0);
       if (should_validate) {
         model.eval();
-        const NoGradGuard guard;
+        const DisableGrad guard;
         double weighted_loss_sum = 0.0;
         std::int64_t total_rows = 0;
         std::int64_t valid_batch_index = 0;
-        for (const auto& raw_batch : valid_batches) {
+        for (std::size_t at = 0; at < valid_count; ++at) {
+          const data::Batch raw_batch = source.batch_at(StepStage::Valid, at);
           if (max_valid_batches > 0 && valid_batch_index >= max_valid_batches) break;
           state.stage = StepStage::Valid;
           state.batch_index = valid_batch_index;
@@ -506,20 +533,21 @@ AssessReport Coach::assess_source_(const Model& model,
   PLUSS_CALL_GUARD();
   PLUSS_CHECK(model.trained_, "pluss::ai::ice::Coach::assess: model has not been trained.");
   source.prepare();
-  const auto& test_batches = source.test_batches();
-  PLUSS_CHECK(!test_batches.empty(),
+  const std::size_t test_count = source.batch_count(StepStage::Test);
+  PLUSS_CHECK(test_count > 0,
               "pluss::ai::ice::Coach::assess: source produced no test batches.");
 
   const auto parameters = model.all_parameters_();
   const bool was_training = model.is_training();
   const_cast<Model&>(model).eval();
-  const NoGradGuard guard;
+  const DisableGrad guard;
   const Platform model_platform = parameters.front()->platform();
   const ScalarType model_dtype = parameters.front()->scalar_type();
+  warn_float64_cast_(source, StepStage::Test, model_platform, model_dtype);
   std::vector<Series> predictions{};
   std::vector<Series> targets{};
-  predictions.reserve(test_batches.size());
-  targets.reserve(test_batches.size());
+  predictions.reserve(test_count);
+  targets.reserve(test_count);
   RunState state{
       .model = const_cast<Model*>(&model),
       .stage = StepStage::Test,
@@ -540,7 +568,8 @@ AssessReport Coach::assess_source_(const Model& model,
   CallbackChain callbacks(callbacks_);
   try {
     callbacks.on_run_begin(state);
-    for (const auto& raw_batch : test_batches) {
+    for (std::size_t at = 0; at < test_count; ++at) {
+      const data::Batch raw_batch = source.batch_at(StepStage::Test, at);
       state.batch_index = batch_index;
       state.rows = raw_batch.size();
       state.metrics.clear();
@@ -610,6 +639,13 @@ AssessReport Coach::assess_source_(const Model& model,
       report.metric_name = "accuracy";
       break;
     }
+    case LossKind::PixelCrossEntropy:
+    case LossKind::PixelDice: {
+      const Series correct = all_predictions.argmax(1).eq(all_targets.to(ScalarType::Int64)).to(ScalarType::Float32);
+      report.metric = correct.mean().item<double>();
+      report.metric_name = "pixel_accuracy";
+      break;
+    }
     case LossKind::CrossEntropy: {
       const Series target = all_targets.to(ScalarType::Float32);
       const Series predicted =
@@ -632,8 +668,8 @@ Series Coach::infer_source_(const Model& model, Source& source) const {
   PLUSS_CALL_GUARD();
   PLUSS_CHECK(model.trained_, "pluss::ai::ice::Coach::infer: model has not been trained.");
   source.prepare();
-  const auto& infer_batches = source.infer_batches();
-  PLUSS_CHECK(!infer_batches.empty(),
+  const std::size_t infer_count = source.batch_count(StepStage::Infer);
+  PLUSS_CHECK(infer_count > 0,
               "pluss::ai::ice::Coach::infer: source produced no infer batches.");
 
   const auto parameters = model.all_parameters_();
@@ -641,9 +677,10 @@ Series Coach::infer_source_(const Model& model, Source& source) const {
   const_cast<Model&>(model).eval();
   const Platform model_platform = parameters.front()->platform();
   const ScalarType model_dtype = parameters.front()->scalar_type();
+  warn_float64_cast_(source, StepStage::Infer, model_platform, model_dtype);
   std::vector<Series> chunks{};
-  chunks.reserve(infer_batches.size());
-  const NoGradGuard guard;
+  chunks.reserve(infer_count);
+  const DisableGrad guard;
   RunState state{
       .model = const_cast<Model*>(&model),
       .stage = StepStage::Infer,
@@ -662,7 +699,8 @@ Series Coach::infer_source_(const Model& model, Source& source) const {
   CallbackChain callbacks(callbacks_);
   try {
     callbacks.on_run_begin(state);
-    for (const auto& raw_batch : infer_batches) {
+    for (std::size_t at = 0; at < infer_count; ++at) {
+      const data::Batch raw_batch = source.batch_at(StepStage::Infer, at);
       state.batch_index = batch_index;
       state.rows = raw_batch.size();
       state.metrics.clear();
