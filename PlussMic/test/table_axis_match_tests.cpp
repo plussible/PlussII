@@ -1700,6 +1700,22 @@ void test_timeline_span_surface() {
 
 } // namespace
 
+// A column taken as a slice that steps over memory (the first column of a matrix) must be saved and shown with its own
+// values, not the ones that happen to sit next to each other.
+void test_strided_series_columns() {
+  const auto m = pluss::series::arange(0, 9, 1, pluss::ScalarType::Float64).reshape({3, 3});
+  const DataFrame frame({{"a", m.select(1, 0)}});
+  const auto path = (std::filesystem::temp_directory_path() / "pluss_strided_column.csv").string();
+  frame.save_csv(path);
+  std::ifstream in(path);
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  const auto back = DataFrame::load_csv(path);
+  std::filesystem::remove(path);
+  if (!back.get("a").has_value() || back.get("a")->as_series().to(pluss::ScalarType::Float64).sum().item<double>() != 9.0) {
+    fail("a strided column was saved with the wrong values:\n" + text);
+  }
+}
+
 int main(int argc, char** argv) {
   using Test = std::pair<std::string, std::function<void()>>;
   const std::vector<Test> tests{
@@ -1728,6 +1744,7 @@ int main(int argc, char** argv) {
       {"align_reindex_equivalent", test_align_reindex_equivalent},
       {"timeline_epoch_days_surface", test_timeline_epoch_days_surface},
       {"timeline_span_surface", test_timeline_span_surface},
+      {"strided_series_columns", test_strided_series_columns},
   };
 
   for (const auto& [name, fn] : tests) {

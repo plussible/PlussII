@@ -47,22 +47,20 @@ double circle_area(double radius) { return 3.141592653589793 * radius * radius; 
 
 ```cpp
 #include <geometry/area.h>
-#include <iostream>
-int main() { std::cout << "area: " << circle_area(2.0) << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto radii = pluss::make_series({1.0, 2.0, 3.0});
+  const auto areas = pluss::tils::parfor(radii, [](double r) { return circle_area(r); });
+  for (const double area : areas.items<double>()) pluss::tils::println("area: {:.4f}", area);
+}
 ```
 
 The first build compiles; the second has nothing to do.
 
 ```bash
 pluss build
-```
-
-```text
-[  1/4] compile geometry: lib/geometry/area.cpp
-[  2/4] library geometry
-[  3/4] compile build1: src/main.cpp
-[  4/4] link build1
-pluss: built 4 steps (0 already up to date)
 ```
 
 ```bash
@@ -85,11 +83,11 @@ sources = ["money.cpp"]
 
 [target.teller]
 sources = ["teller.cpp"]
-deps = ["money"]
+deps = ["money", "pluss"]
 
 [target.audit]
 sources = ["audit.cpp"]
-deps = ["money"]
+deps = ["money", "pluss"]
 ```
 
 `money.h`:
@@ -110,16 +108,28 @@ long cents(double amount) { return static_cast<long>(amount * 100 + 0.5); }
 
 ```cpp
 #include "money.h"
-#include <iostream>
-int main() { std::cout << cents(12.34) << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto deposits = pluss::make_series({12.34, 0.50, 7.00});
+  long total = 0;
+  for (const double amount : deposits.items<double>()) total += cents(amount);
+  pluss::tils::println("deposited: {} cents", total);
+}
 ```
 
 `audit.cpp`:
 
 ```cpp
 #include "money.h"
-#include <iostream>
-int main() { std::cout << cents(0.99) << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto fees = pluss::make_series({0.99, 1.25});
+  pluss::tils::println("largest fee: {} cents", cents(fees.max().item<double>()));
+}
 ```
 
 Naming `teller` builds it and the library it depends on, and leaves `audit` alone.
@@ -129,11 +139,12 @@ pluss build teller --build-dir out
 ```
 
 ```text
-[  1/4] compile money: money.cpp
-[  2/4] library money
-[  3/4] compile teller: teller.cpp
-[  4/4] link teller
-pluss: built 4 steps (0 already up to date)
+[  1/5] compile money: money.cpp
+[  2/5] library money
+[  3/5] precompile headers for teller
+[  4/5] compile teller: teller.cpp
+[  5/5] link teller
+pluss: built 5 steps (0 already up to date)
 ```
 
 ```bash
@@ -159,9 +170,9 @@ pluss build --build-dir out
 ```
 
 ```text
-[  5/6] compile audit: audit.cpp
-[  6/6] link audit
-pluss: built 2 steps (4 already up to date)
+[  6/7] compile audit: audit.cpp
+[  7/7] link audit
+pluss: built 2 steps (5 already up to date)
 ```
 
 ```bash
@@ -182,13 +193,17 @@ teller.list
 `src/main.cpp`:
 
 ```cpp
-#include <iostream>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
 int main() {
 #ifdef NDEBUG
-  std::cout << "checks are off\n";
+  const char* checks = "off";
 #else
-  std::cout << "checks are on\n";
+  const char* checks = "on";
 #endif
+  const auto x = pluss::make_series({1.0, 2.0, 3.0});
+  pluss::tils::println("checks are {}, sum {}", checks, x.sum().item<double>());
 }
 ```
 
@@ -196,18 +211,12 @@ int main() {
 pluss build --release
 ```
 
-```text
-[  1/2] compile build3: src/main.cpp
-[  2/2] link build3
-pluss: built 2 steps (0 already up to date)
-```
-
 ```bash
 pluss run --release
 ```
 
 ```text
-checks are off
+checks are off, sum 6
 ```
 
 ```bash
@@ -215,10 +224,7 @@ pluss run --debug
 ```
 
 ```text
-[  1/2] compile build3: src/main.cpp
-[  2/2] link build3
-pluss: built 2 steps (0 already up to date)
-checks are on
+checks are on, sum 6
 ```
 
 ### Example 4: finding every failure at once

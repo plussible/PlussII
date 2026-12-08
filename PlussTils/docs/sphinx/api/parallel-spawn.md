@@ -38,223 +38,159 @@ you call [`get()`](parallel-future-get.md): the message begins `spawn: the task 
 
 ### Example 1: two different jobs at once
 
-The jobs return different types, and each future remembers its own.
+Each `spawn` returns at once. `get()` waits for the value.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
-#include <iostream>
-#include <string>
 
 namespace tils = pluss::tils;
 
 int main() {
-  auto total = tils::spawn([] { return pluss::series::arange(1, 1001).sum().item<std::int64_t>(); });
-  auto banner = tils::spawn([] { return std::string(12, '='); });
+  const auto x = pluss::series::randn({400, 400}, pluss::ScalarType::Float64, 3);
 
-  std::cout << banner.get() << '\n';
-  std::cout << "sum of 1..1000: " << total.get() << '\n';
+  auto gram = tils::spawn([x] { return x.matmul(x.transpose(0, 1)).diagonal().mean().item<double>(); });
+  auto spread = tils::spawn([x] { return x.std().item<double>(); });
+
+  tils::println("mean diagonal of x x': {:.3f}", gram.get());
+  tils::println("standard deviation:    {:.4f}", spread.get());
 }
 ```
 
 **Output**
 
 ```text
-============
-sum of 1..1000: 500500
+mean diagonal of x x': 401.330
+standard deviation:    1.0017
 ```
 
-### Example 2: a function with arguments
+### Example 2: a table per task
 
-Wrap the call in a lambda that captures the arguments by value. Each task in the loop gets its own `from` and `to`.
+Tasks may return different types, including tables.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <pluss/tils/kit/datastore.h>
 #include <iostream>
-#include <vector>
 
 namespace tils = pluss::tils;
 
-std::int64_t sum_of_squares(std::int64_t from, std::int64_t to) {
-  std::int64_t total = 0;
-  for (std::int64_t n = from; n < to; ++n) total += n * n;
-  return total;
-}
-
 int main() {
-  std::vector<tils::Future<std::int64_t>> parts;
-  for (std::int64_t from = 0; from < 4000; from += 1000)
-    parts.push_back(tils::spawn([from] { return sum_of_squares(from, from + 1000); }));
+  auto sales = tils::spawn([] { return pluss::loader::datastore("sales").frame().head(3); });
+  auto count = tils::spawn([] { return pluss::loader::datastore("sales").frame().ncases(); });
 
-  std::int64_t total = 0;
-  for (std::size_t k = 0; k < parts.size(); ++k) {
-    const auto part = parts[k].get();
-    total += part;
-    std::cout << "task " << k << " -> " << part << '\n';
-  }
-  std::cout << "total: " << total << '\n';
+  sales.get().show(std::cout);
+  tils::println("cases in all: {}", count.get());
 }
 ```
 
 **Output**
 
 ```text
-task 0 -> 332833500
-task 1 -> 2331833500
-task 2 -> 6330833500
-task 3 -> 12329833500
-total: 21325334000
+===============================================
+     | city    month    units  revenue  returns
+-----------------------------------------------
+0    | Accra   2024-01  116    27.84    3
+1    | Tema    2024-01  90     19.8     2
+2    | Kumasi  2024-01  144    33.84    4
+-----------------------------------------------
+[3 cs x 5 feat]
+cases in all: 24
 ```
 
 ### Example 3: methods of a class
 
-Two methods of one object that only read it can run at the same time. The object must outlive the tasks.
+Capture the object by reference when it outlives the tasks, and call its `const` methods.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
-#include <iostream>
+#include <cmath>
 #include <utility>
 
 namespace tils = pluss::tils;
 
-class Report {
+class Returns {
  public:
-  explicit Report(pluss::Series values) : values_(std::move(values)) {}
-  double mean() const { return values_.mean().item<double>(); }
-  double spread() const { return values_.max().item<double>() - values_.min().item<double>(); }
+  explicit Returns(pluss::Series x) : x_(std::move(x)) {}
+  double mean() const { return x_.mean().item<double>(); }
+  double volatility() const { return x_.std().item<double>() * std::sqrt(252.0); }
+  double worst() const { return x_.min().item<double>(); }
 
  private:
-  pluss::Series values_;
+  pluss::Series x_;
 };
 
 int main() {
-  const Report report(pluss::make_series({4.0, 8.0, 15.0, 16.0, 23.0, 42.0}));
+  const Returns book(pluss::series::randn({2000}, pluss::ScalarType::Float64, 8) * 0.01);
 
-  auto mean = tils::spawn([&report] { return report.mean(); });
-  auto spread = tils::spawn([&report] { return report.spread(); });
+  auto mean = tils::spawn([&] { return book.mean(); });
+  auto vol = tils::spawn([&] { return book.volatility(); });
+  auto worst = tils::spawn([&] { return book.worst(); });
 
-  std::cout << "mean:   " << mean.get() << '\n';
-  std::cout << "spread: " << spread.get() << '\n';
+  tils::println("daily mean {:.5f}, yearly volatility {:.4f}, worst day {:.4f}", mean.get(), vol.get(), worst.get());
 }
 ```
 
 **Output**
 
 ```text
-mean:   18
-spread: 38
+daily mean 0.00026, yearly volatility 0.1565, worst day -0.0418
 ```
 
-### Example 4: work that returns nothing
+### Example 4: the caller keeps working
 
-A task may only do something. Its future is a `Future<void>`, and `get()` waits for it to finish.
+While the task runs, the program does something else, then collects.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <algorithm>
-#include <iostream>
-#include <vector>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 
 namespace tils = pluss::tils;
 
 int main() {
-  std::vector<int> evens = {8, 2, 6, 4}, odds = {9, 3, 7, 1};
+  auto slow = tils::spawn([] {
+    const auto x = pluss::series::randn({2000000}, pluss::ScalarType::Float64, 4);
+    return x.abs().mean().item<double>();
+  });
 
-  auto first = tils::spawn([&evens] { std::sort(evens.begin(), evens.end()); });
-  auto second = tils::spawn([&odds] { std::sort(odds.begin(), odds.end()); });
-  first.get();
-  second.get();
-
-  for (int v : evens) std::cout << v << ' ';
-  std::cout << '\n';
-  for (int v : odds) std::cout << v << ' ';
-  std::cout << '\n';
+  tils::println("meanwhile: 1 + ... + 100 = {:.0f}", pluss::series::arange(1, 101, 1, pluss::ScalarType::Float64).sum().item<double>());
+  tils::println("from the task: {:.4f}", slow.get());
 }
 ```
 
 **Output**
 
 ```text
-2 4 6 8
-1 3 7 9
+meanwhile: 1 + ... + 100 = 5050
+from the task: 0.7976
 ```
 
 ### Example 5: tasks that spawn tasks
 
-A task may spawn others and ask for their values. `get()` runs a task nobody has started yet on the calling thread,
-so this never waits for a free thread, even when the pool has only one.
+A task may start tasks and wait for them.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
 #include <iostream>
-#include <numeric>
-#include <vector>
 
 namespace tils = pluss::tils;
 
-// Adds a range by splitting it in two until the pieces are small.
-std::int64_t add(const std::vector<std::int64_t>& values, std::size_t from, std::size_t to) {
-  if (to - from <= 1000)
-    return std::accumulate(values.begin() + from, values.begin() + to, std::int64_t{0});
-  const std::size_t middle = from + (to - from) / 2;
-  auto left = tils::spawn([&values, from, middle] { return add(values, from, middle); });
-  const std::int64_t right = add(values, middle, to);
+long long fibonacci(int n) {
+  if (n < 20) return n < 2 ? n : fibonacci(n - 1) + fibonacci(n - 2);
+  auto left = tils::spawn([n] { return fibonacci(n - 1); });
+  const long long right = fibonacci(n - 2);
   return left.get() + right;
 }
 
-int main() {
-  std::vector<std::int64_t> values(20000);
-  std::iota(values.begin(), values.end(), 1);
-
-  std::cout << "on all cores: " << add(values, 0, values.size()) << '\n';
-  tils::threads(1);
-  std::cout << "on one thread: " << add(values, 0, values.size()) << '\n';
-}
+int main() { std::cout << "fibonacci(27) = " << fibonacci(27) << '\n'; }
 ```
 
 **Output**
 
 ```text
-on all cores: 200010000
-on one thread: 200010000
-```
-
-### Example 6: the caller keeps working
-
-`spawn` returns immediately. Whatever the caller does next overlaps with the task.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <chrono>
-#include <iostream>
-#include <thread>
-
-namespace tils = pluss::tils;
-
-int main() {
-  auto load = tils::spawn([] {
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));   // stands in for reading a large file
-    return 1000;
-  });
-
-  int ticks = 0;
-  while (!load.ready()) {
-    std::cout << "still loading, tick " << ++ticks << '\n';
-    std::this_thread::sleep_for(std::chrono::milliseconds(60));
-  }
-  std::cout << "loaded " << load.get() << " rows\n";
-}
-```
-
-**Output from one run**
-
-```text
-still loading, tick 1
-still loading, tick 2
-still loading, tick 3
-still loading, tick 4
-loaded 1000 rows
+fibonacci(27) = 196418
 ```
 
 ## See also

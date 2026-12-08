@@ -1167,7 +1167,7 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
   in_a_project = in_a_project || (words_are_names && laid_out(fs::current_path()));
   for (std::size_t i = 0; i < args.size() && args[i] != "--"; ++i) {
     if (args[i] == "--target" || args[i] == "--build-dir" || args[i] == "--jobs" || args[i] == "--profile" || args[i] == "--with" ||
-        args[i] == "--without") {
+        args[i] == "--without" || args[i] == "--out" || args[i] == "--suffix") {  // a value is not the project folder
       ++i;
       continue;
     }

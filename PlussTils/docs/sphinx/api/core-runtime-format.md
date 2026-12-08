@@ -2,7 +2,7 @@
 
 [Core Utilities API Reference](../api_reference.md) · [Output](core/output.md)
 
-### `runtime_format` fields
+## `runtime_format` fields
 
 | Field | Type | Default |
 |---|---|---|

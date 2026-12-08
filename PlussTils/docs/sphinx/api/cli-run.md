@@ -75,15 +75,19 @@ a source file.
 `add.cpp`:
 
 ```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <iostream>
 #include <string>
+#include <vector>
 
 int main(int argc, char** argv) {
-  double total = 0.0;
+  std::vector<double> numbers;
   for (int i = 1; i < argc; ++i) {
     std::cout << "argument " << i << ": " << argv[i] << '\n';
-    if (argv[i][0] != '-') total += std::stod(argv[i]);
+    if (argv[i][0] != '-') numbers.push_back(std::stod(argv[i]));
   }
+  const double total = pluss::make_series(numbers).sum().item<double>();
   std::cout << "total: " << total << '\n';
   return total > 10 ? 3 : 0;
 }
@@ -181,9 +185,13 @@ double with_tax(double price) { return price * 1.15; }
 
 ```cpp
 #include <shop/price.h>
-#include <iostream>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 
-int main() { std::cout << "to pay: " << with_tax(200.0) << '\n'; }
+int main() {
+  const auto basket = pluss::make_series({120.0, 80.0});
+  pluss::tils::println("to pay: {}", with_tax(basket.sum().item<double>()));
+}
 ```
 
 ```bash
@@ -191,7 +199,7 @@ pluss run checkout.cpp
 ```
 
 ```text
-to pay: 230
+to pay: 229.99999999999997
 ```
 
 ### Example 4: several programs, one after another or together
@@ -314,28 +322,37 @@ name = "greet"
 
 [target.hello]
 sources = ["hello.cpp"]
+deps = ["pluss"]
 args = ["--name", "Kofi"]
 
 [target.bye]
 sources = ["bye.cpp"]
+deps = ["pluss"]
 ```
 
 `hello.cpp`:
 
 ```cpp
-#include <iostream>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
 int main(int argc, char** argv) {
-  std::cout << "hello";
-  for (int i = 1; i < argc; ++i) std::cout << ' ' << argv[i];
-  std::cout << '\n';
+  std::string line = "hello";
+  for (int i = 1; i < argc; ++i) line += std::string(" ") + argv[i];
+  pluss::tils::println("{}", line);
 }
 ```
 
 `bye.cpp`:
 
 ```cpp
-#include <iostream>
-int main() { std::cout << "bye\n"; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto farewells = pluss::make_note({"bye"});
+  pluss::tils::println("{}", farewells.at(0));
+}
 ```
 
 ```bash

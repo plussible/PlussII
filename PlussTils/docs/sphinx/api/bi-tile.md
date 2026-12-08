@@ -4,7 +4,7 @@
 
 **Header:** `<pluss/bi/specs.h>`
 
-### `Tile` members
+## `Tile` members
 
 | Member | Kind or type | Signature or default |
 |---|---|---|

@@ -2,11 +2,13 @@
 // and Series work from many threads at once.
 #include <pluss/core.h>
 #include <pluss/tils/kit/parallel.h>
+#include <pluss/tils.h>
 
 #include <chrono>
 #include <cmath>
 #include <iostream>
 #include <numeric>
+#include <sstream>
 #include <thread>
 
 namespace tils = pluss::tils;
@@ -56,7 +58,55 @@ int main() {
   const auto means = tils::parmap(paths, [](std::int64_t, std::uint64_t seed) { return path_value(seed); }, {.seed = 42});
   expect(means.numel() == paths && means.items<double>() == serial, "parmap of numbers is a Series, in order");
   const auto parts = tils::parmap(5, [](std::int64_t i) { return pluss::make_series(std::vector<double>(3, double(i))); });
-  expect(parts.size() == 5 && parts[4].sum().item<double>() == 12.0, "parmap of Series is a vector of them, in order");
+  expect(parts.dim() == 2 && parts.size(0) == 5 && parts.select(0, 4).sum().item<double>() == 12.0, "parmap of Series stacks them, in order");
+
+  // 3b. parfor returns what the body returns; loops over data; workers as a number; the body is not copied.
+  const auto doubled = tils::parfor(100, [](std::int64_t i) { return 2.0 * double(i); });
+  expect(doubled.sum().item<double>() == 9900.0, "parfor returns the body's values");
+  const auto strikes = pluss::make_series({80.0, 90.0, 100.0});
+  const auto from_series = tils::parfor(strikes, [](double k) { return k + 1.0; });
+  expect(from_series.items<double>() == std::vector<double>({81.0, 91.0, 101.0}), "parfor over a Series gives numbers");
+  const auto rows = tils::parfor(pluss::series::arange(0, 6, 1, pluss::ScalarType::Float64).reshape({3, 2}),
+                                 [](const pluss::Series& row) { return row.sum().item<double>(); }, 2);
+  expect(rows.items<double>() == std::vector<double>({1.0, 5.0, 9.0}), "parfor over the rows of a Series, with 2 workers");
+  std::vector<double> values = {1.0, 2.0, 3.0};
+  tils::parfor(values, [](double& v) { v *= 10.0; });
+  expect(values == std::vector<double>({10.0, 20.0, 30.0}), "parfor over a vector can change its elements");
+  const auto listed = tils::parfor({1, 2, 3}, [](int v) { return v * v; });
+  expect(listed.sum().item<std::int64_t>() == 14 && listed.select(0, 2).item<std::int64_t>() == 9, "parfor over a braced list");
+  const auto note = pluss::make_note({"alpha", "be", "gamma"});
+  const auto lengths = tils::parfor(note, [](std::string_view word) { return std::int64_t(word.size()); });
+  expect(lengths.sum().item<std::int64_t>() == 12 && lengths.select(0, 1).item<std::int64_t>() == 2, "parfor over the texts of a Note");
+  const auto upper = tils::parfor(note, [](const std::string& word) { return word + "!"; });
+  expect(upper == std::vector<std::string>({"alpha!", "be!", "gamma!"}), "a Note body may take std::string, and text comes back as a vector");
+  const auto named = tils::parfor(std::vector<std::string>{"a", "b"}, [](const std::string& s, std::uint64_t seed) { return s + std::to_string(seed % 10); }, {.seed = 3});
+  expect(named.size() == 2, "a data body may take the iteration's seed");
+  std::string uneven;
+  try {
+    (void)tils::parfor(3, [](std::int64_t i) { return pluss::make_series(std::vector<double>(std::size_t(i + 1), 0.0)); });
+  } catch (const pluss::Error& e) {
+    uneven = e.message();
+  }
+  expect(uneven.find("different shapes") != std::string::npos, "series of different shapes are an error that says so");
+  struct Counter {
+    std::atomic<std::int64_t> count{0};
+    void operator()(std::int64_t) { ++count; }
+  } counter;
+  tils::parfor(500, counter, 4);
+  expect(counter.count.load() == 500, "an object passed as the body keeps what it stored");
+
+  // 3c. What the body prints comes out in iteration order.
+  std::ostringstream captured;
+  auto* old = std::cout.rdbuf(captured.rdbuf());
+  tils::parfor(200, [](std::int64_t i) {
+    std::this_thread::sleep_for(std::chrono::microseconds((i * 37) % 300));
+    std::cout << "line " << i << "\n";
+    tils::println("println {}", i);
+  });
+  std::cout.rdbuf(old);
+  std::string wanted;
+  for (int i = 0; i < 200; ++i) wanted += "line " + std::to_string(i) + "\nprintln " + std::to_string(i) + "\n";
+  expect(captured.str() == wanted, "printed output is in iteration order");
 
   // 4. An error names its iteration, and the loop stops starting new ones.
   std::atomic<std::int64_t> ran{0};

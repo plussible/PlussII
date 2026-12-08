@@ -14,12 +14,12 @@ wait again.
 
 ### Example 1: time runs out, then it does not
 
-The first wait cannot succeed, because the task is waiting for the program.
+The first wait gives up because the gate is shut.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <condition_variable>
-#include <iostream>
 #include <mutex>
 
 namespace tils = pluss::tils;
@@ -47,31 +47,35 @@ class Gate {
 
 int main() {
   Gate gate;
-  auto job = tils::spawn([&gate] { gate.wait(); return 8; });
+  auto sum = tils::spawn([&] {
+    gate.wait();
+    return pluss::make_series({2.0, 3.0, 5.0}).sum().item<double>();
+  });
 
-  std::cout << std::boolalpha << "within 0.05 s: " << job.wait_for(0.05) << '\n';
+  tils::println("over within 0.05 s: {}", sum.wait_for(0.05));
   gate.open();
-  std::cout << "within 5 s:    " << job.wait_for(5.0) << '\n';
-  std::cout << "value:         " << job.get() << '\n';
+  tils::println("over within a minute: {}", sum.wait_for(60.0));
+  tils::println("value: {}", sum.get());
 }
 ```
 
 **Output**
 
 ```text
-within 0.05 s: false
-within 5 s:    true
-value:         8
+over within 0.05 s: false
+over within a minute: true
+value: 10
 ```
 
 ### Example 2: zero seconds is a look
 
-`wait_for(0.0)` answers immediately, like `ready()`.
+`wait_for(0)` returns at once with the current state.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <condition_variable>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <iostream>
+#include <condition_variable>
 #include <mutex>
 
 namespace tils = pluss::tils;
@@ -99,24 +103,28 @@ class Gate {
 
 int main() {
   Gate gate;
-  auto job = tils::spawn([&gate] { gate.wait(); });
-  std::cout << std::boolalpha << job.wait_for(0.0) << '\n';
+  auto model = tils::spawn([&] {
+    gate.wait();
+    return pluss::series::linspace(0.0, 1.0, 5, pluss::ScalarType::Float64);
+  });
+
+  tils::println("now: {}", model.wait_for(0.0));
   gate.open();
-  job.get();
-  std::cout << job.wait_for(0.0) << '\n';
+  std::cout << model.get() << '\n';
 }
 ```
 
 **Output**
 
 ```text
-false
-true
+now: false
+pluss::Series(shape=[5], strides=[1], dtype=float64, platform=cpu, numel=5, contiguous=true)
+data=[0, 0.25, 0.5, 0.75, 1]
 ```
 
 ### Example 3: showing that something is happening
 
-Wait a little, report, and wait again.
+Wait in short steps and report between them. How many dots appear depends on the machine.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
@@ -127,23 +135,20 @@ Wait a little, report, and wait again.
 namespace tils = pluss::tils;
 
 int main() {
-  auto fit = tils::spawn([] {
-    std::this_thread::sleep_for(std::chrono::milliseconds(350));   // stands in for fitting a model
-    return 0.93;
+  auto job = tils::spawn([] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(120));
+    return 42;
   });
 
-  while (!fit.wait_for(0.1)) std::cout << "fitting...\n";
-  std::cout << "score: " << fit.get() << '\n';
+  while (!job.wait_for(0.05)) std::cout << '.' << std::flush;
+  std::cout << " done: " << job.get() << '\n';
 }
 ```
 
 **Output from one run**
 
 ```text
-fitting...
-fitting...
-fitting...
-score: 0.93
+.. done: 42
 ```
 
 ## See also

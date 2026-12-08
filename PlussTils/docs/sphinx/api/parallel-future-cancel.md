@@ -14,12 +14,12 @@ of its own that it looks at.
 
 ### Example 1: a queued task
 
-With the only thread busy, the second task is certainly still waiting its turn.
+One thread, held by the first task: the second is still waiting and can be cancelled.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <condition_variable>
-#include <iostream>
 #include <mutex>
 
 namespace tils = pluss::tils;
@@ -48,14 +48,15 @@ class Gate {
 int main() {
   tils::threads(1);
   Gate gate;
-  auto first = tils::spawn([&gate] { gate.wait(); return 1; });
-  bool second_ran = false;
-  auto second = tils::spawn([&second_ran] { second_ran = true; });
+  auto first = tils::spawn([&] {
+    gate.wait();
+    return pluss::make_series({1.0, 2.0}).sum().item<double>();
+  });
+  auto second = tils::spawn([] { return pluss::series::randn({1000}).mean().item<double>(); });
 
-  std::cout << std::boolalpha << "cancelled: " << second.cancel() << '\n';
+  tils::println("cancelled: {}", second.cancel());
   gate.open();
-  std::cout << "first:     " << first.get() << '\n';
-  std::cout << "second ran: " << second_ran << '\n';
+  tils::println("the first still gives {}", first.get());
 }
 ```
 
@@ -63,70 +64,38 @@ int main() {
 
 ```text
 cancelled: true
-first:     1
-second ran: false
+the first still gives 3
 ```
 
 ### Example 2: too late
 
-A finished task cannot be cancelled, and neither can the same task twice.
+A finished task cannot be cancelled, and keeps its value.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <condition_variable>
-#include <iostream>
-#include <mutex>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 
 namespace tils = pluss::tils;
 
-// A gate a task waits at until main() opens it, so "still running" is certain and not a matter of timing.
-class Gate {
- public:
-  void open() {
-    {
-      std::lock_guard<std::mutex> lock(mutex_);
-      open_ = true;
-    }
-    opened_.notify_all();
-  }
-  void wait() {
-    std::unique_lock<std::mutex> lock(mutex_);
-    opened_.wait(lock, [this] { return open_; });
-  }
-
- private:
-  std::mutex mutex_;
-  std::condition_variable opened_;
-  bool open_ = false;
-};
-
 int main() {
-  auto done = tils::spawn([] { return 3; });
-  done.get();
-  std::cout << std::boolalpha << "a finished task: " << done.cancel() << '\n';
+  auto top = tils::spawn([] { return pluss::make_series({4.0, 9.0, 1.0}).max().item<double>(); });
+  top.get();
 
-  tils::threads(1);
-  Gate gate;
-  auto busy = tils::spawn([&gate] { gate.wait(); });
-  auto queued = tils::spawn([] {});
-  std::cout << "a queued task:   " << queued.cancel() << '\n';
-  std::cout << "the same again:  " << queued.cancel() << '\n';
-  gate.open();
-  busy.get();
+  tils::println("cancelled: {}", top.cancel());
+  tils::println("value: {}", top.get());
 }
 ```
 
 **Output**
 
 ```text
-a finished task: false
-a queued task:   true
-the same again:  false
+cancelled: false
+value: 9
 ```
 
 ### Example 3: stopping a running task with a flag
 
-The task checks a flag between steps; the program raises it.
+`cancel()` does not interrupt work. A long task looks at a flag of its own between steps.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
@@ -139,27 +108,22 @@ namespace tils = pluss::tils;
 
 int main() {
   std::atomic<bool> stop{false};
-  std::atomic<int> steps{0};
   auto search = tils::spawn([&] {
-    while (!stop) {
-      ++steps;
-      std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-    return std::string("stopped when asked");
+    long long steps = 0;
+    while (!stop.load()) ++steps;
+    return steps > 0;
   });
 
-  while (steps < 10) std::this_thread::sleep_for(std::chrono::milliseconds(1));
-  std::cout << std::boolalpha << "cancel() on a running task: " << search.cancel() << '\n';
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
   stop = true;
-  std::cout << search.get() << '\n';
+  std::cout << "stopped after doing some work: " << (search.get() ? "yes" : "no") << '\n';
 }
 ```
 
 **Output**
 
 ```text
-cancel() on a running task: false
-stopped when asked
+stopped after doing some work: yes
 ```
 
 ## See also

@@ -454,6 +454,14 @@ detail::ShelfImpl::ShelfImpl(Payload payload,
       label_kind_(display_labels_.has_value()
                       ? (label_kind == LabelKind::Default ? LabelKind::Custom : label_kind)
                       : LabelKind::Default) {
+  // A column's values sit back to back: display and file writers read them that way. A slice such as m.select(1, 0)
+  // steps over memory, so it is gathered here; data that is already contiguous is shared as it is.
+  if (auto* values = std::get_if<pluss::Series>(&payload_); values != nullptr && !values->is_contiguous()) {
+    *values = values->contiguous();
+  }
+  if (validity_mask_.has_value() && !validity_mask_->is_contiguous()) {
+    validity_mask_ = validity_mask_->contiguous();
+  }
   validate_validity_mask(validity_mask_, size_);
   validate_display_labels(display_labels_, size_);
 }

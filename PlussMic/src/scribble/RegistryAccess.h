@@ -212,7 +212,7 @@ std::vector<Result> RegistryAccess::fan(const Registry& registry, std::string_vi
     }
   };
   const auto n = static_cast<std::int64_t>(all.size());
-  if (fan_out(all)) pluss::tils::parfor(n, run);
+  if (fan_out(all)) pluss::tils::parfor(n, run, {.ordered = false});  // nothing is printed here
   else for (std::int64_t i = 0; i < n; ++i) run(i);
   std::vector<Result> out;
   out.reserve(all.size());

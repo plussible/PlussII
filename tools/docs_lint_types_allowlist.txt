@@ -61,15 +61,14 @@ type | PlussPl/docs/* | PairCase | local example row of pair-plot settings
 
 # --- the parallel pages show loops over the user's own functions and classes
 type | PlussTils/docs/sphinx/api/parallel-* | Gate | user helper that lets an example decide when its task finishes
-type | PlussTils/docs/sphinx/api/parallel-future.md | Greeting | user class whose method is run as a task
-type | PlussTils/docs/sphinx/api/parallel-parfor.md | CompoundInterest | user class called by the loop
-type | PlussTils/docs/sphinx/api/parallel-parfor.md | Loan | user class whose method the loop calls
-type | PlussTils/docs/sphinx/api/parallel-parfor.md | RandomWalks | user class that runs its own loop
-type | PlussTils/docs/sphinx/api/parallel-parfor.md | Option | user data the loop reads
 type | PlussTils/docs/sphinx/api/parallel-parmap.md | Root | user result returned by each call
 type | PlussTils/docs/sphinx/api/parallel-parmap.md | Bootstrap | user class whose method the map calls
-type | PlussTils/docs/sphinx/api/parallel-spawn.md | Report | user class built by a task
 type | PlussTils/docs/sphinx/manual/tils-parallel.md | Market | user class that prices a strike table
+type | PlussTils/docs/sphinx/api/parallel-future.md | Covariance | user class that holds a task
+type | PlussTils/docs/sphinx/api/parallel-parfor.md | Worst | user object passed as the loop body
+type | PlussTils/docs/sphinx/api/parallel-parfor.md | Bootstrap | user class whose method the loop calls
+type | PlussTils/docs/sphinx/api/parallel-parfor.md | Check | user result returned by each iteration
+type | PlussTils/docs/sphinx/api/parallel-spawn.md | Returns | user class whose methods run as tasks
 
 # --- the user's own price models, shown to demonstrate how to give the field a model of your own
 type | PlussMa/docs/manual/finance/pricing/*/custom_models.md* | Regimes | user model with switching volatility

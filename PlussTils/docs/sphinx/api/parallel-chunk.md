@@ -18,10 +18,11 @@ iteration computes. A negative value is an error.
 
 ### Example 1: a chunk stays on one thread
 
-With a chunk of three, indices 0 to 2 run on one thread, 3 to 5 on one thread, and so on.
+With `{.chunk = 4}` a thread takes four iterations in a row. The thread number of each is noted and shown four to a row.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <iostream>
 #include <thread>
 #include <vector>
@@ -29,92 +30,82 @@ With a chunk of three, indices 0 to 2 run on one thread, 3 to 5 on one thread, a
 namespace tils = pluss::tils;
 
 int main() {
-  std::vector<std::thread::id> who(12);
-  tils::parfor(12, [&](std::int64_t i) { who[i] = std::this_thread::get_id(); }, {.chunk = 3});
+  std::vector<std::thread::id> by(16);
+  tils::parfor(16, [&](std::int64_t i) { by[i] = std::this_thread::get_id(); }, {.chunk = 4});
 
-  for (std::size_t first = 0; first < who.size(); first += 3) {
-    const bool together = who[first] == who[first + 1] && who[first] == who[first + 2];
-    std::cout << "iterations " << first << "-" << first + 2 << ": " << (together ? "one thread" : "split") << '\n';
-  }
+  const auto same = tils::parfor(4, [&](std::int64_t row) {
+    bool one = true;
+    for (int k = 1; k < 4; ++k) one = one && by[row * 4 + k] == by[row * 4];
+    return one ? 1 : 0;
+  });
+  std::cout << "chunks that stayed on one thread:\n" << same << '\n';
 }
 ```
 
 **Output**
 
 ```text
-iterations 0-2: one thread
-iterations 3-5: one thread
-iterations 6-8: one thread
-iterations 9-11: one thread
+chunks that stayed on one thread:
+pluss::Series(shape=[4], strides=[1], dtype=int32, platform=cpu, numel=4, contiguous=true)
+data=[1, 1, 1, 1]
 ```
 
 ### Example 2: uneven work with a chunk of one
 
-The last iterations are far heavier than the first; taking one at a time keeps every thread busy.
+Here the iterations get longer as the index grows. Handing them out one at a time lets quick threads take more. The results are the same with any chunk.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <iostream>
-#include <vector>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 
 namespace tils = pluss::tils;
 
-std::int64_t divisors(std::int64_t n) {
-  std::int64_t count = 0;
-  for (std::int64_t d = 1; d <= n; ++d) count += (n % d == 0);
-  return count;
-}
-
 int main() {
-  std::vector<std::int64_t> counts(8);
-  tils::parfor(8, [&](std::int64_t i) { counts[i] = divisors(1000LL << i); }, {.chunk = 1});
+  const auto estimates = tils::parfor(12, [](std::int64_t i, std::uint64_t seed) {
+    const std::int64_t draws = 1000 * (i + 1) * (i + 1);
+    return pluss::series::randn({draws}, pluss::ScalarType::Float64, seed).std().item<double>();
+  }, {.chunk = 1, .seed = 6});
 
-  for (std::size_t i = 0; i < counts.size(); ++i)
-    std::cout << "iteration " << i << ": " << (1000LL << i) << " has " << counts[i] << " divisors\n";
+  for (std::int64_t i = 0; i < 12; i += 3)
+    tils::println("draws {:>6} -> standard deviation {:.4f}", 1000 * (i + 1) * (i + 1), estimates.select(0, i).item<double>());
 }
 ```
 
 **Output**
 
 ```text
-iteration 0: 1000 has 16 divisors
-iteration 1: 2000 has 20 divisors
-iteration 2: 4000 has 24 divisors
-iteration 3: 8000 has 28 divisors
-iteration 4: 16000 has 32 divisors
-iteration 5: 32000 has 36 divisors
-iteration 6: 64000 has 40 divisors
-iteration 7: 128000 has 44 divisors
+draws   1000 -> standard deviation 1.0025
+draws  16000 -> standard deviation 0.9962
+draws  49000 -> standard deviation 0.9948
+draws 100000 -> standard deviation 0.9991
 ```
 
 ### Example 3: a large chunk for many small iterations
 
-A million quick iterations handed out fifty thousand at a time.
+A hundred thousand tiny iterations go out two thousand at a time.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <iostream>
-#include <numeric>
-#include <vector>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 
 namespace tils = pluss::tils;
 
 int main() {
-  std::vector<std::int64_t> parity(1000000);
-  tils::parfor(1000000, [&](std::int64_t i) { parity[i] = i & 1; }, {.chunk = 50000});
-  std::cout << "odd numbers: " << std::accumulate(parity.begin(), parity.end(), std::int64_t{0}) << '\n';
+  const auto squares = tils::parfor(100000, [](std::int64_t i) { return static_cast<double>(i % 100) * (i % 100); },
+                                    {.chunk = 2000});
+  tils::println("total: {:.0f}", squares.sum().item<double>());
 }
 ```
 
 **Output**
 
 ```text
-odd numbers: 500000
+total: 328350000
 ```
 
 ### Example 4: a negative number
 
-Refused before the loop starts.
+A negative chunk is refused before anything runs.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
@@ -124,7 +115,7 @@ namespace tils = pluss::tils;
 
 int main() {
   try {
-    tils::parfor(3, [](std::int64_t) {}, {.chunk = -4});
+    tils::parfor(10, [](std::int64_t) {}, {.chunk = -1});
   } catch (const pluss::Error& e) {
     std::cout << e.message() << '\n';
   }
@@ -134,7 +125,7 @@ int main() {
 **Output**
 
 ```text
-parfor: chunk must be 0 (chosen for you) or more, got -4
+parfor: chunk must be 0 (chosen for you) or more, got -1
 ```
 
 ## See also

@@ -17,115 +17,97 @@ yet. Use it to handle results as they arrive instead of in the order the tasks w
 
 ### Example 1: in the order they finish
 
-The tasks take different times; each is reported as soon as it is done.
+The second job cannot finish before the first has been collected, so the order is certain here.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <chrono>
-#include <iostream>
-#include <string>
-#include <thread>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <condition_variable>
+#include <mutex>
 #include <vector>
 
 namespace tils = pluss::tils;
 
-int main() {
-  tils::threads(4);
-  const std::vector<std::pair<std::string, int>> orders = {{"stew", 600}, {"salad", 100}, {"rice", 350}};
-  std::vector<tils::Future<std::string>> kitchen;
-  for (const auto& [dish, ms] : orders) {
-    kitchen.push_back(tils::spawn([dish = dish, ms = ms] {
-      std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-      return dish;
-    }));
+// A gate a task waits at until main() opens it, so "still running" is certain and not a matter of timing.
+class Gate {
+ public:
+  void open() {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      open_ = true;
+    }
+    opened_.notify_all();
   }
-  for (std::size_t served = 0; served < kitchen.size(); ++served) {
-    const std::size_t i = tils::next(kitchen);
-    std::cout << "order " << i << " is ready: " << kitchen[i].get() << '\n';
+  void wait() {
+    std::unique_lock<std::mutex> lock(mutex_);
+    opened_.wait(lock, [this] { return open_; });
   }
-}
-```
 
-**Output**
-
-```text
-order 1 is ready: salad
-order 2 is ready: rice
-order 0 is ready: stew
-```
-
-### Example 2: stopping at the first good answer
-
-Several ways of looking for the same thing; take whichever succeeds first and cancel the rest.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <chrono>
-#include <iostream>
-#include <thread>
-#include <vector>
-
-namespace tils = pluss::tils;
+ private:
+  std::mutex mutex_;
+  std::condition_variable opened_;
+  bool open_ = false;
+};
 
 int main() {
   tils::threads(2);
-  std::vector<tils::Future<int>> attempts;
-  for (int start = 0; start < 6; ++start) {
-    attempts.push_back(tils::spawn([start] {
-      std::this_thread::sleep_for(std::chrono::milliseconds(start == 0 ? 400 : 50));
-      PLUSS_CHECK(start != 0, "start 0 leads nowhere");
-      return start * 111;
-    }));
-  }
-  for (std::size_t seen = 0; seen < attempts.size(); ++seen) {
-    const std::size_t i = tils::next(attempts);
-    try {
-      std::cout << "first answer, from start " << i << ": " << attempts[i].get() << '\n';
-      break;
-    } catch (const pluss::Error& e) {
-      std::cout << e.message() << '\n';
-    }
-  }
-  for (const auto& attempt : attempts) attempt.cancel();
-}
-```
+  Gate gate;
+  std::vector<tils::Future<double>> jobs;
+  jobs.push_back(tils::spawn([&] {
+    gate.wait();
+    return pluss::make_series({1.0, 2.0}).sum().item<double>();
+  }));
+  jobs.push_back(tils::spawn([] { return pluss::make_series({10.0, 20.0}).sum().item<double>(); }));
 
-**Output from one run**
-
-```text
-first answer, from start 1: 111
-```
-
-### Example 3: a total that does not depend on the order
-
-Add results as they come; the sum is the same whatever the order.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <iostream>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  std::vector<tils::Future<int>> jobs;
-  for (int i = 1; i <= 6; ++i) jobs.push_back(tils::spawn([i] { return i; }));
-
-  int total = 0;
-  for (std::size_t k = 0; k < jobs.size(); ++k) total += jobs[tils::next(jobs)].get();
-  std::cout << "total: " << total << '\n';
+  const auto first = tils::next(jobs);
+  tils::println("job {} finished first with {}", first, jobs[first].get());
+  gate.open();
+  const auto second = tils::next(jobs);
+  tils::println("then job {} with {}", second, jobs[second].get());
 }
 ```
 
 **Output**
 
 ```text
-total: 21
+job 1 finished first with 30
+then job 0 with 3
 ```
 
-### Example 4: nothing left
+### Example 2: a total that does not depend on the order
 
-Asking once more than there are tasks is an error.
+Add results as they arrive. These are whole numbers, so any order gives one total.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <vector>
+
+namespace tils = pluss::tils;
+
+int main() {
+  std::vector<tils::Future<double>> blocks;
+  for (int b = 0; b < 8; ++b) {
+    blocks.push_back(tils::spawn([b] {
+      return pluss::series::arange(b * 1000, (b + 1) * 1000, 1, pluss::ScalarType::Float64).sum().item<double>();
+    }));
+  }
+
+  double total = 0.0;
+  for (std::size_t k = 0; k < blocks.size(); ++k) total += blocks[tils::next(blocks)].get();
+  tils::println("total: {:.0f}", total);
+}
+```
+
+**Output**
+
+```text
+total: 31996000
+```
+
+### Example 3: nothing left
+
+Asking once more than there are futures is an error.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
@@ -135,8 +117,8 @@ Asking once more than there are tasks is an error.
 namespace tils = pluss::tils;
 
 int main() {
-  std::vector<tils::Future<int>> jobs = {tils::spawn([] { return 1; })};
-  std::cout << "position " << tils::next(jobs) << '\n';
+  std::vector<tils::Future<int>> jobs{tils::spawn([] { return 1; })};
+  tils::next(jobs);
   try {
     tils::next(jobs);
   } catch (const pluss::Error& e) {
@@ -148,7 +130,6 @@ int main() {
 **Output**
 
 ```text
-position 0
 next: every future has already been given; there is nothing left to wait for
 ```
 
