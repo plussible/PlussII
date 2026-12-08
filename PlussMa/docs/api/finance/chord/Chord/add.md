@@ -24,6 +24,8 @@ The second overload adds several assets at once, in the order given, from a dict
 
 Call the single-asset form once per asset when assets arrive one at a time. A Field is added without being checked: a Field that cannot be priced is accepted here and reported by [`validate`](validate.md) or by `price`, which names it.
 
+A `Field` whose `custom` holds a [`CustomModel`](../../field/CustomModel.md) is added like any other, so a book can mix built-in and custom assets.
+
 ## Parameters
 
 `std::string name`
@@ -213,11 +215,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   mod::Chord chord;
@@ -366,11 +365,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   mod::Chord chord{{"a", bs(100.0, 100.0, 0.20)}};
@@ -392,6 +388,67 @@ subsp::math::finance::module::Chord::add: the asset name 'b' appears twice in th
 after a name repeated in the list: [a]
 subsp::math::finance::module::Chord::add: the asset name must not be empty
 after an empty name: [a]
+```
+
+### Example 10: an asset with your own model
+
+Add one asset on a built-in model and one on your own.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace fin = pluss::subsp::math::finance;
+namespace mod = fin::module;
+using namespace pluss::tils;
+
+// A simulator of your own: geometric Brownian motion on the grid it is given.
+mod::Paths gbm(const mod::SimRequest &req) {
+  const double sigma = req.vol.value_or(0.25);
+  std::vector<double> dt;
+  for (std::size_t j = 1; j < req.times.size(); ++j) dt.push_back(req.times[j] - req.times[j - 1]);
+  const auto widths = pluss::make_series(dt, {static_cast<std::int64_t>(dt.size())}, req.config);
+  const auto z = pluss::series::randn({req.paths, widths.numel()}, req.config, req.seed);
+  const auto log_steps = z * widths.sqrt() * sigma + widths * (req.rate - req.dividend_yield - 0.5 * sigma * sigma);
+  const auto start = pluss::series::full({req.paths, 1}, req.spot, req.config);
+  return mod::Paths{.asset = start.unite({log_steps.cumsum(1).exp() * req.spot}, 1)};
+}
+
+// One asset on a built-in model, priced in closed form.
+mod::Field built_in(double spot) {
+  return {.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+          .market = fin::market::make(spot, 0.03, 0.0),
+          .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.2})},
+          .controls = {.engine = mod::Engine::Analytic, .risk = mod::Risk::PriceOnly}};
+}
+
+// One asset on your own model.
+mod::Field own(double spot) {
+  mod::Field field{.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+                   .market = fin::market::make(spot, 0.03, 0.0),
+                   .controls = {.engine = mod::Engine::MonteCarlo, .risk = mod::Risk::PriceOnly}};
+  field.controls.mc.paths = 20000;
+  field.controls.mc.steps = 12;
+  field.controls.mc.seed = 11;
+  field.custom = mod::CustomModel{.name = "my model", .simulate = gbm};
+  return field;
+}
+
+int main() {
+  OutputEngine out;
+  mod::Chord book;
+  book.add("index", built_in(100.0)).add("exotic", own(50.0));
+
+  for (const auto &name : book.names())
+    out.writeln(name, " -> ", book.at(name).model_name(), " on ", book.at(name).engine_name());
+}
+```
+
+Output
+
+```text
+index  ->  BlackScholes  on  Analytic
+exotic  ->  my model  on  MonteCarlo
 ```
 
 ## See Also

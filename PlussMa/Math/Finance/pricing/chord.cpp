@@ -280,9 +280,10 @@ void Chord::validate() const {
   for (std::size_t i = 0; i < fields_.size(); ++i) {
     try {
       fields_[i].validate();
+    } catch (const pluss::Error& e) {
+      problems += "asset '" + names_[i] + "': " + e.message() + "\n";
     } catch (const std::exception& e) {
-      std::string m = e.what();
-      problems += "asset '" + names_[i] + "': " + m.substr(0, m.find("Triggered")) + "\n";
+      problems += "asset '" + names_[i] + "': " + e.what() + "\n";
     }
   }
   PLUSS_CHECK(problems.empty(), "subsp::math::finance::module::Chord:\n" + problems);

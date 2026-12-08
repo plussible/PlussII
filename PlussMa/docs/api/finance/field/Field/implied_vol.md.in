@@ -222,9 +222,8 @@ int main() {
   out.writeln("upper_vol 2.0:", f.implied_vol(quote, wide).items<double>());
   try {
     (void)(f.implied_vol(quote, bad));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find('\n')));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

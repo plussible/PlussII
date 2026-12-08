@@ -179,9 +179,8 @@ int main() {
   field.controls.huber_delta = 0.0;
   try {
     (void)(field.loss_value(field.price().price));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find('\n')));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

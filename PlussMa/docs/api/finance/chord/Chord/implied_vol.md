@@ -21,6 +21,8 @@ Prices the Chord with the batching of [`price`](price.md) and inverts each asset
 
 Call it to compare the smiles of the assets in a book on one scale, or to check that a model reproduces a quoted volatility. Where a price cannot be inverted (below the lower bound or above the upper bound for its parameters) the entry is NaN, as for the single-asset method.
 
+For an asset with a [`CustomModel`](../../field/CustomModel.md) these are the implied volatilities of its own Monte Carlo prices.
+
 ## Parameters
 
 `const pricing::ImpliedVolOptions &options`
@@ -215,11 +217,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   mod::Chord chord;
@@ -232,6 +231,67 @@ Output
 
 ```text
 subsp::math::finance::module::Field::implied_vol: only European instruments have a Black-Scholes implied volatility
+```
+
+### Example 6: an asset with your own model
+
+The custom asset simulates a constant volatility of 0.25, so its implied volatility comes back close to that.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace fin = pluss::subsp::math::finance;
+namespace mod = fin::module;
+using namespace pluss::tils;
+
+// A simulator of your own: geometric Brownian motion on the grid it is given.
+mod::Paths gbm(const mod::SimRequest &req) {
+  const double sigma = req.vol.value_or(0.25);
+  std::vector<double> dt;
+  for (std::size_t j = 1; j < req.times.size(); ++j) dt.push_back(req.times[j] - req.times[j - 1]);
+  const auto widths = pluss::make_series(dt, {static_cast<std::int64_t>(dt.size())}, req.config);
+  const auto z = pluss::series::randn({req.paths, widths.numel()}, req.config, req.seed);
+  const auto log_steps = z * widths.sqrt() * sigma + widths * (req.rate - req.dividend_yield - 0.5 * sigma * sigma);
+  const auto start = pluss::series::full({req.paths, 1}, req.spot, req.config);
+  return mod::Paths{.asset = start.unite({log_steps.cumsum(1).exp() * req.spot}, 1)};
+}
+
+// One asset on a built-in model, priced in closed form.
+mod::Field built_in(double spot) {
+  return {.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+          .market = fin::market::make(spot, 0.03, 0.0),
+          .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.2})},
+          .controls = {.engine = mod::Engine::Analytic, .risk = mod::Risk::PriceOnly}};
+}
+
+// One asset on your own model.
+mod::Field own(double spot) {
+  mod::Field field{.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+                   .market = fin::market::make(spot, 0.03, 0.0),
+                   .controls = {.engine = mod::Engine::MonteCarlo, .risk = mod::Risk::PriceOnly}};
+  field.controls.mc.paths = 20000;
+  field.controls.mc.steps = 12;
+  field.controls.mc.seed = 11;
+  field.custom = mod::CustomModel{.name = "my model", .simulate = gbm};
+  return field;
+}
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  mod::Chord book{{"index", built_in(100.0)}, {"exotic", own(50.0)}};
+  const auto vols = book.implied_vol();
+
+  for (std::size_t i = 0; i < vols.size(); ++i) out.writeln(book.names()[i], vols[i].items<double>()[0]);
+}
+```
+
+Output
+
+```text
+index 0.2000
+exotic 0.2502
 ```
 
 ## See Also

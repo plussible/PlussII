@@ -139,7 +139,7 @@ Output
 
 ```text
 [strike90, strike95, strike100, strike105, strike110]
-15.67347  12.78313  10.30002  8.20550  6.46844
+15.67347  12.78313  10.30002  8.20550  6.46844  
 ```
 
 ### Example 4: the same book either way
@@ -235,11 +235,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   report([&] { mod::Chord c{{"a", bs(100.0, 100.0, 0.2)}, {"a", bs(90.0, 95.0, 0.3)}}; });

@@ -21,6 +21,19 @@ A `module::Chord` coordinates several single-asset [`Field`](field/Field.md)s, e
 | [`Chord::Paths`](chord/Paths.md) | The simulated paths of all assets of a Chord, with the asset axis last. |
 | [`Chord::Result`](chord/Result.md) | The result of pricing a Chord: a Field::Result per asset and every price laid end to end. |
 
+## Assets with your own model
+
+An asset is a `Field`, so it can carry a [`CustomModel`](field/CustomModel.md) in its `custom` member.
+
+| Method | What happens to a custom asset |
+|---|---|
+| [`add`](chord/Chord/add.md) | added like any other |
+| [`price`](chord/Chord/price.md) | priced on its own call; calls run on several threads, so the simulator may run concurrently |
+| [`implied_vol`](chord/Chord/implied_vol.md) | taken from its own Monte Carlo prices |
+| [`batches`](chord/Chord/batches.md) | counts as one call |
+| [`validate`](chord/Chord/validate.md) | its own `validate` is run |
+| [`simulate_paths`](chord/Chord/simulate_paths.md) | refused: simulate the asset alone |
+
 <!-- apiref:toctree:start -->
 ```{toctree}
 :maxdepth: 2

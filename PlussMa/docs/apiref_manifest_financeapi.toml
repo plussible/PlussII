@@ -14,7 +14,7 @@ path = "finance/field"
 page = "api/finance/field.md"
 title = "The pricing field"
 maxdepth = 2
-children = ["field/Controls", "field/Engine", "field/Field", "field/Greeks", "field/Loss", "field/Paths", "field/Result", "field/Risk"]
+children = ["field/Controls", "field/CustomModel", "field/Engine", "field/Field", "field/Greeks", "field/Loss", "field/Paths", "field/Result", "field/Risk", "field/SimRequest"]
 
 [[family]]
 path = "finance/model"

@@ -21,6 +21,8 @@ Runs the validation of [`Field::validate`](../../field/Field/validate.md) on eve
 
 Call it after assembling or editing a book, before a long calculation, or to give a user every mistake at once. An empty Chord has nothing to validate and passes.
 
+An asset with a [`CustomModel`](../../field/CustomModel.md) is validated as its `Field` would be, including the model's own `validate`.
+
 ## Returns
 
 Nothing.
@@ -87,11 +89,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   mod::Chord chord;
@@ -130,11 +129,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   mod::Chord chord;
@@ -148,7 +144,6 @@ Output
 ```text
 subsp::math::finance::module::Chord:
 asset 'negative spot': subsp::math::finance::module::Field: market.spot must be > 0
-
 asset 'zero strike and vol': subsp::math::finance::module::Field (2 problems):
   - instrument.strike must be > 0
   - model.BlackScholes.volatility must be > 0
@@ -204,11 +199,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   mod::Chord chord;
@@ -222,6 +214,70 @@ Output
 ```text
 subsp::math::finance::module::Chord:
 asset 'negative spot': subsp::math::finance::module::Field: market.spot must be > 0
+```
+
+### Example 6: an asset with your own model
+
+The check your model carries runs for the whole book before anything is priced.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace fin = pluss::subsp::math::finance;
+namespace mod = fin::module;
+using namespace pluss::tils;
+
+// A simulator of your own: geometric Brownian motion on the grid it is given.
+mod::Paths gbm(const mod::SimRequest &req) {
+  const double sigma = req.vol.value_or(0.25);
+  std::vector<double> dt;
+  for (std::size_t j = 1; j < req.times.size(); ++j) dt.push_back(req.times[j] - req.times[j - 1]);
+  const auto widths = pluss::make_series(dt, {static_cast<std::int64_t>(dt.size())}, req.config);
+  const auto z = pluss::series::randn({req.paths, widths.numel()}, req.config, req.seed);
+  const auto log_steps = z * widths.sqrt() * sigma + widths * (req.rate - req.dividend_yield - 0.5 * sigma * sigma);
+  const auto start = pluss::series::full({req.paths, 1}, req.spot, req.config);
+  return mod::Paths{.asset = start.unite({log_steps.cumsum(1).exp() * req.spot}, 1)};
+}
+
+// One asset on a built-in model, priced in closed form.
+mod::Field built_in(double spot) {
+  return {.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+          .market = fin::market::make(spot, 0.03, 0.0),
+          .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.2})},
+          .controls = {.engine = mod::Engine::Analytic, .risk = mod::Risk::PriceOnly}};
+}
+
+// One asset on your own model.
+mod::Field own(double spot) {
+  mod::Field field{.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+                   .market = fin::market::make(spot, 0.03, 0.0),
+                   .controls = {.engine = mod::Engine::MonteCarlo, .risk = mod::Risk::PriceOnly}};
+  field.controls.mc.paths = 20000;
+  field.controls.mc.steps = 12;
+  field.controls.mc.seed = 11;
+  field.custom = mod::CustomModel{.name = "my model", .simulate = gbm};
+  return field;
+}
+
+int main() {
+  OutputEngine out;
+  auto exotic = own(50.0);
+  exotic.custom->validate = [] { PLUSS_CHECK(false, "my model: calibrate before pricing"); };
+  mod::Chord book{{"index", built_in(100.0)}, {"exotic", exotic}};
+  try {
+    book.validate();
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
+  }
+}
+```
+
+Output
+
+```text
+subsp::math::finance::module::Chord:
+asset 'exotic': my model: calibrate before pricing
 ```
 
 ## See Also
