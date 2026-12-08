@@ -1,0 +1,112 @@
+name: CMake builds PlussII
+
+# PlussII built, packaged and checked with CMake from source, the way supported beside `pluss`. Nothing is published:
+# the releases are made by `pluss` (sdk-release.yml).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - "**/CMakeLists.txt"
+      - cmake/**
+      - .github/workflows/cmake-build.yml
+
+jobs:
+  build-archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-15-mps, os: macos-15, mps: "on" }
+          - { name: ubuntu-24.04, os: ubuntu-24.04, mps: "off" }
+          - { name: windows-2022, os: windows-2022, mps: "off" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      PLUSS_RELEASE_CHANNEL: development
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        env:
+          # Sparse checkout omits generated build files with Windows-reserved names.
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.protectNTFS
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          sparse-checkout: |
+            PlussAI
+            PlussMa
+            PlussMic
+            PlussPl
+            PlussQit
+            PlussTils
+            .github/actions
+            ExLibs
+            cmake
+            docs
+            examples
+            include
+            pluss
+            tools
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # libx11-dev and libxi-dev give the Linux archive its PlussView window shell; without them a window quietly falls
+      # back to printing text. Freetype gives it the same text rendering as the other platforms.
+      - name: Install Linux development files
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev
+
+      # Static libzip, Arrow and Parquet go inside the archive; users install nothing.
+      - name: Build static native dependencies
+        uses: ./.github/actions/native-deps
+
+      - name: Diagnose Windows native dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $inst = "$env:VCPKG_ROOT/installed/$env:PLUSSII_VCPKG_TRIPLET"
+          Write-Host "triplet=$env:PLUSSII_VCPKG_TRIPLET root=$env:VCPKG_ROOT"
+          Get-ChildItem "$env:VCPKG_ROOT/installed" | Format-Table Name
+          Get-ChildItem "$inst/include/sqlite3*.h" | Format-Table FullName
+          Get-ChildItem "$inst/lib" -Filter "sqlite3*" | Format-Table FullName
+          & "$env:VCPKG_ROOT/vcpkg" list | Select-String "sqlite3|libzip|arrow|curl"
+          Write-Host "CMAKE_PREFIX_PATH=$env:CMAKE_PREFIX_PATH"
+          New-Item -ItemType Directory -Force probe | Out-Null
+          $probe = @(
+            'cmake_minimum_required(VERSION 3.28)',
+            'project(probe LANGUAGES CXX)',
+            'message(STATUS "PREFIX=${CMAKE_PREFIX_PATH}")',
+            'foreach(pkg libzip Arrow Parquet CURL)',
+            '  find_package(${pkg} CONFIG)',
+            '  message(STATUS "PROBE ${pkg} found=${${pkg}_FOUND} dir=${${pkg}_DIR}")',
+            'endforeach()',
+            'find_package(SQLite3)',
+            'message(STATUS "PROBE SQLite3 found=${SQLite3_FOUND} ${SQLite3_INCLUDE_DIR} ${SQLite3_LIBRARY}")'
+          )
+          Set-Content probe/CMakeLists.txt $probe
+          cmake -S probe -B probe/build -T ClangCL -DCMAKE_BUILD_TYPE=Release "-DVCPKG_TARGET_TRIPLET=$env:PLUSSII_VCPKG_TRIPLET" "-DCMAKE_TOOLCHAIN_FILE=$env:PLUSSII_VCPKG_TOOLCHAIN"
+
+      - name: Configure Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Quote every -D value: an unquoted -DX=$env:Y reaches CMake as the literal text "$env:Y".
+          cmake -S . -B build -T ClangCL -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DPLUSSQIT_BUILD_TESTS=OFF -DPLUSSQIT_BUILD_EXAMPLES=OFF -DPLUSSMIC_FETCH_CURL=OFF -DPLUSSMIC_REQUIRE_CURL=ON -DPLUSSMIC_BUNDLE_NATIVE_DEPS=ON -DPLUSSMIC_REQUIRE_EXCEL=ON -DPLUSSMIC_REQUIRE_PARQUET=ON "-DVCPKG_TARGET_TRIPLET=$env:PLUSSII_VCPKG_TRIPLET" "-DCMAKE_TOOLCHAIN_FILE=$env:PLUSSII_VCPKG_TOOLCHAIN"
+
+      - name: Configure macOS and Ubuntu
+        if: runner.os != 'Windows'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DPLUSSQIT_BUILD_TESTS=OFF -DPLUSSQIT_BUILD_EXAMPLES=OFF -DPLUSSMIC_FETCH_CURL=OFF -DPLUSSMIC_REQUIRE_CURL=ON -DPLUSSMIC_BUNDLE_NATIVE_DEPS=ON -DPLUSSMIC_REQUIRE_EXCEL=ON -DPLUSSMIC_REQUIRE_PARQUET=ON ${{ runner.os == 'Linux' && '-DPLUSSTILS_VIEW_REQUIRE_X11_SHELL=ON' || '' }} -DVCPKG_TARGET_TRIPLET=$PLUSSII_VCPKG_TRIPLET -DCMAKE_TOOLCHAIN_FILE=$PLUSSII_VCPKG_TOOLCHAIN ${{ matrix.mps == 'on' && '-DPLUSSII_DISTRIBUTION_SUFFIX=mps' || '-DPLUSSQIT_ENABLE_MPS=OFF' }}
+
+      - name: Stage distribution
+        run: cmake --build build --config Release --target plussii_distribution_stage --parallel 2
+
+      - name: Package and validate downloadable ZIP
+        run: cmake "-DDISTRIBUTION_BUILD_DIR=${{ github.workspace }}/build" "-DDISTRIBUTION_SOURCE_DIR=${{ github.workspace }}" -P cmake/VerifyStagedDistribution.cmake

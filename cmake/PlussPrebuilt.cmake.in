@@ -1,0 +1,17 @@
+# Written by pluss package from share/pluss/sdk.txt, for projects built with CMake: find_package(Pluss) and link
+# Pluss::PlussII. Every library of the download is one link target here, under each of the names it has had.
+get_filename_component(_pluss_prefix "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+
+if(NOT TARGET Pluss::PlussII)
+  add_library(Pluss::PlussII INTERFACE IMPORTED)
+  set_target_properties(Pluss::PlussII PROPERTIES
+    INTERFACE_COMPILE_FEATURES cxx_std_20
+    INTERFACE_COMPILE_DEFINITIONS "@DEFINITIONS@;PLUSS_SDK_PREFIX=\"${_pluss_prefix}\""
+    INTERFACE_INCLUDE_DIRECTORIES "@INCLUDE@"
+    INTERFACE_LINK_LIBRARIES "@LIBRARIES@;@SYSTEM@")
+  foreach(_pluss_name IN ITEMS Pluss::SDK Pluss::pluss Pluss::PlussMic Pluss::PlussPl Pluss::PlussTils Pluss::PlussTilsCore
+                               Pluss::PlussTilsView Pluss::PlussBI pluss::plussqit_codem pluss::plussqit_coden pluss::plussqit_codeh)
+    add_library(${_pluss_name} INTERFACE IMPORTED)
+    set_property(TARGET ${_pluss_name} PROPERTY INTERFACE_LINK_LIBRARIES Pluss::PlussII)
+  endforeach()
+endif()

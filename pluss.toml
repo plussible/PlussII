@@ -1,12 +1,35 @@
-# Written by tools/make_pluss_manifest.py from configured CMake builds; change that script, not this file.
-# PLUSS_DEPS names the folder holding the native dependencies (include/ and lib/): Arrow, Parquet, curl, libzip, SQLite.
-# Systems recorded: macos, linux, windows.
+# PlussII's own project file. Edit it by hand: new sources in a folder it names are picked up by themselves.
+#
+#   pluss build                 the libraries and the pluss command
+#   pluss test                  the tests               pluss test lymph      those with "lymph" in the name
+#   pluss run --target NAME     any one program, examples included
+#
+#   pluss package               the download: dist/plussii-cpp-<...>.zip
+#
+# The third-party libraries come from the ready-made pack named under [pack], which pluss downloads once. Set PLUSS_DEPS
+# to use a folder of your own instead (include/ and lib/).
 
 [project]
 name = "PlussII"
 
+# The Apple GPU. The Mac downloads come in both kinds: `pluss package --suffix mps`, and `--without mps`.
+[option.mps]
+default = ["macos"]
+
 [all]
-include = ["${env:PLUSS_DEPS}/include"]
+include = ["${pack}/include"]
+# As the CMake build does: nothing compiled remembers where on the building machine it was.
+flags = ["-ffile-prefix-map=${project}=.", "-ffile-prefix-map=${build}=."]
+
+[pack]
+name = "deps-1"
+url = "https://github.com/plussible/PlussII/releases/download/deps-1/plussii-deps-1-${host}.tar.gz"
+sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "772cf267dcaf12f7d6f8399e40843eccd90dc536631140d1581d712b0a6d7708", "Linux-x86_64" = "4a1bca1487bf814aa327be1528c53cff82ecc6fe462e158cb8f5fe773e2c9415", "Windows-AMD64" = "9d6d56378a84491f3af3f11071e4e9d474e1bd1d6fc650211119eaaa99acc7f7" }
+
+[generate.docs]
+command = ["python3", "PlussTils/tools/bundle_docs.py", "${project}", "${gen}/docs/docs.pack"]
+inputs = ["PlussTils/tools/bundle_docs.py"]
+outputs = ["docs/docs.pack"]
 
 [generate.codeh_methods]
 command = [
@@ -201,151 +224,60 @@ outputs = ["pluss/bi/dashboard_assets.h"]
 [generate.version]
 template = "cmake/version.h.in"
 output = "pluss/version.h"
-values = { PLUSS_VERSION_MAJOR = "0", PLUSS_VERSION_MINOR = "0", PLUSS_VERSION_PATCH = "6", PLUSS_VERSION_TEXT = "0.0.6", PLUSS_RELEASE_CHANNEL = "development", PLUSS_BUILD_TYPE_TEXT = "Release", CMAKE_CXX_COMPILER_ID = "${compiler-id}", CMAKE_CXX_COMPILER_VERSION = "${compiler-version}" }
+values = { PLUSS_VERSION_MAJOR = "0", PLUSS_VERSION_MINOR = "0", PLUSS_VERSION_PATCH = "6", PLUSS_VERSION_TEXT = "0.0.6", PLUSS_RELEASE_CHANNEL = "${env:PLUSS_RELEASE_CHANNEL:-development}", PLUSS_BUILD_TYPE_TEXT = "Release", CMAKE_CXX_COMPILER_ID = "${compiler-id}", CMAKE_CXX_COMPILER_VERSION = "${compiler-version}" }
 
 [target.plussqit_codem]
 type = "static"
 standard = "c++20"
 deps = []
 sources = [
+  "PlussQit/src/CodeM/Traverse/*.cpp",
+  "PlussQit/src/CodeM/compat/*.cpp",
+  "PlussQit/src/CodeM/core/*.cpp",
+  "PlussQit/src/CodeM/native/cpu/*.cpp",
+  "PlussQit/src/CodeM/native/cuda/*.cpp",
   "${gen}/CodeM/ops/ops_generated.cpp",
-  "PlussQit/src/CodeM/Traverse/Traverse.cpp",
-  "PlussQit/src/CodeM/Traverse/TraverseQuerySpec.cpp",
-  "PlussQit/src/CodeM/Traverse/TraverseTypes.cpp",
-  "PlussQit/src/CodeM/compat/Fourier.cpp",
-  "PlussQit/src/CodeM/compat/Invoke.cpp",
-  "PlussQit/src/CodeM/compat/LinearAlgFunctional.cpp",
-  "PlussQit/src/CodeM/compat/MatrixEquations.cpp",
-  "PlussQit/src/CodeM/compat/StatsFunctional.cpp",
-  "PlussQit/src/CodeM/core/OpsInternal.cpp",
-  "PlussQit/src/CodeM/core/PlatformRuntime.cpp",
-  "PlussQit/src/CodeM/core/Printing.cpp",
-  "PlussQit/src/CodeM/core/ScalarType.cpp",
-  "PlussQit/src/CodeM/core/Series.cpp",
-  "PlussQit/src/CodeM/core/SeriesBase.cpp",
-  "PlussQit/src/CodeM/core/SeriesContraction.cpp",
-  "PlussQit/src/CodeM/core/SeriesFactories.cpp",
-  "PlussQit/src/CodeM/core/SeriesImpl.cpp",
-  "PlussQit/src/CodeM/core/SeriesIterator.cpp",
-  "PlussQit/src/CodeM/core/SeriesTape.cpp",
-  "PlussQit/src/CodeM/core/StackTrace.cpp",
-  "PlussQit/src/CodeM/core/Storage.cpp",
-  "PlussQit/src/CodeM/core/TypePromotion.cpp",
-  "PlussQit/src/CodeM/native/cpu/ActivationKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/AdvancedIndexing.cpp",
-  "PlussQit/src/CodeM/native/cpu/Arithmetic.cpp",
-  "PlussQit/src/CodeM/native/cpu/BinaryExtraMathKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/Bitwise.cpp",
-  "PlussQit/src/CodeM/native/cpu/BlasGemm.cpp",
-  "PlussQit/src/CodeM/native/cpu/CompareOps.cpp",
-  "PlussQit/src/CodeM/native/cpu/ConcatStack.cpp",
-  "PlussQit/src/CodeM/native/cpu/CumKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/FourierKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/GatherScatter.cpp",
-  "PlussQit/src/CodeM/native/cpu/GroupedReductions.cpp",
-  "PlussQit/src/CodeM/native/cpu/IndexingExtras.cpp",
-  "PlussQit/src/CodeM/native/cpu/KernelTable.cpp",
-  "PlussQit/src/CodeM/native/cpu/MaskedSelect.cpp",
-  "PlussQit/src/CodeM/native/cpu/Matmul.cpp",
-  "PlussQit/src/CodeM/native/cpu/MinMaxClamp.cpp",
-  "PlussQit/src/CodeM/native/cpu/PowOps.cpp",
-  "PlussQit/src/CodeM/native/cpu/ReduceAndIndex.cpp",
-  "PlussQit/src/CodeM/native/cpu/ReduceKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/Reductions.cpp",
-  "PlussQit/src/CodeM/native/cpu/ScatterAdd.cpp",
-  "PlussQit/src/CodeM/native/cpu/ScatterKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/ScatterOps.cpp",
-  "PlussQit/src/CodeM/native/cpu/SignalDistanceKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/SoftmaxKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/SortingKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/UnaryBasicOps.cpp",
-  "PlussQit/src/CodeM/native/cpu/UnaryExtraMathKernels.cpp",
-  "PlussQit/src/CodeM/native/cpu/UnaryFastOps.cpp",
-  "PlussQit/src/CodeM/native/cpu/UnaryMath.cpp",
-  "PlussQit/src/CodeM/native/cpu/UnaryMore.cpp",
-  "PlussQit/src/CodeM/native/cpu/WhereClampKernels.cpp",
-  "PlussQit/src/CodeM/native/cuda/BaselineOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/BitwiseOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/CUDARuntime.cpp",
-  "PlussQit/src/CodeM/native/cuda/ComposeOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/CountingOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/ElementwiseOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/FactoryOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/IndexingOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/LinalgOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/MaskingOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/MatmulOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/ReductionOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/ScanOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/ScatterGatherOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/SelectionOps.cpp",
-  "PlussQit/src/CodeM/native/cuda/StochasticOps.cpp",
 ]
-include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include"]
-define = ["PLUSS_CODEM_GEN_AVAILABLE", "PLUSS_HAS_CUDA=0", "NDEBUG"]
+exclude = ["PlussQit/src/CodeM/native/cpu/BinaryOps.cpp", "PlussQit/src/CodeM/native/cpu/Compare.cpp"]
+public-include = ["${gen}", "PlussQit/include", "PlussQit/src", "PlussTils/include"]
+public-define = ["PLUSS_HAS_CUDA=0"]
+define = ["PLUSS_CODEM_GEN_AVAILABLE"]
 flags = ["-fno-omit-frame-pointer"]
 
 [target.plussqit_codem.macos]
-sources = [
-  "PlussQit/src/CodeM/native/mps/BufferCache.mm",
-  "PlussQit/src/CodeM/native/mps/Cast.mm",
-  "PlussQit/src/CodeM/native/mps/Cum.mm",
-  "PlussQit/src/CodeM/native/mps/Elementwise.mm",
-  "PlussQit/src/CodeM/native/mps/Gather.mm",
-  "PlussQit/src/CodeM/native/mps/Linalg.mm",
-  "PlussQit/src/CodeM/native/mps/MPSAllocator.mm",
-  "PlussQit/src/CodeM/native/mps/MPSGraphCache.mm",
-  "PlussQit/src/CodeM/native/mps/MPSRuntime.mm",
-  "PlussQit/src/CodeM/native/mps/Matmul.mm",
-  "PlussQit/src/CodeM/native/mps/Nonzero.mm",
-  "PlussQit/src/CodeM/native/mps/Reductions.mm",
-  "PlussQit/src/CodeM/native/mps/Scatter.mm",
-  "PlussQit/src/CodeM/native/mps/Sorting.mm",
-  "PlussQit/src/CodeM/native/mps/Stochastic.mm",
-]
-define = ["ACCELERATE_NEW_LAPACK=1", "PLUSSQIT_CPU_BLAS_PROVIDER=1", "PLUSS_HAS_ACCELERATE=1", "PLUSS_HAS_MPS=1"]
+public-define = ["ACCELERATE_NEW_LAPACK=1", "PLUSS_HAS_ACCELERATE=1"]
+define = ["PLUSSQIT_CPU_BLAS_PROVIDER=1"]
 flags = ["-gline-tables-only"]
+public-link = ["-framework", "Accelerate"]
+
+# With the Apple GPU: --with mps (what a Mac does unless told --without mps).
+[target.plussqit_codem.mps]
+sources = ["PlussQit/src/CodeM/native/mps/*.mm"]
+public-define = ["PLUSS_HAS_MPS=1"]
 objcxx-flags = ["-fobjc-arc"]
+public-link = [
+  "-framework",
+  "Metal",
+  "-framework",
+  "MetalPerformanceShaders",
+  "-framework",
+  "Foundation",
+  "-framework",
+  "MetalPerformanceShadersGraph",
+]
+
+# Without it, the stand-ins that say this build has no MPS.
+[target.plussqit_codem.no-mps]
+sources = ["PlussQit/src/CodeM/native/mps/*.cpp"]
+public-define = ["PLUSS_HAS_MPS=0"]
 
 [target.plussqit_codem.linux]
-sources = [
-  "PlussQit/src/CodeM/native/mps/BufferCacheStub.cpp",
-  "PlussQit/src/CodeM/native/mps/CastStub.cpp",
-  "PlussQit/src/CodeM/native/mps/CumStub.cpp",
-  "PlussQit/src/CodeM/native/mps/ElementwiseStub.cpp",
-  "PlussQit/src/CodeM/native/mps/GatherStub.cpp",
-  "PlussQit/src/CodeM/native/mps/LinalgStub.cpp",
-  "PlussQit/src/CodeM/native/mps/MPSAllocatorStub.cpp",
-  "PlussQit/src/CodeM/native/mps/MPSGraphCacheStub.cpp",
-  "PlussQit/src/CodeM/native/mps/MPSRuntimeStub.cpp",
-  "PlussQit/src/CodeM/native/mps/MatmulStub.cpp",
-  "PlussQit/src/CodeM/native/mps/NonzeroStub.cpp",
-  "PlussQit/src/CodeM/native/mps/ReductionsStub.cpp",
-  "PlussQit/src/CodeM/native/mps/ScatterStub.cpp",
-  "PlussQit/src/CodeM/native/mps/SortingStub.cpp",
-  "PlussQit/src/CodeM/native/mps/StochasticStub.cpp",
-]
-define = ["PLUSSQIT_CPU_BLAS_PROVIDER=0", "PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0"]
+public-define = ["PLUSS_HAS_ACCELERATE=0"]
+define = ["PLUSSQIT_CPU_BLAS_PROVIDER=0"]
 
 [target.plussqit_codem.windows]
-sources = [
-  "PlussQit/src/CodeM/native/mps/BufferCacheStub.cpp",
-  "PlussQit/src/CodeM/native/mps/CastStub.cpp",
-  "PlussQit/src/CodeM/native/mps/CumStub.cpp",
-  "PlussQit/src/CodeM/native/mps/ElementwiseStub.cpp",
-  "PlussQit/src/CodeM/native/mps/GatherStub.cpp",
-  "PlussQit/src/CodeM/native/mps/LinalgStub.cpp",
-  "PlussQit/src/CodeM/native/mps/MPSAllocatorStub.cpp",
-  "PlussQit/src/CodeM/native/mps/MPSGraphCacheStub.cpp",
-  "PlussQit/src/CodeM/native/mps/MPSRuntimeStub.cpp",
-  "PlussQit/src/CodeM/native/mps/MatmulStub.cpp",
-  "PlussQit/src/CodeM/native/mps/NonzeroStub.cpp",
-  "PlussQit/src/CodeM/native/mps/ReductionsStub.cpp",
-  "PlussQit/src/CodeM/native/mps/ScatterStub.cpp",
-  "PlussQit/src/CodeM/native/mps/SortingStub.cpp",
-  "PlussQit/src/CodeM/native/mps/StochasticStub.cpp",
-]
-define = ["PLUSSQIT_CPU_BLAS_PROVIDER=0", "PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0", "WIN32", "_WINDOWS"]
+public-define = ["PLUSS_HAS_ACCELERATE=0"]
+define = ["PLUSSQIT_CPU_BLAS_PROVIDER=0", "WIN32", "_WINDOWS"]
 flags = ["-gline-tables-only"]
 
 [target.plussqit_coden]
@@ -353,27 +285,22 @@ type = "static"
 standard = "c++20"
 deps = []
 sources = [
-  "PlussQit/src/CodeN/compat/Dispatch.cpp",
-  "PlussQit/src/CodeN/core/Note.cpp",
-  "PlussQit/src/CodeN/core/NoteCodec.cpp",
-  "PlussQit/src/CodeN/core/NoteNlp.cpp",
-  "PlussQit/src/CodeN/core/NoteRegex.cpp",
-  "PlussQit/src/CodeN/core/NoteTex.cpp",
-  "PlussQit/src/CodeN/core/OpsInternal.cpp",
-  "PlussQit/src/CodeN/core/Printing.cpp",
-  "PlussQit/src/CodeN/core/Regex.cpp",
-  "PlussQit/src/CodeN/core/TokenBatch.cpp",
-  "PlussQit/src/CodeN/core/Tokenizer.cpp",
-  "PlussQit/src/CodeN/native/cpu/TextKernels.cpp",
+  "PlussQit/src/CodeN/compat/*.cpp",
+  "PlussQit/src/CodeN/core/*.cpp",
+  "PlussQit/src/CodeN/native/cpu/*.cpp",
 ]
-include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include"]
-define = ["CODEN_BUILD_MAIN_LIB", "NDEBUG"]
+public-include = ["${gen}", "PlussQit/include", "PlussQit/src", "PlussTils/include"]
+define = ["CODEN_BUILD_MAIN_LIB"]
 flags = ["-fno-omit-frame-pointer"]
 
 [target.plussqit_coden.macos]
-include = ["/opt/homebrew/include"]
+
 define = ["PLUSSQIT_HAS_LIBUNISTRING=1"]
 flags = ["-gline-tables-only"]
+public-link = [
+  "${pack}/lib/libunistring.dylib",
+  "-Wl,-rpath,${pack}/lib",
+]
 
 [target.plussqit_coden.windows]
 define = ["WIN32", "_WINDOWS"]
@@ -383,36 +310,20 @@ flags = ["-gline-tables-only"]
 type = "static"
 standard = "c++20"
 deps = ["plussqit_codem", "plussqit_coden"]
-sources = [
-  "PlussQit/src/CodeH/compat/Dispatch.cpp",
-  "PlussQit/src/CodeH/core/Duration.cpp",
-  "PlussQit/src/CodeH/core/DurationExtras.cpp",
-  "PlussQit/src/CodeH/core/Offsets.cpp",
-  "PlussQit/src/CodeH/core/Printing.cpp",
-  "PlussQit/src/CodeH/core/TimeZone.cpp",
-  "PlussQit/src/CodeH/core/Timeline.cpp",
-  "PlussQit/src/CodeH/core/TimelineIndexAccessor.cpp",
-]
-include = ["${gen}", "PlussQit/src", "PlussQit/include", "PlussTils/include"]
-define = [
-  "CODEH_BUILD_MAIN_LIB",
+sources = ["PlussQit/src/CodeH/compat/*.cpp", "PlussQit/src/CodeH/core/*.cpp"]
+public-define = [
   "CODEH_ENABLE_DURATION_SURFACE",
   "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
   "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSS_HAS_CUDA=0",
-  "NDEBUG",
 ]
+define = ["CODEH_BUILD_MAIN_LIB"]
 flags = ["-fno-omit-frame-pointer"]
 
 [target.plussqit_codeh.macos]
-define = ["ACCELERATE_NEW_LAPACK=1", "PLUSS_HAS_ACCELERATE=1", "PLUSS_HAS_MPS=1"]
 flags = ["-gline-tables-only"]
 
-[target.plussqit_codeh.linux]
-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0"]
-
 [target.plussqit_codeh.windows]
-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0", "WIN32", "_WINDOWS"]
+define = ["WIN32", "_WINDOWS"]
 flags = ["-gline-tables-only"]
 
 [target.pluss]
@@ -420,238 +331,139 @@ type = "static"
 standard = "gnu++20"
 deps = ["plussqit_codeh", "plussqit_codem", "plussqit_coden"]
 sources = [
-  "PlussAI/Ice/core/callback.cpp",
-  "PlussAI/Ice/core/coach.cpp",
-  "PlussAI/Ice/core/model.cpp",
-  "PlussAI/Ice/core/optim.cpp",
-  "PlussAI/Ice/core/platform.cpp",
-  "PlussAI/Ice/core/source.cpp",
-  "PlussAI/Ice/data/dataset.cpp",
-  "PlussAI/Ice/data/time_series_dataset.cpp",
-  "PlussAI/Ice/io/checkpoint.cpp",
-  "PlussAI/Ice/io/kv_artifact.cpp",
-  "PlussAI/Ice/io/state_dict.cpp",
-  "PlussAI/Ice/models/nlp/text_judge.cpp",
-  "PlussAI/Ice/models/rl/action_value_agent.cpp",
-  "PlussAI/Ice/models/ts/autoregressive_forecaster.cpp",
-  "PlussAI/Ice/models/ts/temporal_fusion_transformer.cpp",
-  "PlussAI/Lymph/src/prep.cpp",
-  "PlussAI/Lymph/src/search.cpp",
-  "PlussAI/Lymph/src/select.cpp",
-  "PlussAI/Lymph/src/workflow.cpp",
-  "PlussAI/Lymph/src/workflow_dsl.cpp",
-  "PlussAI/NodeB/core/doc_types.cpp",
-  "PlussAI/NodeB/embed/contextual_embedder.cpp",
-  "PlussAI/NodeB/embed/embedder.cpp",
-  "PlussAI/NodeB/eval/metrics.cpp",
-  "PlussAI/NodeB/io/io_detail.cpp",
-  "PlussAI/NodeB/io/workflow_io.cpp",
-  "PlussAI/NodeB/pipeline/workflow.cpp",
-  "PlussAI/NodeB/registry/registry.cpp",
-  "PlussAI/NodeB/resources/language_assets.cpp",
-  "PlussAI/NodeB/runtime/sequence_runtime.cpp",
-  "PlussAI/NodeB/tasks/deep/sequence_heads.cpp",
-  "PlussAI/NodeB/tasks/deep/token_classifier.cpp",
-  "PlussAI/NodeB/tasks/lemmatizer/lemmatizer.cpp",
-  "PlussAI/NodeB/tasks/matcher/matcher.cpp",
-  "PlussAI/NodeB/tasks/ner/ner.cpp",
-  "PlussAI/NodeB/tasks/sentencizer/sentencizer.cpp",
-  "PlussAI/NodeB/tasks/syntax/syntax.cpp",
-  "PlussAI/NodeB/tasks/tagger/tagger.cpp",
-  "PlussAI/NodeB/tasks/textcat/textcat.cpp",
-  "PlussAI/NodeB/tokenize/rule_tokenizer.cpp",
-  "PlussAI/NodeB/vectorize/vectorize.cpp",
-  "PlussAI/NodeJ/balance/balance.cpp",
-  "PlussAI/NodeJ/classifiers/family_classifier.cpp",
-  "PlussAI/NodeJ/compose/flow.cpp",
-  "PlussAI/NodeJ/core/nodej_contract.cpp",
-  "PlussAI/NodeJ/data/dataframe_bridge.cpp",
-  "PlussAI/NodeJ/feature_select/feature_select.cpp",
-  "PlussAI/NodeJ/inspection/inspection.cpp",
-  "PlussAI/NodeJ/io/flow_bundle.cpp",
-  "PlussAI/NodeJ/metrics/cross_assess.cpp",
-  "PlussAI/NodeJ/metrics/threshold_curve.cpp",
-  "PlussAI/NodeJ/neighbor/spatial_index.cpp",
-  "PlussAI/NodeJ/online/online_linear.cpp",
-  "PlussAI/NodeJ/optim/optimize.cpp",
-  "PlussAI/NodeJ/prep/prep.cpp",
-  "PlussAI/NodeJ/regressors/family_regressor.cpp",
-  "PlussAI/NodeJ/split/split.cpp",
-  "PlussAI/NodeJ/text/sparse_runtime.cpp",
-  "PlussAI/NodeJ/text/text.cpp",
-  "PlussAI/NodeJ/transformers/family_transformer.cpp",
-  "PlussAI/NodeJ/tune/tune.cpp",
-  "PlussAI/NodeK/NN/optim/SGD.cpp",
-  "PlussAI/NodeK/NN/optim/adagrad.cpp",
-  "PlussAI/NodeK/NN/optim/adam.cpp",
-  "PlussAI/NodeK/NN/optim/adamw.cpp",
-  "PlussAI/NodeK/NN/optim/minimax.cpp",
-  "PlussAI/NodeK/NN/optim/nadam.cpp",
-  "PlussAI/NodeK/NN/optim/rmsprop.cpp",
-  "PlussAI/NodeK/kernels/attention.cpp",
-  "PlussAI/NodeK/kernels/cudnn_attention.cpp",
-  "PlussAI/NodeK/kernels/cudnn_conv.cpp",
-  "PlussAI/NodeK/kernels/cudnn_rnn.cpp",
-  "PlussAI/NodeK/kernels/mps_conv_stub.cpp",
-  "PlussAI/NodeK/kernels/mps_rnn_stub.cpp",
-  "PlussAI/NodeK/kernels/transformer.cpp",
-  "PlussAI/NodeK/models/policy.cpp",
-  "PlussAI/NodeK/models/value.cpp",
-  "PlussAI/tools/pluggins.cpp",
-  "PlussAI/utils/utils.cpp",
-  "PlussMa/Actuarial/actuarial_models/foundation.cpp",
-  "PlussMa/Actuarial/actuarial_models/pricing.cpp",
-  "PlussMa/Actuarial/actuarial_models/reserving.cpp",
-  "PlussMa/Actuarial/core/contingencies.cpp",
-  "PlussMa/Actuarial/core/valuation.cpp",
-  "PlussMa/Actuarial/life_contingencies/foundation.cpp",
-  "PlussMa/Actuarial/loss_models/foundation.cpp",
-  "PlussMa/Actuarial/loss_models/operators.cpp",
-  "PlussMa/Eng/circuit/circuit.cpp",
-  "PlussMa/Eng/comms/comms.cpp",
-  "PlussMa/Eng/control/loop/loop.cpp",
-  "PlussMa/Eng/control/lqr/control.cpp",
-  "PlussMa/Eng/control/mpc/mpc.cpp",
-  "PlussMa/Eng/control/pid/pid.cpp",
-  "PlussMa/Eng/control/place/place.cpp",
-  "PlussMa/Eng/fluid/fluid.cpp",
-  "PlussMa/Eng/fluid/transport.cpp",
-  "PlussMa/Eng/lti/pole_zero.cpp",
-  "PlussMa/Eng/lti/response.cpp",
-  "PlussMa/Eng/lti/sim.cpp",
-  "PlussMa/Eng/lti/state.cpp",
-  "PlussMa/Eng/power/power.cpp",
-  "PlussMa/Eng/robot/robot.cpp",
-  "PlussMa/Eng/signal/design.cpp",
-  "PlussMa/Eng/signal/filter.cpp",
-  "PlussMa/Eng/signal/window.cpp",
-  "PlussMa/Eng/structure/structure.cpp",
-  "PlussMa/Eng/thermal/thermal.cpp",
-  "PlussMa/Math/Algebra/groups/math.cpp",
-  "PlussMa/Math/Calculus/Function.cpp",
-  "PlussMa/Math/Calculus/Operator.cpp",
-  "PlussMa/Math/Calculus/Persistence.cpp",
-  "PlussMa/Math/Calculus/PrimitiveRegistry.cpp",
-  "PlussMa/Math/Economics/growth_models/econ.cpp",
-  "PlussMa/Math/Finance/filtering/filtering.cpp",
-  "PlussMa/Math/Finance/hedging/delta_hedge.cpp",
-  "PlussMa/Math/Finance/pricing/american_pde.cpp",
-  "PlussMa/Math/Finance/pricing/american_spectral.cpp",
-  "PlussMa/Math/Finance/pricing/black_scholes.cpp",
-  "PlussMa/Math/Finance/pricing/chord.cpp",
-  "PlussMa/Math/Finance/pricing/cos_early_exercise.cpp",
-  "PlussMa/Math/Finance/pricing/cos_pricing.cpp",
-  "PlussMa/Math/Finance/pricing/exercise.cpp",
-  "PlussMa/Math/Finance/pricing/heston_cos_early_exercise.cpp",
-  "PlussMa/Math/Finance/pricing/heston_sv.cpp",
-  "PlussMa/Math/Finance/pricing/implied_vol.cpp",
-  "PlussMa/Math/Finance/pricing/module_pipeline.cpp",
-  "PlussMa/Math/Finance/pricing/objects.cpp",
-  "PlussMa/Math/Finance/pricing/pde2d.cpp",
-  "PlussMa/Math/Finance/pricing/sabr_analytic.cpp",
-  "PlussMa/Math/Finance/pricing/validation.cpp",
-  "PlussMa/Math/Finance/pricing/vol_bridge.cpp",
-  "PlussMa/Math/Finance/stochastic_processes/econ.cpp",
-  "PlussMa/Math/Finance/stochastic_processes/rates.cpp",
-  "PlussMa/Math/Finance/stochastic_processes/stochastic_vol.cpp",
-  "PlussMa/Math/Finance/stochastic_processes/stochvol_models.cpp",
-  "PlussMa/Math/Numerical/optimization/dfo_minimizers.cpp",
-  "PlussMa/Math/Numerical/optimization/dfo_solver.cpp",
-  "PlussMa/Math/Numerical/optimization/mads_blackbox_minimizers.cpp",
-  "PlussMa/Math/Numerical/optimization/nelder_mead_minimizer.cpp",
-  "PlussMa/Math/Numerical/optimization/pattern_search_minimizer.cpp",
-  "PlussMa/Math/Numerical/optimization/qp.cpp",
-  "PlussMa/NatSci/biology/biophysics/diffusion.cpp",
-  "PlussMa/NatSci/biology/population/lotka_volterra.cpp",
-  "PlussMa/NatSci/biology/systems/gene_networks.cpp",
-  "PlussMa/NatSci/chemistry/kinetics/reactions.cpp",
-  "PlussMa/NatSci/chemistry/quantum/hartree_fock.cpp",
-  "PlussMa/NatSci/common/constants.cpp",
-  "PlussMa/NatSci/common/quantum.cpp",
-  "PlussMa/NatSci/common/units.cpp",
-  "PlussMa/NatSci/physics/astro/black_hole.cpp",
-  "PlussMa/NatSci/physics/fluids/incompressible.cpp",
-  "PlussMa/NatSci/physics/mechanics/hamiltonian.cpp",
-  "PlussMa/NatSci/physics/mechanics/lagrangian.cpp",
-  "PlussMa/State/state.cpp",
-  "PlussMa/Stats/distributions/RandGen/rng.cpp",
-  "PlussMa/Stats/distributions/distr.cpp",
-  "PlussMa/Stats/distributions/distr_generic.cpp",
-  "PlussMa/Stats/distributions/distr_objects_continuous.cpp",
-  "PlussMa/Stats/distributions/distr_objects_discrete.cpp",
-  "PlussMa/Stats/distributions/distr_objects_heavy.cpp",
-  "PlussMa/Stats/distributions/distr_objects_special.cpp",
-  "PlussMa/Stats/inference/hypothesis_testing/gof/gof_tests.cpp",
-  "PlussMa/Stats/inference/hypothesis_testing/nonparametric/nonparametric_tests.cpp",
-  "PlussMa/Stats/inference/hypothesis_testing/parametric/parametric_tests.cpp",
-  "PlussMa/Stats/inference/hypothesis_testing/ts_hypothesis_bridge.cpp",
-  "PlussMa/Stats/regression/glm/glm_regression.cpp",
-  "PlussMa/Stats/regression/linear/ols_regression.cpp",
-  "PlussMa/Stats/regression/poly/poly_regression.cpp",
-  "PlussMa/Stats/regression/quantile/quantile_regression.cpp",
-  "PlussMa/Stats/time_series/specialized/vol_models/egarch.cpp",
-  "PlussMa/Stats/time_series/specialized/vol_models/garch.cpp",
-  "PlussMa/Stats/time_series/specialized/vol_models/gjr.cpp",
-  "PlussMa/Stats/time_series/specialized/vol_models/mv_vol.cpp",
-  "PlussMa/Stats/time_series/ts/core/lag_features.cpp",
-  "PlussMa/Stats/time_series/ts/core/partition.cpp",
-  "PlussMa/Stats/time_series/ts/core/series_ts_transforms.cpp",
-  "PlussMa/Stats/time_series/ts/forecasting/direct/direct_cv_forecaster.cpp",
-  "PlussMa/Stats/time_series/ts/forecasting/direct/direct_forecaster.cpp",
-  "PlussMa/Stats/time_series/ts/modules/arima/arima.cpp",
-  "PlussMa/Stats/time_series/ts/modules/diagnostics/diagnostics.cpp",
-  "PlussMa/Stats/time_series/ts/modules/hypothesis/hypothesis_tests.cpp",
-  "PlussMa/Stats/time_series/ts/modules/plotting/ts_plotting.cpp",
-  "PlussMa/Stats/time_series/ts/modules/ssm/ssm.cpp",
-  "PlussMa/Stats/time_series/ts/modules/var/var.cpp",
-  "PlussMa/Stats/time_series/ts/modules/var/var_structural.cpp",
-  "PlussMa/Stats/time_series/ts/modules/vecm/vecm.cpp",
+  "PlussAI/Ice/core/*.cpp",
+  "PlussAI/Ice/data/*.cpp",
+  "PlussAI/Ice/io/*.cpp",
+  "PlussAI/Ice/models/nlp/*.cpp",
+  "PlussAI/Ice/models/rl/*.cpp",
+  "PlussAI/Ice/models/ts/*.cpp",
+  "PlussAI/Lymph/src/*.cpp",
+  "PlussAI/NodeB/core/*.cpp",
+  "PlussAI/NodeB/embed/*.cpp",
+  "PlussAI/NodeB/eval/*.cpp",
+  "PlussAI/NodeB/io/*.cpp",
+  "PlussAI/NodeB/pipeline/*.cpp",
+  "PlussAI/NodeB/registry/*.cpp",
+  "PlussAI/NodeB/resources/*.cpp",
+  "PlussAI/NodeB/runtime/*.cpp",
+  "PlussAI/NodeB/tasks/deep/*.cpp",
+  "PlussAI/NodeB/tasks/lemmatizer/*.cpp",
+  "PlussAI/NodeB/tasks/matcher/*.cpp",
+  "PlussAI/NodeB/tasks/ner/*.cpp",
+  "PlussAI/NodeB/tasks/sentencizer/*.cpp",
+  "PlussAI/NodeB/tasks/syntax/*.cpp",
+  "PlussAI/NodeB/tasks/tagger/*.cpp",
+  "PlussAI/NodeB/tasks/textcat/*.cpp",
+  "PlussAI/NodeB/tokenize/*.cpp",
+  "PlussAI/NodeB/vectorize/*.cpp",
+  "PlussAI/NodeJ/balance/*.cpp",
+  "PlussAI/NodeJ/classifiers/*.cpp",
+  "PlussAI/NodeJ/compose/*.cpp",
+  "PlussAI/NodeJ/core/*.cpp",
+  "PlussAI/NodeJ/data/*.cpp",
+  "PlussAI/NodeJ/feature_select/*.cpp",
+  "PlussAI/NodeJ/inspection/*.cpp",
+  "PlussAI/NodeJ/io/*.cpp",
+  "PlussAI/NodeJ/metrics/*.cpp",
+  "PlussAI/NodeJ/neighbor/*.cpp",
+  "PlussAI/NodeJ/online/*.cpp",
+  "PlussAI/NodeJ/optim/*.cpp",
+  "PlussAI/NodeJ/prep/*.cpp",
+  "PlussAI/NodeJ/regressors/*.cpp",
+  "PlussAI/NodeJ/split/*.cpp",
+  "PlussAI/NodeJ/text/*.cpp",
+  "PlussAI/NodeJ/transformers/*.cpp",
+  "PlussAI/NodeJ/tune/*.cpp",
+  "PlussAI/NodeK/NN/optim/*.cpp",
+  "PlussAI/NodeK/kernels/*.cpp",
+  "PlussAI/NodeK/models/*.cpp",
+  "PlussAI/tools/*.cpp",
+  "PlussAI/utils/*.cpp",
+  "PlussMa/Actuarial/actuarial_models/*.cpp",
+  "PlussMa/Actuarial/core/*.cpp",
+  "PlussMa/Actuarial/life_contingencies/*.cpp",
+  "PlussMa/Actuarial/loss_models/*.cpp",
+  "PlussMa/Eng/circuit/*.cpp",
+  "PlussMa/Eng/comms/*.cpp",
+  "PlussMa/Eng/control/loop/*.cpp",
+  "PlussMa/Eng/control/lqr/*.cpp",
+  "PlussMa/Eng/control/mpc/*.cpp",
+  "PlussMa/Eng/control/pid/*.cpp",
+  "PlussMa/Eng/control/place/*.cpp",
+  "PlussMa/Eng/fluid/*.cpp",
+  "PlussMa/Eng/lti/*.cpp",
+  "PlussMa/Eng/power/*.cpp",
+  "PlussMa/Eng/robot/*.cpp",
+  "PlussMa/Eng/signal/*.cpp",
+  "PlussMa/Eng/structure/*.cpp",
+  "PlussMa/Eng/thermal/*.cpp",
+  "PlussMa/Math/Algebra/groups/*.cpp",
+  "PlussMa/Math/Calculus/*.cpp",
+  "PlussMa/Math/Economics/growth_models/*.cpp",
+  "PlussMa/Math/Finance/filtering/*.cpp",
+  "PlussMa/Math/Finance/hedging/*.cpp",
+  "PlussMa/Math/Finance/pricing/*.cpp",
+  "PlussMa/Math/Finance/stochastic_processes/*.cpp",
+  "PlussMa/Math/Numerical/optimization/*.cpp",
+  "PlussMa/NatSci/biology/biophysics/*.cpp",
+  "PlussMa/NatSci/biology/population/*.cpp",
+  "PlussMa/NatSci/biology/systems/*.cpp",
+  "PlussMa/NatSci/chemistry/kinetics/*.cpp",
+  "PlussMa/NatSci/chemistry/quantum/*.cpp",
+  "PlussMa/NatSci/common/*.cpp",
+  "PlussMa/NatSci/physics/astro/*.cpp",
+  "PlussMa/NatSci/physics/fluids/*.cpp",
+  "PlussMa/NatSci/physics/mechanics/*.cpp",
+  "PlussMa/State/*.cpp",
+  "PlussMa/Stats/distributions/*.cpp",
+  "PlussMa/Stats/distributions/RandGen/*.cpp",
+  "PlussMa/Stats/inference/hypothesis_testing/*.cpp",
+  "PlussMa/Stats/inference/hypothesis_testing/gof/*.cpp",
+  "PlussMa/Stats/inference/hypothesis_testing/nonparametric/*.cpp",
+  "PlussMa/Stats/inference/hypothesis_testing/parametric/*.cpp",
+  "PlussMa/Stats/regression/glm/*.cpp",
+  "PlussMa/Stats/regression/linear/*.cpp",
+  "PlussMa/Stats/regression/poly/*.cpp",
+  "PlussMa/Stats/regression/quantile/*.cpp",
+  "PlussMa/Stats/time_series/specialized/vol_models/*.cpp",
+  "PlussMa/Stats/time_series/ts/core/*.cpp",
+  "PlussMa/Stats/time_series/ts/forecasting/direct/*.cpp",
+  "PlussMa/Stats/time_series/ts/modules/arima/*.cpp",
+  "PlussMa/Stats/time_series/ts/modules/diagnostics/*.cpp",
+  "PlussMa/Stats/time_series/ts/modules/hypothesis/*.cpp",
+  "PlussMa/Stats/time_series/ts/modules/plotting/*.cpp",
+  "PlussMa/Stats/time_series/ts/modules/ssm/*.cpp",
+  "PlussMa/Stats/time_series/ts/modules/var/*.cpp",
+  "PlussMa/Stats/time_series/ts/modules/vecm/*.cpp",
 ]
-include = [
-  "${gen}",
+public-include = [
   ".",
-  "PlussMic/include",
-  "PlussAI/include",
   "PlussAI",
-  "PlussMic/src",
-  "PlussPl/include",
-  "PlussTils/include",
-  "include",
-  "PlussMic/src",
-  "PlussView/include",
-  "PlussMa/include",
+  "PlussAI/include",
   "PlussMa/Math/Numerical/optimization",
-  "PlussQit/include",
-  "PlussQit/src",
+  "PlussMa/include",
+  "PlussMic/include",
+  "PlussMic/src",
   "PlussPl/include",
-  "PlussTils/include",
 ]
-define = [
-  "CODEH_ENABLE_DURATION_SURFACE",
-  "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
-  "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSS_HAS_CUDA=0",
-  "NDEBUG",
-]
+include = ["include", "PlussView/include"]
 
 [target.pluss.macos]
-sources = ["PlussAI/NodeK/kernels/mps_conv.mm", "PlussAI/NodeK/kernels/mps_rnn.mm"]
-define = ["ACCELERATE_NEW_LAPACK=1", "PLUSS_HAS_ACCELERATE=1", "PLUSS_HAS_MPS=1"]
+sources = ["PlussAI/NodeK/kernels/*.mm"]
 objcxx-flags = ["-fobjc-arc"]
-
-[target.pluss.linux]
-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0"]
+# These kernels are Metal code whether or not CodeM is built with MPS.
+public-link = ["-framework", "Metal", "-framework", "MetalPerformanceShaders", "-framework", "MetalPerformanceShadersGraph", "-framework", "Foundation"]
 
 [target.pluss.windows]
-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0", "WIN32", "_WINDOWS"]
+define = ["WIN32", "_WINDOWS"]
 
 [target.PlussTilsCore]
 type = "static"
 standard = "c++20"
 deps = []
-sources = ["PlussTils/src/doc/doc.cpp", "PlussTils/src/env/env.cpp"]
-include = ["${gen}/pluss/tils", "PlussQit/include", "PlussTils/include"]
-define = ["NDEBUG"]
+sources = ["PlussTils/src/doc/*.cpp", "PlussTils/src/env/*.cpp"]
+public-include = ["PlussTils/include"]
+include = ["${gen}/pluss/tils", "PlussQit/include"]
 flags = ["-fno-omit-frame-pointer"]
 
 [target.PlussTilsCore.macos]
@@ -666,82 +478,108 @@ type = "static"
 standard = "c++20"
 deps = []
 sources = [
-  "PlussTils/view/src/core/html_window.cpp",
-  "PlussTils/view/src/core/session.cpp",
+  "PlussTils/view/src/core/*.cpp",
   "PlussTils/view/src/platform/InHouseHtmlViewer.cpp",
-  "PlussTils/view/src/window/core/runtime.cpp",
-  "PlussTils/view/src/window/core/view_session.cpp",
-  "PlussTils/view/src/window/core/window_registry.cpp",
-  "PlussTils/view/src/window/export/export.cpp",
-  "PlussTils/view/src/window/html/html_document.cpp",
-  "PlussTils/view/src/window/html/html_layout.cpp",
-  "PlussTils/view/src/window/html/html_mapping.cpp",
-  "PlussTils/view/src/window/html/html_scroll.cpp",
-  "PlussTils/view/src/window/html/table_chrome.cpp",
-  "PlussTils/view/src/window/render/async_compositor.cpp",
-  "PlussTils/view/src/window/render/canvas.cpp",
-  "PlussTils/view/src/window/render/software_renderer.cpp",
-  "PlussTils/view/src/window/render/text_raster.cpp",
-  "PlussTils/view/src/window/scene/plot_builder.cpp",
-  "PlussTils/view/src/window/scene/scene.cpp",
-  "PlussTils/view/src/window/scene/table_builder.cpp",
-  "PlussTils/view/src/window/shell/null_shell.cpp",
-  "PlussTils/view/src/window/shell/shell_factory.cpp",
-  "PlussTils/view/src/window/text/text_layout.cpp",
+  "PlussTils/view/src/window/core/*.cpp",
+  "PlussTils/view/src/window/export/*.cpp",
+  "PlussTils/view/src/window/html/*.cpp",
+  "PlussTils/view/src/window/render/*.cpp",
+  "PlussTils/view/src/window/scene/*.cpp",
+  "PlussTils/view/src/window/shell/*.cpp",
+  "PlussTils/view/src/window/text/*.cpp",
 ]
-include = ["PlussTils/include", "PlussTils/view/src"]
-define = ["PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0", "NDEBUG"]
+public-include = ["PlussTils/include"]
+include = ["PlussTils/view/src"]
+public-define = ["PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0"]
 flags = ["-fno-omit-frame-pointer"]
 
 [target.PlussTilsView.macos]
 sources = [
-  "PlussTils/view/src/platform/MacHtmlViewer.mm",
-  "PlussTils/view/src/window/render/text_raster_native_macos.mm",
-  "PlussTils/view/src/window/shell/CocoaWindowShell.mm",
+  "PlussTils/view/src/platform/*.mm",
+  "PlussTils/view/src/window/render/*.mm",
+  "PlussTils/view/src/window/shell/*.mm",
 ]
-define = [
-  "PLUSSTILS_VIEW_HAVE_LIBZIP=1",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-]
-flags = ["-gline-tables-only"]
-objcxx-flags = ["-fobjc-arc"]
-
-[target.PlussTilsView.linux]
-sources = [
+exclude = [
   "PlussTils/view/src/window/render/text_raster_native_freetype.cpp",
+  "PlussTils/view/src/window/render/text_raster_native_windows.cpp",
+  "PlussTils/view/src/window/shell/Win32WindowShell.cpp",
   "PlussTils/view/src/window/shell/X11WindowShell.cpp",
 ]
-include = ["/usr/include/freetype2"]
-define = [
-  "PLUSSTILS_VIEW_HAVE_FREETYPE=1",
-  "PLUSSTILS_VIEW_HAVE_LIBZIP=1",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
-  "PLUSSTILS_VIEW_HAVE_XINPUT2=1",
+public-define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1", "PLUSSTILS_VIEW_HAVE_X11_SHELL=0"]
+define = ["PLUSSTILS_VIEW_HAVE_LIBZIP=1"]
+flags = ["-gline-tables-only"]
+objcxx-flags = ["-fobjc-arc"]
+public-link = [
+  "${pack}/lib/libzip.a",
+  "${pack}/lib/libbz2.a",
+  "${pack}/lib/libz.a",
+  "-framework",
+  "Cocoa",
+  "-framework",
+  "UniformTypeIdentifiers",
+  "-framework",
+  "WebKit",
+  "-framework",
+  "QuartzCore",
+  "-framework",
+  "CoreText",
+  "-framework",
+  "CoreFoundation",
+  "-framework",
+  "CoreGraphics",
+  "-framework",
+  "CoreVideo",
+  "-framework",
+  "Metal",
 ]
 
-[target.PlussTilsView.windows]
-sources = [
+[target.PlussTilsView.linux]
+exclude = [
   "PlussTils/view/src/window/render/text_raster_native_windows.cpp",
   "PlussTils/view/src/window/shell/Win32WindowShell.cpp",
 ]
-define = [
-  "PLUSSTILS_VIEW_HAVE_LIBZIP=0",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "WIN32",
-  "_WINDOWS",
+include = ["/usr/include/freetype2"]
+public-define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_X11_SHELL=1"]
+define = ["PLUSSTILS_VIEW_HAVE_FREETYPE=1", "PLUSSTILS_VIEW_HAVE_LIBZIP=1", "PLUSSTILS_VIEW_HAVE_XINPUT2=1"]
+public-link = [
+  "${pack}/lib/libzip.a",
+  "${pack}/lib/libbz2.a",
+  "${pack}/lib/libz.a",
+  "-lXi",
+  "-lXext",
+  "-lX11",
+  "-lfreetype",
 ]
+
+[target.PlussTilsView.windows]
+exclude = [
+  "PlussTils/view/src/window/render/text_raster_native_freetype.cpp",
+  "PlussTils/view/src/window/shell/X11WindowShell.cpp",
+]
+public-define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_X11_SHELL=0"]
+define = ["PLUSSTILS_VIEW_HAVE_LIBZIP=0", "WIN32", "_WINDOWS"]
 flags = ["-gline-tables-only"]
+public-link = [
+  "${pack}/lib/zip.lib",
+  "${pack}/lib/bz2.lib",
+  "${pack}/lib/libzs.lib",
+  "-ladvapi32",
+  "-lbcrypt",
+  "-luser32",
+  "-lgdi32",
+  "-lcomdlg32",
+  "-lshell32",
+  "-lole32",
+  "-loleaut32",
+  "-luuid",
+]
 
 [target.PlussBI]
 type = "static"
 standard = "c++20"
 deps = []
-sources = ["PlussTils/src/PlussBI/runtime/BrowserExport.cpp"]
-include = ["PlussTils/include", "PlussTils/third_party/httplib"]
-define = ["NDEBUG"]
+sources = ["PlussTils/src/PlussBI/runtime/*.cpp"]
+public-include = ["include", "PlussTils/include", "PlussTils/third_party/httplib"]
 flags = ["-fno-omit-frame-pointer"]
 
 [target.PlussBI.macos]
@@ -756,81 +594,24 @@ type = "static"
 standard = "c++20"
 deps = ["pluss"]
 sources = [
-  "PlussPl/src/engines/spatex/spatex.cpp",
-  "PlussPl/src/plotism/core/lens_trace.cpp",
-  "PlussPl/src/plotism/core/pane.cpp",
-  "PlussPl/src/plotism/core/studio.cpp",
-  "PlussPl/src/plotism/core/theme.cpp",
-  "PlussPl/src/plotism/render/export_frontend.cpp",
-  "PlussPl/src/plotism/render/renderer.cpp",
-  "PlussPl/src/plotism/views/views.cpp",
-  "PlussPl/src/plotism/views/views_analysis.cpp",
-  "PlussPl/src/plotism/views/views_axes.cpp",
-  "PlussPl/src/plotism/views/views_data.cpp",
-  "PlussPl/src/plotism/views/views_histogram.cpp",
-  "PlussPl/src/plotism/views/views_look.cpp",
-  "PlussPl/src/plotism/views/views_series.cpp",
+  "PlussPl/src/engines/spatex/*.cpp",
+  "PlussPl/src/plotism/core/*.cpp",
+  "PlussPl/src/plotism/render/*.cpp",
+  "PlussPl/src/plotism/views/*.cpp",
 ]
-include = [
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/third_party/httplib",
-  "${gen}",
-  ".",
-  "PlussMic/include",
-  "PlussAI/include",
-  "PlussAI",
-  "PlussMic/src",
-  "PlussPl/include",
-  "PlussTils/include",
-  "PlussMa/include",
-  "PlussMa/Math/Numerical/optimization",
-  "PlussQit/include",
-  "PlussQit/src",
-]
-define = [
-  "CODEH_ENABLE_DURATION_SURFACE",
-  "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
-  "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
-  "PLUSS_HAS_CUDA=0",
-  "NDEBUG",
-]
+include = ["include", "PlussTils/third_party/httplib"]
+define = ["PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0"]
 flags = ["-fno-omit-frame-pointer"]
 
 [target.PlussPl.macos]
-define = [
-  "ACCELERATE_NEW_LAPACK=1",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_MPS=1",
-]
+define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1", "PLUSSTILS_VIEW_HAVE_X11_SHELL=0"]
 flags = ["-gline-tables-only"]
 
 [target.PlussPl.linux]
-define = [
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-]
+define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_X11_SHELL=1"]
 
 [target.PlussPl.windows]
-define = [
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-  "WIN32",
-  "_WINDOWS",
-]
+define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_X11_SHELL=0", "WIN32", "_WINDOWS"]
 flags = ["-gline-tables-only"]
 
 [target.PlussMic]
@@ -838,295 +619,113 @@ type = "static"
 standard = "c++20"
 deps = ["PlussPl", "PlussTilsCore", "PlussTilsView", "PlussBI", "pluss"]
 sources = [
-  "PlussMic/converters.cpp",
-  "PlussMic/src/bundle/Locus.cpp",
-  "PlussMic/src/bundle/LocusPull.cpp",
-  "PlussMic/src/bundle/Nexus.cpp",
-  "PlussMic/src/bundle/WorkspaceStore.cpp",
-  "PlussMic/src/common/AlignmentPolicy.cpp",
-  "PlussMic/src/common/FillValue.cpp",
-  "PlussMic/src/common/ObservationDomain.cpp",
-  "PlussMic/src/common/Policy.cpp",
-  "PlussMic/src/kindle/Archive.cpp",
-  "PlussMic/src/kindle/Catalog.cpp",
-  "PlussMic/src/kindle/Ragged.cpp",
-  "PlussMic/src/kindle/Stream.cpp",
-  "PlussMic/src/kindle/display/Display.cpp",
-  "PlussMic/src/kindle/display/GridModel.cpp",
-  "PlussMic/src/kindle/io/ArchiveIO.cpp",
-  "PlussMic/src/kindle/io/CatalogIO.cpp",
-  "PlussMic/src/loader/CsvLoader.cpp",
-  "PlussMic/src/loader/ExcelLoader.cpp",
-  "PlussMic/src/loader/Loader.cpp",
-  "PlussMic/src/loader/SourceResolver.cpp",
-  "PlussMic/src/loader/parallel_csv_reader.cpp",
-  "PlussMic/src/relational/Codec.cpp",
-  "PlussMic/src/relational/Links.cpp",
-  "PlussMic/src/relational/Match.cpp",
-  "PlussMic/src/relational/Pull.cpp",
-  "PlussMic/src/relational/Types.cpp",
-  "PlussMic/src/scribble/Axel.cpp",
-  "PlussMic/src/scribble/Registry.cpp",
-  "PlussMic/src/scribble/Slot.cpp",
-  "PlussMic/src/table/Atlas.cpp",
-  "PlussMic/src/table/DataFrame.cpp",
-  "PlussMic/src/table/Shelf.cpp",
-  "PlussMic/src/table/display/Display.cpp",
-  "PlussMic/src/table/display/RaggedGrid.cpp",
-  "PlussMic/src/table/display/StackPage.cpp",
-  "PlussMic/src/table/io/AtlasIO.cpp",
-  "PlussMic/src/table/io/CsvSchemaConvert.cpp",
-  "PlussMic/src/table/io/DataFrameIO.cpp",
-  "PlussMic/src/table/io/ShelfIO.cpp",
-  "PlussMic/src/table/io/SnapshotCsv.cpp",
-  "PlussMic/src/table/ops/DataFrameAxisMatch.cpp",
-  "PlussMic/src/table/ops/DataFrameReshape.cpp",
-  "PlussMic/src/table/plot/AtlasPlot.cpp",
-  "PlussMic/src/table/plot/DataFramePlot.cpp",
-  "PlussMic/src/table/plot/ShelfPlot.cpp",
-  "PlussMic/src/table/plot/atlas/AtlasPlotAccessor.cpp",
-  "PlussMic/src/table/plot/detail/Plot3DConfig.cpp",
-  "PlussMic/src/table/sql/DataFrameSql.cpp",
+  "PlussMic/*.cpp",
+  "PlussMic/src/bundle/*.cpp",
+  "PlussMic/src/common/*.cpp",
+  "PlussMic/src/kindle/*.cpp",
+  "PlussMic/src/kindle/display/*.cpp",
+  "PlussMic/src/kindle/io/*.cpp",
+  "PlussMic/src/loader/*.cpp",
+  "PlussMic/src/relational/*.cpp",
+  "PlussMic/src/scribble/*.cpp",
+  "PlussMic/src/table/*.cpp",
+  "PlussMic/src/table/display/*.cpp",
+  "PlussMic/src/table/io/*.cpp",
+  "PlussMic/src/table/ops/*.cpp",
+  "PlussMic/src/table/plot/*.cpp",
+  "PlussMic/src/table/plot/atlas/*.cpp",
+  "PlussMic/src/table/plot/detail/*.cpp",
+  "PlussMic/src/table/sql/*.cpp",
 ]
-include = [
-  "PlussMic",
-  "PlussMic/src",
-  "PlussMic/include",
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/third_party/httplib",
-  "${gen}",
-  ".",
-  "PlussAI/include",
-  "PlussAI",
-  "PlussMic/src",
-  "PlussPl/include",
-  "PlussTils/include",
-  "PlussMa/include",
-  "PlussMa/Math/Numerical/optimization",
-  "PlussQit/include",
-  "PlussQit/src",
-]
-define = [
-  "CODEH_ENABLE_DURATION_SURFACE",
-  "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
-  "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSSMIC_HAS_CURL=1",
-  "PLUSSMIC_HAS_LIBZIP=1",
-  "PLUSSMIC_HAS_PARQUET_CPP=1",
-  "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
-  "PLUSS_HAS_CUDA=0",
-  "NDEBUG",
-]
+public-include = ["PlussMic"]
+define = ["PLUSSMIC_HAS_CURL=1", "PLUSSMIC_HAS_LIBZIP=1", "PLUSSMIC_HAS_PARQUET_CPP=1"]
 flags = ["-fno-omit-frame-pointer"]
 
 [target.PlussMic.macos]
-define = [
-  "ACCELERATE_NEW_LAPACK=1",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_MPS=1",
-]
+define = ["SIMDJSON_THREADS_ENABLED=1", "URI_STATIC_BUILD"]
 flags = ["-gline-tables-only"]
+public-link = [
+  "${pack}/lib/libparquet.a",
+  "${pack}/lib/libthrift.a",
+  "${pack}/lib/libarrow.a",
+  "${pack}/lib/liburiparser.a",
+  "${pack}/lib/libzstd.a",
+  "${pack}/lib/libsnappy.a",
+  "${pack}/lib/libsimdjson.a",
+  "${pack}/lib/liblz4.a",
+  "${pack}/lib/libbrotlidec.a",
+  "${pack}/lib/libbrotlienc.a",
+  "${pack}/lib/libbrotlicommon.a",
+  "${pack}/lib/libssl.a",
+  "${pack}/lib/libcrypto.a",
+  "${pack}/lib/libzip.a",
+  "${pack}/lib/libz.a",
+  "${pack}/lib/libbz2.a",
+  "-lcurl",
+  "-lsqlite3",
+]
 
 [target.PlussMic.linux]
-define = [
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-  "SIMDJSON_THREADS_ENABLED=1",
-  "URI_STATIC_BUILD",
+define = ["SIMDJSON_THREADS_ENABLED=1", "URI_STATIC_BUILD"]
+public-link = [
+  "${pack}/lib/libzip.a",
+  "${pack}/lib/libparquet.a",
+  "${pack}/lib/libthrift.a",
+  "-lpthread",
+  "${pack}/lib/libarrow.a",
+  "${pack}/lib/libbz2.a",
+  "${pack}/lib/libz.a",
+  "${pack}/lib/libssl.a",
+  "${pack}/lib/libcrypto.a",
+  "${pack}/lib/libbrotlienc.a",
+  "${pack}/lib/libbrotlidec.a",
+  "${pack}/lib/libbrotlicommon.a",
+  "-lm",
+  "${pack}/lib/liblz4.a",
+  "${pack}/lib/libsimdjson.a",
+  "${pack}/lib/libsnappy.a",
+  "${pack}/lib/libzstd.a",
+  "${pack}/lib/liburiparser.a",
+  "-ldl",
+  "-lrt",
+  "-lcurl",
+  "${pack}/lib/libzip.a",
+  "-lsqlite3",
 ]
 
 [target.PlussMic.windows]
-include = ["${env:PLUSS_DEPS}/include"]
 define = [
   "ARROW_FLIGHT_SQL_STATIC",
   "ARROW_FLIGHT_STATIC",
   "ARROW_STATIC",
   "CURL_STATICLIB",
   "PARQUET_STATIC",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
   "SIMDJSON_THREADS_ENABLED=1",
   "URI_STATIC_BUILD",
   "WIN32",
   "_WINDOWS",
 ]
 flags = ["-gline-tables-only"]
-
-[dependency.plusstils_parallel_tests_links]
-
-[dependency.plusstils_parallel_tests_links.macos]
-link = [
-  "-framework",
-  "Accelerate",
-  "-framework",
-  "Metal",
-  "-framework",
-  "MetalPerformanceShaders",
-  "-framework",
-  "Foundation",
-  "-framework",
-  "MetalPerformanceShadersGraph",
-  "/opt/homebrew/lib/libunistring.dylib",
-]
-
-[dependency.plusstils_parallel_tests_links.linux]
-link = []
-
-[dependency.plusstils_parallel_tests_links.windows]
-link = ["-lkernel32", "-luser32", "-lgdi32", "-lwinspool", "-lshell32", "-lole32", "-loleaut32", "-luuid", "-lcomdlg32", "-ladvapi32"]
-
-[target.plusstils_parallel_tests]
-type = "test"
-deps = [
-  "PlussTilsCore",
-  "pluss",
-  "plussqit_codeh",
-  "plussqit_codem",
-  "plussqit_coden",
-  "plusstils_parallel_tests_links",
-]
-pch = "none"
-sources = ["PlussTils/test/parallel_tests.cpp"]
-include = [
-  "PlussTils/include",
-  "${gen}",
-  ".",
-  "PlussMic/include",
-  "PlussAI/include",
-  "PlussAI",
-  "PlussMic/src",
-  "PlussPl/include",
-  "PlussTils/include",
-  "PlussMa/include",
-  "PlussMa/Math/Numerical/optimization",
-  "PlussQit/include",
-  "PlussQit/src",
-]
-define = [
-  "CODEH_ENABLE_DURATION_SURFACE",
-  "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
-  "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSS_HAS_CUDA=0",
-  "NDEBUG",
-]
-
-[target.plusstils_parallel_tests.macos]
-define = ["ACCELERATE_NEW_LAPACK=1", "PLUSS_HAS_ACCELERATE=1", "PLUSS_HAS_MPS=1"]
-
-[target.plusstils_parallel_tests.linux]
-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0"]
-
-[target.plusstils_parallel_tests.windows]
-define = ["PLUSS_HAS_ACCELERATE=0", "PLUSS_HAS_MPS=0", "WIN32", "_WINDOWS"]
-
-[dependency.plussmic_kindle_catalog_tests_links]
-
-[dependency.plussmic_kindle_catalog_tests_links.macos]
-link = [
-  "-Wl,-rpath,${env:PLUSS_DEPS}/lib",
-  "${env:PLUSS_DEPS}/lib/libparquet.1200.0.0.dylib",
-  "${env:PLUSS_DEPS}/lib/libarrow.1200.0.0.dylib",
-  "${env:PLUSS_DEPS}/lib/libcurl.dylib",
-  "${env:PLUSS_DEPS}/lib/libzip.dylib",
-  "-framework",
-  "Cocoa",
-  "-framework",
-  "UniformTypeIdentifiers",
-  "-framework",
-  "WebKit",
-  "-framework",
-  "QuartzCore",
-  "-framework",
-  "CoreText",
-  "-framework",
-  "CoreFoundation",
-  "-framework",
-  "CoreGraphics",
-  "-framework",
-  "CoreVideo",
-  "-framework",
-  "Accelerate",
-  "-framework",
-  "Metal",
-  "-framework",
-  "MetalPerformanceShaders",
-  "-framework",
-  "Foundation",
-  "-framework",
-  "MetalPerformanceShadersGraph",
-  "/opt/homebrew/lib/libunistring.dylib",
-  "${env:PLUSS_DEPS}/lib/libsqlite3.dylib",
-]
-
-[dependency.plussmic_kindle_catalog_tests_links.linux]
-link = [
-  "${env:PLUSS_DEPS}/lib/libzip.a",
-  "${env:PLUSS_DEPS}/lib/libparquet.a",
-  "${env:PLUSS_DEPS}/lib/libthrift.a",
-  "-lpthread",
-  "${env:PLUSS_DEPS}/lib/libarrow.a",
-  "${env:PLUSS_DEPS}/lib/libbz2.a",
-  "${env:PLUSS_DEPS}/lib/libz.a",
-  "${env:PLUSS_DEPS}/lib/libssl.a",
-  "${env:PLUSS_DEPS}/lib/libcrypto.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlienc.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlidec.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlicommon.a",
-  "-lm",
-  "${env:PLUSS_DEPS}/lib/liblz4.a",
-  "${env:PLUSS_DEPS}/lib/libsimdjson.a",
-  "${env:PLUSS_DEPS}/lib/libsnappy.a",
-  "${env:PLUSS_DEPS}/lib/libzstd.a",
-  "${env:PLUSS_DEPS}/lib/liburiparser.a",
-  "-ldl",
-  "-lrt",
-  "-lcurl",
-  "${env:PLUSS_DEPS}/lib/libzip.a",
-  "-lXi",
-  "-lXext",
-  "-lX11",
-  "-lfreetype",
-  "-lsqlite3",
-]
-
-[dependency.plussmic_kindle_catalog_tests_links.windows]
-link = [
-  "${env:PLUSS_DEPS}/lib/zip.lib",
-  "${env:PLUSS_DEPS}/lib/parquet.lib",
-  "${env:PLUSS_DEPS}/lib/thriftmd.lib",
-  "${env:PLUSS_DEPS}/lib/arrow.lib",
-  "${env:PLUSS_DEPS}/lib/bz2.lib",
-  "${env:PLUSS_DEPS}/lib/libssl.lib",
-  "${env:PLUSS_DEPS}/lib/libcrypto.lib",
-  "${env:PLUSS_DEPS}/lib/brotlienc.lib",
-  "${env:PLUSS_DEPS}/lib/brotlidec.lib",
-  "${env:PLUSS_DEPS}/lib/brotlicommon.lib",
-  "${env:PLUSS_DEPS}/lib/lz4.lib",
-  "${env:PLUSS_DEPS}/lib/simdjson.lib",
-  "${env:PLUSS_DEPS}/lib/snappy.lib",
-  "${env:PLUSS_DEPS}/lib/zstd.lib",
-  "${env:PLUSS_DEPS}/lib/uriparser.lib",
-  "${env:PLUSS_DEPS}/lib/libcurl.lib",
+public-link = [
+  "${pack}/lib/zip.lib",
+  "${pack}/lib/parquet.lib",
+  "${pack}/lib/thriftmd.lib",
+  "${pack}/lib/arrow.lib",
+  "${pack}/lib/bz2.lib",
+  "${pack}/lib/libssl.lib",
+  "${pack}/lib/libcrypto.lib",
+  "${pack}/lib/brotlienc.lib",
+  "${pack}/lib/brotlidec.lib",
+  "${pack}/lib/brotlicommon.lib",
+  "${pack}/lib/lz4.lib",
+  "${pack}/lib/simdjson.lib",
+  "${pack}/lib/snappy.lib",
+  "${pack}/lib/zstd.lib",
+  "${pack}/lib/uriparser.lib",
+  "${pack}/lib/libcurl.lib",
   "-ladvapi32",
   "-lbcrypt",
-  "${env:PLUSS_DEPS}/lib/libzs.lib",
+  "${pack}/lib/libzs.lib",
   "-lcrypt32",
   "-lsecur32",
   "-lws2_32",
@@ -1135,7 +734,7 @@ link = [
   "-lgdi32",
   "-lcomdlg32",
   "-lshell32",
-  "${env:PLUSS_DEPS}/lib/sqlite3.lib",
+  "${pack}/lib/sqlite3.lib",
   "-lkernel32",
   "-luser32",
   "-lgdi32",
@@ -1148,482 +747,1742 @@ link = [
   "-ladvapi32",
 ]
 
-[target.plussmic_kindle_catalog_tests]
+[dependency.catch2]
+
+[dependency.catch2.macos]
+link = ["${pack}/lib/manual-link/libCatch2Main.a", "${pack}/lib/libCatch2.a"]
+
+[dependency.catch2.linux]
+link = ["${pack}/lib/manual-link/libCatch2Main.a", "${pack}/lib/libCatch2.a"]
+
+[dependency.catch2.windows]
+link = ["${pack}/lib/manual-link/Catch2Main.lib", "${pack}/lib/Catch2.lib"]
+
+# ---- the download -----------------------------------------------------------------------------------
+
+[package]
+name = "plussii-cpp"
+version = "0.0.6"
+targets = ["pluss_cli", "PlussMic", "PlussPl", "PlussBI", "PlussTilsView", "PlussTilsCore", "pluss", "plussqit_codeh", "plussqit_coden", "plussqit_codem"]
+rename = { pluss_cli = "pluss" }
+include = ["include", "include/PlussMa/Math/Numerical/optimization"]
+templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md", "lib/cmake/Pluss/PlussConfig.cmake" = "cmake/PlussPrebuilt.cmake.in", "lib/cmake/Pluss/PlussConfigVersion.cmake" = "cmake/PlussPrebuiltVersion.cmake.in" }
+
+[package.files]
+"include" = [
+  "PlussAI/include/**/*.h",
+  "PlussMa/include/**/*.h",
+  "PlussMic/include/**/*.h",
+  "PlussPl/include/**/*.h",
+  "PlussTils/include/**/*.h",
+  "PlussQit/include/**/*",
+  "!PlussAI/include/pluss/ai/lymph/quick.h",
+  "!PlussQit/include/**/optim.h",
+  "!PlussQit/include/**/optim_fwd.h",
+  "!PlussQit/include/**/parameter_pack.h",
+  "!PlussQit/include/**/cmake_run_commands.txt",
+]
+"include/pluss" = [
+  "${gen}/pluss/version.h",
+]
+"include/pluss/bi" = [
+  "${gen}/pluss/bi/dashboard_assets.h",
+]
+"include/NodeK" = [
+  "PlussAI/NodeK/**/*.h",
+]
+"include/bundle" = [
+  "PlussMic/src/bundle/**/*.h",
+]
+"include/relational" = [
+  "PlussMic/src/relational/**/*.h",
+]
+"include/loader" = [
+  "PlussMic/src/loader/**/*.h",
+]
+"include/table" = [
+  "PlussMic/src/table/**/*.h",
+]
+"include/kindle" = [
+  "PlussMic/src/kindle/**/*.h",
+]
+"include/scribble" = [
+  "PlussMic/src/scribble/**/*.h",
+]
+"include/common" = [
+  "PlussMic/src/common/**/*.h",
+]
+"include/PlussMa/Math/Numerical/optimization" = [
+  "PlussMa/Math/Numerical/optimization/**/*.h",
+  "!PlussMa/Math/Numerical/optimization/**/test/**",
+  "!PlussMa/Math/Numerical/optimization/**/docs/**",
+]
+"include/CodeM" = [
+  "PlussQit/src/CodeM/CodeM.h",
+]
+"include/CodeM/core" = [
+  "PlussQit/src/CodeM/core/**/*.h",
+]
+"include/CodeM/compat" = [
+  "PlussQit/src/CodeM/compat/**/*.h",
+]
+"include/CodeM/Indexing" = [
+  "PlussQit/src/CodeM/Indexing/**/*.h",
+]
+"include/CodeM/Traverse" = [
+  "PlussQit/src/CodeM/Traverse/**/*.h",
+]
+"include/CodeM/native" = [
+  "PlussQit/src/CodeM/native/**/*.h",
+]
+"include/CodeN/core" = [
+  "PlussQit/src/CodeN/core/**/*.h",
+]
+"include/CodeN/compat" = [
+  "PlussQit/src/CodeN/compat/**/*.h",
+  "PlussQit/src/CodeN/compat/**/*.inc",
+]
+"include/CodeN/generated" = [
+  "PlussQit/src/CodeN/generated/**/*.h",
+  "PlussQit/src/CodeN/generated/**/*.inc",
+]
+"include/MSharp" = [
+  "PlussQit/src/MSharp/**/*.h",
+]
+"include/Flame" = [
+  "PlussQit/src/Flame/**/*.h",
+]
+"include/CodeH/core" = [
+  "PlussQit/src/CodeH/core/**/*.h",
+]
+"include/CodeH/compat" = [
+  "PlussQit/src/CodeH/compat/**/*.h",
+]
+"include/CodeM/generated" = [
+  "${gen}/CodeM/generated/*",
+]
+"include/CodeM/Series" = [
+  "${gen}/CodeM/Series/*",
+]
+"include/CodeH/generated" = [
+  "${gen}/CodeH/generated/*",
+]
+"share/doc/plussii-cpp" = [
+  "LICENSE",
+  "LICENSE_PYTORCH",
+  "NOTICE.md",
+]
+"share/pluss/docs" = [
+  "${gen}/docs/docs.pack",
+]
+"share/pluss/notebook" = [
+  "PlussTils/tools/notebook/pluss_kernel.py",
+  "PlussTils/tools/notebook/install_kernel.py",
+  "PlussTils/tools/notebook/kernel_check.py",
+  "PlussTils/tools/notebook/kernel_manage.py",
+  "PlussTils/tools/notebook/engine.cpp",
+  "PlussTils/tools/notebook/cell_check.py",
+  "PlussTils/tools/notebook/make_library.py",
+]
+"share/pluss/notebook/vscode" = [
+  "PlussTils/tools/notebook/vscode/package.json",
+  "PlussTils/tools/notebook/vscode/extension.js",
+]
+"share/pluss/plusspl/flash_datasets" = [
+  "PlussPl/data/flash_datasets/**/*",
+]
+"share/licenses/PlussII" = [
+  "${pack}/licenses/*",
+]
+
+# ---- the pluss command and the programs with a name or sources of their own
+
+[target.eng_control_lqr_test]
 type = "test"
-deps = [
-  "PlussMic",
-  "PlussPl",
-  "PlussTilsCore",
-  "PlussTilsView",
-  "PlussBI",
-  "pluss",
-  "plussqit_codeh",
-  "plussqit_codem",
-  "plussqit_coden",
-  "plussmic_kindle_catalog_tests_links",
-]
+sources = ["PlussMa/Eng/control/lqr/test/control_test.cpp"]
+deps = ["pluss"]
 pch = "none"
-sources = ["PlussMic/test/kindle_catalog_tests.cpp"]
-include = [
-  "PlussMic",
-  "PlussMic/src",
-  "PlussMic/include",
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/third_party/httplib",
-  "${gen}",
-  ".",
-  "PlussAI/include",
-  "PlussAI",
-  "PlussMic/src",
-  "PlussPl/include",
-  "PlussTils/include",
-  "PlussMa/include",
-  "PlussMa/Math/Numerical/optimization",
-  "PlussQit/include",
-  "PlussQit/src",
-]
-define = [
-  "CODEH_ENABLE_DURATION_SURFACE",
-  "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
-  "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\"",
-  "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
-  "PLUSS_HAS_CUDA=0",
-  "NDEBUG",
-]
 
-[target.plussmic_kindle_catalog_tests.macos]
-define = [
-  "ACCELERATE_NEW_LAPACK=1",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_MPS=1",
-]
+[target.natsci_thermo_bench]
+default = false
+sources = ["PlussMa/NatSci/physics/thermo/bench/species_bench.cpp"]
+deps = ["pluss"]
 
-[target.plussmic_kindle_catalog_tests.linux]
-define = [
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-]
+[target.pluss_cli]
+sources = ["PlussTils/tools/pluss_cli/main.cpp"]
+include = ["${gen}"]
 
-[target.plussmic_kindle_catalog_tests.windows]
-include = ["${env:PLUSS_DEPS}/include"]
-define = [
-  "CURL_STATICLIB",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-  "WIN32",
-  "_WINDOWS",
+[target.plussma_calculus_contract_test]
+type = "test"
+sources = [
+  "PlussMa/Math/Calculus/test/calculus_contract_test.cpp",
+  "PlussMa/Math/Calculus/test/complex_calculus_test.cpp",
+  "PlussMa/Math/Calculus/test/differential_execution_test.cpp",
+  "PlussMa/Math/Calculus/test/extension_closure_test.cpp",
+  "PlussMa/Math/Calculus/test/fourier_series_operators_test.cpp",
+  "PlussMa/Math/Calculus/test/function_execution_test.cpp",
+  "PlussMa/Math/Calculus/test/geometry_operators_test.cpp",
+  "PlussMa/Math/Calculus/test/integral_execution_test.cpp",
+  "PlussMa/Math/Calculus/test/integral_transform_operators_test.cpp",
+  "PlussMa/Math/Calculus/test/malliavin_operators_test.cpp",
+  "PlussMa/Math/Calculus/test/measure_operators_test.cpp",
+  "PlussMa/Math/Calculus/test/multivariable_execution_test.cpp",
+  "PlussMa/Math/Calculus/test/operator_execution_test.cpp",
+  "PlussMa/Math/Calculus/test/production_closure_test.cpp",
+  "PlussMa/Math/Calculus/test/simplification_domain_test.cpp",
+  "PlussMa/Math/Calculus/test/stochastic_operators_test.cpp",
+  "PlussMa/Math/Calculus/test/system_integration_test.cpp",
+  "PlussMa/Math/Calculus/test/taylor_operators_test.cpp",
+  "PlussMa/Math/Calculus/test/tensor_primitives_test.cpp",
 ]
+deps = ["pluss", "catch2"]
+pch = "none"
 
-[dependency.plussmic_table_csv_tests_links]
+[target.plussmic_bi_serve_tests]
+type = "test"
+sources = ["PlussMic/test/pluss_bi_serve_test.cpp"]
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+pch = "none"
 
-[dependency.plussmic_table_csv_tests_links.macos]
-link = [
-  "-Wl,-rpath,${env:PLUSS_DEPS}/lib",
-  "${env:PLUSS_DEPS}/lib/libparquet.1200.0.0.dylib",
-  "${env:PLUSS_DEPS}/lib/libarrow.1200.0.0.dylib",
-  "${env:PLUSS_DEPS}/lib/libcurl.dylib",
-  "${env:PLUSS_DEPS}/lib/libzip.dylib",
-  "-framework",
-  "Cocoa",
-  "-framework",
-  "UniformTypeIdentifiers",
-  "-framework",
-  "WebKit",
-  "-framework",
-  "QuartzCore",
-  "-framework",
-  "CoreText",
-  "-framework",
-  "CoreFoundation",
-  "-framework",
-  "CoreGraphics",
-  "-framework",
-  "CoreVideo",
-  "-framework",
-  "Accelerate",
-  "-framework",
-  "Metal",
-  "-framework",
-  "MetalPerformanceShaders",
-  "-framework",
-  "Foundation",
-  "-framework",
-  "MetalPerformanceShadersGraph",
-  "/opt/homebrew/lib/libunistring.dylib",
-  "${env:PLUSS_DEPS}/lib/libsqlite3.dylib",
-]
+[target.plussmic_bi_tests]
+type = "test"
+sources = ["PlussMic/test/pluss_bi_tests.cpp"]
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+pch = "none"
 
-[dependency.plussmic_table_csv_tests_links.linux]
-link = [
-  "${env:PLUSS_DEPS}/lib/libzip.a",
-  "${env:PLUSS_DEPS}/lib/libparquet.a",
-  "${env:PLUSS_DEPS}/lib/libthrift.a",
-  "-lpthread",
-  "${env:PLUSS_DEPS}/lib/libarrow.a",
-  "${env:PLUSS_DEPS}/lib/libbz2.a",
-  "${env:PLUSS_DEPS}/lib/libz.a",
-  "${env:PLUSS_DEPS}/lib/libssl.a",
-  "${env:PLUSS_DEPS}/lib/libcrypto.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlienc.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlidec.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlicommon.a",
-  "-lm",
-  "${env:PLUSS_DEPS}/lib/liblz4.a",
-  "${env:PLUSS_DEPS}/lib/libsimdjson.a",
-  "${env:PLUSS_DEPS}/lib/libsnappy.a",
-  "${env:PLUSS_DEPS}/lib/libzstd.a",
-  "${env:PLUSS_DEPS}/lib/liburiparser.a",
-  "-ldl",
-  "-lrt",
-  "-lcurl",
-  "${env:PLUSS_DEPS}/lib/libzip.a",
-  "-lXi",
-  "-lXext",
-  "-lX11",
-  "-lfreetype",
-  "-lsqlite3",
-]
+[target.plussmic_bike_sharing_eda_dfplot_demo]
+default = false
+sources = ["PlussMic/examples/table/bike_sharing_eda_dfplot.cpp"]
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
 
-[dependency.plussmic_table_csv_tests_links.windows]
-link = [
-  "${env:PLUSS_DEPS}/lib/zip.lib",
-  "${env:PLUSS_DEPS}/lib/parquet.lib",
-  "${env:PLUSS_DEPS}/lib/thriftmd.lib",
-  "${env:PLUSS_DEPS}/lib/arrow.lib",
-  "${env:PLUSS_DEPS}/lib/bz2.lib",
-  "${env:PLUSS_DEPS}/lib/libssl.lib",
-  "${env:PLUSS_DEPS}/lib/libcrypto.lib",
-  "${env:PLUSS_DEPS}/lib/brotlienc.lib",
-  "${env:PLUSS_DEPS}/lib/brotlidec.lib",
-  "${env:PLUSS_DEPS}/lib/brotlicommon.lib",
-  "${env:PLUSS_DEPS}/lib/lz4.lib",
-  "${env:PLUSS_DEPS}/lib/simdjson.lib",
-  "${env:PLUSS_DEPS}/lib/snappy.lib",
-  "${env:PLUSS_DEPS}/lib/zstd.lib",
-  "${env:PLUSS_DEPS}/lib/uriparser.lib",
-  "${env:PLUSS_DEPS}/lib/libcurl.lib",
-  "-ladvapi32",
-  "-lbcrypt",
-  "${env:PLUSS_DEPS}/lib/libzs.lib",
-  "-lcrypt32",
-  "-lsecur32",
-  "-lws2_32",
-  "-liphlpapi",
-  "-luser32",
-  "-lgdi32",
-  "-lcomdlg32",
-  "-lshell32",
-  "${env:PLUSS_DEPS}/lib/sqlite3.lib",
-  "-lkernel32",
-  "-luser32",
-  "-lgdi32",
-  "-lwinspool",
-  "-lshell32",
-  "-lole32",
-  "-loleaut32",
-  "-luuid",
-  "-lcomdlg32",
-  "-ladvapi32",
-]
+[target.plussmic_eda_us_accidents_demo]
+default = false
+sources = ["PlussMic/examples/table/eda_us_accidents.cpp"]
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[target.plussmic_native_gap_api_demo]
+default = false
+sources = ["PlussMic/examples/table/pluss_native_gap_api_demo.cpp"]
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
 
 [target.plussmic_table_csv_tests]
 type = "test"
-deps = [
-  "PlussMic",
-  "PlussPl",
-  "PlussTilsCore",
-  "PlussTilsView",
-  "PlussBI",
-  "pluss",
-  "plussqit_codeh",
-  "plussqit_codem",
-  "plussqit_coden",
-  "plussmic_table_csv_tests_links",
-]
-pch = "none"
 sources = ["PlussMic/test/table_csv_parser_tests.cpp"]
-include = [
-  "PlussMic",
-  "PlussMic/src",
-  "PlussMic/include",
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/third_party/httplib",
-  "${gen}",
-  ".",
-  "PlussAI/include",
-  "PlussAI",
-  "PlussMic/src",
-  "PlussPl/include",
-  "PlussTils/include",
-  "PlussMa/include",
-  "PlussMa/Math/Numerical/optimization",
-  "PlussQit/include",
-  "PlussQit/src",
-]
-define = [
-  "CODEH_ENABLE_DURATION_SURFACE",
-  "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
-  "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\"",
-  "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
-  "PLUSS_HAS_CUDA=0",
-  "NDEBUG",
-]
-
-[target.plussmic_table_csv_tests.macos]
-define = [
-  "ACCELERATE_NEW_LAPACK=1",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_MPS=1",
-]
-
-[target.plussmic_table_csv_tests.linux]
-define = [
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-]
-
-[target.plussmic_table_csv_tests.windows]
-include = ["${env:PLUSS_DEPS}/include"]
-define = [
-  "CURL_STATICLIB",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-  "WIN32",
-  "_WINDOWS",
-]
-
-[dependency.lymph_metrics_test_links]
-
-[dependency.lymph_metrics_test_links.macos]
-link = [
-  "-Wl,-rpath,${env:PLUSS_DEPS}/lib",
-  "${env:PLUSS_DEPS}/lib/libCatch2Main.3.13.0.dylib",
-  "${env:PLUSS_DEPS}/lib/libparquet.1200.0.0.dylib",
-  "${env:PLUSS_DEPS}/lib/libarrow.1200.0.0.dylib",
-  "${env:PLUSS_DEPS}/lib/libcurl.dylib",
-  "-framework",
-  "Accelerate",
-  "-framework",
-  "MetalPerformanceShaders",
-  "-framework",
-  "Foundation",
-  "-framework",
-  "MetalPerformanceShadersGraph",
-  "/opt/homebrew/lib/libunistring.dylib",
-  "${env:PLUSS_DEPS}/lib/libzip.dylib",
-  "-framework",
-  "Cocoa",
-  "-framework",
-  "UniformTypeIdentifiers",
-  "-framework",
-  "WebKit",
-  "-framework",
-  "QuartzCore",
-  "-framework",
-  "CoreText",
-  "-framework",
-  "CoreFoundation",
-  "-framework",
-  "CoreGraphics",
-  "-framework",
-  "CoreVideo",
-  "-framework",
-  "Metal",
-  "${env:PLUSS_DEPS}/lib/libsqlite3.dylib",
-  "${env:PLUSS_DEPS}/lib/libCatch2.3.13.0.dylib",
-]
-
-[dependency.lymph_metrics_test_links.linux]
-link = [
-  "${env:PLUSS_DEPS}/lib/libzip.a",
-  "${env:PLUSS_DEPS}/lib/libparquet.a",
-  "${env:PLUSS_DEPS}/lib/libthrift.a",
-  "-lpthread",
-  "${env:PLUSS_DEPS}/lib/libarrow.a",
-  "${env:PLUSS_DEPS}/lib/libbz2.a",
-  "${env:PLUSS_DEPS}/lib/libz.a",
-  "${env:PLUSS_DEPS}/lib/libssl.a",
-  "${env:PLUSS_DEPS}/lib/libcrypto.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlienc.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlidec.a",
-  "${env:PLUSS_DEPS}/lib/libbrotlicommon.a",
-  "-lm",
-  "${env:PLUSS_DEPS}/lib/liblz4.a",
-  "${env:PLUSS_DEPS}/lib/libsimdjson.a",
-  "${env:PLUSS_DEPS}/lib/libsnappy.a",
-  "${env:PLUSS_DEPS}/lib/libzstd.a",
-  "${env:PLUSS_DEPS}/lib/liburiparser.a",
-  "-ldl",
-  "-lrt",
-  "-lcurl",
-  "${env:PLUSS_DEPS}/lib/libzip.a",
-  "-lXi",
-  "-lXext",
-  "-lX11",
-  "-lfreetype",
-  "-lsqlite3",
-]
-
-[dependency.lymph_metrics_test_links.windows]
-link = [
-  "${env:PLUSS_DEPS}/lib/zip.lib",
-  "${env:PLUSS_DEPS}/lib/parquet.lib",
-  "${env:PLUSS_DEPS}/lib/thriftmd.lib",
-  "${env:PLUSS_DEPS}/lib/arrow.lib",
-  "${env:PLUSS_DEPS}/lib/bz2.lib",
-  "${env:PLUSS_DEPS}/lib/libssl.lib",
-  "${env:PLUSS_DEPS}/lib/libcrypto.lib",
-  "${env:PLUSS_DEPS}/lib/brotlienc.lib",
-  "${env:PLUSS_DEPS}/lib/brotlidec.lib",
-  "${env:PLUSS_DEPS}/lib/brotlicommon.lib",
-  "${env:PLUSS_DEPS}/lib/lz4.lib",
-  "${env:PLUSS_DEPS}/lib/simdjson.lib",
-  "${env:PLUSS_DEPS}/lib/snappy.lib",
-  "${env:PLUSS_DEPS}/lib/zstd.lib",
-  "${env:PLUSS_DEPS}/lib/uriparser.lib",
-  "${env:PLUSS_DEPS}/lib/libcurl.lib",
-  "-ladvapi32",
-  "-lbcrypt",
-  "${env:PLUSS_DEPS}/lib/libzs.lib",
-  "-lcrypt32",
-  "-lsecur32",
-  "-lws2_32",
-  "-liphlpapi",
-  "-luser32",
-  "-lgdi32",
-  "-lcomdlg32",
-  "-lshell32",
-  "${env:PLUSS_DEPS}/lib/sqlite3.lib",
-  "-lkernel32",
-  "-luser32",
-  "-lgdi32",
-  "-lwinspool",
-  "-lshell32",
-  "-lole32",
-  "-loleaut32",
-  "-luuid",
-  "-lcomdlg32",
-  "-ladvapi32",
-]
-
-[target.lymph_metrics_test]
-type = "test"
-deps = [
-  "pluss",
-  "PlussMic",
-  "PlussPl",
-  "pluss",
-  "plussqit_codeh",
-  "plussqit_codem",
-  "plussqit_coden",
-  "PlussTilsCore",
-  "PlussTilsView",
-  "PlussBI",
-  "lymph_metrics_test_links",
-]
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
 pch = "none"
-sources = ["PlussAI/Lymph/test/lymph_metrics_test.cpp"]
-include = [
-  "include",
-  "PlussMic/include",
-  "PlussMic/src",
-  "${gen}",
-  ".",
-  "PlussAI/include",
-  "PlussAI",
-  "PlussMic/src",
-  "PlussPl/include",
-  "PlussTils/include",
-  "PlussMa/include",
-  "PlussMa/Math/Numerical/optimization",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussTils/include",
-  "PlussMic",
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussPl/include",
-  "include",
-  "PlussQit/include",
-  "PlussQit/src",
-  "PlussTils/include",
-  "PlussTils/include",
-  "PlussTils/third_party/httplib",
-]
-define = [
-  "CODEH_ENABLE_DURATION_SURFACE",
-  "CODEH_ENABLE_INDEX_ACCESSOR_SURFACE",
-  "CODEH_ENABLE_TIMELINE_SURFACE",
-  "PLUSSTILS_VIEW_HAVE_GTK_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_WIN_WEBVIEW2=0",
-  "PLUSS_HAS_CUDA=0",
-  "NDEBUG",
-]
 
-[target.lymph_metrics_test.macos]
-define = [
-  "ACCELERATE_NEW_LAPACK=1",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_AI_HAS_CATCH2=1",
-  "PLUSS_HAS_ACCELERATE=1",
-  "PLUSS_HAS_MPS=1",
-]
+[target.plusspl_2d_all_families_demo]
+default = false
+sources = ["PlussPl/examples/2D/all_2d_families_demo.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
 
-[target.lymph_metrics_test.linux]
-define = [
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=1",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-]
+[target.plusspl_2d_discrete_demo]
+default = false
+sources = ["PlussPl/examples/2D/discrete_showcase.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
 
-[target.lymph_metrics_test.windows]
-include = ["${env:PLUSS_DEPS}/include"]
-define = [
-  "CURL_STATICLIB",
-  "PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0",
-  "PLUSSTILS_VIEW_HAVE_X11_SHELL=0",
-  "PLUSS_HAS_ACCELERATE=0",
-  "PLUSS_HAS_MPS=0",
-  "WIN32",
-  "_WINDOWS",
+[target.plusspl_2d_gallery_demo]
+default = false
+sources = ["PlussPl/examples/2D/field_gallery.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_3d_all_families_demo]
+default = false
+sources = ["PlussPl/examples/3D/all_3d_families_demo.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_3d_animation_demo]
+default = false
+sources = ["PlussPl/examples/3D/flash_3d_animation_demo.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_3d_cloud_demo]
+default = false
+sources = ["PlussPl/examples/3D/cloud_field_demo.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_3d_flash_demo]
+default = false
+sources = ["PlussPl/examples/3D/flash_3d_demo.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_3d_gallery_demo]
+default = false
+sources = ["PlussPl/examples/3D/spatial_gallery.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_3d_spire_demo]
+default = false
+sources = ["PlussPl/examples/3D/spire_matrix_demo.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_4d_animation_demo]
+default = false
+sources = ["PlussPl/examples/4D/flash_4d_animation_demo.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_4d_geometry_demo]
+default = false
+sources = ["PlussPl/examples/4D/flash_4d_geometry_demo.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[target.plusspl_catch2]
+type = "test"
+sources = [
+  "PlussPl/test/plusspl_catch2.cpp",
+  "PlussPl/test/plusspl_matlab_parity.cpp",
+  "PlussPl/test/plusspl_views_catch2.cpp",
 ]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl", "catch2"]
+pch = "none"
+
+[target.plussqit_codeh_tests]
+type = "test"
+sources = [
+  "PlussQit/tests/CodeH/test_codeh_patch01_timeline_factory_extended.cpp",
+  "PlussQit/tests/CodeH/test_duration_components.cpp",
+  "PlussQit/tests/CodeH/test_duration_factories.cpp",
+  "PlussQit/tests/CodeH/test_duration_foundations.cpp",
+  "PlussQit/tests/CodeH/test_duration_remaining.cpp",
+  "PlussQit/tests/CodeH/test_timeline_between.cpp",
+  "PlussQit/tests/CodeH/test_timeline_calendar_fields.cpp",
+  "PlussQit/tests/CodeH/test_timeline_calendar_predicates.cpp",
+  "PlussQit/tests/CodeH/test_timeline_extrema.cpp",
+  "PlussQit/tests/CodeH/test_timeline_foundations.cpp",
+  "PlussQit/tests/CodeH/test_timeline_index_accessor.cpp",
+  "PlussQit/tests/CodeH/test_timeline_index_resample_extrema.cpp",
+  "PlussQit/tests/CodeH/test_timeline_ordering.cpp",
+  "PlussQit/tests/CodeH/test_timeline_period_start.cpp",
+  "PlussQit/tests/CodeH/test_timeline_rounding.cpp",
+  "PlussQit/tests/CodeH/test_timeline_set_fields.cpp",
+  "PlussQit/tests/CodeH/test_timeline_shift_promotion.cpp",
+  "PlussQit/tests/CodeH/test_timeline_span.cpp",
+  "PlussQit/tests/CodeH/test_timeline_storage_bridge.cpp",
+  "PlussQit/tests/CodeH/test_timeline_structure.cpp",
+  "PlussQit/tests/CodeH/test_timeline_unit_shifts.cpp",
+]
+deps = ["plussqit_codeh", "catch2"]
+pch = "none"
+
+[target.plussqit_codem_autodiff_tests]
+type = "test"
+sources = [
+  "PlussQit/tests/CodeM/test_patch167_cpu_autodiff_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch177_cpu_torch_autograd_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch67_autodiff_transforms.cpp",
+]
+deps = ["plussqit_codem", "catch2"]
+pch = "none"
+
+[target.plussqit_codem_cuda_gate_tests]
+type = "test"
+sources = [
+  "PlussQit/tests/CodeM/test_patch133_cuda_bootstrap_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch137_cuda_selection_baseline_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch138_cuda_linalg_baseline_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch139_cuda_bridge_bootstrap_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch140_cuda_indexing_baseline_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch141_cuda_indexing_bridge_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch142_cuda_matmul_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch143_cuda_scatter_gather_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch145_cuda_provider_inventory_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch148_cuda_torch_family_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch152_cuda_native_strict_parity_and_soak.cpp",
+  "PlussQit/tests/CodeM/test_patch153_cuda_native_lane_expansion.cpp",
+  "PlussQit/tests/CodeM/test_patch154_cuda_reduction_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch155_cuda_elementwise_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch156_cuda_scan_activation_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch157_cuda_masking_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch158_cuda_bitwise_compose_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch159_cuda_linalg_batched_rank_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch160_cuda_linalg_expanded_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch161_cuda_matmul_rank_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch162_cuda_counting_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch163_cuda_selection_route_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch164_cuda_factory_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch165_cuda_stochastic_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch166_cuda_cublas_strict_route.cpp",
+  "PlussQit/tests/CodeM/test_patch176_cuda_no_bridge_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch97_linalg_backend_info.cpp",
+]
+deps = ["plussqit_codem", "catch2"]
+pch = "none"
+
+[target.plussqit_codem_mps_selection_tests]
+type = "test"
+sources = [
+  "PlussQit/tests/CodeM/test_patch100_mps_qr_svd_bridge_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch101_mps_linalg_solver_residuals.cpp",
+  "PlussQit/tests/CodeM/test_patch102_mps_native_solver_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch104_mps_native_inverse_lu_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch105_mps_native_det_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch106_mps_native_pinverse_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch107_mps_native_qr_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch108_mps_native_svd_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch111_mps_cast_coverage.cpp",
+  "PlussQit/tests/CodeM/test_patch114_mps_linalg_policy_runtime.cpp",
+  "PlussQit/tests/CodeM/test_patch118_mps_cache_strict_regression.cpp",
+  "PlussQit/tests/CodeM/test_patch121_mps_batched_qr_svd_bridge.cpp",
+  "PlussQit/tests/CodeM/test_patch122_mps_batched_unary_linalg_bridge.cpp",
+  "PlussQit/tests/CodeM/test_patch123_mps_batched_solver_bridge.cpp",
+  "PlussQit/tests/CodeM/test_patch124_mps_batched_solver_broadcast.cpp",
+  "PlussQit/tests/CodeM/test_patch125_mps_solver_route_policy.cpp",
+  "PlussQit/tests/CodeM/test_patch130_mps_native_device_telemetry.cpp",
+  "PlussQit/tests/CodeM/test_patch131_mps_native_sort_selection_strict.cpp",
+  "PlussQit/tests/CodeM/test_patch132_mps_native_svd_strict_graduation.cpp",
+  "PlussQit/tests/CodeM/test_patch144_mps_native_take_put_graduation.cpp",
+  "PlussQit/tests/CodeM/test_patch149_mps_torch_family_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch150_mps_strict_indexing_scatter_lanes.cpp",
+  "PlussQit/tests/CodeM/test_patch151_mps_selection_strict_lanes_and_soak.cpp",
+  "PlussQit/tests/CodeM/test_patch167_mps_nonzero_int32_native_tranche.cpp",
+  "PlussQit/tests/CodeM/test_patch169_mps_masking_counting_int32_strict.cpp",
+  "PlussQit/tests/CodeM/test_patch170_mps_torchwide_series_strict.cpp",
+  "PlussQit/tests/CodeM/test_patch171_mps_torchwide_series_extended_strict.cpp",
+  "PlussQit/tests/CodeM/test_patch175_mps_stochastic_dropout_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch176_mps_complex_integer_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch93_mps_sorting_selection_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch94_mps_take_put_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch95_mps_nonzero_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch97_linalg_backend_info.cpp",
+  "PlussQit/tests/CodeM/test_patch98_mps_linalg_bridge_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch99_linalg_bridge_counters.cpp",
+]
+deps = ["plussqit_codem", "catch2"]
+pch = "none"
+
+[target.plussqit_codem_optim_tests]
+type = "test"
+sources = [
+  "PlussQit/tests/CodeM/test_patch171_unique_dim_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch172_series_set_ops.cpp",
+  "PlussQit/tests/CodeM/test_patch173_series_set_number_ops.cpp",
+  "PlussQit/tests/CodeM/test_patch174_torch_inplace_parity_aliases.cpp",
+  "PlussQit/tests/CodeM/test_patch67_autodiff_transforms.cpp",
+  "PlussQit/tests/CodeM/test_patch68_constrained_optim_phase1.cpp",
+  "PlussQit/tests/CodeM/test_patch69_sequential_qp_phase2.cpp",
+  "PlussQit/tests/CodeM/test_patch70_interior_point_phase3.cpp",
+  "PlussQit/tests/CodeM/test_patch71_optima_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch72_optima_recovery.cpp",
+  "PlussQit/tests/CodeM/test_patch73_optima_validation.cpp",
+  "PlussQit/tests/CodeM/test_patch74_optima_derivative_audit.cpp",
+  "PlussQit/tests/CodeM/test_patch75_optima_progress_hook.cpp",
+  "PlussQit/tests/CodeM/test_patch76_optima_exit_behavior.cpp",
+  "PlussQit/tests/CodeM/test_patch77_optima_garch_objective.cpp",
+  "PlussQit/tests/CodeM/test_patch78_optima_scaling.cpp",
+  "PlussQit/tests/CodeM/test_patch79_optima_cg.cpp",
+  "PlussQit/tests/CodeM/test_patch80_optima_lbfgs.cpp",
+  "PlussQit/tests/CodeM/test_patch81_optima_primal_dual_ip.cpp",
+  "PlussQit/tests/CodeM/test_patch82_optima_feasibility_phase.cpp",
+  "PlussQit/tests/CodeM/test_patch83_optima_exact_curvature.cpp",
+  "PlussQit/tests/CodeM/test_patch84_optima_sqp_soc.cpp",
+  "PlussQit/tests/CodeM/test_patch85_optima_linear_policy.cpp",
+  "PlussQit/tests/CodeM/test_patch86_optima_normalization.cpp",
+  "PlussQit/tests/CodeM/test_patch87_optima_output_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch88_optima_parity_suite.cpp",
+  "PlussQit/tests/CodeM/test_patch89_optima_sqp_structured.cpp",
+  "PlussQit/tests/CodeM/test_patch90_optima_stall_diagnostics.cpp",
+  "PlussQit/tests/CodeM/test_patch91_optima_pathology_suite.cpp",
+  "PlussQit/tests/CodeM/test_patch92_optima_working_set.cpp",
+  "PlussQit/tests/CodeM/test_patch93_optima_interior_exactness.cpp",
+  "PlussQit/tests/CodeM/test_patch94_optim_fwd_scalar.cpp",
+  "PlussQit/tests/CodeM/test_patch95_stochastic_calc.cpp",
+  "PlussQit/tests/CodeM/test_patch96_optima_curvature_models.cpp",
+]
+deps = ["plussqit_codem", "catch2"]
+include = ["PlussMa/include"]
+pch = "none"
+
+[target.plussqit_coden_tests]
+type = "test"
+sources = [
+  "PlussQit/tests/CodeN/test_coden_note_access.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_collection.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_nlp_accessor.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_nlp_masks.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_nlp_normalize.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_nlp_remove_markup.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_nlp_remove_structure.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_projections.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_repeat_order.cpp",
+  "PlussQit/tests/CodeN/test_coden_note_typed_storage.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch03_basic.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch06_note_structure.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch10_bytes_mode.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch12_factories_and_nlp_cleanup.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch13_method_families.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch14_tex_and_split_limits.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch15_tex_replace_and_delims.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch16_nlp_mask_family.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch17_tex_extract_and_nlp_extract.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch18_token_postprocess.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch19_diff_align.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch20_base_methods.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch21_note_latex_render.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch22_perf_regression_corpus.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch23_note_factory_extended.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch24_note_format.cpp",
+  "PlussQit/tests/CodeN/test_coden_patch24_tex_tail.cpp",
+]
+deps = ["plussqit_codem", "plussqit_coden", "catch2"]
+pch = "none"
+
+[target.plussqit_tests]
+type = "test"
+sources = [
+  "PlussQit/tests/CodeM/test_advanced_indexing.cpp",
+  "PlussQit/tests/CodeM/test_autodiff_sweep.cpp",
+  "PlussQit/tests/CodeM/test_aux_dataloader.cpp",
+  "PlussQit/tests/CodeM/test_aux_transmit.cpp",
+  "PlussQit/tests/CodeM/test_codem_broadcast.cpp",
+  "PlussQit/tests/CodeM/test_codem_core.cpp",
+  "PlussQit/tests/CodeM/test_complex_components_family.cpp",
+  "PlussQit/tests/CodeM/test_elementwise_ii_family.cpp",
+  "PlussQit/tests/CodeM/test_gather_scatter.cpp",
+  "PlussQit/tests/CodeM/test_grouped_median_backward.cpp",
+  "PlussQit/tests/CodeM/test_grouped_mode_backward.cpp",
+  "PlussQit/tests/CodeM/test_introspection_family.cpp",
+  "PlussQit/tests/CodeM/test_invoke_routed_ops_and_torch_conformance.cpp",
+  "PlussQit/tests/CodeM/test_linearalg_determinant.cpp",
+  "PlussQit/tests/CodeM/test_linearalg_transform.cpp",
+  "PlussQit/tests/CodeM/test_masked_select.cpp",
+  "PlussQit/tests/CodeM/test_matmul.cpp",
+  "PlussQit/tests/CodeM/test_matmul_batched_fold.cpp",
+  "PlussQit/tests/CodeM/test_max7d.cpp",
+  "PlussQit/tests/CodeM/test_patch07_partial_index_and_min.cpp",
+  "PlussQit/tests/CodeM/test_patch08_views_compare_minmax.cpp",
+  "PlussQit/tests/CodeM/test_patch09_fp16_bf16.cpp",
+  "PlussQit/tests/CodeM/test_patch100_mps_qr_svd_bridge_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch101_mps_linalg_solver_residuals.cpp",
+  "PlussQit/tests/CodeM/test_patch102_mps_native_solver_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch104_mps_native_inverse_lu_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch105_mps_native_det_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch106_mps_native_pinverse_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch107_mps_native_qr_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch108_mps_native_svd_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch10_arithmetic_and_scalar_reductions.cpp",
+  "PlussQit/tests/CodeM/test_patch111_mps_cast_coverage.cpp",
+  "PlussQit/tests/CodeM/test_patch114_mps_linalg_policy_runtime.cpp",
+  "PlussQit/tests/CodeM/test_patch118_mps_cache_strict_regression.cpp",
+  "PlussQit/tests/CodeM/test_patch11_int_types_and_inplace.cpp",
+  "PlussQit/tests/CodeM/test_patch121_mps_batched_qr_svd_bridge.cpp",
+  "PlussQit/tests/CodeM/test_patch122_mps_batched_unary_linalg_bridge.cpp",
+  "PlussQit/tests/CodeM/test_patch123_mps_batched_solver_bridge.cpp",
+  "PlussQit/tests/CodeM/test_patch124_mps_batched_solver_broadcast.cpp",
+  "PlussQit/tests/CodeM/test_patch125_mps_solver_route_policy.cpp",
+  "PlussQit/tests/CodeM/test_patch12_factories.cpp",
+  "PlussQit/tests/CodeM/test_patch130_mps_native_device_telemetry.cpp",
+  "PlussQit/tests/CodeM/test_patch131_mps_native_sort_selection_strict.cpp",
+  "PlussQit/tests/CodeM/test_patch132_mps_native_svd_strict_graduation.cpp",
+  "PlussQit/tests/CodeM/test_patch133_cuda_bootstrap_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch137_cuda_selection_baseline_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch138_cuda_linalg_baseline_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch139_cuda_bridge_bootstrap_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch13_inplace_alias_views.cpp",
+  "PlussQit/tests/CodeM/test_patch140_cuda_indexing_baseline_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch141_cuda_indexing_bridge_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch142_cuda_matmul_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch143_cuda_scatter_gather_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch144_mps_native_take_put_graduation.cpp",
+  "PlussQit/tests/CodeM/test_patch145_cuda_provider_inventory_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch148_cuda_torch_family_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch149_mps_torch_family_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch14_torch_interop_compile.cpp",
+  "PlussQit/tests/CodeM/test_patch150_mps_strict_indexing_scatter_lanes.cpp",
+  "PlussQit/tests/CodeM/test_patch151_mps_selection_strict_lanes_and_soak.cpp",
+  "PlussQit/tests/CodeM/test_patch152_cuda_native_strict_parity_and_soak.cpp",
+  "PlussQit/tests/CodeM/test_patch153_cuda_native_lane_expansion.cpp",
+  "PlussQit/tests/CodeM/test_patch154_cuda_reduction_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch155_cuda_elementwise_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch156_cuda_scan_activation_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch157_cuda_masking_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch158_cuda_bitwise_compose_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch159_cuda_linalg_batched_rank_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch160_cuda_linalg_expanded_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch161_cuda_matmul_rank_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch162_cuda_counting_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch163_cuda_selection_route_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch164_cuda_factory_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch165_cuda_stochastic_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch166_cuda_cublas_strict_route.cpp",
+  "PlussQit/tests/CodeM/test_patch166_parallel_iterator_indexing_regression.cpp",
+  "PlussQit/tests/CodeM/test_patch167_cpu_autodiff_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch167_io_save_load_roundtrip.cpp",
+  "PlussQit/tests/CodeM/test_patch167_mps_nonzero_int32_native_tranche.cpp",
+  "PlussQit/tests/CodeM/test_patch168_bool_mask_payoff_arithmetic.cpp",
+  "PlussQit/tests/CodeM/test_patch169_block_2d_selection.cpp",
+  "PlussQit/tests/CodeM/test_patch169_mps_masking_counting_int32_strict.cpp",
+  "PlussQit/tests/CodeM/test_patch170_mps_torchwide_series_strict.cpp",
+  "PlussQit/tests/CodeM/test_patch171_mps_torchwide_series_extended_strict.cpp",
+  "PlussQit/tests/CodeM/test_patch171_unique_dim_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch172_series_set_ops.cpp",
+  "PlussQit/tests/CodeM/test_patch173_series_set_number_ops.cpp",
+  "PlussQit/tests/CodeM/test_patch174_torch_inplace_parity_aliases.cpp",
+  "PlussQit/tests/CodeM/test_patch175_mps_stochastic_dropout_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch176_cuda_no_bridge_contract.cpp",
+  "PlussQit/tests/CodeM/test_patch176_mps_complex_integer_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch177_cpu_torch_autograd_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch17_unary_cat_scatter.cpp",
+  "PlussQit/tests/CodeM/test_patch18_operators_and_methods.cpp",
+  "PlussQit/tests/CodeM/test_patch19_scalar_and_indexing.cpp",
+  "PlussQit/tests/CodeM/test_patch20_rename_and_unary_more.cpp",
+  "PlussQit/tests/CodeM/test_patch21_config.cpp",
+  "PlussQit/tests/CodeM/test_patch22_config_builder_and_factories.cpp",
+  "PlussQit/tests/CodeM/test_patch23_make_series_deduction.cpp",
+  "PlussQit/tests/CodeM/test_patch24_compile_surface.cpp",
+  "PlussQit/tests/CodeM/test_patch25_unary_special.cpp",
+  "PlussQit/tests/CodeM/test_patch26_reductions_dim.cpp",
+  "PlussQit/tests/CodeM/test_patch27_where_clamp_cum.cpp",
+  "PlussQit/tests/CodeM/test_patch28_broadcast_where_clamp_alias.cpp",
+  "PlussQit/tests/CodeM/test_patch29_snapptr.cpp",
+  "PlussQit/tests/CodeM/test_patch30_promotion_nan_cmp.cpp",
+  "PlussQit/tests/CodeM/test_patch31_float8_scatter_fastops.cpp",
+  "PlussQit/tests/CodeM/test_patch32_complex_scatter_reduce.cpp",
+  "PlussQit/tests/CodeM/test_patch33_indexing_policies.cpp",
+  "PlussQit/tests/CodeM/test_patch34_indexing_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch35_contract_suite.cpp",
+  "PlussQit/tests/CodeM/test_patch36_type_promotion.cpp",
+  "PlussQit/tests/CodeM/test_patch37_indexing_failures.cpp",
+  "PlussQit/tests/CodeM/test_patch37_methods_and_factories.cpp",
+  "PlussQit/tests/CodeM/test_patch38_factories_and_scalars.cpp",
+  "PlussQit/tests/CodeM/test_patch39_factories_correctness.cpp",
+  "PlussQit/tests/CodeM/test_patch40_reductions_where_mask_gather.cpp",
+  "PlussQit/tests/CodeM/test_patch41_complex_ops.cpp",
+  "PlussQit/tests/CodeM/test_patch42_complex_reductions_and_clamp.cpp",
+  "PlussQit/tests/CodeM/test_patch43_activations.cpp",
+  "PlussQit/tests/CodeM/test_patch44_softmax_logsumexp.cpp",
+  "PlussQit/tests/CodeM/test_patch45_views_norms.cpp",
+  "PlussQit/tests/CodeM/test_patch46_stats_unary.cpp",
+  "PlussQit/tests/CodeM/test_patch47_type_promotion_and_complex_norm.cpp",
+  "PlussQit/tests/CodeM/test_patch48_scatter_reduce.cpp",
+  "PlussQit/tests/CodeM/test_patch49_scatter_broadcast.cpp",
+  "PlussQit/tests/CodeM/test_patch50_indexing_mixed_bool_int.cpp",
+  "PlussQit/tests/CodeM/test_patch51_adv_broadcast_and_where.cpp",
+  "PlussQit/tests/CodeM/test_patch52_index_put_accumulate_more_dtypes.cpp",
+  "PlussQit/tests/CodeM/test_patch53_index_broadcast_failures.cpp",
+  "PlussQit/tests/CodeM/test_patch54_codegen_method_surface_unary_math.cpp",
+  "PlussQit/tests/CodeM/test_patch55_logical_and_masks_and_contig_adv_index.cpp",
+  "PlussQit/tests/CodeM/test_patch56_noncontig_adv_index_regression.cpp",
+  "PlussQit/tests/CodeM/test_patch56_scatter_reduce_initial_include_self.cpp",
+  "PlussQit/tests/CodeM/test_patch58_mixed_bool_and_int_advanced_index.cpp",
+  "PlussQit/tests/CodeM/test_patch58_type_promotion_half_bf16_complex.cpp",
+  "PlussQit/tests/CodeM/test_patch59_generated_method_surface_compiles.cpp",
+  "PlussQit/tests/CodeM/test_patch60_invoke_any_varargs.cpp",
+  "PlussQit/tests/CodeM/test_patch61_more_mapped_methods_work.cpp",
+  "PlussQit/tests/CodeM/test_patch62_more_surface_ops.cpp",
+  "PlussQit/tests/CodeM/test_patch63_sort_topk_argsort.cpp",
+  "PlussQit/tests/CodeM/test_patch64_value_initlist_and_hist.cpp",
+  "PlussQit/tests/CodeM/test_patch65_factories_namespace_and_dtype_policy.cpp",
+  "PlussQit/tests/CodeM/test_patch66_no_notimplemented_throw.cpp",
+  "PlussQit/tests/CodeM/test_patch67_autodiff_transforms.cpp",
+  "PlussQit/tests/CodeM/test_patch68_constrained_optim_phase1.cpp",
+  "PlussQit/tests/CodeM/test_patch69_sequential_qp_phase2.cpp",
+  "PlussQit/tests/CodeM/test_patch70_interior_point_phase3.cpp",
+  "PlussQit/tests/CodeM/test_patch71_optima_dispatch.cpp",
+  "PlussQit/tests/CodeM/test_patch72_optima_recovery.cpp",
+  "PlussQit/tests/CodeM/test_patch73_optima_validation.cpp",
+  "PlussQit/tests/CodeM/test_patch74_optima_derivative_audit.cpp",
+  "PlussQit/tests/CodeM/test_patch75_optima_progress_hook.cpp",
+  "PlussQit/tests/CodeM/test_patch76_optima_exit_behavior.cpp",
+  "PlussQit/tests/CodeM/test_patch77_optima_garch_objective.cpp",
+  "PlussQit/tests/CodeM/test_patch78_optima_scaling.cpp",
+  "PlussQit/tests/CodeM/test_patch79_optima_cg.cpp",
+  "PlussQit/tests/CodeM/test_patch80_optima_lbfgs.cpp",
+  "PlussQit/tests/CodeM/test_patch81_optima_primal_dual_ip.cpp",
+  "PlussQit/tests/CodeM/test_patch82_optima_feasibility_phase.cpp",
+  "PlussQit/tests/CodeM/test_patch83_optima_exact_curvature.cpp",
+  "PlussQit/tests/CodeM/test_patch84_optima_sqp_soc.cpp",
+  "PlussQit/tests/CodeM/test_patch85_optima_linear_policy.cpp",
+  "PlussQit/tests/CodeM/test_patch86_optima_normalization.cpp",
+  "PlussQit/tests/CodeM/test_patch87_optima_output_parity.cpp",
+  "PlussQit/tests/CodeM/test_patch88_optima_parity_suite.cpp",
+  "PlussQit/tests/CodeM/test_patch89_optima_sqp_structured.cpp",
+  "PlussQit/tests/CodeM/test_patch90_optima_stall_diagnostics.cpp",
+  "PlussQit/tests/CodeM/test_patch91_optima_pathology_suite.cpp",
+  "PlussQit/tests/CodeM/test_patch92_optima_working_set.cpp",
+  "PlussQit/tests/CodeM/test_patch93_mps_sorting_selection_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch93_optima_interior_exactness.cpp",
+  "PlussQit/tests/CodeM/test_patch94_mps_take_put_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch94_optim_fwd_scalar.cpp",
+  "PlussQit/tests/CodeM/test_patch95_mps_nonzero_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch95_stochastic_calc.cpp",
+  "PlussQit/tests/CodeM/test_patch96_optima_curvature_models.cpp",
+  "PlussQit/tests/CodeM/test_patch97_linalg_backend_info.cpp",
+  "PlussQit/tests/CodeM/test_patch98_mps_linalg_bridge_stress.cpp",
+  "PlussQit/tests/CodeM/test_patch99_linalg_bridge_counters.cpp",
+  "PlussQit/tests/CodeM/test_promotion_scatter_add.cpp",
+  "PlussQit/tests/CodeM/test_public_include.cpp",
+  "PlussQit/tests/CodeM/test_random_sampling_family.cpp",
+  "PlussQit/tests/CodeM/test_scalar_operand_semantics.cpp",
+  "PlussQit/tests/CodeM/test_scatter_index_ii_family.cpp",
+  "PlussQit/tests/CodeM/test_series_backward_manifest.cpp",
+  "PlussQit/tests/CodeM/test_series_contraction.cpp",
+  "PlussQit/tests/CodeM/test_series_default_undefined.cpp",
+  "PlussQit/tests/CodeM/test_series_final_teachings.cpp",
+  "PlussQit/tests/CodeM/test_series_fourier.cpp",
+  "PlussQit/tests/CodeM/test_series_routing_manifest.cpp",
+  "PlussQit/tests/CodeM/test_series_source_public_api.cpp",
+  "PlussQit/tests/CodeM/test_series_strided_copy_and_int_matmul.cpp",
+  "PlussQit/tests/CodeM/test_series_transform_activation_ii.cpp",
+  "PlussQit/tests/CodeM/test_series_transform_activation_iii.cpp",
+  "PlussQit/tests/CodeM/test_shape_cat_stack_math.cpp",
+  "PlussQit/tests/CodeM/test_special_functions_ii.cpp",
+  "PlussQit/tests/CodeM/test_torch_bridge_roundtrip.cpp",
+  "PlussQit/tests/CodeM/test_validate_warn.cpp",
+  "PlussQit/tests/CodeM/test_where_maskedfill_nonzero_take_put.cpp",
+]
+deps = ["plussqit_codeh", "catch2"]
+pch = "none"
+
+# ---- one program for every file; examples are built when named, tests by `pluss test`
+
+[programs.plussai_lymph_demos_executables]
+default = false
+each = ["PlussAI/Lymph/demos/*.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+
+[programs.plussai_lymph_demos_suite_executables]
+default = false
+each = ["PlussAI/Lymph/demos/suite/*.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+
+[programs.plussai_lymph_tests]
+type = "test"
+each = ["PlussAI/Lymph/test/*.cpp"]
+deps = ["PlussMic", "catch2"]
+define = ["PLUSS_AI_HAS_CATCH2=1"]
+pch = "none"
+
+[programs.plussai_executables]
+default = false
+each = ["PlussAI/examples/*.cpp"]
+name = "plussai_{file}"
+deps = ["pluss"]
+
+[programs.plussai_ice_executables]
+default = false
+each = ["PlussAI/examples/Ice/*.cpp"]
+exclude = ["PlussAI/examples/Ice/ice_full_capability_demo.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+
+[programs.plussai_ice_executables_2]
+default = false
+each = ["PlussAI/examples/Ice/*.cpp"]
+exclude = ["PlussAI/examples/Ice/ice_autoregressive_forecaster_demo.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSAI_SOURCE_DIR=\"${project}/PlussAI\""]
+
+[programs.plussai_nodeb_executables]
+default = false
+each = ["PlussAI/examples/NodeB/*.cpp"]
+name = "plussai_{file}"
+deps = ["pluss"]
+
+[programs.plussai_nodej_classic_executables]
+default = false
+each = ["PlussAI/examples/NodeJ/classic/*.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSAI_SOURCE_DIR=\"${project}/PlussAI\"", "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[programs.plussai_nodej_core_executables]
+default = false
+each = ["PlussAI/examples/NodeJ/core/*.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSAI_SOURCE_DIR=\"${project}/PlussAI\"", "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[programs.plussai_nodej_lymph_executables]
+default = false
+each = ["PlussAI/examples/NodeJ/lymph/*.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSAI_SOURCE_DIR=\"${project}/PlussAI\"", "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[programs.plussai_nodek_executables]
+default = false
+each = ["PlussAI/examples/NodeK/outlier_holdout_parity_probe.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+
+[programs.plussai_nodek_executables_2]
+default = false
+each = [
+  "PlussAI/examples/NodeK/nn_schedule_bank_default_minimal_demo.cpp",
+  "PlussAI/examples/NodeK/nn_sp500_lstm_end_to_end_minimal_demo.cpp",
+]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSDEV_SOURCE_DIR=\"${project}\""]
+
+[programs.plussai_nodek_executables_3]
+default = false
+each = ["PlussAI/examples/NodeK/*.cpp"]
+exclude = [
+  "PlussAI/examples/NodeK/nn_schedule_bank_default_minimal_demo.cpp",
+  "PlussAI/examples/NodeK/nn_sp500_lstm_end_to_end_minimal_demo.cpp",
+  "PlussAI/examples/NodeK/outlier_holdout_parity_probe.cpp",
+]
+name = "plussai_{file}"
+deps = ["pluss"]
+
+[programs.plussai_procedure_executables]
+default = false
+each = ["PlussAI/examples/Procedure/*.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+
+[programs.plussai_tests]
+type = "test"
+each = ["PlussAI/test/*.cpp"]
+exclude = ["PlussAI/test/vision_training_test.cpp"]  # needs pluss_vision, which is not a target here yet
+deps = ["PlussMic", "catch2"]
+define = ["PLUSS_AI_HAS_CATCH2=1"]
+pch = "none"
+
+[programs.actuarial_actuarial_models_tests]
+type = "test"
+each = ["PlussMa/Actuarial/actuarial_models/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.actuarial_core_tests]
+type = "test"
+each = ["PlussMa/Actuarial/core/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.actuarial_life_contingencies_tests]
+type = "test"
+each = ["PlussMa/Actuarial/life_contingencies/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.actuarial_loss_models_tests]
+type = "test"
+each = ["PlussMa/Actuarial/loss_models/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_circuit_tests]
+type = "test"
+each = ["PlussMa/Eng/circuit/test/*.cpp"]
+name = "eng_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_comms_tests]
+type = "test"
+each = ["PlussMa/Eng/comms/test/*.cpp"]
+name = "eng_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_control_loop_tests]
+type = "test"
+each = ["PlussMa/Eng/control/loop/test/*.cpp"]
+name = "eng_control_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_control_mpc_tests]
+type = "test"
+each = ["PlussMa/Eng/control/mpc/test/*.cpp"]
+name = "eng_control_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_control_place_tests]
+type = "test"
+each = ["PlussMa/Eng/control/place/test/*.cpp"]
+name = "eng_control_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_fluid_tests]
+type = "test"
+each = ["PlussMa/Eng/fluid/test/*.cpp"]
+name = "eng_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_lti_tests]
+type = "test"
+each = ["PlussMa/Eng/lti/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_power_tests]
+type = "test"
+each = ["PlussMa/Eng/power/test/*.cpp"]
+name = "eng_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_robot_tests]
+type = "test"
+each = ["PlussMa/Eng/robot/test/*.cpp"]
+name = "eng_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_signal_tests]
+type = "test"
+each = ["PlussMa/Eng/signal/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_structure_tests]
+type = "test"
+each = ["PlussMa/Eng/structure/test/structure_test.cpp"]
+name = "eng_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_structure_tests_2]
+type = "test"
+each = ["PlussMa/Eng/structure/test/*.cpp"]
+exclude = ["PlussMa/Eng/structure/test/structure_test.cpp"]
+name = "eng_structure_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.eng_thermal_tests]
+type = "test"
+each = ["PlussMa/Eng/thermal/test/*.cpp"]
+name = "eng_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_finance_filtering_tests]
+type = "test"
+each = ["PlussMa/Math/Finance/filtering/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_finance_hedging_tests]
+type = "test"
+each = ["PlussMa/Math/Finance/hedging/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_finance_pricing_tests]
+type = "test"
+each = ["PlussMa/Math/Finance/pricing/test/*.cpp"]
+exclude = [
+  "PlussMa/Math/Finance/pricing/test/cos_benchmark_catch2.cpp",
+  "PlussMa/Math/Finance/pricing/test/cos_fft_greeks_catch2.cpp",
+]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_finance_pricing_tests_2]
+type = "test"
+each = [
+  "PlussMa/Math/Finance/pricing/test/cos_benchmark_catch2.cpp",
+  "PlussMa/Math/Finance/pricing/test/cos_fft_greeks_catch2.cpp",
+]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.math_finance_stochastic_processes_tests]
+type = "test"
+each = ["PlussMa/Math/Finance/stochastic_processes/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_numerical_integration_tests]
+type = "test"
+each = ["PlussMa/Math/Numerical/integration/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_numerical_interpolation_tests]
+type = "test"
+each = ["PlussMa/Math/Numerical/interpolation/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_numerical_linear_algebra_tests]
+type = "test"
+each = ["PlussMa/Math/Numerical/linear_algebra/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_numerical_ode_tests]
+type = "test"
+each = ["PlussMa/Math/Numerical/ode/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_numerical_optimization_tests]
+type = "test"
+each = ["PlussMa/Math/Numerical/optimization/test/*.cpp"]
+exclude = [
+  "PlussMa/Math/Numerical/optimization/test/optima_robustness_catch2.cpp",
+  "PlussMa/Math/Numerical/optimization/test/pattern_search_closure_catch2.cpp",
+]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_numerical_optimization_tests_2]
+type = "test"
+each = [
+  "PlussMa/Math/Numerical/optimization/test/optima_robustness_catch2.cpp",
+  "PlussMa/Math/Numerical/optimization/test/pattern_search_closure_catch2.cpp",
+]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.math_probability_random_processes_tests]
+type = "test"
+each = ["PlussMa/Math/Probability/random_processes/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.math_calculus_executables]
+default = false
+each = ["PlussMa/Math/examples/Calculus/*.cpp"]
+name = "plussma_calculus_{file}"
+deps = ["pluss"]
+
+[programs.math_finance_executables]
+default = false
+each = ["PlussMa/Math/examples/Finance/*.cpp"]
+name = "plussma_math_finance_{file}"
+deps = ["pluss"]
+
+[programs.math_numerical_optimization_executables]
+default = false
+each = ["PlussMa/Math/examples/Numerical/optimization/*.cpp"]
+name = "plussma_{file}"
+deps = ["pluss"]
+
+[programs.natsci_biology_biomechanics_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/biomechanics/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_biophysics_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/biophysics/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_epidemiology_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/epidemiology/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_genetics_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/genetics/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_metabolism_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/metabolism/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_neuroscience_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/neuroscience/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_pharmacokinetics_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/pharmacokinetics/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_population_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/population/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_spatial_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/spatial/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_biology_systems_tests]
+type = "test"
+each = ["PlussMa/NatSci/biology/systems/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_crystallization_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/crystallization/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_electrochemistry_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/electrochemistry/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_equilibrium_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/equilibrium/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_kinetics_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/kinetics/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_polymers_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/polymers/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_quantum_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/quantum/test/*.cpp"]
+name = "chem_quantum_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_rate_theory_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/rate_theory/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_spectroscopy_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/spectroscopy/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_surface_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/surface/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_chemistry_transport_tests]
+type = "test"
+each = ["PlussMa/NatSci/chemistry/transport/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_common_tests]
+type = "test"
+each = ["PlussMa/NatSci/common/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_physics_astro_tests]
+type = "test"
+each = ["PlussMa/NatSci/physics/astro/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_physics_fluids_tests]
+type = "test"
+each = ["PlussMa/NatSci/physics/fluids/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_physics_mechanics_tests]
+type = "test"
+each = ["PlussMa/NatSci/physics/mechanics/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_physics_quantum_bench_executables]
+default = false
+each = ["PlussMa/NatSci/physics/quantum/bench/*.cpp"]
+name = "natsci_{file}"
+deps = ["pluss"]
+
+[programs.natsci_physics_quantum_tests]
+type = "test"
+each = ["PlussMa/NatSci/physics/quantum/test/*.cpp"]
+name = "phys_quantum_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.natsci_physics_thermo_tests]
+type = "test"
+each = ["PlussMa/NatSci/physics/thermo/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.state_tests]
+type = "test"
+each = ["PlussMa/State/test/*.cpp"]
+name = "math_{file}"
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_distributions_tests]
+type = "test"
+each = ["PlussMa/Stats/distributions/test/*.cpp"]
+exclude = ["PlussMa/Stats/distributions/test/distr_objects_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_distributions_tests_2]
+type = "test"
+each = ["PlussMa/Stats/distributions/test/distr_objects_catch2.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_distributions_executables]
+default = false
+each = ["PlussMa/Stats/examples/distributions/*.cpp"]
+exclude = [
+  "PlussMa/Stats/examples/distributions/distributions_demo.cpp",
+  "PlussMa/Stats/examples/distributions/quasirandom_demo.cpp",
+]
+name = "plussma_{file}"
+deps = ["pluss"]
+
+[programs.stats_distributions_executables_2]
+default = false
+each = ["PlussMa/Stats/examples/distributions/quasirandom_demo.cpp"]
+name = "plussma_distributions_{file}"
+deps = ["pluss"]
+
+[programs.stats_inference_executables]
+default = false
+each = ["PlussMa/Stats/examples/inference/*.cpp"]
+name = "plussma_{file}"
+deps = ["pluss"]
+
+[programs.stats_regression_executables]
+default = false
+each = ["PlussMa/Stats/examples/regression/bike_sharing_regression_notebook_demo.cpp"]
+name = "plussma_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSDEV_SOURCE_DIR=\"${project}\""]
+
+[programs.stats_regression_executables_2]
+default = false
+each = ["PlussMa/Stats/examples/regression/*.cpp"]
+exclude = ["PlussMa/Stats/examples/regression/bike_sharing_regression_notebook_demo.cpp"]
+name = "plussma_{file}"
+deps = ["pluss"]
+
+[programs.stats_inference_hypothesis_testing_tests]
+type = "test"
+each = ["PlussMa/Stats/inference/hypothesis_testing/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_inference_hypothesis_testing_gof_tests]
+type = "test"
+each = ["PlussMa/Stats/inference/hypothesis_testing/test/gof/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_inference_hypothesis_testing_nonparametric_tests]
+type = "test"
+each = ["PlussMa/Stats/inference/hypothesis_testing/test/nonparametric/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_inference_hypothesis_testing_parametric_tests]
+type = "test"
+each = ["PlussMa/Stats/inference/hypothesis_testing/test/parametric/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_regression_glm_tests]
+type = "test"
+each = ["PlussMa/Stats/regression/glm/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_regression_linear_tests]
+type = "test"
+each = ["PlussMa/Stats/regression/linear/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_regression_poly_tests]
+type = "test"
+each = ["PlussMa/Stats/regression/poly/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_regression_quantile_tests]
+type = "test"
+each = ["PlussMa/Stats/regression/quantile/test/*.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_executables]
+default = false
+each = ["PlussMa/Stats/time_series/examples/ts_plotting_raw_demo.cpp"]
+name = "plussma_{file}"
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+
+[programs.stats_time_series_executables_2]
+default = false
+each = ["PlussMa/Stats/time_series/examples/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/examples/ts_plotting_raw_demo.cpp"]
+name = "plussma_{file}"
+deps = ["pluss"]
+
+[programs.stats_time_series_specialized_vol_models_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/specialized/vol_models/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/specialized/vol_models/test/ts_vol_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_specialized_vol_models_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/specialized/vol_models/test/ts_vol_catch2.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_core_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/core/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/core/test/ts_core_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_ts_core_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/core/test/ts_core_catch2.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_forecasting_direct_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/forecasting/direct/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/forecasting/direct/test/ts_direct_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_ts_forecasting_direct_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/forecasting/direct/test/ts_direct_catch2.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_arima_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/arima/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/arima/test/ts_arima_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_arima_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/arima/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/arima/test/arima_test.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_diagnostics_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/diagnostics/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/diagnostics/test/ts_diagnostics_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_diagnostics_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/diagnostics/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/diagnostics/test/diagnostics_test.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_hypothesis_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/hypothesis/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/hypothesis/test/ts_hypothesis_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_hypothesis_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/hypothesis/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/hypothesis/test/hypothesis_test.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_plotting_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/plotting/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/plotting/test/ts_plotting_catch2.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_plotting_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/plotting/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/plotting/test/ts_plotting_test.cpp"]
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_ssm_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/ssm/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/ssm/test/ts_ssm_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_ssm_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/ssm/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/ssm/test/ssm_test.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_var_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/var/test/*.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_vecm_tests]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/vecm/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/vecm/test/ts_vecm_catch2.cpp"]
+deps = ["pluss"]
+pch = "none"
+
+[programs.stats_time_series_ts_modules_vecm_tests_2]
+type = "test"
+each = ["PlussMa/Stats/time_series/ts/modules/vecm/test/*.cpp"]
+exclude = ["PlussMa/Stats/time_series/ts/modules/vecm/test/ts_vecm_test.cpp"]
+deps = ["pluss", "catch2"]
+pch = "none"
+
+[programs.plussmic_bundle_executables]
+default = false
+each = [
+  "PlussMic/examples/bundle/locus_pull_reference_demo.cpp",
+  "PlussMic/examples/bundle/locus_query_reference_demo.cpp",
+  "PlussMic/examples/bundle/locus_traverse_reference_demo.cpp",
+]
+name = "plussmic_{file}"
+deps = ["PlussMic"]
+
+[programs.plussmic_kindle_executables]
+default = false
+each = ["PlussMic/examples/kindle/*.cpp"]
+exclude = ["PlussMic/examples/kindle/catalog_plot_demo.cpp"]
+name = "plussmic_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[programs.plussmic_kindle_executables_2]
+default = false
+each = ["PlussMic/examples/kindle/*.cpp"]
+exclude = ["PlussMic/examples/kindle/kindle_model_demo.cpp"]
+name = "plussmic_kindle_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[programs.plussmic_scribble_executables]
+default = false
+each = ["PlussMic/examples/scribble/*.cpp"]
+name = "plussmic_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[programs.plussmic_table_executables]
+default = false
+each = [
+  "PlussMic/examples/table/dataframe_summary_tab_demo.cpp",
+  "PlussMic/examples/table/hierarchical_cases_demo.cpp",
+]
+name = "plussmic_{file}"
+deps = ["PlussMic"]
+
+[programs.plussmic_table_executables_2]
+default = false
+each = ["PlussMic/examples/table/*.cpp"]
+exclude = [
+  "PlussMic/examples/table/bike_sharing_eda_dfplot.cpp",
+  "PlussMic/examples/table/dataframe_summary_tab_demo.cpp",
+  "PlussMic/examples/table/eda_us_accidents.cpp",
+  "PlussMic/examples/table/flash_frame_plot_demo.cpp",
+  "PlussMic/examples/table/hierarchical_cases_demo.cpp",
+  "PlussMic/examples/table/output_engine_pluss_types_tour.cpp",
+  "PlussMic/examples/table/pluss_native_gap_api_demo.cpp",
+]
+name = "plussmic_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[programs.plussmic_executables]
+default = false
+each = [
+  "PlussMic/test/atlas_view_smoke.cpp",
+  "PlussMic/test/dataframe_summary_view_smoke.cpp",
+  "PlussMic/test/scribble_gap_benchmark.cpp",
+  "PlussMic/test/slot_storage_benchmark.cpp",
+  "PlussMic/test/stack_benchmark.cpp",
+  "PlussMic/test/table_gap_benchmark.cpp",
+]
+name = "plussmic_{file}"
+deps = ["PlussMic"]
+
+[programs.plussmic_tests]
+type = "test"
+each = [
+  "PlussMic/test/bundle_locus_tests.cpp",
+  "PlussMic/test/nonfinite_family_tests.cpp",
+  "PlussMic/test/scribble_registry_tests.cpp",
+  "PlussMic/test/stack_contract_tests.cpp",
+  "PlussMic/test/table_dataframe_plot_api_tests.cpp",
+  "PlussMic/test/table_display_filter_tests.cpp",
+  "PlussMic/test/table_ts_unsorted_axis_tests.cpp",
+]
+name = "plussmic_{file}"
+deps = ["PlussMic"]
+pch = "none"
+
+[programs.plussmic_tests_2]
+type = "test"
+each = [
+  "PlussMic/test/kindle_catalog_tests.cpp",
+  "PlussMic/test/scribble_model_tests.cpp",
+  "PlussMic/test/table_axis_match_tests.cpp",
+  "PlussMic/test/table_flash_dataset_bridge_tests.cpp",
+  "PlussMic/test/table_statistics_window_tests.cpp",
+  "PlussMic/test/table_ts_accessor_tests.cpp",
+  "PlussMic/test/temporal_core_migration_tests.cpp",
+]
+name = "plussmic_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+pch = "none"
+
+[programs.plusspl_2d_executables]
+default = false
+each = ["PlussPl/examples/2D/*.cpp"]
+exclude = [
+  "PlussPl/examples/2D/all_2d_families_demo.cpp",
+  "PlussPl/examples/2D/discrete_showcase.cpp",
+  "PlussPl/examples/2D/field_gallery.cpp",
+]
+name = "plusspl_2d_{file}"
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[programs.plusspl_3d_executables]
+default = false
+each = [
+  "PlussPl/examples/3D/mpl3d_equivalence_demo.cpp",
+  "PlussPl/examples/3D/option_surface_demo.cpp",
+  "PlussPl/examples/3D/terrain_skin_demo.cpp",
+  "PlussPl/examples/3D/wave_mesh_demo.cpp",
+]
+name = "plusspl_3d_{file}"
+deps = ["PlussTilsCore", "PlussTilsView", "PlussBI", "PlussPl"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[programs.plusspl_docs_executables]
+default = false
+each = ["PlussPl/examples/docs/*.cpp"]
+name = "plusspl_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSPL_EXAMPLES_SOURCE_DIR=\"${project}/PlussPl/examples\""]
+
+[programs.plussqit_executables]
+default = false
+each = ["PlussQit/examples/*.cpp"]
+name = "plussqit_{file}"
+deps = ["plussqit_codeh"]
+
+[programs.plussqit_codeh_executables]
+default = false
+each = ["PlussQit/examples/CodeH/*.cpp"]
+name = "plussqit_codeh_{file}"
+deps = ["plussqit_codeh"]
+
+[programs.plussqit_codem_executables]
+default = false
+each = ["PlussQit/examples/CodeM/autodiff_optim_demo.cpp"]
+name = "plussqit_codem_{file}"
+deps = ["pluss"]
+
+[programs.plussqit_codem_executables_2]
+default = false
+each = ["PlussQit/examples/CodeM/*.cpp"]
+exclude = [
+  "PlussQit/examples/CodeM/another_auto_diff_demo.cpp",
+  "PlussQit/examples/CodeM/autodiff_optim_demo.cpp",
+  "PlussQit/examples/CodeM/cuda_torch_cpu_vs_gpu_bench_demo.cpp",
+]
+name = "plussqit_codem_{file}"
+deps = ["plussqit_codem"]
+
+[programs.plussqit_coden_executables]
+default = false
+each = ["PlussQit/examples/CodeN/coden_cpu_perf_bench.cpp"]
+name = "plussqit_{file}"
+deps = ["plussqit_codem", "plussqit_coden"]
+
+[programs.plussqit_coden_executables_2]
+default = false
+each = ["PlussQit/examples/CodeN/*.cpp"]
+exclude = ["PlussQit/examples/CodeN/coden_cpu_perf_bench.cpp"]
+name = "plussqit_coden_{file}"
+deps = ["plussqit_codem", "plussqit_coden"]
+
+[programs.plussqits_tests]
+type = "test"
+each = ["PlussQit/tests/*.cpp"]
+name = "plussqit_{file}"
+deps = ["plussqit_codeh"]
+pch = "none"
+
+[programs.plusstils_tils_executables]
+default = false
+each = ["PlussTils/examples/tils/*.cpp"]
+exclude = [
+  "PlussTils/examples/tils/output_engine_full_tour.cpp",
+  "PlussTils/examples/tils/suppose_checked.cpp",
+]
+name = "plusstils_{file}"
+deps = ["PlussTilsCore"]
+
+[programs.plusstils_tils_executables_2]
+default = false
+each = ["PlussTils/examples/tils/suppose_checked.cpp"]
+name = "plusstils_{file}"
+deps = ["pluss", "PlussTilsCore", "PlussTilsView", "PlussBI"]
+
+[programs.plusstils_tests]
+type = "test"
+each = ["PlussTils/test/suppose_reasoning_tests.cpp"]
+name = "plusstils_{file}"
+include = ["PlussTils/include"]
+pch = "none"
+
+[programs.plusstils_tests_2]
+type = "test"
+each = [
+  "PlussTils/test/core_doc_tests.cpp",
+  "PlussTils/test/core_env_tests.cpp",
+  "PlussTils/test/core_seed_tests.cpp",
+]
+name = "plusstils_{file}"
+deps = ["PlussTilsCore"]
+pch = "none"
+
+[programs.plusstils_tests_3]
+type = "test"
+each = ["PlussTils/test/parallel_tests.cpp"]
+name = "plusstils_{file}"
+deps = ["pluss", "PlussTilsCore"]
+pch = "none"
+
+[programs.plusstils_tests_4]
+type = "test"
+each = ["PlussTils/test/*.cpp"]
+exclude = [
+  "PlussTils/test/core_doc_tests.cpp",
+  "PlussTils/test/core_env_tests.cpp",
+  "PlussTils/test/core_seed_tests.cpp",
+  "PlussTils/test/datastore_tests.cpp",
+  "PlussTils/test/parallel_tests.cpp",
+  "PlussTils/test/suppose_reasoning_tests.cpp",
+]
+name = "plusstils_{file}"
+deps = ["pluss", "PlussTilsCore", "PlussTilsView", "PlussBI"]
+pch = "none"
+
+[programs.plusstils_view_window_executables]
+default = false
+each = ["PlussTils/view/examples/window/plussmic_inhouse_showcase.cpp"]
+name = "plusstils_view_{file}"
+deps = ["PlussMic"]
+
+[programs.plusstils_view_window_executables_2]
+default = false
+each = [
+  "PlussTils/view/examples/window/inhouse_html_render_demo.cpp",
+  "PlussTils/view/examples/window/inhouse_scroll_showcase.cpp",
+]
+name = "plusstils_view_{file}"
+deps = ["PlussTilsView"]
+
+[programs.plusstils_view_window_executables_3]
+default = false
+each = ["PlussTils/view/examples/window/registry_demo.cpp"]
+name = "plusstils_view_window_{file}"
+deps = ["PlussMic"]
+define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
+
+[programs.plusstils_view_window_executables_4]
+default = false
+each = ["PlussTils/view/examples/window/*.cpp"]
+exclude = [
+  "PlussTils/view/examples/window/inhouse_html_render_demo.cpp",
+  "PlussTils/view/examples/window/inhouse_scroll_showcase.cpp",
+  "PlussTils/view/examples/window/plussmic_inhouse_showcase.cpp",
+  "PlussTils/view/examples/window/popup_showcase_demo.cpp",
+  "PlussTils/view/examples/window/registry_demo.cpp",
+]
+name = "plusstils_view_window_{file}"
+deps = ["PlussTilsView"]
+
+[programs.plusstils_view_executables]
+default = false
+each = ["PlussTils/view/test/window_smoke.cpp"]
+name = "plussview_{file}"
+deps = ["PlussTilsView"]
+
+[programs.plusstils_view_tests]
+type = "test"
+each = ["PlussTils/view/test/html_scroll_tests.cpp", "PlussTils/view/test/html_table_layout_tests.cpp"]
+name = "plussview_{file}"
+deps = ["PlussTilsView"]
+pch = "none"
+
+[programs.plusstils_view_tests_2]
+type = "test"
+each = ["PlussTils/view/test/async_compositor_tests.cpp", "PlussTils/view/test/html_export_tests.cpp"]
+name = "plussview_{file}"
+deps = ["PlussTilsView"]
+include = ["PlussTils/view/src"]
+pch = "none"
+
+[programs.plusstils_view_executables_2]
+default = false
+each = ["PlussTils/view/test/*.mm"]
+name = "plussview_{file}"

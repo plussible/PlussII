@@ -28,12 +28,15 @@ is treated as changed.
 **Existing CMake projects** (a folder with `CMakeLists.txt` and no `pluss.toml`) still run through the installed CMake,
 using its file API to find targets and artifacts. This is a compatibility bridge.
 
-**PlussII itself.** The repository's `pluss.toml` is written by `tools/make_pluss_manifest.py` from a configured CMake
-build: the libraries, their code generators and a few test programs. It is a proof that the engine handles a large
-project, not yet a replacement for the CMake build: it does not stage a distribution.
+**PlussII itself.** The repository's `pluss.toml` is maintained by hand, beside the CMake files: the libraries, the
+`pluss` command, the code generators, the tests and the examples. `pluss package` makes the release downloads from its
+`[package]` table, writing both `share/pluss/sdk.txt` (what `pluss` reads on the user's machine) and the CMake package
+files (for CMake users). Third-party libraries come ready-made from the pack named in `[pack]`, built by the
+"dependency pack" workflow; they are themselves CMake projects, compiled there once. A first `pluss` is compiled from
+source with `tools/bootstrap_pluss.py`.
 
-**Not done.** Installation and staging rules. Building PlussII itself has been tried on macOS only. A newly added header that shadows one already used is not noticed
-until the source changes.
+**Not done.** CUDA sources. A newly added header that shadows one already used is not noticed until the source changes.
+`pluss_vision` is not in `pluss.toml` yet.
 
 ## Product contract
 

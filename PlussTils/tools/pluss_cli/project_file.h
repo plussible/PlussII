@@ -2,6 +2,7 @@
 // booleans, arrays, inline tables) and the checks that turn it into a project, with every mistake named by its line.
 #pragma once
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
@@ -246,6 +247,8 @@ struct Target {
   std::vector<std::string> sources, exclude, deps, needs, args;
   Settings settings;
   bool has_pch_key = false;
+  // false: left out of a bare `pluss build` and `pluss test`; built when named (or, for a test, matched by a word).
+  bool by_default = true;
   int line = 0;
 };
 
@@ -262,7 +265,24 @@ struct Generator {
   int line = 0;
 };
 
+// [pack]: the ready-made third-party libraries the project is built against, fetched when PLUSS_DEPS does not name them.
+struct Pack {
+  std::string name, url;                       // ${host} in the url is the system, such as Linux-x86_64
+  std::map<std::string, std::string> sha256;  // by host
+};
+
+// [package]: what `pluss package` puts into a download.
+struct Package {
+  std::string name, version;
+  std::vector<std::string> targets, include;             // what is shipped, and the include folders its users get
+  std::map<std::string, std::string> rename, templates;  // program names in bin/; destination = template file
+  std::vector<std::pair<std::string, std::vector<std::string>>> files;  // folder in the download = file patterns
+};
+
 struct Project {
+  std::map<std::string, bool> options;  // [option.<name>]: whether this build has it
+  std::optional<Pack> pack;
+  std::optional<Package> package;
   fs::path root, file;
   std::string name, standard = "c++20";
   Settings all;  // added to every target
@@ -285,10 +305,44 @@ struct Project {
   }
 };
 
+// ---- file patterns ----------------------------------------------------------------------------------
+
+// '*' and '?' stay inside one folder; '**' crosses any number of them.
+inline bool matches(std::string_view pattern, std::string_view path) {
+  if (pattern.empty()) return path.empty();
+  if (pattern.size() >= 2 && pattern[0] == '*' && pattern[1] == '*') {
+    std::string_view rest = pattern.substr(2);
+    if (!rest.empty() && rest.front() == '/') {
+      rest.remove_prefix(1);
+      if (matches(rest, path)) return true;
+      for (std::size_t i = 0; i < path.size(); ++i) {
+        if (path[i] == '/' && matches(rest, path.substr(i + 1))) return true;
+      }
+      return false;
+    }
+    for (std::size_t i = 0; i <= path.size(); ++i) {
+      if (matches(rest, path.substr(i))) return true;
+    }
+    return false;
+  }
+  if (pattern.front() == '*') {
+    for (std::size_t i = 0; i <= path.size(); ++i) {
+      if (matches(pattern.substr(1), path.substr(i))) return true;
+      if (i < path.size() && path[i] == '/') break;
+    }
+    return false;
+  }
+  if (path.empty()) return false;
+  if (pattern.front() != path.front() && !(pattern.front() == '?' && path.front() != '/')) return false;
+  return matches(pattern.substr(1), path.substr(1));
+}
+
 class ProjectReader {
  public:
-  // `platform` is "macos", "linux" or "windows": a [x.<platform>] table adds to [x] on that system only.
-  static Project read(const fs::path& file, const std::string& text, std::string platform) {
+  // `platform` is "macos", "linux" or "windows": a [x.<platform>] table adds to [x] on that system only. `chosen` is
+  // what --with and --without said about the project's options: [x.<option>] adds to [x] with it, [x.no-<option>] without.
+  static Project read(const fs::path& file, const std::string& text, std::string platform,
+                      const std::map<std::string, bool>& chosen = {}) {
     ProjectReader reader;
     reader.name_ = file.filename().string();
     reader.platform_ = std::move(platform);
@@ -296,7 +350,8 @@ class ProjectReader {
     Project project;
     project.file = file;
     project.root = file.parent_path();
-    reader.only(root, {"project", "all", "target", "dependency", "generate", "profile"}, "the file");
+    reader.only(root, {"project", "all", "option", "target", "programs", "dependency", "generate", "profile", "pack", "package"}, "the file");
+    reader.options_of(root, chosen, project);
     if (const Value* head = root.get("project")) {
       reader.only(*head, {"name", "standard"}, "[project]");
       project.name = reader.string_of(*head, "name", "");
@@ -308,13 +363,16 @@ class ProjectReader {
       reader.only(*all, reader.setting_keys({}), "[all]");
     }
     reader.each(root, "target", [&](const std::string& name, const Value& table) { project.targets.push_back(reader.target_of(name, table)); });
+    reader.each(root, "programs", [&](const std::string& name, const Value& table) { reader.programs_of(name, table, project); });
     reader.each(root, "dependency", [&](const std::string& name, const Value& table) { project.dependencies.push_back(reader.dependency_of(name, table)); });
     reader.each(root, "generate", [&](const std::string& name, const Value& table) { project.generators.push_back(reader.generator_of(name, table)); });
     reader.each(root, "profile", [&](const std::string& name, const Value& table) {
       reader.only(table, reader.setting_keys({}), "[profile." + name + "]");
       reader.settings_of(table, project.profiles[name], "[profile." + name + "]");
     });
-    if (project.targets.empty()) throw Mistake{reader.name_ + ": the project has no [target.<name>]"};
+    if (const Value* pack = root.get("pack")) project.pack = reader.pack_of(*pack);
+    if (const Value* package = root.get("package")) project.package = reader.package_of(*package, project);
+    if (project.targets.empty()) throw Mistake{reader.name_ + ": the project has no [target.<name>] or [programs.<name>]"};
     reader.check(project);
     return project;
   }
@@ -323,11 +381,38 @@ class ProjectReader {
   [[noreturn]] void fail(const Value& at, const std::string& what) const { throw Mistake{name_ + ":" + std::to_string(at.line) + ": " + what}; }
 
   std::set<std::string> setting_keys(std::set<std::string> more) const {
-    for (const char* key : {"include", "public-include", "define", "public-define", "flags", "public-flags", "objcxx-flags", "link", "public-link",
-                            "macos", "linux", "windows"}) {
+    for (const char* key : {"include", "public-include", "define", "public-define", "flags", "public-flags", "objcxx-flags", "link", "public-link"}) {
       more.insert(key);
     }
-    return more;
+    return sectioned(std::move(more));
+  }
+
+  std::set<std::string> sectioned(std::set<std::string> keys) const {
+    keys.insert(sections_.begin(), sections_.end());
+    return keys;
+  }
+
+  void options_of(const Value& root, const std::map<std::string, bool>& chosen, Project& project) {
+    sections_ = {"macos", "linux", "windows"};
+    here_ = {platform_};
+    const std::set<std::string> taken = setting_keys({"type", "sources", "exclude", "each", "name", "deps", "needs", "args", "cwd", "standard", "pch",
+                                                      "default", "framework", "pkg-config", "version", "targets", "rename", "templates", "files"});
+    each(root, "option", [&](const std::string& option, const Value& table) {
+      const std::string where = "[option." + option + "]";
+      only(table, {"default"}, where);
+      if (taken.count(option) != 0 || option.rfind("no-", 0) == 0) fail(table, where + ": the name is already a key of the project file; pick another");
+      std::vector<std::string> on;
+      list_into(table, "default", on);
+      const auto said = chosen.find(option);
+      project.options[option] = said != chosen.end() ? said->second : std::find(on.begin(), on.end(), platform_) != on.end();
+    });
+    for (const auto& [option, value] : chosen) {
+      if (project.options.count(option) == 0) throw Mistake{name_ + ": there is no [option." + option + "] to turn " + (value ? "on" : "off")};
+    }
+    for (const auto& [option, value] : project.options) {
+      sections_.insert(sections_.end(), {option, "no-" + option});
+      here_.push_back(value ? option : "no-" + option);
+    }
   }
 
   void only(const Value& table, const std::set<std::string>& known, const std::string& where) const {
@@ -377,7 +462,9 @@ class ProjectReader {
       }
     };
     take(table);
-    if (const Value* here = table.get(platform_)) take(*here);
+    for (const auto& section : here_) {
+      if (const Value* here = table.get(section)) take(*here);
+    }
   }
 
   void settings_of(const Value& table, Settings& out, const std::string&) const {
@@ -393,12 +480,10 @@ class ProjectReader {
   }
 
   void check_platform_tables(const Value& table, const std::set<std::string>& known, const std::string& where) const {
-    for (const char* name : {"macos", "linux", "windows"}) {
+    for (const auto& name : sections_) {
       if (const Value* section = table.get(name)) {
         std::set<std::string> inner = known;
-        inner.erase("macos");
-        inner.erase("linux");
-        inner.erase("windows");
+        for (const auto& other : sections_) inner.erase(other);
         only(*section, inner, where + "." + name);
       }
     }
@@ -406,7 +491,7 @@ class ProjectReader {
 
   Target target_of(const std::string& name, const Value& table) const {
     const std::string where = "[target." + name + "]";
-    const auto known = setting_keys({"type", "sources", "exclude", "deps", "needs", "args", "cwd", "standard", "pch"});
+    const auto known = setting_keys({"type", "sources", "exclude", "deps", "needs", "args", "cwd", "standard", "pch", "default"});
     only(table, known, where);
     check_platform_tables(table, known, "target." + name);
     Target target;
@@ -416,23 +501,146 @@ class ProjectReader {
     if (target.type != "executable" && target.type != "static" && target.type != "shared" && target.type != "test") {
       fail(table, where + ": type is \"executable\", \"static\", \"shared\" or \"test\"");
     }
-    target.standard = standard_of(table, "");
-    target.has_pch_key = table.get("pch") != nullptr;
-    target.pch = string_of(table, "pch", "");
-    target.cwd = string_of(table, "cwd", "");
+    common_of(table, target, where);
     list_into(table, "sources", target.sources);
     list_into(table, "exclude", target.exclude);
-    list_into(table, "deps", target.deps);
-    list_into(table, "needs", target.needs);
-    list_into(table, "args", target.args);
-    settings_of(table, target.settings, where);
     if (target.sources.empty()) fail(table, where + " has no sources");
     return target;
   }
 
+  // What a [target] and each program of a [programs] group take alike.
+  void common_of(const Value& table, Target& target, const std::string& where) const {
+    target.standard = standard_of(table, "");
+    target.has_pch_key = table.get("pch") != nullptr;
+    target.pch = string_of(table, "pch", "");
+    target.cwd = string_of(table, "cwd", "");
+    list_into(table, "deps", target.deps);
+    list_into(table, "needs", target.needs);
+    list_into(table, "args", target.args);
+    settings_of(table, target.settings, where);
+    if (const Value* value = table.get("default")) {
+      if (value->kind != Value::Kind::boolean) fail(*value, "'default' is true or false");
+      target.by_default = value->flag;
+    }
+  }
+
+  std::map<std::string, std::string> strings_of(const Value& table, const std::string& key) const {
+    std::map<std::string, std::string> out;
+    const Value* values = table.get(key);
+    if (values == nullptr) return out;
+    if (values->kind != Value::Kind::table) fail(*values, "'" + key + "' is a table of strings");
+    for (const auto& [name, value] : values->entries) {
+      if (value->kind != Value::Kind::string) fail(*value, "'" + name + "' must be a \"string\"");
+      out[name] = value->text;
+    }
+    return out;
+  }
+
+  Pack pack_of(const Value& table) const {
+    only(table, {"name", "url", "sha256"}, "[pack]");
+    Pack pack;
+    pack.name = string_of(table, "name", "");
+    pack.url = string_of(table, "url", "");
+    pack.sha256 = strings_of(table, "sha256");
+    if (pack.name.empty() || pack.url.empty()) fail(table, "[pack] needs 'name' and 'url'");
+    if (pack.url.rfind("https://", 0) != 0 && pack.url.rfind("file://", 0) != 0) fail(table, "[pack]: the url must start with https://");
+    return pack;
+  }
+
+  Package package_of(const Value& table, const Project& project) const {
+    only(table, sectioned({"name", "version", "targets", "include", "rename", "templates", "files"}), "[package]");
+    Package package;
+    package.name = string_of(table, "name", project.name);
+    package.version = string_of(table, "version", "0.0.0");
+    list_into(table, "targets", package.targets);
+    list_into(table, "include", package.include);
+    package.rename = strings_of(table, "rename");
+    package.templates = strings_of(table, "templates");
+    const auto files = [&](const Value& holder) {
+      const Value* values = holder.get("files");
+      if (values == nullptr) return;
+      if (values->kind != Value::Kind::table) fail(*values, "'files' is a table: \"folder\" = [\"patterns\"]");
+      for (const auto& [folder, list] : values->entries) {
+        if (list->kind != Value::Kind::array) fail(*list, "'" + folder + "' must be a list of file patterns");
+        std::vector<std::string> patterns;
+        for (const auto& item : list->items) {
+          if (item.kind != Value::Kind::string) fail(item, "a file pattern is a string");
+          patterns.push_back(item.text);
+        }
+        package.files.emplace_back(folder, std::move(patterns));
+      }
+    };
+    files(table);
+    for (const auto& section : here_) {
+      if (const Value* here = table.get(section)) files(*here);
+    }
+    for (const auto& name : package.targets) {
+      if (project.target(name) == nullptr) fail(table, "[package] ships '" + name + "', which is not a target");
+    }
+    if (package.targets.empty()) fail(table, "[package] names no 'targets'");
+    return package;
+  }
+
+  // [programs.<group>]: one program for every source file matching `each`, named by `name` with {file} for the file's stem.
+  void programs_of(const std::string& group, const Value& table, Project& project) const {
+    const std::string where = "[programs." + group + "]";
+    const auto known = setting_keys({"type", "each", "exclude", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default"});
+    only(table, known, where);
+    check_platform_tables(table, known, "programs." + group);
+    Target base;
+    base.line = table.line;
+    base.type = string_of(table, "type", "executable");
+    if (base.type != "executable" && base.type != "test") fail(table, where + ": type is \"executable\" or \"test\"");
+    common_of(table, base, where);
+    const std::string name = string_of(table, "name", "{file}");
+    const std::size_t slot = name.find("{file}");
+    if (slot == std::string::npos) fail(table, where + ": 'name' must hold {file}, so that each program has its own name");
+    std::vector<std::string> each_of, excluded;
+    list_into(table, "each", each_of);
+    list_into(table, "exclude", excluded);
+    if (each_of.empty()) fail(table, where + " has no 'each'");
+    for (const auto& pattern : each_of) {
+      std::vector<std::string> found = files_matching(project.root, pattern);
+      if (found.empty()) fail(table, where + ": no file matches " + pattern);
+      for (const auto& file : found) {
+        if (std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
+        Target target = base;
+        target.name = name;
+        target.name.replace(slot, 6, fs::path(file).stem().string());
+        target.sources = {file};
+        if (project.target(target.name) != nullptr) fail(table, where + ": two targets are called '" + target.name + "'");
+        project.targets.push_back(std::move(target));
+      }
+    }
+  }
+
+  // The files below the project matching a pattern, as paths from the project's folder, sorted.
+  static std::vector<std::string> files_matching(const fs::path& root, const std::string& pattern) {
+    std::vector<std::string> found;
+    const std::size_t wild = pattern.find_first_of("*?");
+    std::error_code ec;
+    if (wild == std::string::npos) {
+      if (fs::is_regular_file(root / pattern, ec)) found.push_back(pattern);
+      return found;
+    }
+    const std::size_t slash = pattern.rfind('/', wild);
+    const fs::path folder = slash == std::string::npos ? root : root / pattern.substr(0, slash);
+    const bool deep = pattern.find('/', wild) != std::string::npos || pattern.find("**") != std::string::npos;
+    for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+      if (it->is_directory(ec)) {
+        if (!deep || it->path().filename() == ".git") it.disable_recursion_pending();
+        continue;
+      }
+      const std::string file = it->path().lexically_relative(root).generic_string();
+      if (matches(pattern, file)) found.push_back(file);
+    }
+    std::sort(found.begin(), found.end());
+    return found;
+  }
+
   Dependency dependency_of(const std::string& name, const Value& table) const {
     const std::string where = "[dependency." + name + "]";
-    const std::set<std::string> known{"include", "define", "flags", "link", "framework", "pkg-config", "version", "macos", "linux", "windows"};
+    const std::set<std::string> known = sectioned({"include", "define", "flags", "link", "framework", "pkg-config", "version"});
     only(table, known, where);
     check_platform_tables(table, known, "dependency." + name);
     Dependency dependency;
@@ -530,38 +738,7 @@ class ProjectReader {
   }
 
   std::string name_, platform_;
+  std::vector<std::string> sections_, here_;  // every [x.<section>] the file may hold, and those that apply to this build
 };
-
-// ---- file patterns ----------------------------------------------------------------------------------
-
-// '*' and '?' stay inside one folder; '**' crosses any number of them.
-inline bool matches(std::string_view pattern, std::string_view path) {
-  if (pattern.empty()) return path.empty();
-  if (pattern.size() >= 2 && pattern[0] == '*' && pattern[1] == '*') {
-    std::string_view rest = pattern.substr(2);
-    if (!rest.empty() && rest.front() == '/') {
-      rest.remove_prefix(1);
-      if (matches(rest, path)) return true;
-      for (std::size_t i = 0; i < path.size(); ++i) {
-        if (path[i] == '/' && matches(rest, path.substr(i + 1))) return true;
-      }
-      return false;
-    }
-    for (std::size_t i = 0; i <= path.size(); ++i) {
-      if (matches(rest, path.substr(i))) return true;
-    }
-    return false;
-  }
-  if (pattern.front() == '*') {
-    for (std::size_t i = 0; i <= path.size(); ++i) {
-      if (matches(pattern.substr(1), path.substr(i))) return true;
-      if (i < path.size() && path[i] == '/') break;
-    }
-    return false;
-  }
-  if (path.empty()) return false;
-  if (pattern.front() != path.front() && !(pattern.front() == '?' && path.front() != '/')) return false;
-  return matches(pattern.substr(1), path.substr(1));
-}
 
 }  // namespace pluss_cli::project

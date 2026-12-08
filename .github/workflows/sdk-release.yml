@@ -65,8 +65,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     env:
-      # Read by CMake into pluss/version.h so a build knows which channel it was made for.
+      # Goes into pluss/version.h and the name of the download.
       PLUSS_RELEASE_CHANNEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'steady' || 'transient' }}
+      PLUSS_CACHE_DIR: ${{ github.workspace }}/pluss-cache
 
     steps:
       - name: Checkout
@@ -84,7 +85,6 @@ jobs:
             PlussPl
             PlussQit
             PlussTils
-            .github/actions
             ExLibs
             cmake
             docs
@@ -98,65 +98,46 @@ jobs:
         with:
           python-version: "3.11"
 
-      # libx11-dev and libxi-dev give the Linux archive its PlussView window shell; without them a window quietly falls
-      # back to printing text. Freetype gives it the same text rendering as the other platforms.
+      - name: Python packages the code generators use
+        run: python -m pip install pyyaml
+
+      # libx11-dev and libxi-dev give the Linux archive its PlussView window shell; Freetype gives it the same text
+      # rendering as the other platforms. curl and SQLite are the system's on Linux.
       - name: Install Linux development files
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
 
-      # Static libzip, Arrow and Parquet go inside the archive; users install nothing.
-      - name: Build static native dependencies
-        uses: ./.github/actions/native-deps
+      - name: Compile pluss from this commit
+        shell: bash
+        run: python tools/bootstrap_pluss.py
 
-      - name: Diagnose Windows native dependencies
-        if: runner.os == 'Windows'
-        shell: pwsh
-        continue-on-error: true
+      # The third-party libraries (libzip, Arrow, Parquet, ...) are the pack pluss downloads; they go inside the archive,
+      # so users install nothing.
+      - name: Build and package with pluss
+        shell: bash
+        run: tool/pluss package ${{ matrix.mps == 'on' && '--suffix mps' || (runner.os == 'macOS' && '--without mps' || '') }} --out dist
+
+      - name: Check that nothing in the download points at this machine
+        shell: bash
         run: |
-          $inst = "$env:VCPKG_ROOT/installed/$env:PLUSSII_VCPKG_TRIPLET"
-          Write-Host "triplet=$env:PLUSSII_VCPKG_TRIPLET root=$env:VCPKG_ROOT"
-          Get-ChildItem "$env:VCPKG_ROOT/installed" | Format-Table Name
-          Get-ChildItem "$inst/include/sqlite3*.h" | Format-Table FullName
-          Get-ChildItem "$inst/lib" -Filter "sqlite3*" | Format-Table FullName
-          & "$env:VCPKG_ROOT/vcpkg" list | Select-String "sqlite3|libzip|arrow|curl"
-          Write-Host "CMAKE_PREFIX_PATH=$env:CMAKE_PREFIX_PATH"
-          New-Item -ItemType Directory -Force probe | Out-Null
-          $probe = @(
-            'cmake_minimum_required(VERSION 3.28)',
-            'project(probe LANGUAGES CXX)',
-            'message(STATUS "PREFIX=${CMAKE_PREFIX_PATH}")',
-            'foreach(pkg libzip Arrow Parquet CURL)',
-            '  find_package(${pkg} CONFIG)',
-            '  message(STATUS "PROBE ${pkg} found=${${pkg}_FOUND} dir=${${pkg}_DIR}")',
-            'endforeach()',
-            'find_package(SQLite3)',
-            'message(STATUS "PROBE SQLite3 found=${SQLite3_FOUND} ${SQLite3_INCLUDE_DIR} ${SQLite3_LIBRARY}")'
-          )
-          Set-Content probe/CMakeLists.txt $probe
-          cmake -S probe -B probe/build -T ClangCL -DCMAKE_BUILD_TYPE=Release "-DVCPKG_TARGET_TRIPLET=$env:PLUSSII_VCPKG_TRIPLET" "-DCMAKE_TOOLCHAIN_FILE=$env:PLUSSII_VCPKG_TOOLCHAIN"
+          python -c "import glob, zipfile; zipfile.ZipFile(glob.glob('dist/*.zip')[0]).extractall('staged')"
+          python tools/check_distribution_relocation.py "$(echo staged/*)" "$GITHUB_WORKSPACE" "$PLUSS_CACHE_DIR"
 
-      - name: Configure Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
+      # The other way of using the download: a CMake project with find_package(Pluss). This also runs `pluss doctor`.
+      - name: Check the download with a CMake project
+        shell: bash
         run: |
-          # Quote every -D value: an unquoted -DX=$env:Y reaches CMake as the literal text "$env:Y".
-          cmake -S . -B build -T ClangCL -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DPLUSSQIT_BUILD_TESTS=OFF -DPLUSSQIT_BUILD_EXAMPLES=OFF -DPLUSSMIC_FETCH_CURL=OFF -DPLUSSMIC_REQUIRE_CURL=ON -DPLUSSMIC_BUNDLE_NATIVE_DEPS=ON -DPLUSSMIC_REQUIRE_EXCEL=ON -DPLUSSMIC_REQUIRE_PARQUET=ON "-DVCPKG_TARGET_TRIPLET=$env:PLUSSII_VCPKG_TRIPLET" "-DCMAKE_TOOLCHAIN_FILE=$env:PLUSSII_VCPKG_TOOLCHAIN"
-
-      - name: Configure macOS and Ubuntu
-        if: runner.os != 'Windows'
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DPLUSSQIT_BUILD_TESTS=OFF -DPLUSSQIT_BUILD_EXAMPLES=OFF -DPLUSSMIC_FETCH_CURL=OFF -DPLUSSMIC_REQUIRE_CURL=ON -DPLUSSMIC_BUNDLE_NATIVE_DEPS=ON -DPLUSSMIC_REQUIRE_EXCEL=ON -DPLUSSMIC_REQUIRE_PARQUET=ON ${{ runner.os == 'Linux' && '-DPLUSSTILS_VIEW_REQUIRE_X11_SHELL=ON' || '' }} -DVCPKG_TARGET_TRIPLET=$PLUSSII_VCPKG_TRIPLET -DCMAKE_TOOLCHAIN_FILE=$PLUSSII_VCPKG_TOOLCHAIN ${{ matrix.mps == 'on' && '-DPLUSSII_DISTRIBUTION_SUFFIX=mps' || '-DPLUSSQIT_ENABLE_MPS=OFF' }}
-
-      - name: Stage distribution
-        run: cmake --build build --config Release --target plussii_distribution_stage --parallel 2
-
-      - name: Package and validate downloadable ZIP
-        run: cmake "-DDISTRIBUTION_BUILD_DIR=${{ github.workspace }}/build" "-DDISTRIBUTION_SOURCE_DIR=${{ github.workspace }}" -P cmake/VerifyStagedDistribution.cmake
+          archive="$(echo "$GITHUB_WORKSPACE"/dist/plussii-cpp-*.zip)"
+          toolset=""
+          if [ "$RUNNER_OS" = "Windows" ]; then toolset="-DDISTRIBUTION_CONSUMER_CMAKE_GENERATOR_TOOLSET=ClangCL"; fi
+          cmake "-DDISTRIBUTION_ARCHIVE=$archive" "-DCONSUMER_SOURCE_DIR=$GITHUB_WORKSPACE/examples/sdk_consumer" \
+                "-DVALIDATION_WORK_DIR=$GITHUB_WORKSPACE/validation" $toolset -P cmake/ValidateDistribution.cmake
 
       - name: Upload validated ZIP
         uses: actions/upload-artifact@v4
         with:
           name: plussii-cpp-${{ matrix.name }}
-          path: build/plussii-cpp-*.zip
+          path: dist/plussii-cpp-*.zip
           if-no-files-found: error
 
   publish:
@@ -171,6 +152,7 @@ jobs:
         with:
           sparse-checkout: |
             CMakeLists.txt
+            pluss.toml
             docs/releases
 
       - name: Check release version
@@ -180,6 +162,10 @@ jobs:
           version="$(sed -n 's/^project(plussma VERSION \([0-9][0-9.]*\) LANGUAGES CXX)/\1/p' CMakeLists.txt)"
           if [[ -z "$version" || "${GITHUB_REF_NAME}" != "v${version}" ]]; then
             echo "Release tag ${GITHUB_REF_NAME} does not match CMake version v${version}."
+            exit 1
+          fi
+          if ! grep -qx "version = \"${version}\"" pluss.toml; then
+            echo "pluss.toml's [package] version does not match v${version}."
             exit 1
           fi
 
