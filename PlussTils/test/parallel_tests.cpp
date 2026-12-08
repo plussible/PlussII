@@ -87,6 +87,9 @@ int main() {
   auto nothing = tils::spawn([] {});
   tils::wait(answer, nothing);
   expect(answer.ready() && answer.get() == path_value(7), "spawn runs in the background and get() returns its value");
+  auto slow = tils::spawn([] { std::this_thread::sleep_for(std::chrono::milliseconds(100)); return 5; });
+  tils::wait(slow);
+  expect(slow.ready() && slow.wait_for(1e300), "wait() returns only once a task still running has finished");
   auto failing = tils::spawn([]() -> double { PLUSS_FAIL("could not load the file"); });
   std::string spawn_error;
   try { (void)failing.get(); } catch (const pluss::Error& e) { spawn_error = e.message(); }

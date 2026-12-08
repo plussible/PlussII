@@ -9,6 +9,8 @@ on:
     paths:
       - pluss.toml
       - PlussTils/tools/pluss_cli/**
+      - PlussTils/include/**
+      - PlussTils/test/**
       - .github/workflows/pluss-self-build.yml
 
 jobs:
