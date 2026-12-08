@@ -24,6 +24,7 @@
 #include <deque>
 #include <exception>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -334,8 +335,14 @@ class Future {
   bool wait_for(double seconds) const {
     auto& s = state();
     std::unique_lock<std::mutex> lock(s.mutex);
-    return s.finished.wait_for(lock, std::chrono::duration<double>(seconds),
-                               [&] { return s.status == Status::Done || s.status == Status::Cancelled; });
+    const auto done = [&] { return s.status == Status::Done || s.status == Status::Cancelled; };
+    // Added to the clock's time, a very large span overflows it and the wait returns at once; it means "however long".
+    constexpr double century = 100.0 * 365 * 24 * 3600;
+    if (seconds >= century) {
+      s.finished.wait(lock, done);
+      return true;
+    }
+    return s.finished.wait_for(lock, std::chrono::duration<double>(seconds), done);
   }
 
   // Stops the task if it has not started; says whether it did. A task already running or finished is not touched.
@@ -433,12 +440,12 @@ auto spawn(Fn fn) -> Future<std::invoke_result_t<Fn&>> {
 // Waits until every future given has finished (or was cancelled).
 template <class... Futures>
 void wait(const Futures&... futures) {
-  (futures.wait_for(1e12), ...);
+  (futures.wait_for(std::numeric_limits<double>::infinity()), ...);
 }
 
 template <class T>
 void wait(const std::vector<Future<T>>& futures) {
-  for (const auto& future : futures) future.wait_for(1e12);
+  for (const auto& future : futures) future.wait_for(std::numeric_limits<double>::infinity());
 }
 
 // The position of a future that has finished and that next() has not given before, waiting for one if none has:
