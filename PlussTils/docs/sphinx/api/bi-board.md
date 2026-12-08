@@ -4,7 +4,7 @@
 
 **Header:** `<pluss/bi/specs.h>`
 
-### `Board` members
+## `Board` members
 
 | Member | Kind or type | Signature or default |
 |---|---|---|

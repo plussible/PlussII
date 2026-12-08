@@ -47,8 +47,14 @@ std::string shout(std::string words) {
 
 ```cpp
 #include <text/shout.h>
-#include <iostream>
-int main() { std::cout << shout("ready") << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto words = pluss::make_note({"ready", "steady", "go"});
+  for (std::int64_t i = 0; i < words.numel(); ++i)
+    pluss::tils::println("{}", shout(std::string(words.at(i))));
+}
 ```
 
 ```bash
@@ -73,11 +79,11 @@ include = ["src", "lib", "lib/text"]
 [target.text]
 type = "static"
 sources = ["lib/text/**/*.cpp"]
-deps = []
+deps = ["pluss"]
 
 [target.init1]
 sources = ["src/**/*.cpp"]
-deps = ["text"]
+deps = ["text", "pluss"]
 ```
 
 ```bash
@@ -85,12 +91,9 @@ pluss run
 ```
 
 ```text
-[  1/4] compile text: lib/text/shout.cpp
-[  2/4] library text
-[  3/4] compile init1: src/main.cpp
-[  4/4] link init1
-pluss: built 4 steps (0 already up to date)
 READY!
+STEADY!
+GO!
 ```
 
 ### Example 2: several programs and a test
@@ -98,21 +101,39 @@ READY!
 `src/import.cpp`:
 
 ```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <iostream>
-int main() { std::cout << "importing\n"; }
+
+int main() {
+  pluss::table::DataFrame({{"sku", pluss::make_note({"A1", "B2"})},
+                           {"units", pluss::make_series({4.0, 9.0})}}).save_csv("stock.csv");
+  std::cout << "imported 2 rows\n";
+}
 ```
 
 `src/export.cpp`:
 
 ```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <iostream>
-int main() { std::cout << "exporting\n"; }
+
+int main() {
+  const pluss::table::DataFrame stock({{"sku", pluss::make_note({"A1", "B2"})},
+                                       {"units", pluss::make_series({4.0, 9.0})}});
+  std::cout << "exporting\n";
+  stock.show(std::cout);
+}
 ```
 
 `tests/smoke_test.cpp`:
 
 ```cpp
-int main() { return 0; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() { return pluss::make_series({4.0, 9.0}).sum().item<double>() == 13.0 ? 0 : 1; }
 ```
 
 ```bash
@@ -136,16 +157,16 @@ include = ["src", "tests"]
 
 [target.export]
 sources = ["src/export.cpp"]
-deps = []
+deps = ["pluss"]
 
 [target.import]
 sources = ["src/import.cpp"]
-deps = []
+deps = ["pluss"]
 
 [target.smoke_test]
 type = "test"
 sources = ["tests/smoke_test.cpp"]
-deps = []
+deps = ["pluss"]
 ```
 
 ```bash
@@ -153,10 +174,14 @@ pluss run --target export
 ```
 
 ```text
-[  1/2] compile export: src/export.cpp
-[  2/2] link export
-pluss: built 2 steps (0 already up to date)
 exporting
+==================
+     | sku   units
+------------------
+0    | A1    4
+1    | B2    9
+------------------
+[2 cs x 2 feat]
 ```
 
 ### Example 3: naming a folder, and what is refused

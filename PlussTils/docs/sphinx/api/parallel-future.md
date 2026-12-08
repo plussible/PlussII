@@ -22,94 +22,96 @@ To wait for several at once use [`wait`](parallel-wait.md); to take them as they
 
 ### Example 1: a future in a class
 
-A class can start its work when it is made and hand out the result when asked.
+The class starts its calculation when it is built and gives the answer when asked.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <iostream>
-#include <string>
-#include <utility>
 
 namespace tils = pluss::tils;
 
-class Greeting {
+class Covariance {
  public:
-  explicit Greeting(std::string name)
-      : text_(tils::spawn([name = std::move(name)] { return "hello, " + name; })) {}
-  std::string text() const { return text_.get(); }
+  explicit Covariance(pluss::Series returns)
+      : result_(tils::spawn([returns] {
+          const auto centred = returns - returns.mean(0);
+          return pluss::Series(centred.transpose(0, 1).matmul(centred) / static_cast<double>(returns.size(0) - 1));
+        })) {}
+
+  pluss::Series matrix() const { return result_.get(); }
 
  private:
-  tils::Future<std::string> text_;
+  tils::Future<pluss::Series> result_;
 };
 
 int main() {
-  const Greeting greeting("Ama");
-  std::cout << greeting.text() << '\n';
+  const Covariance covariance(pluss::series::randn({1000, 3}, pluss::ScalarType::Float64, 2));
+  std::cout << covariance.matrix() << '\n';
 }
 ```
 
 **Output**
 
 ```text
-hello, Ama
+pluss::Series(shape=[3,3], strides=[3,1], dtype=float64, platform=cpu, numel=9, contiguous=true)
+data=[[0.99184369, -0.038084181, 0.033827511],
+  [-0.038084181, 1.0363504, -0.035515241],
+  [0.033827511, -0.035515241, 1.0135843]]
 ```
 
 ### Example 2: copies share one task
 
-The task runs once however many handles look at it.
+Copying a future copies the handle. The work happens once.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <atomic>
-#include <iostream>
 
 namespace tils = pluss::tils;
 
 int main() {
   std::atomic<int> runs{0};
-  auto first = tils::spawn([&runs] { ++runs; return 99; });
-  auto copy = first;
+  const auto first = tils::spawn([&] {
+    ++runs;
+    return pluss::series::arange(1, 6, 1, pluss::ScalarType::Float64).prod().item<double>();
+  });
+  const auto copy = first;
 
-  std::cout << first.get() << ' ' << copy.get() << '\n';
-  std::cout << "times the task ran: " << runs.load() << '\n';
+  tils::println("first: {:.0f}, copy: {:.0f}, times run: {}", first.get(), copy.get(), runs.load());
 }
 ```
 
 **Output**
 
 ```text
-99 99
-times the task ran: 1
+first: 120, copy: 120, times run: 1
 ```
 
 ### Example 3: passing futures around
 
-A function can take futures as it would take values, and decide when to wait.
+A function can take futures and wait for them where it needs the values.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
 #include <iostream>
-#include <vector>
 
 namespace tils = pluss::tils;
 
-int total(const std::vector<tils::Future<int>>& parts) {
-  int sum = 0;
-  for (const auto& part : parts) sum += part.get();
-  return sum;
-}
+int add(const tils::Future<int>& a, const tils::Future<int>& b) { return a.get() + b.get(); }
 
 int main() {
-  std::vector<tils::Future<int>> parts;
-  for (int i = 1; i <= 4; ++i) parts.push_back(tils::spawn([i] { return i * 10; }));
-  std::cout << "total: " << total(parts) << '\n';
+  const auto a = tils::spawn([] { return 40; });
+  const auto b = tils::spawn([] { return 2; });
+  std::cout << "sum: " << add(a, b) << '\n';
 }
 ```
 
 **Output**
 
 ```text
-total: 100
+sum: 42
 ```
 
 ## See also

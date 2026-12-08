@@ -2,81 +2,41 @@
 
 [Back to Parallel API Reference](parallel.md) · [Parallel guide](../manual/tils-parallel.md)
 
-`parmap` is [`parfor`](parallel-parfor.md) for iterations that each produce a value: it calls your function once for
-every index and hands back all the values, **in index order**. There is no container to size, no element to write and
-nothing shared between iterations.
+`parmap` is [`parfor`](parallel-parfor.md) for work that must give a value back. The two run the same way and collect
+results the same way; `parmap` also refuses, when the program is compiled, a function that returns nothing. Write it
+when the result is the point of the loop and you want the compiler to hold you to that.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>   // or <pluss/tils.h>, which includes it
+#include <pluss/tils.h>                // or <pluss/tils/kit/parallel.h> on its own
 ```
 
-## Signature
+## What you can write
 
-```cpp
-template<class Fn> auto parmap(std::int64_t n, Fn fn, const ParforOptions& options = {});
-```
-
-| Parameter | Meaning |
+| You write | The function receives |
 |---|---|
-| `n` | how many calls to make, with the indices `0, ..., n - 1`; `0` gives an empty result, a negative number is an error |
-| `fn` | anything callable as `fn(index)` or `fn(index, seed)` that returns a value |
-| `options` | [`workers`](parallel-workers.md), [`chunk`](parallel-chunk.md) and [`seed`](parallel-seed.md), as for `parfor` |
+| `parmap(n, fn)` | the index `0, ..., n - 1` |
+| `parmap(data, fn)` | each entry of a `Series`, `Note`, vector or other sequence |
+| `parmap({a, b, c}, fn)` | each value of a list written in place |
+
+Each takes a last argument as `parfor` does: a number of workers, or the options. The function may take the iteration's
+seed as a second parameter.
 
 ## What comes back
 
-The kind of result is decided by what `fn` returns:
-
 | `fn` returns | `parmap` returns |
 |---|---|
-| a number (`double`, `float`, an integer) | a `pluss::Series` of `n` elements, ready for `mean()`, `sort(0)` and the rest |
-| `bool` | a `std::vector<bool>` |
-| anything else: text, a `Series`, an object of your class | a `std::vector` of it |
+| a number | a `Series`, one element per call, in order |
+| a `Series`, all of one shape | one `Series`, stacked along a new first dimension |
+| `bool`, text, an object of your class | a `std::vector` of them, in order |
 
-A function that returns nothing is refused when the program is compiled; that is what `parfor` is for. Everything said
-about [how a loop runs](parallel-parfor.md) holds here too, including the error that names the failing index.
+With `n == 0` the result is empty; a negative `n` is an error. Everything said about
+[printing](parallel-parfor.md#printing), [how a loop runs](parallel-parfor.md#how-a-loop-runs) and errors holds here.
 
 ## Practical Examples
 
-### Example 1: numbers become a Series
+### Example 1: one number per setting, into a table
 
-Each call returns one number. Together they are a `Series`, so the summary needs no loop of its own.
-
-```cpp
-#include <pluss/pluss.h>
-#include <pluss/tils.h>
-#include <iostream>
-
-namespace tils = pluss::tils;
-
-int main() {
-  const auto cubes = tils::parmap(8, [](std::int64_t i) { return static_cast<double>(i * i * i); });
-
-  const auto values = cubes.items<double>();
-  for (std::size_t i = 0; i < values.size(); ++i)
-    std::cout << "iteration " << i << " -> " << values[i] << '\n';
-  std::cout << "sum:  " << cubes.sum().item<double>() << '\n';
-  std::cout << "mean: " << cubes.mean().item<double>() << '\n';
-}
-```
-
-**Output**
-
-```text
-iteration 0 -> 0
-iteration 1 -> 1
-iteration 2 -> 8
-iteration 3 -> 27
-iteration 4 -> 64
-iteration 5 -> 125
-iteration 6 -> 216
-iteration 7 -> 343
-sum:  784
-mean: 98
-```
-
-### Example 2: a function of your own, by name
-
-A function whose parameter is the index can be passed as it is. Here an integer result gives an integer `Series`.
+Fit a line by gradient descent at several learning rates and keep the final error of each.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -85,243 +45,22 @@ A function whose parameter is the index can be passed as it is. Here an integer 
 
 namespace tils = pluss::tils;
 
-// The number of ways to climb i steps taking one or two at a time.
-std::int64_t stair_ways(std::int64_t i) {
-  std::int64_t before = 1, now = 1;
-  for (std::int64_t step = 2; step <= i; ++step) {
-    const std::int64_t next = before + now;
-    before = now;
-    now = next;
-  }
-  return now;
-}
-
-int main() {
-  const auto ways = tils::parmap(10, stair_ways);
-
-  const auto values = ways.items<std::int64_t>();
-  for (std::size_t i = 0; i < values.size(); ++i)
-    std::cout << i << " steps -> " << values[i] << " ways\n";
-  std::cout << "largest: " << ways.max().item<std::int64_t>() << '\n';
-}
-```
-
-**Output**
-
-```text
-0 steps -> 1 ways
-1 steps -> 1 ways
-2 steps -> 2 ways
-3 steps -> 3 ways
-4 steps -> 5 ways
-5 steps -> 8 ways
-6 steps -> 13 ways
-7 steps -> 21 ways
-8 steps -> 34 ways
-9 steps -> 55 ways
-largest: 55
-```
-
-### Example 3: returning objects of your own class
-
-Return whatever describes one run. The results come back as a `std::vector` in index order, so run `i` is element
-`i`.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <cmath>
-#include <iomanip>
-#include <iostream>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-// What one run of the search found.
-class Root {
- public:
-  Root(double of, double value, int steps) : of_(of), value_(value), steps_(steps) {}
-  double of() const { return of_; }
-  double value() const { return value_; }
-  int steps() const { return steps_; }
-
- private:
-  double of_;
-  double value_;
-  int steps_;
-};
-
-// Newton's method for the square root of a.
-Root square_root(double a) {
-  double x = a;
-  int steps = 0;
-  while (std::abs(x * x - a) > 1e-12 * a) {
-    x = 0.5 * (x + a / x);
-    ++steps;
-  }
-  return Root(a, x, steps);
-}
-
-int main() {
-  const std::vector<double> inputs = {2.0, 10.0, 1000.0, 1e6};
-
-  const auto roots = tils::parmap(static_cast<std::int64_t>(inputs.size()),
-                                  [&](std::int64_t i) { return square_root(inputs[i]); });
-
-  std::cout << std::setprecision(10);
-  for (std::size_t i = 0; i < roots.size(); ++i)
-    std::cout << "iteration " << i << ": sqrt(" << roots[i].of() << ") = " << roots[i].value() << " in "
-              << roots[i].steps() << " steps\n";
-}
-```
-
-**Output**
-
-```text
-iteration 0: sqrt(2) = 1.414213562 in 5 steps
-iteration 1: sqrt(10) = 3.16227766 in 6 steps
-iteration 2: sqrt(1000) = 31.6227766 in 9 steps
-iteration 3: sqrt(1000000) = 1000 in 14 steps
-```
-
-### Example 4: the method of an object
-
-The object holds what every run shares and its `const` method does one run. A lambda connects the two.
-
-```cpp
-#include <pluss/pluss.h>
-#include <pluss/tils.h>
-#include <iomanip>
-#include <iostream>
-#include <utility>
-
-namespace tils = pluss::tils;
-
-// A bootstrap: how much does the mean move when the sample is drawn again?
-class Bootstrap {
- public:
-  explicit Bootstrap(pluss::Series sample) : sample_(std::move(sample)) {}
-
-  // The mean of one resample, drawn with replacement.
-  double resample_mean(std::uint64_t seed) const {
-    const auto n = sample_.numel();
-    const auto uniform = pluss::series::rand({n}, pluss::ScalarType::Float64, seed);
-    const auto picks = (uniform * static_cast<double>(n)).to(pluss::ScalarType::Int64);
-    return sample_.take(picks).mean().item<double>();
-  }
-
- private:
-  pluss::Series sample_;
-};
-
-int main() {
-  const Bootstrap bootstrap(pluss::make_series({12.1, 9.8, 11.4, 10.2, 13.0, 8.9, 10.7, 11.9}));
-
-  const auto means = tils::parmap(2000, [&](std::int64_t, std::uint64_t seed) {
-    return bootstrap.resample_mean(seed);
-  }, {.seed = 5});
-
-  std::cout << std::fixed << std::setprecision(4);
-  const auto first = means.items<double>();
-  for (int i = 0; i < 5; ++i) std::cout << "resample " << i << " -> " << first[i] << '\n';
-  std::cout << "...\n";
-  std::cout << "resamples:         " << means.numel() << '\n';
-  std::cout << "average of means:  " << means.mean().item<double>() << '\n';
-  std::cout << "standard error:    " << means.std().item<double>() << '\n';
-}
-```
-
-**Output**
-
-```text
-resample 0 -> 10.6500
-resample 1 -> 11.3750
-resample 2 -> 11.3125
-resample 3 -> 11.8625
-resample 4 -> 10.7500
-...
-resamples:         2000
-average of means:  11.0016
-standard error:    0.4408
-```
-
-### Example 5: a Series from every iteration
-
-Each call can return a whole `Series`. The results are a `std::vector<pluss::Series>`, in index order, ready to become
-the columns of a table.
-
-```cpp
-#include <pluss/pluss.h>
-#include <pluss/tils.h>
-#include <iostream>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // Column i holds the first five multiples of i + 1.
-  const auto rows = tils::parmap(4, [](std::int64_t i) {
-    return pluss::series::arange(1, 6, 1, pluss::ScalarType::Float64) * static_cast<double>(i + 1);
-  });
-
-  for (std::size_t i = 0; i < rows.size(); ++i)
-    std::cout << "iteration " << i << " sums to " << rows[i].sum().item<double>() << '\n';
-
-  const auto table = pluss::table::DataFrame({{"times_1", rows[0]}, {"times_2", rows[1]}, {"times_3", rows[2]}, {"times_4", rows[3]}});
-  table.show(std::cout);
-}
-```
-
-**Output**
-
-```text
-iteration 0 sums to 15
-iteration 1 sums to 30
-iteration 2 sums to 45
-iteration 3 sums to 60
-=========================================
-     | times_1  times_2  times_3  times_4
------------------------------------------
-0    | 1        2        3        4
-1    | 2        4        6        8
-2    | 3        6        9        12
-3    | 4        8        12       16
-4    | 5        10       15       20
------------------------------------------
-[5 cs x 4 feat]
-```
-
-### Example 6: a parameter sweep into a table
-
-Run one model per setting and collect the scores as columns of a `DataFrame`.
-
-```cpp
-#include <pluss/pluss.h>
-#include <pluss/tils.h>
-#include <iostream>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-// Fit a straight line through noisy points by gradient descent, and return the final error.
-double final_error(double learning_rate) {
+double final_error(double rate) {
   const auto x = pluss::series::linspace(0.0, 1.0, 50, pluss::ScalarType::Float64);
   const auto y = x * 3.0 + 1.0;
   double slope = 0.0, intercept = 0.0;
   for (int step = 0; step < 500; ++step) {
     const auto residual = x * slope + intercept - y;
-    slope -= learning_rate * 2.0 * (residual * x).mean().item<double>();
-    intercept -= learning_rate * 2.0 * residual.mean().item<double>();
+    slope -= rate * 2.0 * (residual * x).mean().item<double>();
+    intercept -= rate * 2.0 * residual.mean().item<double>();
   }
   return (x * slope + intercept - y).pow(2.0).mean().item<double>();
 }
 
 int main() {
-  const std::vector<double> rates = {0.01, 0.05, 0.1, 0.3, 0.5};
-
-  const auto errors = tils::parmap(static_cast<std::int64_t>(rates.size()),
-                                   [&](std::int64_t i) { return final_error(rates[i]); });
-
-  const auto table = pluss::table::DataFrame({{"learning_rate", pluss::make_series(rates)}, {"error", errors}});
-  table.show(std::cout);
+  const auto rates = pluss::make_series({0.01, 0.05, 0.1, 0.3, 0.5});
+  const auto errors = tils::parmap(rates, final_error);
+  pluss::table::DataFrame({{"learning_rate", rates}, {"error", errors}}).show(std::cout);
 }
 ```
 
@@ -340,67 +79,176 @@ int main() {
 [5 cs x 2 feat]
 ```
 
-### Example 7: yes or no answers
+### Example 2: a matrix, one row per call
 
-A `bool` result gives a `std::vector<bool>`, one answer per index.
+Each call returns the autocorrelations of one simulated series. Stacked, they form a matrix with one row for each persistence.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <iostream>
-#include <string>
 #include <vector>
 
 namespace tils = pluss::tils;
 
-bool is_palindrome(const std::string& word) {
-  return word == std::string(word.rbegin(), word.rend());
+pluss::Series autocorrelations(double phi) {
+  const std::int64_t n = 4000;
+  const auto shocks = pluss::series::randn({n}, pluss::ScalarType::Float64, 12).items<double>();
+  std::vector<double> y(n, 0.0);
+  for (std::int64_t t = 1; t < n; ++t) y[t] = phi * y[t - 1] + shocks[t];
+  const auto centred = pluss::make_series(y) - pluss::make_series(y).mean();
+  const double variance = (centred * centred).sum().item<double>();
+  std::vector<double> out;
+  for (std::int64_t lag = 1; lag <= 4; ++lag)
+    out.push_back((centred.slice(0, lag, n) * centred.slice(0, 0, n - lag)).sum().item<double>() / variance);
+  return pluss::make_series(out);
 }
 
 int main() {
-  const std::vector<std::string> words = {"level", "pluss", "rotor", "series", "noon"};
-
-  const auto answers = tils::parmap(static_cast<std::int64_t>(words.size()),
-                                    [&](std::int64_t i) { return is_palindrome(words[i]); });
-
-  for (std::size_t i = 0; i < words.size(); ++i)
-    std::cout << "iteration " << i << ": " << words[i] << (answers[i] ? " is" : " is not") << " a palindrome\n";
+  const auto table = tils::parmap({0.2, 0.5, 0.9}, autocorrelations);
+  std::cout << table << '\n';
 }
 ```
 
 **Output**
 
 ```text
-iteration 0: level is a palindrome
-iteration 1: pluss is not a palindrome
-iteration 2: rotor is a palindrome
-iteration 3: series is not a palindrome
-iteration 4: noon is a palindrome
+pluss::Series(shape=[3,4], strides=[4,1], dtype=float64, platform=cpu, numel=12, contiguous=true)
+data=[[0.21100122, 0.044353642, -0.0012683277, 0.0028156331],
+  [0.50835355, 0.25454734, 0.12150622, 0.065862552],
+  [0.90603322, 0.81973374, 0.74167805, 0.67427213]]
 ```
 
-### Example 8: an error, and nothing to clean up
+### Example 3: the columns of a table
 
-If a call fails, `parmap` raises it with the index, and returns no partial result. The message is worded as
-[`parfor`](parallel-parfor.md)'s, which runs the calls.
+Loop over column names and summarise each one.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <pluss/tils/kit/datastore.h>
 #include <iostream>
 #include <string>
-#include <vector>
 
 namespace tils = pluss::tils;
 
 int main() {
-  const std::vector<std::string> readings = {"21.5", "19.0", "n/a", "22.4"};
+  const auto sales = pluss::loader::datastore("sales").frame();
+  const auto columns = pluss::make_note({"units", "revenue", "returns"});
+
+  const auto summary = tils::parmap(columns, [&](const std::string& name) {
+    const auto x = sales.get(name)->as_series().to(pluss::ScalarType::Float64);
+    return pluss::make_series({x.min().item<double>(), x.mean().item<double>(), x.max().item<double>()});
+  });
+
+  pluss::table::DataFrame({{"column", columns},
+                           {"min", summary.select(1, 0)},
+                           {"mean", summary.select(1, 1)},
+                           {"max", summary.select(1, 2)}}).show(std::cout);
+}
+```
+
+**Output**
+
+```text
+=======================================
+     | column   min   mean         max
+---------------------------------------
+0    | units    80    120.875      177
+1    | revenue  17.6  27.82666667  41.6
+2    | returns  0     2.041666667  4
+---------------------------------------
+[3 cs x 4 feat]
+```
+
+### Example 4: random trials with their own seeds
+
+The second parameter is the seed of that call, so the same program gives the same answer every time.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+namespace tils = pluss::tils;
+
+int main() {
+  // How often do 23 people include two with the same birthday?
+  const auto shared = tils::parmap(20000, [](std::int64_t, std::uint64_t seed) {
+    const auto days = (pluss::series::rand({23}, pluss::ScalarType::Float64, seed) * 365.0).floor();
+    const auto sorted = days.sort(0);
+    return (sorted.slice(0, 1, 23) == sorted.slice(0, 0, 22)).any().item<bool>() ? 1.0 : 0.0;
+  }, {.seed = 23});
+
+  tils::println("share of groups with a shared birthday: {:.4f}", shared.mean().item<double>());
+}
+```
+
+**Output**
+
+```text
+share of groups with a shared birthday: 0.5100
+```
+
+### Example 5: text results
+
+Anything that is not a number or a `Series` comes back as a `std::vector`, which `make_note` turns into a column.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <iostream>
+#include <string>
+
+namespace tils = pluss::tils;
+
+int main() {
+  const auto scores = pluss::make_series({91.0, 47.0, 68.0, 83.0});
+
+  const auto grades = tils::parmap(scores, [](double s) -> std::string {
+    return s >= 80 ? "distinction" : s >= 50 ? "pass" : "resit";
+  });
+
+  pluss::table::DataFrame({{"score", scores}, {"grade", pluss::make_note(grades)}}).show(std::cout);
+}
+```
+
+**Output**
+
+```text
+=========================
+     | score  grade
+-------------------------
+0    | 91     distinction
+1    | 47     resit
+2    | 68     pass
+3    | 83     distinction
+-------------------------
+[4 cs x 2 feat]
+```
+
+### Example 6: an error, and no partial result
+
+If a call fails, `parmap` raises it with the index. The message is worded as `parfor`'s, which runs the calls.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <iostream>
+#include <string>
+
+namespace tils = pluss::tils;
+
+int main() {
+  const auto readings = pluss::make_note({"21.5", "19.0", "n/a", "22.4"});
 
   try {
-    const auto numbers = tils::parmap(static_cast<std::int64_t>(readings.size()), [&](std::int64_t i) {
-      PLUSS_CHECK(readings[i] != "n/a", "reading '" + readings[i] + "' is not a number");
-      return std::stod(readings[i]);
+    const auto numbers = tils::parmap(readings, [](const std::string& text) {
+      PLUSS_CHECK(text != "n/a", "reading '" + text + "' is not a number");
+      return std::stod(text);
     });
     std::cout << numbers << '\n';
   } catch (const pluss::Error& e) {
-    std::cout << e.message() << '\n';
+    tils::println("{}", e.message());
   }
 }
 ```
@@ -409,6 +257,76 @@ int main() {
 
 ```text
 parfor: iteration 2 failed: reading 'n/a' is not a number
+```
+
+### Example 7: objects of your own class
+
+Newton's method for several square roots, each returned as an object.
+
+```cpp
+#include <pluss/tils.h>
+#include <cmath>
+#include <vector>
+
+namespace tils = pluss::tils;
+
+struct Root {
+  double of, value;
+  int steps;
+};
+
+Root square_root(double a) {
+  Root r{a, a, 0};
+  while (std::abs(r.value * r.value - a) > 1e-12 * a) {
+    r.value = 0.5 * (r.value + a / r.value);
+    ++r.steps;
+  }
+  return r;
+}
+
+int main() {
+  const std::vector<double> inputs = {2.0, 10.0, 1000.0};
+  for (const auto& r : tils::parmap(inputs, square_root))
+    tils::println("sqrt({}) = {:.9f} in {} steps", r.of, r.value, r.steps);
+}
+```
+
+**Output**
+
+```text
+sqrt(2) = 1.414213562 in 5 steps
+sqrt(10) = 3.162277660 in 6 steps
+sqrt(1000) = 31.622776602 in 9 steps
+```
+
+### Example 8: yes or no answers
+
+A `bool` result gives a `std::vector<bool>`.
+
+```cpp
+#include <pluss/tils/kit/parallel.h>
+#include <iostream>
+#include <vector>
+
+namespace tils = pluss::tils;
+
+bool is_leap(int year) { return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0); }
+
+int main() {
+  const std::vector<int> years = {1900, 2000, 2024, 2027};
+  const auto answers = tils::parmap(years, is_leap);
+  for (std::size_t i = 0; i < years.size(); ++i)
+    std::cout << years[i] << (answers[i] ? " is" : " is not") << " a leap year\n";
+}
+```
+
+**Output**
+
+```text
+1900 is not a leap year
+2000 is a leap year
+2024 is a leap year
+2027 is not a leap year
 ```
 
 ## See also

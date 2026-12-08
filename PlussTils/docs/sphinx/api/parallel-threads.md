@@ -17,67 +17,64 @@ spawned task. To limit **one** loop only, use [`workers`](parallel-workers.md).
 
 ### Example 1: read and set
 
-The first number printed depends on the machine.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <iostream>
-
-namespace tils = pluss::tils;
-
-int main() {
-  std::cout << "by default: " << tils::threads() << '\n';
-  tils::threads(3);
-  std::cout << "now:        " << tils::threads() << '\n';
-}
-```
-
-**Output from one run**
-
-```text
-by default: 10
-now:        3
-```
-
-### Example 2: the answer does not depend on it
-
-Seeds belong to iterations, not threads, so one thread and eight give the same numbers.
+The number applies to every later loop and task.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
-#include <iomanip>
 #include <iostream>
 
 namespace tils = pluss::tils;
 
 int main() {
-  const auto average = [] {
-    return tils::parmap(64, [](std::int64_t, std::uint64_t seed) {
-             return pluss::series::randn({1000}, pluss::ScalarType::Float64, seed).mean().item<double>();
-           }, {.seed = 3})
-        .mean()
-        .item<double>();
-  };
-  std::cout << std::setprecision(15);
-  for (int count : {1, 2, 8}) {
-    tils::threads(count);
-    std::cout << count << " thread(s): " << average() << '\n';
-  }
+  tils::threads(4);
+  tils::println("threads: {}", tils::threads());
+
+  const auto cubes = tils::parfor(pluss::make_series({1.0, 2.0, 3.0}), [](double x) { return x * x * x; });
+  std::cout << cubes << '\n';
 }
 ```
 
 **Output**
 
 ```text
-1 thread(s): 0.00102395056062963
-2 thread(s): 0.00102395056062963
-8 thread(s): 0.00102395056062963
+threads: 4
+pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
+data=[1, 8, 27]
+```
+
+### Example 2: the answer does not depend on it
+
+A seeded loop gives the same `Series` with one thread and with six.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+namespace tils = pluss::tils;
+
+int main() {
+  const auto draw = [](std::int64_t, std::uint64_t seed) {
+    return pluss::series::randn({5000}, pluss::ScalarType::Float64, seed).sum().item<double>();
+  };
+  tils::threads(1);
+  const auto one = tils::parfor(20, draw, {.seed = 1});
+  tils::threads(6);
+  const auto six = tils::parfor(20, draw, {.seed = 1});
+
+  tils::println("identical: {}", (one == six).all().item<bool>());
+}
+```
+
+**Output**
+
+```text
+identical: true
 ```
 
 ### Example 3: numbers that are refused
 
-Less than one thread is an error, and so is a change from inside parallel work.
+At least one thread is needed.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
@@ -91,11 +88,6 @@ int main() {
   } catch (const pluss::Error& e) {
     std::cout << e.message() << '\n';
   }
-  try {
-    tils::spawn([] { tils::threads(2); }).get();
-  } catch (const pluss::Error& e) {
-    std::cout << e.message() << '\n';
-  }
 }
 ```
 
@@ -103,7 +95,6 @@ int main() {
 
 ```text
 threads: the number of threads must be at least 1, got 0
-spawn: the task failed: threads: set the number of threads outside parallel work, not inside a parfor or a spawned task
 ```
 
 ## See also

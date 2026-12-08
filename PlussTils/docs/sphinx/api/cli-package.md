@@ -39,7 +39,7 @@ public-include = ["include"]
 
 [target.till]
 sources = ["src/till.cpp"]
-deps = ["prices"]
+deps = ["prices", "pluss"]
 
 [package]
 name = "shop"
@@ -70,8 +70,14 @@ double price_of(int items) { return 2.5 * items; }
 
 ```cpp
 #include <shop/prices.h>
-#include <iostream>
-int main() { std::cout << "4 items: " << price_of(4) << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto baskets = pluss::make_series({4.0, 10.0});
+  for (const double items : baskets.items<double>())
+    pluss::tils::println("{} items: {}", items, price_of(static_cast<int>(items)));
+}
 ```
 
 `LICENSE`:
@@ -85,11 +91,6 @@ pluss package
 ```
 
 ```text
-[  1/4] compile prices: src/prices.cpp
-[  2/4] library prices
-[  3/4] compile till: src/till.cpp
-[  4/4] link till
-pluss: built 4 steps (0 already up to date)
 ~/pack1/dist/shop-1.0.0-Darwin-arm64.zip
 ```
 
@@ -115,6 +116,7 @@ cd dist/unpacked && ./*/bin/till
 
 ```text
 4 items: 10
+10 items: 25
 ```
 
 ### Example 3: another folder, a label and a new name
@@ -129,6 +131,7 @@ name = "report"
 
 [target.report_cli]
 sources = ["main.cpp"]
+deps = ["pluss"]
 
 [package]
 name = "report"
@@ -140,8 +143,13 @@ rename = { report_cli = "report" }
 `main.cpp`:
 
 ```cpp
-#include <iostream>
-int main() { std::cout << "report\n"; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto sales = pluss::make_series({120.0, 95.0, 143.0});
+  pluss::tils::println("report: {} days, mean {:.1f}", sales.numel(), sales.mean().item<double>());
+}
 ```
 
 ```bash
@@ -149,9 +157,6 @@ pluss package --out ../releases --suffix preview
 ```
 
 ```text
-[  1/2] compile report_cli: main.cpp
-[  2/2] link report_cli
-pluss: built 2 steps (0 already up to date)
 ~/pack3/../releases/report-2.1.0-Darwin-arm64-preview.zip
 ```
 

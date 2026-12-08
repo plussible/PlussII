@@ -67,10 +67,6 @@ cd orders && pluss run
 ```
 
 ```text
-[  1/3] precompile headers for orders
-[  2/3] compile orders: main.cpp
-[  3/3] link orders
-pluss: built 3 steps (0 already up to date)
 =================================================
      | city      month    units  revenue  returns
 -------------------------------------------------
@@ -133,12 +129,14 @@ cd tax-tool && pluss run
 ```
 
 ```text
-[  1/4] precompile headers for tax_tool
-[  2/4] compile tax_tool: tax.cpp
-[  3/4] compile tax_tool: main.cpp
-[  4/4] link tax_tool
-pluss: built 4 steps (0 already up to date)
-tax on 80: 12
+===================
+     | amount  tax
+-------------------
+0    | 80      12
+1    | 250     37.5
+2    | 19      2.85
+-------------------
+[3 cs x 2 feat]
 ```
 
 ### Example 3: names that are refused

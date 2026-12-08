@@ -19,8 +19,8 @@ the same answers every time you do.
 
 | Tool | Use it when | You get |
 |---|---|---|
-| [`parfor`](../api/parallel-parfor.md) | the same work runs for many indices and writes its own result | nothing; the results are where the body put them |
-| [`parmap`](../api/parallel-parmap.md) | the same work runs for many indices and returns a value | all the values, in index order |
+| [`parfor`](../api/parallel-parfor.md) | the same work runs over many indices or many pieces of data | whatever the body returns, in order |
+| [`parmap`](../api/parallel-parmap.md) | the same, where a result is required | all the values, in order |
 | [`spawn`](../api/parallel-spawn.md) | a few different jobs should overlap, or the caller has other things to do | a [`Future`](../api/parallel-future.md) for each job |
 | [`wait`](../api/parallel-wait.md) and [`next`](../api/parallel-next.md) | spawned jobs must all finish, or should be handled as they finish | a meeting point, or one finished job at a time |
 
@@ -83,16 +83,13 @@ price: 7.12978
 
 ### Step 2: the same loop on every core
 
-Replace the `for` with `parfor`. The body is unchanged; `parfor` hands each iteration the seed the plain loop built by
-hand.
+`parfor` is the whole loop. The body returns the batch's estimate, and the loop returns all of them as a `Series`. It
+hands each iteration the seed the plain loop built by hand, and what the body prints comes out in order.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
 #include <cmath>
-#include <iomanip>
-#include <iostream>
-#include <vector>
 
 namespace tils = pluss::tils;
 
@@ -103,16 +100,13 @@ double price_batch(std::int64_t paths, std::uint64_t seed) {
 }
 
 int main() {
-  const std::int64_t batches = 8;
-  std::vector<double> estimates(batches);
-
-  tils::parfor(batches, [&](std::int64_t i, std::uint64_t seed) {   // many batches at once
-    estimates[i] = price_batch(250000, seed);
+  const auto estimates = tils::parfor(8, [](std::int64_t i, std::uint64_t seed) {   // many batches at once
+    const double estimate = price_batch(250000, seed);
+    tils::println("batch {} -> {:.5f}", i, estimate);
+    return estimate;
   }, {.seed = 2026});
 
-  std::cout << std::fixed << std::setprecision(5);
-  for (std::int64_t i = 0; i < batches; ++i) std::cout << "batch " << i << " -> " << estimates[i] << '\n';
-  std::cout << "price: " << pluss::make_series(estimates).mean().item<double>() << '\n';
+  tils::println("price: {:.5f}", estimates.mean().item<double>());
 }
 ```
 
@@ -130,20 +124,17 @@ batch 7 -> 7.14818
 price: 7.12978
 ```
 
-The two outputs are identical, line for line. That is worth relying on: write and check a computation as a plain loop,
-then make it parallel without changing a number.
+The numbers are the plain loop's, batch for batch. That is worth relying on: write and check a computation as a plain
+loop, then make it parallel without changing a number.
 
-### Step 3: let parmap collect
+### Step 3: use what comes back
 
-When the body's only job is to produce a value, `parmap` removes the container and the indexing, and returns a
-`Series`.
+The result is a `Series`, so everything a `Series` can do is available on the next line.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
 #include <cmath>
-#include <iomanip>
-#include <iostream>
 
 namespace tils = pluss::tils;
 
@@ -154,16 +145,15 @@ double price_batch(std::int64_t paths, std::uint64_t seed) {
 }
 
 int main() {
-  const auto estimates = tils::parmap(40, [](std::int64_t, std::uint64_t seed) {
+  const auto estimates = tils::parfor(40, [](std::int64_t, std::uint64_t seed) {
     return price_batch(50000, seed);
   }, {.seed = 2026});
 
   const double price = estimates.mean().item<double>();
   const double error = estimates.std().item<double>() / std::sqrt(static_cast<double>(estimates.numel()));
-  std::cout << std::fixed << std::setprecision(4);
-  std::cout << "price:          " << price << '\n';
-  std::cout << "standard error: " << error << '\n';
-  std::cout << "95% interval:   [" << price - 1.96 * error << ", " << price + 1.96 * error << "]\n";
+  tils::println("price:          {:.4f}", price);
+  tils::println("standard error: {:.4f}", error);
+  tils::println("95% interval:   [{:.4f}, {:.4f}]", price - 1.96 * error, price + 1.96 * error);
 }
 ```
 
@@ -177,6 +167,55 @@ standard error: 0.0085
 
 The batches are independent estimates of the same number, so their spread says how far the average can be trusted.
 
+## Looping over data
+
+Often the thing to loop over is already there: strikes in a `Series`, names in a `Note`, rows of a matrix. Hand it to
+`parfor` and the body receives one entry at a time.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <cmath>
+#include <iostream>
+#include <string_view>
+
+namespace tils = pluss::tils;
+
+int main() {
+  const auto assets = pluss::make_note({"bonds", "stocks", "gold"});
+  const auto daily = pluss::make_series({0.003, 0.012, 0.009});
+
+  const auto yearly = tils::parfor(daily, [](double vol) { return vol * std::sqrt(252.0); });
+
+  tils::parfor(assets, [&](std::string_view name) {
+    tils::println("found {}", name);
+  });
+  pluss::table::DataFrame({{"asset", assets}, {"yearly_vol", yearly}}).show(std::cout);
+}
+```
+
+**Output**
+
+```text
+found bonds
+found stocks
+found gold
+===========================
+     | asset   yearly_vol
+---------------------------
+0    | bonds   0.0476235236
+1    | stocks  0.1904940944
+2    | gold    0.1428705708
+---------------------------
+[3 cs x 2 feat]
+```
+
+## Printing from the loop
+
+Write `std::cout` or `tils::println` in the body as in any loop, or print a `Series` or a table. Each iteration's text
+comes out whole and in iteration order. The details, including what is not reordered, are on the
+[parfor page](../api/parallel-parfor.md#printing).
+
 ## Case studies
 
 ### Case study 1: a whole row of strikes, as a table
@@ -189,7 +228,6 @@ purpose: using common random numbers makes the prices comparable with one anothe
 #include <pluss/tils.h>
 #include <cmath>
 #include <iostream>
-#include <vector>
 
 namespace tils = pluss::tils;
 
@@ -215,14 +253,13 @@ class Market {
 
 int main() {
   const Market market(100.0, 0.03, 0.2, 1.0);
-  const std::vector<double> strikes = {80, 90, 100, 110, 120};
-  const auto n = static_cast<std::int64_t>(strikes.size());
+  const auto strikes = pluss::make_series({80.0, 90.0, 100.0, 110.0, 120.0});
 
-  const auto simulated = tils::parmap(n, [&](std::int64_t i) { return market.simulated_call(strikes[i], 400000, 11); });
-  const auto exact = tils::parmap(n, [&](std::int64_t i) { return market.closed_form_call(strikes[i]); });
+  const auto simulated = tils::parfor(strikes, [&](double k) { return market.simulated_call(k, 400000, 11); });
+  const auto exact = tils::parfor(strikes, [&](double k) { return market.closed_form_call(k); });
 
   const auto table = pluss::table::DataFrame(
-      {{"strike", pluss::make_series(strikes)}, {"simulated", simulated}, {"closed_form", exact},
+      {{"strike", strikes}, {"simulated", simulated}, {"closed_form", exact},
        {"difference", simulated - exact}});
   table.show(std::cout);
 }
@@ -261,7 +298,7 @@ int main() {
   const std::int64_t blocks = 16, paths = 5000, steps = 252;
   const double dt = 1.0 / static_cast<double>(steps);
 
-  const auto prices = tils::parmap(blocks, [&](std::int64_t, std::uint64_t seed) {
+  const auto prices = tils::parfor(blocks, [&](std::int64_t, std::uint64_t seed) {
     const auto z = pluss::series::randn({paths, steps}, pluss::ScalarType::Float64, seed);
     const auto log_steps = z * (0.2 * std::sqrt(dt)) + (0.03 - 0.5 * 0.04) * dt;
     const auto path = 100.0 * log_steps.cumsum(1).exp();           // every price of every path
@@ -314,7 +351,7 @@ int main() {
   const auto delays = pluss::make_series({3.0, 7.0, 1.0, 12.0, 5.0, 4.0, 9.0, 2.0, 6.0, 31.0, 4.0, 8.0, 5.0});
   const auto n = delays.numel();
 
-  const auto medians = tils::parmap(4000, [&](std::int64_t, std::uint64_t seed) {
+  const auto medians = tils::parfor(4000, [&](std::int64_t, std::uint64_t seed) {
     const auto picks = (pluss::series::rand({n}, pluss::ScalarType::Float64, seed) * static_cast<double>(n))
                            .to(pluss::ScalarType::Int64);
     const auto sorted = delays.take(picks).sort(0).items<double>();
@@ -388,7 +425,7 @@ A parallel program is only useful for research if its answer can be reproduced. 
 
 1. **Take random numbers from the iteration's seed.** The seed depends on the base and the index, never on the thread.
    See [`seed`](../api/parallel-seed.md).
-2. **Combine results after the loop**, in index order. A sum of floating-point numbers added in a different order can
+2. **Return results and combine what comes back**, which is in index order. A sum of floating-point numbers added in a different order can
    differ in its last digits.
 3. **Write down the base seed** beside the result.
 
@@ -421,8 +458,8 @@ int main() {
   const auto draw = [](std::uint64_t seed) {
     return pluss::series::randn({1000}, pluss::ScalarType::Float64, seed).mean().item<double>();
   };
-  const auto wrong = tils::parmap(4, [&](std::int64_t) { return draw(7); });
-  const auto right = tils::parmap(4, [&](std::int64_t, std::uint64_t seed) { return draw(seed); }, {.seed = 7});
+  const auto wrong = tils::parfor(4, [&](std::int64_t) { return draw(7); });
+  const auto right = tils::parfor(4, [&](std::int64_t, std::uint64_t seed) { return draw(seed); }, {.seed = 7});
 
   std::cout << std::fixed << std::setprecision(5);
   std::cout << "one seed:        " << wrong.std().item<double>() << " spread\n";
@@ -437,10 +474,11 @@ one seed:        0.00000 spread
 a seed per item: 0.04007 spread
 ```
 
-### Expecting the order of the indices
+### Counting on the order the work happens in
 
-Anything done inside the body happens in the order the threads reach it. Print, append to a file or build a list
-**after** the loop, from what the iterations stored.
+Printed text comes out in iteration order, but the iterations do not **run** in that order. A body that appends to a
+shared list, writes to a file or adds to a plain total does so in whatever order the threads arrive, and may corrupt
+it. Return the value instead, and use what the loop gives back.
 
 ### Taking `wait` for a check
 

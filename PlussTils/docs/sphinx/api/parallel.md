@@ -11,8 +11,8 @@ studies.
 
 | Operation | Choose it when | Page |
 |---|---|---|
-| `parfor` | every index does work and writes its own result | [parfor](parallel-parfor.md) |
-| `parmap` | every index produces one value to collect | [parmap](parallel-parmap.md) |
+| `parfor` | the same work runs over indices or data, with or without a result | [parfor](parallel-parfor.md) |
+| `parmap` | a result is required, and the compiler should check it | [parmap](parallel-parmap.md) |
 
 | Loop option | What it controls | Page |
 |---|---|---|
@@ -30,7 +30,8 @@ studies.
 | `next` | hands back jobs as they finish | [next](parallel-next.md) |
 | `threads` | reads or sets the number of threads | [threads](parallel-threads.md) |
 
-Loop indices are `std::int64_t` and ranges are half-open. Errors, whether from a bad argument or from your own code
+A loop runs over indices (`std::int64_t`, half-open ranges), a `Series`, a `Note` or a vector, and returns what its
+body returns. Errors, whether from a bad argument or from your own code
 running in parallel, arrive as `pluss::Error`.
 
 ```{toctree}

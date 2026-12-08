@@ -13,12 +13,12 @@ to look at a task while doing something else. When it returns `true`, `get()` wi
 
 ### Example 1: before and after
 
-The gate keeps the task running until the program lets it finish.
+The task cannot finish until the gate opens.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <condition_variable>
-#include <iostream>
 #include <mutex>
 
 namespace tils = pluss::tils;
@@ -46,31 +46,33 @@ class Gate {
 
 int main() {
   Gate gate;
-  auto job = tils::spawn([&gate] { gate.wait(); return 5; });
+  auto mean = tils::spawn([&] {
+    gate.wait();
+    return pluss::series::arange(0, 11, 1, pluss::ScalarType::Float64).mean().item<double>();
+  });
 
-  std::cout << std::boolalpha << "ready while it waits: " << job.ready() << '\n';
+  tils::println("ready before: {}", mean.ready());
   gate.open();
-  std::cout << "value: " << job.get() << '\n';
-  std::cout << "ready afterwards: " << job.ready() << '\n';
+  const double value = mean.get();
+  tils::println("ready after: {}, value {}", mean.ready(), value);
 }
 ```
 
 **Output**
 
 ```text
-ready while it waits: false
-value: 5
-ready afterwards: true
+ready before: false
+ready after: true, value 5
 ```
 
 ### Example 2: finished, failed and cancelled are all ready
 
-Ready means there is nothing more to wait for, not that there is a value.
+`ready()` says the task is over, not that it succeeded.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <condition_variable>
-#include <iostream>
 #include <mutex>
 
 namespace tils = pluss::tils;
@@ -97,72 +99,53 @@ class Gate {
 };
 
 int main() {
-  tils::threads(1);
-  auto good = tils::spawn([] { return 1; });
-  auto bad = tils::spawn([]() -> int { PLUSS_FAIL("no"); });
+  auto good = tils::spawn([] { return pluss::make_series({1.0, 2.0}).sum().item<double>(); });
+  auto bad = tils::spawn([]() -> double { PLUSS_FAIL("no data"); });
   tils::wait(good, bad);
 
+  tils::threads(1);
   Gate gate;
-  auto busy = tils::spawn([&gate] { gate.wait(); });
-  auto dropped = tils::spawn([] { return 2; });
+  auto holds = tils::spawn([&] { gate.wait(); });
+  auto dropped = tils::spawn([] { return 0.0; });
   dropped.cancel();
 
-  std::cout << std::boolalpha;
-  std::cout << "finished:  " << good.ready() << '\n';
-  std::cout << "failed:    " << bad.ready() << '\n';
-  std::cout << "cancelled: " << dropped.ready() << '\n';
-  std::cout << "running:   " << busy.ready() << '\n';
+  tils::println("finished {}, failed {}, cancelled {}", good.ready(), bad.ready(), dropped.ready());
   gate.open();
-  busy.get();
+  holds.get();
 }
 ```
 
 **Output**
 
 ```text
-finished:  true
-failed:    true
-cancelled: true
-running:   false
+finished true, failed true, cancelled true
 ```
 
 ### Example 3: a progress count
 
-Count the tasks that are over while the rest carry on.
+Count how many of several tasks are over, here after waiting for them.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
-#include <chrono>
 #include <iostream>
-#include <thread>
 #include <vector>
 
 namespace tils = pluss::tils;
 
 int main() {
-  tils::threads(4);
-  std::vector<tils::Future<void>> jobs;
-  for (int k = 1; k <= 4; ++k)
-    jobs.push_back(tils::spawn([k] { std::this_thread::sleep_for(std::chrono::milliseconds(150 * k)); }));
+  std::vector<tils::Future<double>> jobs;
+  for (int k = 1; k <= 4; ++k) jobs.push_back(tils::spawn([k] { return static_cast<double>(k * k); }));
+  tils::wait(jobs);
 
-  int last = -1, done = 0;
-  while (done < 4) {
-    done = 0;
-    for (const auto& job : jobs) done += job.ready();
-    if (done != last) std::cout << done << " of 4 finished\n";
-    last = done;
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-  }
+  int over = 0;
+  for (const auto& job : jobs) over += job.ready() ? 1 : 0;
+  std::cout << over << " of " << jobs.size() << " finished\n";
 }
 ```
 
-**Output from one run**
+**Output**
 
 ```text
-0 of 4 finished
-1 of 4 finished
-2 of 4 finished
-3 of 4 finished
 4 of 4 finished
 ```
 

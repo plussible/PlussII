@@ -79,15 +79,23 @@ double units_on_hand() { return pluss::make_series({12.0, 30.0, 8.0}).sum().item
 
 ```cpp
 #include <stock.h>
-#include <iostream>
-int main() { std::cout << "units: " << units_on_hand() << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() { pluss::tils::println("units: {}", units_on_hand()); }
 ```
 
 `tests/stock_test.cpp`:
 
 ```cpp
 #include <stock.h>
-int main() { return units_on_hand() == 50.0 ? 0 : 1; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto expected = pluss::make_series({20.0, 30.0}).sum().item<double>();
+  return units_on_hand() == expected ? 0 : 1;
+}
 ```
 
 ```bash
@@ -95,12 +103,6 @@ pluss run
 ```
 
 ```text
-[  1/5] precompile headers for stock
-[  2/5] compile inventory: src/main.cpp
-[  3/5] compile stock: src/stock.cpp
-[  4/5] library stock
-[  5/5] link inventory
-pluss: built 5 steps (0 already up to date)
 units: 50
 ```
 
@@ -109,9 +111,6 @@ pluss test
 ```
 
 ```text
-[  4/5] compile stock_test: tests/stock_test.cpp
-[  5/5] link stock_test
-pluss: built 2 steps (3 already up to date)
 passed  stock_test
 1 of 1 tests passed
 ```
@@ -131,20 +130,31 @@ each = ["examples/*.cpp"]
 exclude = ["examples/draft_*"]
 name = "example_{file}"
 default = false
+deps = ["pluss"]
 ```
 
 `examples/soup.cpp`:
 
 ```cpp
-#include <iostream>
-int main() { std::cout << "soup\n"; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto grams = pluss::make_series({500.0, 120.0, 30.0});
+  pluss::tils::println("soup: {} g in the pot", grams.sum().item<double>());
+}
 ```
 
 `examples/bread.cpp`:
 
 ```cpp
-#include <iostream>
-int main() { std::cout << "bread\n"; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto flour = pluss::make_series({500.0});
+  pluss::tils::println("bread: {} g of water", (flour * 0.65).sum().item<double>());
+}
 ```
 
 `examples/draft_cake.cpp`:
@@ -158,10 +168,7 @@ pluss run --target example_soup
 ```
 
 ```text
-[  1/2] compile example_soup: examples/soup.cpp
-[  2/2] link example_soup
-pluss: built 2 steps (0 already up to date)
-soup
+soup: 650 g in the pot
 ```
 
 ```bash
@@ -169,10 +176,7 @@ pluss run --target example_bread
 ```
 
 ```text
-[  1/2] compile example_bread: examples/bread.cpp
-[  2/2] link example_bread
-pluss: built 2 steps (0 already up to date)
-bread
+bread: 325 g of water
 ```
 
 ```bash
@@ -201,6 +205,7 @@ default = ["macos", "linux", "windows"]
 
 [target.app]
 sources = ["main.cpp"]
+deps = ["pluss"]
 define = ["GREETING=\"${env:GREETING:-hello}\""]
 
 [target.app.colour]
@@ -213,8 +218,13 @@ define = ["COLOUR=0"]
 `main.cpp`:
 
 ```cpp
-#include <iostream>
-int main() { std::cout << GREETING << ", colour " << (COLOUR ? "on" : "off") << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto visits = pluss::make_series({3.0, 5.0});
+  pluss::tils::println("{}, {} visits, colour {}", GREETING, visits.sum().item<double>(), COLOUR ? "on" : "off");
+}
 ```
 
 ```bash
@@ -222,10 +232,10 @@ pluss run
 ```
 
 ```text
-[  1/2] compile app: main.cpp
-[  2/2] link app
-pluss: built 2 steps (0 already up to date)
-hello, colour on
+[  2/3] compile app: main.cpp
+[  3/3] link app
+pluss: built 2 steps (1 already up to date)
+hello, 8 visits, colour on
 ```
 
 ```bash
@@ -233,10 +243,7 @@ pluss run --without colour
 ```
 
 ```text
-[  1/2] compile app: main.cpp
-[  2/2] link app
-pluss: built 2 steps (0 already up to date)
-hello, colour off
+hello, 8 visits, colour off
 ```
 
 ```bash
@@ -244,10 +251,10 @@ GREETING=akwaaba pluss run
 ```
 
 ```text
-[  1/2] compile app: main.cpp
-[  2/2] link app
-pluss: built 2 steps (0 already up to date)
-akwaaba, colour on
+[  2/3] compile app: main.cpp
+[  3/3] link app
+pluss: built 2 steps (1 already up to date)
+akwaaba, 8 visits, colour on
 ```
 
 ### Example 4: a generated header
@@ -267,6 +274,7 @@ values = { VERSION = "3.2", NAME = "stamped" }
 
 [target.stamped]
 sources = ["main.cpp"]
+deps = ["pluss"]
 needs = ["version"]
 ```
 
@@ -282,8 +290,13 @@ needs = ["version"]
 
 ```cpp
 #include <stamped/version.h>
-#include <iostream>
-int main() { std::cout << APP_NAME << ' ' << APP_VERSION << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto build = pluss::make_note({APP_NAME, APP_VERSION});
+  pluss::tils::println("{} {}", build.at(0), build.at(1));
+}
 ```
 
 ```bash
@@ -291,10 +304,6 @@ pluss run
 ```
 
 ```text
-[  1/3] generate version
-[  2/3] compile stamped: main.cpp
-[  3/3] link stamped
-pluss: built 3 steps (0 already up to date)
 stamped 3.2
 ```
 
@@ -330,9 +339,6 @@ pluss run --profile checked
 ```
 
 ```text
-[  1/2] compile careful: main.cpp
-[  2/2] link careful
-pluss: built 2 steps (0 already up to date)
 sum 6
 ```
 

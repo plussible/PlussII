@@ -55,7 +55,16 @@ inline int expect(int got, int wanted) {
 ```cpp
 #include "expect.h"
 #include <maths/gcd.h>
-int main() { return expect(gcd(48, 18), 6) + expect(gcd(17, 5), 1); }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto a = pluss::make_series({48.0, 17.0});
+  const auto b = pluss::make_series({18.0, 5.0});
+  const int first = gcd(a.items<double>()[0], b.items<double>()[0]);
+  const int second = gcd(a.items<double>()[1], b.items<double>()[1]);
+  return expect(first, 6) + expect(second, 1);
+}
 ```
 
 `tests/zero_test.cpp`:
@@ -63,7 +72,10 @@ int main() { return expect(gcd(48, 18), 6) + expect(gcd(17, 5), 1); }
 ```cpp
 #include "expect.h"
 #include <maths/gcd.h>
-int main() { return expect(gcd(9, 0), 9); }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() { return expect(gcd(pluss::make_series({9.0, 4.0}).max().item<double>(), 0), 9); }
 ```
 
 ```bash
@@ -71,15 +83,8 @@ pluss test
 ```
 
 ```text
-[  1/6] compile maths: lib/maths/gcd.cpp
-[  2/6] library maths
-[  3/6] compile zero_test: tests/zero_test.cpp
-[  4/6] compile gcd_test: tests/gcd_test.cpp
-[  5/6] link gcd_test
-[  6/6] link zero_test
-pluss: built 6 steps (0 already up to date)
-passed  gcd_test
 passed  zero_test
+passed  gcd_test
 2 of 2 tests passed
 ```
 
@@ -98,25 +103,40 @@ inline double shipping(double kilos) { return kilos > 10 ? 25.0 : 10.0; }
 
 ```cpp
 #include "shipping.h"
-#include <iostream>
-int main() { std::cout << shipping(3) << '\n'; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  for (const double kilos : pluss::make_series({3.0, 14.0}).items<double>())
+    pluss::tils::println("{} kg: {}", kilos, shipping(kilos));
+}
 ```
 
 `tests/light_test.cpp`:
 
 ```cpp
 #include "../src/shipping.h"
-int main() { return shipping(3) == 10.0 ? 0 : 1; }
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
+int main() {
+  const auto light = pluss::make_series({1.0, 3.0, 9.0});
+  const auto costs = pluss::tils::parfor(light, [](double kg) { return shipping(kg); });
+  return (costs == 10.0).all().item<bool>() ? 0 : 1;
+}
 ```
 
 `tests/boundary_test.cpp`:
 
 ```cpp
 #include "../src/shipping.h"
-#include <iostream>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+
 int main() {
-  std::cout << "10 kg costs " << shipping(10) << ", expected 25\n";
-  return shipping(10) == 25.0 ? 0 : 1;
+  const double kilos = pluss::make_series({4.0, 10.0}).max().item<double>();
+  pluss::tils::println("{} kg costs {}, expected 25", kilos, shipping(kilos));
+  return shipping(kilos) == 25.0 ? 0 : 1;
 }
 ```
 
@@ -125,11 +145,6 @@ pluss test --jobs 1
 ```
 
 ```text
-[  1/4] compile boundary_test: tests/boundary_test.cpp
-[  2/4] compile light_test: tests/light_test.cpp
-[  3/4] link light_test
-[  4/4] link boundary_test
-pluss: built 4 steps (0 already up to date)
 FAILED  boundary_test (exit code 1)
 10 kg costs 10, expected 25
 passed  light_test
@@ -172,6 +187,7 @@ name = "reader"
 [target.reads_prices]
 type = "test"
 sources = ["reads_prices.cpp"]
+deps = ["pluss"]
 args = ["prices.txt", "3"]
 cwd = "data"
 ```
@@ -187,16 +203,19 @@ cwd = "data"
 `reads_prices.cpp`:
 
 ```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <fstream>
-#include <iostream>
 #include <string>
+#include <vector>
 
 int main(int, char** argv) {
   std::ifstream file(argv[1]);
-  int count = 0;
-  for (double price; file >> price;) ++count;
-  std::cout << "read " << count << " prices\n";
-  return count == std::stoi(argv[2]) ? 0 : 1;
+  std::vector<double> prices;
+  for (double price; file >> price;) prices.push_back(price);
+  const auto series = pluss::make_series(prices);
+  pluss::tils::println("read {} prices, highest {}", series.numel(), series.max().item<double>());
+  return series.numel() == std::stoi(argv[2]) ? 0 : 1;
 }
 ```
 
@@ -205,9 +224,6 @@ pluss test
 ```
 
 ```text
-[  1/2] compile reads_prices: reads_prices.cpp
-[  2/2] link reads_prices
-pluss: built 2 steps (0 already up to date)
 passed  reads_prices
 1 of 1 tests passed
 ```

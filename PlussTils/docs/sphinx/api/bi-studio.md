@@ -4,7 +4,7 @@
 
 **Header:** `<pluss/bi/specs.h>`
 
-### `Studio` members
+## `Studio` members
 
 | Member | Kind or type | Signature or default |
 |---|---|---|

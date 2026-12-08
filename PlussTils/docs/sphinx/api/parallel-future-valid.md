@@ -13,20 +13,22 @@ is not, and asking it for anything else raises a `pluss::Error`.
 
 ### Example 1: declared and spawned
 
-The same variable before and after it is given a task.
+A future has a task once one is assigned to it.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 #include <iostream>
 
 namespace tils = pluss::tils;
 
 int main() {
-  tils::Future<int> job;
-  std::cout << std::boolalpha << "declared: " << job.valid() << '\n';
-  job = tils::spawn([] { return 4; });
-  std::cout << "spawned:  " << job.valid() << '\n';
-  std::cout << "value:    " << job.get() << '\n';
+  tils::Future<pluss::Series> squares;
+  tils::println("declared: {}", squares.valid());
+
+  squares = tils::spawn([] { return pluss::series::arange(1, 5, 1, pluss::ScalarType::Float64).pow(2.0); });
+  tils::println("spawned: {}", squares.valid());
+  std::cout << squares.get() << '\n';
 }
 ```
 
@@ -34,46 +36,42 @@ int main() {
 
 ```text
 declared: false
-spawned:  true
-value:    4
+spawned: true
+pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
+data=[1, 4, 9, 16]
 ```
 
 ### Example 2: work that is only sometimes started
 
-A future left empty records that nothing was asked for.
+Check `valid()` before collecting something that may never have been started.
 
 ```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <iostream>
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
 
 namespace tils = pluss::tils;
 
-void run(bool with_check) {
-  tils::Future<bool> check;
-  if (with_check) check = tils::spawn([] { return true; });
-  std::cout << "computing\n";
-  if (check.valid()) std::cout << std::boolalpha << "check passed: " << check.get() << '\n';
-  else std::cout << "no check asked for\n";
-}
-
 int main() {
-  run(false);
-  run(true);
+  const auto returns = pluss::make_series({0.01, -0.07, 0.02, 0.004});
+  tils::Future<double> stress;
+  if (returns.min().item<double>() < -0.05) {
+    stress = tils::spawn([returns] { return (returns * 3.0).min().item<double>(); });
+  }
+
+  if (stress.valid()) tils::println("stressed worst day: {:.2f}", stress.get());
+  else tils::println("no stress test needed");
 }
 ```
 
 **Output**
 
 ```text
-computing
-no check asked for
-computing
-check passed: true
+stressed worst day: -0.21
 ```
 
 ### Example 3: asking an empty future
 
-The error says where a future comes from.
+Using a future with no task raises an error.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
@@ -82,9 +80,9 @@ The error says where a future comes from.
 namespace tils = pluss::tils;
 
 int main() {
-  tils::Future<int> empty;
+  const tils::Future<int> nothing;
   try {
-    empty.get();
+    std::cout << nothing.get() << '\n';
   } catch (const pluss::Error& e) {
     std::cout << e.message() << '\n';
   }
