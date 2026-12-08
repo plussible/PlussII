@@ -116,6 +116,29 @@ int main() {
   for (int k = 0; k < 3; ++k) order.push_back(futures[tils::next(futures)].get());
   expect(order == std::vector<int>({50, 150, 300}), "next() gives the futures in the order they finish");
 
+  // Waiting inside a task on a task it started: with one thread, the waiting thread has to run it itself.
+  tils::threads(1);
+  auto waits = tils::spawn([] {
+    auto inner = tils::spawn([] { return 2; });
+    tils::wait(inner);
+    std::vector<tils::Future<int>> more;
+    for (int i = 0; i < 3; ++i) more.push_back(tils::spawn([i] { return i; }));
+    int sum = inner.get();
+    for (int k = 0; k < 3; ++k) sum += more[tils::next(more)].get();
+    return sum;
+  });
+  expect(waits.wait_for(20.0) && waits.get() == 5, "wait() and next() inside a task do not deadlock");
+  tils::threads(before);
+
+  // The number of threads cannot be changed from inside parallel work: an error, not a crash.
+  std::string resize_error;
+  try {
+    tils::spawn([] { tils::threads(2); }).get();
+  } catch (const pluss::Error& e) {
+    resize_error = e.message();
+  }
+  expect(resize_error.find("outside parallel work") != std::string::npos, "threads(n) inside a task is an error");
+
   // 7. Thread safety under load: many Series pipelines at once give the serial answers, again and again.
   bool stable = true;
   for (int round = 0; round < 5; ++round) {

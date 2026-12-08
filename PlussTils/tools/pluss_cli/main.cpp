@@ -573,10 +573,10 @@ std::optional<fs::path> implementation_of(const fs::path& header, const std::vec
 }
 
 // The files of one program: the file named (the one with main()), then, for every local header it includes ("..."
-// includes, followed through the files they bring in), the implementation file beside that header with the same name
-// (helpers.h -> helpers.cpp). A file that implements a header is never named: it comes with the header.
+// includes, and <...> ones found in the project's own include folders, followed through the files they bring in), the
+// implementation file beside that header with the same name (helpers.h -> helpers.cpp). A file that implements a header is never named: it comes with the header.
 std::vector<fs::path> program_files(const fs::path& main_file) {
-  static const std::regex local_include(R"re(^\s*#\s*include\s*"([^"]+)")re");
+  static const std::regex local_include(R"re(^\s*#\s*include\s*(["<])([^">]+)[">])re");
   const std::vector<fs::path> include_dirs = program_include_dirs(main_file);
   std::vector<fs::path> files{main_file};
   std::vector<fs::path> pending{main_file};
@@ -596,10 +596,12 @@ std::vector<fs::path> program_files(const fs::path& main_file) {
     std::smatch m;
     while (std::getline(lines, line)) {
       if (!std::regex_search(line, m, local_include)) continue;
-      fs::path header = file.parent_path() / m[1].str();
+      const std::string name = m[2].str();
+      // <...> is looked for only in the include folders, as the compiler does: a system header is found in none.
+      fs::path header = m[1].str() == "\"" ? file.parent_path() / name : fs::path();
       for (const auto& dir : include_dirs) {
         if (fs::is_regular_file(header)) break;
-        header = dir / m[1].str();
+        header = dir / name;
       }
       if (!fs::is_regular_file(header) || !visit(header)) continue;
       if (const auto implementation = implementation_of(header, include_dirs); implementation && visit(*implementation)) {
@@ -1610,12 +1612,23 @@ std::vector<Diagnostic> read_diagnostics(const std::string& output) {
   static const std::regex unix_style(R"(^(.+?):(\d+):(\d+): (fatal error|error|warning|note): (.*)$)");
   static const std::regex msvc_style(R"(^(.+?)\((\d+),(\d+)\): (fatal error|error|warning|note) [A-Z]*\d*: (.*)$)");
   static const std::regex linker(R"((undefined reference to .*|Undefined symbols for architecture .*|unresolved external symbol .*|ld: .*|lld-link: error: .*))");
+  // Apple's linker names each missing symbol on a line of its own, under a heading that names none.
+  static const std::regex apple_symbol(R"re(^\s+"(.+)", referenced from:$)re");
+  static const std::regex apple_summary(R"(Undefined symbols for architecture|ld: symbol\(s\) not found)");
+  const bool apple_named = output.find("\", referenced from:") != std::string::npos;
   std::vector<Diagnostic> found;
   std::istringstream lines(output);
   std::string line;
   while (std::getline(lines, line)) {
     if (!line.empty() && line.back() == '\r') line.pop_back();
     std::smatch m;
+    if (apple_named) {
+      if (std::regex_match(line, m, apple_symbol)) {
+        found.push_back({.file = "", .severity = "error", .message = "undefined symbol: " + m[1].str()});
+        continue;
+      }
+      if (std::regex_search(line, apple_summary)) continue;
+    }
     if (std::regex_match(line, m, unix_style) || std::regex_match(line, m, msvc_style)) {
       Diagnostic d;
       d.file = m[1];

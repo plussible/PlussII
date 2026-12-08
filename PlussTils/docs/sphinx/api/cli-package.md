@@ -1,0 +1,187 @@
+# pluss package
+
+[Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
+
+`pluss package` builds what the `[package]` table of your [`pluss.toml`](cli-project-file.md) names, lays it out as a
+download and zips it. This is how PlussII's own downloads are made.
+
+## Usage
+
+```text
+pluss package [--out folder] [--suffix name] [--with name | --without name]
+```
+
+The result is `<name>-<version>-<system>-<processor>.zip`, in `dist/` unless `--out` names another folder, and the
+command prints its path. The build is a release build.
+
+| Key of `[package]` | Meaning |
+|---|---|
+| `name`, `version` | the name of the zip |
+| `targets` | what to build and include: programs go to `bin/`, libraries to `lib/` |
+| `include` | the include folders the users of your libraries need |
+| `rename` | a different file name for a program |
+| `[package.files]` | other files: the folder in the download, and the patterns that fill it |
+
+## Examples
+
+### Example 1: a program, a library and its header
+
+`pluss.toml`:
+
+```toml
+[project]
+name = "shop"
+
+[target.prices]
+type = "static"
+sources = ["src/prices.cpp"]
+public-include = ["include"]
+
+[target.till]
+sources = ["src/till.cpp"]
+deps = ["prices"]
+
+[package]
+name = "shop"
+version = "1.0.0"
+targets = ["till", "prices"]
+include = ["include"]
+
+[package.files]
+"include" = ["include/**/*.h"]
+"licenses" = ["LICENSE"]
+```
+
+`include/shop/prices.h`:
+
+```cpp
+#pragma once
+double price_of(int items);
+```
+
+`src/prices.cpp`:
+
+```cpp
+#include <shop/prices.h>
+double price_of(int items) { return 2.5 * items; }
+```
+
+`src/till.cpp`:
+
+```cpp
+#include <shop/prices.h>
+#include <iostream>
+int main() { std::cout << "4 items: " << price_of(4) << '\n'; }
+```
+
+`LICENSE`:
+
+```text
+Free to use.
+```
+
+```bash
+pluss package
+```
+
+```text
+[  1/4] compile prices: src/prices.cpp
+[  2/4] library prices
+[  3/4] compile till: src/till.cpp
+[  4/4] link till
+pluss: built 4 steps (0 already up to date)
+~/pack1/dist/shop-1.0.0-Darwin-arm64.zip
+```
+
+```bash
+cd dist && unzip -q -o shop-*.zip -d unpacked && cd unpacked && find . -type f | sort
+```
+
+```text
+./shop-1.0.0-Darwin-arm64/bin/till
+./shop-1.0.0-Darwin-arm64/include/shop/prices.h
+./shop-1.0.0-Darwin-arm64/lib/libprices.a
+./shop-1.0.0-Darwin-arm64/licenses/LICENSE
+./shop-1.0.0-Darwin-arm64/share/pluss/sdk.txt
+```
+
+### Example 2: running what was packaged
+
+The program in the zip runs by itself.
+
+```bash
+cd dist/unpacked && ./*/bin/till
+```
+
+```text
+4 items: 10
+```
+
+### Example 3: another folder, a label and a new name
+
+`--suffix` tells two flavours of one version apart. `rename` changes what the program is called in the download.
+
+`pluss.toml`:
+
+```toml
+[project]
+name = "report"
+
+[target.report_cli]
+sources = ["main.cpp"]
+
+[package]
+name = "report"
+version = "2.1.0"
+targets = ["report_cli"]
+rename = { report_cli = "report" }
+```
+
+`main.cpp`:
+
+```cpp
+#include <iostream>
+int main() { std::cout << "report\n"; }
+```
+
+```bash
+pluss package --out ../releases --suffix preview
+```
+
+```text
+[  1/2] compile report_cli: main.cpp
+[  2/2] link report_cli
+pluss: built 2 steps (0 already up to date)
+~/pack3/../releases/report-2.1.0-Darwin-arm64-preview.zip
+```
+
+```bash
+unzip -Z1 ../releases/report-*preview.zip | grep -v '/$'
+```
+
+```text
+report-2.1.0-Darwin-arm64-preview/bin/report
+report-2.1.0-Darwin-arm64-preview/share/pluss/sdk.txt
+```
+
+### Example 4: no `[package]` table
+
+`src/main.cpp`:
+
+```cpp
+int main() {}
+```
+
+```bash
+pluss package
+```
+
+```text
+pluss package: pluss.toml has no [package]
+```
+
+The command ends with exit code 2.
+
+## See also
+
+[`pluss.toml`](cli-project-file.md) · [`pluss build`](cli-build.md)

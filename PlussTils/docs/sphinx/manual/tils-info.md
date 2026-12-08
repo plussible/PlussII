@@ -22,7 +22,7 @@ A result is only as useful as your ability to say what produced it. This chapter
 
 `pluss::tils::info::build()` adds what only the running machine knows: the operating system, the processor architecture, and the compute platforms that are usable here. `cpu` is always first; `mps` (the Apple GPU) and `cuda` follow when the machine has them. `describe()` writes the same facts as four readable lines, which is the form to put in a log or a bug report.
 
-`pluss::tils::derive_seed(base, index)` is the seed of run `index` when the sweep starts from `base`. It uses no shared state: the same pair always gives the same seed, so the answer does not change with the number of threads or the order they take the runs in. The process-wide stream behind `pluss::tils::next_rng_seed()` is this function applied to the base seed and a running counter, so the two agree.
+`pluss::tils::derive_seed(base, index)` is the seed of run `index` when the sweep starts from `base`. It uses no shared state: the same pair always gives the same seed, so the answer does not change with the number of threads or the order they take the runs in. Neighbouring bases such as 1, 2 and 3 share no seeds, so numbering your sweeps that way is safe. `pluss::tils::next_rng_seed()` is a separate, process-wide stream that hands out one seed after another.
 
 ## Signatures
 
@@ -112,25 +112,24 @@ int main() {
   for (auto& w : workers) w.join();
   std::cout << "same seeds on four threads: " << std::boolalpha << (in_order == by_threads) << "\n";
 
-  // The process-wide stream is the same function with a running counter.
-  pluss::tils::rng_seed(base);
-  std::cout << "next_rng_seed() is run 1: " << (pluss::tils::next_rng_seed() == derive_seed(base, 1)) << "\n";
+  // The next base gives its own seeds, not these ones shifted along.
+  std::cout << "base 2025, run 0 equals base 2024, run 1: " << (derive_seed(base + 1, 0) == derive_seed(base, 1)) << "\n";
 }
 ```
 
 Output
 
 ```text
-run 0: 11487996472437173461
-run 1: 560689627191100215
-run 1 again: 560689627191100215
+run 0: 10408667759918069152
+run 1: 12583285171555650004
+run 1 again: 12583285171555650004
 same seeds on four threads: true
-next_rng_seed() is run 1: true
+base 2025, run 0 equals base 2024, run 1: false
 ```
 
-Run 1 has the same seed every time it is asked for. The four threads took the eight runs in a different order from the loop, and every run still got the seed the loop gave it, so a sweep run on one thread and on many threads uses identical seeds. The last line shows that the shared stream is the same function: its first value is the seed of run 1.
+Run 1 has the same seed every time it is asked for. The four threads took the eight runs in a different order from the loop, and every run still got the seed the loop gave it, so a sweep run on one thread and on many threads uses identical seeds. The last line shows that the next base does not repeat this one's seeds.
 
 ## Decisions
 
-- **Index the runs yourself.** Give run `i` the seed `derive_seed(base, i)`. Do not take seeds from `next_rng_seed()` inside parallel code: its values are the same set of seeds, but which run gets which depends on which thread asks first.
+- **Index the runs yourself.** Give run `i` the seed `derive_seed(base, i)`. Do not take seeds from `next_rng_seed()` inside parallel code: which run gets which seed depends on which thread asks first.
 - **Record the base seed with the result.** The base seed and `describe()` are the two facts a rerun needs.

@@ -4,367 +4,454 @@
 <meta name="pluss-doc-kind" content="guide">
 ```
 
-[Back to PlussTils](../index.md) · [PlussTils Core Manual](core.md)
+[Back to PlussTils](../index.md) · [PlussTils Core Manual](core.md) · [Parallel API Reference](../api/parallel.md)
 
-For signatures and individual contracts, see the [Parallel API Reference](../api/parallel.md).
-
-Every Series operation already spreads its own work over the cores. These utilities are for the other kind of parallel work: many independent pieces run at once, such as the paths of a simulation, the models of a parameter sweep, or files loaded while a model fits.
+A simulation of a million price paths, a model fitted for each of forty settings, a statistic computed on two thousand
+resamples: in each, one piece of work does not need the result of another, yet an ordinary `for` loop does them one at
+a time and leaves most of the processor idle. This guide shows how to hand such work to all the cores, and how to get
+the same answers every time you do.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>   // or <pluss/tils.h>, which includes it
 ```
 
-## How it works
+## The four tools
 
-| Function | What it does |
-|---|---|
-| `void pluss::tils::parfor(std::int64_t n, Body body, const pluss::tils::ParforOptions& options = {})` | runs `body(i)` for `i = 0 .. n - 1`, many at a time, and returns when all have run |
-| `void pluss::tils::parfor(std::int64_t begin, std::int64_t end, Body body, const pluss::tils::ParforOptions& options = {})` | the same for `i = begin .. end - 1` |
-| `auto pluss::tils::parmap(std::int64_t n, Fn fn, const pluss::tils::ParforOptions& options = {})` | `fn(i)` for every `i`, with the results in order: a Series when `fn` returns a number, a `std::vector` of the results otherwise |
-| `pluss::tils::Future<T> pluss::tils::spawn(Fn fn)` | runs `fn()` in the background and returns at once |
-| `T pluss::tils::Future<T>::get() const` | the task's value, waiting for it; raises the task's error if it failed |
-| `bool pluss::tils::Future<T>::ready() const` | whether the task has finished |
-| `bool pluss::tils::Future<T>::wait_for(double seconds) const` | waits at most that long; says whether the task finished |
-| `bool pluss::tils::Future<T>::cancel() const` | stops a task that has not started; says whether it did |
-| `void pluss::tils::wait(const Futures&... futures)` | waits until every task given has finished |
-| `std::size_t pluss::tils::next(std::vector<pluss::tils::Future<T>>& futures)` | the position of a completed task not handed out before; if several are ready, the lowest vector index wins |
-| `std::int64_t pluss::tils::threads()` | how many threads run the work (all cores by default) |
-| `void pluss::tils::threads(std::int64_t count)` | sets that number |
-
-The options of a loop:
-
-| Field | Default | Meaning |
+| Tool | Use it when | You get |
 |---|---|---|
-| `workers` | `0` (all of `threads()`) | at most this many threads work on the loop at once |
-| `chunk` | `0` (chosen from `n` and the threads) | how many iterations a thread takes at a time |
-| `seed` | unset (`pluss::tils::rng_seed()`) | the base the iterations' seeds are made from |
+| [`parfor`](../api/parallel-parfor.md) | the same work runs for many indices and writes its own result | nothing; the results are where the body put them |
+| [`parmap`](../api/parallel-parmap.md) | the same work runs for many indices and returns a value | all the values, in index order |
+| [`spawn`](../api/parallel-spawn.md) | a few different jobs should overlap, or the caller has other things to do | a [`Future`](../api/parallel-future.md) for each job |
+| [`wait`](../api/parallel-wait.md) and [`next`](../api/parallel-next.md) | spawned jobs must all finish, or should be handled as they finish | a meeting point, or one finished job at a time |
 
-The iterations of a loop must not depend on one another: they run in no particular order, several at once. Each one should write only its own results, for example its own element of a vector made before the loop, or return its result through `parmap`.
+Series operations already spread their own work over the cores, so `x.exp().sum()` needs none of this. These tools are
+for the **outer** level: many independent computations, each of which may itself use `Series`.
 
-`body` takes the iteration's index, or the index and that iteration's **seed**. The seed is made from the loop's base seed and the index alone, so an iteration gets the same random numbers on every run, whichever thread runs it and however many threads there are. A simulation run in parallel therefore gives the same answer every time.
+## From a loop to a parallel loop
 
-Inside the work, Series operations run on the thread they are called from, so the pieces do not compete for the cores. A `parfor` started inside parallel work runs its iterations one after another, where it is.
+Take the pricing of a European call by simulation. Each path draws one random number, turns it into a final price and
+keeps the payoff. Path 1 does not depend on path 2, which does not depend on path 3.
 
-## Practical Examples
+### Step 1: the plain loop
 
-### Example 1
-
-Ten thousand price paths, each one a Series computation of its own, run on every core. Each path takes its own seed, so the result is the same on every run and with any number of threads.
+Written as a loop, the work is cut into batches, each with a seed of its own taken from its position.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
+#include <cmath>
+#include <iomanip>
 #include <iostream>
 #include <vector>
 
 namespace tils = pluss::tils;
 
-// One path of a stock price: 252 daily steps from 100, with the path's own random numbers.
-double final_price(std::uint64_t seed) {
-  const auto steps = pluss::series::randn({252}, pluss::ScalarType::Float64, seed) * 0.01;
-  return 100.0 * steps.cumsum(0).exp().items<double>().back();
+// The average discounted payoff of one batch: spot 100, strike 105, rate 3%, volatility 20%, one year.
+double price_batch(std::int64_t paths, std::uint64_t seed) {
+  const auto z = pluss::series::randn({paths}, pluss::ScalarType::Float64, seed);
+  const auto terminal = 100.0 * (z * 0.2 + (0.03 - 0.5 * 0.04)).exp();
+  return std::exp(-0.03) * (terminal - 105.0).clamp_min(0.0).mean().item<double>();
 }
 
 int main() {
-  const std::int64_t paths = 10000;
-  std::vector<double> prices(paths);
-  // Each iteration writes only its own slot, and takes its own seed from the base seed 7 and its index.
-  tils::parfor(paths, [&](std::int64_t i, std::uint64_t seed) { prices[i] = final_price(seed); }, {.seed = 7});
+  const std::int64_t batches = 8;
+  std::vector<double> estimates(batches);
 
-  const auto all = pluss::make_series(prices);
-  std::cout << "paths: " << all.numel() << "\n";
-  std::cout << "mean final price: " << all.mean().item<double>() << "\n";
-  std::cout << "share above 110: " << (all > 110.0).to(pluss::ScalarType::Float64).mean().item<double>() << "\n";
+  for (std::int64_t i = 0; i < batches; ++i) {                       // one batch after another
+    estimates[i] = price_batch(250000, tils::derive_seed(2026, i));
+  }
+
+  std::cout << std::fixed << std::setprecision(5);
+  for (std::int64_t i = 0; i < batches; ++i) std::cout << "batch " << i << " -> " << estimates[i] << '\n';
+  std::cout << "price: " << pluss::make_series(estimates).mean().item<double>() << '\n';
 }
 ```
 
 **Output**
 
 ```text
-paths: 10000
-mean final price: 101.251
-share above 110: 0.2753
+batch 0 -> 7.16913
+batch 1 -> 7.09964
+batch 2 -> 7.11106
+batch 3 -> 7.15632
+batch 4 -> 7.14343
+batch 5 -> 7.07874
+batch 6 -> 7.13171
+batch 7 -> 7.14818
+price: 7.12978
 ```
 
-### Example 2
+### Step 2: the same loop on every core
 
-`parmap` collects what each iteration returns, in order. Numbers become one Series; any other result, here a Series per iteration, comes back as a `std::vector`.
+Replace the `for` with `parfor`. The body is unchanged; `parfor` hands each iteration the seed the plain loop built by
+hand.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
+#include <cmath>
+#include <iomanip>
 #include <iostream>
+#include <vector>
 
 namespace tils = pluss::tils;
 
-int main() {
-  // One result per iteration, in order: numbers come back as a Series.
-  const auto squares = tils::parmap(6, [](std::int64_t i) { return double(i * i); });
-  std::cout << squares << "\n";
+double price_batch(std::int64_t paths, std::uint64_t seed) {
+  const auto z = pluss::series::randn({paths}, pluss::ScalarType::Float64, seed);
+  const auto terminal = 100.0 * (z * 0.2 + (0.03 - 0.5 * 0.04)).exp();
+  return std::exp(-0.03) * (terminal - 105.0).clamp_min(0.0).mean().item<double>();
+}
 
-  // Anything else comes back as a std::vector, here one Series per iteration.
-  const auto rows = tils::parmap(3, [](std::int64_t i) { return pluss::make_series({double(i), double(i) + 0.5}); });
-  std::cout << "rows: " << rows.size() << ", last row sum: " << rows[2].sum().item<double>() << "\n";
+int main() {
+  const std::int64_t batches = 8;
+  std::vector<double> estimates(batches);
+
+  tils::parfor(batches, [&](std::int64_t i, std::uint64_t seed) {   // many batches at once
+    estimates[i] = price_batch(250000, seed);
+  }, {.seed = 2026});
+
+  std::cout << std::fixed << std::setprecision(5);
+  for (std::int64_t i = 0; i < batches; ++i) std::cout << "batch " << i << " -> " << estimates[i] << '\n';
+  std::cout << "price: " << pluss::make_series(estimates).mean().item<double>() << '\n';
 }
 ```
 
 **Output**
 
 ```text
-pluss::Series(shape=[6], strides=[1], dtype=float64, platform=cpu, numel=6, contiguous=true)
-data=[0, 1, 4, 9, 16, 25]
-rows: 3, last row sum: 4.5
+batch 0 -> 7.16913
+batch 1 -> 7.09964
+batch 2 -> 7.11106
+batch 3 -> 7.15632
+batch 4 -> 7.14343
+batch 5 -> 7.07874
+batch 6 -> 7.13171
+batch 7 -> 7.14818
+price: 7.12978
 ```
 
-### Example 3
+The two outputs are identical, line for line. That is worth relying on: write and check a computation as a plain loop,
+then make it parallel without changing a number.
 
-`spawn` schedules a piece of work and returns at once; `get()` waits for its value. `next()` hands back a completed task as soon as one is available, so results can be used without waiting for every task. If several have already completed when you call `next()`, it selects the first one in the vector; it does not maintain a timestamped completion queue.
+### Step 3: let parmap collect
+
+When the body's only job is to produce a value, `parmap` removes the container and the indexing, and returns a
+`Series`.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
-#include <chrono>
+#include <cmath>
+#include <iomanip>
 #include <iostream>
-#include <thread>
+
+namespace tils = pluss::tils;
+
+double price_batch(std::int64_t paths, std::uint64_t seed) {
+  const auto z = pluss::series::randn({paths}, pluss::ScalarType::Float64, seed);
+  const auto terminal = 100.0 * (z * 0.2 + (0.03 - 0.5 * 0.04)).exp();
+  return std::exp(-0.03) * (terminal - 105.0).clamp_min(0.0).mean().item<double>();
+}
+
+int main() {
+  const auto estimates = tils::parmap(40, [](std::int64_t, std::uint64_t seed) {
+    return price_batch(50000, seed);
+  }, {.seed = 2026});
+
+  const double price = estimates.mean().item<double>();
+  const double error = estimates.std().item<double>() / std::sqrt(static_cast<double>(estimates.numel()));
+  std::cout << std::fixed << std::setprecision(4);
+  std::cout << "price:          " << price << '\n';
+  std::cout << "standard error: " << error << '\n';
+  std::cout << "95% interval:   [" << price - 1.96 * error << ", " << price + 1.96 * error << "]\n";
+}
+```
+
+**Output**
+
+```text
+price:          7.1233
+standard error: 0.0085
+95% interval:   [7.1067, 7.1399]
+```
+
+The batches are independent estimates of the same number, so their spread says how far the average can be trusted.
+
+## Case studies
+
+### Case study 1: a whole row of strikes, as a table
+
+A class holds the market, and its method prices one strike. Every strike is simulated with the **same** seed here, on
+purpose: using common random numbers makes the prices comparable with one another.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+namespace tils = pluss::tils;
+
+class Market {
+ public:
+  Market(double spot, double rate, double vol, double years) : spot_(spot), rate_(rate), vol_(vol), years_(years) {}
+
+  double simulated_call(double strike, std::int64_t paths, std::uint64_t seed) const {
+    const auto z = pluss::series::randn({paths}, pluss::ScalarType::Float64, seed);
+    const auto terminal = spot_ * (z * (vol_ * std::sqrt(years_)) + (rate_ - 0.5 * vol_ * vol_) * years_).exp();
+    return std::exp(-rate_ * years_) * (terminal - strike).clamp_min(0.0).mean().item<double>();
+  }
+
+  double closed_form_call(double strike) const {
+    const auto cdf = [](double x) { return 0.5 * std::erfc(-x / std::sqrt(2.0)); };
+    const double d1 = (std::log(spot_ / strike) + (rate_ + 0.5 * vol_ * vol_) * years_) / (vol_ * std::sqrt(years_));
+    return spot_ * cdf(d1) - strike * std::exp(-rate_ * years_) * cdf(d1 - vol_ * std::sqrt(years_));
+  }
+
+ private:
+  double spot_, rate_, vol_, years_;
+};
+
+int main() {
+  const Market market(100.0, 0.03, 0.2, 1.0);
+  const std::vector<double> strikes = {80, 90, 100, 110, 120};
+  const auto n = static_cast<std::int64_t>(strikes.size());
+
+  const auto simulated = tils::parmap(n, [&](std::int64_t i) { return market.simulated_call(strikes[i], 400000, 11); });
+  const auto exact = tils::parmap(n, [&](std::int64_t i) { return market.closed_form_call(strikes[i]); });
+
+  const auto table = pluss::table::DataFrame(
+      {{"strike", pluss::make_series(strikes)}, {"simulated", simulated}, {"closed_form", exact},
+       {"difference", simulated - exact}});
+  table.show(std::cout);
+}
+```
+
+**Output**
+
+```text
+=========================================================
+     | strike  simulated    closed_form  difference
+---------------------------------------------------------
+0    | 80      23.23073289  23.22399129   0.006741595363
+1    | 90      15.42977338  15.42922724   0.0005461399954
+2    | 100     9.404738658  9.413403384  -0.008664726179
+3    | 110     5.278772445  5.293398058  -0.0146256129
+4    | 120     2.755228939  2.76655764   -0.01132870129
+---------------------------------------------------------
+[5 cs x 4 feat]
+```
+
+### Case study 2: a payoff that depends on the whole path
+
+An Asian option pays on the average price over the year, so each path needs every step. One iteration simulates one
+block of paths as a two-dimensional `Series`, steps along its second dimension.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+
+namespace tils = pluss::tils;
+
+int main() {
+  const std::int64_t blocks = 16, paths = 5000, steps = 252;
+  const double dt = 1.0 / static_cast<double>(steps);
+
+  const auto prices = tils::parmap(blocks, [&](std::int64_t, std::uint64_t seed) {
+    const auto z = pluss::series::randn({paths, steps}, pluss::ScalarType::Float64, seed);
+    const auto log_steps = z * (0.2 * std::sqrt(dt)) + (0.03 - 0.5 * 0.04) * dt;
+    const auto path = 100.0 * log_steps.cumsum(1).exp();           // every price of every path
+    const auto average = path.mean(1);                             // one average per path
+    return std::exp(-0.03) * (average - 105.0).clamp_min(0.0).mean().item<double>();
+  }, {.seed = 8});
+
+  std::cout << std::fixed << std::setprecision(4);
+  const auto each = prices.items<double>();
+  for (std::size_t i = 0; i < each.size(); ++i) std::cout << "block " << std::setw(2) << i << " -> " << each[i] << '\n';
+  std::cout << "Asian call: " << prices.mean().item<double>() << " from " << blocks * paths << " paths\n";
+}
+```
+
+**Output**
+
+```text
+block  0 -> 3.2496
+block  1 -> 3.0726
+block  2 -> 3.1124
+block  3 -> 3.1613
+block  4 -> 3.0630
+block  5 -> 3.0703
+block  6 -> 3.2608
+block  7 -> 3.3028
+block  8 -> 3.1801
+block  9 -> 3.0633
+block 10 -> 3.1656
+block 11 -> 3.1266
+block 12 -> 3.2585
+block 13 -> 3.2635
+block 14 -> 3.1533
+block 15 -> 3.1282
+Asian call: 3.1645 from 80000 paths
+```
+
+### Case study 3: how sure are we of a median?
+
+The bootstrap redraws a sample many times and looks at how the statistic moves. Every resample is independent.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <iomanip>
+#include <iostream>
+
+namespace tils = pluss::tils;
+
+int main() {
+  const auto delays = pluss::make_series({3.0, 7.0, 1.0, 12.0, 5.0, 4.0, 9.0, 2.0, 6.0, 31.0, 4.0, 8.0, 5.0});
+  const auto n = delays.numel();
+
+  const auto medians = tils::parmap(4000, [&](std::int64_t, std::uint64_t seed) {
+    const auto picks = (pluss::series::rand({n}, pluss::ScalarType::Float64, seed) * static_cast<double>(n))
+                           .to(pluss::ScalarType::Int64);
+    const auto sorted = delays.take(picks).sort(0).items<double>();
+    return sorted[sorted.size() / 2];
+  }, {.seed = 21});
+
+  const auto ordered = medians.sort(0).items<double>();
+  std::cout << "observed median:  " << delays.sort(0).items<double>()[n / 2] << '\n';
+  std::cout << "95% interval:     [" << ordered[ordered.size() * 25 / 1000] << ", "
+            << ordered[ordered.size() * 975 / 1000] << "]\n";
+  std::cout << "resamples:        " << medians.numel() << '\n';
+}
+```
+
+**Output**
+
+```text
+observed median:  5
+95% interval:     [4, 8]
+resamples:        4000
+```
+
+### Case study 4: different jobs, handled as they finish
+
+Summarising several datasets is not one loop body repeated: each is its own job with its own type, and the first to
+finish can be shown while the others run. `spawn` starts them; `next` hands them back as they arrive. The order of the
+three lines can differ from run to run.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/tils.h>
+#include <iostream>
+#include <string>
 #include <vector>
 
 namespace tils = pluss::tils;
 
 int main() {
-  // Three jobs of different lengths, started together.
   std::vector<tils::Future<std::string>> jobs;
-  for (int units : {3, 1, 2}) {
-    jobs.push_back(tils::spawn([units] {
-      std::this_thread::sleep_for(std::chrono::milliseconds(100 * units));  // stands in for real work
-      return "job of " + std::to_string(units) + " units";
-    }));
-  }
-  // next() hands back a ready job; several ready jobs are scanned in vector order.
+  jobs.push_back(tils::spawn([] {
+    const auto sales = pluss::loader::datastore("sales").frame();
+    return "sales: " + std::to_string(sales.ncases()) + " cases";
+  }));
+  jobs.push_back(tils::spawn([] {
+    const auto weather = pluss::loader::datastore("weather").catalog();
+    return "weather: " + std::to_string(weather.nkeys()) + " keys";
+  }));
+  jobs.push_back(tils::spawn([] {
+    const auto temperature = pluss::loader::datastore("temperature").shelf();
+    return "temperature: " + std::to_string(temperature.ncases()) + " readings";
+  }));
+
   for (std::size_t k = 0; k < jobs.size(); ++k) {
-    const auto done = tils::next(jobs);
-    std::cout << "finished: " << jobs[done].get() << " (job " << done << ")\n";
+    const std::size_t i = tils::next(jobs);
+    std::cout << "job " << i << " finished, " << jobs[i].get() << '\n';
   }
-  auto total = tils::spawn([] { return pluss::series::arange(1, 101).sum().item<std::int64_t>(); });
-  std::cout << "sum of 1..100: " << total.get() << "\n";
 }
 ```
 
 **Output from one run**
 
 ```text
-finished: job of 1 units (job 1)
-finished: job of 2 units (job 2)
-finished: job of 3 units (job 0)
-sum of 1..100: 5050
+job 0 finished, sales: 24 cases
+job 1 finished, weather: 4 keys
+job 2 finished, temperature: 48 readings
 ```
 
-This is one observed completion order. The three `finished` lines can appear in another order when the machine is busy; their values and job indices remain paired.
+## Getting the same answer every time
 
-### Example 4
+A parallel program is only useful for research if its answer can be reproduced. Three habits give you that:
 
-An error in one iteration stops the iterations that have not started yet, and the loop raises it, naming the iteration.
+1. **Take random numbers from the iteration's seed.** The seed depends on the base and the index, never on the thread.
+   See [`seed`](../api/parallel-seed.md).
+2. **Combine results after the loop**, in index order. A sum of floating-point numbers added in a different order can
+   differ in its last digits.
+3. **Write down the base seed** beside the result.
+
+With those, one thread and sixty-four give the same output, and a single suspicious iteration can be rerun by itself
+with `pluss::tils::derive_seed(base, index)`.
+
+## Choosing how much work an iteration does
+
+Handing an iteration to a thread costs a little. Make an iteration large enough to be worth it: a batch of ten
+thousand paths rather than one path, a whole model rather than one step of it. Inside the batch, write the arithmetic
+as `Series` operations. For loops of very many small iterations, [`chunk`](../api/parallel-chunk.md) hands them out in
+larger groups, and [`workers`](../api/parallel-workers.md) limits a loop whose iterations need a lot of memory.
+
+## Pitfalls
+
+### One seed for every iteration
+
+A seed written into the body gives every iteration the same random numbers, and a thousand batches are then one batch
+counted a thousand times. Nothing fails, which is why it is easy to miss.
 
 ```cpp
 #include <pluss/pluss.h>
 #include <pluss/tils.h>
+#include <iomanip>
 #include <iostream>
-#include <vector>
 
 namespace tils = pluss::tils;
 
 int main() {
-  std::vector<double> inverse(10);
-  try {
-    tils::parfor(10, [&](std::int64_t i) {
-      if (i == 4) PLUSS_FAIL("division by zero for row " + std::to_string(i));
-      inverse[i] = 1.0 / double(i + 1);
-    });
-  } catch (const pluss::Error& e) {
-    std::cout << e.message() << "\n";
-  }
+  const auto draw = [](std::uint64_t seed) {
+    return pluss::series::randn({1000}, pluss::ScalarType::Float64, seed).mean().item<double>();
+  };
+  const auto wrong = tils::parmap(4, [&](std::int64_t) { return draw(7); });
+  const auto right = tils::parmap(4, [&](std::int64_t, std::uint64_t seed) { return draw(seed); }, {.seed = 7});
+
+  std::cout << std::fixed << std::setprecision(5);
+  std::cout << "one seed:        " << wrong.std().item<double>() << " spread\n";
+  std::cout << "a seed per item: " << right.std().item<double>() << " spread\n";
 }
 ```
 
 **Output**
 
 ```text
-parfor: iteration 4 failed: division by zero for row 4
+one seed:        0.00000 spread
+a seed per item: 0.04007 spread
 ```
 
-A task that fails raises its error when its value is asked for: `get()` says `spawn: the task failed:` followed by the task's own message.
+### Expecting the order of the indices
 
-### Example 5
+Anything done inside the body happens in the order the threads reach it. Print, append to a file or build a list
+**after** the loop, from what the iterations stored.
 
-The user-defined solver advances a damped oscillator for each candidate damping rate. Each run has enough work to be useful outside a toy loop. The result container is sized before workers start, and each iteration owns one index. The scores stay in parameter order regardless of execution order.
+### Taking `wait` for a check
 
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <cmath>
-#include <iomanip>
-#include <iostream>
-#include <vector>
+[`wait`](../api/parallel-wait.md) returns when tasks are over, including those that failed. Only
+[`get`](../api/parallel-future-get.md) raises a task's error.
 
-double final_displacement(double damping) {
-  double position = 1.0;
-  double velocity = 0.0;
-  for (int step = 0; step < 20000; ++step) {
-    const double acceleration = -4.0 * position - damping * velocity;
-    velocity += acceleration * 0.001;
-    position += velocity * 0.001;
-  }
-  return std::abs(position);
-}
+## Where to go next
 
-int main() {
-  std::vector<double> scores(8);
-  pluss::tils::parfor(8, [&](std::int64_t i) {
-    const double rate = 0.05 * static_cast<double>(i + 1);
-    scores[static_cast<std::size_t>(i)] = final_displacement(rate);
-  }, {.workers = 2, .chunk = 2});
-  std::cout << std::fixed << std::setprecision(4);
-  std::cout << scores[0] << ' ' << scores[7] << '\n';
-}
-```
-
-**Output**
-
-```text
-0.3981 0.0077
-```
-
-### Example 6
-
-The two-bound overload preserves the supplied indices. Here entries outside `[2, 5)` remain untouched. Use it when a worklist already has stable global positions.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <iostream>
-#include <vector>
-
-int main() {
-  std::vector<int> state(8, -1);
-  pluss::tils::parfor(2, 5, [&](std::int64_t i) {
-    state[static_cast<std::size_t>(i)] = static_cast<int>(i * i);
-  });
-  for (std::size_t i = 0; i < state.size(); ++i)
-    std::cout << (i ? ", " : "") << state[i];
-  std::cout << '\n';
-}
-```
-
-**Output**
-
-```text
--1, -1, 4, 9, 16, -1, -1, -1
-```
-
-### Example 7
-
-`wait` is a synchronization point. It does not retrieve results or surface task failures. Call `get()` on every future whose result matters. A `Future` copy names the same task, and `get()` can be called repeatedly when its result type is copyable.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <iostream>
-#include <vector>
-
-int main() {
-  std::vector<pluss::tils::Future<int>> jobs;
-  for (int x : {2, 3, 4}) jobs.push_back(pluss::tils::spawn([x] { return x * x; }));
-  pluss::tils::wait(jobs);
-  for (std::size_t i = 0; i < jobs.size(); ++i)
-    std::cout << (i ? ", " : "") << jobs[i].get();
-  std::cout << '\n';
-}
-```
-
-**Output**
-
-```text
-4, 9, 16
-```
-
-### Example 8
-
-`ready()` is a snapshot, and `wait_for()` can impose a time budget. Neither consumes the future. A task may finish before or after the timed wait; call `get()` when the value is needed.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <iostream>
-
-int main() {
-  auto answer = pluss::tils::spawn([] { return 42; });
-  answer.wait_for(0.01);  // The task may or may not finish in this interval.
-  std::cout << "result: " << answer.get() << '\n';
-  std::cout << "ready after get: " << std::boolalpha << answer.ready() << '\n';
-}
-```
-
-**Output**
-
-```text
-result: 42
-ready after get: true
-```
-
-### Example 9
-
-`cancel()` succeeds only before a worker starts the task. A successful cancellation makes `ready()` true, but `get()` raises `pluss::Error` because there is no value. It cannot interrupt a running task. Do not use `cancel()` as a general stop signal.
-
-```cpp
-#include <pluss/tils/kit/parallel.h>
-#include <condition_variable>
-#include <future>
-#include <iostream>
-#include <mutex>
-
-int main() {
-  pluss::tils::threads(1);
-  std::mutex mutex;
-  std::condition_variable release_worker;
-  bool released = false;
-  std::promise<void> started;
-  auto first = pluss::tils::spawn([&] {
-    started.set_value();
-    std::unique_lock lock(mutex);
-    release_worker.wait(lock, [&] { return released; });
-    return 1;
-  });
-  started.get_future().wait();  // The sole worker is occupied.
-  auto second = pluss::tils::spawn([] { return 2; });
-  const bool cancelled = second.cancel();
-  {
-    std::lock_guard lock(mutex);
-    released = true;
-  }
-  release_worker.notify_one();
-  std::cout << "second task cancelled: " << std::boolalpha << cancelled << '\n';
-  std::cout << first.get() << '\n';
-}
-```
-
-**Output**
-
-```text
-second task cancelled: true
-1
-```
-
-The first task occupies the sole worker before the second task is submitted, so the second task is still queued when `cancel()` runs. In production, check the returned boolean because tasks can otherwise start at any time.
-
-## Pitfalls
-
-- **Do not share a result between iterations.** Two iterations adding to one variable, or calling `push_back` on one vector, at the same time corrupt it. Give each iteration its own slot (`results[i] = ...`) or use `parmap`.
-- **Use the iteration's seed for random numbers.** A fixed seed written into the body gives every iteration the same numbers; a seed taken from a counter shared by the iterations depends on which thread ran first. The seed passed to the body is neither.
-- **Small pieces of work gain little.** Starting work on another thread has a cost, so a loop whose iterations each do very little runs about as fast as a plain loop. `chunk` makes each thread take more iterations at a time.
-
-## Choosing the right primitive
-
-| Need | Use | Why |
-|---|---|---|
-| Side effects in independent, indexed work | `parfor` | You own where each iteration writes. |
-| One result per input index | `parmap` | It collects results in index order and chooses Series or vector by result type. |
-| A small number of independently started jobs | `spawn` | Each job has its own future and can overlap other work. |
-| All jobs finished before a later step | `wait` | It acts as a barrier; follow with `get()` to check errors. |
-| Process completed jobs while others run | `next` | It hands out one ready future at a time. |
-
-For a vectorized operation on one Series, call the Series operation directly. These utilities are for independent outer jobs; a parallel wrapper around a single vectorized call usually adds scheduling cost.
+Each tool has a page with its signature, behaviour and further complete programs:
+[parfor](../api/parallel-parfor.md), [parmap](../api/parallel-parmap.md), [spawn](../api/parallel-spawn.md),
+[Future](../api/parallel-future.md), [wait](../api/parallel-wait.md), [next](../api/parallel-next.md),
+[threads](../api/parallel-threads.md), [workers](../api/parallel-workers.md), [chunk](../api/parallel-chunk.md),
+[seed](../api/parallel-seed.md). To run several programs side by side, rather than several pieces of one program, see
+[`pluss run --parallel`](../api/cli-run.md).

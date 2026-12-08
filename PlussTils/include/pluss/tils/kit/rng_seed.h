@@ -43,10 +43,11 @@ inline std::uint64_t rng_seed() {
 }
 
 // The seed of run `index` from `base`, with no shared state: the same pair always gives the same
-// seed, so results do not depend on which thread or in what order the runs happen. next_rng_seed()
-// is this function applied to the process-wide base and a running counter (1, 2, 3, ...).
+// seed, so results do not depend on which thread or in what order the runs happen. The base is mixed
+// before the index is added, so that neighbouring bases (1, 2, 3) do not share seeds: adding them
+// unmixed would make run i of base 43 the run i + 1 of base 42.
 inline std::uint64_t derive_seed(std::uint64_t base, std::uint64_t index) noexcept {
-  return detail::splitmix64_(base + index);
+  return detail::splitmix64_(detail::splitmix64_(base) + index);
 }
 
 inline std::uint64_t next_rng_seed() {
@@ -58,7 +59,7 @@ inline std::uint64_t next_rng_seed() {
     base = state.base;
     offset = ++state.counter;
   }
-  return derive_seed(base, offset);
+  return detail::splitmix64_(base + offset);  // the sequence earlier releases gave
 }
 
 inline std::uint64_t seed_or_next(std::uint64_t seed) {

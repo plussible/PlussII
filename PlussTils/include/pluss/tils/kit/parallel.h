@@ -174,6 +174,9 @@ inline std::int64_t threads() { return detail::TaskPool::instance().size(); }
 // Sets how many threads run parallel work. Work already submitted finishes on the new threads.
 inline void threads(std::int64_t count) {
   PLUSS_CHECK(count >= 1, "threads: the number of threads must be at least 1, got " + std::to_string(count));
+  // Changing it ends the threads and starts new ones, which a thread running parallel work cannot do to itself.
+  PLUSS_CHECK(!detail::TaskPool::inside() && !pluss::msharp::parallel_worker_flag(),
+              "threads: set the number of threads outside parallel work, not inside a parfor or a spawned task");
   detail::TaskPool::instance().resize(count);
 }
 
@@ -339,6 +342,12 @@ class Future {
     // Added to the clock's time, a very large span overflows it and the wait returns at once; it means "however long".
     constexpr double century = 100.0 * 365 * 24 * 3600;
     if (seconds >= century) {
+      // Inside a task, a task nobody has started runs here: with every thread waiting, it would never start.
+      if (detail::TaskPool::inside()) {
+        lock.unlock();
+        s.run_here();
+        lock.lock();
+      }
       s.finished.wait(lock, done);
       return true;
     }
@@ -465,6 +474,18 @@ std::size_t next(std::vector<Future<T>>& futures) {
       }
     }
     PLUSS_CHECK(left, "next: every future has already been given; there is nothing left to wait for");
+    // Inside a task, run one nobody has started, for the same reason as in wait().
+    if (detail::TaskPool::inside()) {
+      for (auto& future : futures) {
+        auto& s = future.state();
+        {
+          std::lock_guard<std::mutex> lock(s.mutex);
+          if (s.taken || s.status != Future<T>::Status::Queued) continue;
+        }
+        s.run_here();
+        break;
+      }
+    }
     std::this_thread::sleep_for(std::chrono::microseconds(200));
   }
 }

@@ -58,3 +58,15 @@ type | PlussTils/docs/* | Sale | user record that the example prints
 type | docs/sphinx/plussma_optimization_user_guide.md | MyObjective | user objective that the example passes to the optimizer
 type | docs/sphinx/kit.md | Metrics | user type in namespace mylib showing how to add output_render
 type | PlussPl/docs/* | PairCase | local example row of pair-plot settings
+
+# --- the parallel pages show loops over the user's own functions and classes
+type | PlussTils/docs/sphinx/api/parallel-* | Gate | user helper that lets an example decide when its task finishes
+type | PlussTils/docs/sphinx/api/parallel-future.md | Greeting | user class whose method is run as a task
+type | PlussTils/docs/sphinx/api/parallel-parfor.md | CompoundInterest | user class called by the loop
+type | PlussTils/docs/sphinx/api/parallel-parfor.md | Loan | user class whose method the loop calls
+type | PlussTils/docs/sphinx/api/parallel-parfor.md | RandomWalks | user class that runs its own loop
+type | PlussTils/docs/sphinx/api/parallel-parfor.md | Option | user data the loop reads
+type | PlussTils/docs/sphinx/api/parallel-parmap.md | Root | user result returned by each call
+type | PlussTils/docs/sphinx/api/parallel-parmap.md | Bootstrap | user class whose method the map calls
+type | PlussTils/docs/sphinx/api/parallel-spawn.md | Report | user class built by a task
+type | PlussTils/docs/sphinx/manual/tils-parallel.md | Market | user class that prices a strike table
