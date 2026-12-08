@@ -4,6 +4,11 @@ name: pluss build check
 # Transient download, on each system, without CMake. Minutes instead of the full archive build.
 on:
   workflow_dispatch:
+    inputs:
+      shipped:
+        description: Check the pluss inside the published Transient download instead of compiling this commit's
+        type: boolean
+        default: false
   push:
     branches: [preview, main]
     paths:
@@ -56,6 +61,10 @@ jobs:
           out="$prefix/bin/pluss"
           flags="-std=c++20 -O2"
           if [ "$RUNNER_OS" = "Windows" ]; then out="$out.exe"; fi
+          if [ "${{ inputs.shipped }}" = "true" ]; then
+            echo "PLUSS=$out" >> "$GITHUB_ENV"
+            exit 0
+          fi
           if [ "$RUNNER_OS" = "Linux" ]; then flags="$flags -pthread"; fi
           compiler=c++
           if [ "$RUNNER_OS" = "Windows" ]; then compiler=clang++; fi
