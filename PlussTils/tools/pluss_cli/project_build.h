@@ -950,6 +950,11 @@ class Planner {
     std::vector<std::string> words;
     std::vector<fs::path> inputs = objects;
     for (const auto& object : objects) words.push_back(object.string());
+#if defined(_WIN32)
+    // As CMake does: a program is a console program unless its own link words say otherwise. Without this the Microsoft
+    // linker cannot take main() from a library, as a test framework provides it.
+    if (target.type == "executable" || target.type == "test") words.push_back("-Wl,/SUBSYSTEM:CONSOLE");
+#endif
     std::vector<std::string> libraries;
     for (const Target* library : needs.targets) {
 #if defined(_WIN32)
