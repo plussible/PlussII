@@ -14,7 +14,7 @@ and the safe way to flip it for a scope, lives here.
 | --- | --- |
 | [`GradMode`](grad/GradMode.md) | the global switch itself -- `is_enabled()` / `set_enabled(bool)` |
 | [`AutoGradMode`](grad/AutoGradMode.md) | an RAII guard that sets `GradMode` to a fixed value and restores the previous value on scope exit |
-| [`NoGradGuard`](grad/NoGradGuard.md) | the common case: an RAII guard that disables recording for its scope, built directly on `AutoGradMode` |
+| [`DisableGrad`](grad/DisableGrad.md) | the common case: an RAII guard that disables recording for its scope, built directly on `AutoGradMode` |
 
 ## How To Call It
 
@@ -37,7 +37,7 @@ int main() {
   nn::GradMode::set_enabled(previous);
   std::cout << "grad enabled inside = " << (inside ? "true" : "false") << "\n";
   {
-    const nn::NoGradGuard no_grad;
+    const nn::DisableGrad no_grad;
     std::cout << "grad enabled inside guard = " << (nn::GradMode::is_enabled() ? "true" : "false") << "\n";
   }
   std::cout << "grad restored = " << (nn::GradMode::is_enabled() == previous ? "true" : "false") << "\n";
@@ -55,7 +55,7 @@ grad restored = true
 
 `GradMode` is a plain global switch with no owned state of its own to
 construct or destroy -- both its methods are `static`. `AutoGradMode` and
-`NoGradGuard` are the RAII wrapper around it: construct one to change the
+`DisableGrad` are the RAII wrapper around it: construct one to change the
 switch, let it go out of scope to restore what was there before.
 
 ## Related Pages
@@ -64,9 +64,9 @@ switch, let it go out of scope to restore what was there before.
   registered parameters build a graph on `forward`.
 - [`optim`](optim.md) -- an optimizer's `step()` consumes whatever
   sensitivity a graph recorded while `GradMode` was enabled; a parameter
-  updated under `NoGradGuard` has nothing for `step()` to read.
+  updated under `DisableGrad` has nothing for `step()` to read.
 - [`data`](data.md) -- `pluss::tils::DataLoader`'s own batch construction
-  wraps itself in `NoGradGuard`, since selecting/collating a batch is
+  wraps itself in `DisableGrad`, since selecting/collating a batch is
   bookkeeping that must never itself become part of a training graph.
 
 <!-- apiref:toctree:start -->
@@ -77,6 +77,6 @@ switch, let it go out of scope to restore what was there before.
 grad/Introduction
 grad/GradMode
 grad/AutoGradMode
-grad/NoGradGuard
+grad/DisableGrad
 ```
 <!-- apiref:toctree:end -->

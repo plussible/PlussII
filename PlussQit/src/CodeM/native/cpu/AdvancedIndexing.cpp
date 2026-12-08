@@ -1,5 +1,5 @@
 #include "CodeM/core/Errors.h"
-#include "CodeM/core/SeriesSlim.h"
+#include "CodeM/core/Series.h"
 #include "CodeM/core/ScalarType.h"
 #include "CodeM/core/Half.h"
 #include "CodeM/core/Complex.h"
@@ -150,52 +150,8 @@ static std::vector<std::int64_t> broadcast_shape(const std::vector<std::vector<s
 }
 
 static Series expand_int64_to_shape_contig(const Series& idx, const std::vector<std::int64_t>& shape) {
-  // idx must be contiguous int64
   PLUSS_CHECK(idx.scalar_type() == ScalarType::Int64, "expand_int64_to_shape_contig: expects int64");
-  auto ic = idx.contiguous();
-  // if already same shape, return
-  if ((std::int64_t)ic.dim() == (std::int64_t)shape.size()) {
-    bool same = true;
-    for (std::size_t i=0;i<shape.size();++i) if (ic.sizes()[i] != shape[i]) { same=false; break; }
-    if (same) return ic;
-  }
-
-  // Use generic broadcast from ScatterKernels approach but specialized for int64.
-  Series out = pluss::codem::factory::empty(shape, ScalarType::Int64);
-  const auto nd = (std::int64_t)shape.size();
-  std::vector<std::int64_t> sizes_src(ic.sizes().begin(), ic.sizes().end());
-  std::vector<std::int64_t> strides_src(ic.strides().begin(), ic.strides().end());
-
-  // left-pad src sizes/strides with ones/0 to match nd
-  std::vector<std::int64_t> sizes_pad((std::size_t)nd, 1);
-  std::vector<std::int64_t> strides_pad((std::size_t)nd, 0);
-  {
-    const auto sd = (std::int64_t)sizes_src.size();
-    for (std::int64_t i=0;i<sd;++i) {
-      sizes_pad[(std::size_t)(nd - sd + i)] = sizes_src[(std::size_t)i];
-      strides_pad[(std::size_t)(nd - sd + i)] = strides_src[(std::size_t)i];
-    }
-  }
-  std::vector<std::int64_t> bstride((std::size_t)nd);
-  for (std::int64_t k=0;k<nd;++k) bstride[(std::size_t)k] = (sizes_pad[(std::size_t)k] == 1) ? 0 : strides_pad[(std::size_t)k];
-
-  const std::int64_t numel = out.numel();
-  const std::int64_t* sp = reinterpret_cast<const std::int64_t*>(ic.raw_data());
-  std::int64_t* op = reinterpret_cast<std::int64_t*>(out.raw_data());
-  std::vector<std::int64_t> mi((std::size_t)nd, 0);
-
-  for (std::int64_t lin=0; lin<numel; ++lin) {
-    std::int64_t off = 0;
-    for (std::int64_t k=0;k<nd;++k) off += mi[(std::size_t)k] * bstride[(std::size_t)k];
-    op[lin] = sp[off];
-
-    for (std::int64_t k=nd-1; k>=0; --k) {
-      mi[(std::size_t)k] += 1;
-      if (mi[(std::size_t)k] < shape[(std::size_t)k]) break;
-      mi[(std::size_t)k] = 0;
-    }
-  }
-  return out;
+  return idx.expand(std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
 }
 
 static Series expand_bool_to_shape_contig(const Series& mask, const std::vector<std::int64_t>& shape) {
@@ -630,6 +586,39 @@ static Series index_put_torch_like(const Series& a, const std::vector<Series>& i
 }
 
 
+// index() for data off the CPU: the position of every chosen element is worked out with Series operations and gathered,
+// so it runs wherever `a` is.
+static Series gather_leading_(const Series& a,
+                              const std::vector<Series>& indices,
+                              const std::vector<std::int64_t>& bshape,
+                              const std::vector<std::int64_t>& out_shape) {
+  const auto k = static_cast<std::int64_t>(indices.size());
+  std::int64_t head_total = 1;
+  for (auto n : bshape) head_total *= n;
+  std::int64_t tail = 1;
+  for (std::int64_t d = k; d < a.dim(); ++d) tail *= a.sizes()[static_cast<std::size_t>(d)];
+  if (head_total * tail == 0) return pluss::codem::factory::empty(out_shape, a.scalar_type(), a.platform());
+
+  const auto on = [&](std::int64_t value) {
+    return pluss::codem::factory::full({}, static_cast<double>(value), ScalarType::Int64).to(a.platform());
+  };
+  Series head = pluss::codem::factory::zeros({head_total}, ScalarType::Int64).to(a.platform());
+  for (std::int64_t d = 0; d < k; ++d) {
+    const std::int64_t size = a.sizes()[static_cast<std::size_t>(d)];
+    Series i = indices[static_cast<std::size_t>(d)].reshape({head_total});
+    i = ops_internal::where(ops_internal::lt(i, on(0)), ops_internal::add(i, on(size)), i);
+    const auto low = ops_internal::amin(i).to(Platform::CPU).item<std::int64_t>();
+    const auto high = ops_internal::amax(i).to(Platform::CPU).item<std::int64_t>();
+    if (low < 0 || high >= size) throw_error("index: index out of range");
+    head = ops_internal::add(ops_internal::mul(head, on(size)), i);
+  }
+  const Series within = pluss::codem::factory::arange(0, tail, 1, ScalarType::Int64, a.platform());
+  const Series positions =
+      ops_internal::add(ops_internal::mul(head, on(tail)).reshape({head_total, 1}), within.reshape({1, tail}));
+  const Series flat = a.detach().contiguous().reshape({a.numel()});
+  return ops_internal::gather(flat, 0, positions.reshape({head_total * tail})).reshape(out_shape);
+}
+
 Series index(const Series& a, pluss::msharp::RangeView::Of<Series> indices) {
   if (!a.defined()) throw_error("index: undefined input");
   if (indices.empty()) throw_error("index: empty indices");
@@ -669,16 +658,18 @@ if (indices.size() == 1 && indices[0].scalar_type() == ScalarType::Bool) {
   }
   auto bshape = broadcast_shape_many(ishapes);
   auto bidx = broadcast_advanced_indices(idxc);
+
+  // Output shape = bshape + remaining dims (k..nd-1)
+  std::vector<std::int64_t> out_shape = bshape;
+  for (std::int64_t d=k; d<nd; ++d) out_shape.push_back(a.sizes()[(std::size_t)d]);
+  if (a.platform() != Platform::CPU) return gather_leading_(a, bidx, bshape, out_shape);
+
   std::vector<const std::int64_t*> bidx_ptrs;
   bidx_ptrs.reserve((std::size_t)k);
   for (const auto& bi : bidx) {
     PLUSS_CHECK(bi.scalar_type() == ScalarType::Int64, "index: internal broadcast index dtype mismatch");
     bidx_ptrs.push_back(reinterpret_cast<const std::int64_t*>(bi.raw_data()));
   }
-
-  // Output shape = bshape + remaining dims (k..nd-1)
-  std::vector<std::int64_t> out_shape = bshape;
-  for (std::int64_t d=k; d<nd; ++d) out_shape.push_back(a.sizes()[(std::size_t)d]);
 
   Series out = pluss::codem::factory::empty(out_shape, a.scalar_type());
 
@@ -765,6 +756,20 @@ if (indices.size() == 1 && indices[0].scalar_type() == ScalarType::Bool) {
 Series index_put(const Series& a, pluss::msharp::RangeView::Of<Series> indices, const Series& values, bool accumulate) {
   if (!a.defined() || !values.defined()) throw_error("index_put: undefined");
   if (indices.empty()) throw_error("index_put: empty indices");
+
+  if (a.platform() != Platform::CPU) {
+    // The same positions index() would choose, written through them.
+    const Series every = pluss::codem::factory::arange(0, a.numel(), 1, ScalarType::Int64, a.platform()).reshape(a.sizes());
+    const Series chosen = index(every, indices);
+    const Series positions = chosen.reshape({chosen.numel()});
+    const Series flat = a.detach().contiguous().reshape({a.numel()});
+    if (positions.numel() == 0) return flat.clone().reshape(a.sizes());
+    const Series written = values.detach().to(a.platform()).to(a.scalar_type())
+                               .expand(chosen.sizes()).contiguous().reshape({positions.numel()});
+    return (accumulate ? ops_internal::scatter_add(flat, 0, positions, written)
+                       : ops_internal::scatter(flat, 0, positions, written))
+        .reshape(a.sizes());
+  }
 
 
   // General Torch-like mixed indexing path (non-leading advanced, mixed bool/int, multi-d masks).

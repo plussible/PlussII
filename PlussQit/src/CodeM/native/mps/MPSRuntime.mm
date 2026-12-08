@@ -1,4 +1,4 @@
-#include "CodeM/native/mps/MPSRuntime.h"
+#include "CodeM/native/mps/MPSRuntimeMM.h"
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -11,6 +11,10 @@
 
 namespace pluss::codem::native::mps {
 namespace {
+
+// CommitAdaptive waits for command buffers of at most this many work items; PLUSS_MPS_ADAPTIVE_WAIT_WORK_ITEMS changes it.
+// Zero, so that small ops queue like any other: waiting after each one made an optimizer step cost a round trip per op.
+constexpr std::int64_t kAdaptiveWaitWorkItems = 0;
 
 struct RuntimeContext {
   bool ready{false};
@@ -33,19 +37,11 @@ struct RuntimeContext {
   // chained NGARCH-style recursion diverged from its CPU result entirely
   // once per-timestep tensors crossed the same threshold.
   //
-  // Fixed at the root in BufferCache.mm's release_entry_buffer_(): before
-  // any buffer goes back into the pool for reuse, wait_for_all_submitted_
-  // work() (MPSRuntime.mm) drains every command buffer submitted so far on
-  // the shared queue. A single MTLCommandQueue completes command buffers in
-  // commit order, so waiting on the single most-recently-submitted one
-  // proves everything earlier -- including any op that read this buffer as
-  // an input -- has also finished; no per-buffer read bookkeeping needed.
-  // Verified against both reproductions above with PLUSS_MPS_SYNC_MODE=
-  // adaptive forced (i.e. with this default's safety net entirely absent)
-  // and the full regression suite, zero failures. CommitAdaptive is safe to
-  // default to again.
+  // Closed in BufferCache.mm's release_entry_buffer_(): a freed buffer rejoins the pool only once the command buffer
+  // committed last at that moment has completed. A single MTLCommandQueue completes command buffers in commit order, so
+  // every earlier op, including any that read the buffer, has finished by then; no per-buffer read bookkeeping needed.
   SyncMode mode{SyncMode::CommitAdaptive};
-  std::int64_t adaptive_wait_work_items{4096};
+  std::int64_t adaptive_wait_work_items{kAdaptiveWaitWorkItems};
   std::string error{};
 };
 
@@ -73,10 +69,10 @@ SyncMode parse_sync_mode_env_() noexcept {
 
 std::int64_t parse_adaptive_wait_work_items_env_() noexcept {
   const char* raw = std::getenv("PLUSS_MPS_ADAPTIVE_WAIT_WORK_ITEMS");
-  if (raw == nullptr || *raw == '\0') return 4096;
+  if (raw == nullptr || *raw == '\0') return kAdaptiveWaitWorkItems;
   char* end = nullptr;
   const long long v = std::strtoll(raw, &end, 10);
-  if (end == raw || (end != nullptr && *end != '\0')) return 4096;
+  if (end == raw || (end != nullptr && *end != '\0')) return kAdaptiveWaitWorkItems;
   if (v < 0) return 0;
   return static_cast<std::int64_t>(v);
 }
@@ -183,12 +179,13 @@ void submit_command_buffer(void* command_buffer_handle, std::int64_t work_items_
   }
 }
 
+id<MTLCommandBuffer> latest_submitted_mm() noexcept {
+  std::scoped_lock lock(latest_submitted_mu_());
+  return get_latest_submitted_();
+}
+
 void wait_for_all_submitted_work() noexcept {
-  id<MTLCommandBuffer> cb = nil;
-  {
-    std::scoped_lock lock(latest_submitted_mu_());
-    cb = get_latest_submitted_();
-  }
+  id<MTLCommandBuffer> cb = latest_submitted_mm();
   if (cb != nil) {
     [cb waitUntilCompleted];
   }

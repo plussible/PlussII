@@ -109,12 +109,12 @@ Series random_stochastic_(pluss::msharp::RangeView::Int sizes,
       fail_(std::string(op_name) + ": failed to create random tensor");
     }
 
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, device, nbytes_(out));
-    if (out_buf == nil) {
+    const Bound out_buf = bind_write_mm(out, nbytes_(out));
+    if (out_buf.buffer == nil) {
       fail_(std::string(op_name) + ": failed to acquire output device buffer");
     }
 
-    MPSGraphTensorData* out_data = [[MPSGraphTensorData alloc] initWithMTLBuffer:out_buf
+    MPSGraphTensorData* out_data = [[MPSGraphTensorData alloc] initWithMTLBuffer:at_start(out_buf)
                                                                            shape:shape
                                                                         dataType:mps_dtype];
     if (out_data == nil) {
@@ -125,7 +125,7 @@ Series random_stochastic_(pluss::msharp::RangeView::Int sizes,
     [graph runWithMTLCommandQueue:queue feeds:@{} targetOperations:nil resultsDictionary:results];
   }
 
-  mark_device_data_dirty(out, nullptr);
+  device_wrote(out, nullptr);
   return out;
 }
 

@@ -13,8 +13,16 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/NodeK/kernels")
     add_subdirectory(NodeK/kernels)
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/NodeK/parity/CMakeLists.txt")
+    add_subdirectory(NodeK/parity)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/NodeK/models")
     add_subdirectory(NodeK/models)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/NodeV/CMakeLists.txt")
+    add_subdirectory(NodeV)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/NodeJ/core")

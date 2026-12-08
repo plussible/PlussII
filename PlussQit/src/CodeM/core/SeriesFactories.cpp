@@ -129,16 +129,11 @@ Series factory::empty(pluss::msharp::RangeView::Int sizes, ScalarType st, Platfo
   const auto n = compute_numel(sizes);
   const auto bytes = std::max<std::size_t>(
       1, static_cast<std::size_t>(n) * dt.itemsize);
-  const bool cuda_device_storage =
-      platform == Platform::CUDA &&
-      (native::cuda::device_storage_enabled() ||
-       !native::cuda::cpu_bridge_enabled() ||
-       native::cuda::native_elementwise_enabled() ||
-       native::cuda::native_reduction_enabled() ||
-       native::cuda::native_factory_enabled());
-  Storage storage = cuda_device_storage
-      ? Storage::cuda_device(bytes)
-      : Storage(bytes);
+  const bool cuda_device_storage = platform == Platform::CUDA;
+  // On Metal the storage is a buffer the CPU and the GPU share.
+  Storage storage = cuda_device_storage ? Storage::cuda_device(bytes)
+                    : platform == Platform::MPS ? Storage(native::mps::shared_memory(bytes), bytes)
+                                                : Storage(bytes);
   auto impl = pluss::msharp::make_intrusive<SeriesImpl>(
       std::move(storage), 0,
       std::vector<std::int64_t>(sizes.begin(), sizes.end()),
@@ -154,7 +149,7 @@ Series factory::zeros(pluss::msharp::RangeView::Int sizes, ScalarType st) {
   const auto nbytes = static_cast<std::size_t>(t.numel()) * dt.itemsize;
   if (t.platform() == Platform::CUDA &&
       t.storage().location() == StorageLocation::CudaDevice) {
-    if (!native::cuda::memset_device(t.raw_data(), 0, nbytes)) {
+    if (!native::cuda::memset_device(t.device_data(), 0, nbytes)) {
       PLUSS_FAIL("pluss::codem::factory::zeros(..., CUDA): cudaMemset failed");
     }
     return t;
@@ -170,13 +165,7 @@ Series factory::zeros(pluss::msharp::RangeView::Int sizes, ScalarType st, Platfo
 
 Series factory::ones(pluss::msharp::RangeView::Int sizes, ScalarType st) {
   auto t = empty(sizes, st);
-  if (t.platform() == Platform::CUDA &&
-      t.storage().location() == StorageLocation::CudaDevice) {
-    if (!native::cuda::run_fill_factory(t, 1.0)) {
-      PLUSS_FAIL("pluss::codem::factory::ones(..., CUDA): native CUDA fill kernel is unsupported for dtype");
-    }
-    return t;
-  }
+  if (t.platform() == Platform::CUDA && native::cuda::run_fill_factory(t, 1.0)) return t;
   const auto n = t.numel();
   switch (st) {
     case ScalarType::Float64: {
@@ -258,15 +247,12 @@ Series factory::full(pluss::msharp::RangeView::Int sizes, double value, ScalarTy
       t.storage().location() == StorageLocation::CudaDevice) {
     if (value == 0.0) {
       const auto nbytes = static_cast<std::size_t>(t.numel()) * t.dtype().itemsize;
-      if (!native::cuda::memset_device(t.raw_data(), 0, nbytes)) {
+      if (!native::cuda::memset_device(t.device_data(), 0, nbytes)) {
         PLUSS_FAIL("pluss::codem::factory::full(..., CUDA, 0): cudaMemset failed");
       }
       return t;
     }
-    if (!native::cuda::run_fill_factory(t, value)) {
-      PLUSS_FAIL("pluss::codem::factory::full(..., CUDA): native CUDA fill kernel is unsupported for dtype");
-    }
-    return t;
+    if (native::cuda::run_fill_factory(t, value)) return t;
   }
   const auto n = t.numel();
   switch (st) {
@@ -382,13 +368,7 @@ Series factory::arange(double start, double end, double step, ScalarType dtype) 
   std::int64_t n = (std::int64_t)std::ceil(nreal);
   if (n < 0) n = 0;
   Series out = pluss::codem::factory::empty({n}, dtype);
-  if (out.platform() == Platform::CUDA &&
-      out.storage().location() == StorageLocation::CudaDevice) {
-    if (!native::cuda::run_arange_factory(out, start, step)) {
-      PLUSS_FAIL("pluss::codem::factory::arange(..., CUDA): native CUDA arange kernel is unsupported for dtype");
-    }
-    return out;
-  }
+  if (out.platform() == Platform::CUDA && native::cuda::run_arange_factory(out, start, step)) return out;
   for (std::int64_t i=0;i<n;++i) {
     const double v = start + (double)i * step;
     // reuse to() storage helper via scalar temporary
@@ -425,13 +405,7 @@ Series factory::linspace(double start, double end, std::int64_t steps, ScalarTyp
   if (steps == 1) {
     return pluss::codem::factory::full({1}, start, dtype, out.platform());
   }
-  if (out.platform() == Platform::CUDA &&
-      out.storage().location() == StorageLocation::CudaDevice) {
-    if (!native::cuda::run_linspace_factory(out, start, end)) {
-      PLUSS_FAIL("pluss::codem::factory::linspace(..., CUDA): native CUDA linspace kernel is unsupported for dtype");
-    }
-    return out;
-  }
+  if (out.platform() == Platform::CUDA && native::cuda::run_linspace_factory(out, start, end)) return out;
   const double denom = (double)(steps - 1);
   for (std::int64_t i=0;i<steps;++i) {
     const double t = (double)i / denom;
@@ -458,13 +432,7 @@ Series factory::eye(std::int64_t n, std::int64_t m, ScalarType dtype) {
   }
   if (n < 0 || m < 0) PLUSS_FAIL("eye: sizes must be >= 0");
   Series out = pluss::codem::factory::zeros({n,m}, dtype);
-  if (out.platform() == Platform::CUDA &&
-      out.storage().location() == StorageLocation::CudaDevice) {
-    if (!native::cuda::run_eye_factory(out, n, m)) {
-      PLUSS_FAIL("pluss::codem::factory::eye(..., CUDA): native CUDA eye kernel is unsupported for dtype");
-    }
-    return out;
-  }
+  if (out.platform() == Platform::CUDA && native::cuda::run_eye_factory(out, n, m)) return out;
   const std::int64_t k = (n < m) ? n : m;
   for (std::int64_t i=0;i<k;++i) {
     const std::int64_t idx = i * out.strides()[0] + i * out.strides()[1];

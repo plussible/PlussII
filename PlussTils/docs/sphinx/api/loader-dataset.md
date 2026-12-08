@@ -23,7 +23,7 @@ subclass only needs to override them when it has a faster whole-dataset path.
 
 ## What It Does
 
-`Dataset` is the map-style interface a `DataLoader` reads from: `size` reports the sample count, and `get` returns one sample as a `DataBatch`. Override `materialize_fields` when the whole dataset can be produced as a set of batch-dimension-aligned fields in one call; a `DataLoader` prefers this path when it is available, because it avoids calling `get` once per sample. `batch_dim` names which axis of those fields holds the samples; it defaults to the first axis.
+`Dataset` is the map-style interface a `DataLoader` reads from: `size` reports the sample count, and `get` returns one sample as a `DataBatch`. Override `materialize_fields` when the whole dataset can be produced as a set of batch-dimension-aligned fields in one call; a `DataLoader` then batches from those fields. Without it, the loader calls `get` for the samples of each batch when the batch is made, so a dataset of files can read or decode each one only then. Give each field of a sample a `batch_dim` axis of length 1 (a scalar also works); the loader joins the samples along it. A loader that reads through `get` keeps a reference to the dataset, which must outlive it, and cannot be built from a temporary. `batch_dim` names which axis of those fields holds the samples; it defaults to the first axis.
 
 `SeriesDataset` is the built-in `Dataset` that wraps a list of fields you already have as `Series` values. It is what a `DataLoader` builds internally when you construct it from a plain list of fields, so building one directly gives you the same object with its `fields` and `batch_dim` available on their own.
 
@@ -94,7 +94,7 @@ Example 2 reads the whole dataset back through materialize_fields.
 
 ```cpp
 // materialize_fields returns the whole dataset as its original fields, which is what a DataLoader
-// built from this dataset reads in one shot, rather than calling get() once per sample.
+// built from this dataset batches from, rather than calling get() for each sample.
 #include <pluss/tils/kit/data_loader.h>
 #include <pluss/pluss.h>
 
@@ -126,8 +126,8 @@ The materialized fields are the same values the dataset was built from.
 Example 3 writes a custom Dataset that computes each sample on demand, instead of storing a table.
 
 ```cpp
-// A custom Dataset computes each sample on demand, rather than storing a table. The loader
-// materializes it once, by calling get() for every index, when no faster path is overridden.
+// A custom Dataset computes each sample on demand, rather than storing a table. A loader calls
+// get() for the samples of a batch when it makes that batch.
 #include <pluss/tils/kit/data_loader.h>
 #include <pluss/pluss.h>
 

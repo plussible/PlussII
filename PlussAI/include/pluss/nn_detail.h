@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/tils/kit/rng_seed.h"
 #include "pluss/core.h"
 
 #include <algorithm>
@@ -123,6 +124,12 @@ inline Series uniform_(pluss::msharp::RangeView::Int sizes, double lo, double hi
 
 inline Series uniform_(std::initializer_list<std::int64_t> sizes, double lo, double hi, Config cfg, std::uint64_t seed) {
   return uniform_(pluss::msharp::RangeView::Int(sizes), lo, hi, cfg, seed);
+}
+
+// The seed of a layer's next dropout mask. A seed given to dropout fixes the mask, so a layer must not hand over the
+// same one each call: with no seed of its own (0) it takes pluss's sequence, otherwise a new one that its seed fixes.
+inline std::uint64_t mask_seed_(std::uint64_t seed, std::uint64_t& draws) {
+  return seed == 0 ? 0 : ::pluss::tils::derive_seed(seed, ++draws);
 }
 
 inline Series dropout_(const Series& x, double p, bool training, std::uint64_t seed) {

@@ -4,10 +4,10 @@ An RAII guard around [`GradMode`](GradMode.md): its constructor reads the
 current thread's grad-recording switch, sets it to a fixed value you
 supply, and its destructor restores whatever value was active right before
 construction. It is the general save/restore primitive
-[`NoGradGuard`](NoGradGuard.md) is built from -- reach for `AutoGradMode`
+[`DisableGrad`](DisableGrad.md) is built from -- reach for `AutoGradMode`
 directly when you need to *force* a specific value (including
 re-**enabling** recording inside an already-disabled scope); reach for
-`NoGradGuard` instead when the intent is simply "disable recording here",
+`DisableGrad` instead when the intent is simply "disable recording here",
 which is the far more common case.
 
 Because the restore happens in a destructor, it runs on every exit path --
@@ -183,7 +183,7 @@ ordinary forward outside evaluate(): output.tracks_slope() = true
 ## See Also
 
 - [`GradMode`](GradMode.md) -- the switch this guard wraps.
-- [`NoGradGuard`](NoGradGuard.md) -- the far more common
+- [`DisableGrad`](DisableGrad.md) -- the far more common
   disable-for-this-scope case, built directly on this type.
 
 <!-- apiref:toctree:start -->

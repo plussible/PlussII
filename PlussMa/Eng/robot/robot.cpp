@@ -630,7 +630,7 @@ Series solve_forces(const Series &delassus, const Series &linear, const Constrai
                     ScalarType dtype, Platform platform) {
   const std::int64_t mp = rows.pins, mc = rows.contacts, k = delassus.size(-1);
   const Config cfg = config(dtype, platform);
-  pluss::NoGradGuard no_grad;
+  pluss::DisableGrad no_grad;
   math::qp::Options solver;
   solver.max_iters = 20000;
   solver.abs_tol = 1e-9;
@@ -808,7 +808,7 @@ IkResult ik(const Robot &robot, std::int64_t link, const Series &target_position
                   "eng::robot::ik: joint limits must be real floating vectors with one value per link");
   if (options.lower.defined() && options.upper.defined())
     PLUSS_CHECK(options.lower.le(options.upper).all().item<bool>(), "eng::robot::ik: every lower limit must not exceed its upper limit");
-  pluss::NoGradGuard no_grad;
+  pluss::DisableGrad no_grad;
   const ScalarType dtype = robot.dtype();
   const Config cfg = config(dtype, robot.platform());
   const std::int64_t rows = orient ? 6 : 3;

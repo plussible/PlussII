@@ -160,7 +160,7 @@ bool supports_factory_common_(ScalarType dtype, bool (*dtype_support)(ScalarType
 } // namespace
 
 bool native_factory_enabled() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_NATIVE_FACTORY", false);
+  return parse_bool_env_("PLUSS_CUDA_NATIVE_FACTORY", true);
 }
 
 bool native_factory_strict() noexcept {

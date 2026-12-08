@@ -185,19 +185,19 @@ std::pair<Series, Series> sort_or_topk_impl_(
 
     MPSGraphTensor* argsort_i64 = [graph castTensor:argsort_tensor toType:MPSDataTypeInt64 name:@"argsort_i64"];
 
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(input, device, nbytes_(input));
-    id<MTLBuffer> values_buf = ensure_device_buffer_for_write_mm(values, device, nbytes_(values));
-    id<MTLBuffer> indices_buf = ensure_device_buffer_for_write_mm(indices, device, nbytes_(indices));
-    if (in_buf == nil || values_buf == nil || indices_buf == nil) {
+    const Bound in_buf = bind_read_mm(input, nbytes_(input));
+    const Bound values_buf = bind_write_mm(values, nbytes_(values));
+    const Bound indices_buf = bind_write_mm(indices, nbytes_(indices));
+    if (in_buf.buffer == nil || values_buf.buffer == nil || indices_buf.buffer == nil) {
       fail_("mps::sorting: failed to acquire device buffers");
     }
 
     MPSGraphTensorData* in_data =
-        [[MPSGraphTensorData alloc] initWithMTLBuffer:in_buf shape:input_shape dataType:compute_mps_dtype];
+        [[MPSGraphTensorData alloc] initWithMTLBuffer:from_start(in_buf, nbytes_(input)) shape:input_shape dataType:compute_mps_dtype];
     MPSGraphTensorData* values_data =
-        [[MPSGraphTensorData alloc] initWithMTLBuffer:values_buf shape:output_shape dataType:compute_mps_dtype];
+        [[MPSGraphTensorData alloc] initWithMTLBuffer:at_start(values_buf) shape:output_shape dataType:compute_mps_dtype];
     MPSGraphTensorData* indices_data =
-        [[MPSGraphTensorData alloc] initWithMTLBuffer:indices_buf shape:output_shape dataType:MPSDataTypeInt64];
+        [[MPSGraphTensorData alloc] initWithMTLBuffer:at_start(indices_buf) shape:output_shape dataType:MPSDataTypeInt64];
     if (in_data == nil || values_data == nil || indices_data == nil) {
       fail_("mps::sorting: failed to create graph tensor data bindings");
     }
@@ -207,8 +207,8 @@ std::pair<Series, Series> sort_or_topk_impl_(
     [graph runWithMTLCommandQueue:queue feeds:feeds targetOperations:nil resultsDictionary:results];
   }
 
-  mark_device_data_dirty(values, nullptr);
-  mark_device_data_dirty(indices, nullptr);
+  device_wrote(values, nullptr);
+  device_wrote(indices, nullptr);
 
   if (values.scalar_type() != a.scalar_type()) {
     values = values.to(a.scalar_type()).contiguous();

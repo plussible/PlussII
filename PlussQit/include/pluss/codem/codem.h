@@ -35,6 +35,8 @@ CODEM_API bool mps_backend_available() noexcept;
 CODEM_API bool cuda_backend_available() noexcept;
 CODEM_API CudaTransferPolicy cuda_transfer_policy() noexcept;
 CODEM_API bool cuda_cpu_bridge_enabled() noexcept;
+// Warns once that `op` runs on the CPU despite CUDA data; raises when PLUSS_CUDA_ALLOW_CPU_BRIDGE=0.
+CODEM_API void cuda_note_cpu_fallback(std::string_view op);
 CODEM_API const char* cuda_transfer_policy_name(CudaTransferPolicy policy) noexcept;
 CODEM_API std::int32_t cuda_device_count() noexcept;
 CODEM_API std::int32_t cuda_runtime_version() noexcept;
@@ -389,7 +391,7 @@ namespace pluss {
   inline constexpr Platform pMPS = Platform::MPS;
   using BlobDeleter = codem::BlobDeleter;
   using PrintOptions = codem::PrintOptions;
-  using NoGradGuard = codem::series_tape::NoGradGuard;
+  using DisableGrad = codem::series_tape::DisableGrad;
   using AutoGradMode = codem::series_tape::AutoGradMode;
   using PauseRecording = codem::series_tape::PauseRecording;
 
@@ -447,6 +449,9 @@ inline TransferPolicy transfer_policy() noexcept {
   return codem::cuda_transfer_policy();
 }
 
+inline void note_cpu_fallback(std::string_view op) {
+  codem::cuda_note_cpu_fallback(op);
+}
 inline bool cpu_bridge_enabled() noexcept {
   return codem::cuda_cpu_bridge_enabled();
 }

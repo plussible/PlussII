@@ -324,6 +324,9 @@ is requested, which is useful when the stored form is large or the sample is
 derived. The fifth program defines a small dataset whose sample `i` holds the
 square of `i` and a label of `i` modulo two. The loader stacks samples into
 batches, and a collate function then reshapes each batch before it is delivered.
+The loader asks for a sample only when it makes the batch that holds it, and it
+refers to the dataset instead of copying it, so keep the dataset alive for as
+long as the loader.
 
 ```cpp
 #include <pluss/tils/kit/data_loader.h>

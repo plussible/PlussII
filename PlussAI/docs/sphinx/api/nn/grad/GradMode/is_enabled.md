@@ -17,7 +17,7 @@ Reads the current thread's grad-recording switch. Returns `true` when new
 operations on a `Series` that tracks its slope are currently allowed to
 record a reverse-mode graph node, `false` when they are not. The value
 reflects every [`set_enabled`](set_enabled.md) call and every
-[`AutoGradMode`](../AutoGradMode.md)/[`NoGradGuard`](../NoGradGuard.md)
+[`AutoGradMode`](../AutoGradMode.md)/[`DisableGrad`](../DisableGrad.md)
 guard currently in scope on the calling thread -- it is a plain read, with
 no side effect of its own.
 
@@ -104,7 +104,7 @@ after set_enabled(true): true
 
 ### Example 3
 
-Nested guards -- `NoGradGuard` disables, a nested `AutoGradMode(true)`
+Nested guards -- `DisableGrad` disables, a nested `AutoGradMode(true)`
 temporarily re-enables inside it, and `is_enabled()` reports the value that
 is actually active at each point, not the outermost or innermost guard's
 argument in isolation.
@@ -120,15 +120,15 @@ int main() {
 
   std::cout << "outside any guard: " << std::boolalpha << nn::GradMode::is_enabled() << "\n";
   {
-    const nn::NoGradGuard guard;
-    std::cout << "inside NoGradGuard: " << nn::GradMode::is_enabled() << "\n";
+    const nn::DisableGrad guard;
+    std::cout << "inside DisableGrad: " << nn::GradMode::is_enabled() << "\n";
     {
       const nn::AutoGradMode reenable(true);
       std::cout << "inside nested AutoGradMode(true): " << nn::GradMode::is_enabled() << "\n";
     }
-    std::cout << "back inside NoGradGuard, after nested guard exits: " << nn::GradMode::is_enabled() << "\n";
+    std::cout << "back inside DisableGrad, after nested guard exits: " << nn::GradMode::is_enabled() << "\n";
   }
-  std::cout << "outside again, after NoGradGuard exits: " << nn::GradMode::is_enabled() << "\n";
+  std::cout << "outside again, after DisableGrad exits: " << nn::GradMode::is_enabled() << "\n";
 
   return 0;
 }
@@ -138,16 +138,16 @@ Output
 
 ```text
 outside any guard: true
-inside NoGradGuard: false
+inside DisableGrad: false
 inside nested AutoGradMode(true): true
-back inside NoGradGuard, after nested guard exits: false
-outside again, after NoGradGuard exits: true
+back inside DisableGrad, after nested guard exits: false
+outside again, after DisableGrad exits: true
 ```
 
 ## See Also
 
 - [`set_enabled`](set_enabled.md) -- the corresponding write.
-- [`AutoGradMode`](../AutoGradMode.md) / [`NoGradGuard`](../NoGradGuard.md)
+- [`AutoGradMode`](../AutoGradMode.md) / [`DisableGrad`](../DisableGrad.md)
   -- the RAII guards that call `set_enabled` for you and restore it on scope
   exit.
 

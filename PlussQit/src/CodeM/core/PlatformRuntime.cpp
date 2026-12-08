@@ -39,6 +39,10 @@ CudaTransferPolicy cuda_transfer_policy() noexcept {
   return CudaTransferPolicy::Strict;
 }
 
+void cuda_note_cpu_fallback(std::string_view op) {
+  native::cuda::note_cpu_fallback(op);
+}
+
 bool cuda_cpu_bridge_enabled() noexcept {
   return cuda_transfer_policy() == CudaTransferPolicy::AllowCpuBridge;
 }

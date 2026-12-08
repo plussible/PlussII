@@ -748,7 +748,7 @@ struct Limits {
 };
 
 Limits make_limits(const Devices &d, const DeviceParams &p, const SolveOptions &o) {
-  pluss::NoGradGuard no_grad;
+  pluss::DisableGrad no_grad;
   Limits l;
   const double root2 = std::sqrt(2.0);
   if (d.diodes > 0) {
@@ -838,7 +838,7 @@ NewtonOut newton_once(const Devices &d, const DeviceParams &p, const Limits &lim
   bool converged = false;
   double last = 0.0;
   {
-    pluss::NoGradGuard no_grad;
+    pluss::DisableGrad no_grad;
     const Series base_value = base.detach();
     const Series rhs_value = rhs.detach();
     x = guess.detach();
@@ -930,7 +930,7 @@ NewtonOut newton(const Devices &d, const DeviceParams &p, const Limits &limits, 
     PLUSS_FAIL_NO_CONTEXT(failure + (source_stepping ? " (gmin stepping and source stepping were also tried)" : " (gmin stepping was also tried)"));
   // nothing in the circuit may carry an absurd current
   {
-    pluss::NoGradGuard no_grad;
+    pluss::DisableGrad no_grad;
     const Currents c = evaluate(d, p, junctions(d, result.x.detach().slice(-1, 0, reduced)), o);
     double worst = 0.0;
     if (d.diodes > 0) worst = std::max(worst, max_abs(c.id));
@@ -1577,7 +1577,7 @@ Result tran(const Circuit &circuit, const Series &time, const Drive &drive, cons
             std::int64_t &pieces) -> Sub {
       bool split = false;
       if (halvings < solver.max_refinement) {
-        pluss::NoGradGuard no_grad;
+        pluss::DisableGrad no_grad;
         const Series um = ua.add(ub).mul(0.5);
         const Sub whole = trap_sub(xa.detach(), na.detach(), qa.detach(), ua.detach(), ub.detach(), halvings);
         const Sub a = trap_sub(xa.detach(), na.detach(), qa.detach(), ua.detach(), um, halvings + 1);
@@ -1624,7 +1624,7 @@ Result tran(const Circuit &circuit, const Series &time, const Drive &drive, cons
       std::int64_t spent = 0;
       bool subdivide = false;
       {
-        pluss::NoGradGuard no_grad;
+        pluss::DisableGrad no_grad;
         const Series um = ua.add(ub).mul(0.5);
         const Sub first_half = trap_sub(last.detach(), previous_current.detach(), previous_charge.detach(), ua.detach(), um, 1);
         const Sub second_half = trap_sub(first_half.x, first_half.current, first_half.charge, um, ub.detach(), 1);

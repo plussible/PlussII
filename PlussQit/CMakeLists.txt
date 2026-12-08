@@ -87,6 +87,7 @@ option(PLUSSQIT_BUILD_CODEH "Build CodeH (Timeline/Duration/TimelineIndexAccesso
 option(PLUSSQIT_BUILD_CODEM_SMOKE_TESTS "Build ad-hoc CodeM smoke executables" OFF)
 option(PLUSSQIT_ENABLE_MPS "Build the Apple GPU (MPS) backend on Apple platforms. OFF builds CPU-only with the MPS stubs, a lighter archive." ON)
 option(PLUSSQIT_ENABLE_CUDA "Enable CUDA runtime probing for CodeM (kernels still WIP)" OFF)
+option(PLUSSQIT_CUDA_EMULATION "Developer builds without an NVIDIA GPU: run CUDA kernel bodies on the host" OFF)
 option(BUILD_BENCHMARKS "Build benchmark executables" OFF)
 set(PLUSSQIT_CPU_BLAS_BACKEND "AUTO" CACHE STRING
     "CodeM CPU BLAS backend for dense matmul: AUTO|ACCELERATE|OPENBLAS|ONEMKL|NONE")
@@ -296,15 +297,22 @@ endif()
 
 set(PLUSSQIT_CODEM_CUDA_KERNEL_SRC)
 set(PLUSSQIT_CODEM_CUDA_KERNELS_ENABLED OFF)
-if(PLUSSQIT_ENABLE_CUDA)
+set(PLUSSQIT_CODEM_CUDA_KERNEL_FILES
+  src/CodeM/native/cuda/ElementwiseKernels.cu
+  src/CodeM/native/cuda/FactoryKernels.cu
+  src/CodeM/native/cuda/ReductionKernels.cu
+  src/CodeM/native/cuda/TensorKernels.cu
+  src/CodeM/native/cuda/SortKernels.cu
+)
+if(PLUSSQIT_CUDA_EMULATION)
+  # The kernel files compiled as C++ against tools/cuda_emulation/cuda_runtime_api.h.
+  set(PLUSSQIT_CODEM_CUDA_KERNEL_SRC ${PLUSSQIT_CODEM_CUDA_KERNEL_FILES})
+  set_source_files_properties(${PLUSSQIT_CODEM_CUDA_KERNEL_SRC} PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xc++")
+elseif(PLUSSQIT_ENABLE_CUDA)
   find_package(CUDAToolkit QUIET)
   if(CUDAToolkit_FOUND)
     enable_language(CUDA)
-    set(PLUSSQIT_CODEM_CUDA_KERNEL_SRC
-      src/CodeM/native/cuda/ElementwiseKernels.cu
-      src/CodeM/native/cuda/FactoryKernels.cu
-      src/CodeM/native/cuda/ReductionKernels.cu
-    )
+    set(PLUSSQIT_CODEM_CUDA_KERNEL_SRC ${PLUSSQIT_CODEM_CUDA_KERNEL_FILES})
     set(PLUSSQIT_CODEM_CUDA_KERNELS_ENABLED ON)
   endif()
 endif()
@@ -347,6 +355,8 @@ if(PLUSSQIT_CODEM_CUDA_KERNELS_ENABLED)
     CUDA_STANDARD_REQUIRED ON
     CUDA_SEPARABLE_COMPILATION OFF
   )
+  # Kernel bodies are lambdas handed to native/cuda/Device.h.
+  target_compile_options(plussqit_codem PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-extended-lambda>)
 endif()
 
 target_include_directories(plussqit_codem
@@ -1671,7 +1681,11 @@ if(PLUSSQIT_BUILD_CODEM)
     set(_pluss_cpu_blas_provider_macro 0)
   endif()
 
-  if(PLUSSQIT_ENABLE_CUDA)
+  if(PLUSSQIT_CUDA_EMULATION)
+    target_include_directories(plussqit_codem PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tools/cuda_emulation)
+    target_compile_definitions(plussqit_codem PUBLIC PLUSS_CUDA_EMULATION=1)
+    set(_pluss_has_cuda 1)
+  elseif(PLUSSQIT_ENABLE_CUDA)
     find_package(CUDAToolkit QUIET)
     if(CUDAToolkit_FOUND)
       target_link_libraries(plussqit_codem PRIVATE CUDA::cudart)

@@ -1,4 +1,5 @@
 #include "pluss/ai/ice/model.h"
+#include "pluss/ai/ice/source.h"
 
 #include "pluss/ai/ice/coach.h"
 #include "pluss/ai/ice/io.h"
@@ -70,6 +71,11 @@ Series Model::compute_loss(const Series& predictions, const Series& y, LossKind 
       return pluss::nn::losses::MSE(predictions, y);
     case LossKind::BCEWithLogits:
       return pluss::nn::losses::BCEWithLogits(predictions, y);
+    case LossKind::PixelCrossEntropy:
+      return pluss::nn::losses::CrossEntropy(predictions, y.to(ScalarType::Int64), {.class_dim = 1});
+    case LossKind::PixelDice:
+      return pluss::nn::losses::CrossEntropy(predictions, y.to(ScalarType::Int64), {.class_dim = 1})
+          .add(pluss::nn::losses::Dice(predictions, y.to(ScalarType::Int64)));
     case LossKind::CrossEntropy:
       return pluss::nn::losses::CrossEntropy(predictions, y);
   }
@@ -82,6 +88,15 @@ Series Model::compute_loss(const Series& predictions,
                            double label_smoothing) const {
   if (kind == LossKind::CrossEntropy && label_smoothing != 0.0) {
     return pluss::nn::losses::CrossEntropy(predictions, y, {.label_smoothing = label_smoothing});
+  }
+  if (kind == LossKind::PixelCrossEntropy && label_smoothing != 0.0) {
+    return pluss::nn::losses::CrossEntropy(predictions, y.to(ScalarType::Int64),
+                                           {.class_dim = 1, .label_smoothing = label_smoothing});
+  }
+  if (kind == LossKind::PixelDice && label_smoothing != 0.0) {
+    return pluss::nn::losses::CrossEntropy(predictions, y.to(ScalarType::Int64),
+                                           {.class_dim = 1, .label_smoothing = label_smoothing})
+        .add(pluss::nn::losses::Dice(predictions, y.to(ScalarType::Int64)));
   }
   return compute_loss(predictions, y, kind);
 }
@@ -241,6 +256,15 @@ std::vector<Series*> Model::all_parameters_() const {
   return out;
 }
 
+std::vector<Series*> Model::all_state_() const {
+  std::vector<Series*> out = all_parameters_();
+  for (auto* module : owned_modules_) {
+    const auto buffers = module->buffers();
+    out.insert(out.end(), buffers.begin(), buffers.end());
+  }
+  return out;
+}
+
 Series Model::dataframe_matrix_(const pluss::table::DataFrame& df, std::string_view exclude) const {
   PLUSS_CALL_GUARD();
   const auto& all_columns = df.features();
@@ -302,6 +326,20 @@ void Model::learn(const pluss::table::DataFrame& df, std::string_view target, co
   Coach(options).learn(*this, df, target);
 }
 
+void Model::learn(const pluss::loader::Dataset& train, const pluss::loader::Dataset& valid,
+                  const TrainOptions& options) {
+  PLUSS_CALL_GUARD();
+  LoaderSource source(&train, &valid, nullptr,
+                      BatchPlan{.batch_size = options.batch_size, .shuffle = options.shuffle, .seed = options.seed});
+  learn(source, options);
+}
+
+AssessReport Model::assess(const pluss::loader::Dataset& data, LossKind loss) const {
+  PLUSS_CALL_GUARD();
+  LoaderSource source(nullptr, nullptr, &data, {});
+  return assess(source, loss);
+}
+
 Series Model::infer(const Series& x, std::int64_t chunk_size) const {
   PLUSS_CALL_GUARD();
   return Coach{}.infer(*this, x, chunk_size);
@@ -334,7 +372,7 @@ AssessReport Model::assess(const pluss::table::DataFrame& df, std::string_view t
 
 void Model::save(std::string_view filepath) const {
   PLUSS_CALL_GUARD();
-  io::save_parameters(filepath, all_parameters_());
+  io::save_parameters(filepath, all_state_());
   if (standardized_) {
     save_standardize_sidecar_(std::string(filepath) + ".standardize", standardize_mean_, standardize_std_);
   }
@@ -342,7 +380,7 @@ void Model::save(std::string_view filepath) const {
 
 void Model::load(std::string_view filepath) {
   PLUSS_CALL_GUARD();
-  io::load_parameters(filepath, all_parameters_());
+  io::load_parameters(filepath, all_state_());
   const std::string sidecar_path = std::string(filepath) + ".standardize";
   if (std::filesystem::exists(sidecar_path)) {
     load_standardize_sidecar_(sidecar_path, standardize_mean_, standardize_std_);

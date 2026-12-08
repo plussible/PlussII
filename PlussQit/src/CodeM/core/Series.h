@@ -2038,7 +2038,8 @@ public:
   Series amin(pluss::msharp::RangeView::Int dims, bool keepdim) const;
   // Layer normalization over the trailing `normalized_shape` axes: normalizes
   // each row to zero mean / unit variance (biased) over those axes, then
-  // applies the per-feature affine `* weight + bias`. Single fused reverse
+  // applies the per-feature affine `* weight + bias`, either of which may be
+  // undefined and is then left out. Single fused reverse
   // node (analytic VJP) rather than the ~7-op mean/sub/mul/rsqrt/mul/mul/add
   // composite chain this decomposes to -- see project memory for the formula.
   Series layer_norm(pluss::msharp::RangeView::Int normalized_shape,
@@ -2108,8 +2109,8 @@ public:
   // made without them fails to compile ("used before its definition").
   template <class Unused = void> auto tensor() const;
 
-  void *raw_mutable_data() noexcept {
-    return reinterpret_cast<void *>(raw_data());
+  void *raw_mutable_data(std::source_location from = std::source_location::current()) {
+    return reinterpret_cast<void *>(raw_data(from));
   }
 
   // Scalar extraction: only a rank-zero Series has a native scalar form.

@@ -100,15 +100,15 @@ private:
   bool previous_{true};
 };
 
-class NoGradGuard final {
+class [[nodiscard]] DisableGrad final {
 public:
-  NoGradGuard() noexcept;
-  ~NoGradGuard() = default;
+  DisableGrad() noexcept;
+  ~DisableGrad() = default;
 
-  NoGradGuard(const NoGradGuard&) = delete;
-  NoGradGuard& operator=(const NoGradGuard&) = delete;
-  NoGradGuard(NoGradGuard&&) = delete;
-  NoGradGuard& operator=(NoGradGuard&&) = delete;
+  DisableGrad(const DisableGrad&) = delete;
+  DisableGrad& operator=(const DisableGrad&) = delete;
+  DisableGrad(DisableGrad&&) = delete;
+  DisableGrad& operator=(DisableGrad&&) = delete;
 
 private:
   AutoGradMode guard_;
@@ -157,6 +157,21 @@ void set_keep_sensitivity(const Series& s, bool keep);
 bool is_leaf(const Series& s);
 std::optional<SourceInfo> source_info(const Series& s);
 std::shared_ptr<SourceLink> source_link(const Series& s);
+
+// An operation's result, saved for its own reverse rule. The rule hangs from the result, so a rule that held the result
+// itself would make a cycle that nothing ever frees. This holds the values alone; while reverse() records itself (for
+// higher-order derivatives) it hands them out with the history put back.
+class SavedOutput final {
+public:
+  explicit SavedOutput(const Series& out);
+  operator Series() const;
+
+private:
+  Series values_;
+};
+
+// How many Series currently have gradient history or sensitivities: for tests that nothing is left behind.
+std::size_t live_states() noexcept;
 
 void bind_source_link(
     const Series& s,

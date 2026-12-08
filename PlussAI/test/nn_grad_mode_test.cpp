@@ -29,20 +29,20 @@ bool run_nn_grad_mode_checks(std::ostream* err = nullptr) {
   }
 
   {
-    const pluss::nn::NoGradGuard guard;
+    const pluss::nn::DisableGrad guard;
     if (pluss::nn::GradMode::is_enabled()) {
-      if (err) *err << "NoGradGuard should disable grad mode inside the scope\n";
+      if (err) *err << "DisableGrad should disable grad mode inside the scope\n";
       return false;
     }
     const Series y = x.mul(x);
     if (y.tracks_slope()) {
-      if (err) *err << "Series created under NoGradGuard should not capture a reverse graph\n";
+      if (err) *err << "Series created under DisableGrad should not capture a reverse graph\n";
       return false;
     }
   }
 
   if (!pluss::nn::GradMode::is_enabled()) {
-    if (err) *err << "NoGradGuard should restore the previous grad mode on exit\n";
+    if (err) *err << "DisableGrad should restore the previous grad mode on exit\n";
     return false;
   }
 
@@ -77,24 +77,24 @@ bool run_nn_grad_mode_checks(std::ostream* err = nullptr) {
 
   {
     const std::vector<Series*> params{&x};
-    const pluss::ai::ice::NoGradGuard guard(params);
+    const pluss::ai::ice::DisableGrad guard(params);
     if (pluss::nn::GradMode::is_enabled()) {
-      if (err) *err << "ice::NoGradGuard should delegate to the shared lower-level no-grad state\n";
+      if (err) *err << "ice::DisableGrad should delegate to the shared lower-level no-grad state\n";
       return false;
     }
     if (!x.tracks_slope()) {
-      if (err) *err << "ice::NoGradGuard should not mutate parameter tracked-state directly anymore\n";
+      if (err) *err << "ice::DisableGrad should not mutate parameter tracked-state directly anymore\n";
       return false;
     }
     const Series y = x.sub(2.0F);
     if (y.tracks_slope()) {
-      if (err) *err << "ice::NoGradGuard should suppress graph capture through the shared grad mode\n";
+      if (err) *err << "ice::DisableGrad should suppress graph capture through the shared grad mode\n";
       return false;
     }
   }
 
   if (!pluss::nn::GradMode::is_enabled()) {
-    if (err) *err << "ice::NoGradGuard should restore shared grad mode on exit\n";
+    if (err) *err << "ice::DisableGrad should restore shared grad mode on exit\n";
     return false;
   }
 

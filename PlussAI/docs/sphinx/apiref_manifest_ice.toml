@@ -108,7 +108,7 @@ path = "ice/no_grad"
 page = "api/ice/no_grad.md"
 title = "no_grad"
 maxdepth = 2
-children = ["no_grad/Introduction", "no_grad/NoGradGuard"]
+children = ["no_grad/Introduction", "no_grad/DisableGrad"]
 
 [[family]]
 path = "ice/callback"
@@ -322,11 +322,11 @@ overloads = 1
 
 # --- no_grad ----------------------------------------------------------------
 [[symbol]]
-qualname = "pluss::ai::ice::NoGradGuard"
+qualname = "pluss::ai::ice::DisableGrad"
 kind = "class"
 family = "ice/no_grad"
-page = "api/ice/no_grad/NoGradGuard.md"
-summary = "RAII no-grad scope; a thin, source-compatible ice-local name delegating to pluss::ai::nn::NoGradGuard. Wired into Model::infer/assess."
+page = "api/ice/no_grad/DisableGrad.md"
+summary = "RAII no-grad scope; a thin, source-compatible ice-local name delegating to pluss::ai::nn::DisableGrad. Wired into Model::infer/assess."
 methods = []
 
 # --- callback ----------------------------------------------------------------

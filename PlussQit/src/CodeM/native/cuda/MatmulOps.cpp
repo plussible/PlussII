@@ -235,13 +235,13 @@ bool ensure_device_input_(
   }
   const std::size_t bytes = bytes_of_(src);
   if (src.storage().location() == StorageLocation::CudaDevice) {
-    ref->ptr = src.raw_data();
+    ref->ptr = src.device_data();
     return true;
   }
   if (!alloc_device_buffer_(&ref->staging, bytes, reason)) {
     return false;
   }
-  if (!copy_h2d_(ref->staging.ptr, src.raw_data(), bytes, reason)) {
+  if (!copy_h2d_(ref->staging.ptr, src.device_data(), bytes, reason)) {
     return false;
   }
   ref->ptr = ref->staging.ptr;
@@ -258,7 +258,7 @@ bool ensure_device_output_(
   }
   const std::size_t bytes = bytes_of_(dst);
   if (dst.storage().location() == StorageLocation::CudaDevice) {
-    ref->ptr = dst.raw_mutable_data();
+    ref->ptr = dst.device_data();
     return true;
   }
   if (!alloc_device_buffer_(&ref->staging, bytes, reason)) {
@@ -275,7 +275,7 @@ bool finish_device_output_(
   if (dst.storage().location() == StorageLocation::CudaDevice) {
     return true;
   }
-  return copy_d2h_(dst.raw_mutable_data(), ref.ptr, bytes_of_(dst), reason);
+  return copy_d2h_(dst.device_data(), ref.ptr, bytes_of_(dst), reason);
 }
 
 bool copy_h2d_(void* dst, const void* src, std::size_t bytes, std::string* reason) {

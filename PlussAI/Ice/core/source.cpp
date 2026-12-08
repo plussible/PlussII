@@ -1,4 +1,5 @@
 #include "pluss/ai/ice/source.h"
+#include "Ice/core/device_checks.h"
 
 #include "pluss/tils.h"
 
@@ -15,12 +16,9 @@ namespace {
 }
 
 [[nodiscard]] Series maybe_cast_execution_dtype_(const Series& x, const SourceContext& ctx) {
-  Series out = x.to(ctx.target_platform);
-  const ScalarType dtype = ctx.target_dtype;
-  if (is_floating_dtype_(out.scalar_type()) && out.scalar_type() != dtype) {
-    out = out.to(dtype);
-  }
-  return out;
+  // Cast before moving: Float64 data in a Float32 run must not be refused by a device that has no Float64.
+  const bool recast = is_floating_dtype_(x.scalar_type()) && x.scalar_type() != ctx.target_dtype;
+  return detail::on_platform(recast ? x.to(ctx.target_dtype) : x, ctx.target_platform);
 }
 
 [[nodiscard]] data::Batch make_tensor_batch_(const Series& x, const std::optional<Series>& y) {
@@ -93,6 +91,21 @@ namespace {
   };
 }
 
+[[nodiscard]] Batch move_tensor_batch_(const data::Batch& batch, const SourceContext& ctx) {
+  PLUSS_CALL_GUARD();
+  PLUSS_CHECK(batch.has(data::field_names::features),
+              "pluss::ai::ice::Source: expected a 'features' field.");
+  Batch out{};
+  out.set_inputs(maybe_cast_execution_dtype_(batch.field(data::field_names::features), ctx));
+  if (batch.target().defined()) {
+    out.set_targets(maybe_cast_execution_dtype_(batch.target(), ctx));
+  }
+  for (const auto& field : batch.fields()) {
+    if (field.name != data::field_names::features) out.set(field.name, maybe_cast_execution_dtype_(field.values, ctx));
+  }
+  return out;
+}
+
 } // namespace
 
 void Source::before_transfer(const data::Batch&, const SourceContext&) const {}
@@ -153,16 +166,55 @@ void TensorSource::prepare() {
   prepared_ = true;
 }
 
+LoaderSource::LoaderSource(const pluss::loader::Dataset* learn, const pluss::loader::Dataset* valid,
+                           const pluss::loader::Dataset* test, BatchPlan learn_plan) {
+  PLUSS_CALL_GUARD();
+  const std::int64_t size =
+      learn_plan.batch_size > 0 ? learn_plan.batch_size : pluss::loader::DataLoaderOptions{}.batch_size;
+  if (learn != nullptr) {
+    learn_.emplace(*learn, pluss::loader::DataLoaderOptions{
+                               .batch_size = size, .shuffle = learn_plan.shuffle, .seed = learn_plan.seed});
+  }
+  if (valid != nullptr) valid_.emplace(*valid, pluss::loader::DataLoaderOptions{.batch_size = size});
+  if (test != nullptr) test_.emplace(*test, pluss::loader::DataLoaderOptions{.batch_size = size});
+}
+
+pluss::loader::DataLoader* LoaderSource::loader_(StepStage stage) const {
+  auto* held = stage == StepStage::Learn   ? &learn_
+               : stage == StepStage::Valid ? &valid_
+               : stage == StepStage::Test  ? &test_
+                                           : nullptr;
+  return held != nullptr && held->has_value() ? &**held : nullptr;
+}
+
+std::size_t LoaderSource::batch_count(StepStage stage) const {
+  const auto* loader = loader_(stage);
+  return loader != nullptr ? loader->batch_count() : 0;
+}
+
+data::Batch LoaderSource::batch_at(StepStage stage, std::size_t index) const {
+  PLUSS_CALL_GUARD();
+  auto* loader = loader_(stage);
+  PLUSS_CHECK(loader != nullptr && index < loader->batch_count(), "pluss::ai::ice::LoaderSource: no such batch.");
+  const pluss::loader::DataBatch sample = *pluss::loader::DataLoader::iterator(loader, index);
+  data::Batch out =
+      make_tensor_batch_(sample.x(), sample.has_y() ? std::optional<Series>(sample.y()) : std::nullopt);
+  for (std::size_t i = 2; i < sample.size(); ++i) out.set(batch_field_names::extra(i), sample[i]);
+  return out;
+}
+
+void LoaderSource::start_epoch(std::int64_t epoch) {
+  if (learn_.has_value()) learn_->set_epoch(static_cast<std::uint64_t>(epoch));
+}
+
+Batch LoaderSource::do_transfer_batch(const data::Batch& batch, const SourceContext& ctx) const {
+  PLUSS_CALL_GUARD();
+  return move_tensor_batch_(batch, ctx);
+}
+
 Batch TensorSource::do_transfer_batch(const data::Batch& batch, const SourceContext& ctx) const {
   PLUSS_CALL_GUARD();
-  PLUSS_CHECK(batch.has(data::field_names::features),
-              "pluss::ai::ice::TensorSource: expected a 'features' field.");
-  Batch out{};
-  out.set_inputs(maybe_cast_execution_dtype_(batch.field(data::field_names::features), ctx));
-  if (batch.target().defined()) {
-    out.set_targets(maybe_cast_execution_dtype_(batch.target(), ctx));
-  }
-  return out;
+  return move_tensor_batch_(batch, ctx);
 }
 
 DataSetSource::DataSetSource(data::DataSet train,

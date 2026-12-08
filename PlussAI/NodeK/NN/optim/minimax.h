@@ -265,11 +265,6 @@ private:
     // imaginary channels must be finite), exactly like every other
     // per-component optimizer op in this file/optim_base.h.
     const Series finite = view_as_real_(x).isfinite().all();
-    if (finite.platform() == pluss::pCUDA && !pluss::cuda::cpu_bridge_enabled()) {
-      ::pluss::throw_error(
-          "pluss::ai::nn::optim::Minimax: CUDA finite recovery checks require explicit CPU scalar "
-          "materialization; enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1 or disable nan recovery");
-    }
     return finite.platform() == pluss::pCUDA ? finite.to(pluss::pCPU).item<bool>() : finite.item<bool>();
   }
 
@@ -657,21 +652,11 @@ private:
 
   static double reduction_max_abs_(const Series& x) {
     const Series reduced = x.abs().max();
-    if (reduced.platform() == pluss::pCUDA && !pluss::cuda::cpu_bridge_enabled()) {
-      ::pluss::throw_error(
-          "pluss::ai::nn::optim::Minimax: CUDA violation scheduling requires explicit CPU scalar "
-          "materialization; enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1 or use a constant schedule");
-    }
     return reduced.platform() == pluss::pCUDA ? reduced.to(pluss::pCPU).item<double>() : reduced.item<double>();
   }
 
   static double reduction_max_violation_(const Series& x) {
     const Series reduced = x.relu().max();
-    if (reduced.platform() == pluss::pCUDA && !pluss::cuda::cpu_bridge_enabled()) {
-      ::pluss::throw_error(
-          "pluss::ai::nn::optim::Minimax: CUDA violation scheduling requires explicit CPU scalar "
-          "materialization; enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1 or use a constant schedule");
-    }
     return reduced.platform() == pluss::pCUDA ? reduced.to(pluss::pCPU).item<double>() : reduced.item<double>();
   }
 

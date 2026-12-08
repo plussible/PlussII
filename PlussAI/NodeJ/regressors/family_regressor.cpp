@@ -1,4 +1,5 @@
 #include "pluss/ai/nodej/builders.h"
+#include "../core/tree.h"
 #include "pluss/ai/nodej/spatial_index.h"
 
 #include "pluss/codem/series_factory.h"
@@ -148,7 +149,7 @@ struct DenseFeatureMatrix {
   out.original_platform = batch.x.platform();
   out.original_dtype = batch.x.scalar_type();
 
-  Series x = batch.x.to(ScalarType::Float64);
+  Series x = batch.x.to(trees::real_of(batch.x.platform()));
   if (batch.layout == ObservationLayout::Columns) {
     x = x.transpose(0, 1);
   }
@@ -1121,25 +1122,25 @@ public:
       return Status::invalid_argument(
           "TreeRegressor::learn does not support NaN features; apply a nodej::prep imputer before learn().");
     }
-    if (matrix.x_rows.platform() != pluss::pCPU) {
-      return Status::not_implemented(
-          "TreeRegressor::learn currently has a CPU-only implementation. Provide CPU features for tree learn().");
-    }
 
     StatusOr<Series> y_or = to_label_vector(batch, matrix.sample_count, "TreeRegressor::learn");
     if (!y_or.ok()) return y_or.status();
 
     feature_count_ = matrix.feature_count;
     sample_count_ = matrix.sample_count;
-    x_train_host_ = matrix.x_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
-    y_train_host_ = y_or.value().to(pluss::pCPU, ScalarType::Float64).reshape({sample_count_}).contiguous().host<double>().array().data;
+    const Platform platform = matrix.x_rows.platform();
+    if (platform == pluss::pCPU) {
+      x_train_host_ = trees::host_reals(matrix.x_rows);
+      y_train_host_ = trees::host_reals(y_or.value());
+    } else {
+      x_train_ = matrix.x_rows.contiguous();
+      y_train_ = y_or.value().reshape({sample_count_}).to(trees::real_of(platform)).to(platform);
+    }
 
     nodes_.clear();
     feature_rng_.seed(splitmix64(options_.feature_seed));
     nodes_.reserve(static_cast<std::size_t>(2 * sample_count_ + 1));
-    std::vector<std::int64_t> root_indices(static_cast<std::size_t>(sample_count_));
-    std::iota(root_indices.begin(), root_indices.end(), static_cast<std::int64_t>(0));
-    build_node(root_indices, 0);
+    build_node(trees::all_rows(sample_count_, platform), 0);
 
     if (nodes_.empty()) {
       return Status::internal("TreeRegressor::learn failed to build any tree nodes.");
@@ -1147,6 +1148,7 @@ public:
 
     x_train_host_.clear();
     y_train_host_.clear();
+    x_train_ = y_train_ = pluss::series::undefined();
 
     trained_ = true;
     return Status::success();
@@ -1165,45 +1167,12 @@ public:
       return StatusOr<Series>(Status::invalid_argument(
           "TreeRegressor::infer does not support NaN features; apply the fitted imputer used for learn()."));
     }
-    if (matrix.x_rows.platform() != pluss::pCPU) {
-      return StatusOr<Series>(Status::not_implemented(
-          "TreeRegressor::infer currently has a CPU-only implementation. Provide CPU features for tree inference."));
-    }
 
-    std::vector<double> pred{};
-    Status pred_status = predict_host_rows(
-        matrix.x_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data,
-        matrix.sample_count,
-        matrix.feature_count,
-        pred);
-    if (!pred_status.ok()) return StatusOr<Series>(std::move(pred_status));
-
-    Series out = pluss::make_series(pred, {static_cast<std::int64_t>(pred.size())}, f64_cpu());
-    return StatusOr<Series>(out.to(matrix.original_platform, ScalarType::Float64));
+    return StatusOr<Series>(values_for(matrix.x_rows));
   }
 
-  Status predict_host_rows(const std::vector<double>& x_rows,
-                           std::int64_t sample_count,
-                           std::int64_t feature_count,
-                           std::vector<double>& out) const {
-    if (!trained_) return Status::precondition("TreeRegressor must be learned before host prediction.");
-    if (feature_count != feature_count_) return Status::shape_mismatch("TreeRegressor host prediction feature mismatch.");
-    const std::size_t expected = static_cast<std::size_t>(sample_count * feature_count);
-    if (x_rows.size() != expected) {
-      return Status::shape_mismatch("TreeRegressor host prediction row-major size mismatch.");
-    }
-    out.assign(static_cast<std::size_t>(sample_count), 0.0);
-    for (std::int64_t i = 0; i < sample_count; ++i) {
-      std::int64_t node_idx = 0;
-      while (!nodes_[static_cast<std::size_t>(node_idx)].is_leaf) {
-        const TreeNode& node = nodes_[static_cast<std::size_t>(node_idx)];
-        const double xv = x_rows[static_cast<std::size_t>(i * feature_count + node.feature)];
-        node_idx = xv < node.threshold ? node.left : node.right;
-      }
-      out[static_cast<std::size_t>(i)] = nodes_[static_cast<std::size_t>(node_idx)].leaf_value;
-    }
-    return Status::success();
-  }
+  // The prediction for each row of `x_rows`, where the rows are.
+  [[nodiscard]] Series values_for(const Series& x_rows) const { return trees::predict(x_rows, nodes_); }
 
   [[nodiscard]] StatusOr<Series> assess(const LabeledBatch& batch,
                                         const AssessOptions& options = {}) const override {
@@ -1237,7 +1206,7 @@ public:
       flat.push_back(node.threshold);
       flat.push_back(static_cast<double>(node.left));
       flat.push_back(static_cast<double>(node.right));
-      flat.push_back(node.leaf_value);
+      flat.push_back(node.value);
     }
     return StatusOr<std::vector<Series>>(std::vector<Series>{
         state_f64({trained_ ? 1.0 : 0.0,
@@ -1257,17 +1226,17 @@ public:
     sample_count_ = static_cast<std::int64_t>(meta[2]);
     const std::size_t node_count = static_cast<std::size_t>(std::max<double>(0.0, meta[3]));
     const auto flat = vec_f64(state[1]);
-    nodes_.assign(node_count, TreeNode{});
+    nodes_.assign(node_count, trees::Node{});
     for (std::size_t i = 0; i < node_count; ++i) {
       const std::size_t base = i * 6;
       if (base + 5 >= flat.size()) break;
-      TreeNode node{};
+      trees::Node node{};
       node.is_leaf = flat[base] > 0.5;
       node.feature = static_cast<std::int64_t>(flat[base + 1]);
       node.threshold = flat[base + 2];
       node.left = static_cast<std::int64_t>(flat[base + 3]);
       node.right = static_cast<std::int64_t>(flat[base + 4]);
-      node.leaf_value = flat[base + 5];
+      node.value = flat[base + 5];
       nodes_[i] = node;
     }
     x_train_host_.clear();
@@ -1276,22 +1245,6 @@ public:
   }
 
 private:
-  struct TreeNode {
-    bool is_leaf = true;
-    std::int64_t feature = -1;
-    double threshold = 0.0;
-    std::int64_t left = -1;
-    std::int64_t right = -1;
-    double leaf_value = 0.0;
-  };
-
-  struct SplitCandidate {
-    bool valid = false;
-    std::int64_t feature = -1;
-    double threshold = 0.0;
-    double gain = 0.0;
-  };
-
   [[nodiscard]] Status validate_ready(const FeatureBatch& batch, const char* where) const {
     Status data_status = validate_features(batch);
     if (!data_status.ok()) return data_status;
@@ -1328,13 +1281,24 @@ private:
     return {median, sad};
   }
 
-  [[nodiscard]] std::pair<double, double> leaf_value_and_impurity(const std::vector<std::int64_t>& indices) const {
-    const std::int64_t n = static_cast<std::int64_t>(indices.size());
+  [[nodiscard]] std::pair<double, double> leaf_value_and_impurity(const trees::Rows& rows) const {
+    const std::int64_t n = rows.count;
     if (n <= 0) return {0.0, 0.0};
+    if (x_train_.defined()) {
+      const Series y = y_train_.index_select(0, rows.device);
+      if (options_.criterion == TreeCriterion::Mse) {
+        const double mean = y.mean().item<double>();
+        const Series centred = y.sub(mean);
+        return {mean, centred.mul(centred).mean().item<double>()};
+      }
+      const Series sorted = y.sort(0, false, false);
+      const double median = 0.5 * (sorted.select(0, (n - 1) / 2).item<double>() + sorted.select(0, n / 2).item<double>());
+      return {median, y.sub(median).abs().mean().item<double>()};
+    }
     if (options_.criterion == TreeCriterion::Mse) {
       double sum = 0.0;
       double sumsq = 0.0;
-      for (std::int64_t idx : indices) {
+      for (std::int64_t idx : rows.host) {
         const double yi = y_train_at(idx);
         sum += yi;
         sumsq += yi * yi;
@@ -1347,17 +1311,28 @@ private:
 
     std::vector<double> y_values{};
     y_values.reserve(static_cast<std::size_t>(n));
-    for (std::int64_t idx : indices) y_values.push_back(y_train_at(idx));
+    for (std::int64_t idx : rows.host) y_values.push_back(y_train_at(idx));
     const auto [median, sad] = median_and_sad_of_values(std::move(y_values));
     return {median, sad / static_cast<double>(n)};
   }
 
-  std::int64_t build_node(const std::vector<std::int64_t>& indices, std::int64_t depth) {
-    const std::int64_t n = static_cast<std::int64_t>(indices.size());
-    const auto [leaf_value, parent_impurity] = leaf_value_and_impurity(indices);
+  [[nodiscard]] std::pair<trees::Rows, trees::Rows> partition(const trees::Rows& rows, const trees::Split& split) const {
+    if (x_train_.defined()) return trees::split_rows(x_train_, rows, split);
+    trees::Rows left{}, right{};
+    for (std::int64_t idx : rows.host) {
+      (x_train_at(idx, split.feature) < split.threshold ? left : right).host.push_back(idx);
+    }
+    left.count = static_cast<std::int64_t>(left.host.size());
+    right.count = static_cast<std::int64_t>(right.host.size());
+    return {std::move(left), std::move(right)};
+  }
 
-    TreeNode node{};
-    node.leaf_value = leaf_value;
+  std::int64_t build_node(const trees::Rows& rows, std::int64_t depth) {
+    const std::int64_t n = rows.count;
+    const auto [leaf_value, parent_impurity] = leaf_value_and_impurity(rows);
+
+    trees::Node node{};
+    node.value = leaf_value;
 
     const std::int64_t node_index = static_cast<std::int64_t>(nodes_.size());
     nodes_.push_back(node);
@@ -1369,50 +1344,104 @@ private:
       return node_index;
     }
 
-    SplitCandidate best = find_best_split(indices, parent_impurity);
+    const trees::Split best = find_best_split(rows, parent_impurity);
     if (!best.valid || best.gain <= impurity_floor) {
       return node_index;
     }
 
-    std::vector<std::int64_t> left{};
-    std::vector<std::int64_t> right{};
-    left.reserve(indices.size());
-    right.reserve(indices.size());
-    for (std::int64_t idx : indices) {
-      if (x_train_at(idx, best.feature) < best.threshold) {
-        left.push_back(idx);
-      } else {
-        right.push_back(idx);
-      }
-    }
-    if (left.empty() || right.empty()) {
+    const auto [left, right] = partition(rows, best);
+    if (left.count == 0 || right.count == 0) {
       return node_index;
     }
 
-    TreeNode& split_node = nodes_[static_cast<std::size_t>(node_index)];
+    const std::int64_t left_node = build_node(left, depth + 1);
+    const std::int64_t right_node = build_node(right, depth + 1);
+    trees::Node& split_node = nodes_[static_cast<std::size_t>(node_index)];
     split_node.is_leaf = false;
     split_node.feature = best.feature;
     split_node.threshold = best.threshold;
-    split_node.left = build_node(left, depth + 1);
-    split_node.right = build_node(right, depth + 1);
+    split_node.left = left_node;
+    split_node.right = right_node;
     return node_index;
   }
 
-  [[nodiscard]] bool split_better(const SplitCandidate& candidate, const SplitCandidate& incumbent) const {
-    if (!candidate.valid) return false;
-    if (!incumbent.valid) return true;
-    const bool better_gain = candidate.gain > incumbent.gain + 1e-15;
-    const bool tie_break = std::abs(candidate.gain - incumbent.gain) <= 1e-15
-                           && (candidate.feature < incumbent.feature
-                               || (candidate.feature == incumbent.feature && candidate.threshold < incumbent.threshold));
-    return better_gain || tie_break;
+  // Mean squared error: every split position of every candidate feature at once, from running sums.
+  [[nodiscard]] trees::Split find_squared_split_on_device(const trees::Rows& rows,
+                                                          double parent_impurity,
+                                                          const std::vector<std::int64_t>& features) const {
+    const std::int64_t n = rows.count;
+    const Series y = y_train_.index_select(0, rows.device);
+    const Series centred = y.sub(y.mean().item<double>());  // keeps the sums small: Float32 on Metal needs it
+    const Series squares = centred.mul(centred);
+    const double total = centred.sum().item<double>();
+    const double total_squares = squares.sum().item<double>();
+
+    const trees::Sorted sorted = trees::sort_columns(x_train_, rows, features);
+    const Series left_sum = trees::left_sums(centred, sorted);
+    const Series left_squares = trees::left_sums(squares, sorted);
+    std::vector<double> sizes(static_cast<std::size_t>(n - 1));
+    for (std::int64_t i = 0; i < n - 1; ++i) sizes[static_cast<std::size_t>(i)] = static_cast<double>(i + 1);
+    const Series left_n = trees::reals_on(sizes, y.platform()).reshape({n - 1, 1});
+    const Series right_n = left_n.mul(-1.0).add(static_cast<double>(n));
+    const Series right_sum = left_sum.mul(-1.0).add(total);
+    const Series left_sse = left_squares.sub(left_sum.mul(left_sum).div(left_n));
+    const Series right_sse = left_squares.mul(-1.0).add(total_squares).sub(right_sum.mul(right_sum).div(right_n));
+    const Series children =
+        left_sse.add(right_sse).div(static_cast<double>(n)).clamp(0.0, std::numeric_limits<double>::infinity());
+    return trees::best_split(children.mul(-1.0).add(parent_impurity), sorted, features, options_.min_samples_leaf);
   }
 
-  [[nodiscard]] SplitCandidate find_best_split_for_feature(const std::vector<std::int64_t>& indices,
+  // Absolute error: each side's median differs from split to split, so the splits of a column are scored a block at a
+  // time, each against every row.
+  [[nodiscard]] trees::Split find_absolute_split_on_device(const trees::Rows& rows,
+                                                           double parent_impurity,
+                                                           const std::vector<std::int64_t>& features) const {
+    constexpr std::int64_t kCellsPerBlock = 1 << 20;  // splits x rows held at once
+    const std::int64_t n = rows.count;
+    const std::int64_t k = static_cast<std::int64_t>(features.size());
+    const Platform platform = x_train_.platform();
+    const Series y = y_train_.index_select(0, rows.device);
+    const trees::Sorted sorted = trees::sort_columns(x_train_, rows, features);
+    Series children = trees::reals_on(std::vector<double>(static_cast<std::size_t>((n - 1) * k), 0.0), platform)
+                          .reshape({n - 1, k});
+    const std::int64_t block = std::max<std::int64_t>(1, kCellsPerBlock / n);
+
+    for (std::int64_t column = 0; column < k; ++column) {
+      const Series by_x = y.index_select(0, sorted.order.select(1, column));
+      const Series x_position = by_x.argsort(0);  // where, in x order, the j-th smallest target sits
+      const Series by_value = by_x.index_select(0, x_position);
+      for (std::int64_t first = 0; first < n - 1; first += block) {
+        const std::int64_t count = std::min(block, n - 1 - first);
+        std::vector<std::int64_t> last_left(static_cast<std::size_t>(count));
+        for (std::int64_t i = 0; i < count; ++i) last_left[static_cast<std::size_t>(i)] = first + i;
+        const Series split_at = trees::indices_on(last_left, platform).reshape({count, 1});
+        const Series on_left = x_position.reshape({1, n}).le(split_at);
+
+        // The sum of |y - median| over the members of each side.
+        const auto deviation = [&](const Series& member, const Series& size) {
+          const Series twice_seen = member.to(ScalarType::Int64).cumsum(1).mul(2);
+          const auto first_where = [&](const Series& reached) {
+            return by_value.index_select(0, reached.to(ScalarType::Int64).argmax(1));
+          };
+          const Series median =
+              first_where(twice_seen.ge(size)).add(first_where(twice_seen.gt(size))).mul(0.5).reshape({count, 1});
+          return by_value.reshape({1, n}).sub(median).abs().masked_fill(member.logical_not(), 0.0).sum(1);
+        };
+        const Series left_size = split_at.add(1);
+        const Series total = deviation(on_left, left_size)
+                                 .add(deviation(on_left.logical_not(), left_size.mul(-1).add(n)));
+        children.slice(1, column, column + 1).slice(0, first, first + count).copy_(
+            total.div(static_cast<double>(n)).reshape({count, 1}));
+      }
+    }
+    return trees::best_split(children.mul(-1.0).add(parent_impurity), sorted, features, options_.min_samples_leaf);
+  }
+
+  [[nodiscard]] trees::Split find_best_split_for_feature(const std::vector<std::int64_t>& indices,
                                                            double parent_impurity,
                                                            std::int64_t feature) const {
     const std::int64_t n = static_cast<std::int64_t>(indices.size());
-    SplitCandidate best{};
+    trees::Split best{};
     best.feature = feature;
 
     std::vector<std::pair<double, double>> values{};
@@ -1457,13 +1486,13 @@ private:
         const double gain = parent_impurity - weighted_impurity;
         const double threshold = xi + (xj - xi) * 0.5;
 
-        const SplitCandidate candidate{
+        const trees::Split candidate{
             .valid = true,
             .feature = feature,
             .threshold = threshold,
             .gain = gain,
         };
-        if (split_better(candidate, best)) {
+        if (trees::better(candidate, best)) {
           best = candidate;
         }
       }
@@ -1498,13 +1527,13 @@ private:
         const double gain = parent_impurity - weighted_impurity;
         const double threshold = xi + (xj - xi) * 0.5;
 
-        const SplitCandidate candidate{
+        const trees::Split candidate{
             .valid = true,
             .feature = feature,
             .threshold = threshold,
             .gain = gain,
         };
-        if (split_better(candidate, best)) {
+        if (trees::better(candidate, best)) {
           best = candidate;
         }
       }
@@ -1512,9 +1541,9 @@ private:
     return best;
   }
 
-  [[nodiscard]] SplitCandidate find_best_split(const std::vector<std::int64_t>& indices, double parent_impurity) const {
-    const std::int64_t n = static_cast<std::int64_t>(indices.size());
-    SplitCandidate best{};
+  [[nodiscard]] trees::Split find_best_split(const trees::Rows& rows, double parent_impurity) const {
+    const std::int64_t n = rows.count;
+    trees::Split best{};
     // The features this split may use: all of them, or (max_features) a fresh random subset at every split.
     std::vector<std::int64_t> candidates(static_cast<std::size_t>(feature_count_));
     std::iota(candidates.begin(), candidates.end(), static_cast<std::int64_t>(0));
@@ -1523,13 +1552,19 @@ private:
       candidates.resize(static_cast<std::size_t>(options_.max_features));
       std::sort(candidates.begin(), candidates.end());
     }
+    if (x_train_.defined()) {
+      return options_.criterion == TreeCriterion::Mse
+                 ? find_squared_split_on_device(rows, parent_impurity, candidates)
+                 : find_absolute_split_on_device(rows, parent_impurity, candidates);
+    }
+    const std::vector<std::int64_t>& indices = rows.host;
     const std::int64_t usable = static_cast<std::int64_t>(candidates.size());
     const bool parallel_feature_scan = usable >= 8 && n >= 1024;
     const std::int64_t workers = parallel_feature_scan ? resolved_parallel_workers(usable) : 1;
     if (workers <= 1) {
       for (const std::int64_t f : candidates) {
-        const SplitCandidate candidate = find_best_split_for_feature(indices, parent_impurity, f);
-        if (split_better(candidate, best)) {
+        const trees::Split candidate = find_best_split_for_feature(indices, parent_impurity, f);
+        if (trees::better(candidate, best)) {
           best = candidate;
         }
       }
@@ -1537,15 +1572,15 @@ private:
     }
 
     const std::int64_t chunk = std::max<std::int64_t>(1, (usable + workers - 1) / workers);
-    std::vector<std::future<SplitCandidate>> futures{};
+    std::vector<std::future<trees::Split>> futures{};
     for (std::int64_t start = 0; start < usable; start += chunk) {
       const std::int64_t end = std::min(usable, start + chunk);
       futures.emplace_back(std::async(std::launch::async, [this, &indices, &candidates, parent_impurity, start, end]() {
-        SplitCandidate local{};
+        trees::Split local{};
         for (std::int64_t k = start; k < end; ++k) {
-          const SplitCandidate candidate =
+          const trees::Split candidate =
               find_best_split_for_feature(indices, parent_impurity, candidates[static_cast<std::size_t>(k)]);
-          if (split_better(candidate, local)) {
+          if (trees::better(candidate, local)) {
             local = candidate;
           }
         }
@@ -1553,8 +1588,8 @@ private:
       }));
     }
     for (auto& future : futures) {
-      const SplitCandidate candidate = future.get();
-      if (split_better(candidate, best)) {
+      const trees::Split candidate = future.get();
+      if (trees::better(candidate, best)) {
         best = candidate;
       }
     }
@@ -1568,7 +1603,9 @@ private:
   std::int64_t feature_count_{0};
   std::vector<double> x_train_host_{};
   std::vector<double> y_train_host_{};
-  std::vector<TreeNode> nodes_{};
+  Series x_train_ = pluss::series::undefined();  // the training data, kept here only while a GPU tree grows
+  Series y_train_ = pluss::series::undefined();
+  std::vector<trees::Node> nodes_{};
 };
 
 class BayesRegressor final : public RegressorBase {
@@ -1761,16 +1798,20 @@ public:
       return Status::invalid_argument(
           "EnsembleRegressor::learn does not support NaN features; apply a nodej::prep imputer before learn().");
     }
-    if (matrix.x_rows.platform() != pluss::pCPU) {
-      return Status::not_implemented(
-          "EnsembleRegressor::learn currently has a CPU-only implementation. Provide CPU features for ensemble learn().");
-    }
 
     StatusOr<Series> y_or = to_label_vector(batch, matrix.sample_count, "EnsembleRegressor::learn");
     if (!y_or.ok()) return y_or.status();
     const Series y_train = y_or.value().reshape({matrix.sample_count});
-    const std::vector<double> x_train_host =
-        matrix.x_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
+    const Platform platform = matrix.x_rows.platform();
+    const Series x_train = matrix.x_rows.contiguous();
+    // The rows one member trains on, with their targets, where the features are.
+    const auto member_batch = [&](const std::vector<std::int64_t>& row_ids, const std::vector<double>& targets) {
+      return LabeledBatch{
+          .features = FeatureBatch{.x = x_train.index_select(0, trees::indices_on(row_ids, platform)),
+                                   .layout = ObservationLayout::Rows},
+          .y = trees::reals_on(targets, platform),
+      };
+    };
     const std::vector<double> y_train_host =
         y_train.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
 
@@ -1804,22 +1845,12 @@ public:
       std::vector<std::int64_t> feature_ids(static_cast<std::size_t>(feature_count_));
       std::iota(feature_ids.begin(), feature_ids.end(), static_cast<std::int64_t>(0));
 
-      const std::int64_t learner_features = static_cast<std::int64_t>(feature_ids.size());
       std::vector<std::int64_t> row_ids(static_cast<std::size_t>(subsample_count), 0);
       for (std::int64_t i = 0; i < subsample_count; ++i) {
         row_ids[static_cast<std::size_t>(i)] = row_dist(rng);
       }
 
-      std::vector<double> x_sub_host = project_rows_with_sampling(
-          x_train_host, row_ids, sample_count_, feature_count_, feature_ids, learner_features);
-      std::vector<double> y_sub_host = gather_rows(targets, row_ids);
-
-      const Series x_series = pluss::make_series(std::move(x_sub_host), {subsample_count, learner_features}, f64_cpu());
-      const Series y_series = pluss::make_series(std::move(y_sub_host), {subsample_count}, f64_cpu());
-      const LabeledBatch sub_batch{
-          .features = FeatureBatch{.x = x_series, .layout = ObservationLayout::Rows},
-          .y = y_series,
-      };
+      const LabeledBatch sub_batch = member_batch(row_ids, gather_rows(targets, row_ids));
 
       auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
           .criterion = TreeCriterion::Mse,
@@ -1846,7 +1877,6 @@ public:
       std::vector<double> running_prediction(static_cast<std::size_t>(sample_count_), initial_prediction_);
       std::vector<std::int64_t> feature_ids(static_cast<std::size_t>(feature_count_));
       std::iota(feature_ids.begin(), feature_ids.end(), static_cast<std::int64_t>(0));
-      const std::int64_t learner_features = feature_count_;
       std::mt19937_64 rng(splitmix64(base_seed));
 
       for (std::int64_t l = 0; l < learner_count; ++l) {
@@ -1859,15 +1889,7 @@ public:
               y_train_host[static_cast<std::size_t>(row)] - running_prediction[static_cast<std::size_t>(row)];
         }
 
-        std::vector<double> x_sub_host = project_rows_with_sampling(
-            x_train_host, row_ids, sample_count_, feature_count_, feature_ids, learner_features);
-
-        const Series x_series = pluss::make_series(std::move(x_sub_host), {subsample_count, learner_features}, f64_cpu());
-        const Series y_series = pluss::make_series(std::move(residual_targets), {subsample_count}, f64_cpu());
-        const LabeledBatch sub_batch{
-            .features = FeatureBatch{.x = x_series, .layout = ObservationLayout::Rows},
-            .y = y_series,
-        };
+        const LabeledBatch sub_batch = member_batch(row_ids, residual_targets);
 
         auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
             .criterion = TreeCriterion::Mse,
@@ -1879,9 +1901,7 @@ public:
               + std::to_string(l) + ".");
         }
 
-        std::vector<double> update_values{};
-        Status pred_status = tree->predict_host_rows(x_train_host, sample_count_, feature_count_, update_values);
-        if (!pred_status.ok()) return pred_status;
+        const std::vector<double> update_values = trees::host_reals(tree->values_for(x_train));
 
         const double step = learning_rate_;
         for (std::int64_t i = 0; i < sample_count_; ++i) {
@@ -1908,22 +1928,12 @@ public:
       std::vector<double> sample_weights(static_cast<std::size_t>(sample_count_), 1.0 / static_cast<double>(sample_count_));
       std::vector<std::int64_t> feature_ids(static_cast<std::size_t>(feature_count_));
       std::iota(feature_ids.begin(), feature_ids.end(), static_cast<std::int64_t>(0));
-      const std::int64_t learner_features = feature_count_;
       std::mt19937_64 rng(splitmix64(base_seed));
 
       for (std::int64_t l = 0; l < learner_count; ++l) {
         std::vector<std::int64_t> row_ids =
             draw_weighted_bootstrap_rows(rng, sample_weights, sample_count_);
-        std::vector<double> y_sub_host = gather_rows(y_train_host, row_ids);
-        std::vector<double> x_sub_host = project_rows_with_sampling(
-            x_train_host, row_ids, sample_count_, feature_count_, feature_ids, learner_features);
-
-        const Series x_series = pluss::make_series(std::move(x_sub_host), {sample_count_, learner_features}, f64_cpu());
-        const Series y_series = pluss::make_series(std::move(y_sub_host), {sample_count_}, f64_cpu());
-        const LabeledBatch sub_batch{
-            .features = FeatureBatch{.x = x_series, .layout = ObservationLayout::Rows},
-            .y = y_series,
-        };
+        const LabeledBatch sub_batch = member_batch(row_ids, gather_rows(y_train_host, row_ids));
 
         auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
             .criterion = TreeCriterion::Mse,
@@ -1935,9 +1945,7 @@ public:
               + std::to_string(l) + ".");
         }
 
-        std::vector<double> pred_values{};
-        Status pred_status = tree->predict_host_rows(x_train_host, sample_count_, feature_count_, pred_values);
-        if (!pred_status.ok()) return pred_status;
+        const std::vector<double> pred_values = trees::host_reals(tree->values_for(x_train));
 
         double max_abs_err = 0.0;
         std::vector<double> abs_err(static_cast<std::size_t>(sample_count_), 0.0);
@@ -1987,7 +1995,8 @@ public:
         learners_.push_back(std::move(member));
       }
     } else {
-      const std::int64_t workers = resolved_parallel_workers(learner_count);
+      // One member at a time on a GPU: its kernels are already parallel.
+      const std::int64_t workers = platform == pluss::pCPU ? resolved_parallel_workers(learner_count) : 1;
       if (workers <= 1) {
         for (std::int64_t l = 0; l < learner_count; ++l) {
           StatusOr<EnsembleMember> member_or = train_bagged_member(l, y_train_host);
@@ -2034,68 +2043,34 @@ public:
       return StatusOr<Series>(Status::invalid_argument(
           "EnsembleRegressor::infer does not support NaN features; apply the fitted imputer used for learn()."));
     }
-    if (matrix.x_rows.platform() != pluss::pCPU) {
-      return StatusOr<Series>(Status::not_implemented(
-          "EnsembleRegressor::infer currently has a CPU-only implementation. Provide CPU features for ensemble inference."));
-    }
 
-    const std::vector<double> x_host = matrix.x_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
-    std::vector<double> pred_sum(static_cast<std::size_t>(matrix.sample_count), 0.0);
-    if (method_ == EnsembleMethod::GradientBoost) {
-      std::fill(pred_sum.begin(), pred_sum.end(), initial_prediction_);
-    }
+    const Series& x = matrix.x_rows;
+    const Platform platform = x.platform();
+    const double start = method_ == EnsembleMethod::GradientBoost ? initial_prediction_ : 0.0;
+    Series sum = trees::reals_on(std::vector<double>(static_cast<std::size_t>(matrix.sample_count), start), platform);
 
-    auto infer_member = [&](std::size_t member_index) -> StatusOr<std::vector<double>> {
+    auto infer_member = [&](std::size_t member_index) -> Series {
       const EnsembleMember& member = learners_[member_index];
-      const std::int64_t learner_features = static_cast<std::int64_t>(member.feature_ids.size());
-      const bool full_route = is_full_route(member.feature_ids, matrix.feature_count);
-      std::vector<double> x_sub_host{};
-      const std::vector<double>* x_input = &x_host;
-      std::int64_t infer_feature_count = matrix.feature_count;
-      if (!full_route) {
-        x_sub_host = project_rows_full(
-            x_host, matrix.sample_count, matrix.feature_count, member.feature_ids, learner_features);
-        x_input = &x_sub_host;
-        infer_feature_count = learner_features;
-      }
-
-      std::vector<double> member_pred{};
-      Status member_status = member.tree->predict_host_rows(*x_input, matrix.sample_count, infer_feature_count, member_pred);
-      if (!member_status.ok()) return StatusOr<std::vector<double>>(member_status);
-      if (member.weight != 1.0) {
-        for (double& value : member_pred) {
-          value *= member.weight;
-        }
-      }
-      return StatusOr<std::vector<double>>(std::move(member_pred));
+      const Series input = is_full_route(member.feature_ids, matrix.feature_count)
+                               ? x
+                               : x.index_select(1, trees::indices_on(member.feature_ids, platform));
+      const Series pred = member.tree->values_for(input);
+      return member.weight != 1.0 ? pred.mul(member.weight) : pred;
     };
 
-    const std::int64_t workers = resolved_parallel_workers(static_cast<std::int64_t>(learners_.size()));
+    const std::int64_t workers =
+        platform == pluss::pCPU ? resolved_parallel_workers(static_cast<std::int64_t>(learners_.size())) : 1;
     if (workers <= 1) {
-      for (std::size_t mi = 0; mi < learners_.size(); ++mi) {
-        StatusOr<std::vector<double>> member_pred_or = infer_member(mi);
-        if (!member_pred_or.ok()) return StatusOr<Series>(member_pred_or.status());
-        const auto& member_pred = member_pred_or.value();
-        for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-          pred_sum[static_cast<std::size_t>(i)] += member_pred[static_cast<std::size_t>(i)];
-        }
-      }
+      for (std::size_t mi = 0; mi < learners_.size(); ++mi) sum = sum.add(infer_member(mi));
     } else {
-      for (std::size_t start = 0; start < learners_.size(); start += static_cast<std::size_t>(workers)) {
-        const std::size_t end = std::min(learners_.size(), start + static_cast<std::size_t>(workers));
-        std::vector<std::future<StatusOr<std::vector<double>>>> futures{};
-        futures.reserve(end - start);
-        for (std::size_t mi = start; mi < end; ++mi) {
+      for (std::size_t first = 0; first < learners_.size(); first += static_cast<std::size_t>(workers)) {
+        const std::size_t last = std::min(learners_.size(), first + static_cast<std::size_t>(workers));
+        std::vector<std::future<Series>> futures{};
+        futures.reserve(last - first);
+        for (std::size_t mi = first; mi < last; ++mi) {
           futures.emplace_back(std::async(std::launch::async, [&, mi]() { return infer_member(mi); }));
         }
-        for (std::size_t mi = start; mi < end; ++mi) {
-          StatusOr<std::vector<double>> member_pred_or = futures[mi - start].get();
-          if (!member_pred_or.ok()) return StatusOr<Series>(member_pred_or.status());
-          const auto& member_pred = member_pred_or.value();
-          for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-            pred_sum[static_cast<std::size_t>(i)] += member_pred[static_cast<std::size_t>(i)];
-          }
-        }
+        for (auto& future : futures) sum = sum.add(future.get());
       }
     }
 
@@ -2106,11 +2081,9 @@ public:
       } else {
         denom = static_cast<double>(learners_.size());
       }
-      denom = std::max(denom, 1e-12);
-      for (double& v : pred_sum) v /= denom;
+      sum = sum.div(std::max(denom, 1e-12));
     }
-    Series out = pluss::make_series(pred_sum, {matrix.sample_count}, f64_cpu());
-    return StatusOr<Series>(out.to(matrix.original_platform, ScalarType::Float64));
+    return StatusOr<Series>(sum);
   }
 
   [[nodiscard]] StatusOr<Series> assess(const LabeledBatch& batch,
@@ -2265,53 +2238,6 @@ private:
       rows[static_cast<std::size_t>(i)] = dist(rng);
     }
     return rows;
-  }
-
-  [[nodiscard]] static std::vector<double> project_rows_with_sampling(const std::vector<double>& x_host,
-                                                                      const std::vector<std::int64_t>& row_ids,
-                                                                      std::int64_t sample_count,
-                                                                      std::int64_t feature_count,
-                                                                      const std::vector<std::int64_t>& feature_ids,
-                                                                      std::int64_t learner_features) {
-    (void)sample_count;
-    std::vector<double> out(static_cast<std::size_t>(row_ids.size() * learner_features), 0.0);
-    if (is_full_route(feature_ids, feature_count)) {
-      for (std::int64_t i = 0; i < static_cast<std::int64_t>(row_ids.size()); ++i) {
-        const std::size_t in_base = static_cast<std::size_t>(row_ids[static_cast<std::size_t>(i)] * feature_count);
-        const std::size_t out_base = static_cast<std::size_t>(i * learner_features);
-        std::copy_n(x_host.begin() + static_cast<std::vector<double>::difference_type>(in_base),
-                    feature_count,
-                    out.begin() + static_cast<std::vector<double>::difference_type>(out_base));
-      }
-      return out;
-    }
-    for (std::int64_t i = 0; i < static_cast<std::int64_t>(row_ids.size()); ++i) {
-      const std::size_t in_base = static_cast<std::size_t>(row_ids[static_cast<std::size_t>(i)] * feature_count);
-      const std::size_t out_base = static_cast<std::size_t>(i * learner_features);
-      for (std::int64_t j = 0; j < learner_features; ++j) {
-        const std::int64_t f = feature_ids[static_cast<std::size_t>(j)];
-        out[out_base + static_cast<std::size_t>(j)] = x_host[in_base + static_cast<std::size_t>(f)];
-      }
-    }
-    return out;
-  }
-
-  [[nodiscard]] static std::vector<double> project_rows_full(const std::vector<double>& x_host,
-                                                             std::int64_t sample_count,
-                                                             std::int64_t feature_count,
-                                                             const std::vector<std::int64_t>& feature_ids,
-                                                             std::int64_t learner_features) {
-    if (is_full_route(feature_ids, feature_count)) return x_host;
-    std::vector<double> out(static_cast<std::size_t>(sample_count * learner_features), 0.0);
-    for (std::int64_t i = 0; i < sample_count; ++i) {
-      const std::size_t x_row_base = static_cast<std::size_t>(i * feature_count);
-      const std::size_t out_row_base = static_cast<std::size_t>(i * learner_features);
-      for (std::int64_t j = 0; j < learner_features; ++j) {
-        const std::int64_t f = feature_ids[static_cast<std::size_t>(j)];
-        out[out_row_base + static_cast<std::size_t>(j)] = x_host[x_row_base + static_cast<std::size_t>(f)];
-      }
-    }
-    return out;
   }
 
   [[nodiscard]] Status validate_ready(const FeatureBatch& batch, const char* where) const {

@@ -1,9 +1,12 @@
 #include "CodeM/native/cuda/CUDARuntime.h"
 
+#include "CodeM/core/Errors.h"
+
 #include <array>
 #include <cctype>
 #include <cstdlib>
 #include <mutex>
+#include <set>
 #include <string>
 
 #if defined(__unix__) || defined(__APPLE__)
@@ -309,7 +312,7 @@ const char* cudnn_provider_error_cstr() noexcept {
 }
 
 TransferPolicy transfer_policy() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_ALLOW_CPU_BRIDGE", false)
+  return parse_bool_env_("PLUSS_CUDA_ALLOW_CPU_BRIDGE", true)
       ? TransferPolicy::AllowCpuBridge
       : TransferPolicy::Strict;
 }
@@ -322,8 +325,43 @@ bool cpu_materialization_forbidden() noexcept {
   return parse_bool_env_("PLUSS_CUDA_FORBID_CPU_MATERIALIZATION", false);
 }
 
-bool device_storage_enabled() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_DEVICE_STORAGE", false);
+namespace {
+thread_local int host_scope_depth = 0;
+}
+
+HostScope::HostScope() noexcept { ++host_scope_depth; }
+HostScope::~HostScope() { --host_scope_depth; }
+
+void note_cpu_fallback(std::string_view op) {
+  const std::string name(op);
+  PLUSS_CHECK(cpu_bridge_enabled(),
+              "CUDA: '" + name + "' has no GPU kernel yet, and PLUSS_CUDA_ALLOW_CPU_BRIDGE=0 forbids running it on "
+              "the CPU. Move the Series to the CPU yourself, or unset that variable.");
+  static std::mutex mutex;
+  static std::set<std::string> warned;
+  {
+    const std::lock_guard<std::mutex> lock(mutex);
+    if (!warned.insert(name).second) return;
+  }
+  pluss::codem::warn("CUDA: '" + name + "' has no GPU kernel yet, so it runs on the CPU, not the GPU (warned once per "
+                     "operation; PLUSS_CUDA_ALLOW_CPU_BRIDGE=0 makes this an error).");
+}
+
+void note_host_access(const char* function) {
+  synchronize();
+  if (host_scope_depth > 0) return;
+  // "ret ns::name(args)" -> "ns::name"
+  std::string_view name(function ? function : "an operation");
+  name = name.substr(0, name.find('('));
+  const auto space = name.rfind(' ');
+  if (space != std::string_view::npos) name.remove_prefix(space + 1);
+  note_cpu_fallback(name);
+}
+
+void synchronize() noexcept {
+#if PLUSSQIT_HAS_CUDA_RUNTIME_API
+  (void)cudaDeviceSynchronize();
+#endif
 }
 
 const char* transfer_policy_name(TransferPolicy policy) noexcept {
@@ -417,7 +455,7 @@ bool allocate_device(void** ptr, std::size_t nbytes) noexcept {
     return false;
   }
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && defined(PLUSSQIT_HAS_CUDA_RUNTIME_API) && PLUSSQIT_HAS_CUDA_RUNTIME_API
-  return cudaMalloc(ptr, nbytes) == cudaSuccess;
+  return cudaMallocManaged(ptr, nbytes, cudaMemAttachGlobal) == cudaSuccess;
 #else
   return false;
 #endif

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pluss/ai/nn_grad.h"
+
 #include "../Module.h"
 #include <pluss/ai/attention.h>
 
@@ -59,6 +61,7 @@ public:
   // after construction -- registration and tracks_slope_ (set once, in
   // sync_parameter_records_()) are never disturbed.
   void reset_parameters() {
+    const ::pluss::ai::nn::DisableGrad initialising;  // setting values is not part of any computation
     const Config cfg = ::pluss::detail::nn::floating_cfg_(options_.cfg);
     const double bound = 1.0 / std::sqrt(static_cast<double>(options_.embed_dim));
     q_weight_.copy_(::pluss::detail::nn::uniform_({options_.embed_dim, options_.embed_dim}, -bound, bound, cfg, options_.seed + 11ULL));
@@ -85,7 +88,7 @@ public:
         .training = options_.training,
         .causal = causal,
         .scale = options_.scale,
-        .seed = options_.seed,
+        .seed = ::pluss::detail::nn::mask_seed_(options_.seed, draws_),
     };
     pluss::ai::MultiheadOptions run_options{
         .num_heads = options_.num_heads,
@@ -145,6 +148,7 @@ public:
   const Series& out_bias() const noexcept { return out_bias_; }
 
 private:
+  mutable std::uint64_t draws_ = 0;  // dropout masks drawn so far
   void on_training_changed_(bool enabled) noexcept override { options_.training = enabled; }
   void on_platform_changed_(Platform platform) override { options_.cfg = options_.cfg.with_platform(platform); }
   void on_dtype_changed_(ScalarType dtype) override { options_.cfg = options_.cfg.with_dtype(dtype); }

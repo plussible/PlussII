@@ -185,7 +185,6 @@ Series nonzero(const Series& mask) {
   }
 
   if (mask.dim() == 0) {
-    sync_host_if_needed(mask);
     const bool* mp = reinterpret_cast<const bool*>(mask.raw_data());
     const std::int64_t count = (mp != nullptr && mp[0]) ? 1 : 0;
     const std::array<std::int64_t, 2> out_shape{{count, 0}};
@@ -207,11 +206,11 @@ Series nonzero(const Series& mask) {
   @autoreleasepool {
     const std::size_t mask_bytes = static_cast<std::size_t>(mask.numel()) * sizeof(std::uint8_t);
     const std::size_t out_bytes = static_cast<std::size_t>(out_full.numel()) * sizeof(std::int64_t);
-    id<MTLBuffer> mask_buf = ensure_device_buffer_for_read_mm(mask, c.device, mask_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out_full, c.device, out_bytes);
+    const Bound mask_buf = bind_read_mm(mask, mask_bytes);
+    const Bound out_buf = bind_write_mm(out_full, out_bytes);
     id<MTLBuffer> counter_buf = acquire_pooled_buffer_mm(c.device, sizeof(std::uint32_t), "mps_nonzero_counter");
     id<MTLBuffer> meta_buf = acquire_pooled_buffer_mm(c.device, sizeof(NonzeroMetaHost), "mps_nonzero_meta");
-    if (mask_buf == nil || out_buf == nil || counter_buf == nil || meta_buf == nil) {
+    if (mask_buf.buffer == nil || out_buf.buffer == nil || counter_buf == nil || meta_buf == nil) {
       if (counter_buf != nil) release_pooled_buffer_mm(counter_buf);
       if (meta_buf != nil) release_pooled_buffer_mm(meta_buf);
       fail_("mps::nonzero: failed to allocate Metal buffers");
@@ -235,8 +234,8 @@ Series nonzero(const Series& mask) {
     }
 
     [enc setComputePipelineState:c.nonzero_u8_i64];
-    [enc setBuffer:mask_buf offset:0 atIndex:0];
-    [enc setBuffer:out_buf offset:0 atIndex:1];
+    set_buffer(enc, mask_buf, 0);
+    set_buffer(enc, out_buf, 1);
     [enc setBuffer:counter_buf offset:0 atIndex:2];
     [enc setBuffer:meta_buf offset:0 atIndex:3];
     const NSUInteger grid_n = 1;
@@ -247,7 +246,7 @@ Series nonzero(const Series& mask) {
     [enc endEncoding];
 
     submit_command_buffer_mm(cb, mask.numel());
-    mark_device_data_dirty_mm(out_full, cb);
+    device_wrote_mm(out_full, cb);
     wait_command_buffer_mm(cb);
 
     const auto* cp = reinterpret_cast<const std::uint32_t*>([counter_buf contents]);
@@ -274,9 +273,9 @@ Series nonzero(const Series& mask) {
                       Platform::MPS)
             .contiguous();
     const std::size_t trim_bytes = static_cast<std::size_t>(out_trimmed.numel()) * sizeof(std::int64_t);
-    id<MTLBuffer> src_buf = ensure_device_buffer_for_read_mm(out_full, c.device, out_bytes);
-    id<MTLBuffer> dst_buf = ensure_device_buffer_for_write_mm(out_trimmed, c.device, trim_bytes);
-    if (src_buf == nil || dst_buf == nil) {
+    const Bound src_buf = bind_read_mm(out_full, out_bytes);
+    const Bound dst_buf = bind_write_mm(out_trimmed, trim_bytes);
+    if (src_buf.buffer == nil || dst_buf.buffer == nil) {
       fail_("mps::nonzero: failed to allocate trim buffers");
     }
 
@@ -288,10 +287,14 @@ Series nonzero(const Series& mask) {
     if (blit == nil) {
       fail_("mps::nonzero: failed to create trim blit encoder");
     }
-    [blit copyFromBuffer:src_buf sourceOffset:0 toBuffer:dst_buf destinationOffset:0 size:trim_bytes];
+    [blit copyFromBuffer:src_buf.buffer
+             sourceOffset:src_buf.offset
+                 toBuffer:dst_buf.buffer
+        destinationOffset:dst_buf.offset
+                     size:trim_bytes];
     [blit endEncoding];
     submit_command_buffer_mm(trim_cb, out_trimmed.numel());
-    mark_device_data_dirty_mm(out_trimmed, trim_cb);
+    device_wrote_mm(out_trimmed, trim_cb);
     return out_trimmed;
   }
 }

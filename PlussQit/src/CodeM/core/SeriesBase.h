@@ -1,4 +1,5 @@
 #pragma once
+#include <source_location>
 #include <cctype>
 #include <cstdint>
 #include <optional>
@@ -124,9 +125,12 @@ public:
   // Returns a rank-0 Series view of the selected element.
   Series pos(std::int64_t i, std::int64_t j, std::int64_t k) const;
 
-  // Raw storage access (byte-addressable).
-  std::byte* raw_data();
-  const std::byte* raw_data() const;
+  // Raw storage access (byte-addressable). This is the host's way in: on CUDA data it counts as running on the CPU
+  // (warned once per caller, or an error with PLUSS_CUDA_ALLOW_CPU_BRIDGE=0).
+  std::byte* raw_data(std::source_location from = std::source_location::current());
+  const std::byte* raw_data(std::source_location from = std::source_location::current()) const;
+  // The same pointer for code that hands it to the GPU (CUDA kernels and library calls only).
+  std::byte* device_data() const;
 
 protected:
   pluss::msharp::intrusive_ptr<SeriesImpl> impl_{nullptr};

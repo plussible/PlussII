@@ -1,11 +1,11 @@
-# `pluss::ai::ice::NoGradGuard`
+# `pluss::ai::ice::DisableGrad`
 
 An `ice`-local RAII no-grad scope, kept for source compatibility with
 code written before `ice` and `pluss::ai::nn` shared one no-grad gate.
 Constructing one disables the same process-wide, thread-local grad-mode
-switch [`nn::NoGradGuard`](../../nn/grad/NoGradGuard.md) disables; the
+switch [`nn::DisableGrad`](../../nn/grad/DisableGrad.md) disables; the
 destructor restores whatever was active before. Any `Series` operation
-run while a `NoGradGuard` of either type is alive produces an untracked
+run while a `DisableGrad` of either type is alive produces an untracked
 result -- no computation node is recorded, so there is nothing to
 reverse through -- regardless of whether the operands themselves track
 their slope.
@@ -23,24 +23,24 @@ is constructed.
 ## Signature
 
 ```cpp
-pluss::ai::ice::NoGradGuard::NoGradGuard() noexcept = default;
-template <typename Range> explicit pluss::ai::ice::NoGradGuard::NoGradGuard(const Range&) noexcept;
-pluss::ai::ice::NoGradGuard::~NoGradGuard() = default;
+pluss::ai::ice::DisableGrad::DisableGrad() noexcept = default;
+template <typename Range> explicit pluss::ai::ice::DisableGrad::DisableGrad(const Range&) noexcept;
+pluss::ai::ice::DisableGrad::~DisableGrad() = default;
 
-pluss::ai::ice::NoGradGuard::NoGradGuard(const NoGradGuard&) = delete;
-pluss::ai::ice::NoGradGuard& pluss::ai::ice::NoGradGuard::operator=(const NoGradGuard&) = delete;
-pluss::ai::ice::NoGradGuard::NoGradGuard(NoGradGuard&&) = delete;
-pluss::ai::ice::NoGradGuard& pluss::ai::ice::NoGradGuard::operator=(NoGradGuard&&) = delete;
+pluss::ai::ice::DisableGrad::DisableGrad(const DisableGrad&) = delete;
+pluss::ai::ice::DisableGrad& pluss::ai::ice::DisableGrad::operator=(const DisableGrad&) = delete;
+pluss::ai::ice::DisableGrad::DisableGrad(DisableGrad&&) = delete;
+pluss::ai::ice::DisableGrad& pluss::ai::ice::DisableGrad::operator=(DisableGrad&&) = delete;
 ```
 
 ## Construction
 
 ```cpp
-const ice::NoGradGuard guard;  // disables recording for this scope
+const ice::DisableGrad guard;  // disables recording for this scope
 ```
 
 Both constructors have an identical effect: default-construct the
-owned [`nn::NoGradGuard`](../../nn/grad/NoGradGuard.md) member, which
+owned [`nn::DisableGrad`](../../nn/grad/DisableGrad.md) member, which
 immediately disables grad-mode recording. The templated overload exists
 only so a call site written against an older contract -- one that used
 to pass a specific list of parameters to scope the guard to -- still
@@ -55,7 +55,7 @@ it is meant to guard exactly the scope it is declared in.
 ## State
 
 None directly -- it holds one private
-[`nn::NoGradGuard`](../../nn/grad/NoGradGuard.md) member, which is
+[`nn::DisableGrad`](../../nn/grad/DisableGrad.md) member, which is
 where the actual previous-value bookkeeping lives.
 
 ## Methods
@@ -91,7 +91,7 @@ int main() {
   std::cout << "before guard, forward(x).source().has_value() = " << y_tracked.source().has_value() << "\n";
 
   {
-    const ice::NoGradGuard guard;
+    const ice::DisableGrad guard;
     const pluss::Series y_no_grad = model.forward(x);
     std::cout << "inside guard, forward(x).source().has_value() = " << y_no_grad.source().has_value() << "\n";
   }
@@ -134,7 +134,7 @@ int main() {
   const pluss::Series x = pluss::make_series({1.0f, 2.0f}, {1, 2});
 
   const std::vector<pluss::Series*> legacy_params{};
-  const ice::NoGradGuard guard(legacy_params);
+  const ice::DisableGrad guard(legacy_params);
   std::cout << "inside guard(legacy_params), forward(x).source().has_value() = "
             << model.forward(x).source().has_value() << "\n";
 
@@ -151,7 +151,7 @@ inside guard(legacy_params), forward(x).source().has_value() = 0
 ### Example 3
 
 `Model::infer` runs through `Coach`, which wraps the whole pass in its
-own `NoGradGuard` -- the returned predictions come back already
+own `DisableGrad` -- the returned predictions come back already
 untracked, with no extra code at the call site. A direct `forward`
 call made outside any guard, right after, still records normally,
 confirming the guard's effect does not leak past `infer`'s own scope.
@@ -199,12 +199,12 @@ forward(one_row).source().has_value() = 1
 ## Changelog
 
 - **0.1** — the `ice`-local no-grad guard, delegating to
-  `nn::NoGradGuard`; wired into `Coach::learn`'s validation pass,
+  `nn::DisableGrad`; wired into `Coach::learn`'s validation pass,
   `Coach::assess`, and `Coach::infer`.
 
 ## See Also
 
-- [`nn::NoGradGuard`](../../nn/grad/NoGradGuard.md) -- the type this
+- [`nn::DisableGrad`](../../nn/grad/DisableGrad.md) -- the type this
   delegates to, with the full mechanics (`AutoGradMode`, nesting,
   restore-on-exit).
 - [`Coach`](../coach/Coach.md) -- where this guard is actually

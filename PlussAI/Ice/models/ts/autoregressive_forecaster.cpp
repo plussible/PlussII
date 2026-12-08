@@ -1,4 +1,5 @@
 #include "pluss/ai/ice/models/ts/autoregressive_forecaster.h"
+#include "Ice/core/device_checks.h"
 
 #include "pluss/ai/ice/callback.h"
 #include "pluss/ai/ice/io.h"
@@ -175,7 +176,7 @@ struct FeatureEncoder {
 }
 
 [[nodiscard]] Series move_field_(const Series& field, Platform platform) {
-  return field.defined() ? field.to(platform) : field;
+  return ice::detail::on_platform(field, platform);
 }
 
 [[nodiscard]] AutoregressiveBatch move_batch_(const AutoregressiveBatch& batch,
@@ -605,6 +606,7 @@ void AutoregressiveForecaster::learn(const AutoregressiveBatch& train,
   }
 
   const Platform target_platform = resolve_platform(options.execution.platform);
+  ice::detail::require_dtype_on(target_platform, options_.cfg.dtype, "the model's cfg.dtype");
   impl_->move_to(target_platform);
 
   const AutoregressiveBatch train_on_device = move_batch_(train, target_platform);
@@ -725,7 +727,7 @@ void AutoregressiveForecaster::learn(const AutoregressiveBatch& train,
           ((epoch - options.validation.start_from_epoch) % options.validation.every_n_epochs == 0);
       if (should_validate) {
         impl_->set_training(false);
-        const NoGradGuard guard;
+        const DisableGrad guard;
         const auto [val_encoder_out, val_hidden_state] = impl_->encode(options_, val_on_device);
         (void)val_encoder_out;
         const GaussianForecast val_forecast =
@@ -762,7 +764,7 @@ GaussianForecast AutoregressiveForecaster::predict(const AutoregressiveBatch& ba
   validate_batch_(batch, options_, /*require_target=*/false,
                   "pluss::ai::ice::models::AutoregressiveForecaster::predict");
   const auto parameters = impl_->all_parameters();
-  const NoGradGuard guard;
+  const DisableGrad guard;
   const Platform model_platform = parameters.front()->platform();
   const AutoregressiveBatch batch_on_device = move_batch_(batch, model_platform);
   const auto [encoder_out, hidden_state] = impl_->encode(options_, batch_on_device);

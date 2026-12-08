@@ -37,15 +37,15 @@ private:
   bool previous_{true};
 };
 
-class NoGradGuard final {
+class [[nodiscard]] DisableGrad final {
 public:
-  NoGradGuard() noexcept = default;
-  ~NoGradGuard() = default;
+  DisableGrad() noexcept = default;
+  ~DisableGrad() = default;
 
-  NoGradGuard(const NoGradGuard&) = delete;
-  NoGradGuard& operator=(const NoGradGuard&) = delete;
-  NoGradGuard(NoGradGuard&&) = delete;
-  NoGradGuard& operator=(NoGradGuard&&) = delete;
+  DisableGrad(const DisableGrad&) = delete;
+  DisableGrad& operator=(const DisableGrad&) = delete;
+  DisableGrad(DisableGrad&&) = delete;
+  DisableGrad& operator=(DisableGrad&&) = delete;
 
 private:
   AutoGradMode guard_{false};

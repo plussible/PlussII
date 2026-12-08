@@ -10,7 +10,7 @@
 // LossKind values, all three Model::learn() overloads, infer() with
 // chunking, assess(), save()/load(), the standalone ice::make_optimizer()
 // escape hatch, TrainPlatform/resolve_platform(), ice::io::save_parameters/
-// load_parameters used directly (not through Model), ice::NoGradGuard used
+// load_parameters used directly (not through Model), ice::DisableGrad used
 // directly, ice::models::TemporalFusionTransformer end to end, a
 // TransformerEncoder composed into an ice::Outline (Series-in/Series-out
 // fits Schedule directly), an LSTM trained via a raw ice::make_optimizer
@@ -343,7 +343,7 @@ int main() {
   }
 
   // -------------------------------------------------------------------------
-  print_section("10. ice::NoGradGuard used directly -- shared thread-local no-grad scope");
+  print_section("10. ice::DisableGrad used directly -- shared thread-local no-grad scope");
   // -------------------------------------------------------------------------
   {
     Series w = pluss::series::randn({2, 1}, cfg, 13001ULL);
@@ -351,7 +351,7 @@ int main() {
     std::cout << "  grad mode before guard:      " << std::boolalpha << pluss::nn::GradMode::is_enabled() << "\n";
     {
       const std::vector<Series*> params{&w};
-      const ice::NoGradGuard guard(params);
+      const ice::DisableGrad guard(params);
       const Series y = w.mul(w);
       std::cout << "  grad mode inside guard:      " << pluss::nn::GradMode::is_enabled() << "\n";
       std::cout << "  derived tracks_slope():      " << y.tracks_slope() << "\n";

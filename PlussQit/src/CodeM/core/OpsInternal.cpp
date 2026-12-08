@@ -83,6 +83,7 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 #include "CodeM/native/mps/BufferCache.h"
 #include "CodeM/native/cuda/CUDARuntime.h"
 #include "CodeM/native/cuda/ElementwiseOps.h"
+#include "CodeM/native/cuda/TensorOps.h"
 #include "CodeM/native/cuda/FactoryOps.h"
 #include "CodeM/native/cuda/ReductionOps.h"
 #include "CodeM/native/cuda/ScanOps.h"
@@ -170,12 +171,6 @@ bool mps_cpu_fallback_enabled_() noexcept {
 
 bool mps_native_take_put_enabled_() noexcept {
   return parse_bool_env_("PLUSS_MPS_NATIVE_TAKE_PUT", true);
-}
-
-void sync_mps_alias_source_if_needed_(const Series& input) {
-  if (input.defined() && input.platform() == Platform::MPS) {
-    native::mps::sync_host_if_needed(input);
-  }
 }
 
 bool mps_exact_f32_roundtrip_lane_dtype_(ScalarType dtype) noexcept {
@@ -364,12 +359,9 @@ void require_backend_dispatch_supported_(Platform platform, std::string_view op)
             ": CUDA runtime unavailable (" +
             native::cuda::runtime_error_cstr() + ")");
       }
-      if (native::cuda::cpu_bridge_enabled()) {
-        return;
-      }
-      PLUSS_FAIL(
-          std::string(op) +
-          ": no native CUDA kernel yet. CPU fallback is not enabled for CUDA backend.");
+      // The host kernel's own read of the data reports the fallback; forbidding it fails here, by the operation's name.
+      if (!native::cuda::cpu_bridge_enabled()) native::cuda::note_cpu_fallback(op);
+      return;
     default:
       PLUSS_FAIL(std::string(op) + ": unsupported backend platform");
   }
@@ -382,382 +374,54 @@ void require_mps_support_or_policy_(bool supported, std::string_view op) {
   require_mps_native_dispatch_supported_(op);
 }
 
-[[noreturn]] void throw_cuda_indexing_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native indexing route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA indexing path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-}
-
+// Every operation without a GPU kernel comes through here: it is reported, then run on the CPU.
 template <class CpuRouteFn>
-Series cuda_indexing_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_indexing_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_indexing_unavailable_(op, native_enabled, native_strict, route_supported);
+Series cuda_route_or_bridge_(std::string_view op, bool /*native_enabled*/, bool native_strict,
+                             bool /*route_supported*/, CpuRouteFn&& cpu_route) {
+  PLUSS_CHECK(!native_strict, std::string(op) + ": strict native CUDA route requested but kernel is unsupported");
+  native::cuda::note_cpu_fallback(op);
+  const native::cuda::HostScope scope;
+  return cpu_route();
 }
 
-[[noreturn]] void throw_cuda_scatter_gather_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native scatter/gather route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA scatter/gather path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
+// The device kernel's result when it has one for these operands (an undefined Series when not); else the CPU route.
+template <class DeviceFn, class CpuRouteFn>
+Series cuda_device_or_bridge_(std::string_view op, DeviceFn&& device, CpuRouteFn&& cpu_route) {
+  Series out = device();
+  if (out.defined()) return out;
+  return cuda_route_or_bridge_(op, true, false, false, cpu_route);
 }
 
-template <class CpuRouteFn>
-Series cuda_scatter_gather_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_scatter_gather_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_scatter_gather_unavailable_(op, native_enabled, native_strict, route_supported);
+// The result dtype and argument rules of the CPU scatter_reduce, on the device.
+Series cuda_scatter_reduce_(const Series& a, std::int64_t dim, const Series& index, const Series& src,
+                            const std::string& reduce, bool include_self, bool has_initial, double initial) {
+  using native::cuda::Reduce;
+  PLUSS_CHECK(reduce == "sum" || reduce == "prod" || reduce == "mean" || reduce == "amax" || reduce == "amin",
+              "scatter_reduce: unsupported reduce");
+  const Reduce how = reduce == "sum"    ? Reduce::Sum
+                     : reduce == "prod" ? Reduce::Prod
+                     : reduce == "mean" ? Reduce::Mean
+                     : reduce == "amax" ? Reduce::Max
+                                        : Reduce::Min;
+  const ScalarType dtype = promote_types(a.scalar_type(), src.scalar_type());
+  Series out = a.detach().to(dtype).clone();
+  PLUSS_CHECK(native::cuda::run_scatter_reduce(out, dim, index, src.detach().to(dtype), how, include_self,
+                                               has_initial, initial),
+              "scatter_reduce: no CUDA kernel for these operands");
+  return out;
 }
 
-[[noreturn]] void throw_cuda_elementwise_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native elementwise route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA elementwise path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
+Series device_clamp_(const Series& a, double low, double high) {
+  Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), Platform::CUDA);
+  return native::cuda::run_clamp(a, low, high, out) ? out : pluss::series::undefined();
 }
 
-template <class CpuRouteFn>
-Series cuda_elementwise_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_elementwise_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_elementwise_unavailable_(op, native_enabled, native_strict, route_supported);
-}
-
-[[noreturn]] void throw_cuda_reduction_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native reduction route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA reduction path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-}
-
-template <class CpuRouteFn>
-Series cuda_reduction_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_reduction_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_reduction_unavailable_(op, native_enabled, native_strict, route_supported);
-}
-
-[[noreturn]] void throw_cuda_scan_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native scan route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA scan path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-}
-
-template <class CpuRouteFn>
-Series cuda_scan_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_scan_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_scan_unavailable_(op, native_enabled, native_strict, route_supported);
-}
-
-[[noreturn]] void throw_cuda_masking_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native masking route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA masking path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-}
-
-template <class CpuRouteFn>
-Series cuda_masking_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_masking_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_masking_unavailable_(op, native_enabled, native_strict, route_supported);
-}
-
-[[noreturn]] void throw_cuda_bitwise_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native bitwise route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA bitwise path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-}
-
-template <class CpuRouteFn>
-Series cuda_bitwise_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_bitwise_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_bitwise_unavailable_(op, native_enabled, native_strict, route_supported);
-}
-
-[[noreturn]] void throw_cuda_compose_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native compose route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA compose path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-}
-
-template <class CpuRouteFn>
-Series cuda_compose_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_compose_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_compose_unavailable_(op, native_enabled, native_strict, route_supported);
-}
-
-[[noreturn]] void throw_cuda_counting_unavailable_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported) {
-  if (native_strict && (!native_enabled || !route_supported)) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native_enabled && route_supported) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": CUDA native counting route declared but kernel is not implemented yet");
-  }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": CUDA counting path unavailable in this tranche; no CPU fallback allowed. "
-      "Move Series to CPU explicitly or enable PLUSS_CUDA_ALLOW_CPU_BRIDGE=1.");
-}
-
-template <class CpuRouteFn>
-Series cuda_counting_route_or_bridge_(
-    std::string_view op,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_counting_unavailable_(op, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    PLUSS_FAIL(
-        std::string(op) +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (native::cuda::cpu_bridge_enabled()) {
-    return cpu_route();
-  }
-  throw_cuda_counting_unavailable_(op, native_enabled, native_strict, route_supported);
+Series device_scatter_(const Series& a, std::int64_t dim, const Series& index, const Series& src, ScalarType dtype,
+                       bool add) {
+  Series out = a.to(dtype).clone();
+  return native::cuda::run_scatter(out, dim, index.to(ScalarType::Int64), src.to(dtype), add)
+             ? out
+             : pluss::series::undefined();
 }
 
 } // namespace
@@ -864,7 +528,7 @@ static Series binary_op_(native::cpu::BinaryOpId op, const Series& a0, const Ser
       }
       PLUSS_FAIL("binary op: native CUDA elementwise kernel launch failed");
     }
-    return cuda_elementwise_route_or_bridge_(
+    return cuda_route_or_bridge_(
         "binary op",
         native_enabled,
         native_strict,
@@ -920,7 +584,7 @@ static Series cmp_op_(native::cpu::BinaryOpId op, const Series& a0, const Series
       }
       PLUSS_FAIL("comparison op: native CUDA elementwise kernel launch failed");
     }
-    return cuda_elementwise_route_or_bridge_(
+    return cuda_route_or_bridge_(
         "comparison op",
         native_enabled,
         native_strict,
@@ -969,7 +633,7 @@ static Series unary_op_(native::cpu::UnaryOpId op, const Series& a) {
       }
       PLUSS_FAIL("unary op: native CUDA elementwise kernel launch failed");
     }
-    return cuda_elementwise_route_or_bridge_(
+    return cuda_route_or_bridge_(
         "unary op",
         native_enabled,
         native_strict,
@@ -1033,7 +697,7 @@ Series unary_cpu_with_platform_dispatch_policy_(
       }
       PLUSS_FAIL(std::string(op_name) + ": native CUDA unary kernel launch failed");
     }
-    return cuda_elementwise_route_or_bridge_(
+    return cuda_route_or_bridge_(
         op_name,
         native_enabled,
         native_strict,
@@ -1234,12 +898,13 @@ static void maybe_link_alias_lineage_(const Series& out, const Series& input, co
 
 static Series i64_index_vector_on_(std::span<const std::int64_t> values, Platform platform) {
   const std::array<std::int64_t, 1> shape{{static_cast<std::int64_t>(values.size())}};
-  Series out = pluss::codem::factory::empty(std::span<const std::int64_t>(shape.data(), shape.size()), ScalarType::Int64, platform);
+  Series out = pluss::codem::factory::empty(std::span<const std::int64_t>(shape.data(), shape.size()), ScalarType::Int64,
+                                            Platform::CPU);
   auto* ptr = reinterpret_cast<std::int64_t*>(out.raw_mutable_data());
   for (std::int64_t i = 0; i < static_cast<std::int64_t>(values.size()); ++i) {
     ptr[i] = values[static_cast<std::size_t>(i)];
   }
-  return out;
+  return out.to(platform);
 }
 
 static Series conjugate_if_complex_(const Series& x);
@@ -1269,10 +934,10 @@ Series add(const Series& a, const Series& b) {
   auto out = binary_op_(native::cpu::BinaryOpId::Add, aa, bb);
   maybe_link_binary_op_(
       out, a, b, "add",
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Add, g, a, b, out);
       },
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_rhs(autodiff_binary::Rule::Add, g, a, b, out);
       },
       /*lhs_reads_a=*/false, /*lhs_reads_b=*/false,
@@ -1287,10 +952,10 @@ Series sub(const Series& a, const Series& b) {
   auto out = binary_op_(native::cpu::BinaryOpId::Sub, aa, bb);
   maybe_link_binary_op_(
       out, a, b, "sub",
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Sub, g, a, b, out);
       },
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_rhs(autodiff_binary::Rule::Sub, g, a, b, out);
       },
       /*lhs_reads_a=*/false, /*lhs_reads_b=*/false,
@@ -1388,16 +1053,6 @@ static Series complex_angle_backward_(const Series& out_sens, const Series& inpu
 
 static Series mul_backward_product_(const Series& lhs, const Series& rhs) {
   require_same_platform(lhs, rhs, "mul(backprop)");
-  // On MPS, recurrent backprop can hit non-finite products in native multiply;
-  // use a stable CPU product while tape recording is paused during reverse.
-  if (lhs.platform() == Platform::MPS && !series_tape::recording_enabled() &&
-      !complex_scalar_type_(lhs.scalar_type()) && !complex_scalar_type_(rhs.scalar_type())) {
-    Series lhs_cpu = lhs.to(Platform::CPU, ScalarType::Float32);
-    Series rhs_cpu = rhs.to(Platform::CPU, ScalarType::Float32);
-    Series out_cpu = lhs_cpu.mul(rhs_cpu);
-    if (lhs.scalar_type() != ScalarType::Float32) out_cpu = out_cpu.to(lhs.scalar_type());
-    return out_cpu.to(lhs.platform(), lhs.scalar_type());
-  }
   return lhs.mul(rhs);
 }
 
@@ -1476,10 +1131,10 @@ Series mul(const Series& a, const Series& b) {
   auto out = binary_op_(native::cpu::BinaryOpId::Mul, aa, bb);
   maybe_link_binary_op_(
       out, a, b, "mul",
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Mul, g, a, b, out);
       },
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_rhs(autodiff_binary::Rule::Mul, g, a, b, out);
       },
       // d/da reads b; d/db reads a.
@@ -1499,10 +1154,10 @@ Series div(const Series& a, const Series& b) {
   auto out = binary_op_(native::cpu::BinaryOpId::Div, aa, bb);
   maybe_link_binary_op_(
       out, a, b, "div",
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Div, g, a, b, out);
       },
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_rhs(autodiff_binary::Rule::Div, g, a, b, out);
       },
       // d/da reads b; d/db reads a and b.
@@ -1555,10 +1210,10 @@ Series pow(const Series& a, const Series& b) {
   }
   maybe_link_binary_op_(
       out, a, b, "pow",
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Pow, g, a, b, out);
       },
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_rhs(autodiff_binary::Rule::Pow, g, a, b, out);
       });
   return out;
@@ -1614,7 +1269,7 @@ static void maybe_link_unary_rule_(
     const Series& a,
     const char* op,
     autodiff_unary::Rule rule) {
-  maybe_link_unary_op_(out, a, op, [a, out, rule](const Series& out_sens) {
+  maybe_link_unary_op_(out, a, op, [a, out = series_tape::SavedOutput(out), rule](const Series& out_sens) {
     return autodiff_unary::apply(rule, out_sens, a, out);
   });
 }
@@ -2069,6 +1724,10 @@ Series isnan(const Series& a) {
       return out;
     }
   }
+  if (a.platform() == Platform::CUDA) {
+    Series out = pluss::codem::factory::empty(a.sizes(), ScalarType::Bool, Platform::CUDA);
+    if (native::cuda::run_classify(native::cuda::Classify::NaN, a, out)) return out;
+  }
   return unary_cpu_with_platform_dispatch_policy_(a, "isnan", cpu_route, ScalarType::Bool);
 }
 Series isinf(const Series& a) {
@@ -2088,6 +1747,10 @@ Series isinf(const Series& a) {
       native::mps::unary_pred(native::mps::UnaryPredOp::IsInf, a.contiguous(), out);
       return out;
     }
+  }
+  if (a.platform() == Platform::CUDA) {
+    Series out = pluss::codem::factory::empty(a.sizes(), ScalarType::Bool, Platform::CUDA);
+    if (native::cuda::run_classify(native::cuda::Classify::Inf, a, out)) return out;
   }
   return unary_cpu_with_platform_dispatch_policy_(a, "isinf", cpu_route, ScalarType::Bool);
 }
@@ -2450,6 +2113,10 @@ Series isfinite(const Series& a) {
       return out;
     }
   }
+  if (a.platform() == Platform::CUDA) {
+    Series out = pluss::codem::factory::empty(a.sizes(), ScalarType::Bool, Platform::CUDA);
+    if (native::cuda::run_classify(native::cuda::Classify::Finite, a, out)) return out;
+  }
   return unary_cpu_with_platform_dispatch_policy_(a, "isfinite", cpu_route, ScalarType::Bool);
 }
 
@@ -2562,7 +2229,7 @@ Series masked_select(const Series& a, const Series& mask) {
     link->parents = {a};
     link->higher_order_support = series_tape::HigherOrderSupport::ConstantJacobian;
     link->propagate = [a, mask](const Series& out_sens) {
-      series_tape::NoGradGuard no_grad;
+      series_tape::DisableGrad no_grad;
       Series grad = pluss::codem::factory::zeros(a.sizes(), a.scalar_type()).to(a.platform());
       Series source = out_sens;
       if (source.platform() != a.platform()) source = source.to(a.platform());
@@ -2630,11 +2297,11 @@ Series masked_select(const Series& a, const Series& mask) {
     const bool native_enabled = native::cuda::native_masking_enabled();
     const bool native_strict = native::cuda::native_masking_strict();
     const bool route_supported = native::cuda::supports_masked_select(a, mask);
-    return bind_backward(cuda_masking_route_or_bridge_(
+    return bind_backward(cuda_device_or_bridge_(
         "masked_select",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return native::cuda::run_masked_select(a, mask);
+        },
         cpu_route));
   }
 
@@ -2727,20 +2394,7 @@ Series& masked_fill_(Series& a, const Series& mask, const Series& value) {
   };
 
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_masking_enabled();
-    const bool native_strict = native::cuda::native_masking_strict();
-    const bool route_supported = native::cuda::supports_masked_fill(a, mask, value);
-    const Series out = cuda_masking_route_or_bridge_(
-        "masked_fill_",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          Series out = a.clone();
-          cpu_apply(out);
-          return out;
-        });
-    a.copy_(out);
+    a.copy_(where(mask, value.to(a.scalar_type()), a.detach()).detach());
     return a;
   }
 
@@ -2830,7 +2484,8 @@ static void maybe_link_extrema_reduce_(
   auto link = std::make_shared<series_tape::SourceLink>();
   link->op_name = op_name;
   link->parents = {input};
-  link->propagate = [input, reduced, dim, keepdim](const Series& out_sens) {
+  link->propagate = [input, saved = series_tape::SavedOutput(reduced), dim, keepdim](const Series& out_sens) {
+    const Series reduced = saved;
     Series value = reduced;
     Series sens = out_sens;
     if (!keepdim) {
@@ -2860,7 +2515,8 @@ static void maybe_link_extrema_all_reduce_(
   auto link = std::make_shared<series_tape::SourceLink>();
   link->op_name = op_name;
   link->parents = {input};
-  link->propagate = [input, reduced](const Series& out_sens) {
+  link->propagate = [input, saved = series_tape::SavedOutput(reduced)](const Series& out_sens) {
+    const Series reduced = saved;
     Series value = reduced.expand(input.sizes(), true);
     Series sens = out_sens.expand(input.sizes(), true);
     if (sens.scalar_type() != input.scalar_type()) sens = sens.to(input.scalar_type());
@@ -2976,7 +2632,7 @@ Series sum(const Series& a) {
         }
         return out;
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "sum",
           native_enabled,
           native_strict,
@@ -3103,7 +2759,7 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
         }
         return reduced;
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "sum(dim)",
           native_enabled,
           native_strict,
@@ -3161,7 +2817,7 @@ Series prod(const Series& a) {
         }
         return out;
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "prod",
           native_enabled,
           native_strict,
@@ -3231,7 +2887,7 @@ Series prod(const Series& a, std::int64_t dim, bool keepdim) {
         }
         return link_prod_dim_(maybe_keepdim_(out, aa.sizes(), dim, keepdim));
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "prod(dim)",
           native_enabled,
           native_strict,
@@ -3285,7 +2941,7 @@ Series mean(const Series& a) {
         }
         return out;
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "mean",
           native_enabled,
           native_strict,
@@ -3370,7 +3026,7 @@ Series mean(const Series& a, std::int64_t dim, bool keepdim) {
         }
         return reduced;
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "mean(dim)",
           native_enabled,
           native_strict,
@@ -3444,7 +3100,7 @@ Series amax(const Series& a) {
   const bool track_input = series_tape::recording_enabled() && series_tape::tracks_slope(a);
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     if (a.platform() != Platform::CPU) {
       if (a.platform() == Platform::MPS) {
         // handled by per-dim path below
@@ -3458,7 +3114,7 @@ Series amax(const Series& a) {
             PLUSS_FAIL("amax: native CUDA reduction kernel launch failed");
           }
         } else {
-          (void)cuda_reduction_route_or_bridge_(
+          (void)cuda_route_or_bridge_(
               "amax",
               native_enabled,
               native_strict,
@@ -3527,7 +3183,7 @@ Series amax(const Series& a, std::int64_t dim, bool keepdim) {
         maybe_link_extrema_reduce_(reduced, a, reduced, dim, keepdim, "amax(dim)");
         return reduced;
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "amax(dim)",
           native_enabled,
           native_strict,
@@ -3558,7 +3214,7 @@ Series amin(const Series& a) {
   const bool track_input = series_tape::recording_enabled() && series_tape::tracks_slope(a);
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     if (a.platform() != Platform::CPU) {
       if (a.platform() == Platform::MPS) {
         // handled by per-dim path below
@@ -3572,7 +3228,7 @@ Series amin(const Series& a) {
             PLUSS_FAIL("amin: native CUDA reduction kernel launch failed");
           }
         } else {
-          (void)cuda_reduction_route_or_bridge_(
+          (void)cuda_route_or_bridge_(
               "amin",
               native_enabled,
               native_strict,
@@ -3640,7 +3296,7 @@ Series amin(const Series& a, std::int64_t dim, bool keepdim) {
         maybe_link_extrema_reduce_(reduced, a, reduced, dim, keepdim, "amin(dim)");
         return reduced;
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "amin(dim)",
           native_enabled,
           native_strict,
@@ -3686,7 +3342,7 @@ Series all(const Series& a, std::int64_t dim, bool keepdim) {
         }
         return maybe_keepdim_(out, aa.sizes(), dim, keepdim);
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "all(dim)",
           native_enabled,
           native_strict,
@@ -3730,7 +3386,7 @@ Series any(const Series& a, std::int64_t dim, bool keepdim) {
         }
         return maybe_keepdim_(out, aa.sizes(), dim, keepdim);
       }
-      (void)cuda_reduction_route_or_bridge_(
+      (void)cuda_route_or_bridge_(
           "any(dim)",
           native_enabled,
           native_strict,
@@ -3795,7 +3451,7 @@ Series argmax(const Series& a, std::int64_t dim, bool keepdim) {
       }
       return maybe_keepdim_(out, aa.sizes(), dim, keepdim);
     }
-    (void)cuda_reduction_route_or_bridge_(
+    (void)cuda_route_or_bridge_(
         "argmax",
         native_enabled,
         native_strict,
@@ -3857,7 +3513,7 @@ Series argmin(const Series& a, std::int64_t dim, bool keepdim) {
       }
       return maybe_keepdim_(out, aa.sizes(), dim, keepdim);
     }
-    (void)cuda_reduction_route_or_bridge_(
+    (void)cuda_route_or_bridge_(
         "argmin",
         native_enabled,
         native_strict,
@@ -3899,7 +3555,7 @@ Series where(const Series& cond, const Series& a, const Series& b) {
         maybe_link_where_op_(out, cond, a, b);
         return out;
       }
-      return cuda_elementwise_route_or_bridge_(
+      return cuda_route_or_bridge_(
           "where",
           native_enabled,
           native_strict,
@@ -3946,6 +3602,10 @@ Series& clamp_(Series& a, double min, double max) {
   if (a.platform() == Platform::MPS) {
     a = clamp_max(clamp_min(a, min), max);
     return a;
+  }
+  if (a.platform() == Platform::CUDA) {
+    const Series clamped = device_clamp_(a, min, max);
+    if (clamped.defined() && native::cuda::run_copy(clamped, a)) return a;
   }
   require_backend_dispatch_supported_(a.platform(), "clamp_");
   auto aa = a.contiguous();
@@ -3996,7 +3656,7 @@ Series sigmoid(const Series& a) {
     // formula is expressed directly in `input`/`output`, not through them.
     // Pausing recording here skips building and discarding four throwaway
     // tape nodes per call; the one real node is attached right after.
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const Series one = scalar_like_(a, 1.0);
     out = div(one, add(one, exp(neg(a))));
   }
@@ -4011,7 +3671,7 @@ Series& sigmoid_(Series& a) {
 Series softplus(const Series& a, double beta, double threshold) {
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;  // see sigmoid() -- forward intermediates are throwaway
+    series_tape::DisableGrad no_grad;  // see sigmoid() -- forward intermediates are throwaway
     const Series beta_s = scalar_like_(a, beta);
     const Series thresh_s = scalar_like_(a, threshold);
     const Series bz = mul(a, beta_s);
@@ -4039,7 +3699,7 @@ Series silu(const Series& a) {
   // x * sigmoid(x); d/dx = s * (1 + x*(1-s)), s = sigmoid(x).
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     out = mul(a, sigmoid(a));
   }
   maybe_link_unary_op_(out, a, "silu", [a](const Series& g) {
@@ -4058,7 +3718,7 @@ Series gelu(const Series& a, bool approximate) {
   Series out = pluss::series::undefined();
   if (approximate) {
     {
-      series_tape::NoGradGuard no_grad;
+      series_tape::DisableGrad no_grad;
       const Series half = scalar_like_(a, 0.5);
       const Series one = scalar_like_(a, 1.0);
       const Series c0 = scalar_like_(a, 0.7978845608028654); // sqrt(2/pi)
@@ -4088,7 +3748,7 @@ Series gelu(const Series& a, bool approximate) {
     return out;
   }
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const Series half = scalar_like_(a, 0.5);
     const Series one = scalar_like_(a, 1.0);
     const Series inv_sqrt2 = scalar_like_(a, 0.7071067811865475);
@@ -4120,7 +3780,7 @@ Series leaky_relu(const Series& a0, double negative_slope) {
                        : a0.to(promote_types(a0.scalar_type(), ScalarType::Float32));
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const Series zero = scalar_like_(a, 0.0);
     const Series slope = scalar_like_(a, negative_slope);
     out = where(ge(a, zero), a, mul(a, slope));
@@ -4150,14 +3810,14 @@ Series elu(const Series& a0, double alpha, double scale, double input_scale) {
                        : a0.to(promote_types(a0.scalar_type(), ScalarType::Float32));
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const Series zero = scalar_like_(a, 0.0);
     const Series pos = mul(a, scale);
     const Series neg = mul(sub(exp(mul(a, input_scale)), 1.0), alpha * scale);
     out = where(gt(a, zero), pos, neg);
   }
   // d/dx = scale for x>0; alpha*scale*input_scale*exp(input_scale*x) for
-  // x<=0 (recomputed fresh from `a`, not the NoGradGuard-detached forward
+  // x<=0 (recomputed fresh from `a`, not the DisableGrad-detached forward
   // exp() above, so a second differentiation keeps `a`'s dependency live).
   maybe_link_unary_op_(out, a, "elu", [a, alpha, scale, input_scale](const Series& g) {
     const Series zero = scalar_like_(a, 0.0);
@@ -4208,7 +3868,7 @@ Series hardsigmoid(const Series& a0) {
                        : a0.to(promote_types(a0.scalar_type(), ScalarType::Float32));
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const Series lo = scalar_like_(a, -3.0);
     const Series hi = scalar_like_(a, 3.0);
     const Series zero = scalar_like_(a, 0.0);
@@ -4243,7 +3903,7 @@ Series hardswish(const Series& a0) {
                        : a0.to(promote_types(a0.scalar_type(), ScalarType::Float32));
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const Series lo = scalar_like_(a, -3.0);
     const Series hi = scalar_like_(a, 3.0);
     const Series zero = scalar_like_(a, 0.0);
@@ -4275,12 +3935,12 @@ Series mish(const Series& a0) {
                        : a0.to(promote_types(a0.scalar_type(), ScalarType::Float32));
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     out = mul(a, tanh(softplus(a, 1.0, 20.0)));
   }
   // d/dx[x*tanh(sp(x))] = tanh(sp(x)) + x*sigmoid(x)*(1-tanh(sp(x))^2);
   // sp, tanh(sp), sigmoid(x) all recomputed fresh from `a` (tracked ops, not
-  // the NoGradGuard-detached forward values above) for higher-order use.
+  // the DisableGrad-detached forward values above) for higher-order use.
   maybe_link_unary_op_(out, a, "mish", [a](const Series& g) {
     const Series t = tanh(softplus(a, 1.0, 20.0));
     const Series s = sigmoid(a);
@@ -4306,7 +3966,7 @@ Series threshold(const Series& a, double threshold_val, double value) {
               "threshold: complex input is not supported");
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     // Preserve fractional thresholds when comparing integral lanes. Casting
     // the threshold to the receiver dtype changes the branch around zero.
     const Series compare = dtype_of(a.scalar_type()).is_floating()
@@ -4340,7 +4000,7 @@ Series softmax(const Series& a, std::int64_t dim) {
     // The max-subtract/exp/sum/div chain is purely for a numerically stable
     // forward value; none of those intermediates feed the analytic reverse
     // rule below, so building their tape nodes would be pure waste.
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const Series aa = a.contiguous();
     const Series m = amax(aa, d, true);
     const Series z = sub(aa, m);
@@ -4361,7 +4021,7 @@ Series log_softmax(const Series& a, std::int64_t dim) {
   const std::int64_t d = dim < 0 ? dim + nd : dim;
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;  // see softmax() -- forward intermediates are throwaway
+    series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
     const Series aa = a.contiguous();
     const Series m = amax(aa, d, true);
     const Series z = sub(aa, m);
@@ -4381,7 +4041,7 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   const std::int64_t d = dim < 0 ? dim + nd : dim;
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard no_grad;  // see softmax() -- forward intermediates are throwaway
+    series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
     const Series aa = a.contiguous();
     const Series m = amax(aa, d, true);
     out = add(log(sum(exp(sub(aa, m)), d, true)), m);
@@ -4507,11 +4167,11 @@ Series scatter(const Series& a, std::int64_t dim, const Series& index, const Ser
     const bool native_enabled = native::cuda::native_scatter_gather_enabled();
     const bool native_strict = native::cuda::native_scatter_gather_strict();
     const bool route_supported = native::cuda::supports_scatter(a, dim, index, src);
-    out = cuda_scatter_gather_route_or_bridge_(
+    out = cuda_device_or_bridge_(
         "scatter",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return device_scatter_(a, dim, index, src, a.scalar_type(), /*add=*/false);
+        },
         [&]() { return native::cpu::scatter(a, dim, index, src); });
   } else {
     require_backend_dispatch_supported_(a.platform(), "scatter");
@@ -4557,15 +4217,7 @@ Series& scatter_(Series& a, std::int64_t dim, const Series& index, const Series&
     return a;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_scatter_gather_enabled();
-    const bool native_strict = native::cuda::native_scatter_gather_strict();
-    const bool route_supported = native::cuda::supports_scatter(a, dim, index, src);
-    a = cuda_scatter_gather_route_or_bridge_(
-        "scatter_",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() { return native::cpu::scatter(a, dim, index, src); });
+    a.copy_(scatter(a.detach(), dim, index, src));
     return a;
   }
   require_backend_dispatch_supported_(a.platform(), "scatter_");
@@ -4674,7 +4326,8 @@ static void maybe_link_scatter_reduce_(
       }
     };
   } else if (reduce == "prod") {
-    link->propagate = [a, out, src, idx, dim, include_self, ta, ts](const Series& out_sens) {
+    link->propagate = [a, saved = series_tape::SavedOutput(out), src, idx, dim, include_self, ta, ts](const Series& out_sens) {
+      const Series out = saved;
       const Series zero = pluss::codem::factory::zeros({}, out_sens.scalar_type()).to(out_sens.platform());
       const Series one = pluss::codem::factory::ones({}, out_sens.scalar_type()).to(out_sens.platform());
       const Series a_value = a.to(out_sens.scalar_type());
@@ -4733,7 +4386,8 @@ static void maybe_link_scatter_reduce_(
       }
     };
   } else {
-    link->propagate = [a, out, src, idx, dim, include_self, ta, ts](const Series& out_sens) {
+    link->propagate = [a, saved = series_tape::SavedOutput(out), src, idx, dim, include_self, ta, ts](const Series& out_sens) {
+      const Series out = saved;
       // Receiver/result ties remain in PyTorch's divisor when
       // include_self=false; receiver gradients are zeroed afterwards.
       const Series self_matches = a.eq(out).to(out_sens.scalar_type());
@@ -4806,11 +4460,11 @@ Series scatter_add(const Series& a, std::int64_t dim, const Series& index, const
     const bool native_enabled = native::cuda::native_scatter_gather_enabled();
     const bool native_strict = native::cuda::native_scatter_gather_strict();
     const bool route_supported = native::cuda::supports_scatter_add(a, dim, index, src);
-    out = cuda_scatter_gather_route_or_bridge_(
+    out = cuda_device_or_bridge_(
         "scatter_add",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return device_scatter_(a, dim, index, src, out_dt, /*add=*/true);
+        },
         [&]() { return native::cpu::scatter_add(a, dim, index, src); });
   } else {
     require_backend_dispatch_supported_(a.platform(), "scatter_add");
@@ -4854,16 +4508,7 @@ Series& scatter_add_(Series& a, std::int64_t dim, const Series& index, const Ser
     return a;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_scatter_gather_enabled();
-    const bool native_strict = native::cuda::native_scatter_gather_strict();
-    const bool route_supported = native::cuda::supports_scatter_add(a, dim, index, src);
-    a = cuda_scatter_gather_route_or_bridge_(
-            "scatter_add_",
-            native_enabled,
-            native_strict,
-            route_supported,
-            [&]() { return native::cpu::scatter_add(a, dim, index, src); })
-            .to(a.scalar_type());
+    a.copy_(scatter_add(a.detach(), dim, index, src).to(a.scalar_type()));
     return a;
   }
   require_backend_dispatch_supported_(a.platform(), "scatter_add_");
@@ -4922,15 +4567,7 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
       }
     }
   } else if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_scatter_gather_enabled();
-    const bool native_strict = native::cuda::native_scatter_gather_strict();
-    const bool route_supported = native::cuda::supports_scatter_reduce(a, dim, index, src, reduce);
-    out = cuda_scatter_gather_route_or_bridge_(
-        "scatter_reduce",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() { return native::cpu::scatter_reduce(a, dim, index, src, reduce, include_self); });
+    out = cuda_scatter_reduce_(a, dim, index, src, reduce, include_self, false, 0.0);
   } else {
     require_backend_dispatch_supported_(a.platform(), "scatter_reduce");
     out = native::cpu::scatter_reduce(a, dim, index, src, reduce, include_self);
@@ -5008,15 +4645,7 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
       }
     }
   } else if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_scatter_gather_enabled();
-    const bool native_strict = native::cuda::native_scatter_gather_strict();
-    const bool route_supported = native::cuda::supports_scatter_reduce(a, dim, index, src, reduce);
-    out = cuda_scatter_gather_route_or_bridge_(
-        "scatter_reduce",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() { return native::cpu::scatter_reduce(a, dim, index, src, reduce, include_self, has_initial, initial); });
+    out = cuda_scatter_reduce_(a, dim, index, src, reduce, include_self, true, initial);
   } else {
     require_backend_dispatch_supported_(a.platform(), "scatter_reduce");
     out = native::cpu::scatter_reduce(a, dim, index, src, reduce, include_self, has_initial, initial);
@@ -5032,16 +4661,7 @@ Series& scatter_reduce_(Series& a, std::int64_t dim, const Series& index, const 
     return a;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_scatter_gather_enabled();
-    const bool native_strict = native::cuda::native_scatter_gather_strict();
-    const bool route_supported = native::cuda::supports_scatter_reduce(a, dim, index, src, reduce);
-    a = cuda_scatter_gather_route_or_bridge_(
-            "scatter_reduce_",
-            native_enabled,
-            native_strict,
-            route_supported,
-            [&]() { return native::cpu::scatter_reduce(a, dim, index, src, reduce, include_self); })
-            .to(a.scalar_type());
+    a.copy_(scatter_reduce(a.detach(), dim, index, src, reduce, include_self).to(a.scalar_type()));
     return a;
   }
   require_backend_dispatch_supported_(a.platform(), "scatter_reduce_");
@@ -5056,16 +4676,7 @@ Series& scatter_reduce_(Series& a, std::int64_t dim, const Series& index, const 
     return a;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_scatter_gather_enabled();
-    const bool native_strict = native::cuda::native_scatter_gather_strict();
-    const bool route_supported = native::cuda::supports_scatter_reduce(a, dim, index, src, reduce);
-    a = cuda_scatter_gather_route_or_bridge_(
-            "scatter_reduce_",
-            native_enabled,
-            native_strict,
-            route_supported,
-            [&]() { return native::cpu::scatter_reduce(a, dim, index, src, reduce, include_self, has_initial, initial); })
-            .to(a.scalar_type());
+    a.copy_(scatter_reduce(a.detach(), dim, index, src, reduce, include_self, true, initial).to(a.scalar_type()));
     return a;
   }
   require_backend_dispatch_supported_(a.platform(), "scatter_reduce_");
@@ -5127,11 +4738,12 @@ Series gather(const Series& input, std::int64_t dim, const Series& index) {
     const bool native_enabled = native::cuda::native_scatter_gather_enabled();
     const bool native_strict = native::cuda::native_scatter_gather_strict();
     const bool route_supported = native::cuda::supports_gather(input, dim, index);
-    out = cuda_scatter_gather_route_or_bridge_(
+    out = cuda_device_or_bridge_(
         "gather",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          Series r = pluss::codem::factory::empty(index.sizes(), input.scalar_type(), Platform::CUDA);
+          return native::cuda::run_gather(input, dim, index.to(ScalarType::Int64), r) ? r : pluss::series::undefined();
+        },
         [&]() { return native::cpu::gather(in, dim, idx); });
   } else {
     require_backend_dispatch_supported_(input.platform(), "gather");
@@ -5171,7 +4783,7 @@ Series maximum(const Series& a, const Series& b) {
         PLUSS_FAIL("maximum: native CUDA elementwise kernel launch failed");
       }
     } else {
-      out = cuda_elementwise_route_or_bridge_(
+      out = cuda_route_or_bridge_(
           "maximum",
           native_enabled,
           native_strict,
@@ -5187,10 +4799,10 @@ Series maximum(const Series& a, const Series& b) {
   }
   maybe_link_binary_op_(
       out, a, b, "maximum",
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Maximum, g, a, b, out);
       },
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_rhs(autodiff_binary::Rule::Maximum, g, a, b, out);
       });
   return out;
@@ -5214,7 +4826,7 @@ Series minimum(const Series& a, const Series& b) {
         PLUSS_FAIL("minimum: native CUDA elementwise kernel launch failed");
       }
     } else {
-      out = cuda_elementwise_route_or_bridge_(
+      out = cuda_route_or_bridge_(
           "minimum",
           native_enabled,
           native_strict,
@@ -5230,10 +4842,10 @@ Series minimum(const Series& a, const Series& b) {
   }
   maybe_link_binary_op_(
       out, a, b, "minimum",
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Minimum, g, a, b, out);
       },
-      [a, b, out](const Series& g) {
+      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_rhs(autodiff_binary::Rule::Minimum, g, a, b, out);
       });
   return out;
@@ -5259,20 +4871,9 @@ Series atan2(const Series& a, const Series& b) {
   }
   auto out = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(a.sizes(), b.sizes()), promote_types(a.scalar_type(), b.scalar_type()), a.platform());
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_elementwise_enabled();
-    const bool native_strict = native::cuda::native_elementwise_strict();
-    const Series aa = a.contiguous().to(out.scalar_type());
-    const Series bb = b.contiguous().to(out.scalar_type());
-    const bool route_supported = native::cuda::supports_binary_elementwise(aa, bb);
-    out = cuda_elementwise_route_or_bridge_(
-        "atan2",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          native::cpu::atan2(aa, bb, out);
-          return out;
-        });
+    const Series aa = a.contiguous().to(out.scalar_type()).expand(out.sizes()).contiguous();
+    const Series bb = b.contiguous().to(out.scalar_type()).expand(out.sizes()).contiguous();
+    PLUSS_CHECK(native::cuda::run_math(native::cuda::MathOp::Atan2, aa, bb, out), "atan2: no CUDA kernel for this dtype");
   } else {
     require_backend_dispatch_supported_(a.platform(), "atan2");
     auto aa = a.contiguous().to(out.scalar_type());
@@ -5297,7 +4898,7 @@ Series hypot(const Series& a, const Series& b) {
   require_same_platform(a, b, "hypot");
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard ng;
+    series_tape::DisableGrad ng;
     const Series aa = abs(a);
     const Series bb = abs(b);
     const Series hi = maximum(aa, bb);
@@ -5310,11 +4911,11 @@ Series hypot(const Series& a, const Series& b) {
   }
   maybe_link_binary_op_(
       out, a, b, "hypot",
-      [a, out](const Series& g) {
+      [a, out = series_tape::SavedOutput(out)](const Series& g) {
         const Series safe = where(eq(out, scalar_like_(out, 0.0)), scalar_like_(out, 1.0), out);
         return where(eq(out, scalar_like_(out, 0.0)), scalar_like_(g, 0.0), div(mul(g, a), safe));
       },
-      [b, out](const Series& g) {
+      [b, out = series_tape::SavedOutput(out)](const Series& g) {
         const Series safe = where(eq(out, scalar_like_(out, 0.0)), scalar_like_(out, 1.0), out);
         return where(eq(out, scalar_like_(out, 0.0)), scalar_like_(g, 0.0), div(mul(g, b), safe));
       });
@@ -5330,7 +4931,7 @@ Series logaddexp(const Series& a, const Series& b) {
   require_same_platform(a, b, "logaddexp");
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard ng;
+    series_tape::DisableGrad ng;
     const Series m = maximum(a, b);
     out = where(isinf(m), m, add(m, log1p(exp(neg(abs(sub(a, b)))))));
   }
@@ -5349,7 +4950,7 @@ Series logaddexp2(const Series& a, const Series& b) {
   constexpr double kLn2 = 0.6931471805599453;
   Series out = pluss::series::undefined();
   {
-    series_tape::NoGradGuard ng;
+    series_tape::DisableGrad ng;
     const Series m = maximum(a, b);
     const Series ln2 = scalar_like_(m, kLn2);
     out = where(isinf(m), m, add(m, div(log1p(exp2(neg(abs(sub(a, b))))), ln2)));
@@ -5408,11 +5009,11 @@ Series fmod(const Series& a, const Series& b) {
     const Series aa = a.contiguous().to(out.scalar_type());
     const Series bb = b.contiguous().to(out.scalar_type());
     const bool route_supported = native::cuda::supports_binary_elementwise(aa, bb);
-    Series result = cuda_elementwise_route_or_bridge_(
+    Series result = cuda_device_or_bridge_(
         "fmod",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return native::cuda::run_remainder(aa, bb, out, /*truncated=*/true) ? out : pluss::series::undefined();
+        },
         [&]() {
           native::cpu::fmod(aa, bb, out);
           return out;
@@ -5450,11 +5051,11 @@ Series remainder(const Series& a, const Series& b) {
     const Series aa = a.contiguous().to(out.scalar_type());
     const Series bb = b.contiguous().to(out.scalar_type());
     const bool route_supported = native::cuda::supports_binary_elementwise(aa, bb);
-    Series result = cuda_elementwise_route_or_bridge_(
+    Series result = cuda_device_or_bridge_(
         "remainder",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return native::cuda::run_remainder(aa, bb, out, /*truncated=*/false) ? out : pluss::series::undefined();
+        },
         [&]() {
           native::cpu::remainder(aa, bb, out);
           return out;
@@ -5485,7 +5086,7 @@ Series rsqrt(const Series& a) {
           PLUSS_FAIL("rsqrt: native CUDA elementwise kernel launch failed");
         }
       } else {
-        out = cuda_elementwise_route_or_bridge_(
+        out = cuda_route_or_bridge_(
             "rsqrt",
             native_enabled,
             native_strict,
@@ -5513,19 +5114,9 @@ Series log2(const Series& a) {
   }
   auto out = pluss::codem::factory::empty(a.sizes(), promote_types(a.scalar_type(), ScalarType::Float32), a.platform());
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_elementwise_enabled();
-    const bool native_strict = native::cuda::native_elementwise_strict();
-    const bool route_supported = native::cuda::supports_unary_elementwise(a);
-    out = cuda_elementwise_route_or_bridge_(
-        "log2",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          const Series aa = a.contiguous().to(out.scalar_type());
-          native::cpu::log2(aa, out);
-          return out;
-        });
+    const Series aa = a.contiguous().to(out.scalar_type());
+    PLUSS_CHECK(native::cuda::run_math(native::cuda::MathOp::Log2, aa, aa, out),
+                "log2: no CUDA kernel for this dtype");
   } else {
     require_backend_dispatch_supported_(a.platform(), "log2");
     auto aa = a.contiguous().to(out.scalar_type());
@@ -5542,19 +5133,9 @@ Series log10(const Series& a) {
   }
   auto out = pluss::codem::factory::empty(a.sizes(), promote_types(a.scalar_type(), ScalarType::Float32), a.platform());
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_elementwise_enabled();
-    const bool native_strict = native::cuda::native_elementwise_strict();
-    const bool route_supported = native::cuda::supports_unary_elementwise(a);
-    out = cuda_elementwise_route_or_bridge_(
-        "log10",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          const Series aa = a.contiguous().to(out.scalar_type());
-          native::cpu::log10(aa, out);
-          return out;
-        });
+    const Series aa = a.contiguous().to(out.scalar_type());
+    PLUSS_CHECK(native::cuda::run_math(native::cuda::MathOp::Log10, aa, aa, out),
+                "log10: no CUDA kernel for this dtype");
   } else {
     require_backend_dispatch_supported_(a.platform(), "log10");
     auto aa = a.contiguous().to(out.scalar_type());
@@ -5571,19 +5152,9 @@ Series exp2(const Series& a) {
   }
   auto out = pluss::codem::factory::empty(a.sizes(), promote_types(a.scalar_type(), ScalarType::Float32), a.platform());
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_elementwise_enabled();
-    const bool native_strict = native::cuda::native_elementwise_strict();
-    const bool route_supported = native::cuda::supports_unary_elementwise(a);
-    out = cuda_elementwise_route_or_bridge_(
-        "exp2",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          const Series aa = a.contiguous().to(out.scalar_type());
-          native::cpu::exp2(aa, out);
-          return out;
-        });
+    const Series aa = a.contiguous().to(out.scalar_type());
+    PLUSS_CHECK(native::cuda::run_math(native::cuda::MathOp::Exp2, aa, aa, out),
+                "exp2: no CUDA kernel for this dtype");
   } else {
     require_backend_dispatch_supported_(a.platform(), "exp2");
     auto aa = a.contiguous().to(out.scalar_type());
@@ -5600,19 +5171,9 @@ Series cbrt(const Series& a) {
   }
   auto out = pluss::codem::factory::empty(a.sizes(), promote_types(a.scalar_type(), ScalarType::Float32), a.platform());
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_elementwise_enabled();
-    const bool native_strict = native::cuda::native_elementwise_strict();
-    const bool route_supported = native::cuda::supports_unary_elementwise(a);
-    out = cuda_elementwise_route_or_bridge_(
-        "cbrt",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          const Series aa = a.contiguous().to(out.scalar_type());
-          native::cpu::cbrt(aa, out);
-          return out;
-        });
+    const Series aa = a.contiguous().to(out.scalar_type());
+    PLUSS_CHECK(native::cuda::run_math(native::cuda::MathOp::Cbrt, aa, aa, out),
+                "cbrt: no CUDA kernel for this dtype");
   } else {
     require_backend_dispatch_supported_(a.platform(), "cbrt");
     auto aa = a.contiguous().to(out.scalar_type());
@@ -5633,12 +5194,14 @@ Series square(const Series& a) {
       const bool native_enabled = native::cuda::native_elementwise_enabled();
       const bool native_strict = native::cuda::native_elementwise_strict();
       const bool route_supported = native::cuda::supports_unary_elementwise(a);
-      out = cuda_elementwise_route_or_bridge_(
-          "square",
-          native_enabled,
-          native_strict,
-          route_supported,
-          [&]() {
+      out = cuda_device_or_bridge_(
+        "square",
+        [&]() -> Series {
+            Series r = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
+            return native::cuda::run_binary_elementwise(native::cpu::BinaryOpId::Mul, a, a, r) ? r
+                                                                                               : pluss::series::undefined();
+        },
+        [&]() {
             Series out_local = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
             auto aa = a.contiguous();
             native::cpu::square(aa, out_local);
@@ -5657,7 +5220,7 @@ Series square(const Series& a) {
     // Snapshot tracked MPS inputs used in backward formulas so gradient
     // replay does not depend on transient alias lifetimes.
     const Series a_snapshot = a.clone();
-    maybe_link_unary_op_(out, a, [a_snapshot, out](const Series& g) {
+    maybe_link_unary_op_(out, a, [a_snapshot, out = series_tape::SavedOutput(out)](const Series& g) {
       Series grad = autodiff_unary::apply(
           autodiff_unary::Rule::Square, g, a_snapshot, out);
       if (a_snapshot.platform() == Platform::MPS) {
@@ -5688,20 +5251,13 @@ Series nan_to_num(const Series& a, double nan, double posinf, double neginf) {
     return out;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_elementwise_enabled();
-    const bool native_strict = native::cuda::native_elementwise_strict();
-    const bool route_supported = native::cuda::supports_unary_elementwise(a);
-    Series out = cuda_elementwise_route_or_bridge_(
-        "nan_to_num",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
-          auto aa = a.contiguous();
-          native::cpu::nan_to_num(aa, nan, posinf, neginf, out);
-          return out;
-        });
+    Series out = a.detach().clone();
+    if (a.scalar_type() != ScalarType::Bool && !is_int_value_dtype_(a.scalar_type())) {
+      const Series zero = scalar_like_(out, 0.0);
+      out = where(isnan(out), scalar_like_(out, nan), out);
+      out = where(logical_and(isinf(out), gt(out, zero)), scalar_like_(out, posinf), out);
+      out = where(logical_and(isinf(out), lt(out, zero)), scalar_like_(out, neginf), out);
+    }
     maybe_link_unary_op_(out, a, "nan_to_num", [a](const Series& g) {
       return mul(g, isfinite(a).to(g.scalar_type()));
     });
@@ -5756,11 +5312,11 @@ Series clamp_min(const Series& a, double lo) {
     const bool native_enabled = native::cuda::native_elementwise_enabled();
     const bool native_strict = native::cuda::native_elementwise_strict();
     const bool route_supported = native::cuda::supports_unary_elementwise(a);
-    Series out = cuda_elementwise_route_or_bridge_(
+    Series out = cuda_device_or_bridge_(
         "clamp_min",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return device_clamp_(a, lo, std::numeric_limits<double>::infinity());
+        },
         [&]() {
           Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
           auto aa = a.contiguous();
@@ -5828,11 +5384,11 @@ Series clamp_max(const Series& a, double hi) {
     const bool native_enabled = native::cuda::native_elementwise_enabled();
     const bool native_strict = native::cuda::native_elementwise_strict();
     const bool route_supported = native::cuda::supports_unary_elementwise(a);
-    Series out = cuda_elementwise_route_or_bridge_(
+    Series out = cuda_device_or_bridge_(
         "clamp_max",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return device_clamp_(a, -std::numeric_limits<double>::infinity(), hi);
+        },
         [&]() {
           Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
           auto aa = a.contiguous();
@@ -5965,19 +5521,16 @@ Series& masked_scatter_(Series& a, const Series& mask, const Series& src) {
   };
 
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_masking_enabled();
-    const bool native_strict = native::cuda::native_masking_strict();
-    const bool route_supported = native::cuda::supports_masked_scatter(a, mask, src);
-    a = cuda_masking_route_or_bridge_(
-        "masked_scatter_",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          Series out = a.clone();
-          cpu_apply(out);
-          return out;
-        });
+    const Series chosen = mask.expand(a.sizes()).contiguous();
+    const Series positions = nonzero(chosen.reshape({chosen.numel()}));
+    const std::int64_t count = positions.sizes()[0];
+    PLUSS_CHECK(src.numel() >= count, "masked_scatter_: source has fewer elements than the mask chooses");
+    if (count > 0) {
+      const std::vector<Series> flat_index{positions.reshape({count})};
+      const Series values = src.detach().contiguous().reshape({src.numel()}).slice(0, 0, count).to(a.scalar_type());
+      const Series flat = a.detach().contiguous().reshape({a.numel()});
+      a.copy_(native::cpu::index_put(flat, flat_index, values, false).reshape(a.sizes()));
+    }
     return a;
   }
 
@@ -6006,11 +5559,11 @@ Series unique(const Series& a, bool sorted) {
     const bool native_enabled = native::cuda::native_counting_enabled();
     const bool native_strict = native::cuda::native_counting_strict();
     const bool route_supported = native::cuda::supports_unique_counting(a, sorted);
-    return cuda_counting_route_or_bridge_(
+    return cuda_device_or_bridge_(
         "unique",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return native::cuda::run_unique(a);
+        },
         [&]() {
           const Series cpu = a.to(Platform::CPU);
           return unique(cpu, sorted).to(Platform::CUDA);
@@ -7104,29 +6657,16 @@ Series setxor_along(const Series& a,
 Series bincount(const Series& a, std::int64_t minlength) {
   PLUSS_CHECK(minlength >= 0, "bincount: minlength must be >= 0");
 
-  if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_counting_enabled();
-    const bool native_strict = native::cuda::native_counting_strict();
-    const bool route_supported = native::cuda::supports_bincount_counting(a, minlength);
-    return cuda_counting_route_or_bridge_(
-        "bincount",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          const Series cpu = a.to(Platform::CPU);
-          return bincount(cpu, minlength).to(Platform::CUDA);
-        });
-  }
-
-  if (a.platform() == Platform::MPS) {
+  if (a.platform() != Platform::CPU) {
+    // Counted by adding ones into the bins. Metal adds in float32; CUDA counts exactly.
+    const ScalarType counted = a.platform() == Platform::MPS ? ScalarType::Float32 : ScalarType::Int64;
     PLUSS_CHECK(
         a.scalar_type() == ScalarType::Int64 || a.scalar_type() == ScalarType::Int32,
-        "bincount: MPS path currently supports int32/int64 input only");
-    auto x = (a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous();
+        "bincount: the GPU path supports int32/int64 input only");
+    auto x = ((a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous()).to(ScalarType::Int64);
     if (x.numel() == 0) {
       const auto outn = std::max<std::int64_t>(0, minlength);
-      return pluss::codem::factory::zeros({outn}, ScalarType::Int64).to(Platform::MPS);
+      return pluss::codem::factory::zeros({outn}, ScalarType::Int64).to(a.platform());
     }
 
     const Series min_s = amin(x).to(Platform::CPU).contiguous();
@@ -7137,10 +6677,10 @@ Series bincount(const Series& a, std::int64_t minlength) {
     PLUSS_CHECK(min_v >= 0, "bincount: input must be non-negative");
     const auto outn = std::max<std::int64_t>(minlength, maxv + 1);
 
-    auto src = pluss::codem::factory::ones({x.numel()}, ScalarType::Float32).to(Platform::MPS);
-    auto out = pluss::codem::factory::zeros({outn}, ScalarType::Float32).to(Platform::MPS);
+    auto src = pluss::codem::factory::ones({x.numel()}, counted).to(a.platform());
+    auto out = pluss::codem::factory::zeros({outn}, counted).to(a.platform());
     out = scatter_add(out, 0, x, src);
-    return out.round().to(ScalarType::Int64);
+    return counted == ScalarType::Int64 ? out : out.round().to(ScalarType::Int64);
   }
 
   PLUSS_CHECK(a.scalar_type() == ScalarType::Int64 || a.scalar_type() == ScalarType::Int32 ||
@@ -7166,48 +6706,31 @@ Series bincount(const Series& a, std::int64_t minlength) {
 Series histc(const Series& a, std::int64_t bins, double min, double max) {
   PLUSS_CHECK(bins > 0, "histc: bins must be > 0");
 
-  if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_counting_enabled();
-    const bool native_strict = native::cuda::native_counting_strict();
-    const bool route_supported = native::cuda::supports_histc_counting(a, bins);
-    return cuda_counting_route_or_bridge_(
-        "histc",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() {
-          const Series cpu = a.to(Platform::CPU);
-          return histc(cpu, bins, min, max).to(Platform::CUDA);
-        });
-  }
-
-  if (a.platform() == Platform::MPS) {
-    auto x = ((a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous()).to(ScalarType::Float32);
+  if (a.platform() != Platform::CPU) {
+    const ScalarType real = a.platform() == Platform::MPS ? ScalarType::Float32 : ScalarType::Float64;
+    auto x = ((a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous()).to(real);
     const auto n = x.numel();
 
     if (min == 0.0 && max == 0.0) {
-      auto mn_s = amin(x);
-      auto mx_s = amax(x);
-      const auto mn_h = mn_s.host<float>().array();
-      const auto mx_h = mx_s.host<float>().array();
-      PLUSS_CHECK(!mn_h.data.empty() && !mx_h.data.empty(), "histc: internal scalar extraction failure");
-      min = static_cast<double>(mn_h.data[0]);
-      max = static_cast<double>(mx_h.data[0]);
+      // The range is that of the finite values, as on the CPU.
+      const Series finite = masked_select(x, isfinite(x));
+      min = finite.numel() == 0 ? 0.0 : amin(finite).to(Platform::CPU).to(ScalarType::Float64).item<double>();
+      max = finite.numel() == 0 ? 0.0 : amax(finite).to(Platform::CPU).to(ScalarType::Float64).item<double>();
     }
 
     const auto min_s = scalar_like_(x, min);
     const auto max_s = scalar_like_(x, max);
     auto valid = isfinite(x).logical_and(ge(x, min_s)).logical_and(le(x, max_s));
-    auto weights = valid.to(ScalarType::Float32);
+    auto weights = valid.to(real);
 
-    auto out = pluss::codem::factory::zeros({bins}, ScalarType::Float32).to(Platform::MPS);
+    auto out = pluss::codem::factory::zeros({bins}, real).to(a.platform());
     if (n == 0) {
       return out.to(ScalarType::Int64);
     }
 
-    auto idx_f = pluss::codem::factory::zeros({n}, ScalarType::Float32).to(Platform::MPS);
+    auto idx_f = pluss::codem::factory::zeros({n}, real).to(a.platform());
     if (!(max > min) || bins == 1) {
-      idx_f = pluss::codem::factory::zeros({n}, ScalarType::Float32).to(Platform::MPS);
+      idx_f = pluss::codem::factory::zeros({n}, real).to(a.platform());
     } else {
       const auto scale_s = scalar_like_(x, static_cast<double>(bins) / (max - min));
       idx_f = floor(mul(sub(x, min_s), scale_s));
@@ -7215,7 +6738,8 @@ Series histc(const Series& a, std::int64_t bins, double min, double max) {
       idx_f = where(eq(x, max_s), last_bin, idx_f);
       idx_f = clamp_max(clamp_min(idx_f, 0.0), static_cast<double>(bins - 1));
     }
-    auto idx = idx_f.to(ScalarType::Int64);
+    // A value outside the range, or NaN, adds nothing but still needs a bin to point at.
+    auto idx = where(valid, idx_f, scalar_like_(idx_f, 0.0)).to(ScalarType::Int64);
     out = scatter_add(out, 0, idx, weights);
     return out.to(ScalarType::Int64);
   }
@@ -7301,11 +6825,11 @@ Series nonzero(const Series& a) {
     const bool native_enabled = native::cuda::native_indexing_enabled();
     const bool native_strict = native::cuda::native_indexing_strict();
     const bool route_supported = native::cuda::supports_nonzero(a);
-    return cuda_indexing_route_or_bridge_(
+    return cuda_device_or_bridge_(
         "nonzero",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          return native::cuda::run_nonzero(a);
+        },
         [&]() {
           const Series cpu = a.to(Platform::CPU);
           return nonzero(cpu).to(Platform::CUDA);
@@ -7451,8 +6975,34 @@ namespace pluss::codem {
 
 using namespace ops_internal;
 
-Series Series::view(pluss::msharp::RangeView::Int new_sizes) const {
+// The sizes a view or reshape was asked for, with a single -1 worked out from the number of elements.
+static std::vector<std::int64_t> inferred_shape_(pluss::msharp::RangeView::Int requested, std::int64_t numel,
+                                                 const char* op) {
+  std::vector<std::int64_t> shape(requested.begin(), requested.end());
+  std::int64_t known = 1;
+  std::ptrdiff_t unknown = -1;
+  for (std::size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] == -1) {
+      PLUSS_CHECK(unknown < 0, std::string(op) + ": only one size can be -1");
+      unknown = static_cast<std::ptrdiff_t>(i);
+      continue;
+    }
+    PLUSS_CHECK(shape[i] >= 0, std::string(op) + ": sizes must be non-negative, or -1 to be inferred; got " +
+                                   std::to_string(shape[i]));
+    known *= shape[i];
+  }
+  if (unknown < 0) return shape;
+  PLUSS_CHECK(known != 0, std::string(op) + ": -1 is ambiguous when another size is 0");
+  PLUSS_CHECK(numel % known == 0, std::string(op) + ": " + std::to_string(numel) +
+                                      " elements do not divide into the other sizes, whose product is " +
+                                      std::to_string(known));
+  shape[static_cast<std::size_t>(unknown)] = numel / known;
+  return shape;
+}
+
+Series Series::view(pluss::msharp::RangeView::Int requested) const {
   if (!defined()) PLUSS_FAIL("view: undefined");
+  const std::vector<std::int64_t> new_sizes = inferred_shape_(requested, numel(), "view");
   if (!can_view_as(*this, new_sizes)) {
     // can_view_as() checks two independent conditions (is_contiguous() and
     // same_numel()); collapsing both into one "requires contiguous"
@@ -7467,7 +7017,6 @@ Series Series::view(pluss::msharp::RangeView::Int new_sizes) const {
     }
     PLUSS_FAIL("view: requires contiguous in v0");
   }
-  sync_mps_alias_source_if_needed_(*this);
   auto impl = pluss::msharp::make_intrusive<SeriesImpl>(
       impl_->storage(), impl_->storage_offset_elems(),
       std::vector<std::int64_t>(new_sizes.begin(), new_sizes.end()),
@@ -7485,8 +7034,9 @@ Series Series::view(pluss::msharp::RangeView::Int new_sizes) const {
   return out;
 }
 
-Series Series::reshape(pluss::msharp::RangeView::Int new_sizes) const {
+Series Series::reshape(pluss::msharp::RangeView::Int requested) const {
   if (!defined()) PLUSS_FAIL("reshape: undefined");
+  const std::vector<std::int64_t> new_sizes = inferred_shape_(requested, numel(), "reshape");
   if (can_view_as(*this, new_sizes)) return view(new_sizes);
   Series c = contiguous();
   // Preserve reverse-mode connectivity through the contiguous staging copy
@@ -7497,7 +7047,6 @@ Series Series::reshape(pluss::msharp::RangeView::Int new_sizes) const {
 
 Series Series::transpose(std::int64_t d0, std::int64_t d1) const {
   if (!defined()) PLUSS_FAIL("transpose: undefined");
-  sync_mps_alias_source_if_needed_(*this);
   const auto nd = dim();
   if (d0 < 0) d0 += nd;
   if (d1 < 0) d1 += nd;
@@ -7528,7 +7077,6 @@ Series Series::transpose(std::int64_t d0, std::int64_t d1) const {
 
 Series Series::permute(pluss::msharp::RangeView::Int dims) const {
   if (!defined()) PLUSS_FAIL("permute: undefined");
-  sync_mps_alias_source_if_needed_(*this);
   const auto nd = dim();
   PLUSS_CHECK((std::int64_t)dims.size() == nd, "permute: dims must have length == dim()");
   std::vector<std::int64_t> dd(dims.begin(), dims.end());
@@ -7568,7 +7116,6 @@ Series Series::permute(pluss::msharp::RangeView::Int dims) const {
 
 Series Series::unsqueeze(std::int64_t dim_) const {
   if (!defined()) PLUSS_FAIL("unsqueeze: undefined");
-  sync_mps_alias_source_if_needed_(*this);
   const auto nd = dim();
   if (dim_ < 0) dim_ += (nd + 1);
   PLUSS_CHECK(dim_ >= 0 && dim_ <= nd, "unsqueeze: dim out of range");
@@ -7599,7 +7146,6 @@ Series Series::unsqueeze(std::int64_t dim_) const {
 
 Series Series::squeeze() const {
   if (!defined()) PLUSS_FAIL("squeeze: undefined");
-  sync_mps_alias_source_if_needed_(*this);
   const auto nd = dim();
   std::vector<std::int64_t> ns;
   std::vector<std::int64_t> nt;
@@ -7629,7 +7175,6 @@ Series Series::squeeze() const {
 
 Series Series::squeeze(std::int64_t dim_) const {
   if (!defined()) PLUSS_FAIL("squeeze(dim): undefined");
-  sync_mps_alias_source_if_needed_(*this);
   const auto nd = dim();
   if (dim_ < 0) dim_ += nd;
   PLUSS_CHECK(dim_ >= 0 && dim_ < nd, "squeeze(dim): dim out of range");
@@ -7781,24 +7326,22 @@ Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const 
               "layer_norm: input must have a floating-point dtype");
   PLUSS_CHECK(k >= 1, "layer_norm: normalized_shape must contain at least one dimension");
   PLUSS_CHECK(k <= nd, "layer_norm: normalized_shape rank exceeds input rank");
-  PLUSS_CHECK(weight.defined() && bias.defined(),
-              "layer_norm: weight and bias must be defined");
-  PLUSS_CHECK(weight.platform() == a.platform() && bias.platform() == a.platform(),
-              "layer_norm: input, weight, and bias must be on the same platform");
-  PLUSS_CHECK(weight.scalar_type() == a.scalar_type() && bias.scalar_type() == a.scalar_type(),
-              "layer_norm: input, weight, and bias must have the same dtype");
   PLUSS_CHECK(std::isfinite(eps) && eps >= 0.0,
               "layer_norm: eps must be finite and non-negative");
 
   const auto input_shape = a.sizes();
-  const auto weight_shape = weight.sizes();
-  const auto bias_shape = bias.sizes();
-  PLUSS_CHECK(weight_shape.size() == normalized_shape.size() &&
-                  std::equal(weight_shape.begin(), weight_shape.end(), normalized_shape.begin()),
-              "layer_norm: weight shape must equal normalized_shape");
-  PLUSS_CHECK(bias_shape.size() == normalized_shape.size() &&
-                  std::equal(bias_shape.begin(), bias_shape.end(), normalized_shape.begin()),
-              "layer_norm: bias shape must equal normalized_shape");
+  // weight and bias are each optional.
+  const auto fits = [&](const Series& affine, const std::string& name) {
+    if (!affine.defined()) return;
+    PLUSS_CHECK(affine.platform() == a.platform(), "layer_norm: input and " + name + " must be on the same platform");
+    PLUSS_CHECK(affine.scalar_type() == a.scalar_type(), "layer_norm: input and " + name + " must have the same dtype");
+    const auto shape = affine.sizes();
+    PLUSS_CHECK(shape.size() == normalized_shape.size() &&
+                    std::equal(shape.begin(), shape.end(), normalized_shape.begin()),
+                "layer_norm: " + name + " shape must equal normalized_shape");
+  };
+  fits(weight, "weight");
+  fits(bias, "bias");
   PLUSS_CHECK(std::equal(normalized_shape.begin(), normalized_shape.end(), input_shape.end() - k),
               "layer_norm: normalized_shape must match the input's trailing dimensions");
   std::vector<std::int64_t> dims_vec(static_cast<std::size_t>(k));
@@ -7810,30 +7353,33 @@ Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const 
     // value; the analytic reverse rule below recomputes it fresh from `a`,
     // so building tape nodes for these intermediates would be pure waste
     // (same reasoning as softmax()/logsumexp() above).
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const Series aa = a.contiguous();
     const Series mu = aa.mean(dims_vec, true);
     const Series xc = aa.sub(mu);
     const Series var = xc.mul(xc).mean(dims_vec, true);
     const Series rstd = var.add(eps).rsqrt();
     const Series xhat = xc.mul(rstd);
-    out = xhat.mul(weight).add(bias);
+    out = weight.defined() ? xhat.mul(weight) : xhat;
+    if (bias.defined()) out = out.add(bias);
   }
 
   const bool ta = series_tape::tracks_slope(a);
-  const bool tw = series_tape::tracks_slope(weight);
-  const bool tb = series_tape::tracks_slope(bias);
+  const bool tw = weight.defined() && series_tape::tracks_slope(weight);
+  const bool tb = bias.defined() && series_tape::tracks_slope(bias);
   if (series_tape::recording_enabled() && (ta || tw || tb)) {
     auto link = std::make_shared<series_tape::SourceLink>();
     link->op_name = "layer_norm";
-    link->parents = {a, weight, bias};
+    link->parents = {a};
+    if (weight.defined()) link->parents.push_back(weight);
+    if (bias.defined()) link->parents.push_back(bias);
     // Analytic layer-norm VJP (mean/var reduced jointly over dims_vec):
     //   dxhat   = g * weight                        (broadcasts over batch dims)
     //   dweight = sum(g * xhat, batch dims)
     //   dbias   = sum(g, batch dims)
     //   dx      = rstd * (dxhat - mean(dxhat, dims) - xhat * mean(dxhat*xhat, dims))
     // xhat/rstd are recomputed fresh from `a` here (tracked ops, not the
-    // NoGradGuard-detached forward values above) so a second differentiation
+    // DisableGrad-detached forward values above) so a second differentiation
     // keeps their dependency on `a`/`weight`/`bias` in the graph.
     link->propagate = [a, weight, bias, dims_vec, eps, ta, tw, tb](const Series& g) {
       const Series aa = a.contiguous();
@@ -7851,7 +7397,7 @@ Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const 
         series_tape::accumulate_sensitivity(bias, dbias);
       }
       if (ta) {
-        const Series dxhat = g.mul(weight);
+        const Series dxhat = weight.defined() ? g.mul(weight) : g;
         const Series mean_dxhat = dxhat.mean(dims_vec, true);
         const Series mean_dxhat_xhat = dxhat.mul(xhat).mean(dims_vec, true);
         const Series dx = rstd.mul(dxhat.sub(mean_dxhat).sub(xhat.mul(mean_dxhat_xhat)));
@@ -7885,8 +7431,12 @@ Series Series::contiguous() const {
   if (is_contiguous()) return *this;
 
   Series out = pluss::codem::factory::empty(sizes(), scalar_type(), platform());
-  SeriesIterator it = SeriesIterator::unary(*this, out);
-  it.copy_out_from_in(*this, out);
+  if (platform() == Platform::MPS && native::mps::supports_strided_copy(*this)) {
+    native::mps::strided_copy(*this, out);
+  } else {
+    SeriesIterator it = SeriesIterator::unary(*this, out);
+    it.copy_out_from_in(*this, out);
+  }
   // Preserve reverse-mode connectivity through contiguous staging copies.
   maybe_link_unary_op_(out, *this, "contiguous", [](const Series& g) { return g; });
   return out;
@@ -7901,11 +7451,10 @@ static Series transfer_platform_(const Series& self, Platform target) {
 
   switch (target) {
     case Platform::CPU:
-      if (src_platform == Platform::CUDA &&
-          (!native::cuda::cpu_bridge_enabled() || native::cuda::cpu_materialization_forbidden())) {
-        PLUSS_FAIL(
-            "Series::to(CPU): CUDA CPU materialization is forbidden by "
-            "PLUSS_CUDA_ALLOW_CPU_BRIDGE=0 or PLUSS_CUDA_FORBID_CPU_MATERIALIZATION=1");
+      // Asking for the values on the CPU is always honoured: PLUSS_CUDA_ALLOW_CPU_BRIDGE is about operations computing
+      // on the CPU behind the caller's back, not about this. Only the explicit opt-in below forbids it.
+      if (src_platform == Platform::CUDA && native::cuda::cpu_materialization_forbidden()) {
+        PLUSS_FAIL("Series::to(CPU): CUDA CPU materialization is forbidden by PLUSS_CUDA_FORBID_CPU_MATERIALIZATION=1");
       }
       break;
     case Platform::CUDA:
@@ -7929,7 +7478,11 @@ static Series transfer_platform_(const Series& self, Platform target) {
       PLUSS_FAIL("Series::to: unsupported platform");
   }
 
-  auto src = self.contiguous();
+  // The caller asked for the values elsewhere, so gathering a CUDA view on the host is not a hidden fallback.
+  Series src = [&] {
+    const native::cuda::HostScope scope;
+    return self.contiguous();
+  }();
   Series out = pluss::codem::factory::empty(src.sizes(), src.scalar_type(), target);
   const auto nbytes =
       static_cast<std::size_t>(src.numel()) * static_cast<std::size_t>(src.itemsize());
@@ -7939,14 +7492,16 @@ static Series transfer_platform_(const Series& self, Platform target) {
     const bool dst_cuda_device =
         out.storage().location() == StorageLocation::CudaDevice;
     bool copied = false;
+    const void* from = src_cuda_device ? src.device_data() : std::as_const(src).raw_data();
+    void* to = dst_cuda_device ? out.device_data() : out.raw_data();
     if (src_cuda_device && dst_cuda_device) {
-      copied = native::cuda::copy_device_to_device(out.raw_mutable_data(), src.raw_data(), nbytes);
+      copied = native::cuda::copy_device_to_device(to, from, nbytes);
     } else if (src_cuda_device) {
-      copied = native::cuda::copy_device_to_host(out.raw_mutable_data(), src.raw_data(), nbytes);
+      copied = native::cuda::copy_device_to_host(to, from, nbytes);
     } else if (dst_cuda_device) {
-      copied = native::cuda::copy_host_to_device(out.raw_mutable_data(), src.raw_data(), nbytes);
+      copied = native::cuda::copy_host_to_device(to, from, nbytes);
     } else {
-      std::memcpy(out.raw_mutable_data(), src.raw_data(), nbytes);
+      std::memcpy(to, from, nbytes);
       copied = true;
     }
     if (!copied) {
@@ -8018,6 +7573,14 @@ Series Series::to(ScalarType dst) const {
     return bridged;
   }
 
+  if (platform() == Platform::CUDA && native::cuda::run_cast(src, out)) {
+    maybe_link_transport_op_(
+        out,
+        *this,
+        std::string("to(") + std::to_string(static_cast<int>(dst)) + ")");
+    return out;
+  }
+
   // Typed fast path for the floating-point and complex pairs (the hot casts: promotion to a complex dtype for the
   // Fourier transforms, and f32 <-> f64). Complex -> real keeps the generic path below.
   {
@@ -8061,6 +7624,60 @@ Series Series::to(ScalarType dst) const {
         case ScalarType::Complex64: with_source(Complex64{}); break;
         default: with_source(Complex128{}); break;
       }
+      maybe_link_transport_op_(
+          out,
+          *this,
+          std::string("to(") + std::to_string(static_cast<int>(dst)) + ")");
+      return out;
+    }
+  }
+
+  // Typed fast path for Bool, the integers and float32 / float64, with the values of the generic path below (which
+  // goes through double).
+  {
+    const auto with_type = [](ScalarType t, auto&& use) {
+      switch (t) {
+        case ScalarType::Bool: use(bool{}); return true;
+        case ScalarType::UInt8: use(std::uint8_t{}); return true;
+        case ScalarType::UInt16: use(std::uint16_t{}); return true;
+        case ScalarType::UInt32: use(std::uint32_t{}); return true;
+        case ScalarType::UInt64: use(std::uint64_t{}); return true;
+        case ScalarType::Int8: use(std::int8_t{}); return true;
+        case ScalarType::Int16: use(std::int16_t{}); return true;
+        case ScalarType::Int32: use(std::int32_t{}); return true;
+        case ScalarType::Int64: use(std::int64_t{}); return true;
+        case ScalarType::Float32: use(float{}); return true;
+        case ScalarType::Float64: use(double{}); return true;
+        default: return false;
+      }
+    };
+    bool done = false;
+    with_type(src.scalar_type(), [&](auto src_tag) {
+      with_type(dst, [&](auto dst_tag) {
+        using S = decltype(src_tag);
+        using D = decltype(dst_tag);
+        // A Bool is stored as a byte holding zero or not.
+        using Stored = std::conditional_t<std::is_same_v<S, bool>, std::uint8_t, S>;
+        using Written = std::conditional_t<std::is_same_v<D, bool>, std::uint8_t, D>;
+        const auto* in = reinterpret_cast<const Stored*>(std::as_const(src).raw_data());
+        auto* res = reinterpret_cast<Written*>(out.raw_data());
+        pluss::msharp::parallel_for(0, n, 1 << 16, [&](std::int64_t begin, std::int64_t end) {
+          for (std::int64_t i = begin; i < end; ++i) {
+            if constexpr (std::is_same_v<D, bool>) {
+              res[i] = in[i] != Stored(0) ? 1 : 0;
+            } else if constexpr (std::is_same_v<S, bool>) {
+              res[i] = static_cast<Written>(in[i] != 0 ? 1 : 0);
+            } else if constexpr (sizeof(S) <= 2 && std::is_floating_point_v<D>) {
+              res[i] = static_cast<Written>(in[i]);  // exact either way, and faster without the detour
+            } else {
+              res[i] = static_cast<Written>(static_cast<double>(in[i]));
+            }
+          }
+        });
+        done = true;
+      });
+    });
+    if (done) {
       maybe_link_transport_op_(
           out,
           *this,
@@ -8169,7 +7786,6 @@ Series Series::to(ScalarType dst) const {
 
 Series Series::select(std::int64_t dim, std::int64_t index) const {
   if (!defined()) PLUSS_FAIL("select: undefined");
-  sync_mps_alias_source_if_needed_(*this);
   const auto nd = this->dim();
   PLUSS_CHECK(nd > 0, "select: cannot be applied to a 0-dim Series");
   if (dim < 0) dim += nd;
@@ -8196,7 +7812,7 @@ Series Series::select(std::int64_t dim, std::int64_t index) const {
       out,
       *this,
       "select",
-      [input = *this, selected = out, dim, index](const Series& out_sens) {
+      [input = *this, selected = series_tape::SavedOutput(out), dim, index](const Series& out_sens) {
         Series sens = out_sens;
         if (!same_shape_(sens, selected)) {
           sens = reduce_broadcasted_sensitivity_to_like_(sens, selected, "select");
@@ -8440,11 +8056,18 @@ static Series bitwise_binary_(
     const bool native_enabled = native::cuda::native_bitwise_enabled();
     const bool native_strict = native::cuda::native_bitwise_strict();
     const bool route_supported = native::cuda::supports_bitwise_binary(a, b);
-    return cuda_bitwise_route_or_bridge_(
+    return cuda_device_or_bridge_(
         op_name,
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          const std::string_view name(op_name);
+          const auto op = name == "bitwise_and"  ? native::cuda::BitwiseOp::And
+                          : name == "bitwise_or" ? native::cuda::BitwiseOp::Or
+                                                 : native::cuda::BitwiseOp::Xor;
+          if (name != "bitwise_and" && name != "bitwise_or" && name != "bitwise_xor") return pluss::series::undefined();
+          Series r = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(a.sizes(), b.sizes()), a.scalar_type(),
+                                                  Platform::CUDA);
+          return native::cuda::run_bitwise(op, a, b, r) ? r : pluss::series::undefined();
+        },
         cpu_route);
   }
   require_backend_dispatch_supported_(a.platform(), op_name);
@@ -8655,11 +8278,12 @@ Series Series::bitwise_not() const {
     const bool native_enabled = native::cuda::native_bitwise_enabled();
     const bool native_strict = native::cuda::native_bitwise_strict();
     const bool route_supported = native::cuda::supports_bitwise_unary(*this);
-    return cuda_bitwise_route_or_bridge_(
+    return cuda_device_or_bridge_(
         "bitwise_not",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          Series r = pluss::codem::factory::empty(sizes(), scalar_type(), Platform::CUDA);
+          return native::cuda::run_bitwise(native::cuda::BitwiseOp::Not, *this, *this, r) ? r : pluss::series::undefined();
+        },
         cpu_route);
   }
   require_backend_dispatch_supported_(platform(), "bitwise_not");
@@ -8727,11 +8351,23 @@ Series Series::unite(pluss::msharp::RangeView::Of<Series> others, std::int64_t d
     const bool native_enabled = native::cuda::native_compose_enabled();
     const bool native_strict = native::cuda::native_compose_strict();
     const bool route_supported = native::cuda::supports_unite_compose(*this, others, dim);
-    out = cuda_compose_route_or_bridge_(
+    out = cuda_device_or_bridge_(
         "unite",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          std::vector<std::int64_t> shape(xs.front().sizes().begin(), xs.front().sizes().end());
+          const std::int64_t at = dim < 0 ? dim + static_cast<std::int64_t>(shape.size()) : dim;
+          if (at < 0 || at >= static_cast<std::int64_t>(shape.size())) return pluss::series::undefined();
+          shape[at] = 0;
+          for (const Series& x : xs) {
+            if (x.dim() != xs.front().dim()) return pluss::series::undefined();
+            for (std::int64_t d = 0; d < x.dim(); ++d) {
+              if (d != at && x.sizes()[d] != shape[d]) return pluss::series::undefined();
+            }
+            shape[at] += x.sizes()[at];
+          }
+          Series r = pluss::codem::factory::empty(shape, xs.front().scalar_type(), Platform::CUDA);
+          return native::cuda::run_cat(xs, at, r) ? r : pluss::series::undefined();
+        },
         cpu_route);
   } else {
     require_backend_dispatch_supported_(platform(), "unite");
@@ -8806,11 +8442,23 @@ Series Series::pile(pluss::msharp::RangeView::Of<Series> others, std::int64_t di
     const bool native_enabled = native::cuda::native_compose_enabled();
     const bool native_strict = native::cuda::native_compose_strict();
     const bool route_supported = native::cuda::supports_pile_compose(*this, others, dim);
-    out = cuda_compose_route_or_bridge_(
+    out = cuda_device_or_bridge_(
         "pile",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          std::vector<Series> parts{*this};
+          parts.insert(parts.end(), others.begin(), others.end());
+          std::vector<std::int64_t> shape(sizes().begin(), sizes().end());
+          const std::int64_t at = dim < 0 ? dim + static_cast<std::int64_t>(shape.size()) + 1 : dim;
+          if (at < 0 || at > static_cast<std::int64_t>(shape.size())) return pluss::series::undefined();
+          for (const Series& x : parts) {
+            if (x.dim() != this->dim() || !std::equal(x.sizes().begin(), x.sizes().end(), shape.begin())) {
+              return pluss::series::undefined();
+            }
+          }
+          shape.insert(shape.begin() + at, static_cast<std::int64_t>(parts.size()));
+          Series r = pluss::codem::factory::empty(shape, scalar_type(), Platform::CUDA);
+          return native::cuda::run_stack(parts, at, r) ? r : pluss::series::undefined();
+        },
         cpu_route);
   } else {
     require_backend_dispatch_supported_(platform(), "pile");
@@ -8997,16 +8645,7 @@ static bool is_integer_index_dtype_(ScalarType st) {
   }
 }
 
-static bool supports_tracked_index_backward_(
-    const Series& input,
-    const std::vector<Series>& indices) {
-  if (input.dim() < 1) return false;
-  if (indices.size() != 1) return false;
-  if (!indices.front().defined()) return false;
-  return is_integer_index_dtype_(indices.front().scalar_type());
-}
-
-static void bind_cpu_index_backward_(
+static void bind_index_backward_(
     const Series& out,
     const Series& input,
     const std::vector<Series>& indices) {
@@ -9022,58 +8661,12 @@ static void bind_cpu_index_backward_(
     }
     Series sens = out_sens;
     if (sens.scalar_type() != input.scalar_type()) sens = sens.to(input.scalar_type());
-    if (sens.platform() != Platform::CPU) sens = sens.to(Platform::CPU, input.scalar_type());
+    if (sens.platform() != input.platform()) sens = sens.to(input.platform());
     sens = sens.contiguous();
 
-    Series base = pluss::codem::factory::zeros(input.sizes(), input.scalar_type());
+    Series base = pluss::codem::factory::zeros(input.sizes(), input.scalar_type()).to(input.platform());
     Series grad = pluss::codem::native::cpu::index_put(base, indices, sens, /*accumulate=*/true);
     series_tape::accumulate_sensitivity(input, grad);
-  };
-  series_tape::bind_source_link(out, std::move(link));
-}
-
-static void bind_single_integer_index_backward_(
-    const Series& out,
-    const Series& input,
-    const Series& index) {
-  const Series idx = (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).contiguous();
-  auto link = std::make_shared<series_tape::SourceLink>();
-  link->op_name = "index";
-  link->parents = {input};
-  link->propagate = [input, idx](const Series& out_sens) {
-    Series sens = out_sens;
-    if (sens.scalar_type() != input.scalar_type()) sens = sens.to(input.scalar_type());
-    if (sens.platform() != input.platform()) sens = sens.to(input.platform(), input.scalar_type());
-    sens = sens.contiguous();
-
-    PLUSS_CHECK(input.dim() >= 1, "index: tracked backward expects rank >= 1 input");
-    const std::int64_t dim0 = input.sizes()[0];
-    if (dim0 == 0) {
-      PLUSS_CHECK(idx.numel() == 0, "index: index is out of bounds for an empty input");
-      series_tape::accumulate_sensitivity(
-          input,
-          pluss::codem::factory::zeros(input.sizes(), input.scalar_type()).to(input.platform()));
-      return;
-    }
-    const std::int64_t trailing = std::max<std::int64_t>(1, input.numel() / dim0);
-
-    const std::array<std::int64_t, 1> flat_index_shape{{idx.numel()}};
-    const std::array<std::int64_t, 2> flat_lane_shape{{idx.numel(), trailing}};
-    Series idx_flat = idx.reshape(std::span<const std::int64_t>(flat_index_shape.data(), flat_index_shape.size()))
-                          .contiguous();
-    idx_flat = idx_flat.remainder(static_cast<double>(dim0));
-    idx_flat = where(idx_flat.lt(0.0), idx_flat.add(static_cast<double>(dim0)), idx_flat).to(ScalarType::Int64);
-    const std::array<std::int64_t, 2> flat_col_shape{{idx.numel(), 1}};
-    const Series idx_col = idx_flat.reshape(std::span<const std::int64_t>(flat_col_shape.data(), flat_col_shape.size()));
-    const Series idx_expanded =
-        idx_col.expand(std::span<const std::int64_t>(flat_lane_shape.data(), flat_lane_shape.size()), true)
-            .contiguous();
-    const Series sens_flat =
-        sens.reshape(std::span<const std::int64_t>(flat_lane_shape.data(), flat_lane_shape.size()));
-
-    Series base_flat = pluss::codem::factory::zeros({dim0, trailing}, input.scalar_type()).to(input.platform());
-    Series grad_flat = scatter_add(base_flat, /*dim=*/0, idx_expanded, sens_flat);
-    series_tape::accumulate_sensitivity(input, grad_flat.reshape(input.sizes()));
   };
   series_tape::bind_source_link(out, std::move(link));
 }
@@ -9097,40 +8690,21 @@ Series Series::index(pluss::msharp::RangeView::Of<ExtractSpec> specs) const {
     return packed;
   };
 
-  auto dispatch_advanced = [&](const std::vector<Series>& packed_indices) -> Series {
-    for (const auto& idx : packed_indices) {
+  // CPU indices may index data on a GPU (torch semantics); they are moved to it.
+  auto indices_here = [&](std::vector<Series> indices) {
+    for (auto& idx : indices) {
+      if (!idx.defined()) continue;
+      if (idx.platform() == Platform::CPU) idx = idx.to(platform());
       require_same_platform(*this, idx, "index");
     }
-
-    Series out = pluss::series::undefined();
-    if (platform() == Platform::MPS) {
-      PLUSS_CHECK(packed_indices.size() == 1, "index: MPS path currently supports exactly one index tensor");
-      out = take(packed_indices.front());
-    } else if (platform() == Platform::CUDA) {
-      const bool native_enabled = native::cuda::native_indexing_enabled();
-      const bool native_strict = native::cuda::native_indexing_strict();
-      const bool route_supported = native::cuda::supports_index(*this, packed_indices);
-      out = cuda_indexing_route_or_bridge_(
-          "index",
-          native_enabled,
-          native_strict,
-          route_supported,
-          [&]() { return pluss::codem::native::cpu::index(*this, packed_indices); });
-    } else {
-      require_backend_dispatch_supported_(platform(), "index");
-      out = pluss::codem::native::cpu::index(*this, packed_indices);
-    }
-
+    return indices;
+  };
+  auto run_index = [&](const std::vector<Series>& indices) -> Series {
+    if (platform() == Platform::MPS) require_mps_native_dispatch_supported_("gather");
+    else if (platform() != Platform::CUDA) require_backend_dispatch_supported_(platform(), "index");
+    Series out = pluss::codem::native::cpu::index(*this, indices);
     if (series_tape::recording_enabled() && series_tape::tracks_slope(*this)) {
-      if (platform() == Platform::CPU) {
-        bind_cpu_index_backward_(out, *this, packed_indices);
-      } else if (platform() != Platform::MPS && supports_tracked_index_backward_(*this, packed_indices)) {
-        bind_single_integer_index_backward_(out, *this, packed_indices.front());
-      } else if (platform() != Platform::MPS) {
-        PLUSS_FAIL(
-            "index: reverse-mode sensitivity currently supports tracked paths only for one integer index tensor on dim0; "
-            "use gather/take/select for other differentiable indexing patterns");
-      }
+      bind_index_backward_(out, *this, indices);
     }
     return out;
   };
@@ -9175,49 +8749,15 @@ Series Series::index(pluss::msharp::RangeView::Of<ExtractSpec> specs) const {
     break;
   }
   if (mixed_adv_identity_only && has_advanced && dim_cursor == dim()) {
-    if (platform() == Platform::CPU) {
-      Series out = pluss::codem::native::cpu::index(*this, full_indices);
-      if (series_tape::recording_enabled() && series_tape::tracks_slope(*this)) {
-        bind_cpu_index_backward_(out, *this, full_indices);
-      }
-      return out;
-    }
-    if (platform() == Platform::CUDA) {
-      for (const auto& idx : full_indices) {
-        if (!idx.defined()) continue;
-        require_same_platform(*this, idx, "index");
-      }
-      const bool native_enabled = native::cuda::native_indexing_enabled();
-      const bool native_strict = native::cuda::native_indexing_strict();
-      const bool route_supported =
-          std::all_of(full_indices.begin(), full_indices.end(), [](const Series& i) { return i.defined(); }) &&
-          native::cuda::supports_index(*this, full_indices);
-      Series out = cuda_indexing_route_or_bridge_(
-          "index",
-          native_enabled,
-          native_strict,
-          route_supported,
-          [&]() { return pluss::codem::native::cpu::index(*this, full_indices); });
-      if (series_tape::recording_enabled() && series_tape::tracks_slope(*this)) {
-        if (supports_tracked_index_backward_(*this, full_indices)) {
-          bind_single_integer_index_backward_(out, *this, full_indices.front());
-        } else if (!full_indices.empty()) {
-          PLUSS_FAIL(
-              "index: reverse-mode sensitivity currently supports tracked paths only for one integer index tensor on dim0; "
-              "use gather/take/select for other differentiable indexing patterns");
-        }
-      }
-      return out;
-    }
-    // MPS keeps the existing conservative path for mixed-index forms.
+    return run_index(indices_here(full_indices));
   }
 
   if (!requested_all_advanced) {
     return extract(specs);
   }
 
-  return dispatch_advanced(pack_advanced_indices(
-      std::span<const ExtractSpec>(requested.data(), requested.size())));
+  return run_index(indices_here(pack_advanced_indices(
+      std::span<const ExtractSpec>(requested.data(), requested.size()))));
 }
 Series Series::take(const Series& index) const {
   require_same_platform(*this, index, "take");
@@ -9261,15 +8801,9 @@ Series Series::take(const Series& index) const {
       out = pluss::codem::native::cpu::take(cpu_self, cpu_idx).to(Platform::MPS);
     }
   } else if (platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_indexing_enabled();
-    const bool native_strict = native::cuda::native_indexing_strict();
-    const bool route_supported = native::cuda::supports_take(*this, index);
-    out = cuda_indexing_route_or_bridge_(
-        "take",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() { return pluss::codem::native::cpu::take(*this, index); });
+    PLUSS_CHECK(index.scalar_type() == ScalarType::Int64, "take: index must be int64");
+    const std::vector<Series> flat_index{index};
+    out = pluss::codem::native::cpu::index(this->detach().contiguous().reshape({numel()}), flat_index);
   } else {
     require_backend_dispatch_supported_(platform(), "take");
     out = pluss::codem::native::cpu::take(*this, index);
@@ -9381,16 +8915,12 @@ Series Series::put_raw_(const Series& index, const Series& source, bool accumula
     return finish_direct_inplace_value_op_(*this);
   }
   if (platform() == Platform::CUDA) {
-    const bool native_enabled = native::cuda::native_indexing_enabled();
-    const bool native_strict = native::cuda::native_indexing_strict();
-    const bool route_supported = native::cuda::supports_put(*this, index, src, accumulate);
-    Series out = cuda_indexing_route_or_bridge_(
-        "put_",
-        native_enabled,
-        native_strict,
-        route_supported,
-        [&]() { return pluss::codem::native::cpu::put(*this, index, src, accumulate); });
-    this->copy_(out);
+    PLUSS_CHECK(index.scalar_type() == ScalarType::Int64, "put_: index must be int64");
+    PLUSS_CHECK(src.numel() == 1 || src.numel() == index.numel(), "put_: src must be scalar or same numel as index");
+    const std::vector<Series> flat_index{index.reshape({index.numel()})};
+    const Series values = src.numel() == 1 ? src.reshape({1}) : src.contiguous().reshape({index.numel()});
+    const Series flat = this->detach().contiguous().reshape({numel()});
+    this->copy_(pluss::codem::native::cpu::index_put(flat, flat_index, values, accumulate).reshape(sizes()));
     return finish_direct_inplace_value_op_(*this);
   }
   require_backend_dispatch_supported_(platform(), "put_");
@@ -10404,11 +9934,16 @@ Series Series::cumsum(std::int64_t dim, bool keepdim) const {
     const bool native_enabled = native::cuda::native_scan_enabled();
     const bool native_strict = native::cuda::native_scan_strict();
     const bool route_supported = native::cuda::supports_cumsum_scan(a, dim);
-    return cuda_scan_route_or_bridge_(
+    return cuda_device_or_bridge_(
         "cumsum",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          Series r = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), platform());
+          if (!native::cuda::run_scan(a, dim, /*product=*/false, r)) return pluss::series::undefined();
+          maybe_link_unary_op_(r, *this, "cumsum", [dim](const Series& out_sens) {
+            return reverse_dim_(reverse_dim_(out_sens, dim).cumsum(dim), dim);
+          });
+          return r;
+        },
         [&]() {
           Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), platform());
           native::cpu::cumsum_dim(a, dim, out);
@@ -10511,7 +10046,7 @@ static void bind_cumprod_backward_(
   link->op_name = "cumprod";
   link->parents = {input};
   link->propagate = [input, dim](const Series& out_sens) {
-    series_tape::NoGradGuard no_grad;
+    series_tape::DisableGrad no_grad;
     const auto shape = std::vector<std::int64_t>(input.sizes().begin(), input.sizes().end());
     const auto n = shape[static_cast<std::size_t>(dim)];
     std::int64_t outer = 1;
@@ -10523,7 +10058,7 @@ static void bind_cumprod_backward_(
     if (complex_scalar_type_(input.scalar_type())) {
       const Series x = input.to(Platform::CPU, ScalarType::Complex128).contiguous();
       const Series sens = out_sens.to(Platform::CPU, ScalarType::Complex128).contiguous();
-      grad = pluss::codem::factory::zeros(shape, ScalarType::Complex128);
+      grad = pluss::codem::factory::zeros(shape, ScalarType::Complex128, Platform::CPU);
       const auto* xp = reinterpret_cast<const Complex128*>(x.raw_data());
       const auto* gp = reinterpret_cast<const Complex128*>(sens.raw_data());
       auto* destination = reinterpret_cast<Complex128*>(grad.raw_mutable_data());
@@ -10551,7 +10086,7 @@ static void bind_cumprod_backward_(
     } else {
       const Series x = input.to(Platform::CPU, ScalarType::Float64).contiguous();
       const Series sens = out_sens.to(Platform::CPU, ScalarType::Float64).contiguous();
-      grad = pluss::codem::factory::zeros(shape, ScalarType::Float64);
+      grad = pluss::codem::factory::zeros(shape, ScalarType::Float64, Platform::CPU);
       const auto* xp = reinterpret_cast<const double*>(x.raw_data());
       const auto* gp = reinterpret_cast<const double*>(sens.raw_data());
       auto* destination = reinterpret_cast<double*>(grad.raw_mutable_data());
@@ -10610,11 +10145,12 @@ Series Series::cumprod(std::int64_t dim, bool keepdim) const {
     const bool native_enabled = native::cuda::native_scan_enabled();
     const bool native_strict = native::cuda::native_scan_strict();
     const bool route_supported = native::cuda::supports_cumprod_scan(a, dim);
-    out = cuda_scan_route_or_bridge_(
+    out = cuda_device_or_bridge_(
         "cumprod",
-        native_enabled,
-        native_strict,
-        route_supported,
+        [&]() -> Series {
+          Series r = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), platform());
+          return native::cuda::run_scan(a, dim, /*product=*/true, r) ? r : pluss::series::undefined();
+        },
         [&]() {
           Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), platform());
           native::cpu::cumprod_dim(a, dim, out);

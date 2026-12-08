@@ -600,7 +600,7 @@ void print(const std::vector<Result> &results, bool csv) {
 int main(int argc, char **argv) {
   try {
     const Config config = parse(argc, argv);
-    pluss::NoGradGuard no_grad;
+    pluss::DisableGrad no_grad;
     std::vector<Result> results;
     const auto run = [&](Platform platform, std::string_view name) {
       if (config.domain == "periodic" || config.domain == "all")

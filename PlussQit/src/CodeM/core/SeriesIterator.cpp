@@ -1,10 +1,13 @@
 #include "CodeM/core/SeriesIterator.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/SeriesImpl.h"
+#include "CodeM/native/cuda/CUDARuntime.h"
+#include "CodeM/native/cuda/ElementwiseOps.h"
 #include "MSharp/Parallel.h"
 
 #include <algorithm>
 #include <cstring>
+#include <optional>
 
 namespace pluss::codem {
 
@@ -391,11 +394,23 @@ void SeriesIterator::copy_out_from_in(const Series& in, Series& out) const {
       (std::size_t)in.dim() == shape_.size() &&
       (std::size_t)out.dim() == shape_.size() &&
       std::equal(shape_.begin(), shape_.end(), out.sizes().begin())) {
+    if (in.platform() == Platform::CUDA && out.platform() == Platform::CUDA) {
+      PLUSS_CHECK(native::cuda::copy_device_to_device(out.device_data(), in.device_data(),
+                                                      (std::size_t)numel() * dt.itemsize),
+                  "copy: CUDA device copy failed");
+      return;
+    }
     std::memcpy(out.raw_mutable_data(), in.raw_data(), (std::size_t)numel() * dt.itemsize);
     return;
   }
 
   if (numel() == 0) return;
+  if (in.platform() == Platform::CUDA && out.platform() == Platform::CUDA && native::cuda::run_copy(in, out)) return;
+  std::optional<native::cuda::HostScope> scope;
+  if (in.platform() == Platform::CUDA) {
+    native::cuda::note_host_access("contiguous/clone of a strided view");
+    scope.emplace();
+  }
   switch (dt.itemsize) {
     case 1: strided_copy_<std::uint8_t>(in.raw_data(), const_cast<std::byte*>(out.raw_data()), shape_, a_strides_, o_strides_); return;
     case 2: strided_copy_<std::uint16_t>(in.raw_data(), const_cast<std::byte*>(out.raw_data()), shape_, a_strides_, o_strides_); return;

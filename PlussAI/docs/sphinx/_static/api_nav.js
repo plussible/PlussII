@@ -4544,8 +4544,8 @@ window.APIREF_NAV_ALL = [
           },
           {
             "type": "class",
-            "label": "NoGradGuard",
-            "page": "api/ice/no_grad/NoGradGuard.html"
+            "label": "DisableGrad",
+            "page": "api/ice/no_grad/DisableGrad.html"
           }
         ]
       },
@@ -6366,8 +6366,8 @@ window.APIREF_NAV_ALL = [
           },
           {
             "type": "class",
-            "label": "NoGradGuard",
-            "page": "api/nn/grad/NoGradGuard.html"
+            "label": "DisableGrad",
+            "page": "api/nn/grad/DisableGrad.html"
           }
         ]
       },

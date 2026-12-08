@@ -47,6 +47,7 @@ The two keys binned into the 2D histogram grid.
 | `align` | Inner | Reconciles the two keys before plotting. |
 | `align_by` | Auto | Chooses label or position matching. |
 | `pad_scalar` | 0 | Fill value when scalar padding is selected. |
+| `ragged` | unset | A full [ragged policy](../catalog/ragged.md). It comes before the three settings above; with it unset and those three at their defaults, the catalog's own policy applies. |
 
 Pass histogram settings through `Hist3DPlotOptions`; the Catalog wrapper also exposes the alignment settings directly.
 

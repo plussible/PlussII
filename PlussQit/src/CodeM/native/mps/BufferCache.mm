@@ -1,270 +1,160 @@
 #include "CodeM/native/mps/BufferCache.h"
 
 #include "CodeM/core/Errors.h"
+#include "CodeM/native/mps/BufferCacheMM.h"
 #include "CodeM/native/mps/MPSAllocatorMM.h"
-#include "CodeM/native/mps/MPSRuntime.h"
+#include "CodeM/native/mps/MPSRuntimeMM.h"
 
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
 #include <mutex>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 
 namespace pluss::codem::native::mps {
 namespace {
 
-struct CacheEntry {
+// What is known about one storage's use by the GPU since the CPU last waited for it.
+struct SharedState {
   id<MTLBuffer> buffer{nil};
-  std::size_t nbytes{0};
-  bool host_dirty{true};
-  bool device_dirty{false};
-  bool device_valid{false};
-  id<MTLCommandBuffer> pending{nil};
+  id<MTLCommandBuffer> writer{nil};  // the last one known to write
+  bool written{false};               // bound for writing, the writer not named yet
+  bool used{false};                  // bound at all
 };
 
-std::mutex& cache_mu_() {
-  static std::mutex mu;
-  return mu;
+// Never destroyed: Series held in static variables are released after other statics are gone.
+std::mutex& mu_() {
+  static auto* mu = new std::mutex();
+  return *mu;
 }
 
-std::unordered_map<const SeriesImpl*, CacheEntry>& cache_() {
-  static std::unordered_map<const SeriesImpl*, CacheEntry> map;
-  return map;
-}
-// A superset of the entries whose device copy is newer than their host copy: filled when an entry is marked dirty,
-// pruned lazily when the scan finds it clean. Lets the view write-back look only at these instead of the whole cache.
-std::unordered_set<const SeriesImpl*>& maybe_dirty_() {
-  static std::unordered_set<const SeriesImpl*> set;
-  return set;
+std::unordered_map<const std::byte*, SharedState>& states_() {
+  static auto* map = new std::unordered_map<const std::byte*, SharedState>();
+  return *map;
 }
 
-const SeriesImpl* impl_of_(const SeriesBase& s) noexcept {
-  return s.unsafe_impl();
+SharedState* state_of_(const SeriesBase& s) {
+  const auto found = states_().find(s.unsafe_impl()->storage().data());
+  return found == states_().end() ? nullptr : &found->second;
 }
 
-std::byte* host_ptr_mut_(const SeriesBase& s) noexcept {
-  const auto* impl = s.unsafe_impl();
-  return (impl == nullptr) ? nullptr : const_cast<std::byte*>(impl->raw_data());
-}
+bool on_metal_(const SeriesBase& s) { return s.defined() && s.platform() == Platform::MPS; }
 
-const std::byte* host_ptr_const_(const SeriesBase& s) noexcept {
-  const auto* impl = s.unsafe_impl();
-  return (impl == nullptr) ? nullptr : impl->raw_data();
-}
-
-void wait_pending_(CacheEntry& e);
-// A view (slice, narrow, reshape of a slice, ...) is its own Series handle with its own cache entry but shares host storage
-// with its base. If the base was last written on the device its host bytes are stale, so a view uploading from host would
-// read garbage. Before any host -> device upload, write back every other device-dirty entry whose host range overlaps it.
-// Called with cache_mu_() held.
-void sync_overlapping_dirty_entries_(const CacheEntry* self, const std::byte* host, std::size_t nbytes) {
-  auto& dirty = maybe_dirty_();
-  for (auto it = dirty.begin(); it != dirty.end();) {
-    const SeriesImpl* impl = *it;
-    auto found = cache_().find(impl);
-    if (found == cache_().end() || !found->second.device_dirty) {
-      it = dirty.erase(it);
-      continue;
-    }
-    ++it;
-    CacheEntry& other = found->second;
-    if (&other == self || other.buffer == nil || other.nbytes == 0) {
-      continue;
-    }
-    const std::byte* other_host = impl->raw_data();
-    if (other_host == nullptr) {
-      continue;
-    }
-    const bool overlaps = other_host < host + nbytes && host < other_host + other.nbytes;
-    if (!overlaps) {
-      continue;
-    }
-    wait_pending_(other);
-    std::memcpy(const_cast<std::byte*>(other_host), [other.buffer contents], other.nbytes);
-    other.device_dirty = false;
-    other.host_dirty = false;
-    other.device_valid = true;
-  }
-}
-
-void wait_pending_(CacheEntry& e) {
-  if (e.pending != nil) {
-    [e.pending waitUntilCompleted];
-    e.pending = nil;
-  }
-}
-
-void release_entry_buffer_(CacheEntry& e) {
-  if (e.buffer != nil) {
-    // e.pending only covers this entry's own last WRITE -- it says nothing
-    // about later ops that read this same buffer as an input afterward
-    // (ensure_device_buffer_for_read hands out the buffer without recording
-    // who reads it). Those reads are still real in-flight GPU work, and
-    // this buffer is about to go back into the shared pool for a totally
-    // unrelated allocation, which will memcpy new data into it from the
-    // CPU. Draining the whole queue here -- cheap, since a single MTLCommand
-    // Queue completes buffers in commit order, so waiting on the latest one
-    // proves everything earlier (including those reads) has also finished --
-    // is what actually closes that race, not just waiting on e.pending.
+void wait_for_writes_(SharedState& state) {
+  if (state.written) {
     wait_for_all_submitted_work();
-    release_pooled_buffer_mm(e.buffer);
-    e.buffer = nil;
-    e.nbytes = 0;
-    e.device_valid = false;
-    e.device_dirty = false;
+    state.used = false;
+  } else if (state.writer != nil) {
+    [state.writer waitUntilCompleted];
   }
+  state.written = false;
+  state.writer = nil;
+}
+
+Binding bind_(const SeriesBase& s, std::size_t nbytes, bool writing) {
+  if (!on_metal_(s)) {
+    throw_error("MPS: expected a defined Series on Metal");
+  }
+  std::scoped_lock lock(mu_());
+  SharedState* state = state_of_(s);
+  if (state == nullptr) {
+    throw_error("MPS: this Series does not live in Metal memory");
+  }
+  const SeriesImpl* impl = s.unsafe_impl();
+  const auto offset = static_cast<std::size_t>(impl->raw_data() - impl->storage().data());
+  if (offset + nbytes > static_cast<std::size_t>(state->buffer.length)) {
+    throw_error("MPS: a kernel asked for " + std::to_string(nbytes) + " bytes at offset " + std::to_string(offset) +
+                ", beyond the Series' memory");
+  }
+  state->used = true;
+  if (writing) state->written = true;
+  return {(__bridge void*)state->buffer, offset};
 }
 
 } // namespace
 
-void sync_host_if_needed(const SeriesBase& s) {
-  if (!s.defined() || s.platform() != Platform::MPS) {
-    return;
-  }
-  std::scoped_lock lock(cache_mu_());
-  auto it = cache_().find(impl_of_(s));
-  if (it == cache_().end()) {
-    return;
-  }
-  auto& e = it->second;
-  wait_pending_(e);
-  if (!e.device_dirty || e.buffer == nil || e.nbytes == 0) {
-    return;
-  }
-  auto* host = host_ptr_mut_(s);
-  if (host == nullptr) {
-    throw_error("MPS cache sync: null host storage");
-  }
-  std::memcpy(host, [e.buffer contents], e.nbytes);
-  e.device_dirty = false;
-  e.host_dirty = false;
-  e.device_valid = true;
-}
-
-void mark_host_data_dirty(const SeriesBase& s) noexcept {
-  if (!s.defined() || s.platform() != Platform::MPS) {
-    return;
-  }
-  std::scoped_lock lock(cache_mu_());
-  auto it = cache_().find(impl_of_(s));
-  if (it == cache_().end()) {
-    return;
-  }
-  auto& e = it->second;
-  wait_pending_(e);
-  e.host_dirty = true;
-  e.device_dirty = false;
-}
-
-void* ensure_device_buffer_for_read(const SeriesBase& s, void* device_handle, std::size_t nbytes) {
-  if (!s.defined() || s.platform() != Platform::MPS) {
-    throw_error("MPS cache read: expected defined MPS Series");
-  }
+std::shared_ptr<std::byte> shared_memory(std::size_t nbytes) {
   if (!runtime_available()) {
-    throw_error(std::string("MPS cache read: ") + runtime_error_cstr());
+    throw_error(std::string("MPS: ") + runtime_error_cstr());
   }
-
-  id<MTLDevice> device = (__bridge id<MTLDevice>)device_handle;
-  if (device == nil) {
-    throw_error("MPS cache read: null MTLDevice");
-  }
-
-  const auto bytes = std::max<std::size_t>(nbytes, 1);
-  std::scoped_lock lock(cache_mu_());
-  auto& e = cache_()[impl_of_(s)];
-
-  if (e.buffer == nil || e.nbytes != bytes) {
-    wait_pending_(e);
-    release_entry_buffer_(e);
-    e.buffer = acquire_pooled_buffer_mm(device, bytes, "series_read");
-    if (e.buffer == nil) {
-      throw_error("MPS cache read: failed to allocate MTLBuffer");
+  @autoreleasepool {
+    id<MTLBuffer> buffer = acquire_pooled_buffer_mm(shared_device_mm(), nbytes, "series");
+    if (buffer == nil) {
+      throw_error("MPS: failed to allocate a Metal buffer of " + std::to_string(nbytes) + " bytes");
     }
-    e.nbytes = bytes;
-  }
-
-  if (e.host_dirty || !e.device_valid) {
-    const auto* host = host_ptr_const_(s);
-    if (host == nullptr) {
-      throw_error("MPS cache read: null host storage");
+    auto* data = reinterpret_cast<std::byte*>([buffer contents]);
+    {
+      std::scoped_lock lock(mu_());
+      states_()[data] = SharedState{buffer};
     }
-    // Only a handle whose storage another handle also holds (a view or alias) can be stale because of a device write made
-    // through that other handle; a sole owner's host bytes are only ever written through its own cache entry.
-    if (s.unsafe_impl()->storage().handle().use_count() > 2) {
-      sync_overlapping_dirty_entries_(&e, host, bytes);
-    }
-    std::memcpy([e.buffer contents], host, bytes);
-    e.host_dirty = false;
-    e.device_dirty = false;
-    e.device_valid = true;
+    return std::shared_ptr<std::byte>(data, [](std::byte* released) noexcept {
+      @autoreleasepool {
+        id<MTLBuffer> held = nil;
+        {
+          std::scoped_lock lock(mu_());
+          const auto found = states_().find(released);
+          if (found == states_().end()) return;
+          held = found->second.buffer;
+          states_().erase(found);
+        }
+        // Work that is still queued may use it, and the pool's next owner writes it from the CPU: it rejoins the pool
+        // once everything committed so far has completed, without waiting here.
+        defer_release_pooled_buffer_mm(held, latest_submitted_mm());
+      }
+    });
   }
-
-  return (__bridge void*)e.buffer;
 }
 
-void* ensure_device_buffer_for_write(const SeriesBase& s, void* device_handle, std::size_t nbytes) {
-  if (!s.defined() || s.platform() != Platform::MPS) {
-    throw_error("MPS cache write: expected defined MPS Series");
-  }
-  if (!runtime_available()) {
-    throw_error(std::string("MPS cache write: ") + runtime_error_cstr());
-  }
-
-  id<MTLDevice> device = (__bridge id<MTLDevice>)device_handle;
-  if (device == nil) {
-    throw_error("MPS cache write: null MTLDevice");
-  }
-
-  const auto bytes = std::max<std::size_t>(nbytes, 1);
-  std::scoped_lock lock(cache_mu_());
-  auto& e = cache_()[impl_of_(s)];
-
-  if (e.buffer == nil || e.nbytes != bytes) {
-    wait_pending_(e);
-    release_entry_buffer_(e);
-    e.buffer = acquire_pooled_buffer_mm(device, bytes, "series_write");
-    if (e.buffer == nil) {
-      throw_error("MPS cache write: failed to allocate MTLBuffer");
-    }
-    e.nbytes = bytes;
-  }
-
-  e.device_valid = true;
-  return (__bridge void*)e.buffer;
+void host_reads(const SeriesBase& s) {
+  if (!on_metal_(s)) return;
+  std::scoped_lock lock(mu_());
+  if (SharedState* state = state_of_(s)) wait_for_writes_(*state);
 }
 
-void mark_device_data_dirty(const SeriesBase& s, void* command_buffer_handle) noexcept {
-  if (!s.defined() || s.platform() != Platform::MPS) {
-    return;
-  }
-  std::scoped_lock lock(cache_mu_());
-  auto& e = cache_()[impl_of_(s)];
-  e.pending = (__bridge id<MTLCommandBuffer>)command_buffer_handle;
-  e.host_dirty = false;
-  e.device_dirty = true;
-  e.device_valid = true;
-  maybe_dirty_().insert(impl_of_(s));
+void host_writes(const SeriesBase& s) {
+  if (!on_metal_(s)) return;
+  std::scoped_lock lock(mu_());
+  SharedState* state = state_of_(s);
+  if (state == nullptr) return;
+  // Queued work may still be reading it: Metal does not see what the CPU writes.
+  if (state->used) wait_for_all_submitted_work();
+  *state = SharedState{state->buffer};
 }
 
-void erase_series_entry(const SeriesImpl* impl) noexcept {
-  if (impl == nullptr) {
-    return;
+Binding bind_read(const SeriesBase& s, std::size_t nbytes) { return bind_(s, nbytes, false); }
+Binding bind_write(const SeriesBase& s, std::size_t nbytes) { return bind_(s, nbytes, true); }
+
+void device_wrote(const SeriesBase& s, void* command_buffer_handle) noexcept {
+  if (!on_metal_(s)) return;
+  std::scoped_lock lock(mu_());
+  if (SharedState* state = state_of_(s)) {
+    state->writer = (__bridge id<MTLCommandBuffer>)command_buffer_handle;
+    state->written = false;
+    state->used = true;
   }
-  std::scoped_lock lock(cache_mu_());
-  auto it = cache_().find(impl);
-  if (it == cache_().end()) {
-    return;
+}
+
+id<MTLBuffer> at_start(const Bound& data) {
+  if (data.offset != 0) {
+    throw_error("MPS: a graph operation can only write a Series that starts its memory");
   }
-  wait_pending_(it->second);
-  release_entry_buffer_(it->second);
-  maybe_dirty_().erase(impl);
-  cache_().erase(it);
+  return data.buffer;
+}
+
+id<MTLBuffer> from_start(const Bound& data, std::size_t nbytes) {
+  if (data.offset == 0) return data.buffer;
+  // Its own buffer, not a pooled one: the work that reads it keeps it alive.
+  id<MTLBuffer> copy = [shared_device_mm() newBufferWithLength:nbytes options:MTLResourceStorageModeShared];
+  id<MTLCommandBuffer> cb = create_command_buffer_mm(shared_queue_mm());
+  id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
+  if (copy == nil || blit == nil) {
+    throw_error("MPS: failed to copy a view for a graph operation");
+  }
+  [blit copyFromBuffer:data.buffer sourceOffset:data.offset toBuffer:copy destinationOffset:0 size:nbytes];
+  [blit endEncoding];
+  submit_command_buffer_mm(cb, static_cast<std::int64_t>(nbytes));
+  return copy;
 }
 
 } // namespace pluss::codem::native::mps

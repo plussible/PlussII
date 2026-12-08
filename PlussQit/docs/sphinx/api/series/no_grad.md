@@ -1,13 +1,13 @@
 <!-- pluss-hand-authored -->
 
-# pluss::NoGradGuard
+# pluss::DisableGrad
 
 [Back to Series API Reference](../../series_api_reference)
 
 ## Public Types
 
 ```cpp
-pluss::NoGradGuard guard;
+pluss::DisableGrad guard;
 pluss::AutoGradMode mode(bool enabled);
 pluss::PauseRecording pause;
 ```
@@ -18,9 +18,9 @@ These are scope guards. Construct one at the beginning of a block; its effect
 lasts until control leaves that block, including when an exception unwinds the
 stack.
 
-## What NoGradGuard Does
+## What DisableGrad Does
 
-`pluss::NoGradGuard` temporarily stops new `Series` operations from joining the
+`pluss::DisableGrad` temporarily stops new `Series` operations from joining the
 reverse graph. It is intended for work whose derivatives will never be needed:
 evaluation, reporting, validation metrics, data-dependent masks, and constants
 computed from tracked values.
@@ -33,12 +33,12 @@ The distinction is about **operations**, not about changing the input:
   recorded normally again.
 
 That makes the guard different from [`detach()`](detach.md). `detach()` returns
-one graph-independent view. `NoGradGuard` establishes a temporary policy for
+one graph-independent view. `DisableGrad` establishes a temporary policy for
 every operation in a lexical scope.
 
 ## Choosing A Guard
 
-### `pluss::NoGradGuard`
+### `pluss::DisableGrad`
 
 Use this for the ordinary case: recording should be off for an entire block.
 It is concise, nestable, and restores the previous state automatically.
@@ -47,7 +47,7 @@ It is concise, nestable, and restores the previous state automatically.
 
 Use `pluss::AutoGradMode(false)` when code needs to choose the mode from a
 runtime condition. Use `pluss::AutoGradMode(true)` for a smaller nested block
-that must record even though an enclosing `NoGradGuard` disabled recording.
+that must record even though an enclosing `DisableGrad` disabled recording.
 On destruction, it restores the mode that was active before construction.
 
 ### `pluss::PauseRecording`
@@ -58,7 +58,7 @@ library code that must avoid recording its own bookkeeping without deciding
 whether the caller is generally in training or evaluation mode. Pauses are
 nestable and recording resumes only after the outermost pause ends.
 
-For application code, prefer `NoGradGuard`. Reach for `PauseRecording` when
+For application code, prefer `DisableGrad`. Reach for `PauseRecording` when
 writing infrastructure that may itself run inside another recording policy.
 
 ## Examples
@@ -74,7 +74,7 @@ weights.tracks_slope_(true);
 
 pluss::Series prediction;
 {
-  pluss::NoGradGuard guard;
+  pluss::DisableGrad guard;
   prediction = weights.square();
 }
 
@@ -105,7 +105,7 @@ x.tracks_slope_(true);
 
 pluss::Series report;
 {
-  pluss::NoGradGuard guard;
+  pluss::DisableGrad guard;
   report = x.mul(10.0);
 }
 
@@ -138,7 +138,7 @@ x.tracks_slope_(true);
 pluss::Series outside_graph;
 pluss::Series inside_graph;
 {
-  pluss::NoGradGuard guard;
+  pluss::DisableGrad guard;
   outside_graph = x.add(1.0);
 
   {
@@ -221,7 +221,7 @@ lexical lifetime is what makes restoration predictable and exception-safe.
 
 ## Summary
 
-Use `pluss::NoGradGuard` to perform real `Series` computations without building
+Use `pluss::DisableGrad` to perform real `Series` computations without building
 new reverse links. Use `pluss::AutoGradMode` when the mode is selected
 explicitly, and `pluss::PauseRecording` for nestable infrastructure-level
 suspension. All three restore prior state automatically at scope exit.

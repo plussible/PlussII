@@ -2,7 +2,6 @@
 #include "CodeM/core/SeriesTape.h"
 #include "CodeM/core/ViewInvariants.h"
 #include "CodeM/core/Errors.h"
-#include "CodeM/native/mps/BufferCache.h"
 
 #include <atomic>
 #include <cstddef>
@@ -23,7 +22,6 @@ std::uint64_t allocate_series_impl_id_() noexcept {
 } // namespace
 
 SeriesImpl::~SeriesImpl() {
-  native::mps::erase_series_entry(this);
   series_tape::purge_impl_state(this);
 }
 

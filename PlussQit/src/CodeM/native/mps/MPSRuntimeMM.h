@@ -27,6 +27,10 @@ inline void submit_command_buffer_mm(id<MTLCommandBuffer> cb, std::int64_t work_
   submit_command_buffer((__bridge void*)cb, work_items_hint);
 }
 
+// The command buffer committed last on the shared queue, or nil. Buffers complete in commit order, so once it has
+// completed, all work submitted before this call has.
+id<MTLCommandBuffer> latest_submitted_mm() noexcept;
+
 inline void wait_command_buffer_mm(id<MTLCommandBuffer> cb) {
   wait_command_buffer((__bridge void*)cb);
 }

@@ -16,6 +16,7 @@
 #include "CodeM/native/cpu/BlasGemm.h"
 #include "CodeM/native/cuda/CUDARuntime.h"
 #include "CodeM/native/cuda/LinalgOps.h"
+#include "CodeM/native/cuda/Solvers.h"
 #include "CodeM/native/mps/Linalg.h"
 #include "pluss/codem/series_factory.h"
 #include "pluss/subsp/linearalg/linearalg.h"
@@ -680,7 +681,9 @@ void bind_svd_group_backward_(
   auto group_link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   group_link->op_name = "subsp::linearalg::svd";
   group_link->parents = {a};
-  group_link->propagate = [a, decomposition, state, full_matrices](const Series&) {
+  group_link->propagate = [a, u_values = ::pluss::codem::series_tape::separate(decomposition.u), s_values = ::pluss::codem::series_tape::separate(decomposition.s),
+                           vh_values = ::pluss::codem::series_tape::separate(decomposition.vh), state, full_matrices](const Series&) {
+    const SvdDecomposition decomposition{u_values, s_values, vh_values};
     const auto k = decomposition.s.sizes().back();
     const Series u = full_matrices
         ? decomposition.u.slice(-1, 0, k).contiguous()
@@ -726,7 +729,7 @@ void bind_qr_backward_(const Series& out, const Series& a, const Series& q, cons
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = grad_is_q ? "subsp::linearalg::qr_q" : "subsp::linearalg::qr_r";
   link->parents = {a};
-  link->propagate = [a, q, r, grad_is_q, reduced](const Series& out_sens) {
+  link->propagate = [a, q = ::pluss::codem::series_tape::separate(q), r = ::pluss::codem::series_tape::separate(r), grad_is_q, reduced](const Series& out_sens) {
     const auto m = q.sizes()[static_cast<std::size_t>(q.dim() - 2)];
     const auto n = r.sizes()[static_cast<std::size_t>(r.dim() - 1)];
     PLUSS_CHECK(reduced || m <= n,
@@ -743,7 +746,7 @@ void bind_svd_backward_(const Series& out, const Series& a, const Series& u, con
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = slot == 0 ? "subsp::linearalg::svd_u" : (slot == 1 ? "subsp::linearalg::svd_s" : "subsp::linearalg::svd_vh");
   link->parents = {a};
-  link->propagate = [a, u, s, vh, slot, full_matrices](const Series& out_sens) {
+  link->propagate = [a, u = ::pluss::codem::series_tape::separate(u), s = ::pluss::codem::series_tape::separate(s), vh = ::pluss::codem::series_tape::separate(vh), slot, full_matrices](const Series& out_sens) {
     const auto k = s.sizes().back();
     Series reduced_u = full_matrices ? u.slice(-1, 0, k).contiguous() : u;
     Series reduced_vh = full_matrices ? vh.slice(-2, 0, k).contiguous() : vh;
@@ -896,7 +899,7 @@ void bind_pinverse_backward_(const Series& out, const Series& a) {
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::pinverse";
   link->parents = {a};
-  link->propagate = [a, out](const Series& out_sens) {
+  link->propagate = [a, out = ::pluss::codem::series_tape::SavedOutput(out)](const Series& out_sens) {
     const Series p = out;
     const Series p_h = matrix_adjoint_(p);
     const Series g = linalg_sensitivity_like_(out_sens, p);
@@ -921,7 +924,7 @@ void bind_inverse_backward_(const Series& out, const Series& a, const Series& in
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::inverse";
   link->parents = {a};
-  link->propagate = [a, inverse_out](const Series& out_sens) {
+  link->propagate = [a, inverse_out = ::pluss::codem::series_tape::SavedOutput(inverse_out)](const Series& out_sens) {
     const Series inv_h = matrix_adjoint_(inverse_out);
     Series grad = inv_h.matmul(out_sens).matmul(inv_h).neg();
     grad = linalg_sensitivity_like_(grad, a);
@@ -936,7 +939,8 @@ void bind_det_backward_(const Series& out, const Series& a, const Series& det_ou
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::det";
   link->parents = {a};
-  link->propagate = [a, det_out](const Series& out_sens) {
+  link->propagate = [a, saved = ::pluss::codem::series_tape::SavedOutput(det_out)](const Series& out_sens) {
+    const Series det_out = saved;
     Series inv_h = det_small_real_backward_factor_(a);
     if (!inv_h.defined()) {
       inv_h = matrix_adjoint_(inverse(a));
@@ -977,7 +981,8 @@ void bind_slogdet_backward_(const Series& out, const Series& a) {
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::slogdet";
   link->parents = {a};
-  link->propagate = [a, out](const Series& out_sens) {
+  link->propagate = [a, saved_out = ::pluss::codem::series_tape::SavedOutput(out)](const Series& out_sens) {
+    const Series out = saved_out;
     const std::int64_t last = static_cast<std::int64_t>(out_sens.dim()) - 1;
     Series logabs_sens = out_sens.select(last, 1);
     if (is_complex_scalar_(a.scalar_type())) {
@@ -1019,7 +1024,7 @@ void bind_triangular_solve_backward_(
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::triangular_solve";
   link->parents = {a, b};
-  link->propagate = [a, b, out, upper, unitriangular, ta, tb](const Series& out_sens) {
+  link->propagate = [a, b, out = ::pluss::codem::series_tape::SavedOutput(out), upper, unitriangular, ta, tb](const Series& out_sens) {
     const Series grad_b_raw = triangular_solve(matrix_adjoint_(a), out_sens, !upper, unitriangular);
     if (tb) {
       Series grad_b = grad_b_raw;
@@ -1048,7 +1053,7 @@ void bind_cholesky_solve_backward_(const Series& out, const Series& factor, cons
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::cholesky_solve";
   link->parents = {factor, b};
-  link->propagate = [factor, b, out, upper, tf, tb](const Series& out_sens) {
+  link->propagate = [factor, b, out = ::pluss::codem::series_tape::SavedOutput(out), upper, tf, tb](const Series& out_sens) {
     const Series grad_b_raw = cholesky_solve(factor, out_sens, upper);
     if (tb) {
       Series grad_b = grad_b_raw;
@@ -1087,7 +1092,7 @@ void bind_cholesky_backward_(const Series& out, const Series& a, bool upper) {
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::cholesky";
   link->parents = {a};
-  link->propagate = [a, out, upper](const Series& out_sens) {
+  link->propagate = [a, out = ::pluss::codem::series_tape::SavedOutput(out), upper](const Series& out_sens) {
     Series grad = cholesky_backward_(out, linalg_sensitivity_like_(out_sens, out), upper);
     grad = linalg_sensitivity_like_(grad, a);
     pluss::codem::series_tape::accumulate_sensitivity(a, grad);
@@ -1100,7 +1105,7 @@ void bind_cholesky_inverse_backward_(const Series& out, const Series& factor, bo
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::cholesky_inverse";
   link->parents = {factor};
-  link->propagate = [factor, out, upper](const Series& out_sens) {
+  link->propagate = [factor, out = ::pluss::codem::series_tape::SavedOutput(out), upper](const Series& out_sens) {
     const Series out_h = matrix_adjoint_(out);
     Series grad_a = out_h.matmul(out_sens).matmul(out_h).neg();
     const Series symmetric = grad_a.add(matrix_adjoint_(grad_a));
@@ -1120,7 +1125,7 @@ void bind_lu_solve_backward_(const Series& out, const Series& a, const Series& b
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::lu_solve";
   link->parents = {a, b};
-  link->propagate = [a, b, out, ta, tb](const Series& out_sens) {
+  link->propagate = [a, b, out = ::pluss::codem::series_tape::SavedOutput(out), ta, tb](const Series& out_sens) {
     Series rhs = out_sens;
     if (rhs.dim() == 1) rhs = rhs.unsqueeze(-1);
     Series grad_b = lu_solve(matrix_adjoint_(a), rhs);
@@ -1146,7 +1151,7 @@ void bind_qr_backward_lazy_(const Series& out, const Series& a, bool grad_is_q, 
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = grad_is_q ? "subsp::linearalg::qr_q" : "subsp::linearalg::qr_r";
   link->parents = {a};
-  link->propagate = [a, out, grad_is_q, reduced](const Series& out_sens) {
+  link->propagate = [a, out = ::pluss::codem::series_tape::SavedOutput(out), grad_is_q, reduced](const Series& out_sens) {
     const Series q = grad_is_q ? out : qr_q(a, reduced);
     const Series r = grad_is_q ? qr_r(a, reduced) : out;
     const auto m = q.sizes()[static_cast<std::size_t>(q.dim() - 2)];
@@ -1169,7 +1174,7 @@ void bind_svd_backward_lazy_(
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = slot == 0 ? "subsp::linearalg::svd_u" : (slot == 1 ? "subsp::linearalg::svd_s" : "subsp::linearalg::svd_vh");
   link->parents = {a};
-  link->propagate = [a, out, slot, full_matrices](const Series& out_sens) {
+  link->propagate = [a, out = ::pluss::codem::series_tape::SavedOutput(out), slot, full_matrices](const Series& out_sens) {
     const SvdDecomposition decomposition = svd(a, full_matrices);
     const auto k = decomposition.s.sizes().back();
     Series reduced_u = full_matrices ? decomposition.u.slice(-1, 0, k).contiguous() : decomposition.u;
@@ -1196,7 +1201,7 @@ void bind_eigh_values_backward_(const Series &values, const Series &vectors,
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::eigvalsh";
   link->parents = {a};
-  link->propagate = [a, vectors](const Series &out_sens) {
+  link->propagate = [a, vectors = ::pluss::codem::series_tape::separate(vectors)](const Series &out_sens) {
     const Series grad_values =
         linalg_sensitivity_like_(out_sens, vectors).unsqueeze(-2);
     Series grad = vectors.mul(grad_values).matmul(matrix_adjoint_(vectors));
@@ -1214,7 +1219,7 @@ void bind_eigh_vectors_backward_(const Series &vectors, const Series &values,
   auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
   link->op_name = "subsp::linearalg::eigh_vectors";
   link->parents = {a};
-  link->propagate = [a, values, vectors](const Series &out_sens) {
+  link->propagate = [a, values = ::pluss::codem::series_tape::separate(values), vectors = ::pluss::codem::series_tape::separate(vectors)](const Series &out_sens) {
     const Series grad_vectors = linalg_sensitivity_like_(out_sens, vectors);
     const Series projected = matrix_adjoint_(vectors).matmul(grad_vectors);
     const Series eye = eye_matrix_like_(projected);
@@ -1487,14 +1492,9 @@ inline Series canonical_mps_native_f32_(const Series& x) {
 }
 
 inline void require_cuda_linalg_bridge_policy_(const char* op, bool allow_strict_native) {
-  if (pluss::codem::native::cuda::cpu_bridge_enabled() &&
-      (!pluss::codem::native::cuda::native_linalg_strict() || allow_strict_native)) {
-    return;
-  }
-  pluss::codem::throw_error(
-      std::string("subsp::linearalg::") + op +
-      ": CUDA bridge/native staging disabled by policy "
-      "(set PLUSS_CUDA_ALLOW_CPU_BRIDGE=1; for bridge fallback also set PLUSS_CUDA_NATIVE_LINALG_STRICT=0)");
+  PLUSS_CHECK(allow_strict_native || !pluss::codem::native::cuda::native_linalg_strict(),
+              std::string("subsp::linearalg::") + op + ": strict native CUDA route requested but kernel is unsupported");
+  pluss::codem::native::cuda::note_cpu_fallback(std::string("linearalg::") + op);
 }
 
 inline Series bridge_cpu_result_to_cuda_(const Series& cpu_result, const char* op_name, bool allow_strict_native = false) {
@@ -1506,25 +1506,15 @@ inline Series bridge_cpu_result_to_cuda_(const Series& cpu_result, const char* o
   return out.to(Platform::CUDA);
 }
 
-template <class CpuRouteFn>
-inline Series cuda_linalg_route_or_bridge_(
-    const char* op_name,
-    bool native_enabled,
-    bool native_strict,
-    bool route_supported,
-    CpuRouteFn&& cpu_route) {
-  if (native_enabled && route_supported) {
-    throw_cuda_linalg_unavailable_(op_name, native_enabled, native_strict, route_supported);
-  }
-  if (native_strict) {
-    pluss::codem::throw_error(
-        std::string("subsp::linearalg::") + op_name +
-        ": strict native CUDA route requested but kernel is unsupported");
-  }
-  if (pluss::codem::cuda_cpu_bridge_enabled()) {
-    return bridge_cpu_result_to_cuda_(cpu_route(), op_name);
-  }
-  throw_cuda_linalg_unavailable_(op_name, native_enabled, native_strict, route_supported);
+// The GPU solver when it can take this matrix; else the CPU route, reported.
+template <class DeviceFn, class CpuRouteFn>
+inline Series cuda_linalg_(const char* op_name, bool takes, DeviceFn&& device, CpuRouteFn&& cpu_route) {
+  if (takes) return device();
+  PLUSS_CHECK(!pluss::codem::native::cuda::native_linalg_strict(),
+              std::string("subsp::linearalg::") + op_name + ": strict native CUDA route requested but kernel is unsupported");
+  pluss::codem::native::cuda::note_cpu_fallback(std::string("linearalg::") + op_name);
+  const pluss::codem::native::cuda::HostScope scope;
+  return bridge_cpu_result_to_cuda_(cpu_route(), op_name);
 }
 
 inline Series matrix_power_native_(const Series& a, std::int64_t exp) {
@@ -1547,16 +1537,7 @@ inline Series matrix_power_native_(const Series& a, std::int64_t exp) {
 
 inline Series matrix_exp_native_(const Series& a) {
   require_square_2d_(a, "matrix_exp");
-  const auto values = a.to(Platform::CPU).to(ScalarType::Float64).contiguous().host<double>();
-  const auto n = a.sizes()[0];
-  double norm_inf = 0.0;
-  for (std::int64_t r = 0; r < n; ++r) {
-    double row_sum = 0.0;
-    for (std::int64_t c = 0; c < n; ++c) {
-      row_sum += std::abs(values[static_cast<std::size_t>(r * n + c)]);
-    }
-    norm_inf = std::max(norm_inf, row_sum);
-  }
+  const double norm_inf = a.numel() == 0 ? 0.0 : a.abs().sum(1).amax().item<double>();
   const std::int64_t squarings = norm_inf > 1.0
       ? static_cast<std::int64_t>(std::ceil(std::log2(norm_inf)))
       : 0;
@@ -2252,11 +2233,9 @@ inline QrDispatchCacheEntry compute_mps_qr_dispatch_(const Series& a, bool reduc
   return out;
 }
 
-inline const QrDispatchCacheEntry& cached_mps_qr_dispatch_(const Series& a, bool reduced) {
+inline QrDispatchCacheEntry cached_mps_qr_dispatch_(const Series& a, bool reduced) {
   if (a.platform() == Platform::MPS) {
-    static thread_local QrDispatchCacheEntry uncached{};
-    uncached = compute_mps_qr_dispatch_(a, reduced);
-    return uncached;
+    return compute_mps_qr_dispatch_(a, reduced);
   }
   static thread_local QrDispatchCacheEntry cache{};
   if (!cache.valid ||
@@ -2298,11 +2277,9 @@ inline SvdDispatchCacheEntry compute_mps_svd_dispatch_(const Series& a, bool ful
   return out;
 }
 
-inline const SvdDispatchCacheEntry& cached_mps_svd_dispatch_(const Series& a, bool full_matrices) {
+inline SvdDispatchCacheEntry cached_mps_svd_dispatch_(const Series& a, bool full_matrices) {
   if (a.platform() == Platform::MPS) {
-    static thread_local SvdDispatchCacheEntry uncached{};
-    uncached = compute_mps_svd_dispatch_(a, full_matrices);
-    return uncached;
+    return compute_mps_svd_dispatch_(a, full_matrices);
   }
   static thread_local SvdDispatchCacheEntry cache{};
   if (!cache.valid ||
@@ -2586,25 +2563,9 @@ Series det(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_det(a);
-    if (native_enabled && route_supported) {
-      std::string why{};
-      if (auto out = pluss::codem::native::cuda::try_det(a, &why); out.has_value()) {
-        bind_det_backward_(*out, a, *out);
-        return std::move(*out);
-      }
-      if (native_strict) {
-        pluss::codem::throw_error(
-            std::string("subsp::linearalg::det: strict native CUDA route failed: ") + why);
-      }
-    }
-    Series out = cuda_linalg_route_or_bridge_(
-        "det",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "det", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::det(a); },
         [&]() { return pluss::subsp::math::linalg::det(a.to(Platform::CPU)); });
     bind_det_backward_(out, a, out);
     return out;
@@ -2672,25 +2633,9 @@ Series inverse(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_inverse(a);
-    if (native_enabled && route_supported) {
-      std::string why{};
-      if (auto out = pluss::codem::native::cuda::try_inverse(a, &why); out.has_value()) {
-        bind_inverse_backward_(*out, a, *out);
-        return std::move(*out);
-      }
-      if (native_strict) {
-        pluss::codem::throw_error(
-            std::string("subsp::linearalg::inverse: strict native CUDA route failed: ") + why);
-      }
-    }
-    Series out = cuda_linalg_route_or_bridge_(
-        "inverse",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "inverse", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::inverse(a); },
         [&]() { return pluss::subsp::math::linalg::inverse(a.to(Platform::CPU)); });
     bind_inverse_backward_(out, a, out);
     return out;
@@ -2748,14 +2693,9 @@ Series cholesky(const Series& a, bool upper) {
         pluss::subsp::math::linalg::cholesky(a.to(Platform::CPU), upper), MpsBridgeOp::Cholesky, "cholesky"));
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_cholesky(a);
-    return finish(cuda_linalg_route_or_bridge_(
-        "cholesky",
-        native_enabled,
-        native_strict,
-        route_supported,
+    return finish(cuda_linalg_(
+        "cholesky", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::cholesky(a, upper); },
         [&]() { return pluss::subsp::math::linalg::cholesky(a.to(Platform::CPU), upper); }));
   }
   throw_platform_not_ready_("cholesky", a.platform());
@@ -2819,14 +2759,9 @@ Series logdet(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_logdet(a);
-    Series out = cuda_linalg_route_or_bridge_(
-        "logdet",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "logdet", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::det(a).log(); },
         [&]() { return pluss::subsp::math::linalg::logdet(a.to(Platform::CPU)); });
     bind_logdet_backward_(out, a);
     return out;
@@ -2893,14 +2828,9 @@ Series slogdet(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_slogdet(a);
-    Series out = cuda_linalg_route_or_bridge_(
-        "slogdet",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "slogdet", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::slogdet(a); },
         [&]() { return pluss::subsp::math::linalg::slogdet(a.to(Platform::CPU)); });
     bind_slogdet_backward_(out, a);
     return out;
@@ -2957,14 +2887,9 @@ Series matrix_power(const Series& a, std::int64_t n) {
     return finish(matrix_power_native_(a, n));
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_matrix_power(a);
-    return finish(cuda_linalg_route_or_bridge_(
-        "matrix_power",
-        native_enabled,
-        native_strict,
-        route_supported,
+    return finish(cuda_linalg_(
+        "matrix_power", true,
+        [&]() { return matrix_power_native_(a, n); },
         [&]() { return pluss::subsp::math::linalg::matrix_power(a.to(Platform::CPU), n); }));
   }
   throw_platform_not_ready_("matrix_power", a.platform());
@@ -3021,14 +2946,9 @@ Series matrix_exp(const Series &a) {
     return finish(matrix_exp_native_(a));
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_matrix_exp(a);
-    return finish(cuda_linalg_route_or_bridge_(
-        "matrix_exp",
-        native_enabled,
-        native_strict,
-        route_supported,
+    return finish(cuda_linalg_(
+        "matrix_exp", true,
+        [&]() { return matrix_exp_native_(a); },
         [&]() { return pluss::subsp::math::linalg::matrix_exp(a.to(Platform::CPU)); }));
   }
   throw_platform_not_ready_("matrix_exp", a.platform());
@@ -3111,14 +3031,9 @@ Series pinverse(const Series &a, double rcond) {
         pluss::subsp::math::linalg::pinverse(a.to(Platform::CPU), rcond), MpsBridgeOp::Pinverse, "pinverse"));
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_pinverse(a);
-    return finish(cuda_linalg_route_or_bridge_(
-        "pinverse",
-        native_enabled,
-        native_strict,
-        route_supported,
+    return finish(cuda_linalg_(
+        "pinverse", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::pinverse(a, rcond); },
         [&]() { return pluss::subsp::math::linalg::pinverse(a.to(Platform::CPU), rcond); }));
   }
   throw_platform_not_ready_("pinverse", a.platform());
@@ -3174,14 +3089,9 @@ Series qr_q(const Series& a, bool reduced) {
     return dispatch.qr.q;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_qr(a, reduced);
-    Series out = cuda_linalg_route_or_bridge_(
-        "qr_q",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "qr_q", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::qr(a, reduced).first; },
         [&]() { return pluss::subsp::math::linalg::qr(a.to(Platform::CPU), reduced).Q; });
     bind_qr_backward_lazy_(out, a, /*grad_is_q=*/true, reduced);
     return out;
@@ -3239,14 +3149,9 @@ Series qr_r(const Series& a, bool reduced) {
     return dispatch.qr.r;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_qr(a, reduced);
-    Series out = cuda_linalg_route_or_bridge_(
-        "qr_r",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "qr_r", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::qr(a, reduced).second; },
         [&]() { return pluss::subsp::math::linalg::qr(a.to(Platform::CPU), reduced).R; });
     bind_qr_backward_lazy_(out, a, /*grad_is_q=*/false, reduced);
     return out;
@@ -3279,8 +3184,11 @@ EigenDecomposition eigh(const Series &a, bool upper) {
     return finish(std::move(out));
   }
   if (a.platform() == Platform::CUDA) {
-    PLUSS_CHECK(pluss::codem::cuda_cpu_bridge_enabled(),
-                "subsp::linearalg::eigh: CUDA requires the CPU solver bridge");
+    if (pluss::codem::native::cuda::solvers::take(a)) {
+      auto [values, vectors] = pluss::codem::native::cuda::solvers::eigh(a, upper);
+      return finish(EigenDecomposition{values, vectors});
+    }
+    require_cuda_linalg_bridge_policy_("eigh", false);
     auto out = solve_cpu();
     out.values = out.values.to(Platform::CUDA).contiguous();
     out.vectors = out.vectors.to(Platform::CUDA).contiguous();
@@ -3368,38 +3276,18 @@ SvdDecomposition svd(const Series &a, bool full_matrices) {
   }
 
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_svd(a, full_matrices);
-    auto cpu_route = [&]() { return pluss::subsp::math::linalg::svd(a.to(Platform::CPU), full_matrices); };
-    if (native_enabled && route_supported) {
-      if (!pluss::codem::cuda_cpu_bridge_enabled()) {
-        throw_cuda_linalg_unavailable_("svd", native_enabled, native_strict, route_supported);
-      }
-      auto raw = cpu_route();
-      SvdDecomposition out{
-          bridge_cpu_result_to_cuda_(raw.U, "svd", /*allow_strict_native=*/true),
-          bridge_cpu_result_to_cuda_(raw.S, "svd", /*allow_strict_native=*/true),
-          bridge_cpu_result_to_cuda_(raw.Vh, "svd", /*allow_strict_native=*/true),
-      };
-      bind_svd_group_backward_(out, a, full_matrices);
-      return out;
+    SvdDecomposition out;
+    if (pluss::codem::native::cuda::solvers::take(a)) {
+      auto raw = pluss::codem::native::cuda::solvers::svd(a, full_matrices);
+      out = SvdDecomposition{raw.u, raw.s, raw.vh};
+    } else {
+      require_cuda_linalg_bridge_policy_("svd", false);
+      const pluss::codem::native::cuda::HostScope scope;
+      auto raw = pluss::subsp::math::linalg::svd(a.to(Platform::CPU), full_matrices);
+      out = SvdDecomposition{raw.U.to(Platform::CUDA), raw.S.to(Platform::CUDA), raw.Vh.to(Platform::CUDA)};
     }
-    if (native_strict) {
-      pluss::codem::throw_error(
-          "subsp::linearalg::svd: strict native CUDA route requested but kernel is unsupported");
-    }
-    if (pluss::codem::cuda_cpu_bridge_enabled()) {
-      auto raw = cpu_route();
-      SvdDecomposition out{
-          bridge_cpu_result_to_cuda_(raw.U, "svd"),
-          bridge_cpu_result_to_cuda_(raw.S, "svd"),
-          bridge_cpu_result_to_cuda_(raw.Vh, "svd"),
-      };
-      bind_svd_group_backward_(out, a, full_matrices);
-      return out;
-    }
-    throw_cuda_linalg_unavailable_("svd", native_enabled, native_strict, route_supported);
+    bind_svd_group_backward_(out, a, full_matrices);
+    return out;
   }
 
   throw_platform_not_ready_("svd", a.platform());
@@ -3455,14 +3343,9 @@ Series svd_u(const Series& a, bool full_matrices) {
     return dispatch.svd.u;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_svd(a, full_matrices);
-    Series out = cuda_linalg_route_or_bridge_(
-        "svd_u",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "svd_u", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::svd(a, full_matrices).u; },
         [&]() { return pluss::subsp::math::linalg::svd(a.to(Platform::CPU), full_matrices).U; });
     bind_svd_backward_lazy_(out, a, /*slot=*/0, full_matrices);
     return out;
@@ -3520,14 +3403,9 @@ Series svd_s(const Series& a, bool full_matrices) {
     return dispatch.svd.s;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_svd(a, full_matrices);
-    Series out = cuda_linalg_route_or_bridge_(
-        "svd_s",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "svd_s", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::svd(a, full_matrices).s; },
         [&]() { return pluss::subsp::math::linalg::svd(a.to(Platform::CPU), full_matrices).S; });
     bind_svd_backward_lazy_(out, a, /*slot=*/1, full_matrices);
     return out;
@@ -3585,14 +3463,9 @@ Series svd_vh(const Series& a, bool full_matrices) {
     return dispatch.svd.vh;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_svd(a, full_matrices);
-    Series out = cuda_linalg_route_or_bridge_(
-        "svd_vh",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "svd_vh", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::svd(a, full_matrices).vh; },
         [&]() { return pluss::subsp::math::linalg::svd(a.to(Platform::CPU), full_matrices).Vh; });
     bind_svd_backward_lazy_(out, a, /*slot=*/2, full_matrices);
     return out;
@@ -3702,14 +3575,9 @@ Series triangular_solve(const Series& a, const Series& b, bool upper, bool unitr
     return out;
   }
   if (a.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_triangular_solve(a, b);
-    Series out = cuda_linalg_route_or_bridge_(
-        "triangular_solve",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "triangular_solve", pluss::codem::native::cuda::solvers::take(a),
+        [&]() { return pluss::codem::native::cuda::solvers::triangular_solve(a, b, upper, unitriangular); },
         [&]() {
           return pluss::subsp::math::linalg::triangular_solve(
               b.to(Platform::CPU), a.to(Platform::CPU), upper, unitriangular);
@@ -3835,14 +3703,9 @@ Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
     return out;
   }
   if (factor.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_cholesky_solve(factor, b);
-    Series out = cuda_linalg_route_or_bridge_(
-        "cholesky_solve",
-        native_enabled,
-        native_strict,
-        route_supported,
+    Series out = cuda_linalg_(
+        "cholesky_solve", pluss::codem::native::cuda::solvers::take(factor),
+        [&]() { return pluss::codem::native::cuda::solvers::cholesky_solve(factor, b, upper); },
         [&]() {
           return pluss::subsp::math::linalg::cholesky_solve(
               b.to(Platform::CPU), factor.to(Platform::CPU), upper);
@@ -3934,14 +3797,9 @@ Series cholesky_inverse(const Series& factor, bool upper) {
         "cholesky_inverse"));
   }
   if (factor.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_cholesky_inverse(factor);
-    return finish(cuda_linalg_route_or_bridge_(
-        "cholesky_inverse",
-        native_enabled,
-        native_strict,
-        route_supported,
+    return finish(cuda_linalg_(
+        "cholesky_inverse", pluss::codem::native::cuda::solvers::take(factor),
+        [&]() { return pluss::codem::native::cuda::solvers::cholesky_solve(factor, eye_like_(factor), upper); },
         [&]() { return pluss::subsp::math::linalg::cholesky_inverse(factor.to(Platform::CPU), upper); }));
   }
   throw_platform_not_ready_("cholesky_inverse", factor.platform());
@@ -4037,14 +3895,9 @@ Series lu_solve(const Series& lu, const Series& b) {
         "lu_solve"));
   }
   if (lu.platform() == Platform::CUDA) {
-    const bool native_enabled = pluss::codem::native::cuda::native_linalg_enabled();
-    const bool native_strict = pluss::codem::native::cuda::native_linalg_strict();
-    const bool route_supported = pluss::codem::native::cuda::supports_lu_solve(lu, b);
-    return finish(cuda_linalg_route_or_bridge_(
-        "lu_solve",
-        native_enabled,
-        native_strict,
-        route_supported,
+    return finish(cuda_linalg_(
+        "lu_solve", pluss::codem::native::cuda::solvers::take(lu),
+        [&]() { return pluss::codem::native::cuda::solvers::solve(lu, b); },
         [&]() { return pluss::subsp::math::linalg::lu_solve(b.to(Platform::CPU), lu.to(Platform::CPU)); }));
   }
   throw_platform_not_ready_("lu_solve", lu.platform());

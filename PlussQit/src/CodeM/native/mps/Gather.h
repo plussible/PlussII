@@ -6,5 +6,11 @@ namespace pluss::codem::native::mps {
 
 bool supports_gather(ScalarType input_dt, ScalarType index_dt) noexcept;
 void gather(const Series& input, std::int64_t dim, const Series& index, Series& out);
+// `out` becomes `input` (contiguous, same shape) reversed along `dim`, for elements of 1, 2, 4 or 8 bytes.
+void flip(const Series& input, std::int64_t dim, Series& out);
+// Whether strided_copy takes `input`: elements of 1, 2, 4 or 8 bytes, rank up to 8, no negative strides, not empty.
+bool supports_strided_copy(const Series& input) noexcept;
+// `out` (contiguous, same shape and type, other storage) becomes `input`, whose strides may be anything, zero included.
+void strided_copy(const Series& input, Series& out);
 
 } // namespace pluss::codem::native::mps

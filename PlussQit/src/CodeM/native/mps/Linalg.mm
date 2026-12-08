@@ -108,10 +108,10 @@ LuWorkspace run_lu_factorization_(const Series& a, const char* op) {
   ws.status = pluss::codem::factory::zeros({1}, ScalarType::Int32).to(Platform::MPS).contiguous();
 
   @autoreleasepool {
-    id<MTLBuffer> lu_buf = ensure_device_buffer_for_read_mm(ws.lu, c.device, mat_bytes);
-    id<MTLBuffer> piv_buf = ensure_device_buffer_for_write_mm(ws.pivots, c.device, piv_bytes);
-    id<MTLBuffer> status_buf = ensure_device_buffer_for_write_mm(ws.status, c.device, status_bytes);
-    if (lu_buf == nil || piv_buf == nil || status_buf == nil) {
+    const Bound lu_buf = bind_read_mm(ws.lu, mat_bytes);
+    const Bound piv_buf = bind_write_mm(ws.pivots, piv_bytes);
+    const Bound status_buf = bind_write_mm(ws.status, status_bytes);
+    if (lu_buf.buffer == nil || piv_buf.buffer == nil || status_buf.buffer == nil) {
       fail_(std::string(op) + ": failed to allocate Metal buffers");
     }
 
@@ -132,23 +132,23 @@ LuWorkspace run_lu_factorization_(const Series& a, const char* op) {
                                                                           rowBytes:n * sizeof(std::uint32_t)
                                                                           dataType:MPSDataTypeUInt32];
 
-    MPSMatrix* lu_mat = [[MPSMatrix alloc] initWithBuffer:lu_buf
-                                                   offset:static_cast<NSUInteger>(ws.lu.storage_offset())
+    MPSMatrix* lu_mat = [[MPSMatrix alloc] initWithBuffer:lu_buf.buffer
+                                                   offset:lu_buf.offset
                                                descriptor:lu_desc];
-    MPSMatrix* piv_mat = [[MPSMatrix alloc] initWithBuffer:piv_buf
-                                                    offset:static_cast<NSUInteger>(ws.pivots.storage_offset())
+    MPSMatrix* piv_mat = [[MPSMatrix alloc] initWithBuffer:piv_buf.buffer
+                                                    offset:piv_buf.offset
                                                 descriptor:piv_desc];
 
     [lu_op encodeToCommandBuffer:cb
                     sourceMatrix:lu_mat
                     resultMatrix:lu_mat
                     pivotIndices:piv_mat
-                          status:status_buf];
+                          status:at_start(status_buf)];
 
     submit_command_buffer_mm(cb, ws.lu.numel());
-    mark_device_data_dirty_mm(ws.lu, cb);
-    mark_device_data_dirty_mm(ws.pivots, cb);
-    mark_device_data_dirty_mm(ws.status, cb);
+    device_wrote_mm(ws.lu, cb);
+    device_wrote_mm(ws.pivots, cb);
+    device_wrote_mm(ws.status, cb);
   }
   return ws;
 }
@@ -184,11 +184,11 @@ Series lu_solve_from_workspace_(const LuWorkspace& ws, const Series& b, const ch
     const std::size_t piv_bytes = static_cast<std::size_t>(n64) * sizeof(std::uint32_t);
     const std::size_t rhs_bytes = static_cast<std::size_t>(rhs_mat.numel()) * sizeof(float);
 
-    id<MTLBuffer> lu_buf = ensure_device_buffer_for_read_mm(ws.lu, c.device, lu_bytes);
-    id<MTLBuffer> piv_buf = ensure_device_buffer_for_read_mm(ws.pivots, c.device, piv_bytes);
-    id<MTLBuffer> rhs_buf = ensure_device_buffer_for_read_mm(rhs_mat, c.device, rhs_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out_mat, c.device, rhs_bytes);
-    if (lu_buf == nil || piv_buf == nil || rhs_buf == nil || out_buf == nil) {
+    const Bound lu_buf = bind_read_mm(ws.lu, lu_bytes);
+    const Bound piv_buf = bind_read_mm(ws.pivots, piv_bytes);
+    const Bound rhs_buf = bind_read_mm(rhs_mat, rhs_bytes);
+    const Bound out_buf = bind_write_mm(out_mat, rhs_bytes);
+    if (lu_buf.buffer == nil || piv_buf.buffer == nil || rhs_buf.buffer == nil || out_buf.buffer == nil) {
       fail_(std::string(op) + ": failed to allocate Metal buffers");
     }
 
@@ -214,17 +214,17 @@ Series lu_solve_from_workspace_(const LuWorkspace& ws, const Series& b, const ch
                                                                           rowBytes:n * sizeof(std::uint32_t)
                                                                           dataType:MPSDataTypeUInt32];
 
-    MPSMatrix* lu_mat = [[MPSMatrix alloc] initWithBuffer:lu_buf
-                                                   offset:static_cast<NSUInteger>(ws.lu.storage_offset())
+    MPSMatrix* lu_mat = [[MPSMatrix alloc] initWithBuffer:lu_buf.buffer
+                                                   offset:lu_buf.offset
                                                descriptor:lu_desc];
-    MPSMatrix* piv_mat = [[MPSMatrix alloc] initWithBuffer:piv_buf
-                                                    offset:static_cast<NSUInteger>(ws.pivots.storage_offset())
+    MPSMatrix* piv_mat = [[MPSMatrix alloc] initWithBuffer:piv_buf.buffer
+                                                    offset:piv_buf.offset
                                                 descriptor:piv_desc];
-    MPSMatrix* rhs = [[MPSMatrix alloc] initWithBuffer:rhs_buf
-                                                offset:static_cast<NSUInteger>(rhs_mat.storage_offset())
+    MPSMatrix* rhs = [[MPSMatrix alloc] initWithBuffer:rhs_buf.buffer
+                                                offset:rhs_buf.offset
                                             descriptor:rhs_desc];
-    MPSMatrix* out = [[MPSMatrix alloc] initWithBuffer:out_buf
-                                                offset:static_cast<NSUInteger>(out_mat.storage_offset())
+    MPSMatrix* out = [[MPSMatrix alloc] initWithBuffer:out_buf.buffer
+                                                offset:out_buf.offset
                                             descriptor:rhs_desc];
 
     [solver encodeToCommandBuffer:cb
@@ -234,7 +234,7 @@ Series lu_solve_from_workspace_(const LuWorkspace& ws, const Series& b, const ch
                    solutionMatrix:out];
 
     submit_command_buffer_mm(cb, out_mat.numel());
-    mark_device_data_dirty_mm(out_mat, cb);
+    device_wrote_mm(out_mat, cb);
   }
   return vector_rhs ? out_mat.reshape({n64}) : out_mat;
 }
@@ -332,9 +332,9 @@ Series cholesky_factor(const Series& a, bool upper) {
   Series status = pluss::codem::factory::zeros({1}, ScalarType::Int32).to(Platform::MPS).contiguous();
 
   @autoreleasepool {
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_read_mm(out, c.device, mat_bytes);
-    id<MTLBuffer> status_buf = ensure_device_buffer_for_write_mm(status, c.device, status_bytes);
-    if (out_buf == nil || status_buf == nil) {
+    const Bound out_buf = bind_read_mm(out, mat_bytes);
+    const Bound status_buf = bind_write_mm(status, status_bytes);
+    if (out_buf.buffer == nil || status_buf.buffer == nil) {
       fail_(std::string(op) + ": failed to allocate Metal buffers");
     }
 
@@ -349,15 +349,15 @@ Series cholesky_factor(const Series& a, bool upper) {
                                                                            columns:n
                                                                           rowBytes:n * sizeof(float)
                                                                           dataType:MPSDataTypeFloat32];
-    MPSMatrix* mat = [[MPSMatrix alloc] initWithBuffer:out_buf
-                                                offset:static_cast<NSUInteger>(out.storage_offset())
+    MPSMatrix* mat = [[MPSMatrix alloc] initWithBuffer:out_buf.buffer
+                                                offset:out_buf.offset
                                             descriptor:mat_desc];
 
-    [chol encodeToCommandBuffer:cb sourceMatrix:mat resultMatrix:mat status:status_buf];
+    [chol encodeToCommandBuffer:cb sourceMatrix:mat resultMatrix:mat status:at_start(status_buf)];
 
     submit_command_buffer_mm(cb, out.numel());
-    mark_device_data_dirty_mm(out, cb);
-    mark_device_data_dirty_mm(status, cb);
+    device_wrote_mm(out, cb);
+    device_wrote_mm(status, cb);
   }
 
   if (read_status_code_(status) != 0) {
@@ -365,7 +365,6 @@ Series cholesky_factor(const Series& a, bool upper) {
   }
   // MPS writes only one triangle; normalize the opposite half to explicit zeros
   // for deterministic parity with CPU paths.
-  sync_host_if_needed(out);
   auto* outp = reinterpret_cast<float*>(out.raw_mutable_data());
   for (std::int64_t i = 0; i < n64; ++i) {
     for (std::int64_t j = 0; j < n64; ++j) {
@@ -374,7 +373,6 @@ Series cholesky_factor(const Series& a, bool upper) {
       }
     }
   }
-  mark_host_data_dirty(out);
   return out;
 }
 
@@ -406,10 +404,10 @@ Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
     const std::size_t fac_bytes = static_cast<std::size_t>(factor.numel()) * sizeof(float);
     const std::size_t rhs_bytes = static_cast<std::size_t>(rhs_mat.numel()) * sizeof(float);
 
-    id<MTLBuffer> fac_buf = ensure_device_buffer_for_read_mm(factor, c.device, fac_bytes);
-    id<MTLBuffer> rhs_buf = ensure_device_buffer_for_read_mm(rhs_mat, c.device, rhs_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out_mat, c.device, rhs_bytes);
-    if (fac_buf == nil || rhs_buf == nil || out_buf == nil) {
+    const Bound fac_buf = bind_read_mm(factor, fac_bytes);
+    const Bound rhs_buf = bind_read_mm(rhs_mat, rhs_bytes);
+    const Bound out_buf = bind_write_mm(out_mat, rhs_bytes);
+    if (fac_buf.buffer == nil || rhs_buf.buffer == nil || out_buf.buffer == nil) {
       fail_(std::string(op) + ": failed to allocate Metal buffers");
     }
 
@@ -432,20 +430,20 @@ Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
                                                                           rowBytes:nrhs * sizeof(float)
                                                                           dataType:MPSDataTypeFloat32];
 
-    MPSMatrix* fac = [[MPSMatrix alloc] initWithBuffer:fac_buf
-                                                offset:static_cast<NSUInteger>(factor.storage_offset())
+    MPSMatrix* fac = [[MPSMatrix alloc] initWithBuffer:fac_buf.buffer
+                                                offset:fac_buf.offset
                                             descriptor:fac_desc];
-    MPSMatrix* rhs = [[MPSMatrix alloc] initWithBuffer:rhs_buf
-                                                offset:static_cast<NSUInteger>(rhs_mat.storage_offset())
+    MPSMatrix* rhs = [[MPSMatrix alloc] initWithBuffer:rhs_buf.buffer
+                                                offset:rhs_buf.offset
                                             descriptor:rhs_desc];
-    MPSMatrix* out = [[MPSMatrix alloc] initWithBuffer:out_buf
-                                                offset:static_cast<NSUInteger>(out_mat.storage_offset())
+    MPSMatrix* out = [[MPSMatrix alloc] initWithBuffer:out_buf.buffer
+                                                offset:out_buf.offset
                                             descriptor:rhs_desc];
 
     [solver encodeToCommandBuffer:cb sourceMatrix:fac rightHandSideMatrix:rhs solutionMatrix:out];
 
     submit_command_buffer_mm(cb, out_mat.numel());
-    mark_device_data_dirty_mm(out_mat, cb);
+    device_wrote_mm(out_mat, cb);
   }
   return vector_rhs ? out_mat.reshape({n64}) : out_mat;
 }

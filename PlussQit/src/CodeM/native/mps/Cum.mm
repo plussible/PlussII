@@ -380,9 +380,9 @@ void encode_cum_(id<MTLComputePipelineState> pso,
     const std::size_t item_size = element_size_for_cum_dtype_(in.scalar_type());
     const std::size_t in_bytes = static_cast<std::size_t>(in.numel()) * item_size;
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * item_size;
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(in, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(in, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_(std::string(op_name) + ": failed to allocate Metal buffers");
     }
 
@@ -395,8 +395,8 @@ void encode_cum_(id<MTLComputePipelineState> pso,
       fail_(std::string(op_name) + ": failed to create compute encoder");
     }
     [enc setComputePipelineState:pso];
-    [enc setBuffer:in_buf offset:0 atIndex:0];
-    [enc setBuffer:out_buf offset:0 atIndex:1];
+    set_buffer(enc, in_buf, 0);
+    set_buffer(enc, out_buf, 1);
     id<MTLBuffer> meta_buf = acquire_pooled_buffer_mm(c.device, sizeof(meta), op_name);
     if (meta_buf == nil) {
       fail_(std::string(op_name) + ": failed to allocate metadata buffer");
@@ -411,7 +411,7 @@ void encode_cum_(id<MTLComputePipelineState> pso,
     [enc dispatchThreads:MTLSizeMake(grid_n, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg, 1, 1)];
     [enc endEncoding];
     submit_command_buffer_mm(cb, out.numel());
-    mark_device_data_dirty_mm(out, cb);
+    device_wrote_mm(out, cb);
     defer_release_pooled_buffer_mm(meta_buf, cb);
   }
 }

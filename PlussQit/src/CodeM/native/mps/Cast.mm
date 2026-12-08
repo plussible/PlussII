@@ -620,9 +620,9 @@ void cast(const Series& in, Series& out) {
   @autoreleasepool {
     const std::size_t in_bytes = static_cast<std::size_t>(in.numel()) * dtype_bytes_(in.scalar_type());
     const std::size_t out_bytes = static_cast<std::size_t>(out.numel()) * dtype_bytes_(out.scalar_type());
-    id<MTLBuffer> in_buf = ensure_device_buffer_for_read_mm(in, c.device, in_bytes);
-    id<MTLBuffer> out_buf = ensure_device_buffer_for_write_mm(out, c.device, out_bytes);
-    if (in_buf == nil || out_buf == nil) {
+    const Bound in_buf = bind_read_mm(in, in_bytes);
+    const Bound out_buf = bind_write_mm(out, out_bytes);
+    if (in_buf.buffer == nil || out_buf.buffer == nil) {
       fail_("mps::cast: failed to allocate Metal buffers");
     }
 
@@ -640,8 +640,8 @@ void cast(const Series& in, Series& out) {
       fail_("mps::cast: failed to create compute encoder");
     }
     [enc setComputePipelineState:pso];
-    [enc setBuffer:in_buf offset:0 atIndex:0];
-    [enc setBuffer:out_buf offset:0 atIndex:1];
+    set_buffer(enc, in_buf, 0);
+    set_buffer(enc, out_buf, 1);
 
     const NSUInteger grid_n = static_cast<NSUInteger>(out.numel());
     NSUInteger tg = pso.maxTotalThreadsPerThreadgroup;
@@ -651,7 +651,7 @@ void cast(const Series& in, Series& out) {
     [enc endEncoding];
 
     submit_command_buffer_mm(cb, out.numel());
-    mark_device_data_dirty_mm(out, cb);
+    device_wrote_mm(out, cb);
   }
 }
 

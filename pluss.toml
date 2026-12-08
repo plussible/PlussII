@@ -337,6 +337,7 @@ sources = [
   "PlussAI/Ice/models/nlp/*.cpp",
   "PlussAI/Ice/models/rl/*.cpp",
   "PlussAI/Ice/models/ts/*.cpp",
+  "PlussAI/Ice/models/vision/*.cpp",
   "PlussAI/Lymph/src/*.cpp",
   "PlussAI/NodeB/core/*.cpp",
   "PlussAI/NodeB/embed/*.cpp",
@@ -747,6 +748,22 @@ public-link = [
   "-ladvapi32",
 ]
 
+# Computer vision (pluss::ai::vision): a library of its own, so the base libraries do not depend on image codecs.
+[target.pluss_vision]
+type = "static"
+standard = "c++20"
+deps = ["pluss"]
+sources = ["PlussAI/NodeV/datasets/*.cpp", "PlussAI/NodeV/io/*.cpp", "PlussAI/NodeV/models/*.cpp", "PlussAI/NodeV/ops/*.cpp", "PlussAI/NodeV/transforms/*.cpp"]
+
+[target.pluss_vision.macos]
+public-link = ["${pack}/lib/libjpeg.a", "${pack}/lib/libpng16.a", "${pack}/lib/libz.a", "${pack}/lib/libwebp.a", "${pack}/lib/libsharpyuv.a"]
+
+[target.pluss_vision.linux]
+public-link = ["${pack}/lib/libjpeg.a", "${pack}/lib/libpng16.a", "${pack}/lib/libz.a", "${pack}/lib/libwebp.a", "${pack}/lib/libsharpyuv.a"]
+
+[target.pluss_vision.windows]
+public-link = ["${pack}/lib/jpeg.lib", "${pack}/lib/libpng16.lib", "${pack}/lib/libzs.lib", "${pack}/lib/libwebp.lib", "${pack}/lib/libsharpyuv.lib"]
+
 [dependency.catch2]
 
 [dependency.catch2.macos]
@@ -763,7 +780,7 @@ link = ["${pack}/lib/manual-link/Catch2Main.lib", "${pack}/lib/Catch2.lib"]
 [package]
 name = "plussii-cpp"
 version = "0.0.6"
-targets = ["pluss_cli", "PlussMic", "PlussPl", "PlussBI", "PlussTilsView", "PlussTilsCore", "pluss", "plussqit_codeh", "plussqit_coden", "plussqit_codem"]
+targets = ["pluss_cli", "PlussMic", "PlussPl", "PlussBI", "PlussTilsView", "PlussTilsCore", "pluss_vision", "pluss", "plussqit_codeh", "plussqit_coden", "plussqit_codem"]
 rename = { pluss_cli = "pluss" }
 include = ["include", "include/PlussMa/Math/Numerical/optimization"]
 templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md", "lib/cmake/Pluss/PlussConfig.cmake" = "cmake/PlussPrebuilt.cmake.in", "lib/cmake/Pluss/PlussConfigVersion.cmake" = "cmake/PlussPrebuiltVersion.cmake.in" }
@@ -896,6 +913,32 @@ templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md
 ]
 
 # ---- the pluss command and the programs with a name or sources of their own
+
+[target.vision_test]
+type = "test"
+sources = ["PlussAI/NodeV/test/vision_test.cpp"]
+deps = ["pluss_vision", "PlussMic", "catch2"]
+
+[target.vision_training_test]
+type = "test"
+sources = ["PlussAI/test/vision_training_test.cpp"]
+deps = ["pluss_vision"]
+
+[target.ice_vision_test]
+type = "test"
+sources = ["PlussAI/test/ice_vision_test.cpp"]
+deps = ["pluss_vision", "PlussMic"]
+
+# Driven by the run_parity.py beside each, which compares with torch and torchvision.
+[target.nodek_parity_runner]
+default = false
+sources = ["PlussAI/NodeK/parity/runner.cpp"]
+deps = ["pluss"]
+
+[target.vision_parity_runner]
+default = false
+sources = ["PlussAI/NodeV/parity/runner.cpp"]
+deps = ["pluss_vision"]
 
 [target.eng_control_lqr_test]
 type = "test"
@@ -1255,9 +1298,11 @@ sources = [
   "PlussQit/tests/CodeM/test_complex_components_family.cpp",
   "PlussQit/tests/CodeM/test_elementwise_ii_family.cpp",
   "PlussQit/tests/CodeM/test_gather_scatter.cpp",
+  "PlussQit/tests/CodeM/test_gpu_views.cpp",
   "PlussQit/tests/CodeM/test_grouped_median_backward.cpp",
   "PlussQit/tests/CodeM/test_grouped_mode_backward.cpp",
   "PlussQit/tests/CodeM/test_introspection_family.cpp",
+  "PlussQit/tests/CodeM/test_linalg_portable.cpp",
   "PlussQit/tests/CodeM/test_invoke_routed_ops_and_torch_conformance.cpp",
   "PlussQit/tests/CodeM/test_linearalg_determinant.cpp",
   "PlussQit/tests/CodeM/test_linearalg_transform.cpp",
@@ -1519,6 +1564,12 @@ name = "plussai_{file}"
 deps = ["PlussMic"]
 define = ["PLUSSAI_SOURCE_DIR=\"${project}/PlussAI\"", "PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
 
+[programs.plussai_nodev_examples]
+default = false
+each = ["PlussAI/examples/NodeV/*.cpp"]
+name = "plussai_{file}"
+deps = ["pluss_vision", "PlussMic"]
+
 [programs.plussai_nodek_executables]
 default = false
 each = ["PlussAI/examples/NodeK/outlier_holdout_parity_probe.cpp"]
@@ -1555,7 +1606,7 @@ deps = ["PlussMic"]
 [programs.plussai_tests]
 type = "test"
 each = ["PlussAI/test/*.cpp"]
-exclude = ["PlussAI/test/vision_training_test.cpp"]  # needs pluss_vision, which is not a target here yet
+exclude = ["PlussAI/test/vision_training_test.cpp", "PlussAI/test/ice_vision_test.cpp"]  # targets of their own: they need pluss_vision
 deps = ["PlussMic", "catch2"]
 define = ["PLUSS_AI_HAS_CATCH2=1"]
 pch = "none"

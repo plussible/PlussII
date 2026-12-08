@@ -118,7 +118,7 @@ nn/data
 4. [functional](nn/functional.md) -- the same operations as (2), called
    statelessly over explicit weights instead of through a `Module`.
 5. [grad](nn/grad.md) -- the autograd recording toggle (`GradMode`,
-   `NoGradGuard`), reached for around inference or evaluation code.
+   `DisableGrad`), reached for around inference or evaluation code.
 6. [optim](nn/optim.md) -- the optimizers that step a model's parameters
    during training.
 7. [data](nn/data.md) -- `DataLoader` and the train/val/test and

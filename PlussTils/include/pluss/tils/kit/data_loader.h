@@ -77,9 +77,12 @@ class Dataset {
 public:
   virtual ~Dataset() = default;
   [[nodiscard]] virtual std::int64_t size() const = 0;
+  // One sample, each field with a batch_dim() axis of length 1 (or a scalar). A DataLoader calls it for the samples of
+  // a batch when that batch is made, so a dataset can read or decode them only then.
   [[nodiscard]] virtual DataBatch get(std::int64_t index) const = 0;
 
-  // Map-style materialization hook used by DataLoader for vectorized batching.
+  // Override this when the whole dataset is already in memory: a DataLoader then batches from these fields instead of
+  // calling get().
   [[nodiscard]] virtual std::vector<Series> materialize_fields() const { return {}; }
   [[nodiscard]] virtual std::int64_t batch_dim() const noexcept { return 0; }
 };
@@ -169,63 +172,48 @@ private:
 
 namespace detail {
 
-// materialize_fields() is the fast, vectorized path -- when a subclass
-// provides it, use it directly. When it is left at its unimplemented
-// (empty) default, fall back to the per-sample contract every subclass
-// already has to implement: call get(i) once per sample and unite the
-// results along batch_dim(), producing the exact fields the vectorized
-// path would have returned. Slower (one get() call per sample instead
-// of a single index_select), but makes every Dataset subclass usable
-// with DataLoader/split_fields/temporal_split_fields out of the box,
-// matching what get() is documented to be for.
-inline std::vector<Series> materialize_via_get_(const Dataset& dataset) {
-  const std::int64_t n = dataset.size();
-  PLUSS_CHECK(n > 0, "pluss::loader::Dataset: dataset must have at least one sample");
+// The samples at `ids`, joined field by field along the dataset's batch axis.
+inline std::vector<Series> gather_samples_(const Dataset& dataset, const std::vector<std::int64_t>& ids) {
+  PLUSS_CHECK(!ids.empty(), "pluss::loader::Dataset: dataset must have at least one sample");
   const std::int64_t dim = dataset.batch_dim();
-
-  const DataBatch first = dataset.get(0);
-  PLUSS_CHECK(
-      !first.fields.empty(),
-      "pluss::loader::Dataset: dataset::get(0) returned no fields "
-      "(materialize_fields() and get() cannot both be empty)");
-
-  std::vector<std::vector<Series>> per_field(first.fields.size());
-  for (std::size_t f = 0; f < first.fields.size(); ++f) {
-    per_field[f].reserve(static_cast<std::size_t>(n));
-    per_field[f].push_back(first.fields[f]);
-  }
-  for (std::int64_t i = 1; i < n; ++i) {
-    const DataBatch sample = dataset.get(i);
+  std::vector<std::vector<Series>> per_field;
+  for (const std::int64_t id : ids) {
+    DataBatch sample = dataset.get(id);
+    if (per_field.empty()) {
+      PLUSS_CHECK(
+          !sample.fields.empty(),
+          "pluss::loader::Dataset: dataset::get returned no fields "
+          "(materialize_fields() and get() cannot both be empty)");
+      per_field.resize(sample.fields.size());
+    }
     PLUSS_CHECK(
-        sample.fields.size() == first.fields.size(),
+        sample.fields.size() == per_field.size(),
         "pluss::loader::Dataset: every dataset::get(index) call must return "
         "the same field count");
     for (std::size_t f = 0; f < sample.fields.size(); ++f) {
-      per_field[f].push_back(sample.fields[f]);
+      // A scalar has no axis to join along: it becomes one of length 1.
+      Series& field = sample.fields[f];
+      per_field[f].push_back(field.dim() == 0 ? field.unsqueeze(0) : field);
     }
   }
 
-  std::vector<Series> materialized;
-  materialized.reserve(per_field.size());
+  std::vector<Series> joined;
+  joined.reserve(per_field.size());
   for (auto& samples : per_field) {
-    // A bare scalar (rank 0) has no axis to unite along at all -- the
-    // most natural minimal get() implementation (one scalar per
-    // sample) returns exactly this. Promote to rank 1 first so
-    // batch_dim() names a real axis, the same shape SeriesDataset's
-    // own fields are already required to have (dim() >= 1).
-    for (auto& s : samples) {
-      if (s.dim() == 0) s = s.unsqueeze(0);
-    }
-    materialized.push_back(
-        samples.front().unite(std::vector<Series>(samples.begin() + 1, samples.end()), dim));
+    joined.push_back(samples.size() == 1
+                         ? samples.front()
+                         : samples.front().unite(std::vector<Series>(samples.begin() + 1, samples.end()), dim));
   }
-  return materialized;
+  return joined;
 }
 
+// The whole dataset as fields, for the functions that split it.
 inline std::vector<Series> materialize_dataset_fields_(const Dataset& dataset) {
   auto fields = dataset.materialize_fields();
   if (!fields.empty()) return fields;
-  return materialize_via_get_(dataset);
+  std::vector<std::int64_t> ids(static_cast<std::size_t>(dataset.size()));
+  std::iota(ids.begin(), ids.end(), std::int64_t{0});
+  return gather_samples_(dataset, ids);
 }
 
 } // namespace detail
@@ -338,10 +326,17 @@ public:
 
   DataLoader() = default;
 
+  // Reads the dataset as batches are made: get() is called for the samples of each batch (or the fields it
+  // materializes are batched, if it has them). The dataset is not copied and must outlive the loader.
   explicit DataLoader(const Dataset& dataset, DataLoaderOptions options = {})
-      : DataLoader(
-            detail::materialize_dataset_fields_(dataset),
-            with_dataset_dim_(std::move(options), dataset.batch_dim())) {}
+      : fields_(dataset.materialize_fields()),
+        options_(with_dataset_dim_(std::move(options), dataset.batch_dim())),
+        source_(fields_.empty() ? &dataset : nullptr) {
+    validate_and_initialize_();
+  }
+
+  // A temporary would be gone before the first batch.
+  explicit DataLoader(Dataset&&, DataLoaderOptions = {}) = delete;
 
   explicit DataLoader(const SeriesDataset& dataset, DataLoaderOptions options = {})
       : DataLoader(fields_from_series_dataset_(dataset), with_dataset_dim_(std::move(options), dataset.batch_dim())) {}
@@ -355,7 +350,9 @@ public:
       : DataLoader(std::vector<Series>(fields), options) {}
 
   [[nodiscard]] bool empty() const noexcept { return sample_count_ == 0; }
-  [[nodiscard]] std::size_t field_count() const noexcept { return fields_.size(); }
+  [[nodiscard]] std::size_t field_count() const {
+    return source_ != nullptr && sample_count_ > 0 ? source_->get(0).fields.size() : fields_.size();
+  }
   [[nodiscard]] std::int64_t sample_count() const noexcept { return sample_count_; }
   [[nodiscard]] std::int64_t batch_size() const noexcept { return options_.batch_size; }
   [[nodiscard]] const DataLoaderOptions& options() const noexcept { return options_; }
@@ -449,6 +446,7 @@ public:
     options_ = std::move(other.options_);
     dims_ = std::move(other.dims_);
     order_ = std::move(other.order_);
+    source_ = other.source_;
     sample_count_ = other.sample_count_;
     epoch_ = other.epoch_;
     cursor_ = other.cursor_;
@@ -462,6 +460,7 @@ public:
       options_ = std::move(other.options_);
       dims_ = std::move(other.dims_);
       order_ = std::move(other.order_);
+      source_ = other.source_;
       sample_count_ = other.sample_count_;
       epoch_ = other.epoch_;
       cursor_ = other.cursor_;
@@ -492,7 +491,7 @@ private:
   void validate_and_initialize_() {
     stop_prefetch_();
 
-    PLUSS_CHECK(!fields_.empty(), "pluss::loader::DataLoader: expected at least one Series field");
+    PLUSS_CHECK(source_ != nullptr || !fields_.empty(), "pluss::loader::DataLoader: expected at least one Series field");
     PLUSS_CHECK(options_.batch_size > 0, "pluss::loader::DataLoader: batch_size must be > 0");
     PLUSS_CHECK(
         !(options_.sampler && options_.shuffle),
@@ -510,6 +509,15 @@ private:
 
     dims_.clear();
     dims_.reserve(fields_.size());
+
+    if (source_ != nullptr) {
+      sample_count_ = source_->size();
+      PLUSS_CHECK(sample_count_ > 0, "pluss::loader::DataLoader: dataset must have at least one sample");
+      cursor_ = 0;
+      epoch_ = 0;
+      regenerate_order_();
+      return;
+    }
 
     const auto check_field = [&](const Series& s, std::size_t idx) {
       PLUSS_CHECK(s.defined(), "pluss::loader::DataLoader: field[" + std::to_string(idx) + "] must be defined");
@@ -586,7 +594,7 @@ private:
     // concurrently from multiple worker threads. The tape's own record/pause
     // state is thread_local (see CodeM/core/SeriesTape.cpp), so this guard
     // only ever affects the calling thread's own state, never races with it.
-    const ::pluss::NoGradGuard no_grad;
+    const ::pluss::DisableGrad no_grad;
 
     PLUSS_CHECK(start >= 0, "pluss::loader::DataLoader: internal batch start must be >= 0");
     PLUSS_CHECK(count >= 0, "pluss::loader::DataLoader: internal batch count must be >= 0");
@@ -598,19 +606,23 @@ private:
     std::copy_n(order_.begin() + start, count, ids.begin());
 
     batch_type out;
-    out.fields.reserve(fields_.size());
-    for (std::size_t i = 0; i < fields_.size(); ++i) {
-      const auto& s = fields_[i];
-      const ::pluss::Config icfg =
-          ::pluss::Config{}.with_dtype(ScalarType::Int64).with_platform(s.platform());
-      const Series idx = make_series(ids, {count}, icfg);
-      auto field = s.index_select(dims_[i], idx);
-      if (options_.target_platform.has_value() || options_.target_dtype.has_value()) {
+    if (source_ != nullptr) {
+      out.fields = detail::gather_samples_(*source_, ids);
+    } else {
+      out.fields.reserve(fields_.size());
+      for (std::size_t i = 0; i < fields_.size(); ++i) {
+        const auto& s = fields_[i];
+        const ::pluss::Config icfg =
+            ::pluss::Config{}.with_dtype(ScalarType::Int64).with_platform(s.platform());
+        out.fields.push_back(s.index_select(dims_[i], make_series(ids, {count}, icfg)));
+      }
+    }
+    if (options_.target_platform.has_value() || options_.target_dtype.has_value()) {
+      for (auto& field : out.fields) {
         const Platform platform = options_.target_platform.value_or(field.platform());
         const ScalarType dtype = options_.target_dtype.value_or(field.scalar_type());
         field = field.to(platform, dtype);
       }
-      out.fields.push_back(std::move(field));
     }
     if (options_.collate_fn) {
       out = options_.collate_fn(std::move(out));
@@ -783,6 +795,7 @@ private:
 
   std::vector<Series> fields_{};
   DataLoaderOptions options_{};
+  const Dataset* source_{nullptr};  // set when samples are read with get() as batches are made
   std::vector<std::int64_t> dims_{};
   std::vector<std::int64_t> order_{};
   std::int64_t sample_count_{0};
