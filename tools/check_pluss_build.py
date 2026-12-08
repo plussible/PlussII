@@ -194,6 +194,42 @@ r = run("init", cwd=cm)
 r2 = run("run", cwd=cm)
 check("beside CMakeLists.txt, a pluss.toml gives pluss its own path", r.returncode == 0 and r2.returncode == 0 and "link with_cmake" in r2.stderr, r2)
 
+# ---- setup: `pluss` as a command anywhere, in a home folder made for the test -------------------------
+home = TOP / "a home"
+home.mkdir()
+away = dict(ENV, HOME=str(home), USERPROFILE=str(home), SHELL="/bin/zsh")
+away.pop("ZDOTDIR", None)
+# On Windows the PATH lives in the registry, which is only changed on a throwaway CI machine.
+flags = [] if not WINDOWS or os.environ.get("GITHUB_ACTIONS") else ["--no-path"]
+pointer = home / ".pluss" / "bin" / ("pluss.cmd" if WINDOWS else "pluss")
+
+
+def registry_path():
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+        return winreg.QueryValueEx(key, "Path")[0]
+
+
+if not WINDOWS:
+    (home / ".zshrc").write_text("export MINE=1")
+before = registry_path() if WINDOWS and not flags else ""
+r = subprocess.run([PLUSS, "setup", *flags], env=away, capture_output=True, text=True, errors="replace")
+check("pluss setup", r.returncode == 0 and pointer.exists(), r)
+if WINDOWS:
+    r = subprocess.run(["cmd", "/c", str(pointer), "doctor"], cwd=TOP, env=away, capture_output=True, text=True, errors="replace")
+else:  # as a new terminal would: by name, from another folder, after reading the startup file
+    r = subprocess.run(["sh", "-c", '. "$HOME/.zshrc" && cd / && pluss doctor'], env=away, capture_output=True, text=True, errors="replace")
+check("`pluss` runs from anywhere and finds its download", r.returncode == 0 and "built with CMake here" not in r.stdout, r)
+if WINDOWS and not flags:
+    check("the PATH has the folder once, in front", registry_path().split(";").count(str(home / ".pluss" / "bin")) == 1 and registry_path().endswith(before), None)
+r = subprocess.run([PLUSS, "setup", *flags], env=away, capture_output=True, text=True, errors="replace")
+text = (home / ".zshrc").read_text() if not WINDOWS else ""
+check("setup twice adds the line once", r.returncode == 0 and (WINDOWS or text.count(".pluss/bin") == 1), r)
+r = subprocess.run([PLUSS, "setup", "--remove", *flags], env=away, capture_output=True, text=True, errors="replace")
+left = (home / ".zshrc").read_text() if not WINDOWS else ""
+check("setup --remove takes it all away", r.returncode == 0 and not pointer.exists() and (WINDOWS or left == "export MINE=1\n")
+      and (not WINDOWS or flags != [] or registry_path() == before), r)
+
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))
 sys.exit(1 if failures else 0)
