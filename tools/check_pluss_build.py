@@ -230,6 +230,19 @@ left = (home / ".zshrc").read_text() if not WINDOWS else ""
 check("setup --remove takes it all away", r.returncode == 0 and not pointer.exists() and (WINDOWS or left == "export MINE=1\n")
       and (not WINDOWS or flags != [] or registry_path() == before), r)
 
+# a folder of the user's own choosing
+own = TOP / "my tools"
+r = subprocess.run([PLUSS, "setup", "--dir", str(own), *flags], env=away, capture_output=True, text=True, errors="replace")
+check("pluss setup --dir", r.returncode == 0 and (own / "bin" / pointer.name).exists() and not pointer.exists(), r)
+if not WINDOWS:
+    r = subprocess.run(["sh", "-c", '. "$HOME/.zshrc" && cd / && command -v pluss && pluss version'], env=away, capture_output=True, text=True, errors="replace")
+    check("pluss from the chosen folder", r.returncode == 0 and str(own / "bin") in r.stdout, r)
+    with_it = dict(away, PATH=str(own / "bin") + os.pathsep + away["PATH"])
+else:
+    with_it = dict(away, PATH=str(own / "bin") + os.pathsep + os.environ["PATH"])
+r = subprocess.run([PLUSS, "setup", "--remove", *flags], env=with_it, capture_output=True, text=True, errors="replace")
+check("--remove finds the chosen folder", r.returncode == 0 and not (own / "bin" / pointer.name).exists(), r)
+
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))
 sys.exit(1 if failures else 0)
