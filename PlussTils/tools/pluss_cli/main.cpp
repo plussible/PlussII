@@ -13,6 +13,7 @@
 #include "native_build.h"
 #include "project_build.h"
 #include "project_layout.h"
+#include "setup_command.h"
 
 #include <algorithm>
 #include <cctype>
@@ -315,6 +316,7 @@ void usage() {
             << "  pluss kernel remove name [name ...]                unregister kernels and delete their libraries\n"
             << "  pluss kernel clean [--yes]                         remove kernels whose download is gone, after asking\n"
             << "  pluss kernel purge [--yes]                         remove every PlussII kernel, after asking\n"
+            << "  pluss setup [--remove]                             make `pluss` a command in every new terminal, or undo that\n"
             << "  pluss doctor                                       check that this machine can build\n"
             << "  pluss version                                      print the version\n\n"
             << "pluss builds programs and pluss.toml projects itself with the C++ compiler (CXX, CXXFLAGS and LDFLAGS are\n"
@@ -1948,6 +1950,7 @@ int main(int argc, char** argv) {
   if (command == "check") return command_check(args);
   if (command == "new") return command_new(args);
   if (command == "init") return command_init(args);
+  if (command == "setup") return pluss_cli::setup::command(self_path(), args);
   if (command == "kernel") return command_kernel(args);
   if (command == "doctor") return command_doctor();
   if (command == "version" || command == "--version") {

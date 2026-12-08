@@ -70,6 +70,21 @@ Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMA
 
 **Windows.** The download is built with ClangCL, so `pluss` compiles with `clang++`: the one on your `PATH`, from LLVM, or the one Visual Studio installs with its "C++ Clang tools for Windows" component. The Visual Studio C++ build tools must be installed either way. Without a `clang++`, programs are built with CMake and the Visual Studio generator instead.
 
+## Typing `pluss` from anywhere
+
+Right after unpacking a download, `pluss` is a file in its `bin` folder. Set it up once, from that folder:
+
+```bash
+./pluss setup
+```
+
+On Windows, `.\pluss.exe setup` in PowerShell. Open a new terminal, and `pluss` works from every folder.
+
+`pluss setup` adds one folder of your own, `~/.pluss/bin`, to your `PATH` and puts a pointer to the download there. It
+says which file it changed. The line is added once: after unpacking a newer download somewhere else, run `setup` from
+that one and only the pointer moves. `pluss setup --remove` takes the pointer and the line away and leaves the download
+alone. Use `--no-path` to make the pointer and change your `PATH` yourself.
+
 ## Projects with no build file
 
 A folder laid out as below needs no `pluss.toml` and no `CMakeLists.txt`. `pluss run`, `pluss build` and
