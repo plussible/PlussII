@@ -91,7 +91,10 @@ A hundred thousand tiny iterations go out two thousand at a time.
 namespace tils = pluss::tils;
 
 int main() {
-  const auto squares = tils::parfor(100000, [](std::int64_t i) { return static_cast<double>(i % 100) * (i % 100); },
+  const auto squares = tils::parfor(100000, [](std::int64_t i) {
+    const double r = i % 100;
+    return r * r;
+  },
                                     {.chunk = 2000});
   tils::println("total: {:.0f}", squares.sum().item<double>());
 }

@@ -98,7 +98,7 @@ namespace tils = pluss::tils;
 // A European call by simulation: every path is walked step by step.
 double call_price(double spot, double strike, double r, double vol, double years,
                   std::int64_t paths = 10000, std::int64_t steps = 252) {
-  const double dt = years / static_cast<double>(steps);
+  const double dt = years / steps;
   const auto z = pluss::series::randn({paths, steps}, pluss::ScalarType::Float64, 2024);
   const auto log_path = (z * (vol * std::sqrt(dt)) + (r - 0.5 * vol * vol) * dt).cumsum(1);
   const auto payoff = (spot * log_path.select(1, -1).exp() - strike).relu();
@@ -152,7 +152,7 @@ int main() {
     return hits;
   }, {.seed = 11});
 
-  tils::println("pi is about {:.5f}", 4.0 * inside.sum().item<double>() / static_cast<double>(batches * paths));
+  tils::println("pi is about {:.5f}", 4.0 * inside.sum().item<double>() / (batches * paths));
 }
 ```
 
@@ -417,7 +417,7 @@ class Bootstrap {
   double resample_mean(std::uint64_t seed) const {
     const auto n = sample_.numel();
     const auto uniform = pluss::series::rand({n}, pluss::ScalarType::Float64, seed);
-    return sample_.take((uniform * static_cast<double>(n)).to(pluss::ScalarType::Int64)).mean().item<double>();
+    return sample_.take((uniform * n).to(pluss::ScalarType::Int64)).mean().item<double>();
   }
 
   pluss::Series run(std::int64_t times) const {

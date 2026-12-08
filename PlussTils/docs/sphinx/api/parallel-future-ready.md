@@ -134,7 +134,7 @@ namespace tils = pluss::tils;
 
 int main() {
   std::vector<tils::Future<double>> jobs;
-  for (int k = 1; k <= 4; ++k) jobs.push_back(tils::spawn([k] { return static_cast<double>(k * k); }));
+  for (int k = 1; k <= 4; ++k) jobs.push_back(tils::spawn([k] { return 1.0 * k * k; }));
   tils::wait(jobs);
 
   int over = 0;

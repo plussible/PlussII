@@ -150,7 +150,7 @@ int main() {
   }, {.seed = 2026});
 
   const double price = estimates.mean().item<double>();
-  const double error = estimates.std().item<double>() / std::sqrt(static_cast<double>(estimates.numel()));
+  const double error = estimates.std().item<double>() / std::sqrt(estimates.numel());
   tils::println("price:          {:.4f}", price);
   tils::println("standard error: {:.4f}", error);
   tils::println("95% interval:   [{:.4f}, {:.4f}]", price - 1.96 * error, price + 1.96 * error);
@@ -296,7 +296,7 @@ namespace tils = pluss::tils;
 
 int main() {
   const std::int64_t blocks = 16, paths = 5000, steps = 252;
-  const double dt = 1.0 / static_cast<double>(steps);
+  const double dt = 1.0 / steps;
 
   const auto prices = tils::parfor(blocks, [&](std::int64_t, std::uint64_t seed) {
     const auto z = pluss::series::randn({paths, steps}, pluss::ScalarType::Float64, seed);
@@ -352,7 +352,7 @@ int main() {
   const auto n = delays.numel();
 
   const auto medians = tils::parfor(4000, [&](std::int64_t, std::uint64_t seed) {
-    const auto picks = (pluss::series::rand({n}, pluss::ScalarType::Float64, seed) * static_cast<double>(n))
+    const auto picks = (pluss::series::rand({n}, pluss::ScalarType::Float64, seed) * n)
                            .to(pluss::ScalarType::Int64);
     const auto sorted = delays.take(picks).sort(0).items<double>();
     return sorted[sorted.size() / 2];
@@ -414,9 +414,9 @@ int main() {
 **Output from one run**
 
 ```text
+job 2 finished, temperature: 48 readings
 job 0 finished, sales: 24 cases
 job 1 finished, weather: 4 keys
-job 2 finished, temperature: 48 readings
 ```
 
 ## Getting the same answer every time
