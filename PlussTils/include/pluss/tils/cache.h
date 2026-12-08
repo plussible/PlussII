@@ -5,6 +5,7 @@
 #include <pluss/version.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -102,12 +103,7 @@ class Cache {
     const auto temp = path.string() + ".tmp." + std::to_string(next_temp_());
     try {
       pluss::io::save(value, temp);
-      std::error_code failure;
-      std::filesystem::rename(temp, path, failure);
-      if (failure) {  // Windows will not rename over an existing file
-        std::filesystem::remove(path, failure);
-        std::filesystem::rename(temp, path);
-      }
+      move_into_place_(temp, path);
     } catch (...) {
       std::error_code ignored;
       std::filesystem::remove(temp, ignored);
@@ -153,6 +149,27 @@ class Cache {
 
  private:
   static constexpr std::string_view extension_ = ".plcache";
+
+  // Renames the finished file onto the entry. Windows can refuse for a moment while another writer or reader has the
+  // entry open, so it is tried a few times, waiting twice as long each time (about a quarter of a second in all). If it
+  // still cannot, and another writer's entry for the same inputs is there, that one is kept.
+  static void move_into_place_(const std::string& temp, const std::filesystem::path& path) {
+    constexpr int attempts = 8;
+    std::error_code failure;
+    std::error_code ignored;
+    for (int attempt = 0; attempt < attempts; ++attempt) {
+      std::filesystem::rename(temp, path, failure);
+      if (failure) {  // some systems will not rename over an existing file
+        std::filesystem::remove(path, ignored);
+        std::filesystem::rename(temp, path, failure);
+      }
+      if (!failure) return;
+      std::this_thread::sleep_for(std::chrono::milliseconds(1 << attempt));
+    }
+    std::filesystem::remove(temp, ignored);
+    PLUSS_CHECK(std::filesystem::is_regular_file(path, ignored),
+                "Cache: cannot save '" + path.string() + "': " + failure.message());
+  }
 
   [[nodiscard]] static bool is_entry_(const std::filesystem::path& path) {
     return path.extension() == extension_;

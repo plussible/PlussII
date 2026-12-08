@@ -70,6 +70,7 @@ The latest validated development build. It carries no version number and is repl
 - Changed from earlier Transient builds: `parfor` returns the body's values (before it returned nothing), `parmap` stacks `Series` results into one `Series` instead of a vector of them, an object passed as the body is no longer copied, and `ParforOptions` gained `ordered`.
 - Fixed: a `DataFrame` or `Shelf` built from a slice that steps over memory (a column of a matrix, such as `m.select(1, 0)`) was displayed and saved to CSV with neighbouring values instead of its own. Calculations were correct.
 - Fixed: `pluss package --out folder` reported that there was no `pluss.toml` when the folder already existed.
+- Fixed: on Windows, two threads or programs saving the same `pluss::tils::Cache` entry at once could end the program.
 - Error messages say what to do for the failures many checks share: a value that was never set, an empty function, duplicate names, positions out of range; a misspelled Catalog key or Registry field gets "Did you mean ...".
 - Fixed: a thread that started a parallel Series operation could, when work it ran itself started another one, overwrite the state the other threads were reading.
 
