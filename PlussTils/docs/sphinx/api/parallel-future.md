@@ -2,88 +2,127 @@
 
 [Back to Parallel API Reference](parallel.md) · [Parallel guide](../manual/tils-parallel.md)
 
-A `Future<T>` is the shared handle returned by `spawn`. Copies refer to the same task. A default-constructed future has no task; check `valid()` before using its other members. `get()` returns a copy of the stored result for a value-returning task, so the result type must support that use; for `Future<void>`, `get()` waits without returning a value.
+A `Future<T>` is the handle [`spawn`](parallel-spawn.md) returns: the value of type `T` that a task will produce.
+Copies of a future are handles on the same task, so a future can be stored in a vector, passed to a function or kept in
+a class.
 
-## Methods
+A task is in one of four states: waiting for a thread, running, finished (with a value or with an error), or cancelled.
 
-| Method | Result and behavior |
-|---|---|
-| `valid() const` | `true` if the future names a task. |
-| `ready() const` | `true` if the task finished or was cancelled; it does not report success. |
-| `wait_for(double seconds) const` | Waits up to the given duration; returns whether the task is finished or cancelled. |
-| `get() const` | Waits, returns the value if any, and raises `pluss::Error` for cancellation or task failure. |
-| `cancel() const` | Cancels only a task that is still queued; returns whether it changed the state. |
+| Method | What it does | Page |
+|---|---|---|
+| `T get() const` | the value, waiting for it; raises the task's error | [get](parallel-future-get.md) |
+| `bool ready() const` | whether the task is over, without waiting | [ready](parallel-future-ready.md) |
+| `bool wait_for(double seconds) const` | waits at most that long | [wait_for](parallel-future-wait-for.md) |
+| `bool cancel() const` | stops a task that has not started | [cancel](parallel-future-cancel.md) |
+| `bool valid() const` | whether this handle has a task at all | [valid](parallel-future-valid.md) |
 
-`ready()` and `wait_for()` are observations, not result retrieval. `wait_for()` may return `true` for a failed or cancelled task; use `get()` to distinguish these outcomes. A cancelled task cannot be restarted through the future. Cancellation cannot stop a task that is already running.
+To wait for several at once use [`wait`](parallel-wait.md); to take them as they finish use [`next`](parallel-next.md).
 
 ## Practical Examples
 
-### Example 1
+### Example 1: a future in a class
 
-`wait_for` and `ready` observe a task without consuming its value. `get` remains available afterward.
+A class can start its work when it is made and hand out the result when asked.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
 #include <iostream>
+#include <string>
+#include <utility>
+
+namespace tils = pluss::tils;
+
+class Greeting {
+ public:
+  explicit Greeting(std::string name)
+      : text_(tils::spawn([name = std::move(name)] { return "hello, " + name; })) {}
+  std::string text() const { return text_.get(); }
+
+ private:
+  tils::Future<std::string> text_;
+};
 
 int main() {
-  auto job = pluss::tils::spawn([] { return 18; });
-  std::cout << "result: " << job.get() << '\n';
-  std::cout << "ready after get: " << std::boolalpha << job.ready() << '\n';
-  std::cout << "wait_for after get: " << job.wait_for(0.01) << '\n';
+  const Greeting greeting("Ama");
+  std::cout << greeting.text() << '\n';
 }
 ```
 
 **Output**
 
 ```text
-result: 18
-ready after get: true
-wait_for after get: true
+hello, Ama
 ```
 
-### Example 2
+### Example 2: copies share one task
 
-Both future handles refer to one task, so `get` returns the same stored value through either handle.
+The task runs once however many handles look at it.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
+#include <atomic>
 #include <iostream>
 
+namespace tils = pluss::tils;
+
 int main() {
-  auto first = pluss::tils::spawn([] { return 9; });
+  std::atomic<int> runs{0};
+  auto first = tils::spawn([&runs] { ++runs; return 99; });
   auto copy = first;
+
   std::cout << first.get() << ' ' << copy.get() << '\n';
+  std::cout << "times the task ran: " << runs.load() << '\n';
 }
 ```
 
 **Output**
 
 ```text
-9 9
+99 99
+times the task ran: 1
 ```
 
-### Example 3
+### Example 3: passing futures around
 
-The task's exception appears at `get`. Catch `pluss::Error` at the point where the result is required.
+A function can take futures as it would take values, and decide when to wait.
 
 ```cpp
 #include <pluss/tils/kit/parallel.h>
-#include <pluss/exception.h>
 #include <iostream>
+#include <vector>
+
+namespace tils = pluss::tils;
+
+int total(const std::vector<tils::Future<int>>& parts) {
+  int sum = 0;
+  for (const auto& part : parts) sum += part.get();
+  return sum;
+}
 
 int main() {
-  auto job = pluss::tils::spawn([]() -> int { PLUSS_FAIL("invalid input"); });
-  try {
-    std::cout << job.get() << '\n';
-  } catch (const pluss::Error& error) {
-    std::cout << error.message() << '\n';
-  }
+  std::vector<tils::Future<int>> parts;
+  for (int i = 1; i <= 4; ++i) parts.push_back(tils::spawn([i] { return i * 10; }));
+  std::cout << "total: " << total(parts) << '\n';
 }
 ```
 
 **Output**
 
 ```text
-spawn: the task failed: invalid input
+total: 100
+```
+
+## See also
+
+[`spawn`](parallel-spawn.md) · [`wait`](parallel-wait.md) · [`next`](parallel-next.md)
+
+```{toctree}
+:maxdepth: 1
+:hidden:
+
+parallel-future-get
+parallel-future-ready
+parallel-future-wait-for
+parallel-future-cancel
+parallel-future-valid
 ```

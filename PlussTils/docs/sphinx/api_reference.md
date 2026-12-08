@@ -12,6 +12,7 @@ family that owns the job you need to perform.
 | PlussBI | Declarative analytical boards and browser sessions | `<pluss/bi/bi.h>` | [PlussBI](api/bi.md) |
 | PlussView | The window that opens when you call `.show()` on a `DataFrame`, `Atlas` or plot | none: call `.show()` | [PlussView](api/view.md) |
 | Parallel | Independent loops, collected results, tasks, and scheduling | `<pluss/tils/kit/parallel.h>` | [Parallel](api/parallel.md) |
+| pluss command | Building, running, testing and packaging, and notebook kernels | the `pluss` command | [pluss Command](api/cli.md) |
 
 The umbrella `<pluss/tils.h>` is convenient when an application deliberately
 uses several shelves. Focused headers keep dependencies and compile time more
@@ -26,4 +27,5 @@ api/loaders
 api/bi
 api/view
 api/parallel
+api/cli
 ```

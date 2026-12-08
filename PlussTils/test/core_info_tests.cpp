@@ -37,7 +37,7 @@ int main() {
   require(text.find(info.version) != std::string::npos && text.find("platforms:") != std::string::npos,
           "describe() prints the version and the platforms");
 
-  // Seed derivation: a pure function of (base, index), and the process stream is built on it.
+  // Seed derivation: a pure function of (base, index). The process stream keeps the sequence it has always had.
   using pluss::tils::derive_seed;
   require(derive_seed(42, 7) == derive_seed(42, 7), "the same pair gives the same seed");
   require(derive_seed(42, 7) != derive_seed(42, 8), "different indexes give different seeds");
@@ -45,8 +45,14 @@ int main() {
   pluss::tils::rng_seed(1234);
   const auto first = pluss::tils::next_rng_seed();
   const auto second = pluss::tils::next_rng_seed();
-  require(first == derive_seed(1234, 1) && second == derive_seed(1234, 2),
-          "the process stream is derive_seed with a running counter");
+  pluss::tils::rng_seed(1234);
+  require(first != second && pluss::tils::next_rng_seed() == first && pluss::tils::next_rng_seed() == second,
+          "the process stream starts again from the same base");
+  bool shared = false;
+  for (std::uint64_t i = 0; i < 64; ++i) {
+    for (std::uint64_t j = 0; j < 64; ++j) shared = shared || derive_seed(42, i) == derive_seed(43, j);
+  }
+  require(!shared, "neighbouring bases do not share seeds");
 
   // The runs of a sweep get the same seeds whichever threads run them.
   constexpr std::uint64_t runs = 64;

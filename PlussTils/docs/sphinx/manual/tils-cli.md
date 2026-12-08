@@ -4,9 +4,11 @@
 <meta name="pluss-doc-kind" content="guide">
 ```
 
-[Back to PlussTils](../index.md) · [PlussTils Core Manual](core.md)
+[Back to PlussTils](../index.md) · [pluss Command Reference](../api/cli.md) · [PlussTils Core Manual](core.md)
 
-`pluss` is a command in the `bin` folder of a PlussII download. It builds and runs C++ programs against that download, starts a new project, checks the build environment, and manages notebook kernels. To run or check programs, a C++20 compiler is all you need besides the download: `pluss` compiles and links them itself, without CMake. Project mode (a folder with its own `CMakeLists.txt`) uses those build rules internally and needs CMake; you still invoke `pluss`, not separate configure, build, and run commands. Kernel commands also need Python 3 and the notebook files in the download.
+`pluss` is a command in the `bin` folder of a PlussII download. It builds and runs C++ programs and projects against that download, tests and packages them, checks the build environment, and manages notebook kernels. A C++20 compiler is all you need besides the download: `pluss` compiles and links for you, without CMake. The one exception is a folder that is described only by a `CMakeLists.txt`, which is built with CMake. Kernel commands also need Python 3.
+
+This guide explains how the pieces fit together. The [command reference](../api/cli.md) has a page for every command, each with worked examples and their output.
 
 ## How it works
 
@@ -17,8 +19,12 @@ The command finds everything from where it sits, so it works wherever the downlo
 | `pluss run . [--target name] [-- arguments]` | configures the project in the current folder, builds the selected executable and its dependencies, then runs it; if exactly one executable exists, `--target` is optional |
 | `pluss run path/to/project --target name` | runs an executable from a project in another folder |
 | `pluss build . [--target name]` | builds a whole project or one named target without running it |
-| `pluss run program.cpp [more.cpp ...] [-- arguments]` | builds each program (a file with `int main()`) against this PlussII and runs them one after another; the implementation of each local header a program includes (beside it, or in the `src/` folder that mirrors `include/`) is built with it |
+| `pluss run program.cpp [more.cpp ...] [-- arguments]` | builds each program (a file with `int main()`) against this PlussII and runs them one after another; the implementation of each local header a program includes, with quotes or angle brackets (beside the header, or in the `src/` folder that mirrors `include/`), is built with it |
 | `pluss run --parallel a.cpp b.cpp` | builds the programs, then runs them at the same time; each one's output is printed whole, in the order named, under its name and exit code |
+| `pluss test [name ...]` | builds and runs the tests of the project here |
+| `pluss init [folder]` | writes the `pluss.toml` that a folder's layout stands for |
+| `pluss package` | lays out and zips a download of your own |
+| `pluss setup` | makes `pluss` a command in every new terminal |
 | `pluss run --report file.cpp` | runs the program and also writes `file-report.html`: everything it printed, and every table and plot it showed, in order, with its source (`--report=page.html` names the page) |
 | `pluss check file.cpp [--json]` | builds without running and lists the compiler's and linker's errors (`--json` as data; `-` reads the code from standard input) |
 | `pluss new name` | creates a project folder with a `pluss.toml`, a `main.cpp`, a `.gitignore`, a short README, and a `CMakeLists.txt` with a preset that points at this download for those who build with CMake |
@@ -467,7 +473,7 @@ $ pluss run --report summary.cpp
 
 ```text
 rows: 24
-pluss: wrote the report to /private/tmp/pluss-cli-doc/summary-report.html (2 tables and plots, exit code 0)
+pluss: wrote the report to /home/you/research/summary-report.html (2 tables and plots, exit code 0)
 ```
 
 The report path follows the current directory; this example was run in a temporary one. To choose the report name, use `pluss run --report=analysis.html summary.cpp`. A named report applies to one program; with several programs use bare `--report` so each gets a separate page.
@@ -501,7 +507,7 @@ $ ./build/research_app
 [8 cs x 3 feat]
 ```
 
-This development build required an extra CMake dependency prefix at configuration time. The generated `main.cpp` reads the built-in sales data and prints its first rows and summary statistics. Once the project grows, add sources and targets to its `pluss.toml` (see Projects: pluss.toml above), or to its `CMakeLists.txt` if you build with CMake.
+The generated `main.cpp` reads the built-in sales data and prints its first rows and summary statistics. Once the project grows, add sources and targets to its `pluss.toml` (see Projects: pluss.toml above), or to its `CMakeLists.txt` if you build with CMake.
 
 ### Example 7
 
@@ -551,15 +557,13 @@ $ pluss help
 ```text
 0.0.6 development
 pluss 0.0.6 (development)
-  pluss run [project-dir] [--target name] [-- args]
-  pluss build [project-dir] [--target name]
-  pluss run program.cpp [more.cpp ...] [-- args]
-  pluss check file.cpp [--json]
-  pluss new name
-  pluss kernel install [options]
-  pluss doctor
-  pluss version
+
+  pluss run [--target name] [-- args]               build and run a program of the project here: pluss.toml, or
+                                                     with no file at all, src/ lib/ include/ tests/
+  pluss build [target ...]                          build the project's targets
 ```
+
+The [version and help page](../api/cli-version.md) shows the whole list.
 
 Use `pluss kernel check` to diagnose notebook and VS Code integration before installing a kernel. It can report missing Python packages or an outdated editor extension independently of the C++ build. The [notebook guide](tils-notebook.md) covers installation, naming, checking, and removal in detail.
 
@@ -624,10 +628,10 @@ pluss: running alpha
 alpha 6 3
 ```
 
-Use `pluss build . --target calc` to compile the library without running a program. On a machine with more than one executable, `pluss run .` lists the available targets and asks you to choose one. This example was compiled and run against a local PlussII distribution; it used that distribution's native dependency prefix during configuration.
+Use `pluss build . --target calc` to compile the library without running a program. On a machine with more than one executable, `pluss run .` lists the available targets and asks you to choose one.
 
 ## Pitfalls
 
-- **Keep `pluss` inside the download's `bin` folder.** It locates the adjacent headers and CMake package relative to its own executable. Put that folder on `PATH` instead of copying the executable alone.
+- **Keep `pluss` inside the download's `bin` folder.** It finds the headers and libraries from where it sits. Put that folder on your `PATH`, or run [`pluss setup`](../api/cli-setup.md), instead of copying the file somewhere else.
 - **Name programs, not implementation files.** Each source named on `run` has its own `main()`; a local `.cpp` implementing an included header is built with its program.
-- **Use the selected distribution's dependencies.** If `doctor` reports a missing package, install it or provide its CMake prefix with `PLUSS_CMAKE_ARGS` as directed by the diagnostic.
+- **Let `doctor` say what is missing.** When nothing builds, [`pluss doctor`](../api/cli-doctor.md) tries each step and names the one that fails.
