@@ -107,13 +107,19 @@ inline bool edit_user_path(const std::wstring& folder, bool add, bool& changed) 
   std::wstring value, kept;
   DWORD type = REG_EXPAND_SZ;
   bool ok = read_user_path(key, value, type);
-  bool present = false;
+  // Every other entry is kept as it is stored, empty ones too, so that --remove leaves the PATH as it was found.
+  bool present = false, any = false;
   for (std::size_t start = 0; ok && start <= value.size();) {
     std::size_t end = value.find(L';', start);
     if (end == std::wstring::npos) end = value.size();
     const std::wstring part = value.substr(start, end - start);
-    if (_wcsicmp(part.c_str(), folder.c_str()) == 0) present = true;
-    else if (!part.empty()) kept += (kept.empty() ? L"" : L";") + part;
+    if (_wcsicmp(part.c_str(), folder.c_str()) == 0) {
+      present = true;
+    } else {
+      if (any) kept += L';';
+      kept += part;
+      any = true;
+    }
     start = end + 1;
   }
   // Added in front, so that it wins over an older folder of the same kind further along.
@@ -121,7 +127,7 @@ inline bool edit_user_path(const std::wstring& folder, bool add, bool& changed) 
                      (value.size() == folder.size() || value[folder.size()] == L';');
   changed = ok && (add ? !first : present);
   if (changed) {
-    const std::wstring next = add ? folder + (kept.empty() ? L"" : L";") + kept : kept;
+    const std::wstring next = !add ? kept : value.empty() || !any ? folder : folder + L";" + kept;
     ok = RegSetValueExW(key, L"Path", 0, type, reinterpret_cast<const BYTE*>(next.c_str()),
                         static_cast<DWORD>((next.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
     // Programs started from now on see the new value.
