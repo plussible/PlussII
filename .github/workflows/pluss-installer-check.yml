@@ -1,0 +1,70 @@
+name: pluss installer check
+
+# Runs the one-line installers (tools/install) on each system against the published downloads, as a new user would,
+# and again as an upgrade. The website serves copies of these two scripts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview]
+    paths:
+      - tools/install/**
+      - .github/workflows/pluss-installer-check.yml
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/install
+
+      - name: Install the libraries programs link on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+
+      - name: Install on macOS or Linux, then upgrade, then use it from another folder
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          sh < tools/install/install.sh
+          sh < tools/install/install.sh
+          mkdir -p "$RUNNER_TEMP/elsewhere" && cd "$RUNNER_TEMP/elsewhere"
+          printf '#include <pluss/pluss.h>\n#include <iostream>\nint main() { std::cout << pluss::make_series({1.0, 2.0, 3.0}).mean().item<double>() << std::endl; }\n' > main.cpp
+          export PATH="$HOME/.pluss/bin:$PATH"
+          grep -c "pluss setup >>>" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile" 2>/dev/null || true
+          command -v pluss
+          pluss doctor
+          test "$(pluss run main.cpp | tail -n 1)" = 2
+          pluss setup --remove
+          test ! -e "$HOME/.pluss/bin/pluss"
+          sh -s -- --dir "$RUNNER_TEMP/my tools" < "$GITHUB_WORKSPACE/tools/install/install.sh"
+          test "$("$RUNNER_TEMP/my tools/bin/pluss" version | wc -l)" -gt 0
+          "$RUNNER_TEMP/my tools/bin/pluss" setup --remove --dir "$RUNNER_TEMP/my tools"
+
+      - name: Install on Windows, then upgrade, then use it from another folder
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Get-Content tools/install/install.ps1 -Raw | Invoke-Expression
+          Get-Content tools/install/install.ps1 -Raw | Invoke-Expression
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\elsewhere" | Out-Null
+          Set-Location "$env:RUNNER_TEMP\elsewhere"
+          Set-Content main.cpp "#include <pluss/pluss.h>`n#include <iostream>`nint main() { std::cout << pluss::make_series({1.0, 2.0, 3.0}).mean().item<double>() << std::endl; }"
+          if (-not ([Environment]::GetEnvironmentVariable('Path', 'User') -like '*\.pluss\bin*')) { throw 'PATH was not set' }
+          pluss doctor
+          if ($LASTEXITCODE -ne 0) { throw 'doctor failed' }
+          $out = pluss run main.cpp | Select-Object -Last 1
+          if ($out -ne '2') { throw "unexpected output: $out" }
+          pluss setup --remove
+          if (Test-Path "$env:USERPROFILE\.pluss\bin\pluss.cmd") { throw 'setup --remove left the pointer' }
+          $env:PLUSS_INSTALL_DIR = "$env:RUNNER_TEMP\my tools"
+          Set-Location $env:GITHUB_WORKSPACE
+          Get-Content tools/install/install.ps1 -Raw | Invoke-Expression
+          & "$env:PLUSS_INSTALL_DIR\bin\pluss.cmd" version
+          if ($LASTEXITCODE -ne 0) { throw 'the chosen folder does not work' }
