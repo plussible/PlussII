@@ -137,7 +137,8 @@ inline std::optional<Compiler> find_compiler(const Runner& run, std::string& why
   }
   if (why.empty()) {
 #if defined(_WIN32)
-    why = "no clang++ was found: install LLVM, or Visual Studio's \"C++ Clang tools for Windows\", or set CXX";
+    why = "no clang++ was found: run `winget install LLVM.LLVM`, or add \"C++ Clang tools for Windows\" in the Visual Studio "
+          "Installer, or set CXX";
 #else
     why = "no C++ compiler: '" + candidates.front() + "' does not run (set CXX to one that does)";
 #endif
@@ -234,6 +235,9 @@ class SdkReader {
   static std::optional<Sdk> read(const fs::path& prefix, std::string& why) {
     SdkReader reader;
     reader.prefix_ = prefix.generic_string();
+    if (const fs::path description = prefix / "share" / "pluss" / "sdk.txt"; fs::is_regular_file(description)) {
+      return reader.finish(reader.describe(text_of(description)), why);
+    }
     const fs::path cmake = prefix / "lib" / "cmake";
     std::error_code ec;
     for (const fs::path folder : {cmake / "Pluss", cmake / "PlussQit"}) {
@@ -258,8 +262,34 @@ class SdkReader {
     }
     // Libraries were recorded as their needs were finished with, so the reverse order puts each before what it needs.
     std::reverse(reader.sdk_.libraries.begin(), reader.sdk_.libraries.end());
+    return reader.finish(true, why);
+  }
+
+ private:
+  // share/pluss/sdk.txt, written by `pluss package`: one "kind value" a line, in link order, paths from the prefix.
+  bool describe(const std::string& text) {
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+      while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+      const std::size_t space = line.find(' ');
+      if (line.empty() || line.front() == '#' || space == std::string::npos) continue;
+      const std::string kind = line.substr(0, space), value = line.substr(space + 1);
+      if (kind == "define") sdk_.definitions.push_back(value);
+      else if (kind == "include") sdk_.includes.push_back(prefix_ + "/" + value);
+      else if (kind == "library") sdk_.libraries.push_back(prefix_ + "/" + value);
+      else if (kind == "system") sdk_.system.push_back(value);
+    }
+    return !sdk_.libraries.empty();
+  }
+
+  std::optional<Sdk> finish(bool ok, std::string& why) {
+    if (!ok) {
+      why = "the download's description (share/pluss/sdk.txt) names no library";
+      return std::nullopt;
+    }
+    std::error_code ec;
     std::string stamp;
-    for (const auto& library : reader.sdk_.libraries) {
+    for (const auto& library : sdk_.libraries) {
       const auto size = fs::file_size(library, ec);
       if (ec) {
         why = "a library of the download is missing: " + library;
@@ -267,12 +297,11 @@ class SdkReader {
       }
       stamp += library + " " + std::to_string(size) + " " + std::to_string(static_cast<long long>(fs::last_write_time(library, ec).time_since_epoch().count())) + "\n";
     }
-    reader.sdk_.stamp = digest(stamp);
-    reader.sdk_.definitions.push_back("PLUSS_SDK_PREFIX=\"" + reader.prefix_ + "\"");
-    return reader.sdk_;
+    sdk_.stamp = digest(stamp);
+    sdk_.definitions.push_back("PLUSS_SDK_PREFIX=\"" + prefix_ + "\"");
+    return sdk_;
   }
 
- private:
   static void add_once(std::vector<std::string>& list, const std::string& item) {
     if (std::find(list.begin(), list.end(), item) == list.end()) list.push_back(item);
   }

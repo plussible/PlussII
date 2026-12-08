@@ -1,7 +1,7 @@
 name: pluss builds PlussII
 
-# PlussII's own libraries and test programs, built and run by `pluss` from the repository's pluss.toml. CMake builds the
-# third-party dependencies (vcpkg), and is then removed from the machine before PlussII is built.
+# PlussII built, tested and packaged by `pluss` from the repository's pluss.toml, on a machine CMake is removed from. The
+# third-party libraries are the ready-made pack pluss downloads. The download it makes is then used as a user would.
 on:
   workflow_dispatch:
   push:
@@ -11,6 +11,7 @@ on:
       - PlussTils/tools/pluss_cli/**
       - PlussTils/include/**
       - PlussTils/test/**
+      - tools/bootstrap_pluss.py
       - .github/workflows/pluss-self-build.yml
 
 jobs:
@@ -19,10 +20,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, asset: plussii-cpp-transient-Linux-x86_64.zip }
-          - { os: windows-2022, asset: plussii-cpp-transient-Windows-AMD64.zip }
+          - { os: ubuntu-24.04 }
+          - { os: ubuntu-24.04-arm }
+          - { os: macos-15 }
+          - { os: macos-15-intel, options: --without mps }
+          - { os: windows-2022 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,7 +42,6 @@ jobs:
             PlussPl
             PlussQit
             PlussTils
-            .github/actions
             ExLibs
             cmake
             docs
@@ -59,27 +62,6 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
 
-      - name: Build static native dependencies
-        uses: ./.github/actions/native-deps
-
-      - name: Compile pluss from this commit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Only the headers pluss itself includes come from the published download.
-          gh release download transient --repo "$GITHUB_REPOSITORY" --pattern "${{ matrix.asset }}" --dir fetched
-          python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('unpacked')" "fetched/${{ matrix.asset }}"
-          prefix="$(echo unpacked/*)"
-          mkdir -p tool
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            clang++ -std=c++20 -O2 -I "$prefix/include" PlussTils/tools/pluss_cli/main.cpp -o tool/pluss.exe
-          else
-            c++ -std=c++20 -O2 -pthread -I "$prefix/include" PlussTils/tools/pluss_cli/main.cpp -o tool/pluss
-          fi
-          rm -rf unpacked fetched
-          echo "PLUSS_DEPS=$VCPKG_ROOT/installed/$PLUSSII_VCPKG_TRIPLET" >> "$GITHUB_ENV"
-
       - name: Remove CMake from the machine
         shell: bash
         run: |
@@ -90,11 +72,28 @@ jobs:
           done
           echo "cmake is gone"
 
+      - name: Compile pluss from this commit
+        shell: bash
+        run: python tools/bootstrap_pluss.py
+
       - name: Build PlussII with pluss
         shell: bash
-        run: tool/pluss build --keep-going
+        run: tool/pluss build --release ${{ matrix.options }} --keep-going
 
       # All four are built above. The two PlussMic ones read data files that are not in the repository, so are not run here.
       - name: Run its test programs
         shell: bash
-        run: tool/pluss test plusstils_parallel_tests lymph_metrics_test
+        run: tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test
+
+      - name: Package it
+        shell: bash
+        run: tool/pluss package ${{ matrix.options }} --out dist
+
+      - name: Use the download as a user would, still without CMake
+        shell: bash
+        run: |
+          python -c "import sys, zipfile, glob; zipfile.ZipFile(glob.glob('dist/*.zip')[0]).extractall('unpacked')"
+          chmod +x unpacked/*/bin/* 2>/dev/null || true
+          prefix="$(echo unpacked/*)"
+          "$prefix/bin/pluss" doctor
+          python tools/check_pluss_build.py "$prefix/bin/pluss"

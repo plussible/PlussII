@@ -8,6 +8,7 @@ Everything is made in a temporary folder with a space in its name and thrown awa
 import os
 import pathlib
 import shutil
+import zipfile
 import subprocess
 import sys
 import tempfile
@@ -242,6 +243,98 @@ else:
     with_it = dict(away, PATH=str(own / "bin") + os.pathsep + os.environ["PATH"])
 r = subprocess.run([PLUSS, "setup", "--remove", *flags], env=with_it, capture_output=True, text=True, errors="replace")
 check("--remove finds the chosen folder", r.returncode == 0 and not (own / "bin" / pointer.name).exists(), r)
+
+# ---- one program per file, targets left out by default, and packaging ----------------------------------
+many = TOP / "many programs"
+write(many, "lib/greet.cpp", '#include "greet.h"\nint answer() { return ANSWER; }\n')
+write(many, "include/greet.h", "#pragma once\nint answer();\n")
+for n in ("one", "two"):
+    write(many, "examples/%s.cpp" % n, '#include <iostream>\n#include "greet.h"\nint main() { std::cout << "%s " << answer() + SEEN << std::endl; }\n' % n)
+write(many, "checks/ok.cpp", '#include "greet.h"\nint main() { return answer() == 42 ? 0 : 1; }\n')
+write(many, "checks/slow.cpp", "int main() { return 1; }\n")
+write(many, "pluss.toml", """[project]
+name = "many"
+
+[target.greet]
+type = "static"
+sources = ["lib/*.cpp"]
+define = ["ANSWER=42"]
+public-define = ["SEEN=1"]
+public-include = ["include"]
+
+[programs.examples]
+each = ["examples/*.cpp"]
+name = "ex_{file}"
+default = false
+deps = ["greet"]
+
+[programs.checks]
+type = "test"
+each = ["checks/*.cpp"]
+exclude = ["checks/slow.cpp"]
+deps = ["greet"]
+
+[package]
+name = "many"
+version = "1.2.3"
+targets = ["greet", "ex_one"]
+rename = { ex_one = "one" }
+include = ["include"]
+
+[package.files]
+"include" = ["include/**/*.h"]
+""")
+r = run("build", cwd=many)
+check("a bare build leaves out targets with default = false", r.returncode == 0 and "ex_one" not in r.stderr, r)
+r = run("run", "--target", "ex_two", cwd=many)
+check("one program per file, given its library's public parts", r.returncode == 0 and last_line(r) == "two 43", r)
+r = run("test", cwd=many)
+check("a program group of tests, with one file left out", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
+r = run("package", "--out", str(TOP / "dist"), cwd=many)
+zips = list((TOP / "dist").glob("many-1.2.3-*.zip"))
+check("pluss package makes the zip", r.returncode == 0 and len(zips) == 1, r)
+if zips:
+    names = zipfile.ZipFile(zips[0]).namelist()
+    stem = zips[0].name[:-4]
+    wanted = [stem + "/include/greet.h", stem + "/share/pluss/sdk.txt", stem + "/bin/one" + (".exe" if WINDOWS else "")]
+    described = zipfile.ZipFile(zips[0]).read(stem + "/share/pluss/sdk.txt").decode() if wanted[1] in names else ""
+    check("the download holds the program, the library, the header and its description",
+          all(w in names for w in wanted) and "define SEEN=1" in described and "ANSWER" not in described and "library lib/" in described, r)
+
+# ---- options: --with and --without -----------------------------------------------------------------------------
+opts = TOP / "options"
+write(opts, "main.cpp", '#include <iostream>\n#ifndef FAST\n#define FAST 0\n#endif\nint main() { std::cout << WORD << " " << FAST << std::endl; }\n')
+write(opts, "pluss.toml", """[project]
+name = "opts"
+[option.fast]
+default = ["macos", "linux", "windows"]
+[target.opts]
+type = "executable"
+sources = ["main.cpp"]
+define = ['WORD="${env:CHECK_WORD:-plain}"']
+[target.opts.fast]
+define = ["FAST=1"]
+""")
+ENV.pop("CHECK_WORD", None)
+r = run("run", cwd=opts)
+check("an option on by default, and a variable's fallback", r.returncode == 0 and last_line(r) == "plain 1", r)
+r = run("run", "--without", "fast", cwd=opts)
+check("--without turns an option off", r.returncode == 0 and last_line(r) == "plain 0", r)
+ENV["CHECK_WORD"] = "named"
+r = run("run", cwd=opts)
+check("the environment variable is used when set", r.returncode == 0 and last_line(r) == "named 1", r)
+ENV.pop("CHECK_WORD")
+r = run("run", "--with", "slow", cwd=opts)
+check("an unknown option is refused", r.returncode != 0 and "there is no [option.slow]" in r.stderr, r)
+
+# ---- no compiler: say so, never reach for CMake -----------------------------------------------------------------
+kept = dict(ENV)
+ENV["CXX"] = "no-such-compiler"
+r = run("run", "src/main.cpp", cwd=app)
+check("without a compiler pluss says so and does not try CMake",
+      r.returncode != 0 and "cannot build here" in r.stderr + r.stdout and "CMake" not in r.stderr + r.stdout, r)
+ENV.clear()
+ENV.update(kept)
 
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))

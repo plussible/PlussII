@@ -11,6 +11,7 @@
 #include <pluss/version.h>
 #include "cmake_file_api.h"
 #include "native_build.h"
+#include "package_command.h"
 #include "project_build.h"
 #include "project_layout.h"
 #include "setup_command.h"
@@ -295,8 +296,9 @@ void usage() {
             << "  pluss run [--target name] [-- args]               build and run a program of the project here: pluss.toml, or\n"
             << "                                                     with no file at all, src/ lib/ include/ tests/\n"
             << "  pluss build [target ...]                          build the project's targets\n"
+            << "  pluss package [--out folder] [--suffix name]       lay out and zip the download [package] describes\n"
             << "  pluss test [name ...]                             build and run the project's tests, several at once\n"
-            << "      --release | --debug | --profile name   --jobs N   --build-dir path   --clean   --verbose   -k (keep going)\n"
+            << "      --release | --debug | --profile name   --with name | --without name   --jobs N   --build-dir path   --clean   --verbose   -k (keep going)\n"
             << "  pluss run program.cpp [more.cpp ...] [-- args]     build each program (a file with main) and run it; the\n"
             << "                                                     .cpp beside each local header it includes is built in\n"
             << "      --release | --debug     build type (default: RelWithDebInfo)\n"
@@ -707,6 +709,7 @@ std::string link_advice(const std::string& output, const fs::path& main_file) {
 struct NativeToolchain {
   std::optional<pluss_cli::native::Sdk> sdk;
   std::string compiler, version, why;
+  bool cmake_asked = false;  // PLUSS_USE_CMAKE or PLUSS_CMAKE_ARGS: only then are programs built with CMake
 };
 
 const NativeToolchain& native_toolchain(const fs::path& prefix) {
@@ -715,8 +718,10 @@ const NativeToolchain& native_toolchain(const fs::path& prefix) {
   NativeToolchain toolchain;
   if (std::getenv("PLUSS_USE_CMAKE") != nullptr) {
     toolchain.why = "PLUSS_USE_CMAKE is set";
+    toolchain.cmake_asked = true;
   } else if (const char* args = std::getenv("PLUSS_CMAKE_ARGS"); args != nullptr && *args != '\0') {
     toolchain.why = "PLUSS_CMAKE_ARGS is set, which only CMake reads";
+    toolchain.cmake_asked = true;
   } else {
     const auto run = [](const std::vector<std::string>& command) {
       const Outcome done = run_program(command, /*capture=*/true);
@@ -796,8 +801,10 @@ void prepare_programs(const fs::path& prefix, const BuildRequest& request) {
 Built build_program(const fs::path& prefix, const BuildRequest& request, bool capture) {
   if (const NativeToolchain& toolchain = native_toolchain(prefix); toolchain.sdk) {
     return build_native(prefix, {request}, capture).front();
+  } else if (!toolchain.cmake_asked) {
+    return {.stage = "configure", .output = "cannot build here: " + toolchain.why};
   } else if (run_program({"cmake", "--version"}, /*capture=*/true).code != 0) {
-    return {.stage = "configure", .output = "cannot build here: " + toolchain.why + ", and CMake (the other way) is not installed"};
+    return {.stage = "configure", .output = "cannot build here: " + toolchain.why + ", and CMake is not installed"};
   }
   const auto& sources = request.sources;
   const auto& type = request.type;
@@ -1157,7 +1164,8 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
   }
   in_a_project = in_a_project || (words_are_names && laid_out(fs::current_path()));
   for (std::size_t i = 0; i < args.size() && args[i] != "--"; ++i) {
-    if (args[i] == "--target" || args[i] == "--build-dir" || args[i] == "--jobs" || args[i] == "--profile") {
+    if (args[i] == "--target" || args[i] == "--build-dir" || args[i] == "--jobs" || args[i] == "--profile" || args[i] == "--with" ||
+        args[i] == "--without") {
       ++i;
       continue;
     }
@@ -1195,11 +1203,14 @@ unsigned project_jobs() {
 
 int command_native_project(const fs::path& prefix, const fs::path& file, const std::vector<std::string>& args, const std::string& command) {
   namespace project = pluss_cli::project;
-  const bool run = command == "run", test = command == "test";
+  const bool run = command == "run", test = command == "test", packaging = command == "package";
+  pluss_cli::package::Request request;
+  if (const char* channel = std::getenv("PLUSS_RELEASE_CHANNEL")) request.channel = channel;
   std::vector<std::string> wanted, filters, program_args;
-  std::string profile = "relwithdebinfo";
+  std::string profile = packaging ? "release" : "relwithdebinfo";  // a download carries no debug information
   std::optional<fs::path> build;
   project::BuildOptions options;
+  std::map<std::string, bool> chosen;  // --with and --without
   options.jobs = project_jobs();
   bool clean = false, after_separator = false;
   for (std::size_t i = 0; i < args.size(); ++i) {
@@ -1207,13 +1218,18 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     std::error_code ec;
     if (after_separator) { program_args.push_back(arg); continue; }
     if (arg == "--") { after_separator = true; continue; }
-    const bool takes_value = arg == "--target" || arg == "--profile" || arg == "--build-dir" || arg == "--jobs";
+    const bool takes_value = arg == "--target" || arg == "--profile" || arg == "--build-dir" || arg == "--jobs" ||
+                             arg == "--with" || arg == "--without" || (packaging && (arg == "--out" || arg == "--suffix"));
     if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
-    if (arg == "--target") wanted.push_back(args[++i]);
+    if (packaging && arg == "--out") request.out = fs::absolute(args[++i]);
+    else if (packaging && arg == "--suffix") request.suffix = args[++i];
+    else if (arg == "--target") wanted.push_back(args[++i]);
     else if (arg == "--profile") profile = args[++i];
     else if (arg == "--release") profile = "release";
     else if (arg == "--debug") profile = "debug";
     else if (arg == "--build-dir") build = fs::absolute(args[++i]);
+    else if (arg == "--with") chosen[args[++i]] = true;
+    else if (arg == "--without") chosen[args[++i]] = false;
     else if (arg == "--clean") clean = true;
     else if (arg == "--verbose") options.verbose = true;
     else if (arg == "-k" || arg == "--keep-going") options.keep_going = true;
@@ -1243,9 +1259,10 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     const bool by_layout = !fs::is_regular_file(file, missing);
     if (by_layout && options.verbose) std::cerr << "pluss: no pluss.toml; building by the folder layout (pluss init writes it out)\n";
     const project::Project loaded =
-        project::ProjectReader::read(file, by_layout ? pluss_cli::layout::describe(file.parent_path()) : read_text(file), platform);
+        project::ProjectReader::read(file, by_layout ? pluss_cli::layout::describe(file.parent_path()) : read_text(file), platform, chosen);
     options.prefix = prefix;
     options.profile = profile;
+    if (const char* named = std::getenv("PLUSS_DEPS"); named != nullptr && *named != '\0') options.pack = fs::absolute(named);
     std::string why;
     const auto compiler = pluss_cli::native::find_compiler([](const std::vector<std::string>& words) {
       const Outcome done = run_program(words, /*capture=*/true);
@@ -1260,7 +1277,10 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       const Outcome done = run_program(words, /*capture=*/true, root);
       return pluss_cli::native::ToolResult{done.code, done.code != 0 && done.output.empty() ? "'" + words.front() + "' failed\n" : done.output};
     };
-    const fs::path work = cache_root() / "built" / hash_hex(slashes(file) + "|" + profile);
+    if (options.pack.empty() && loaded.pack) options.pack = pluss_cli::package::fetch_pack(*loaded.pack, cache_root() / "packs", options.run);
+    std::string variant = slashes(file) + "|" + profile;
+    for (const auto& [option, on] : chosen) variant += (on ? "|+" : "|-") + option;  // builds with other options are kept apart
+    const fs::path work = cache_root() / "built" / hash_hex(variant);
     options.build = build ? fs::weakly_canonical(*build) : work;
     std::error_code ec;
     const fs::path inside = loaded.root.lexically_relative(options.build);
@@ -1281,7 +1301,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       if (wanted.empty()) {
         std::vector<std::string> programs;
         for (const auto& target : loaded.targets) {
-          if (target.type == "executable") programs.push_back(target.name);
+          if (target.type == "executable" && target.by_default) programs.push_back(target.name);
         }
         if (programs.size() != 1) {
           std::cerr << (programs.empty() ? "pluss run: this project has no program; use pluss build or pluss test\n"
@@ -1297,17 +1317,27 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
         return 2;
       }
     }
+    if (packaging) {
+      if (!loaded.package) { std::cerr << "pluss package: pluss.toml has no [package]\n"; return 2; }
+      if (!wanted.empty()) { std::cerr << "pluss package: the targets are the ones [package] names\n"; return 2; }
+      wanted = loaded.package->targets;
+      if (request.out.empty()) request.out = loaded.root / "dist";
+    }
     if (test) {
       wanted.clear();
       for (const auto& target : loaded.targets) {
         const bool chosen = filters.empty() || std::any_of(filters.begin(), filters.end(), [&](const std::string& f) { return target.name.find(f) != std::string::npos; });
-        if (target.type == "test" && chosen) wanted.push_back(target.name);
+        if (target.type == "test" && chosen && (target.by_default || !filters.empty())) wanted.push_back(target.name);
       }
       if (wanted.empty()) { std::cerr << "pluss test: " << (filters.empty() ? "this project has no target of type \"test\"" : "no test matches") << "\n"; return 2; }
     }
     const auto artifacts = project::build_project(loaded, options, wanted);
     if (!artifacts) return 1;
     if (command == "build") return 0;
+    if (packaging) {
+      std::cout << pluss_cli::package::make(loaded, options, *artifacts, request).string() << "\n";
+      return 0;
+    }
     if (run) {
       const auto& program = artifacts->front();
       std::vector<std::string> words{program.file.string()};
@@ -1480,14 +1510,14 @@ int command_project(const fs::path& prefix, const std::vector<std::string>& args
 }
 
 int command_run(const std::vector<std::string>& args) {
-  const fs::path prefix = sdk_prefix();
-  if (prefix.empty()) {
-    std::cerr << "pluss: this program must stay in the bin folder of the extracted PlussII download.\n";
-    return 2;
-  }
+  const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still run
   const bool has_source = std::any_of(args.begin(), args.end(), [](const std::string& arg) { return is_source(arg); });
   if (!has_source) {
     if (const auto file = project_file_for(args)) return command_native_project(prefix, *file, args, "run");
+  }
+  if (prefix.empty()) {
+    std::cerr << "pluss: this program must stay in the bin folder of the extracted PlussII download.\n";
+    return 2;
   }
   if (!has_source && (args.empty() ||
       std::any_of(args.begin(), args.end(), [](const std::string& arg) { return fs::is_directory(arg); }) ||
@@ -1809,6 +1839,9 @@ int command_doctor() {
     }
     std::cout << "To check the notebook kernel and VS Code instead, run: pluss kernel check\n";
     return 0;
+  } else if (!toolchain.cmake_asked) {
+    bad("building programs", toolchain.why);
+    return 1;
   } else {
     std::cout << "  (programs are built with CMake here: " << toolchain.why << ")\n";
   }
@@ -1940,6 +1973,12 @@ int main(int argc, char** argv) {
   const std::string command = args[0];
   args.erase(args.begin());
   if (command == "run") return command_run(args);
+  if (command == "package") {
+    const fs::path prefix = sdk_prefix();
+    if (const auto file = project_file_for(args, true)) return command_native_project(prefix, *file, args, command);
+    std::cerr << "pluss package: there is no pluss.toml here or above\n";
+    return 2;
+  }
   if (command == "build" || command == "test") {
     const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still build
     if (const auto file = project_file_for(args, true)) return command_native_project(prefix, *file, args, command);

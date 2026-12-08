@@ -27,6 +27,7 @@ using native::ToolResult;
 
 struct BuildOptions {
   fs::path prefix;  // the PlussII download, for the "pluss" dependency
+  fs::path pack;    // the third-party libraries (${pack}): PLUSS_DEPS, or the project's own pack
   fs::path build;   // everything built goes here
   std::string profile = "relwithdebinfo";
   std::string compiler, compiler_version, c_compiler, archiver = "ar";
@@ -180,14 +181,56 @@ class Planner {
     clang_ = options_.compiler_version.find("clang") != std::string::npos;
   }
 
-  // Plans the targets named (with all they need), or every target that is not a test when none is.
+  // What a program using the named libraries is given: their libraries in link order, the definitions they pass on and
+  // the other words of its link line. `pluss package` writes the download's description from this.
+  struct Consumption {
+    std::vector<fs::path> libraries;
+    std::vector<std::string> definitions, link;
+  };
+
+  Consumption consumption(const std::vector<std::string>& names) {
+    Target user;
+    user.name = "a user of the package";
+    for (const auto& name : names) {
+      const Target* target = project_.target(name);
+      if (target != nullptr && (target->type == "static" || target->type == "shared")) user.deps.push_back(name);
+    }
+    const Needs needs = needs_of(user);
+    Consumption out;
+    const auto once = [](std::vector<std::string>& list, const std::vector<std::string>& more) {
+      for (const auto& item : more) {
+        if (std::find(list.begin(), list.end(), item) == list.end()) list.push_back(item);
+      }
+    };
+    once(out.definitions, expanded(project_.all.public_define));
+    for (const Target* library : needs.targets) {
+      out.libraries.push_back(artifact_of(*library));
+      once(out.definitions, expanded(library->settings.public_define));
+    }
+    for (const Target* library : needs.targets) {
+      for (const auto& word : expanded(library->settings.link)) out.link.push_back(word);
+      for (const auto& word : expanded(library->settings.public_link)) out.link.push_back(word);
+    }
+    for (const Dependency* dependency : needs.dependencies) {
+      once(out.definitions, expanded(settings_of(*dependency).public_define));
+      for (const auto& word : expanded(settings_of(*dependency).public_link)) out.link.push_back(word);
+    }
+    return out;
+  }
+
+  std::string expanded_word(const std::string& word) {
+    gen_ = options_.build / "gen";
+    return expand(word);
+  }
+
+  // Plans the targets named (with all they need), or, when none is, every default target that is not a test.
   std::vector<Artifact> plan(std::vector<std::string> wanted, std::vector<Step>& steps) {
     steps_ = &steps;
     std::error_code made;
     fs::create_directories(options_.build / "lib", made);  // a DLL's import library is written beside nothing else
     if (wanted.empty()) {
       for (const auto& t : project_.targets) {
-        if (t.type != "test") wanted.push_back(t.name);
+        if (t.type != "test" && t.by_default) wanted.push_back(t.name);
       }
     }
     std::vector<Artifact> artifacts;
@@ -225,11 +268,16 @@ class Planner {
 
   std::string names() const {
     std::string list;
-    for (const auto& t : project_.targets) list += (list.empty() ? "" : ", ") + t.name;
+    std::size_t shown = 0;
+    for (const auto& t : project_.targets) {
+      if (shown == 30) return list + ", and " + std::to_string(project_.targets.size() - shown) + " more";
+      list += (list.empty() ? "" : ", ") + t.name;
+      ++shown;
+    }
     return list;
   }
 
-  // ${project}, ${build}, ${gen}, ${env:NAME}, ${target:name}
+  // ${project}, ${build}, ${gen}, ${pack}, ${env:NAME}, ${target:name}
   std::string expand(const std::string& text) {
     std::string out;
     for (std::size_t i = 0; i < text.size();) {
@@ -244,20 +292,26 @@ class Planner {
         out += project_.root.string();
       } else if (name == "build") {
         out += options_.build.string();
+      } else if (name == "pack") {
+        if (options_.pack.empty()) throw Mistake{"'" + text + "': there is no [pack], and PLUSS_DEPS does not name the third-party libraries"};
+        out += options_.pack.generic_string();
       } else if (name == "gen") {
         out += gen_.string();
       } else if (name == "compiler-id" || name == "compiler-version") {
         out += compiler_part(name == "compiler-id");
       } else if (name.rfind("env:", 0) == 0) {
-        const char* value = std::getenv(name.c_str() + 4);
-        if (value == nullptr || *value == '\0') throw Mistake{"the project file uses ${" + name + "}, and the environment variable " + name.substr(4) + " is not set"};
-        out += value;
+        const std::size_t otherwise = name.find(":-");  // ${env:NAME:-used when NAME is not set}
+        const std::string variable = name.substr(4, otherwise == std::string::npos ? std::string::npos : otherwise - 4);
+        const char* value = std::getenv(variable.c_str());
+        if (value != nullptr && *value != '\0') out += value;
+        else if (otherwise != std::string::npos) out += name.substr(otherwise + 2);
+        else throw Mistake{"the project file uses ${" + name + "}, and the environment variable " + variable + " is not set"};
       } else if (name.rfind("target:", 0) == 0) {
         const Target* target = project_.target(name.substr(7));
         if (target == nullptr) throw Mistake{"'" + text + "' names a target that does not exist"};
         out += artifact_of(*target).string();
       } else {
-        throw Mistake{"'" + text + "': ${" + name + "} is not known (${project}, ${build}, ${gen}, ${env:NAME}, ${target:name}, ${compiler-id}, ${compiler-version})"};
+        throw Mistake{"'" + text + "': ${" + name + "} is not known (${project}, ${build}, ${gen}, ${pack}, ${env:NAME}, ${target:name}, ${compiler-id}, ${compiler-version})"};
       }
       i = end + 1;
     }
@@ -932,7 +986,10 @@ class Planner {
     add(project_.all.public_link);
     if (const auto profile = project_.profiles.find(options_.profile); profile != project_.profiles.end()) add(profile->second.link);
 #if !defined(_WIN32)
-    words.push_back("-Wl,-rpath," + (options_.build / "lib").string());
+    // Only a project with shared libraries needs its build folder searched; otherwise a shipped program would carry it.
+    if (std::any_of(project_.targets.begin(), project_.targets.end(), [](const Target& t) { return t.type == "shared"; })) {
+      words.push_back("-Wl,-rpath," + (options_.build / "lib").string());
+    }
 #endif
 #if defined(__APPLE__)
     if (objc) words.insert(words.end(), {"-framework", "Foundation"});

@@ -68,7 +68,7 @@ Set `PLUSS_CACHE_DIR` to choose a different build-cache folder.
 
 Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMAKE_ARGS` does the same, since only CMake reads those arguments.
 
-**Windows.** The download is built with ClangCL, so `pluss` compiles with `clang++`: the one on your `PATH`, from LLVM, or the one Visual Studio installs with its "C++ Clang tools for Windows" component. The Visual Studio C++ build tools must be installed either way. Without a `clang++`, programs are built with CMake and the Visual Studio generator instead.
+**Windows.** The download is built with ClangCL, so `pluss` compiles with `clang++`: the one on your `PATH`, from LLVM, or the one Visual Studio installs with its "C++ Clang tools for Windows" component. The Visual Studio C++ build tools must be installed either way. Without a `clang++`, `pluss` stops and says how to install one; `winget install LLVM.LLVM` is one way.
 
 ## Typing `pluss` from anywhere
 
@@ -169,8 +169,9 @@ A project of any size is described by one file, `pluss.toml`, at its top. It say
 | `pluss run [--target name] [-- arguments]` | builds a program and what it needs, then runs it; `--target` is needed when there are several |
 | `pluss build [target ...]` | builds every target that is not a test, or the ones named |
 | `pluss test [name ...]` | builds the targets of type `test` (those whose name contains one of the words) and runs them, several at once |
+| `pluss package [--out folder] [--suffix name]` | builds what `[package]` names, in the release profile, and zips it with its headers and files, into `dist/` unless told otherwise |
 
-The commands find `pluss.toml` in the current folder or any folder above it. After `build` and `test`, a bare word is a target or test name; write a folder as a path, such as `./tools`. `--release`, `--debug` and `--profile name` choose the build; `--jobs N`, `--build-dir path`, `--clean`, `--verbose` and `-k` (carry on after a failure) do what they say.
+The commands find `pluss.toml` in the current folder or any folder above it. After `build` and `test`, a bare word is a target or test name; write a folder as a path, such as `./tools`. `--release`, `--debug` and `--profile name` choose the build; `--with name` and `--without name` turn the project's options on and off; `--jobs N`, `--build-dir path`, `--clean`, `--verbose` and `-k` (carry on after a failure) do what they say.
 
 ```toml
 [project]
@@ -219,9 +220,62 @@ flags = ["-O1", "-g", "-fsanitize=address"]
 link = ["-fsanitize=address"]
 ```
 
-**Keys of a target.** `type`, `sources`, `exclude`, `deps`, `include`, `define`, `flags`, `link`, their `public-` forms, `objcxx-flags` (for `.mm` files), `standard`, `pch` (a header to precompile; targets that use `pluss` precompile it unless this is `"none"`), `args` (what `pluss run` and `pluss test` give the program; words after `--` follow them), `cwd` and `needs` (generators to run first). A table such as `[target.core.macos]`, `[target.core.linux]` or `[target.core.windows]` adds to the target on that system only.
+**Keys of a target.** `type`, `sources`, `exclude`, `deps`, `include`, `define`, `flags`, `link`, their `public-` forms, `objcxx-flags` (for `.mm` files), `standard`, `pch` (a header to precompile; targets that use `pluss` precompile it unless this is `"none"`), `args` (what `pluss run` and `pluss test` give the program; words after `--` follow them), `cwd`, `needs` (generators to run first) and `default` (`false` leaves the target out of a bare `pluss build`, `run` or `test`; name it to build it). A table such as `[target.core.macos]`, `[target.core.linux]` or `[target.core.windows]` adds to the target on that system only.
 
-**Words that stand for something.** `${project}`, `${build}`, `${gen}` (where generated files go; it is on every target's include path), `${env:NAME}`, and `${target:name}` (the built file of a target, so a generator can run a program the project builds).
+**Words that stand for something.** `${project}`, `${build}`, `${gen}` (where generated files go; it is on every target's include path), `${env:NAME}` (`${env:NAME:-text}` gives `text` when the variable is not set), `${pack}` (the folder of the project's third-party libraries, below), and `${target:name}` (the built file of a target, so a generator can run a program the project builds).
+
+**One program for every file.** A `[programs.<group>]` table makes a target from each file that matches, so adding an example or a test is adding a file. It takes the keys of a target, with `each` in place of `sources`, and `name`, where `{file}` stands for the file's name without its ending. Its `type` is `executable` or `test`.
+
+```toml
+[programs.examples]
+each = ["examples/*.cpp"]
+exclude = ["examples/draft_*"]
+name = "example_{file}"
+deps = ["core"]
+default = false                        # built when named: pluss run --target example_orders
+
+[programs.checks]
+type = "test"
+each = ["tests/*_test.cpp"]
+deps = ["core"]
+```
+
+**Options.** An option is a part of the build that can be left out. `default` lists the systems where it is on; `[x.<option>]` adds to `[x]` when it is on, and `[x.no-<option>]` when it is off.
+
+```toml
+[option.gpu]
+default = ["macos"]                    # pluss build --without gpu turns it off
+
+[target.core.gpu]
+sources = ["src/gpu/*.mm"]
+
+[target.core.no-gpu]
+sources = ["src/gpu/none.cpp"]
+```
+
+**Third-party libraries as a download.** A `[pack]` table names an archive of ready-made libraries for each system. `pluss` downloads it once, checks it, and `${pack}` stands for where it was unpacked; `PLUSS_DEPS` names a folder to use in its place. `${host}` in the address is the system, such as `Linux-x86_64`, and each system needs its SHA-256.
+
+```toml
+[pack]
+name = "libs-1"
+url = "https://example.com/libs-1-${host}.tar.gz"
+sha256 = { "Darwin-arm64" = "…", "Linux-x86_64" = "…", "Windows-AMD64" = "…" }
+```
+
+**Making a download.** `[package]` says what `pluss package` puts in the zip: the targets (programs go to `bin/`, libraries to `lib/`), the include folders their users get, other files by folder, and `share/pluss/sdk.txt`, which tells `pluss` on the user's machine how to build against the download. The libraries of the pack that the targets link are copied in with them.
+
+```toml
+[package]
+name = "shop"
+version = "1.2.0"
+targets = ["app", "core"]
+include = ["include"]
+rename = { app = "shop" }
+
+[package.files]
+"include" = ["include/**/*.h"]
+"licenses" = ["LICENSE"]
+```
 
 **Shared libraries on Windows** export only what is marked `__declspec(dllexport)`, as with any DLL.
 
