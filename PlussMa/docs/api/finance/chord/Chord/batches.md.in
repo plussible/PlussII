@@ -19,6 +19,8 @@ The number of groups [`price`](price.md) runs: each set of assets that can be pr
 
 Two assets merge when they have the same engine and controls, European exercise and the same model family, and the engine can take their differing inputs in one pass. Black-Scholes on the analytic engine and Heston or Bates on the COS engine merge whatever their parameters; the Fourier engine merges assets only with equal model parameters; Monte Carlo Heston and Bates assets with the same controls share one simulation; and the lattice, the PDE, the American engines and Monte Carlo with a control variate or importance sampling make one call per asset. Call `batches` to see how much a book is being merged, and to explain a price time that does not grow with the number of assets.
 
+Each asset with a [`CustomModel`](../../field/CustomModel.md) counts as one call, since the `Chord` cannot look inside a simulator.
+
 ## Returns
 
 The number of calls, zero for an empty Chord, never more than `size()`.
@@ -232,6 +234,60 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(5));
   mod::Chord chord;
   out.writeln("calls", chord.batches());
+}
+```
+
+### Example 8: an asset with your own model
+
+Two built-in assets merge into one call; two custom assets that share a simulator are still two.
+
+@@run@@
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace fin = pluss::subsp::math::finance;
+namespace mod = fin::module;
+using namespace pluss::tils;
+
+// A simulator of your own: geometric Brownian motion on the grid it is given.
+mod::Paths gbm(const mod::SimRequest &req) {
+  const double sigma = req.vol.value_or(0.25);
+  std::vector<double> dt;
+  for (std::size_t j = 1; j < req.times.size(); ++j) dt.push_back(req.times[j] - req.times[j - 1]);
+  const auto widths = pluss::make_series(dt, {static_cast<std::int64_t>(dt.size())}, req.config);
+  const auto z = pluss::series::randn({req.paths, widths.numel()}, req.config, req.seed);
+  const auto log_steps = z * widths.sqrt() * sigma + widths * (req.rate - req.dividend_yield - 0.5 * sigma * sigma);
+  const auto start = pluss::series::full({req.paths, 1}, req.spot, req.config);
+  return mod::Paths{.asset = start.unite({log_steps.cumsum(1).exp() * req.spot}, 1)};
+}
+
+// One asset on a built-in model, priced in closed form.
+mod::Field built_in(double spot) {
+  return {.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+          .market = fin::market::make(spot, 0.03, 0.0),
+          .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.2})},
+          .controls = {.engine = mod::Engine::Analytic, .risk = mod::Risk::PriceOnly}};
+}
+
+// One asset on your own model.
+mod::Field own(double spot) {
+  mod::Field field{.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+                   .market = fin::market::make(spot, 0.03, 0.0),
+                   .controls = {.engine = mod::Engine::MonteCarlo, .risk = mod::Risk::PriceOnly}};
+  field.controls.mc.paths = 20000;
+  field.controls.mc.steps = 12;
+  field.controls.mc.seed = 11;
+  field.custom = mod::CustomModel{.name = "my model", .simulate = gbm};
+  return field;
+}
+
+int main() {
+  OutputEngine out;
+  mod::Chord book{{"a", built_in(100.0)}, {"b", built_in(120.0)}};
+  out.writeln("built-in only: ", book.batches());
+  book.add("c", own(50.0)).add("d", own(60.0));
+  out.writeln("with two custom assets: ", book.batches());
 }
 ```
 

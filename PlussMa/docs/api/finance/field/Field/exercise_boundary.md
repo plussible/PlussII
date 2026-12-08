@@ -151,23 +151,20 @@ int main() {
                    .model = fin::model::make(fin::model::Kind::BlackScholes, {0.25}), .controls = {.engine = mod::Engine::Spectral}};
   try {
     (void)(field.exercise_boundary(pluss::make_series({2.0})));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find('\n')));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
   field.model = fin::model::make(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04});
   try {
     (void)(field.exercise_boundary(pluss::make_series({0.5})));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find('\n')));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
   field.instrument = fin::instrument::make(fin::pricing::Put, 100.0, 1.0);
   try {
     (void)(field.exercise_boundary(pluss::make_series({0.5})));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find('\n')));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

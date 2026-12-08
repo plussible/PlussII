@@ -295,9 +295,8 @@ int main() {
   field.controls.engine = mod::Engine::Fft;
   try {
     (void)(field.price());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find('\n')));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```
@@ -335,9 +334,8 @@ int main() {
   field.model = fin::model::BlackScholes{.volatility = pluss::make_series({-0.2})};
   try {
     (void)(field.price());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

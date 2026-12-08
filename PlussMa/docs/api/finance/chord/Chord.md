@@ -185,11 +185,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   const auto corr = [](const pluss::Series &a, const pluss::Series &b) { return a.mul(b).mean().item<double>(); };
@@ -417,7 +414,7 @@ Output
 
 ```text
 [strike80, strike90, strike100, strike110, strike120, strike130]  engine calls 1
-22.66230  15.67347  10.30002  6.46844  3.90788  2.28627
+22.66230  15.67347  10.30002  6.46844  3.90788  2.28627  
 ```
 
 ## Changelog

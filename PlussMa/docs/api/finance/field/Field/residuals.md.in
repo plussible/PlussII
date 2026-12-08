@@ -180,9 +180,8 @@ int main() {
                    .controls = {.engine = mod::Engine::Analytic, .risk = mod::Risk::PriceOnly}};
   try {
     (void)(field.residuals(pluss::make_series({1.0, 2.0})));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find('\n')));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

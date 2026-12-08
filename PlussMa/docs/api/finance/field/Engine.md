@@ -174,9 +174,8 @@ int main() {
                    .controls = {.engine = mod::Engine::Cos}};
   try {
     (void)(field.price());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find('\n')));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

@@ -19,6 +19,8 @@ Validates the Chord, then prices each asset with its own model and engine and re
 
 Call it to price a whole book at once: it is the same as calling `Field::price` on every asset, only faster, and it keeps the assets' own models, engines and Greeks settings. An empty Chord prices to an empty result (no prices, no offsets beyond the first).
 
+An asset with a [`CustomModel`](../../field/CustomModel.md) is never merged with another into one call. Its result is that of pricing its `Field` alone. Calls run on several threads, so a simulator that writes to anything shared must synchronise it.
+
 ## Parameters
 
 `Config cfg`
@@ -284,16 +286,69 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   mod::Chord chord;
   chord.add("fine", bs(100.0, 100.0, 0.20)).add("broken", bs(100.0, -5.0, 0.20));
   report([&] { (void)chord.price(); });
+}
+```
+
+### Example 9: an asset with your own model
+
+Each asset has its own result. The custom one equals the price of its `Field` on its own.
+
+@@run@@
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace fin = pluss::subsp::math::finance;
+namespace mod = fin::module;
+using namespace pluss::tils;
+
+// A simulator of your own: geometric Brownian motion on the grid it is given.
+mod::Paths gbm(const mod::SimRequest &req) {
+  const double sigma = req.vol.value_or(0.25);
+  std::vector<double> dt;
+  for (std::size_t j = 1; j < req.times.size(); ++j) dt.push_back(req.times[j] - req.times[j - 1]);
+  const auto widths = pluss::make_series(dt, {static_cast<std::int64_t>(dt.size())}, req.config);
+  const auto z = pluss::series::randn({req.paths, widths.numel()}, req.config, req.seed);
+  const auto log_steps = z * widths.sqrt() * sigma + widths * (req.rate - req.dividend_yield - 0.5 * sigma * sigma);
+  const auto start = pluss::series::full({req.paths, 1}, req.spot, req.config);
+  return mod::Paths{.asset = start.unite({log_steps.cumsum(1).exp() * req.spot}, 1)};
+}
+
+// One asset on a built-in model, priced in closed form.
+mod::Field built_in(double spot) {
+  return {.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+          .market = fin::market::make(spot, 0.03, 0.0),
+          .model = fin::model::BlackScholes{.volatility = pluss::make_series({0.2})},
+          .controls = {.engine = mod::Engine::Analytic, .risk = mod::Risk::PriceOnly}};
+}
+
+// One asset on your own model.
+mod::Field own(double spot) {
+  mod::Field field{.instrument = fin::instrument::make(fin::pricing::Call, spot, 1.0),
+                   .market = fin::market::make(spot, 0.03, 0.0),
+                   .controls = {.engine = mod::Engine::MonteCarlo, .risk = mod::Risk::PriceOnly}};
+  field.controls.mc.paths = 20000;
+  field.controls.mc.steps = 12;
+  field.controls.mc.seed = 11;
+  field.custom = mod::CustomModel{.name = "my model", .simulate = gbm};
+  return field;
+}
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  mod::Chord book{{"index", built_in(100.0)}, {"exotic", own(50.0)}};
+  const auto result = book.price();
+
+  for (const auto &name : result.names) out.writeln(name, result[name].price.items<double>()[0]);
+  out.writeln("exotic alone", own(50.0).price().price.items<double>()[0]);
 }
 ```
 

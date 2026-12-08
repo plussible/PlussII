@@ -89,9 +89,8 @@ int main() {
                    .controls = {.engine = mod::Engine::Analytic}};
   try {
     (void)(field.validate());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```
@@ -128,18 +127,16 @@ int main() {
 
   try {
     (void)(field.validate());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 
   field.controls.engine = mod::Engine::MonteCarlo;
   field.controls.mc.paths = -1;
   try {
     (void)(field.validate());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```
@@ -148,7 +145,6 @@ Output
 
 ```text
 subsp::math::finance::module::Field: controls.engine Lattice is not supported for model Heston. Supported engines: Fft, Cos, MonteCarlo, Pde
-
 subsp::math::finance::module::Field: controls.mc.paths must be > 0
 ```
 

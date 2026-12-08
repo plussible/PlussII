@@ -38,6 +38,18 @@ The simulated paths of a Monte Carlo run: asset, volatility, variance and the sh
 
 `[paths, steps]`: the correlated normals that drove the variance.
 
+### `state`
+
+`pluss::Series`, default `undefined`.
+
+`[paths, times, factors]`: filled by a [`CustomModel`](CustomModel.md) that returns other quantities known at each time (a regime, a variance, a short rate). They join the regression that decides early exercise. The built-in models leave it undefined.
+
+### `times`
+
+`std::vector<double>`, default empty.
+
+The grid in years of a custom simulation. The built-in models use a uniform grid and leave it empty.
+
 ## Guidance
 
 Stored in `Field::paths`; returned by `simulate_paths`.
@@ -222,6 +234,63 @@ Output
 
 ```text
 P(max S >= 120) = 0.2757
+```
+
+### Example 5
+
+A custom simulator can return `state` beside `asset`; `simulate()` also records the grid in `times`.
+
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace fin = pluss::subsp::math::finance;
+namespace mod = fin::module;
+using namespace pluss::tils;
+
+// Geometric Brownian motion on the grid the Field asks for.
+mod::Paths gbm(const mod::SimRequest &req) {
+  const double sigma = req.vol.value_or(0.2);
+  std::vector<double> dt;
+  for (std::size_t j = 1; j < req.times.size(); ++j) dt.push_back(req.times[j] - req.times[j - 1]);
+  const auto widths = pluss::make_series(dt, {static_cast<std::int64_t>(dt.size())}, req.config);
+  const auto z = pluss::series::randn({req.paths, widths.numel()}, req.config, req.seed);
+  const auto log_steps = z * widths.sqrt() * sigma + widths * (req.rate - req.dividend_yield - 0.5 * sigma * sigma);
+  const auto start = pluss::series::full({req.paths, 1}, req.spot, req.config);
+  return mod::Paths{.asset = start.unite({log_steps.cumsum(1).exp() * req.spot}, 1)};
+}
+
+mod::Field make_field(mod::CustomModel model) {
+  mod::Field field{.instrument = fin::instrument::make(fin::pricing::Call, 100.0, 1.0),
+                   .market = fin::market::make(100.0, 0.03, 0.01),
+                   .controls = {.engine = mod::Engine::MonteCarlo, .risk = mod::Risk::PriceOnly}};
+  field.controls.mc.paths = 20000;
+  field.controls.mc.steps = 12;
+  field.controls.mc.seed = 7;
+  field.custom = std::move(model);
+  return field;
+}
+
+int main() {
+  OutputEngine out;
+  auto field = make_field({.name = "with a regime", .simulate = [](const mod::SimRequest &req) {
+    auto paths = gbm(req);
+    paths.state = pluss::series::zeros({req.paths, paths.asset.size(1), 1}, req.config);
+    return paths;
+  }});
+  field.controls.mc.steps = 4;
+  field.simulate();
+
+  out.writeln("asset", field.paths.asset.sizes(), " state", field.paths.state.sizes());
+  out.writeln("times:", field.paths.times);
+}
+```
+
+Output
+
+```text
+asset [20000, 5]  state [20000, 5, 1]
+times: [0, 0.25, 0.5, 0.75, 1]
 ```
 
 ## See Also
