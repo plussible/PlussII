@@ -1,6 +1,6 @@
 # pluss kernel check
 
-[Back to the command reference](cli.md) · [pluss kernel](cli-kernel.md) · [Notebooks guide](../manual/tils-notebook.md)
+[Back to the command reference](../cli.md) · [pluss kernel](../cli-kernel.md) · [Notebooks guide](../../manual/tils-notebook.md)
 
 Says whether a kernel can start and whether the editor is set up for it, and what to do about anything that is not.
 
@@ -101,4 +101,4 @@ The command ends with exit code 1.
 
 ## See also
 
-[`pluss kernel install`](cli-kernel-install.md) · [`pluss doctor`](cli-doctor.md)
+[`pluss kernel install`](install.md) · [`pluss doctor`](../cli-doctor.md)

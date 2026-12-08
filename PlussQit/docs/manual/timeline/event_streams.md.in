@@ -25,4 +25,4 @@ The totals `76`, `106` and `57` add up to the grand total of `239`: resampling m
 
 ## Where next
 
-Reference pages: [`from_epoch_seconds`](../../sphinx/api/timeline/from_epoch_seconds.md), [`index`](../../sphinx/api/timeline/index.md), [`strftime`](../../sphinx/api/timeline/strftime.md), [`resample_sum`](../../sphinx/api/timeline-index/resample_sum.md), [`rolling_mean`](../../sphinx/api/timeline-index/rolling_mean.md), [`asof`](../../sphinx/api/timeline-index/asof.md), [`minutes`](../../sphinx/api/duration/minutes.md). Next: [Reports from timestamps](reports_from_timestamps.md).
+Reference pages: [`from_epoch_seconds`](../../sphinx/api/timeline_factory/from_epoch_seconds.md), [`index`](../../sphinx/api/timeline/index.md), [`strftime`](../../sphinx/api/timeline/strftime.md), [`resample_sum`](../../sphinx/api/timeline-index/resample_sum.md), [`rolling_mean`](../../sphinx/api/timeline-index/rolling_mean.md), [`asof`](../../sphinx/api/timeline-index/asof.md), [`minutes`](../../sphinx/api/duration/minutes.md). Next: [Reports from timestamps](reports_from_timestamps.md).

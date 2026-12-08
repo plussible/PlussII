@@ -7,13 +7,13 @@ and look after them. You can have several, each under its own name. Available on
 
 | Command | What it does |
 |---|---|
-| [`pluss kernel install [name]`](cli-kernel-install.md) | registers a kernel |
-| [`pluss kernel check`](cli-kernel-check.md) | says what is wrong with one, and can put the editor right |
-| [`pluss kernel list`](cli-kernel-list.md) | the installed kernels |
-| [`pluss kernel rename old new`](cli-kernel-rename.md) | gives one another name |
-| [`pluss kernel remove name ...`](cli-kernel-remove.md) | removes the ones named |
-| [`pluss kernel clean`](cli-kernel-clean.md) | removes what can no longer start |
-| [`pluss kernel purge`](cli-kernel-purge.md) | removes them all |
+| [`pluss kernel install [name]`](cli-kernel/install.md) | registers a kernel |
+| [`pluss kernel check`](cli-kernel/check.md) | says what is wrong with one, and can put the editor right |
+| [`pluss kernel list`](cli-kernel/list.md) | the installed kernels |
+| [`pluss kernel rename old new`](cli-kernel/rename.md) | gives one another name |
+| [`pluss kernel remove name ...`](cli-kernel/remove.md) | removes the ones named |
+| [`pluss kernel clean`](cli-kernel/clean.md) | removes what can no longer start |
+| [`pluss kernel purge`](cli-kernel/purge.md) | removes them all |
 
 ## Examples
 
@@ -96,11 +96,11 @@ deleted ~/.pluss/kernels/old-experiment
 :maxdepth: 1
 :hidden:
 
-cli-kernel-install
-cli-kernel-check
-cli-kernel-list
-cli-kernel-rename
-cli-kernel-remove
-cli-kernel-clean
-cli-kernel-purge
+cli-kernel/install
+cli-kernel/check
+cli-kernel/list
+cli-kernel/rename
+cli-kernel/remove
+cli-kernel/clean
+cli-kernel/purge
 ```

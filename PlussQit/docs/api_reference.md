@@ -52,8 +52,6 @@ notes. This page is the curated entry point into them.
 - [Timeline Index Accessor API Reference](sphinx/timeline_index_accessor_api_reference.md):
   the ordered-axis methods entered through `Timeline::index()` for search,
   slicing, resampling, rolling windows, and alignment.
-- [Method Index](coden_method_index.md): a flat cross-referenced index of the whole
-  surface, documented and not-yet-documented alike.
 
 ```{toctree}
 :hidden:

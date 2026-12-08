@@ -1,6 +1,6 @@
 # pluss kernel install
 
-[Back to the command reference](cli.md) · [pluss kernel](cli-kernel.md) · [Notebooks guide](../manual/tils-notebook.md)
+[Back to the command reference](../cli.md) · [pluss kernel](../cli-kernel.md) · [Notebooks guide](../../manual/tils-notebook.md)
 
 Registers a C++ notebook kernel that runs PlussII, so a notebook can use it like any other language.
 
@@ -17,7 +17,7 @@ pluss kernel install [name] [--clang-repl path] [--sysroot path] [--yes]
 
 It needs Python 3 with `ipykernel` and `jupyter_client` (`PLUSS_PYTHON` chooses the Python), and `clang-repl` from LLVM.
 Installing builds one shared library for the kernel, which takes a while the first time. The install ends with the same
-checks as [`pluss kernel check`](cli-kernel-check.md). Available on macOS and Linux.
+checks as [`pluss kernel check`](check.md). Available on macOS and Linux.
 
 ## Examples
 
@@ -124,4 +124,4 @@ pluss kernel list
 
 ## See also
 
-[`pluss kernel check`](cli-kernel-check.md) · [`pluss kernel list`](cli-kernel-list.md)
+[`pluss kernel check`](check.md) · [`pluss kernel list`](list.md)

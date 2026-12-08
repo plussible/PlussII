@@ -75,6 +75,14 @@ def load_allowlist():
     return entries
 
 
+def published(rel):
+    """The website's rule: a library's docs publish only from sphinx/, api/, manual/ and its landing
+    pages, so notes saved loose in <library>/docs are not published and are not linted."""
+    parts = rel.split("/")
+    return parts[1] != "docs" or parts[2] in ("sphinx", "api", "manual", "index.md", "api_reference.md",
+                                              "index.md.in", "api_reference.md.in")
+
+
 def allowed(entries, kind, rel, name):
     for k, path_glob, name_glob, _ in entries:
         if k == kind and fnmatch.fnmatch(rel, path_glob) and fnmatch.fnmatch(name, name_glob):
@@ -139,6 +147,8 @@ def main(argv):
             if SKIP_PARTS & parts or path.name in INTERNAL_NAMES or path.is_symlink():
                 continue
             rel = path.relative_to(ROOT).as_posix()
+            if not published(rel):
+                continue
             for n, kind, text in scan_file(path, rel, entries):
                 bad += 1
                 print(f"{rel}:{n}: {kind}: {text}")

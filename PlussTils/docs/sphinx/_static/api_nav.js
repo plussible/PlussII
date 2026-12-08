@@ -138,25 +138,26 @@
       api: "api/cli.html",
       manual: "manual/tils-cli.html",
       pages: [
-        { label: "pluss run", path: "api/cli-run.html" },
-        { label: "pluss build", path: "api/cli-build.html" },
-        { label: "pluss test", path: "api/cli-test.html" },
-        { label: "pluss check", path: "api/cli-check.html" },
-        { label: "pluss new", path: "api/cli-new.html" },
-        { label: "pluss init", path: "api/cli-init.html" },
-        { label: "pluss package", path: "api/cli-package.html" },
+        { label: "run", path: "api/cli-run.html" },
+        { label: "build", path: "api/cli-build.html" },
+        { label: "test", path: "api/cli-test.html" },
+        { label: "check", path: "api/cli-check.html" },
+        { label: "new", path: "api/cli-new.html" },
+        { label: "init", path: "api/cli-init.html" },
+        { label: "package", path: "api/cli-package.html" },
         { label: "pluss.toml", path: "api/cli-project-file.html" },
-        { label: "pluss setup", path: "api/cli-setup.html" },
-        { label: "pluss doctor", path: "api/cli-doctor.html" },
-        { label: "pluss version and help", path: "api/cli-version.html" },
-        { label: "pluss kernel", path: "api/cli-kernel.html" },
-        { label: "pluss kernel install", path: "api/cli-kernel-install.html" },
-        { label: "pluss kernel check", path: "api/cli-kernel-check.html" },
-        { label: "pluss kernel list", path: "api/cli-kernel-list.html" },
-        { label: "pluss kernel rename", path: "api/cli-kernel-rename.html" },
-        { label: "pluss kernel remove", path: "api/cli-kernel-remove.html" },
-        { label: "pluss kernel clean", path: "api/cli-kernel-clean.html" },
-        { label: "pluss kernel purge", path: "api/cli-kernel-purge.html" },
+        { label: "setup", path: "api/cli-setup.html" },
+        { label: "doctor", path: "api/cli-doctor.html" },
+        { label: "version and help", path: "api/cli-version.html" },
+        { label: "kernel", path: "api/cli-kernel.html", children: [
+          { label: "install", path: "api/cli-kernel/install.html" },
+          { label: "check", path: "api/cli-kernel/check.html" },
+          { label: "list", path: "api/cli-kernel/list.html" },
+          { label: "rename", path: "api/cli-kernel/rename.html" },
+          { label: "remove", path: "api/cli-kernel/remove.html" },
+          { label: "clean", path: "api/cli-kernel/clean.html" },
+          { label: "purge", path: "api/cli-kernel/purge.html" },
+        ] },
       ],
     },
     {
@@ -197,6 +198,39 @@
       node.setAttribute("aria-current", "page");
     }
     return node;
+  }
+
+  // A page with pages of its own (an accessor) is a collapsible list inside its family. It starts
+  // closed unless the page being read is one of them.
+  function accessor(page) {
+    const here = [page, ...page.children].some((item) => absolute(item.path) === window.location.pathname);
+    const branch = document.createElement("div");
+    branch.className = "tree-branch" + (here ? " open" : "");
+
+    const row = document.createElement("div");
+    row.className = "tree-row";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "tree-toggle";
+    toggle.setAttribute("aria-expanded", here ? "true" : "false");
+    toggle.setAttribute("aria-label", `${here ? "Collapse" : "Expand"} ${page.label}`);
+    toggle.addEventListener("click", () => {
+      const open = !branch.classList.contains("open");
+      branch.classList.toggle("open", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", `${open ? "Collapse" : "Expand"} ${page.label}`);
+    });
+    row.appendChild(toggle);
+    const own = link(page.label, page.path, 1);
+    own.className = "tree-link" + (own.classList.contains("active") ? " active" : "");
+    row.appendChild(own);
+    branch.appendChild(row);
+
+    const children = document.createElement("div");
+    children.className = "tree-children";
+    page.children.forEach((child) => children.appendChild(link(child.label, child.path, 2)));
+    branch.appendChild(children);
+    return branch;
   }
 
   function build() {
@@ -261,7 +295,7 @@
       children.appendChild(link("Manual", family.manual, 1));
       children.appendChild(link("API Reference", family.api, 1));
       (family.pages || []).forEach((page) => {
-        children.appendChild(link(page.label, page.path, 1));
+        children.appendChild(page.children ? accessor(page) : link(page.label, page.path, 1));
       });
       branch.appendChild(children);
       nav.appendChild(branch);
