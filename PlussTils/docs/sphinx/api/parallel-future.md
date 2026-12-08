@@ -36,7 +36,7 @@ class Covariance {
   explicit Covariance(pluss::Series returns)
       : result_(tils::spawn([returns] {
           const auto centred = returns - returns.mean(0);
-          return pluss::Series(centred.transpose(0, 1).matmul(centred) / static_cast<double>(returns.size(0) - 1));
+          return pluss::Series(centred.transpose(0, 1).matmul(centred) / (returns.size(0) - 1));
         })) {}
 
   pluss::Series matrix() const { return result_.get(); }
