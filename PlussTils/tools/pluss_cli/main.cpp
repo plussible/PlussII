@@ -12,6 +12,7 @@
 #include "cmake_file_api.h"
 #include "native_build.h"
 #include "project_build.h"
+#include "project_layout.h"
 
 #include <algorithm>
 #include <cctype>
@@ -290,8 +291,8 @@ bool write_if_changed(const fs::path& path, const std::string& text) {
 
 void usage() {
   std::cout << "pluss " << PLUSS_VERSION_STRING << " (" << PLUSS_RELEASE_CHANNEL << ")\n\n"
-            << "  pluss run [--target name] [-- args]               build and run a program of the project here (pluss.toml,\n"
-            << "                                                     or CMakeLists.txt)\n"
+            << "  pluss run [--target name] [-- args]               build and run a program of the project here: pluss.toml, or\n"
+            << "                                                     with no file at all, src/ lib/ include/ tests/\n"
             << "  pluss build [target ...]                          build the project's targets\n"
             << "  pluss test [name ...]                             build and run the project's tests, several at once\n"
             << "      --release | --debug | --profile name   --jobs N   --build-dir path   --clean   --verbose   -k (keep going)\n"
@@ -305,6 +306,7 @@ void usage() {
             << "      --parallel              run the programs at the same time (outputs printed whole, in order)\n"
             << "  pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)\n"
             << "  pluss new name                                     start a project in a new folder\n"
+            << "  pluss init [folder]                                write the pluss.toml that a folder's layout stands for\n"
             << "  pluss kernel install [options]                     add the PlussII C++ kernel to Jupyter and VS Code\n"
             << "  pluss kernel install name                          another kernel beside the others, named (and shown as) name\n"
             << "  pluss kernel check [--fix] [notebook ...]          check the kernel and VS Code, and the notebooks named\n"
@@ -1138,13 +1140,20 @@ std::optional<std::vector<ProjectTarget>> project_targets(const fs::path& build,
 // The project file named by a folder argument, or the nearest one at or above the current folder. Where the words after a
 // command are names (targets for build, tests for test), only one written as a path, such as ./part, means a folder: a
 // project's targets are often called what its folders are called.
+// The project to build: a pluss.toml, or the pluss.toml that would stand in a folder laid out as a project (src/, lib/)
+// that has neither one nor a CMakeLists.txt. Such a path names no file; its text comes from the folder.
 std::optional<fs::path> project_file_for(const std::vector<std::string>& args, bool words_are_names = false) {
   std::error_code ec;
+  const auto laid_out = [](const fs::path& folder) {
+    std::error_code ignored;
+    return !fs::is_regular_file(folder / "CMakeLists.txt", ignored) && pluss_cli::layout::is_project(folder);
+  };
   bool in_a_project = false;
   for (fs::path folder = fs::current_path(); words_are_names && !folder.empty(); folder = folder.parent_path()) {
     in_a_project = fs::is_regular_file(folder / "pluss.toml", ec);
     if (in_a_project || fs::is_regular_file(folder / "CMakeLists.txt", ec) || folder == folder.root_path()) break;
   }
+  in_a_project = in_a_project || (words_are_names && laid_out(fs::current_path()));
   for (std::size_t i = 0; i < args.size() && args[i] != "--"; ++i) {
     if (args[i] == "--target" || args[i] == "--build-dir" || args[i] == "--jobs" || args[i] == "--profile") {
       ++i;
@@ -1153,13 +1162,16 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
     const bool path = args[i] == "." || args[i] == ".." || args[i].find_first_of("/\\") != std::string::npos;
     if (args[i].rfind("-", 0) != 0 && (path || !in_a_project) && fs::is_directory(args[i], ec)) {
       const fs::path file = fs::weakly_canonical(fs::path(args[i])) / "pluss.toml";
-      return fs::is_regular_file(file, ec) ? std::optional<fs::path>(file) : std::nullopt;
+      return fs::is_regular_file(file, ec) || laid_out(file.parent_path()) ? std::optional<fs::path>(file) : std::nullopt;
     }
   }
   for (fs::path folder = fs::current_path(); !folder.empty(); folder = folder.parent_path()) {
     if (fs::is_regular_file(folder / "pluss.toml", ec)) return folder / "pluss.toml";
-    if (fs::is_regular_file(folder / "CMakeLists.txt", ec) || folder == folder.root_path()) break;
+    if (fs::is_regular_file(folder / "CMakeLists.txt", ec)) return std::nullopt;
+    if (folder == folder.root_path()) break;
   }
+  // Only the folder itself is taken by its layout: a folder far above with a src/ of its own is not this project.
+  if (laid_out(fs::current_path())) return fs::current_path() / "pluss.toml";
   return std::nullopt;
 }
 
@@ -1225,7 +1237,11 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
 #else
     const std::string platform = "linux";
 #endif
-    const project::Project loaded = project::ProjectReader::read(file, read_text(file), platform);
+    std::error_code missing;
+    const bool by_layout = !fs::is_regular_file(file, missing);
+    if (by_layout && options.verbose) std::cerr << "pluss: no pluss.toml; building by the folder layout (pluss init writes it out)\n";
+    const project::Project loaded =
+        project::ProjectReader::read(file, by_layout ? pluss_cli::layout::describe(file.parent_path()) : read_text(file), platform);
     options.prefix = prefix;
     options.profile = profile;
     std::string why;
@@ -1656,6 +1672,22 @@ int command_check(const std::vector<std::string>& args) {
   return std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isalnum(c) != 0 || c == '_' || c == '-'; });
 }
 
+// pluss init: write out the pluss.toml a folder's layout stands for, as the place to start departing from it.
+int command_init(const std::vector<std::string>& args) {
+  if (args.size() > 1) { std::cerr << "pluss init: give at most one folder\n"; return 2; }
+  const fs::path folder = fs::weakly_canonical(args.empty() ? fs::current_path() : fs::absolute(args[0]));
+  const fs::path file = folder / "pluss.toml";
+  std::error_code ec;
+  if (fs::exists(file, ec)) { std::cerr << "pluss init: " << file.string() << " is already there\n"; return 1; }
+  if (!pluss_cli::layout::is_project(folder)) {
+    std::cerr << "pluss init: " << folder.string() << " has no source files in src/ or lib/\n";
+    return 1;
+  }
+  write_if_changed(file, pluss_cli::layout::describe(folder));
+  std::cout << "Wrote " << file.string() << "\n";
+  return 0;
+}
+
 int command_new(const std::vector<std::string>& args) {
   const fs::path prefix = sdk_prefix();
   if (prefix.empty()) {
@@ -1909,12 +1941,13 @@ int main(int argc, char** argv) {
   if (command == "build" || command == "test") {
     const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still build
     if (const auto file = project_file_for(args, true)) return command_native_project(prefix, *file, args, command);
-    if (command == "test") { std::cerr << "pluss test: there is no pluss.toml here or above\n"; return 2; }
+    if (command == "test") { std::cerr << "pluss test: there is no pluss.toml here or above, and no src/ or lib/ folder here\n"; return 2; }
     if (prefix.empty()) { std::cerr << "pluss: this program must stay in the extracted PlussII download.\n"; return 2; }
     return command_project(prefix, args, false);
   }
   if (command == "check") return command_check(args);
   if (command == "new") return command_new(args);
+  if (command == "init") return command_init(args);
   if (command == "kernel") return command_kernel(args);
   if (command == "doctor") return command_doctor();
   if (command == "version" || command == "--version") {

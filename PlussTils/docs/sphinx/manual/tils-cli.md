@@ -70,6 +70,74 @@ Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMA
 
 **Windows.** The download is built with ClangCL, so `pluss` compiles with `clang++`: the one on your `PATH`, from LLVM, or the one Visual Studio installs with its "C++ Clang tools for Windows" component. The Visual Studio C++ build tools must be installed either way. Without a `clang++`, programs are built with CMake and the Visual Studio generator instead.
 
+## Projects with no build file
+
+A folder laid out as below needs no `pluss.toml` and no `CMakeLists.txt`. `pluss run`, `pluss build` and
+`pluss test` work in it as they are.
+
+| Folder | What `pluss` takes it to be |
+| --- | --- |
+| `src/` | The program. Each file with a `main()` is a program; the other files are shared by the programs and the tests. |
+| `lib/<name>/` | A library called `<name>`. Source files directly in `lib/` form one more library. |
+| `include/` | Headers that every part can include. |
+| `tests/` | Each file with a `main()` is a test; the other files there are helpers shared by the tests. |
+
+A file that includes a `<pluss/...>` header is enough for PlussII to be used; nothing has to declare it. For
+example, a folder `weather` holding `src/main.cpp`, `lib/convert/temperature.cpp`,
+`lib/convert/convert/temperature.h` and `tests/temperature_test.cpp`:
+
+```bash
+pluss run
+```
+
+```text
+mean: 57.2 F
+```
+
+```bash
+pluss test
+```
+
+```text
+passed  temperature_test
+1 of 1 tests passed
+```
+
+When the project needs something the layout cannot say, such as a shared library, a generated file or a third-party
+library, write the layout out and edit it:
+
+```bash
+pluss init
+```
+
+```toml
+[project]
+name = "weather"
+
+[all]
+include = ["src", "lib", "lib/convert", "tests"]
+
+[target.convert]
+type = "static"
+sources = ["lib/convert/**/*.cpp"]
+deps = ["pluss"]
+
+[target.weather]
+sources = ["src/**/*.cpp"]
+deps = ["convert", "pluss"]
+
+[target.temperature_test]
+type = "test"
+sources = ["tests/temperature_test.cpp"]
+deps = ["convert", "pluss"]
+```
+
+From then on `pluss.toml` is what is built, and the folders no longer decide anything: a new library or test gets its own
+table. New source files inside a folder that a pattern covers are still picked up.
+
+A folder that has a `CMakeLists.txt` and no `pluss.toml` is built with CMake, as before. The two files can also sit side
+by side: `pluss` reads `pluss.toml`, and CMake reads `CMakeLists.txt`.
+
 ## Projects: pluss.toml
 
 A project of any size is described by one file, `pluss.toml`, at its top. It says what the targets are and what each is made of; `pluss` works out the order, builds as much at once as the machine takes, and rebuilds only what a change affects. No CMake is involved, on macOS, Linux and Windows.
