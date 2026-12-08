@@ -1,0 +1,95 @@
+name: dependency pack
+
+# The third-party libraries PlussII is built against, built once per system and published as ready-made archives that
+# `pluss` downloads (see [pack] in pluss.toml). These libraries are other projects' CMake builds; PlussII itself is not.
+# A pack is never changed in place: change PACK to publish a new one.
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview]
+    paths:
+      - .github/workflows/dependency-pack.yml
+      - .github/actions/native-deps/**
+
+env:
+  PACK: deps-1
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: Linux-x86_64 }
+          - { os: ubuntu-24.04-arm, name: Linux-aarch64 }
+          - { os: macos-15, name: Darwin-arm64 }
+          - { os: macos-15-intel, name: Darwin-x86_64 }
+          - { os: windows-2022, name: Windows-AMD64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Build the static libraries
+        uses: ./.github/actions/native-deps
+
+      - name: Add Catch2 for the tests
+        shell: bash
+        run: '"${VCPKG_ROOT}/vcpkg" install catch2 --triplet "${PLUSSII_VCPKG_TRIPLET}" --clean-after-build'
+
+      - name: Assemble the pack
+        shell: bash
+        run: |
+          installed="${VCPKG_ROOT}/installed/${PLUSSII_VCPKG_TRIPLET}"
+          pack="plussii-${PACK}-${{ matrix.name }}"
+          mkdir -p "$pack/licenses"
+          cp -R "$installed/include" "$installed/lib" "$pack/"
+          rm -rf "$pack/lib/cmake" "$pack/lib/pkgconfig"
+          for file in "$installed"/share/*/copyright; do
+            cp "$file" "$pack/licenses/$(basename "$(dirname "$file")").txt"
+          done
+          # libunistring is used on macOS only, as a shared library (its licence asks for that).
+          if [[ "${RUNNER_OS}" == "macOS" ]]; then
+            brew install libunistring
+            prefix="$(brew --prefix libunistring)"
+            cp "$prefix"/include/uni*.h "$pack/include/"
+            cp -R "$prefix/include/unistring" "$pack/include/"
+            cp "$prefix/lib/libunistring.5.dylib" "$pack/lib/"
+            ln -s libunistring.5.dylib "$pack/lib/libunistring.dylib"
+            cp "$prefix"/COPYING.LIB "$pack/licenses/libunistring.txt" 2>/dev/null || true
+          fi
+          ls "$pack/lib"
+          tar -czf "$pack.tar.gz" "$pack"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ matrix.name }}
+          path: plussii-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish the pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum plussii-*.tar.gz | tee SHA256SUMS.txt
+          if gh release view "$PACK" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$PACK is already published; give a changed pack a new name" >&2
+            exit 1
+          fi
+          # A pre-release, so that it is never taken for the latest PlussII release.
+          gh release create "$PACK" plussii-*.tar.gz SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "Dependency pack ${PACK#deps-}" \
+            --notes "Ready-made third-party libraries that pluss downloads to build PlussII. Not a PlussII release."
