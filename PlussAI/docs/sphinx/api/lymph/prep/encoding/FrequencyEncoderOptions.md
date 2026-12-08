@@ -5,7 +5,7 @@ configures count encoding. It is passed to the
 [`prep::FrequencyEncoder`](FrequencyEncoder.md) constructor and to the
 [`prep::stage::frequency_encoder`](../stage/frequency_encoder.md) factory.
 
-### `FrequencyEncoderOptions` fields
+## `FrequencyEncoderOptions` fields
 
 | Field | Type | Default |
 |---|---|---|

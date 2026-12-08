@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 370efc02a533 -->
+<!-- pluss-signature-hash: b9d143acc12f -->
 
 # AtlasLabelAccessor::intersect
 

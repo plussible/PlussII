@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 05ce8efb26fb -->
+<!-- pluss-signature-hash: b55ca870779b -->
 
 # Stream::with_label_
 

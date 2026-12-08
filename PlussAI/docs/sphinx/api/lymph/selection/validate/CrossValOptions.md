@@ -8,7 +8,7 @@ behind every [`Plan`](Plan.md). The [`cross`](cross.md) /
 factories each set `plan` and hand the rest to `Plan`, where the chained setters
 refine it further. `Plan::options()` reads it back.
 
-### `CrossValOptions` fields
+## `CrossValOptions` fields
 
 | Field | Type | Default |
 |---|---|---|

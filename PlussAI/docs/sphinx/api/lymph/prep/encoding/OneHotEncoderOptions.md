@@ -5,7 +5,7 @@ the category budget and unknown handling for one-hot expansion. It is passed to
 the [`prep::OneHotEncoder`](OneHotEncoder.md) constructor and to the
 [`prep::stage::one_hot_encoder`](../stage/one_hot_encoder.md) factory.
 
-### `OneHotEncoderOptions` fields
+## `OneHotEncoderOptions` fields
 
 | Field | Type | Default |
 |---|---|---|

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 92eb84b065e5 -->
+<!-- pluss-signature-hash: 690e480431c9 -->
 
 # DataFrame::count
 

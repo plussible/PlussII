@@ -5,7 +5,7 @@ feature hashing. It is passed to the
 [`prep::HashingEncoder`](HashingEncoder.md) constructor and to the
 [`prep::stage::hashing_encoder`](../stage/hashing_encoder.md) factory.
 
-### `HashingEncoderOptions` fields
+## `HashingEncoderOptions` fields
 
 | Field | Type | Default |
 |---|---|---|

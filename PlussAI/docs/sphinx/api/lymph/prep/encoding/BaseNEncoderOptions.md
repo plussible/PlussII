@@ -5,7 +5,7 @@ radix encoding. It is passed to the
 [`prep::BaseNEncoder`](BaseNEncoder.md) constructor and to the
 [`prep::stage::basen_encoder`](../stage/basen_encoder.md) factory.
 
-### `BaseNEncoderOptions` fields
+## `BaseNEncoderOptions` fields
 
 | Field | Type | Default |
 |---|---|---|

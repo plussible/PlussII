@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 45abd6aab321 -->
+<!-- pluss-signature-hash: 8e022be0fde4 -->
 
 # Catalog::cast
 

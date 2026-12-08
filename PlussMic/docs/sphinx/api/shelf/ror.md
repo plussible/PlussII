@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 849a31a3d98c -->
+<!-- pluss-signature-hash: 07fbc9f2ee8f -->
 
 # Shelf::ror
 

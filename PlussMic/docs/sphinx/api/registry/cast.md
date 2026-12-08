@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: e0c327ae3e64 -->
+<!-- pluss-signature-hash: 76bbf6c7547f -->
 
 # Registry::cast
 

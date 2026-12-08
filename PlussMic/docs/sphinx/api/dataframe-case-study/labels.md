@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: d2666a835e41 -->
+<!-- pluss-signature-hash: 5d18b0b51930 -->
 
 # DataFrameCaseStudyAccessor::labels
 

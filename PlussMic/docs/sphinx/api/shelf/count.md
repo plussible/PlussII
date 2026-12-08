@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: af3155ee04db -->
+<!-- pluss-signature-hash: 25003be439bc -->
 
 # Shelf::count
 

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 0cdc292c31ac -->
+<!-- pluss-signature-hash: 8c181bbc894b -->
 
 # DataFrame::take
 

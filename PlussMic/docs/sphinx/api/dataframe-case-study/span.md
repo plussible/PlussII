@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: b82f4722ff8e -->
+<!-- pluss-signature-hash: 20f722b4ffdf -->
 
 # DataFrameCaseStudyAccessor::span
 

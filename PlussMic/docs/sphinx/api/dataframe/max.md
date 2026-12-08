@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 296ae8fa133f -->
+<!-- pluss-signature-hash: d8811619d0e3 -->
 
 # DataFrame::max
 
