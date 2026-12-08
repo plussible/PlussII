@@ -5,7 +5,7 @@ integer coding. It is passed to the
 [`prep::OrdinalEncoder`](OrdinalEncoder.md) constructor and to the
 [`prep::stage::ordinal_encoder`](../stage/ordinal_encoder.md) factory.
 
-### `OrdinalEncoderOptions` fields
+## `OrdinalEncoderOptions` fields
 
 | Field | Type | Default |
 |---|---|---|

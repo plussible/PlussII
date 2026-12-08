@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 4127c5bb9544 -->
+<!-- pluss-signature-hash: 0cdcb81c5a52 -->
 
 # Shelf::normalize
 

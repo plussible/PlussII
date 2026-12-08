@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c66fe40e8fcd -->
+<!-- pluss-signature-hash: 9d0022e35c1c -->
 
 # DataFrameLabelAccessor::take
 

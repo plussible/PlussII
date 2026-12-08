@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 511496a7c4ba -->
+<!-- pluss-signature-hash: a871f3b02572 -->
 
 # DataFrame::all
 

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f3192dc46e3e -->
+<!-- pluss-signature-hash: f650f04d5a30 -->
 
 # Shelf::window
 

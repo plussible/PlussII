@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1e87b63c48da -->
+<!-- pluss-signature-hash: 3947f431b864 -->
 
 # AtlasLabelAccessor::diff
 

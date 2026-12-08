@@ -102,6 +102,10 @@ data/
 !/PlussAI/Ice/data/
 !/PlussAI/NodeJ/data/
 !/PlussAI/include/pluss/ai/ice/data/
+# Reference pages whose folder name matches an ignore rule (data/, build/).
+!/PlussAI/docs/sphinx/api/classic/data/
+!/PlussAI/docs/sphinx/api/ice/data/
+!/PlussAI/docs/sphinx/api/procedure/build/
 !/PlussPl/data/
 !/PlussPl/data/flash_datasets/
 # The nn API reference also uses "data" for its pluss::loader pages.

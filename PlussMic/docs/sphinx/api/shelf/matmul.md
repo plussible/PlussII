@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: cfd673d5fda8 -->
+<!-- pluss-signature-hash: 57955daa5372 -->
 
 # Shelf::matmul
 

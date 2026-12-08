@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 940c3266beb4 -->
+<!-- pluss-signature-hash: 42dc879fb095 -->
 
 # DataFrameLabelAccessor::freq
 

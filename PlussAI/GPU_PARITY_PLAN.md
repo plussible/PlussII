@@ -77,7 +77,7 @@ flags of any PlussAI test.
 ## CUDA notes for step 1
 
 - When fixing CUDA bugs, use torch's CUDA implementation as the guide:
-  `/Users/yawasante/Documents/Doctrate/Thesis/Python/second_project/Codes/pytorch/aten/src/ATen/native/cuda`.
+  `aten/src/ATen/native/cuda` (in a local checkout of the reference source).
 - Series stay in host memory on CUDA unless `PLUSS_CUDA_DEVICE_STORAGE=1`. Check where work really runs, with CPU
   fallbacks off.
 - Order: build with CUDA, confirm where work runs, compare with CPU and torch, then PlussAI, then benchmarks.

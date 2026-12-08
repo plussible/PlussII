@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: c5531a8ac669 -->
+<!-- pluss-signature-hash: e2a027ae1f88 -->
 
 # Shelf::strip
 

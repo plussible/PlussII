@@ -7,7 +7,7 @@ dense integer coding. It is passed to the
 identical to [`options::OrdinalEncoder`](OrdinalEncoderOptions.md) except that
 `one_based` defaults to `false`.
 
-### `LabelEncoderOptions` fields
+## `LabelEncoderOptions` fields
 
 | Field | Type | Default |
 |---|---|---|

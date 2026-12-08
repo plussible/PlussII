@@ -6,7 +6,7 @@
 to `HoldoutPlan`, whose chained setters refine it; `HoldoutPlan::options()`
 reads it back.
 
-### `HoldoutSplitOptions` fields
+## `HoldoutSplitOptions` fields
 
 | Field | Type | Default |
 |---|---|---|

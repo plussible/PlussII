@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 1f2d32f1f5c2 -->
+<!-- pluss-signature-hash: 5ae0bc5b0e7a -->
 
 # Shelf::casefold
 

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ab9de14fc413 -->
+<!-- pluss-signature-hash: e3b3dd85943e -->
 
 # Shelf::cumprod
 

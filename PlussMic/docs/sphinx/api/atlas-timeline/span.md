@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: ce73c098046c -->
+<!-- pluss-signature-hash: b2389181e7ee -->
 
 # AtlasTimelineAccessor::span
 
