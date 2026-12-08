@@ -353,6 +353,15 @@ deps = ["runner"]
 r = run("test", cwd=lent)
 check("a program whose main() is in a library", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
 
+# ---- a test the system killed while others ran is run again on its own ----------------------------------------
+if not WINDOWS:
+    tight = TOP / "killed once"
+    write(tight, "big.cpp", '#include <csignal>\n#include <fstream>\nint main() {\n  if (std::ifstream("been here")) return 0;\n  std::ofstream("been here") << 1;\n  std::raise(SIGKILL);\n}\n')
+    write(tight, "small.cpp", "int main() { return 0; }\n")
+    write(tight, "pluss.toml", '[project]\nname = "tight"\n[target.big]\ntype = "test"\nsources = ["big.cpp"]\n[target.small]\ntype = "test"\nsources = ["small.cpp"]\n')
+    r = run("test", "--jobs", "2", cwd=tight)
+    check("a killed test runs again on its own", r.returncode == 0 and "will run again" in r.stdout and "2 of 2 tests passed" in r.stdout, r)
+
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))
 sys.exit(1 if failures else 0)

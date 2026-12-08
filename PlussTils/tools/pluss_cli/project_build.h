@@ -277,6 +277,23 @@ class Planner {
     return list;
   }
 
+  // A library several others need is named once, at its last place, which is the one that satisfies them all.
+  static void last_of_each_library(std::vector<std::string>& words) {
+    const auto library = [](const std::string& word) {
+      const auto ends = [&](const char* suffix) {
+        const std::size_t n = std::char_traits<char>::length(suffix);
+        return word.size() > n && word.compare(word.size() - n, n, suffix) == 0;
+      };
+      return word.rfind("-l", 0) == 0 || (word.rfind("-", 0) != 0 && (ends(".a") || ends(".lib") || ends(".dylib") || ends(".so")));
+    };
+    std::set<std::string> seen;
+    std::vector<std::string> kept;
+    for (auto word = words.rbegin(); word != words.rend(); ++word) {
+      if (!library(*word) || seen.insert(*word).second) kept.push_back(std::move(*word));
+    }
+    words.assign(std::make_move_iterator(kept.rbegin()), std::make_move_iterator(kept.rend()));
+  }
+
   // ${project}, ${build}, ${gen}, ${pack}, ${env:NAME}, ${target:name}
   std::string expand(const std::string& text) {
     std::string out;
@@ -1001,6 +1018,7 @@ class Planner {
 #else
     (void)objc;
 #endif
+    last_of_each_library(words);
     for (const auto& word : native::system_link_flags()) words.push_back(word);
     for (const auto& word : native::words_of_variable("LDFLAGS")) words.push_back(word);
     return combine("link " + target.name, artifact_of(target), command, inputs, words, false);

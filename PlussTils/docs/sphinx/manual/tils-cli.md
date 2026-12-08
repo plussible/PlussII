@@ -168,7 +168,7 @@ A project of any size is described by one file, `pluss.toml`, at its top. It say
 |---|---|
 | `pluss run [--target name] [-- arguments]` | builds a program and what it needs, then runs it; `--target` is needed when there are several |
 | `pluss build [target ...]` | builds every target that is not a test, or the ones named |
-| `pluss test [name ...]` | builds the targets of type `test` (those whose name contains one of the words) and runs them, several at once |
+| `pluss test [name ...]` | builds the targets of type `test` (those whose name contains one of the words) and runs them, several at once; one the system kills for lack of memory runs again on its own |
 | `pluss package [--out folder] [--suffix name]` | builds what `[package]` names, in the release profile, and zips it with its headers and files, into `dist/` unless told otherwise |
 
 The commands find `pluss.toml` in the current folder or any folder above it. After `build` and `test`, a bare word is a target or test name; write a folder as a path, such as `./tools`. `--release`, `--debug` and `--profile name` choose the build; `--with name` and `--without name` turn the project's options on and off; `--jobs N`, `--build-dir path`, `--clean`, `--verbose` and `-k` (carry on after a failure) do what they say.
