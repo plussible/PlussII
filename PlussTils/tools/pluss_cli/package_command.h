@@ -242,8 +242,10 @@ inline fs::path make(const project::Project& project, const project::BuildOption
     if (made.empty()) throw Mistake{"[package.templates]: " + source + " is missing or empty"};
     std::vector<std::string> system;
     for (std::size_t i = 0; i < description.system.size(); ++i) {
-      if (description.system[i] == "-framework" && i + 1 < description.system.size()) system.push_back("-framework " + description.system[++i]);
-      else system.push_back(description.system[i]);
+      const std::string& word = description.system[i];
+      if (word == "-framework" && i + 1 < description.system.size()) system.push_back("-framework " + description.system[++i]);
+      // CMake takes a system library by its plain name; "-lname" is not understood by every linker it drives.
+      else system.push_back(word.rfind("-l", 0) == 0 ? word.substr(2) : word);
     }
     made = fill_in(made, "@VERSION@", package.version);
     made = fill_in(made, "@DEFINITIONS@", cmake_list(description.definitions));

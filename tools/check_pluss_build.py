@@ -336,6 +336,23 @@ check("without a compiler pluss says so and does not try CMake",
 ENV.clear()
 ENV.update(kept)
 
+# ---- main() taken from a library, as a test framework gives it ---------------------------------------------------
+lent = TOP / "main from a library"
+write(lent, "runner.cpp", "int body();\nint main() { return body(); }\n")
+write(lent, "body.cpp", "int body() { return 0; }\n")
+write(lent, "pluss.toml", """[project]
+name = "lent"
+[target.runner]
+type = "static"
+sources = ["runner.cpp"]
+[target.lent_test]
+type = "test"
+sources = ["body.cpp"]
+deps = ["runner"]
+""")
+r = run("test", cwd=lent)
+check("a program whose main() is in a library", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
+
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))
 sys.exit(1 if failures else 0)
