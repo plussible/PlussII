@@ -1262,7 +1262,11 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
         project::ProjectReader::read(file, by_layout ? pluss_cli::layout::describe(file.parent_path()) : read_text(file), platform, chosen);
     options.prefix = prefix;
     options.profile = profile;
-    if (const char* named = std::getenv("PLUSS_DEPS"); named != nullptr && *named != '\0') options.pack = fs::absolute(named);
+    if (const char* named = std::getenv("PLUSS_DEPS"); named != nullptr && *named != '\0') {
+      options.pack = fs::absolute(named);
+      // Said up front: a folder lacking a library otherwise shows only as a missing header or file.
+      if (loaded.pack) std::cerr << "pluss: PLUSS_DEPS is set, so " << options.pack.string() << " is used in place of the " << loaded.pack->name << " pack\n";
+    }
     std::string why;
     const auto compiler = pluss_cli::native::find_compiler([](const std::vector<std::string>& words) {
       const Outcome done = run_program(words, /*capture=*/true);
@@ -1350,27 +1354,35 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     std::vector<Outcome> outcomes(artifacts->size());
     std::mutex printing;
     std::size_t failed = 0;
-    const auto worker = [&] {
-      for (std::size_t i = next++; i < artifacts->size(); i = next++) {
-        const auto& program = (*artifacts)[i];
-        std::vector<std::string> words{program.file.string()};
-        words.insert(words.end(), program.args.begin(), program.args.end());
-        outcomes[i] = run_program(words, /*capture=*/true, program.cwd.empty() ? loaded.root : program.cwd);
-        const std::lock_guard<std::mutex> hold(printing);
-        if (outcomes[i].code == 0) {
-          std::cout << "passed  " << program.name << "\n";
-        } else {
-          ++failed;
-          std::cout << "FAILED  " << program.name << " (exit code " << outcomes[i].code << ")\n" << outcomes[i].output;
-          if (!outcomes[i].output.empty() && outcomes[i].output.back() != '\n') std::cout << "\n";
-        }
-        std::cout.flush();
+    constexpr int killed = 128 + 9;  // SIGKILL: what the system does to a program when memory runs out
+    std::vector<std::size_t> again;
+    const auto attempt = [&](std::size_t i, bool together) {
+      const auto& program = (*artifacts)[i];
+      std::vector<std::string> words{program.file.string()};
+      words.insert(words.end(), program.args.begin(), program.args.end());
+      outcomes[i] = run_program(words, /*capture=*/true, program.cwd.empty() ? loaded.root : program.cwd);
+      const std::lock_guard<std::mutex> hold(printing);
+      if (outcomes[i].code == 0) {
+        std::cout << "passed  " << program.name << "\n";
+      } else if (outcomes[i].code == killed && together) {
+        again.push_back(i);
+        std::cout << "killed  " << program.name << " (it will run again on its own)\n";
+      } else {
+        ++failed;
+        std::cout << "FAILED  " << program.name << " (exit code " << outcomes[i].code << ")\n" << outcomes[i].output;
+        if (!outcomes[i].output.empty() && outcomes[i].output.back() != '\n') std::cout << "\n";
       }
+      std::cout.flush();
+    };
+    const std::size_t at_once = std::min<std::size_t>(options.jobs, artifacts->size());
+    const auto worker = [&] {
+      for (std::size_t i = next++; i < artifacts->size(); i = next++) attempt(i, at_once > 1);
     };
     std::vector<std::thread> workers;
-    for (unsigned i = 1; i < std::min<std::size_t>(options.jobs, artifacts->size()); ++i) workers.emplace_back(worker);
+    for (std::size_t i = 1; i < at_once; ++i) workers.emplace_back(worker);
     worker();
     for (auto& thread : workers) thread.join();
+    for (const std::size_t i : again) attempt(i, /*together=*/false);  // with the machine to itself
     std::cout << artifacts->size() - failed << " of " << artifacts->size() << " tests passed\n";
     return failed == 0 ? 0 : 1;
   } catch (const project::Mistake& mistake) {
