@@ -65,12 +65,14 @@ sources = ["main.cpp"]
 deps = ["pluss"]
 ```
 
-Set `PLUSSII_DIR` to the extracted distribution folder and run:
+Then run:
 
 ```bash
-PLUSSII_DIR="/absolute/path/to/extracted/plussii-cpp-folder"
-"$PLUSSII_DIR/bin/pluss" run
+pluss run
 ```
+
+If the terminal does not know `pluss`, [install it with one command](installation.md#install-with-one-command), or run
+`bin/pluss setup` once from your extracted download.
 
 `pluss` builds projects this way in Transient builds and in releases from 0.0.7; with an earlier release use CMake. The [pluss guide](https://plussible.org/docs/tils/manual/tils-cli) covers
 libraries, tests, generated files and dependencies.
