@@ -62,6 +62,9 @@ jobs:
             cp -R "$prefix/include/unistring" "$pack/include/"
             cp "$prefix/lib/libunistring.5.dylib" "$pack/lib/"
             ln -s libunistring.5.dylib "$pack/lib/libunistring.dylib"
+            chmod u+w "$pack/lib/libunistring.5.dylib"
+            install_name_tool -id @rpath/libunistring.5.dylib "$pack/lib/libunistring.5.dylib"
+            codesign --force --sign - "$pack/lib/libunistring.5.dylib"
             cp "$prefix"/COPYING.LIB "$pack/licenses/libunistring.txt" 2>/dev/null || true
           fi
           ls "$pack/lib"
