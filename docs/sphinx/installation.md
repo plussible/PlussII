@@ -14,6 +14,35 @@ Some builds enable optional features that need external dependencies such as
 LibTorch or Arrow/Parquet. Make those dependencies visible to CMake when
 required; the package configuration reports a missing dependency.
 
+## Install with one command
+
+On macOS or Linux:
+
+```bash
+curl -fsSL https://plussible.org/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://plussible.org/install.ps1 | iex
+```
+
+The installer picks the download for your system, checks it against the release's checksums, unpacks it into
+`~/.pluss/sdk` and runs `pluss setup`, so that `pluss` works from every folder. Open a new terminal afterwards. Run the
+same command again to update. It installs the latest release that has `pluss setup` (from 0.0.7), and until there is
+one, the Transient build.
+
+To keep PlussII in another folder:
+
+```bash
+curl -fsSL https://plussible.org/install.sh | sh -s -- --dir /opt/tools/pluss
+```
+
+On Windows, set `$env:PLUSS_INSTALL_DIR` to the folder before the command. `--transient` or `--steady` after `sh -s --`
+(`$env:PLUSS_CHANNEL` on Windows) chooses the build, and `--cpu` takes the Apple Silicon download without the GPU
+backend.
+
 ## Download a release
 
 Choose your operating system and architecture on the
@@ -21,6 +50,9 @@ Choose your operating system and architecture on the
 matching ZIP. The page gives the checksum and extraction commands for your
 selection. The extracted folder contains `bin/`, `include/`, `lib/`, and
 `lib/cmake/Pluss/`. Keep that folder in any stable location.
+
+To type `pluss` from every folder, run `bin/pluss setup` from the extracted folder once
+(`bin\pluss.exe setup` on Windows) and open a new terminal.
 
 ## Consume PlussII from another project
 
@@ -49,16 +81,15 @@ sources = ["main.cpp"]
 deps = ["pluss"]
 ```
 
-Then run the download's `pluss` in that folder:
+Then, in that folder:
 
 ```bash
-PLUSSII_DIR="/absolute/path/to/extracted/plussii-cpp-folder"
-"$PLUSSII_DIR/bin/pluss" run
+pluss run
 ```
 
-The example prints `2`. On Windows the command is `& "$env:PLUSSII_DIR\bin\pluss.exe" run`, and the compiler is
-`clang++` (from LLVM, or Visual Studio's "C++ Clang tools for Windows") with the Visual Studio C++ build tools.
-`pluss` builds projects this way in Transient builds and in releases from 0.0.7; with an earlier release use CMake.
+The example prints `2`. On Windows the compiler is `clang++` (from LLVM, or Visual Studio's "C++ Clang tools for
+Windows") with the Visual Studio C++ build tools. `pluss` builds projects this way in Transient builds and in releases
+from 0.0.7; with an earlier release use CMake.
 
 ### With CMake
 
