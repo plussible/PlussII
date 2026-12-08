@@ -134,7 +134,28 @@ text in the terminal instead.
 
 ## Build from the repository
 
-For a source build you need:
+The repository can be built with `pluss` or with CMake.
+
+### With pluss
+
+You need a C++20 compiler (`clang++` on Windows), Python 3.11 or newer with `pyyaml`, and on Linux the development
+files of curl, SQLite, X11, XInput and FreeType. No CMake. The first command compiles `pluss` from the source; `pluss`
+then downloads the other libraries it needs and builds.
+
+```bash
+git clone https://github.com/plussible/PlussII.git
+cd PlussII
+python3 tools/bootstrap_pluss.py
+tool/pluss package
+```
+
+The result is a ZIP in `dist/` with the same layout as the binary download. `tool/pluss build` builds the libraries,
+`tool/pluss test` builds and runs the tests, and `tool/pluss run --target <name>` runs an example. CUDA is built with
+CMake only.
+
+### With CMake
+
+You need:
 
 - CMake 3.28 or newer.
 - A C++20 compiler.
@@ -167,7 +188,7 @@ The maintainer's Conda preset is available when `cpp_env` is configured:
 cmake --workflow --preset cpp_env_build
 ```
 
-## Make ZIP and tar archives
+### ZIP and tar archives
 
 The resulting archives are named PlussII C++.
 
