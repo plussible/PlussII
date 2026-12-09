@@ -5,6 +5,8 @@
 #include "CodeM/core/Series.h"
 #include "CodeM/core/SeriesTape.h"
 #include "CodeM/native/cpu/FourierKernels.h"
+#include "CodeM/native/cuda/FourierOps.h"
+#include "CodeM/native/mps/Fourier.h"
 
 #include <algorithm>
 #include <cmath>
@@ -68,38 +70,67 @@ Series resize_axis(const Series &input, std::int64_t n, std::int64_t dim,
   return input.unite({padding}, dim, true);
 }
 
+// Whether the GPU that holds the data transforms it there.
+bool on_device_(const Series &input) {
+  return (input.platform() == Platform::MPS && native::mps::supports_fourier(input)) ||
+         (input.platform() == Platform::CUDA && native::cuda::supports_fourier(input));
+}
+
+// The GPU transform along `dim`: it works on rows, so `dim` is brought last and everything before it is one batch.
+Series device_transform_(const Series &input, std::int64_t dim, bool forward, bool one_sided) {
+  const std::int64_t last = input.dim() - 1;
+  const Series moved = (dim == last ? input : input.transpose(dim, last)).contiguous();
+  std::vector<std::int64_t> shape(moved.sizes().begin(), moved.sizes().end());
+  const Series rows = moved.reshape({moved.numel() / shape.back(), shape.back()});
+  const Series done = input.platform() == Platform::MPS ? native::mps::fourier_rows(rows, forward, one_sided)
+                                                        : native::cuda::fourier_rows(rows, forward, one_sided);
+  shape.back() = done.size(1);
+  const Series out = done.reshape(shape);
+  return dim == last ? out : out.transpose(dim, last).contiguous();
+}
+
+// Forward is unscaled and inverse carries 1/N. `input` is complex, or real for a one-sided transform on a GPU.
 Series raw_transform(const Series &input, std::int64_t dim, bool forward,
                      bool hermitian_output = false, bool one_sided = false) {
   const Platform platform = input.platform();
-  const Series cpu = input.to(Platform::CPU).contiguous();
-  Series output = native::cpu::fourier_transform(cpu, dim, forward,
-                                                 hermitian_output, one_sided);
+  const bool device = on_device_(input);
+  // Without a transform on this platform the work is done on the CPU and the result brought back.
+  const Series source = device ? input : input.to(Platform::CPU).contiguous();
+  Series output = pluss::series::undefined();
+  if (device) {
+    const series_tape::PauseRecording unrecorded;
+    output = device_transform_(source, dim, forward, one_sided);
+  } else {
+    output = native::cpu::fourier_transform(source, dim, forward, hermitian_output, one_sided);
+  }
 
-  if (series_tape::recording_enabled() && series_tape::tracks_slope(cpu)) {
+  if (series_tape::recording_enabled() && series_tape::tracks_slope(source)) {
     auto link = std::make_shared<series_tape::SourceLink>();
     link->op_name = forward ? "fft" : "ifft";
-    link->parents = {cpu};
+    link->parents = {source};
     link->parent_data_guarded = {false};
     link->higher_order_support = series_tape::HigherOrderSupport::Traceable;
-    link->propagate = [cpu, dim, forward,
+    link->propagate = [source, dim, forward,
                        one_sided](const Series &output_sensitivity) {
-      const double length = static_cast<double>(cpu.size(dim));
+      const double length = static_cast<double>(source.size(dim));
       // A one-sided spectrum is the first half of the full one: the discarded
       // bins carry no sensitivity.
       Series full_sensitivity = output_sensitivity;
       if (one_sided)
         full_sensitivity =
-            resize_axis(output_sensitivity, cpu.size(dim), dim, "rfft");
+            resize_axis(output_sensitivity, source.size(dim), dim, "rfft");
       Series input_sensitivity = raw_transform(full_sensitivity, dim, !forward);
       // Native forward is unscaled and native inverse carries 1/N.
       input_sensitivity = forward ? input_sensitivity.mul(length)
                                   : input_sensitivity.div(length);
-      series_tape::accumulate_sensitivity(cpu, input_sensitivity);
+      if (!dtype_of(source.scalar_type()).is_complex())
+        input_sensitivity = ops_internal::real(input_sensitivity);
+      series_tape::accumulate_sensitivity(source, input_sensitivity);
     };
     series_tape::bind_source_link(output, std::move(link));
   }
 
-  return platform == Platform::CPU ? output : output.to(platform);
+  return output.platform() == platform ? output : output.to(platform);
 }
 
 double normalization_scale(Norm norm, bool forward, std::int64_t length) {
@@ -129,7 +160,9 @@ Series complex_transform(const Series &input, std::int64_t n, std::int64_t dim,
   Series prepared = input;
   if (n != -1)
     prepared = resize_axis(prepared, length, dim, operation);
-  prepared = prepared.to(complex_dtype(prepared.scalar_type()));
+  // A GPU takes a real signal as it is when only half the spectrum is wanted; otherwise the input is made complex.
+  if (!(one_sided && real_signal && on_device_(prepared)))
+    prepared = prepared.to(complex_dtype(prepared.scalar_type()));
   Series output =
       raw_transform(prepared, dim, forward, real_signal && forward, one_sided);
   const double scale = normalization_scale(norm, forward, length);

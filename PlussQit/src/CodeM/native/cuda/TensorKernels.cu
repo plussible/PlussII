@@ -66,7 +66,8 @@ void scatter_(Series& self, std::int64_t dim, const Series& index, const Series&
   const std::int64_t* which = device::data<const std::int64_t>(index);
   const T* from = device::data<const T>(values);
   T* to = device::data<T>(lines);
-  if constexpr (std::is_floating_point_v<T> || std::is_same_v<T, std::int32_t> || std::is_same_v<T, std::int64_t>) {
+  if constexpr (std::is_floating_point_v<T> || std::is_same_v<T, std::int32_t> || std::is_same_v<T, std::int64_t> ||
+                device::is_complex<T>::value) {
     if (add) {
       device::each(index.numel(), [=] __device__ (std::int64_t i) {
         std::int64_t at[3];
@@ -266,7 +267,7 @@ bool run_gather(const Series& input, std::int64_t dim, const Series& index, Seri
   }
   if (index.numel() == 0) return true;
   check_indices_(index, input.sizes()[dim], "gather");
-  return device::with_type(input.scalar_type(), [&](auto tag) { gather_<decltype(tag)>(input, dim, index, out); });
+  return device::with_item(input.scalar_type(), [&](auto tag) { gather_<decltype(tag)>(input, dim, index, out); });
 }
 
 bool run_scatter(Series& self, std::int64_t dim, const Series& index, const Series& src, bool add) {
@@ -276,7 +277,7 @@ bool run_scatter(Series& self, std::int64_t dim, const Series& index, const Seri
   }
   const ScalarType type = self.scalar_type();
   const bool adds = type == ScalarType::Float32 || type == ScalarType::Float64 || type == ScalarType::Int32 ||
-      type == ScalarType::Int64;
+      type == ScalarType::Int64 || dtype_of(type).is_complex();
   if (add && !adds) return false;
   if (dim < 0) dim += self.dim();
   PLUSS_CHECK(dim >= 0 && dim < self.dim(), "scatter: dim out of range");
@@ -286,7 +287,10 @@ bool run_scatter(Series& self, std::int64_t dim, const Series& index, const Seri
   }
   if (index.numel() == 0) return true;
   check_indices_(index, self.sizes()[dim], "scatter");
-  return device::with_type(type, [&](auto tag) { scatter_<decltype(tag)>(self, dim, index, src, add); });
+  // Writing only moves elements; adding needs their type.
+  if (!add) return device::with_item(type, [&](auto tag) { scatter_<decltype(tag)>(self, dim, index, src, false); });
+  return device::with_complex(type, [&](auto tag) { scatter_<decltype(tag)>(self, dim, index, src, true); }) ||
+      device::with_type(type, [&](auto tag) { scatter_<decltype(tag)>(self, dim, index, src, true); });
 }
 
 bool run_cat(std::span<const Series> parts, std::int64_t dim, Series& out) {

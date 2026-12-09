@@ -100,6 +100,13 @@ struct ComplexPair_ {
 };
 
 template <typename T>
+void fill_complex_(ComplexPair_<T>* out, T value, std::int64_t n) {
+  device::each(n, [=] __device__ (std::int64_t i) {
+    out[i] = ComplexPair_<T>{value, T(0)};
+  });
+}
+
+template <typename T>
 void complex_kernel_(const T* real, const T* imag, ComplexPair_<T>* out, std::int64_t n) {
   device::each(n, [=] __device__ (std::int64_t i) {
     out[i] = ComplexPair_<T>{real[i], imag[i]};
@@ -345,6 +352,14 @@ bool run_fill_factory(Series& out, double value) noexcept {
   }
   if (out.numel() == 0) {
     return true;
+  }
+  if (out.scalar_type() == ScalarType::Complex64) {
+    fill_complex_(reinterpret_cast<ComplexPair_<float>*>(out.device_data()), static_cast<float>(value), out.numel());
+    return finish_kernel_();
+  }
+  if (out.scalar_type() == ScalarType::Complex128) {
+    fill_complex_(reinterpret_cast<ComplexPair_<double>*>(out.device_data()), value, out.numel());
+    return finish_kernel_();
   }
   FillLauncher launcher{out, value, out.scalar_type() == ScalarType::Bool};
   return dispatch_numeric_(out.scalar_type(), launcher);

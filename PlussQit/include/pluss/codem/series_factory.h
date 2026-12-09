@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include "pluss/export.h"
 #include "pluss/config.h"
 #include "pluss/codem/codem.h"
@@ -853,9 +854,13 @@ namespace pluss::series {
     return eye_like(like, FactoryCore::make_config(opts...));
   }
 
+  // Without `dt` the precision follows the inputs: Float64 gives Complex128. The result is on their platform.
   inline Series complex(const Series& real,
                         const Series& imag,
-                        ScalarType dt = ScalarType::Complex64) {
+                        std::optional<ScalarType> wanted = std::nullopt) {
+    const ScalarType dt = wanted.value_or(real.scalar_type() == ScalarType::Float64 || imag.scalar_type() == ScalarType::Float64
+                                              ? ScalarType::Complex128
+                                              : ScalarType::Complex64);
     PLUSS_CHECK(dt == ScalarType::Complex64 || dt == ScalarType::Complex128,
                 "complex: dtype must be Complex64 or Complex128");
     PLUSS_CHECK(FactoryCore::same_shape(real.sizes(), imag.sizes()),
@@ -865,17 +870,14 @@ namespace pluss::series {
 
     const ScalarType base_dt = (dt == ScalarType::Complex128) ? ScalarType::Float64 : ScalarType::Float32;
     if (real.platform() == Platform::CUDA) {
-      const bool route_supported =
-          pluss::cuda::native_factory_enabled() &&
-          real.scalar_type() == base_dt &&
-          imag.scalar_type() == base_dt;
+      const bool route_supported = pluss::cuda::native_factory_enabled();
       FactoryCore::check_cuda_factory_host_staging_allowed(
           Config{}.with_dtype(dt).with_platform(Platform::CUDA),
           "complex",
           route_supported);
       if (route_supported) {
-        auto rr = real.contiguous();
-        auto ii = imag.contiguous();
+        auto rr = real.to(base_dt).contiguous();
+        auto ii = imag.to(base_dt).contiguous();
         auto out = pluss::codem::factory::empty(real.sizes(), dt, Platform::CUDA);
         if (!pluss::codem::native::cuda::run_complex_factory(rr, ii, out)) {
           pluss::codem::throw_error("complex: native CUDA complex constructor failed");
@@ -883,9 +885,10 @@ namespace pluss::series {
         return out;
       }
     }
-    auto rr = real.to(base_dt).contiguous();
-    auto ii = imag.to(base_dt).contiguous();
+    auto rr = real.to(Platform::CPU).to(base_dt).contiguous();
+    auto ii = imag.to(Platform::CPU).to(base_dt).contiguous();
     auto out = pluss::codem::factory::empty(real.sizes(), dt);
+    const Platform home = real.platform();
     const auto n = out.numel();
 
     if (dt == ScalarType::Complex64) {
@@ -895,7 +898,7 @@ namespace pluss::series {
       for (std::int64_t i = 0; i < n; ++i) {
         op[i] = codem::Complex64(rp[i], ip[i]);
       }
-      return out;
+      return out.to(home);
     }
 
     const auto* rp = reinterpret_cast<const double*>(rr.raw_data());
@@ -904,12 +907,16 @@ namespace pluss::series {
     for (std::int64_t i = 0; i < n; ++i) {
       op[i] = codem::Complex128(rp[i], ip[i]);
     }
-    return out;
+    return out.to(home);
   }
 
+  // Without `dt` the precision follows the inputs: Float64 gives Complex128. The result is on their platform.
   inline Series polar(const Series& abs,
                       const Series& angle,
-                      ScalarType dt = ScalarType::Complex64) {
+                      std::optional<ScalarType> wanted = std::nullopt) {
+    const ScalarType dt = wanted.value_or(abs.scalar_type() == ScalarType::Float64 || angle.scalar_type() == ScalarType::Float64
+                                              ? ScalarType::Complex128
+                                              : ScalarType::Complex64);
     PLUSS_CHECK(FactoryCore::same_shape(abs.sizes(), angle.sizes()),
                 "polar: abs and angle must have the same shape");
     PLUSS_CHECK(dt == ScalarType::Complex64 || dt == ScalarType::Complex128,
@@ -918,17 +925,14 @@ namespace pluss::series {
                 "polar: abs and angle must be on the same platform");
     const ScalarType base_dt = (dt == ScalarType::Complex128) ? ScalarType::Float64 : ScalarType::Float32;
     if (abs.platform() == Platform::CUDA) {
-      const bool route_supported =
-          pluss::cuda::native_factory_enabled() &&
-          abs.scalar_type() == base_dt &&
-          angle.scalar_type() == base_dt;
+      const bool route_supported = pluss::cuda::native_factory_enabled();
       FactoryCore::check_cuda_factory_host_staging_allowed(
           Config{}.with_dtype(dt).with_platform(Platform::CUDA),
           "polar",
           route_supported);
       if (route_supported) {
-        auto mag = abs.contiguous();
-        auto ang = angle.contiguous();
+        auto mag = abs.to(base_dt).contiguous();
+        auto ang = angle.to(base_dt).contiguous();
         auto out = pluss::codem::factory::empty(abs.sizes(), dt, Platform::CUDA);
         if (!pluss::codem::native::cuda::run_polar_factory(mag, ang, out)) {
           pluss::codem::throw_error("polar: native CUDA polar constructor failed");
@@ -936,9 +940,10 @@ namespace pluss::series {
         return out;
       }
     }
-    auto mag = abs.to(base_dt).contiguous();
-    auto ang = angle.to(base_dt).contiguous();
+    auto mag = abs.to(Platform::CPU).to(base_dt).contiguous();
+    auto ang = angle.to(Platform::CPU).to(base_dt).contiguous();
     auto out = pluss::codem::factory::empty(abs.sizes(), dt);
+    const Platform home = abs.platform();
     const auto n = out.numel();
 
     if (dt == ScalarType::Complex64) {
@@ -950,7 +955,7 @@ namespace pluss::series {
         const float a = ap[i];
         op[i] = codem::Complex64(m * std::cos(a), m * std::sin(a));
       }
-      return out;
+      return out.to(home);
     }
 
     const auto* mp = reinterpret_cast<const double*>(mag.raw_data());
@@ -961,7 +966,7 @@ namespace pluss::series {
       const double a = ap[i];
       op[i] = codem::Complex128(m * std::cos(a), m * std::sin(a));
     }
-    return out;
+    return out.to(home);
   }
 
   // Explicit API stubs for currently unsupported sparse/quantized constructors.

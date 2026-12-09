@@ -102,6 +102,12 @@ kernel void binary_f32(
   out[gid] = v;
 }
 
+// Metal's atan2(0, 0) is NaN. The angle of zero is 0, or pi when its real part is a negative zero, as C and torch have it.
+inline float complex_arg(float2 z) {
+  if (z.x == 0.0f && z.y == 0.0f) return signbit(z.x) ? copysign(M_PI_F, z.y) : z.y;
+  return atan2(z.y, z.x);
+}
+
 inline float2 complex_mul(float2 a, float2 b) {
   return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
 }
@@ -118,7 +124,7 @@ inline float2 complex_exp(float2 z) {
 }
 
 inline float2 complex_log(float2 z) {
-  return float2(log(length(z)), atan2(z.y, z.x));
+  return float2(log(length(z)), complex_arg(z));
 }
 
 inline float2 complex_sqrt(float2 z) {
@@ -676,7 +682,7 @@ kernel void complex_component_c64(
     case 0: v = x.x; break;
     case 1: v = x.y; break;
     case 2: v = length(x); break;
-    case 3: v = atan2(x.y, x.x); break;
+    case 3: v = complex_arg(x); break;
     default: v = 0.0f; break;
   }
   out[gid] = v;

@@ -104,7 +104,7 @@ bool native_reduction_strict() noexcept {
 }
 
 bool supports_sum_reduction_baseline(ScalarType dtype) noexcept {
-  return baseline_ready_() && supports_number_dtype_(dtype);
+  return baseline_ready_() && (supports_number_dtype_(dtype) || dtype_of(dtype).is_complex());
 }
 
 bool supports_prod_reduction_baseline(ScalarType dtype) noexcept {

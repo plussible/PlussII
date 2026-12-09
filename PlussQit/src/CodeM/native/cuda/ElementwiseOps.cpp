@@ -68,7 +68,14 @@ bool supports_unary_elementwise_baseline(ScalarType dtype) noexcept {
 }
 
 bool supports_binary_elementwise_baseline(ScalarType lhs_dtype, ScalarType rhs_dtype) noexcept {
-  return baseline_ready_() && lhs_dtype == rhs_dtype && supports_numeric_dtype_(lhs_dtype);
+  return baseline_ready_() && lhs_dtype == rhs_dtype &&
+      (supports_numeric_dtype_(lhs_dtype) || dtype_of(lhs_dtype).is_complex());
+}
+
+bool complex_op_supported(native::cpu::BinaryOpId op) noexcept {
+  using native::cpu::BinaryOpId;
+  return op == BinaryOpId::Add || op == BinaryOpId::Sub || op == BinaryOpId::Mul || op == BinaryOpId::Div ||
+      op == BinaryOpId::Eq || op == BinaryOpId::Ne;
 }
 
 bool supports_unary_elementwise(const Series& a) noexcept {
@@ -88,6 +95,10 @@ bool supports_where_elementwise(const Series& cond, const Series& a, const Serie
 }
 
 #if !(defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA)
+bool run_complex_part(ComplexPart, const Series&, Series&) noexcept {
+  return false;
+}
+
 bool run_unary_elementwise(native::cpu::UnaryOpId, const Series&, Series&) noexcept {
   return false;
 }
