@@ -1,16 +1,13 @@
 #include "CodeM/native/cuda/ElementwiseOps.h"
 
 #include "CodeM/core/Storage.h"
-
-#include <cuda_runtime_api.h>
+#include "CodeM/native/cuda/Device.h"
 
 #include <cmath>
 #include <cstdint>
 
 namespace pluss::codem::native::cuda {
 namespace {
-
-constexpr int kBlockSize = 256;
 
 // psi(x): iterative recurrence to x >= 6 then Bernoulli asymptotic tail, with
 // the reflection formula for x <= 0. Matches the CPU digamma kernel.
@@ -71,7 +68,7 @@ __device__ T unary_apply_(native::cpu::UnaryOpId op, T x) {
     case native::cpu::UnaryOpId::Ceil:
       return static_cast<T>(ceil(static_cast<double>(x)));
     case native::cpu::UnaryOpId::Round:
-      return static_cast<T>(round(static_cast<double>(x)));
+      return static_cast<T>(rint(static_cast<double>(x)));
     case native::cpu::UnaryOpId::Trunc:
       return static_cast<T>(trunc(static_cast<double>(x)));
     case native::cpu::UnaryOpId::Reciprocal:
@@ -136,7 +133,7 @@ __device__ float unary_apply_<float>(native::cpu::UnaryOpId op, float x) {
     case native::cpu::UnaryOpId::Ceil:
       return ceilf(x);
     case native::cpu::UnaryOpId::Round:
-      return roundf(x);
+      return rintf(x);
     case native::cpu::UnaryOpId::Trunc:
       return truncf(x);
     case native::cpu::UnaryOpId::Reciprocal:
@@ -160,28 +157,32 @@ __device__ float unary_apply_<float>(native::cpu::UnaryOpId op, float x) {
     case native::cpu::UnaryOpId::Atanh:
       return atanhf(x);
     case native::cpu::UnaryOpId::Rsqrt:
-      return rsqrtf(x);
+      return 1.0f / sqrtf(x);
   }
   return x;
 }
 
 template <typename T>
+__device__ bool is_nan_(T x) { return x != x; }
+
+// maximum and minimum pass a NaN on, as the CPU kernels do.
+template <typename T>
 __device__ T binary_apply_(native::cpu::BinaryOpId op, T a, T b) {
   switch (op) {
     case native::cpu::BinaryOpId::Add:
-      return a + b;
+      return static_cast<T>(a + b);
     case native::cpu::BinaryOpId::Sub:
-      return a - b;
+      return static_cast<T>(a - b);
     case native::cpu::BinaryOpId::Mul:
-      return a * b;
+      return static_cast<T>(a * b);
     case native::cpu::BinaryOpId::Div:
-      return a / b;
+      return static_cast<T>(a / b);
     case native::cpu::BinaryOpId::Pow:
       return static_cast<T>(pow(static_cast<double>(a), static_cast<double>(b)));
     case native::cpu::BinaryOpId::Maximum:
-      return a > b ? a : b;
+      return is_nan_(a) ? a : is_nan_(b) ? b : a < b ? b : a;
     case native::cpu::BinaryOpId::Minimum:
-      return a < b ? a : b;
+      return is_nan_(a) ? a : is_nan_(b) ? b : b < a ? b : a;
     default:
       return T(0);
   }
@@ -201,9 +202,9 @@ __device__ float binary_apply_<float>(native::cpu::BinaryOpId op, float a, float
     case native::cpu::BinaryOpId::Pow:
       return powf(a, b);
     case native::cpu::BinaryOpId::Maximum:
-      return fmaxf(a, b);
+      return is_nan_(a) ? a : is_nan_(b) ? b : a < b ? b : a;
     case native::cpu::BinaryOpId::Minimum:
-      return fminf(a, b);
+      return is_nan_(a) ? a : is_nan_(b) ? b : b < a ? b : a;
     default:
       return 0.0f;
   }
@@ -229,237 +230,234 @@ __device__ bool compare_apply_(native::cpu::BinaryOpId op, T a, T b) {
   }
 }
 
-__host__ __device__ bool is_compare_op_(native::cpu::BinaryOpId op) {
-  return op == native::cpu::BinaryOpId::Eq ||
-      op == native::cpu::BinaryOpId::Ne ||
-      op == native::cpu::BinaryOpId::Lt ||
-      op == native::cpu::BinaryOpId::Le ||
-      op == native::cpu::BinaryOpId::Gt ||
-      op == native::cpu::BinaryOpId::Ge;
+bool is_compare_op_(native::cpu::BinaryOpId op) {
+  return op == native::cpu::BinaryOpId::Eq || op == native::cpu::BinaryOpId::Ne || op == native::cpu::BinaryOpId::Lt ||
+      op == native::cpu::BinaryOpId::Le || op == native::cpu::BinaryOpId::Gt || op == native::cpu::BinaryOpId::Ge;
 }
 
 template <typename T>
-__global__ void unary_kernel_(native::cpu::UnaryOpId op, const T* in, T* out, std::int64_t n) {
-  const std::int64_t i = static_cast<std::int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
-  if (i < n) {
-    out[i] = unary_apply_(op, in[i]);
+void unary_(native::cpu::UnaryOpId op, const Series& a, Series& out) {
+  const auto step = device::walk<1>(out.sizes(), {&a});
+  const T* in = device::data<const T>(a);
+  T* to = device::data<T>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    to[i] = unary_apply_(op, in[at[0]]);
+  });
+}
+
+template <typename T, typename R, typename Apply>
+void pairwise_(const Series& a, const Series& b, Series& out, Apply apply) {
+  const auto step = device::walk<2>(out.sizes(), {&a, &b});
+  const T* left = device::data<const T>(a);
+  const T* right = device::data<const T>(b);
+  R* to = device::data<R>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[2];
+    step.at(i, at);
+    to[i] = apply(left[at[0]], right[at[1]]);
+  });
+}
+
+template <typename T>
+void binary_(native::cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) {
+  if (is_compare_op_(op)) {
+    pairwise_<T, bool>(a, b, out, [=] __device__ (T x, T y) { return compare_apply_(op, x, y); });
+  } else {
+    pairwise_<T, T>(a, b, out, [=] __device__ (T x, T y) { return binary_apply_(op, x, y); });
   }
 }
 
 template <typename T>
-__global__ void binary_kernel_(
-    native::cpu::BinaryOpId op,
-    const T* a,
-    const T* b,
-    T* out,
-    std::int64_t n,
-    bool a_scalar,
-    bool b_scalar) {
-  const std::int64_t i = static_cast<std::int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
-  if (i < n) {
-    out[i] = binary_apply_(op, a_scalar ? a[0] : a[i], b_scalar ? b[0] : b[i]);
-  }
+void where_(const Series& cond, const Series& a, const Series& b, Series& out) {
+  const auto step = device::walk<3>(out.sizes(), {&cond, &a, &b});
+  const bool* mask = device::data<const bool>(cond);
+  const T* yes = device::data<const T>(a);
+  const T* no = device::data<const T>(b);
+  T* to = device::data<T>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[3];
+    step.at(i, at);
+    to[i] = mask[at[0]] ? yes[at[1]] : no[at[2]];
+  });
 }
 
 template <typename T>
-__global__ void compare_kernel_(
-    native::cpu::BinaryOpId op,
-    const T* a,
-    const T* b,
-    std::uint8_t* out,
-    std::int64_t n,
-    bool a_scalar,
-    bool b_scalar) {
-  const std::int64_t i = static_cast<std::int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
-  if (i < n) {
-    out[i] = compare_apply_(op, a_scalar ? a[0] : a[i], b_scalar ? b[0] : b[i]) ? std::uint8_t{1} : std::uint8_t{0};
-  }
+void clamp_(const Series& a, double low, double high, Series& out) {
+  const auto step = device::walk<1>(out.sizes(), {&a});
+  const T* in = device::data<const T>(a);
+  T* to = device::data<T>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    const T x = in[at[0]];
+    // A NaN stays NaN. The bounds are compared in double, so an infinite bound is no bound for an integer type.
+    const double v = static_cast<double>(x);
+    to[i] = v < low ? static_cast<T>(low) : v > high ? static_cast<T>(high) : x;
+  });
+}
+
+template <typename From, typename To>
+void cast_(const Series& in, Series& out) {
+  const auto step = device::walk<1>(out.sizes(), {&in});
+  const From* from = device::data<const From>(in);
+  To* to = device::data<To>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    to[i] = static_cast<To>(from[at[0]]);
+  });
 }
 
 template <typename T>
-__global__ void where_kernel_(
-    const std::uint8_t* cond,
-    const T* a,
-    const T* b,
-    T* out,
-    std::int64_t n,
-    bool cond_scalar,
-    bool a_scalar,
-    bool b_scalar) {
-  const std::int64_t i = static_cast<std::int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
-  if (i < n) {
-    out[i] = (cond_scalar ? cond[0] : cond[i]) ? (a_scalar ? a[0] : a[i]) : (b_scalar ? b[0] : b[i]);
-  }
+void math_(MathOp op, const Series& a, const Series& b, Series& out) {
+  pairwise_<T, T>(a, b, out, [=] __device__ (T x, T y) -> T {
+    switch (op) {
+      case MathOp::Log2: return static_cast<T>(log2(static_cast<double>(x)));
+      case MathOp::Log10: return static_cast<T>(log10(static_cast<double>(x)));
+      case MathOp::Exp2: return static_cast<T>(exp2(static_cast<double>(x)));
+      case MathOp::Cbrt: return static_cast<T>(cbrt(static_cast<double>(x)));
+      case MathOp::Atan2: return static_cast<T>(atan2(static_cast<double>(x), static_cast<double>(y)));
+    }
+    return x;
+  });
 }
 
-bool valid_common_(const Series& a, const Series& out) noexcept {
-  return a.platform() == Platform::CUDA &&
-      out.platform() == Platform::CUDA &&
-      a.is_contiguous() &&
-      out.is_contiguous() &&
-      a.storage().location() == StorageLocation::CudaDevice &&
-      out.storage().location() == StorageLocation::CudaDevice &&
-      a.numel() == out.numel();
+struct Bytes16 { std::uint64_t low, high; };
+
+template <typename Item>
+void copy_(const Series& in, Series& out) {
+  const auto step = device::walk<2>(out.sizes(), {&in, &out});
+  const Item* from = device::data<const Item>(in);
+  Item* to = device::data<Item>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[2];
+    step.at(i, at);
+    to[at[1]] = from[at[0]];
+  });
 }
 
-bool valid_common_(const Series& a, const Series& b, const Series& out) noexcept {
-  return valid_common_(a, out) &&
-      b.platform() == Platform::CUDA &&
-      b.is_contiguous() &&
-      b.storage().location() == StorageLocation::CudaDevice &&
-      (b.numel() == out.numel() || b.numel() == 1) &&
-      (a.numel() == out.numel() || a.numel() == 1) &&
-      a.scalar_type() == b.scalar_type();
+template <typename T>
+void remainder_(const Series& a, const Series& b, Series& out, bool truncated) {
+  pairwise_<T, T>(a, b, out, [=] __device__ (T x, T y) {
+    const bool toward_zero = truncated;  // nvcc: not first captured inside `if constexpr`
+    if constexpr (std::is_floating_point_v<T>) {
+      T r = static_cast<T>(fmod(x, y));
+      if (!toward_zero && r != T(0) && ((r < T(0)) != (y < T(0)))) r += y;
+      return r;
+    } else {
+      if (y == T(0)) return T(0);
+      T r = static_cast<T>(x % y);
+      if constexpr (std::is_signed_v<T>) {
+        if (!toward_zero && r != T(0) && ((r < T(0)) != (y < T(0)))) r = static_cast<T>(r + y);
+      }
+      return r;
+    }
+  });
 }
 
-bool finish_kernel_() noexcept {
-  return cudaPeekAtLastError() == cudaSuccess;
+template <typename T>
+void bitwise_(BitwiseOp op, const Series& a, const Series& b, Series& out) {
+  pairwise_<T, T>(a, b, out, [=] __device__ (T x, T y) {
+    const BitwiseOp which = op;  // nvcc: not first captured inside `if constexpr`
+    if constexpr (std::is_same_v<T, bool>) {
+      return which == BitwiseOp::And ? x && y : which == BitwiseOp::Or ? x || y : which == BitwiseOp::Xor ? x != y : !x;
+    } else {
+      return static_cast<T>(which == BitwiseOp::And ? x & y : which == BitwiseOp::Or ? x | y : which == BitwiseOp::Xor ? x ^ y : ~x);
+    }
+  });
+}
+
+bool on_device_(const Series& s) {
+  return s.platform() == Platform::CUDA && s.storage().location() == StorageLocation::CudaDevice;
 }
 
 } // namespace
 
 bool run_unary_elementwise(native::cpu::UnaryOpId op, const Series& a, Series& out) noexcept {
-  if (!valid_common_(a, out) || a.scalar_type() != out.scalar_type()) {
-    return false;
-  }
-  const std::int64_t n = a.numel();
-  if (n == 0) {
-    return true;
-  }
-  const int grid = static_cast<int>((n + kBlockSize - 1) / kBlockSize);
-  switch (a.scalar_type()) {
-    case ScalarType::Float32:
-      unary_kernel_<<<grid, kBlockSize>>>(
-          op,
-          reinterpret_cast<const float*>(a.raw_data()),
-          reinterpret_cast<float*>(out.raw_mutable_data()),
-          n);
-      return finish_kernel_();
-    case ScalarType::Float64:
-      unary_kernel_<<<grid, kBlockSize>>>(
-          op,
-          reinterpret_cast<const double*>(a.raw_data()),
-          reinterpret_cast<double*>(out.raw_mutable_data()),
-          n);
-      return finish_kernel_();
-    default:
-      return false;
-  }
+  if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || a.scalar_type() != out.scalar_type()) return false;
+  return device::with_type(a.scalar_type(), [&](auto tag) { unary_<decltype(tag)>(op, a, out); });
 }
 
 bool run_binary_elementwise(native::cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) noexcept {
-  if (!valid_common_(a, b, out)) {
+  const ScalarType result = is_compare_op_(op) ? ScalarType::Bool : a.scalar_type();
+  if (!on_device_(a) || !on_device_(b) || !on_device_(out) || !out.is_contiguous() ||
+      a.scalar_type() != b.scalar_type() || out.scalar_type() != result) {
     return false;
   }
-  const std::int64_t n = a.numel();
-  const std::int64_t out_n = out.numel();
-  if (out_n == 0) {
-    return true;
-  }
-  const int grid = static_cast<int>((out_n + kBlockSize - 1) / kBlockSize);
-  const bool a_scalar = a.numel() == 1;
-  const bool b_scalar = b.numel() == 1;
-  if (is_compare_op_(op)) {
-    if (out.scalar_type() != ScalarType::Bool) {
-      return false;
-    }
-    switch (a.scalar_type()) {
-      case ScalarType::Float32:
-        compare_kernel_<<<grid, kBlockSize>>>(
-            op,
-            reinterpret_cast<const float*>(a.raw_data()),
-            reinterpret_cast<const float*>(b.raw_data()),
-            reinterpret_cast<std::uint8_t*>(out.raw_mutable_data()),
-            out_n,
-            a_scalar,
-            b_scalar);
-        return finish_kernel_();
-      case ScalarType::Float64:
-        compare_kernel_<<<grid, kBlockSize>>>(
-            op,
-            reinterpret_cast<const double*>(a.raw_data()),
-            reinterpret_cast<const double*>(b.raw_data()),
-            reinterpret_cast<std::uint8_t*>(out.raw_mutable_data()),
-            out_n,
-            a_scalar,
-            b_scalar);
-        return finish_kernel_();
-      default:
-        return false;
-    }
-  }
-  if (out.scalar_type() != a.scalar_type()) {
-    return false;
-  }
-  switch (a.scalar_type()) {
-    case ScalarType::Float32:
-      binary_kernel_<<<grid, kBlockSize>>>(
-          op,
-          reinterpret_cast<const float*>(a.raw_data()),
-          reinterpret_cast<const float*>(b.raw_data()),
-          reinterpret_cast<float*>(out.raw_mutable_data()),
-          out_n,
-          a_scalar,
-          b_scalar);
-      return finish_kernel_();
-    case ScalarType::Float64:
-      binary_kernel_<<<grid, kBlockSize>>>(
-          op,
-          reinterpret_cast<const double*>(a.raw_data()),
-          reinterpret_cast<const double*>(b.raw_data()),
-          reinterpret_cast<double*>(out.raw_mutable_data()),
-          out_n,
-          a_scalar,
-          b_scalar);
-      return finish_kernel_();
-    default:
-      return false;
-  }
+  return device::with_type(a.scalar_type(), [&](auto tag) { binary_<decltype(tag)>(op, a, b, out); });
 }
 
 bool run_where_elementwise(const Series& cond, const Series& a, const Series& b, Series& out) noexcept {
-  if (!valid_common_(a, b, out) ||
-      cond.platform() != Platform::CUDA ||
-      cond.scalar_type() != ScalarType::Bool ||
-      cond.is_contiguous() == false ||
-      cond.storage().location() != StorageLocation::CudaDevice ||
-      (cond.numel() != out.numel() && cond.numel() != 1) ||
-      out.scalar_type() != a.scalar_type()) {
+  if (!on_device_(cond) || !on_device_(a) || !on_device_(b) || !on_device_(out) || !out.is_contiguous() ||
+      cond.scalar_type() != ScalarType::Bool || a.scalar_type() != out.scalar_type() ||
+      b.scalar_type() != out.scalar_type()) {
     return false;
   }
-  const std::int64_t n = out.numel();
-  if (n == 0) {
-    return true;
+  return device::with_type(out.scalar_type(), [&](auto tag) { where_<decltype(tag)>(cond, a, b, out); });
+}
+
+bool run_remainder(const Series& a, const Series& b, Series& out, bool truncated) noexcept {
+  if (!on_device_(a) || !on_device_(b) || !on_device_(out) || !out.is_contiguous() ||
+      a.scalar_type() != out.scalar_type() || b.scalar_type() != out.scalar_type() ||
+      out.scalar_type() == ScalarType::Bool) {
+    return false;
   }
-  const int grid = static_cast<int>((n + kBlockSize - 1) / kBlockSize);
-  const bool cond_scalar = cond.numel() == 1;
-  const bool a_scalar = a.numel() == 1;
-  const bool b_scalar = b.numel() == 1;
-  switch (out.scalar_type()) {
-    case ScalarType::Float32:
-      where_kernel_<<<grid, kBlockSize>>>(
-          reinterpret_cast<const std::uint8_t*>(cond.raw_data()),
-          reinterpret_cast<const float*>(a.raw_data()),
-          reinterpret_cast<const float*>(b.raw_data()),
-          reinterpret_cast<float*>(out.raw_mutable_data()),
-          n,
-          cond_scalar,
-          a_scalar,
-          b_scalar);
-      return finish_kernel_();
-    case ScalarType::Float64:
-      where_kernel_<<<grid, kBlockSize>>>(
-          reinterpret_cast<const std::uint8_t*>(cond.raw_data()),
-          reinterpret_cast<const double*>(a.raw_data()),
-          reinterpret_cast<const double*>(b.raw_data()),
-          reinterpret_cast<double*>(out.raw_mutable_data()),
-          n,
-          cond_scalar,
-          a_scalar,
-          b_scalar);
-      return finish_kernel_();
-    default:
-      return false;
+  return device::with_type(out.scalar_type(), [&](auto tag) {
+    if constexpr (!std::is_same_v<decltype(tag), bool>) remainder_<decltype(tag)>(a, b, out, truncated);
+  });
+}
+
+bool run_bitwise(BitwiseOp op, const Series& a, const Series& b, Series& out) noexcept {
+  if (!on_device_(a) || !on_device_(b) || !on_device_(out) || !out.is_contiguous() ||
+      a.scalar_type() != out.scalar_type() || b.scalar_type() != out.scalar_type()) {
+    return false;
+  }
+  bool done = false;
+  device::with_type(out.scalar_type(), [&](auto tag) {
+    if constexpr (std::is_integral_v<decltype(tag)>) {
+      bitwise_<decltype(tag)>(op, a, b, out);
+      done = true;
+    }
+  });
+  return done;
+}
+
+bool run_clamp(const Series& a, double low, double high, Series& out) noexcept {
+  if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || a.scalar_type() != out.scalar_type()) return false;
+  return device::with_type(a.scalar_type(), [&](auto tag) { clamp_<decltype(tag)>(a, low, high, out); });
+}
+
+bool run_math(MathOp op, const Series& a, const Series& b, Series& out) noexcept {
+  const ScalarType type = out.scalar_type();
+  if (a.scalar_type() != type || b.scalar_type() != type || a.device_data() == nullptr || b.device_data() == nullptr ||
+      out.device_data() == nullptr || !out.is_contiguous()) {
+    return out.numel() == 0;
+  }
+  if (type == ScalarType::Float32) return math_<float>(op, a, b, out), true;
+  if (type == ScalarType::Float64) return math_<double>(op, a, b, out), true;
+  return false;
+}
+
+bool run_cast(const Series& in, Series& out) noexcept {
+  if (!on_device_(in) || !on_device_(out) || !out.is_contiguous()) return false;
+  bool done = false;
+  device::with_type(in.scalar_type(), [&](auto from) {
+    done = device::with_type(out.scalar_type(), [&](auto to) { cast_<decltype(from), decltype(to)>(in, out); });
+  });
+  return done;
+}
+
+bool run_copy(const Series& in, Series& out) noexcept {
+  if (!on_device_(in) || !on_device_(out)) return false;
+  switch (dtype_of(in.scalar_type()).itemsize) {
+    case 1: copy_<std::uint8_t>(in, out); return true;
+    case 2: copy_<std::uint16_t>(in, out); return true;
+    case 4: copy_<std::uint32_t>(in, out); return true;
+    case 8: copy_<std::uint64_t>(in, out); return true;
+    case 16: copy_<Bytes16>(in, out); return true;
+    default: return false;
   }
 }
 

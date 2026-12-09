@@ -1,359 +1,204 @@
 #include "CodeM/native/cuda/ReductionOps.h"
 
 #include "CodeM/core/Storage.h"
-
-#include <cuda_runtime_api.h>
+#include "CodeM/native/cuda/Device.h"
+#include "CodeM/native/cuda/ElementwiseOps.h"
 
 #include <cmath>
-#include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace pluss::codem::native::cuda {
 namespace {
 
-constexpr int kBlockSize = 256;
+constexpr std::int64_t kRun = 1024;  // elements one thread folds in a pass; longer lanes take another pass
 
-enum class ReduceOp : int {
-  Sum,
-  Prod,
-  Mean,
-  AMax,
-  AMin,
-};
+enum class Fold { Sum, Prod, Max, Min, All, Any };
 
+// What a fold starts from. Worked out on the host and handed to the kernel.
 template <typename T>
-__device__ T init_value_(ReduceOp op) {
-  switch (op) {
-    case ReduceOp::Prod:
+T first_(Fold fold) {
+  using Limits = std::numeric_limits<T>;
+  switch (fold) {
+    case Fold::Prod:
+    case Fold::All:
       return T(1);
-    case ReduceOp::AMax:
-      return -static_cast<T>(INFINITY);
-    case ReduceOp::AMin:
-      return static_cast<T>(INFINITY);
-    case ReduceOp::Sum:
-    case ReduceOp::Mean:
+    case Fold::Max:
+      return Limits::has_infinity ? static_cast<T>(-Limits::infinity()) : Limits::lowest();
+    case Fold::Min:
+      return Limits::has_infinity ? Limits::infinity() : Limits::max();
     default:
       return T(0);
   }
 }
 
+// Max and Min keep a NaN once they meet one, as the CPU reductions do.
 template <typename T>
-__device__ T combine_(ReduceOp op, T acc, T x) {
-  switch (op) {
-    case ReduceOp::Prod:
-      return acc * x;
-    case ReduceOp::AMax:
-      return x > acc ? x : acc;
-    case ReduceOp::AMin:
-      return x < acc ? x : acc;
-    case ReduceOp::Sum:
-    case ReduceOp::Mean:
+__device__ T join_(Fold fold, T so_far, T x) {
+  switch (fold) {
+    case Fold::Prod:
+      return static_cast<T>(so_far * x);
+    case Fold::Max:
+      return x != x || x > so_far ? x : so_far;
+    case Fold::Min:
+      return x != x || x < so_far ? x : so_far;
+    case Fold::All:
+      return so_far && x;
+    case Fold::Any:
+      return so_far || x;
     default:
-      return acc + x;
+      return static_cast<T>(so_far + x);
   }
+}
+
+// One lane per output element: where it starts, and how far apart its elements are.
+struct Lanes {
+  device::Strided<1> start;
+  std::int64_t count = 1;
+  std::int64_t length = 1;
+  std::int64_t step = 1;
+};
+
+Lanes lanes_of(const Series& a, std::int64_t dim) {
+  Lanes lanes;
+  if (a.dim() == 0) return lanes;
+  const std::int64_t d = dim < 0 ? dim + a.dim() : dim;
+  lanes.length = a.sizes()[d];
+  lanes.step = a.strides()[d];
+  if (lanes.length == 0) {
+    for (std::int64_t i = 0; i < a.dim(); ++i) lanes.count *= i == d ? 1 : a.sizes()[i];
+    return lanes;
+  }
+  const Series first = a.select(d, 0);
+  lanes.count = first.numel();
+  lanes.start = device::walk<1>(first.sizes(), {&first});
+  return lanes;
+}
+
+// out[lane] = the fold of that lane. `out` holds `lanes.count` elements.
+template <typename T>
+void fold_lanes_(Fold fold, const T* in, const Lanes& lanes, T* out) {
+  const std::int64_t runs = lanes.length <= kRun ? 1 : (lanes.length + kRun - 1) / kRun;
+  Series partial = pluss::series::undefined();
+  T* to = out;
+  if (runs > 1) {
+    partial = pluss::codem::factory::empty({lanes.count, runs}, ScalarType::Float64, Platform::CUDA);
+    to = device::data<T>(partial);
+  }
+  const T start = first_<T>(fold);
+  device::each(lanes.count * runs, [=] __device__ (std::int64_t i) {
+    const std::int64_t lane = i / runs;
+    std::int64_t base[1];
+    lanes.start.at(lane, base);
+    const std::int64_t from = (i % runs) * kRun;
+    const std::int64_t until = runs == 1 ? lanes.length : from + kRun < lanes.length ? from + kRun : lanes.length;
+    T total = start;
+    for (std::int64_t j = from; j < until; ++j) total = join_(fold, total, in[base[0] + j * lanes.step]);
+    to[i] = total;
+  });
+  if (runs > 1) {
+    Lanes next;
+    next.count = lanes.count;
+    next.length = runs;
+    next.step = 1;
+    next.start.rank = 1;
+    next.start.shape[0] = lanes.count;
+    next.start.step[0][0] = runs;
+    fold_lanes_<T>(fold, to, next, out);
+  }
+}
+
+bool on_device_(const Series& s) {
+  return s.platform() == Platform::CUDA && s.storage().location() == StorageLocation::CudaDevice;
+}
+
+// Every element as one lane: `a` itself when it is contiguous, else a copy of it.
+Series flat_(const Series& a) {
+  if (a.is_contiguous()) return a.view({a.numel()});
+  Series copy = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), Platform::CUDA);
+  run_copy(a, copy);
+  return copy.view({copy.numel()});
 }
 
 template <typename T>
-__global__ void reduce_dim_kernel_(
-    ReduceOp op,
-    const T* in,
-    T* out,
-    std::int64_t outer,
-    std::int64_t reduce,
-    std::int64_t inner) {
-  const std::int64_t out_idx = static_cast<std::int64_t>(blockIdx.x);
-  if (out_idx >= outer * inner) return;
-  const std::int64_t outer_idx = out_idx / inner;
-  const std::int64_t inner_idx = out_idx - outer_idx * inner;
-  const std::int64_t base = outer_idx * reduce * inner + inner_idx;
-
-  __shared__ T scratch[kBlockSize];
-  T acc = init_value_<T>(op);
-  for (std::int64_t r = threadIdx.x; r < reduce; r += blockDim.x) {
-    acc = combine_(op, acc, in[base + r * inner]);
-  }
-  scratch[threadIdx.x] = acc;
-  __syncthreads();
-
-  for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
-    if (threadIdx.x < stride) {
-      scratch[threadIdx.x] = combine_(op, scratch[threadIdx.x], scratch[threadIdx.x + stride]);
-    }
-    __syncthreads();
-  }
-  if (threadIdx.x == 0) {
-    T v = scratch[0];
-    if (op == ReduceOp::Mean) {
-      v = v / static_cast<T>(reduce);
-    }
-    out[out_idx] = v;
+void reduce_(Fold fold, bool mean, const Series& a, std::int64_t dim, Series& out) {
+  const Lanes lanes = lanes_of(a, dim);
+  T* to = device::data<T>(out);
+  fold_lanes_<T>(fold, device::data<const T>(a), lanes, to);
+  if (mean) {
+    const T length = static_cast<T>(lanes.length);
+    device::each(lanes.count, [=] __device__ (std::int64_t i) { to[i] = to[i] / length; });
   }
 }
 
-__global__ void logical_dim_kernel_(
-    bool all_op,
-    const std::uint8_t* in,
-    std::uint8_t* out,
-    std::int64_t outer,
-    std::int64_t reduce,
-    std::int64_t inner) {
-  const std::int64_t out_idx = static_cast<std::int64_t>(blockIdx.x);
-  if (out_idx >= outer * inner) return;
-  const std::int64_t outer_idx = out_idx / inner;
-  const std::int64_t inner_idx = out_idx - outer_idx * inner;
-  const std::int64_t base = outer_idx * reduce * inner + inner_idx;
-
-  __shared__ std::uint8_t scratch[kBlockSize];
-  std::uint8_t acc = all_op ? std::uint8_t{1} : std::uint8_t{0};
-  for (std::int64_t r = threadIdx.x; r < reduce; r += blockDim.x) {
-    const std::uint8_t v = in[base + r * inner] ? std::uint8_t{1} : std::uint8_t{0};
-    acc = all_op ? static_cast<std::uint8_t>(acc & v) : static_cast<std::uint8_t>(acc | v);
-  }
-  scratch[threadIdx.x] = acc;
-  __syncthreads();
-
-  for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
-    if (threadIdx.x < stride) {
-      scratch[threadIdx.x] = all_op
-          ? static_cast<std::uint8_t>(scratch[threadIdx.x] & scratch[threadIdx.x + stride])
-          : static_cast<std::uint8_t>(scratch[threadIdx.x] | scratch[threadIdx.x + stride]);
-    }
-    __syncthreads();
-  }
-  if (threadIdx.x == 0) {
-    out[out_idx] = scratch[0] ? std::uint8_t{1} : std::uint8_t{0};
-  }
+bool numbers_(Fold fold, bool mean, const Series& a, std::int64_t dim, Series& out) {
+  if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || a.scalar_type() != out.scalar_type()) return false;
+  if (a.scalar_type() == ScalarType::Bool) return false;
+  if (mean && a.scalar_type() != ScalarType::Float32 && a.scalar_type() != ScalarType::Float64) return false;
+  return device::with_type(a.scalar_type(), [&](auto tag) { reduce_<decltype(tag)>(fold, mean, a, dim, out); });
 }
 
+bool numbers_(Fold fold, bool mean, const Series& a, Series& out) {
+  return a.numel() > 0 && numbers_(fold, mean, flat_(a), 0, out);
+}
+
+bool logical_(Fold fold, const Series& a, std::int64_t dim, Series& out) {
+  if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || a.scalar_type() != ScalarType::Bool ||
+      out.scalar_type() != ScalarType::Bool) {
+    return false;
+  }
+  reduce_<bool>(fold, false, a, dim, out);
+  return true;
+}
+
+// The position of the first largest (or smallest) element of each lane. A NaN beats every number.
 template <typename T>
-__global__ void arg_dim_kernel_(
-    bool max_op,
-    const T* in,
-    std::int64_t* out,
-    std::int64_t outer,
-    std::int64_t reduce,
-    std::int64_t inner) {
-  const std::int64_t out_idx = static_cast<std::int64_t>(blockIdx.x);
-  if (out_idx >= outer * inner) return;
-  const std::int64_t outer_idx = out_idx / inner;
-  const std::int64_t inner_idx = out_idx - outer_idx * inner;
-  const std::int64_t base = outer_idx * reduce * inner + inner_idx;
-
-  __shared__ T vals[kBlockSize];
-  __shared__ std::int64_t idxs[kBlockSize];
-  T best = in[base];
-  std::int64_t best_idx = 0;
-  for (std::int64_t r = threadIdx.x; r < reduce; r += blockDim.x) {
-    const T v = in[base + r * inner];
-    const bool better = max_op ? (v > best) : (v < best);
-    if (better || (v == best && r < best_idx)) {
-      best = v;
-      best_idx = r;
-    }
-  }
-  vals[threadIdx.x] = best;
-  idxs[threadIdx.x] = best_idx;
-  __syncthreads();
-
-  for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
-    if (threadIdx.x < stride) {
-      const T rhs_v = vals[threadIdx.x + stride];
-      const std::int64_t rhs_i = idxs[threadIdx.x + stride];
-      const bool better = max_op ? (rhs_v > vals[threadIdx.x]) : (rhs_v < vals[threadIdx.x]);
-      if (better || (rhs_v == vals[threadIdx.x] && rhs_i < idxs[threadIdx.x])) {
-        vals[threadIdx.x] = rhs_v;
-        idxs[threadIdx.x] = rhs_i;
+void arg_(bool largest, const Series& a, std::int64_t dim, Series& out) {
+  const Lanes lanes = lanes_of(a, dim);
+  const T* in = device::data<const T>(a);
+  std::int64_t* to = device::data<std::int64_t>(out);
+  device::each(lanes.count, [=] __device__ (std::int64_t lane) {
+    std::int64_t base[1];
+    lanes.start.at(lane, base);
+    std::int64_t best = 0;
+    T value = in[base[0]];
+    for (std::int64_t j = 1; j < lanes.length && value == value; ++j) {
+      const T x = in[base[0] + j * lanes.step];
+      if (x != x || (largest ? x > value : x < value)) {
+        value = x;
+        best = j;
       }
     }
-    __syncthreads();
-  }
-  if (threadIdx.x == 0) {
-    out[out_idx] = idxs[0];
-  }
+    to[lane] = best;
+  });
 }
 
-bool finish_kernel_() noexcept {
-  return cudaPeekAtLastError() == cudaSuccess;
-}
-
-bool valid_in_(const Series& a) noexcept {
-  return a.platform() == Platform::CUDA &&
-      a.is_contiguous() &&
-      a.storage().location() == StorageLocation::CudaDevice;
-}
-
-bool valid_out_(const Series& out) noexcept {
-  return out.platform() == Platform::CUDA &&
-      out.is_contiguous() &&
-      out.storage().location() == StorageLocation::CudaDevice;
-}
-
-bool dims_(const Series& a, std::int64_t dim, std::int64_t& outer, std::int64_t& reduce, std::int64_t& inner) noexcept {
-  const std::int64_t rank = static_cast<std::int64_t>(a.dim());
-  if (rank <= 0) return false;
-  if (dim < 0) dim += rank;
-  if (dim < 0 || dim >= rank) return false;
-  outer = 1;
-  for (std::int64_t i = 0; i < dim; ++i) outer *= a.sizes()[static_cast<std::size_t>(i)];
-  reduce = a.sizes()[static_cast<std::size_t>(dim)];
-  inner = 1;
-  for (std::int64_t i = dim + 1; i < rank; ++i) inner *= a.sizes()[static_cast<std::size_t>(i)];
-  return reduce > 0;
-}
-
-bool copy_scalar_(const Series& a, Series& out) noexcept {
-  if (!valid_in_(a) || !valid_out_(out) || a.scalar_type() != out.scalar_type() || a.numel() != 1 || out.numel() != 1) {
+bool positions_(bool largest, const Series& a, std::int64_t dim, Series& out) {
+  if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || out.scalar_type() != ScalarType::Int64 ||
+      (a.dim() > 0 && a.sizes()[dim < 0 ? dim + a.dim() : dim] == 0)) {
     return false;
   }
-  return cudaMemcpy(out.raw_mutable_data(), a.raw_data(), static_cast<std::size_t>(a.dtype().itemsize), cudaMemcpyDeviceToDevice) ==
-      cudaSuccess;
-}
-
-bool run_float_reduce_(ReduceOp op, const Series& a, std::int64_t dim, Series& out) noexcept {
-  if (!valid_in_(a) || !valid_out_(out) || out.scalar_type() != a.scalar_type()) return false;
-  std::int64_t outer = 0;
-  std::int64_t reduce = 0;
-  std::int64_t inner = 0;
-  if (!dims_(a, dim, outer, reduce, inner) || out.numel() != outer * inner) return false;
-  if (out.numel() == 0) return true;
-  const int grid = static_cast<int>(out.numel());
-  switch (a.scalar_type()) {
-    case ScalarType::Float32:
-      reduce_dim_kernel_<<<grid, kBlockSize>>>(
-          op,
-          reinterpret_cast<const float*>(a.raw_data()),
-          reinterpret_cast<float*>(out.raw_mutable_data()),
-          outer,
-          reduce,
-          inner);
-      return finish_kernel_();
-    case ScalarType::Float64:
-      reduce_dim_kernel_<<<grid, kBlockSize>>>(
-          op,
-          reinterpret_cast<const double*>(a.raw_data()),
-          reinterpret_cast<double*>(out.raw_mutable_data()),
-          outer,
-          reduce,
-          inner);
-      return finish_kernel_();
-    default:
-      return false;
-  }
-}
-
-bool run_float_reduce_all_(ReduceOp op, const Series& a, Series& out) noexcept {
-  if (!valid_in_(a) || !valid_out_(out) || out.scalar_type() != a.scalar_type() || out.numel() != 1) return false;
-  if (a.numel() == 0) return false;
-  if (a.dim() == 0) return copy_scalar_(a, out);
-  Series cur = a;
-  Series tmp;
-  for (std::int64_t d = static_cast<std::int64_t>(cur.dim()) - 1; d >= 0; --d) {
-    const bool final = d == 0;
-    if (final) {
-      if (!run_float_reduce_(op, cur, d, out)) return false;
-    } else {
-      auto sizes = std::vector<std::int64_t>(cur.sizes().begin(), cur.sizes().end());
-      sizes.erase(sizes.begin() + d);
-      tmp = pluss::codem::factory::empty(sizes, cur.scalar_type(), Platform::CUDA);
-      if (!run_float_reduce_(op, cur, d, tmp)) return false;
-      cur = tmp;
-    }
-  }
-  return true;
-}
-
-bool run_logical_reduce_(bool all_op, const Series& a, std::int64_t dim, Series& out) noexcept {
-  if (!valid_in_(a) || !valid_out_(out) || a.scalar_type() != ScalarType::Bool || out.scalar_type() != ScalarType::Bool) {
-    return false;
-  }
-  std::int64_t outer = 0;
-  std::int64_t reduce = 0;
-  std::int64_t inner = 0;
-  if (!dims_(a, dim, outer, reduce, inner) || out.numel() != outer * inner) return false;
-  if (out.numel() == 0) return true;
-  const int grid = static_cast<int>(out.numel());
-  logical_dim_kernel_<<<grid, kBlockSize>>>(
-      all_op,
-      reinterpret_cast<const std::uint8_t*>(a.raw_data()),
-      reinterpret_cast<std::uint8_t*>(out.raw_mutable_data()),
-      outer,
-      reduce,
-      inner);
-  return finish_kernel_();
-}
-
-bool run_logical_reduce_all_(bool all_op, const Series& a, Series& out) noexcept {
-  if (!valid_in_(a) || !valid_out_(out) || a.scalar_type() != ScalarType::Bool || out.scalar_type() != ScalarType::Bool ||
-      out.numel() != 1 || a.numel() == 0) {
-    return false;
-  }
-  if (a.dim() == 0) return copy_scalar_(a, out);
-  Series cur = a;
-  Series tmp;
-  for (std::int64_t d = static_cast<std::int64_t>(cur.dim()) - 1; d >= 0; --d) {
-    const bool final = d == 0;
-    if (final) {
-      if (!run_logical_reduce_(all_op, cur, d, out)) return false;
-    } else {
-      auto sizes = std::vector<std::int64_t>(cur.sizes().begin(), cur.sizes().end());
-      sizes.erase(sizes.begin() + d);
-      tmp = pluss::codem::factory::empty(sizes, ScalarType::Bool, Platform::CUDA);
-      if (!run_logical_reduce_(all_op, cur, d, tmp)) return false;
-      cur = tmp;
-    }
-  }
-  return true;
-}
-
-bool run_arg_reduce_(bool max_op, const Series& a, std::int64_t dim, Series& out) noexcept {
-  if (!valid_in_(a) || !valid_out_(out) || out.scalar_type() != ScalarType::Int64) return false;
-  std::int64_t outer = 0;
-  std::int64_t reduce = 0;
-  std::int64_t inner = 0;
-  if (!dims_(a, dim, outer, reduce, inner) || out.numel() != outer * inner) return false;
-  if (out.numel() == 0) return true;
-  const int grid = static_cast<int>(out.numel());
-  switch (a.scalar_type()) {
-    case ScalarType::Float32:
-      arg_dim_kernel_<<<grid, kBlockSize>>>(
-          max_op,
-          reinterpret_cast<const float*>(a.raw_data()),
-          reinterpret_cast<std::int64_t*>(out.raw_mutable_data()),
-          outer,
-          reduce,
-          inner);
-      return finish_kernel_();
-    case ScalarType::Float64:
-      arg_dim_kernel_<<<grid, kBlockSize>>>(
-          max_op,
-          reinterpret_cast<const double*>(a.raw_data()),
-          reinterpret_cast<std::int64_t*>(out.raw_mutable_data()),
-          outer,
-          reduce,
-          inner);
-      return finish_kernel_();
-    default:
-      return false;
-  }
+  if (a.scalar_type() == ScalarType::Bool) return false;
+  return device::with_type(a.scalar_type(), [&](auto tag) { arg_<decltype(tag)>(largest, a, dim, out); });
 }
 
 } // namespace
 
-bool run_sum_reduction(const Series& a, Series& out) noexcept { return run_float_reduce_all_(ReduceOp::Sum, a, out); }
-bool run_sum_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_float_reduce_(ReduceOp::Sum, a, dim, out); }
-bool run_prod_reduction(const Series& a, Series& out) noexcept { return run_float_reduce_all_(ReduceOp::Prod, a, out); }
-bool run_prod_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_float_reduce_(ReduceOp::Prod, a, dim, out); }
-bool run_mean_reduction(const Series& a, Series& out) noexcept { return run_float_reduce_all_(ReduceOp::Mean, a, out); }
-bool run_mean_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_float_reduce_(ReduceOp::Mean, a, dim, out); }
-bool run_amax_reduction(const Series& a, Series& out) noexcept { return run_float_reduce_all_(ReduceOp::AMax, a, out); }
-bool run_amax_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_float_reduce_(ReduceOp::AMax, a, dim, out); }
-bool run_amin_reduction(const Series& a, Series& out) noexcept { return run_float_reduce_all_(ReduceOp::AMin, a, out); }
-bool run_amin_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_float_reduce_(ReduceOp::AMin, a, dim, out); }
-bool run_all_reduction(const Series& a, Series& out) noexcept { return run_logical_reduce_all_(true, a, out); }
-bool run_all_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_logical_reduce_(true, a, dim, out); }
-bool run_any_reduction(const Series& a, Series& out) noexcept { return run_logical_reduce_all_(false, a, out); }
-bool run_any_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_logical_reduce_(false, a, dim, out); }
-bool run_argmax_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_arg_reduce_(true, a, dim, out); }
-bool run_argmin_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return run_arg_reduce_(false, a, dim, out); }
+bool run_sum_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Sum, false, a, out); }
+bool run_sum_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Sum, false, a, dim, out); }
+bool run_prod_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Prod, false, a, out); }
+bool run_prod_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Prod, false, a, dim, out); }
+bool run_mean_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Sum, true, a, out); }
+bool run_mean_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Sum, true, a, dim, out); }
+bool run_amax_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Max, false, a, out); }
+bool run_amax_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Max, false, a, dim, out); }
+bool run_amin_reduction(const Series& a, Series& out) noexcept { return numbers_(Fold::Min, false, a, out); }
+bool run_amin_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return numbers_(Fold::Min, false, a, dim, out); }
+bool run_all_reduction(const Series& a, Series& out) noexcept { return a.numel() > 0 && logical_(Fold::All, flat_(a), 0, out); }
+bool run_all_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return logical_(Fold::All, a, dim, out); }
+bool run_any_reduction(const Series& a, Series& out) noexcept { return a.numel() > 0 && logical_(Fold::Any, flat_(a), 0, out); }
+bool run_any_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return logical_(Fold::Any, a, dim, out); }
+bool run_argmax_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return positions_(true, a, dim, out); }
+bool run_argmin_reduction(const Series& a, std::int64_t dim, Series& out) noexcept { return positions_(false, a, dim, out); }
 
 } // namespace pluss::codem::native::cuda

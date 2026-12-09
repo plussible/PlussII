@@ -56,7 +56,6 @@ void each(std::int64_t n, Body body) {
 }
 
 __device__ inline void add_atomic(float* at, float value) { atomicAdd(at, value); }
-__device__ inline void add_atomic(double* at, double value) { atomicAdd(at, value); }
 __device__ inline void add_atomic(std::int32_t* at, std::int32_t value) { atomicAdd(at, value); }
 // Not every toolkit has a signed 64-bit atomicAdd; the unsigned one adds two's complement numbers just as well.
 __device__ inline void add_atomic(std::int64_t* at, std::int64_t value) {
@@ -77,6 +76,15 @@ __device__ inline void combine_atomic(T* at, T value, Combine combine) {
     if (found == held.word) return;
     held.word = found;
   }
+}
+
+// nvcc builds for compute capability 5.2 unless told otherwise, and that has no double atomicAdd.
+__device__ inline void add_atomic(double* at, double value) {
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 600
+  combine_atomic(at, value, [](double held, double more) { return held + more; });
+#else
+  atomicAdd(at, value);
+#endif
 }
 
 #endif

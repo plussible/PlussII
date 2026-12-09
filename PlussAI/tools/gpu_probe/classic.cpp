@@ -19,11 +19,21 @@ std::string clean(std::string s) {
   return s.substr(0, 150);
 }
 
+// Lifts PLUSS_CUDA_FORBID_CPU_MATERIALIZATION while it lives.
+struct ReadBack {
+  static constexpr const char* kName = "PLUSS_CUDA_FORBID_CPU_MATERIALIZATION";
+  const char* held = std::getenv(kName);
+  const std::string value = held ? held : "";
+  ReadBack() { unsetenv(kName); }
+  ~ReadBack() { if (!value.empty()) setenv(kName, value.c_str(), 1); }
+};
+
 void run(const std::string& name, const std::function<Series()>& body) {
   std::cout << name << " | ";
   try {
     const Series out = body();
     if (out.defined()) {
+      const ReadBack reading;  // the probe reads the answer on the CPU; only the model is held to the strict rule
       const double check = out.to(pluss::pCPU).to(ScalarType::Float64).sum().item<double>();
       std::cout << "OK out=" << (out.platform() == pluss::pCPU ? "cpu" : "gpu") << (std::isfinite(check) ? "" : " NONFINITE");
     } else {
