@@ -239,7 +239,7 @@ class TomlReader {
 
 // What a target or a dependency adds to a compile or a link. `public_` parts also reach whatever depends on it.
 struct Settings {
-  std::vector<std::string> include, public_include, define, public_define, flags, public_flags, objcxx_flags, link, public_link;
+  std::vector<std::string> include, public_include, define, public_define, flags, public_flags, objcxx_flags, cuda_flags, link, public_link;
 };
 
 struct Target {
@@ -381,7 +381,7 @@ class ProjectReader {
   [[noreturn]] void fail(const Value& at, const std::string& what) const { throw Mistake{name_ + ":" + std::to_string(at.line) + ": " + what}; }
 
   std::set<std::string> setting_keys(std::set<std::string> more) const {
-    for (const char* key : {"include", "public-include", "define", "public-define", "flags", "public-flags", "objcxx-flags", "link", "public-link"}) {
+    for (const char* key : {"include", "public-include", "define", "public-define", "flags", "public-flags", "objcxx-flags", "cuda-flags", "link", "public-link"}) {
       more.insert(key);
     }
     return sectioned(std::move(more));
@@ -475,6 +475,7 @@ class ProjectReader {
     list_into(table, "flags", out.flags);
     list_into(table, "public-flags", out.public_flags);
     list_into(table, "objcxx-flags", out.objcxx_flags);
+    list_into(table, "cuda-flags", out.cuda_flags);
     list_into(table, "link", out.link);
     list_into(table, "public-link", out.public_link);
   }
@@ -690,6 +691,9 @@ class ProjectReader {
     std::set<std::string> names;
     for (const auto& d : project.dependencies) {
       if (d.name == "pluss") throw Mistake{name_ + ":" + std::to_string(d.line) + ": 'pluss' is the PlussII download itself; name the dependency something else"};
+      if (d.name == "cuda" || d.name == "cudnn") {
+        throw Mistake{name_ + ":" + std::to_string(d.line) + ": '" + d.name + "' is found by pluss itself (deps = [\"" + d.name + "\"]); name the dependency something else"};
+      }
       names.insert(d.name);
     }
     std::set<std::string> targets;
@@ -703,7 +707,7 @@ class ProjectReader {
     for (const auto& t : project.targets) {
       const std::string at = name_ + ":" + std::to_string(t.line) + ": target '" + t.name + "' ";
       for (const auto& dep : t.deps) {
-        if ((dep == "pluss" && targets.count(dep) == 0) || names.count(dep) != 0) continue;
+        if (((dep == "pluss" || dep == "cuda" || dep == "cudnn") && targets.count(dep) == 0) || names.count(dep) != 0) continue;
         if (targets.count(dep) == 0) throw Mistake{at + "depends on '" + dep + "', which is neither a target nor a dependency"};
         const std::string type = project.target(dep)->type;
         if (type == "executable" || type == "test") throw Mistake{at + "depends on '" + dep + "', which is a program, not a library"};

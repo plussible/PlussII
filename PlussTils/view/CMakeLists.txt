@@ -106,9 +106,11 @@ if(UNIX AND NOT APPLE)
             target_sources(PlussTilsView PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/src/window/shell/X11WindowShell.cpp
             )
-            target_link_libraries(PlussTilsView PRIVATE X11::X11)
+            # The headers only: the libraries are looked up when a window opens, so programs link without them.
+            target_include_directories(PlussTilsView PRIVATE ${X11_X11_INCLUDE_PATH})
+            target_link_libraries(PlussTilsView PRIVATE ${CMAKE_DL_LIBS})
             if(TARGET X11::Xi)
-                target_link_libraries(PlussTilsView PRIVATE X11::Xi)
+                target_include_directories(PlussTilsView PRIVATE ${X11_Xi_INCLUDE_PATH})
                 target_compile_definitions(PlussTilsView PRIVATE
                     PLUSSTILS_VIEW_HAVE_XINPUT2=1
                 )

@@ -9,6 +9,24 @@ if(NOT TARGET Pluss::PlussII)
     INTERFACE_COMPILE_DEFINITIONS "@DEFINITIONS@;PLUSS_SDK_PREFIX=\"${_pluss_prefix}\""
     INTERFACE_INCLUDE_DIRECTORIES "@INCLUDE@"
     INTERFACE_LINK_LIBRARIES "@LIBRARIES@;@SYSTEM@")
+  if(UNIX AND NOT APPLE)
+    # The static libraries need each other in no single order, so the linker goes round them until nothing is missing.
+    set_property(TARGET Pluss::PlussII PROPERTY INTERFACE_LINK_LIBRARIES "-Wl,--start-group;@LIBRARIES@;-Wl,--end-group;@SYSTEM@")
+  endif()
+  # A download built for NVIDIA GPUs uses the CUDA toolkit and cuDNN of this machine; it carries neither.
+  set(_pluss_toolkits "@TOOLKITS@")
+  if("cuda" IN_LIST _pluss_toolkits)
+    include(CMakeFindDependencyMacro)
+    find_dependency(CUDAToolkit)
+    set_property(TARGET Pluss::PlussII APPEND PROPERTY INTERFACE_LINK_LIBRARIES CUDA::cudart)
+  endif()
+  if("cudnn" IN_LIST _pluss_toolkits)
+    find_library(PLUSS_CUDNN_LIBRARY cudnn HINTS "$ENV{CUDNN_ROOT}" "$ENV{CUDNN_PATH}" PATH_SUFFIXES lib64 lib)
+    if(PLUSS_CUDNN_LIBRARY)
+      get_filename_component(_pluss_cudnn_folder "${PLUSS_CUDNN_LIBRARY}" DIRECTORY)
+      set_property(TARGET Pluss::PlussII APPEND PROPERTY INTERFACE_LINK_OPTIONS "-Wl,-rpath,${_pluss_cudnn_folder}")
+    endif()
+  endif()
   foreach(_pluss_name IN ITEMS Pluss::SDK Pluss::pluss Pluss::PlussMic Pluss::PlussPl Pluss::PlussTils Pluss::PlussTilsCore
                                Pluss::PlussTilsView Pluss::PlussBI pluss::plussqit_codem pluss::plussqit_coden pluss::plussqit_codeh)
     add_library(${_pluss_name} INTERFACE IMPORTED)

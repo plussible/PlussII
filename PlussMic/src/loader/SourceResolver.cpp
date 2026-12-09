@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <utility>
@@ -86,6 +87,20 @@ void ensure_curl_global_initialized() {
   PLUSS_CHECK(initialized, "loader URL resolver: curl global initialization failed");
 }
 
+#if defined(__linux__)
+// A Linux download carries its own curl, which cannot know where this system keeps the certificates that HTTPS needs.
+// SSL_CERT_FILE comes first, then the places the common distributions use.
+[[nodiscard]] std::string certificate_file() {
+  if (const char* given = std::getenv("SSL_CERT_FILE"); given != nullptr && *given != '\0') return given;
+  for (const char* known : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+                            "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"}) {
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(known, ec)) return known;
+  }
+  return {};
+}
+#endif
+
 void download_to_file(std::string_view url, const std::filesystem::path& target, std::string_view where) {
   ensure_curl_global_initialized();
 
@@ -107,6 +122,10 @@ void download_to_file(std::string_view url, const std::filesystem::path& target,
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
   curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, error_buffer.data());
   curl_easy_setopt(curl, CURLOPT_USERAGENT, "pluss-loader/1.0");
+#if defined(__linux__)
+  const std::string certificates = certificate_file();
+  if (!certificates.empty()) curl_easy_setopt(curl, CURLOPT_CAINFO, certificates.c_str());
+#endif
 
   const auto curl_rc = curl_easy_perform(curl);
   long http_status = 0;

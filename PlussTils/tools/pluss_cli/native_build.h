@@ -13,6 +13,8 @@
 // LLVM) in its ordinary command-line form, against the same Microsoft C++ runtime as the libraries.
 #pragma once
 
+#include "cuda_toolkit.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -52,6 +54,7 @@ struct Sdk {
   std::vector<std::string> includes;     // searched as system headers
   std::vector<std::string> libraries;    // in link order: each before the ones it needs
   std::vector<std::string> system;       // system libraries and frameworks, after them
+  std::vector<std::string> toolkits;     // "cuda", "cudnn": what the download was built with and this machine must have
   std::string stamp;                     // changes when any of the libraries does
 };
 
@@ -160,6 +163,8 @@ inline std::vector<std::string> system_flags() {
 inline std::vector<std::string> system_link_flags() {
 #if defined(_WIN32)
   return {"-Wl,/NODEFAULTLIB:libcmt", "-Wl,/INCREMENTAL:NO"};  // programs are linked afresh under a staging name
+#elif defined(__linux__)
+  return {"-pthread", "-ldl"};  // part of the C library on new systems, separate libraries on older ones
 #else
   return {};
 #endif
@@ -278,6 +283,7 @@ class SdkReader {
       else if (kind == "include") sdk_.includes.push_back(prefix_ + "/" + value);
       else if (kind == "library") sdk_.libraries.push_back(prefix_ + "/" + value);
       else if (kind == "system") sdk_.system.push_back(value);
+      else if (kind == "toolkit") sdk_.toolkits.push_back(value);
     }
     return !sdk_.libraries.empty();
   }
@@ -287,6 +293,7 @@ class SdkReader {
       why = "the download's description (share/pluss/sdk.txt) names no library";
       return std::nullopt;
     }
+    if (!add_toolkits(why)) return std::nullopt;
     std::error_code ec;
     std::string stamp;
     for (const auto& library : sdk_.libraries) {
@@ -300,6 +307,29 @@ class SdkReader {
     sdk_.stamp = digest(stamp);
     sdk_.definitions.push_back("PLUSS_SDK_PREFIX=\"" + prefix_ + "\"");
     return sdk_;
+  }
+
+  // A download built for NVIDIA GPUs carries neither CUDA nor cuDNN: its programs take this machine's. CUDA must be
+  // there; without cuDNN they still build, and say at run time that it is unavailable.
+  bool add_toolkits(std::string& why) {
+    for (const auto& name : sdk_.toolkits) {
+      std::string missing;
+      if (name == "cuda") {
+        const auto cuda = toolkit::find_cuda(missing);
+        if (!cuda) {
+          why = "this download is built for NVIDIA GPUs, and " + missing;
+          return false;
+        }
+        if (!cuda->include.empty()) add_once(sdk_.includes, cuda->include);
+        for (const auto& word : cuda->link) add_once(sdk_.system, word);
+      } else if (name == "cudnn") {
+        if (const auto cudnn = toolkit::find_cudnn(missing)) {
+          if (!cudnn->include.empty()) add_once(sdk_.includes, cudnn->include);
+          for (const auto& word : cudnn->link) add_once(sdk_.system, word);
+        }
+      }
+    }
+    return true;
   }
 
   static void add_once(std::vector<std::string>& list, const std::string& item) {
