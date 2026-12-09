@@ -25,6 +25,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/NodeV/CMakeLists.txt")
     add_subdirectory(NodeV)
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/NodeA/CMakeLists.txt")
+    add_subdirectory(NodeA)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/NodeJ/core")
     add_subdirectory(NodeJ/core)
 endif()

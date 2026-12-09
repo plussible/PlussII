@@ -50,6 +50,8 @@ bool supports_value_dtype_(ScalarType dtype) noexcept {
     case ScalarType::Float32:
     case ScalarType::Float16:
     case ScalarType::BFloat16:
+    case ScalarType::Complex64:
+    case ScalarType::Complex128:
       return true;
     default:
       return false;

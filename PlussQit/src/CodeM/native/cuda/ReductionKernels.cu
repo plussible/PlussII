@@ -51,6 +51,12 @@ __device__ T join_(Fold fold, T so_far, T x) {
   }
 }
 
+// Complex numbers only add up.
+template <typename T>
+__device__ device::Cx<T> join_(Fold, device::Cx<T> so_far, device::Cx<T> x) {
+  return so_far + x;
+}
+
 // One lane per output element: where it starts, and how far apart its elements are.
 struct Lanes {
   device::Strided<1> start;
@@ -82,10 +88,13 @@ void fold_lanes_(Fold fold, const T* in, const Lanes& lanes, T* out) {
   Series partial = pluss::series::undefined();
   T* to = out;
   if (runs > 1) {
-    partial = pluss::codem::factory::empty({lanes.count, runs}, ScalarType::Float64, Platform::CUDA);
+    // wide enough for any element: 8 bytes, or 16 for complex ones
+    const ScalarType holder = device::is_complex<T>::value ? ScalarType::Complex128 : ScalarType::Float64;
+    partial = pluss::codem::factory::empty({lanes.count, runs}, holder, Platform::CUDA);
     to = device::data<T>(partial);
   }
-  const T start = first_<T>(fold);
+  T start{};
+  if constexpr (!device::is_complex<T>::value) start = first_<T>(fold);
   device::each(lanes.count * runs, [=] __device__ (std::int64_t i) {
     const std::int64_t lane = i / runs;
     std::int64_t base[1];
@@ -135,6 +144,12 @@ bool numbers_(Fold fold, bool mean, const Series& a, std::int64_t dim, Series& o
   if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || a.scalar_type() != out.scalar_type()) return false;
   if (a.scalar_type() == ScalarType::Bool) return false;
   if (mean && a.scalar_type() != ScalarType::Float32 && a.scalar_type() != ScalarType::Float64) return false;
+  if (fold == Fold::Sum && !mean && device::with_complex(a.scalar_type(), [&](auto tag) {
+        using C = decltype(tag);
+        fold_lanes_<C>(Fold::Sum, device::data<const C>(a), lanes_of(a, dim), device::data<C>(out));
+      })) {
+    return true;
+  }
   return device::with_type(a.scalar_type(), [&](auto tag) { reduce_<decltype(tag)>(fold, mean, a, dim, out); });
 }
 

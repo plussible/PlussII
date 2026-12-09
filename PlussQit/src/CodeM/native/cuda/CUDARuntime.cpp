@@ -1,5 +1,7 @@
 #include "CodeM/native/cuda/CUDARuntime.h"
 
+#include <pluss/detail/result_read.h>
+
 #include "CodeM/core/Errors.h"
 
 #include <array>
@@ -321,8 +323,12 @@ bool cpu_bridge_enabled() noexcept {
   return transfer_policy() == TransferPolicy::AllowCpuBridge;
 }
 
+namespace {
+thread_local int result_read_depth = 0;
+}
+
 bool cpu_materialization_forbidden() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_FORBID_CPU_MATERIALIZATION", false);
+  return result_read_depth == 0 && parse_bool_env_("PLUSS_CUDA_FORBID_CPU_MATERIALIZATION", false);
 }
 
 namespace {
@@ -476,3 +482,10 @@ bool free_device(void* ptr) noexcept {
 }
 
 } // namespace pluss::codem::native::cuda
+
+namespace pluss::detail {
+
+ResultRead::ResultRead() noexcept { ++::pluss::codem::native::cuda::result_read_depth; }
+ResultRead::~ResultRead() { --::pluss::codem::native::cuda::result_read_depth; }
+
+}  // namespace pluss::detail

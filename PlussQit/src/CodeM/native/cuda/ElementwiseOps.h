@@ -28,6 +28,11 @@ bool run_clamp(const Series& a, double low, double high, Series& out) noexcept;
 // torch.remainder, or torch.fmod when `truncated`.
 bool run_remainder(const Series& a, const Series& b, Series& out, bool truncated) noexcept;
 bool run_cast(const Series& in, Series& out) noexcept;
+// Abs, Angle, Real and Imag turn a complex `a` into a real `out` of its precision; Conj keeps the complex dtype.
+enum class ComplexPart { Abs, Angle, Real, Imag, Conj };
+bool run_complex_part(ComplexPart part, const Series& a, Series& out) noexcept;
+// The binary operations complex elements have: add, sub, mul, div, eq and ne.
+bool complex_op_supported(native::cpu::BinaryOpId op) noexcept;
 // float32 and float64, all of one dtype. Atan2 is atan(a / b); the others read only `a`.
 enum class MathOp { Log2, Log10, Exp2, Cbrt, Atan2 };
 bool run_math(MathOp op, const Series& a, const Series& b, Series& out) noexcept;

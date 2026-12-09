@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -72,6 +73,12 @@ struct SigmoidFocalOptions {
 
 struct DiceOptions {
   double smooth{1.0};  // added above and below, so that a class absent from both sides scores 1
+};
+
+struct CTCOptions {
+  std::int64_t blank{0};  // the class that stands for "nothing here"
+  LossReduction reduction{LossReduction::Mean};  // Mean: each loss over its target length, then averaged
+  bool zero_infinity{false};  // a target that cannot fit its input counts as 0 instead of infinity
 };
 
 namespace detail {
@@ -486,6 +493,98 @@ inline Series Dice(const Series& logits, const Series& target, const DiceOptions
     total = total.add(shared.mul(2.0).add(options.smooth).div(areas.add(options.smooth)));
   }
   return total.div(static_cast<double>(classes)).neg().add(1.0);
+}
+
+namespace detail {
+
+// Stands for log(0) in the CTC recursion. Finite, so that sensitivities through log-add stay finite.
+inline constexpr double kCtcImpossible = -1e30;
+
+}  // namespace detail
+
+// Connectionist temporal classification (Graves et al., 2006), as torch's ctc_loss: how unlikely a label sequence is
+// under any alignment of it to the frames. `log_probs` is [frames, N, classes] (apply log_softmax first), `targets`
+// [N, longest] holds class numbers (never the blank), and the lengths [N] say how much of each row counts.
+inline Series CTC(const Series& log_probs, const Series& targets, const Series& input_lengths,
+                  const Series& target_lengths, const CTCOptions& options = {}) {
+  constexpr const char* what = "nn::losses::CTC";
+  ::pluss::detail::nn::require_defined_(log_probs, what);
+  ::pluss::detail::nn::require_defined_(targets, what);
+  ::pluss::detail::nn::require_training_float_dtype_(log_probs.scalar_type(), what, "log_probs");
+  detail::require_same_platform_(log_probs, targets, what);
+  PLUSS_CHECK(log_probs.dim() == 3 && targets.dim() == 2 && targets.size(0) == log_probs.size(1),
+              "pluss::nn::losses::CTC: log_probs is [frames, N, classes] and targets [N, longest]");
+  const std::int64_t frames = log_probs.size(0), rows = log_probs.size(1), classes = log_probs.size(2);
+  const std::int64_t longest = targets.size(1), states = 2 * longest + 1;
+  PLUSS_CHECK(options.blank >= 0 && options.blank < classes, "pluss::nn::losses::CTC: blank is not a class");
+  PLUSS_CHECK(input_lengths.dim() == 1 && input_lengths.size(0) == rows && target_lengths.dim() == 1 &&
+                  target_lengths.size(0) == rows,
+              "pluss::nn::losses::CTC: one input length and one target length per row");
+
+  const auto platform = log_probs.platform();
+  const ScalarType given = log_probs.scalar_type();
+  const ScalarType type = given == ScalarType::Float64 ? given : ScalarType::Float32;
+  const Config reals = Config{}.with_dtype(type).with_platform(platform);
+  const Config wholes = Config{}.with_dtype(ScalarType::Int64).with_platform(platform);
+  const Series scores = log_probs.to(type);
+  const Series heard = input_lengths.to(ScalarType::Int64).to(platform);
+  const Series wanted = target_lengths.to(ScalarType::Int64).to(platform);
+
+  // the states are blank, first label, blank, second label, ..., blank; padding becomes blank
+  const Series blank = pluss::series::full({rows, 1}, options.blank, wholes);
+  Series path = blank;
+  if (longest > 0) {
+    const Series used = pluss::series::arange(0, longest, wholes).unsqueeze(0).lt(wanted.unsqueeze(1));
+    const Series labels = pluss::series::where(used, targets.to(ScalarType::Int64),
+                                               pluss::series::full({rows, longest}, options.blank, wholes));
+    const Series pairs = blank.expand({rows, longest}).unsqueeze(2).unite({labels.unsqueeze(2)}, 2, true);
+    path = pairs.reshape({rows, 2 * longest}).unite({blank}, 1, true);
+  }
+  const Series emit = scores.gather(2, path.unsqueeze(0).expand({frames, rows, states}));
+
+  const Series impossible = pluss::series::full({rows, states}, detail::kCtcImpossible, reals);
+  // alpha moved `by` states along the path
+  const auto moved = [&](const Series& alpha, std::int64_t by) {
+    if (by >= states) return impossible;
+    return impossible.slice(1, 0, by).unite({alpha.slice(1, 0, states - by)}, 1, true);
+  };
+  // a path may jump over the blank between two different labels
+  Series may_skip = path.ne(options.blank);
+  if (states > 2) {
+    const Series differs = path.slice(1, 2, states).ne(path.slice(1, 0, states - 2));
+    may_skip = may_skip.slice(1, 0, 2).logical_and(may_skip.slice(1, 0, 2).logical_not()).unite(
+        {may_skip.slice(1, 2, states).logical_and(differs)}, 1, true);
+  }
+
+  const Series state = pluss::series::arange(0, states, wholes).unsqueeze(0);
+  Series alpha = pluss::series::where(state.lt(2), emit.select(0, 0), impossible);
+  for (std::int64_t t = 1; t < frames; ++t) {
+    const Series arrive = alpha.logaddexp(moved(alpha, 1))
+                              .logaddexp(pluss::series::where(may_skip, moved(alpha, 2), impossible));
+    alpha = pluss::series::where(heard.unsqueeze(1).gt(t), arrive + emit.select(0, t), alpha);
+  }
+
+  // a path ends on the last label or on the blank after it
+  const Series last = (wanted * 2).unsqueeze(1);
+  const Series zero = pluss::series::zeros_like(last);
+  const Series before = pluss::series::where(last.gt(0), last - 1, zero);
+  const Series ending = alpha.gather(1, last)
+                            .logaddexp(pluss::series::where(last.gt(0), alpha.gather(1, before),
+                                                            impossible.slice(1, 0, 1)))
+                            .squeeze(1);
+  Series loss = ending.neg();
+  const double lost = options.zero_infinity ? 0.0 : std::numeric_limits<double>::infinity();
+  loss = pluss::series::where(ending.gt(detail::kCtcImpossible / 2), loss,
+                              pluss::series::full({rows}, lost, reals));
+  switch (options.reduction) {
+    case LossReduction::None:
+      return loss.to(given);
+    case LossReduction::Sum:
+      return loss.sum().to(given);
+    case LossReduction::Mean:
+    default:
+      return (loss / wanted.clamp_min(1).to(type)).mean().to(given);
+  }
 }
 
 } // namespace losses

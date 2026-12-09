@@ -521,7 +521,8 @@ static Series binary_op_(native::cpu::BinaryOpId op, const Series& a0, const Ser
   if (a.platform() == Platform::CUDA) {
     const bool native_enabled = native::cuda::native_elementwise_enabled();
     const bool native_strict = native::cuda::native_elementwise_strict();
-    const bool route_supported = native::cuda::supports_binary_elementwise(a, b);
+    const bool route_supported = native::cuda::supports_binary_elementwise(a, b) &&
+        (!dtype_of(dt).is_complex() || native::cuda::complex_op_supported(op));
     if (native_enabled && route_supported) {
       if (native::cuda::run_binary_elementwise(op, a, b, out)) {
         return out;
@@ -577,7 +578,8 @@ static Series cmp_op_(native::cpu::BinaryOpId op, const Series& a0, const Series
   if (a.platform() == Platform::CUDA) {
     const bool native_enabled = native::cuda::native_elementwise_enabled();
     const bool native_strict = native::cuda::native_elementwise_strict();
-    const bool route_supported = native::cuda::supports_comparison_elementwise(a, b);
+    const bool route_supported = native::cuda::supports_comparison_elementwise(a, b) &&
+        (!dtype_of(dt).is_complex() || native::cuda::complex_op_supported(op));
     if (native_enabled && route_supported) {
       if (native::cuda::run_binary_elementwise(op, a, b, out)) {
         return out;
@@ -987,6 +989,14 @@ static Series complex_from_parts_(const Series& real_part, const Series& imag_pa
     return out;
   }
 
+  if (real_part.platform() == Platform::CUDA) {
+    const ScalarType part = out_dt == ScalarType::Complex64 ? ScalarType::Float32 : ScalarType::Float64;
+    Series out = pluss::codem::factory::empty(real_part.sizes(), out_dt, Platform::CUDA);
+    PLUSS_CHECK(native::cuda::run_complex_factory(real_part.to(part).contiguous(), imag_part.to(part).contiguous(), out),
+                "complex_from_parts: CUDA kernel failed");
+    return out;
+  }
+
   if (real_part.platform() != Platform::CPU) {
     require_backend_dispatch_supported_(real_part.platform(), "complex_from_parts");
   }
@@ -1342,8 +1352,25 @@ Series& addcdiv_(Series& a, const Series& b, const Series& c, double value) {
 }
 
 
+static bool on_cuda_complex_(const Series& a) {
+  return a.platform() == Platform::CUDA && complex_scalar_type_(a.scalar_type());
+}
+
+static Series cuda_complex_part_(native::cuda::ComplexPart part, const Series& a) {
+  const ScalarType real_type = a.scalar_type() == ScalarType::Complex64 ? ScalarType::Float32 : ScalarType::Float64;
+  const ScalarType type = part == native::cuda::ComplexPart::Conj ? a.scalar_type() : real_type;
+  Series out = pluss::codem::factory::empty(a.sizes(), type, Platform::CUDA);
+  PLUSS_CHECK(native::cuda::run_complex_part(part, a, out), "complex parts: CUDA kernel failed");
+  return out;
+}
+
 Series conj(const Series& a) {
   PLUSS_CHECK(a.defined(), "conj: undefined");
+  if (on_cuda_complex_(a)) {
+    Series out = cuda_complex_part_(native::cuda::ComplexPart::Conj, a);
+    maybe_link_unary_op_(out, a, "conj", [](const Series& g) { return conj(g); });
+    return out;
+  }
   if (a.platform() == Platform::MPS &&
       (a.scalar_type() == ScalarType::Complex64 || a.scalar_type() == ScalarType::Complex128)) {
     if (native::mps::supports_complex_conj(a.scalar_type())) {
@@ -1378,6 +1405,11 @@ Series conj(const Series& a) {
 
 Series real(const Series& a) {
   PLUSS_CHECK(a.defined(), "real: undefined");
+  if (on_cuda_complex_(a)) {
+    Series out = cuda_complex_part_(native::cuda::ComplexPart::Real, a);
+    maybe_link_unary_op_(out, a, "real", [a](const Series& g) { return complex_real_lift_(g, a.scalar_type()); });
+    return out;
+  }
   if (a.platform() == Platform::MPS &&
       (a.scalar_type() == ScalarType::Complex64 || a.scalar_type() == ScalarType::Complex128)) {
     if (native::mps::supports_complex_component(a.scalar_type(), ScalarType::Float32)) {
@@ -1411,6 +1443,11 @@ Series real(const Series& a) {
 
 Series imag(const Series& a) {
   PLUSS_CHECK(a.defined(), "imag: undefined");
+  if (on_cuda_complex_(a)) {
+    Series out = cuda_complex_part_(native::cuda::ComplexPart::Imag, a);
+    maybe_link_unary_op_(out, a, "imag", [a](const Series& g) { return complex_imag_lift_(g, a.scalar_type()); });
+    return out;
+  }
   if (a.platform() == Platform::MPS &&
       (a.scalar_type() == ScalarType::Complex64 || a.scalar_type() == ScalarType::Complex128)) {
     if (native::mps::supports_complex_component(a.scalar_type(), ScalarType::Float32)) {
@@ -1446,6 +1483,11 @@ Series imag(const Series& a) {
 
 Series angle(const Series& a) {
   PLUSS_CHECK(a.defined(), "angle: undefined");
+  if (on_cuda_complex_(a)) {
+    Series out = cuda_complex_part_(native::cuda::ComplexPart::Angle, a);
+    maybe_link_unary_op_(out, a, "angle", [a](const Series& g) { return complex_angle_backward_(g, a); });
+    return out;
+  }
   if (a.platform() == Platform::MPS &&
       (a.scalar_type() == ScalarType::Complex64 || a.scalar_type() == ScalarType::Complex128)) {
     if (native::mps::supports_complex_component(a.scalar_type(), ScalarType::Float32)) {
@@ -1492,6 +1534,11 @@ Series angle(const Series& a) {
 }
 
 Series abs(const Series& a) {
+  if (on_cuda_complex_(a)) {
+    Series out = cuda_complex_part_(native::cuda::ComplexPart::Abs, a);
+    maybe_link_unary_op_(out, a, "abs", [a](const Series& g) { return complex_abs_backward_(g, a); });
+    return out;
+  }
   if (mps_exact_int_(a)) {
     return where(lt(a, scalar_like_(a, 0.0)), neg(a), a);
   }
@@ -1542,7 +1589,8 @@ Series abs(const Series& a) {
 }
 Series& abs_(Series& a) { a = abs(a); return a; }
 Series neg(const Series& a) {
-  auto out = (a.platform() == Platform::MPS && complex_scalar_type_(a.scalar_type()))
+  // The GPUs have complex multiplication, not complex negation.
+  auto out = (a.platform() != Platform::CPU && complex_scalar_type_(a.scalar_type()))
       ? mul(a, -1.0)
       : mps_exact_int_(a) ? sub(scalar_like_(a, 0.0), a)
       : unary_op_(native::cpu::UnaryOpId::Neg, a);
@@ -8917,10 +8965,14 @@ Series Series::put_raw_(const Series& index, const Series& source, bool accumula
   if (platform() == Platform::CUDA) {
     PLUSS_CHECK(index.scalar_type() == ScalarType::Int64, "put_: index must be int64");
     PLUSS_CHECK(src.numel() == 1 || src.numel() == index.numel(), "put_: src must be scalar or same numel as index");
-    const std::vector<Series> flat_index{index.reshape({index.numel()})};
-    const Series values = src.numel() == 1 ? src.reshape({1}) : src.contiguous().reshape({index.numel()});
+    // Written on the GPU as a scatter into the flattened tensor.
+    const Series flat_index = index.contiguous().reshape({index.numel()});
+    const Series values = src.numel() == 1 ? src.reshape({1}).expand({index.numel()}).contiguous()
+                                           : src.contiguous().reshape({index.numel()});
     const Series flat = this->detach().contiguous().reshape({numel()});
-    this->copy_(pluss::codem::native::cpu::index_put(flat, flat_index, values, accumulate).reshape(sizes()));
+    const Series written = accumulate ? ops_internal::scatter_add(flat, /*dim=*/0, flat_index, values)
+                                      : ops_internal::scatter(flat, /*dim=*/0, flat_index, values);
+    this->copy_(written.reshape(sizes()));
     return finish_direct_inplace_value_op_(*this);
   }
   require_backend_dispatch_supported_(platform(), "put_");

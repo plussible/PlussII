@@ -283,6 +283,78 @@ void where_(const Series& cond, const Series& a, const Series& b, Series& out) {
   });
 }
 
+template <typename C>
+void complex_binary_(native::cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) {
+  if (is_compare_op_(op)) {
+    pairwise_<C, bool>(a, b, out, [=] __device__ (C x, C y) {
+      return (x.re == y.re && x.im == y.im) == (op == native::cpu::BinaryOpId::Eq);
+    });
+    return;
+  }
+  pairwise_<C, C>(a, b, out, [=] __device__ (C x, C y) -> C {
+    switch (op) {
+      case native::cpu::BinaryOpId::Add: return x + y;
+      case native::cpu::BinaryOpId::Sub: return x - y;
+      case native::cpu::BinaryOpId::Mul: return x * y;
+      default: return x / y;
+    }
+  });
+}
+
+template <typename T>
+void complex_part_(ComplexPart part, const Series& a, Series& out) {
+  using C = device::Cx<T>;
+  const auto step = device::walk<1>(out.sizes(), {&a});
+  const C* in = device::data<const C>(a);
+  if (part == ComplexPart::Conj) {
+    C* to = device::data<C>(out);
+    device::each(out.numel(), [=] __device__ (std::int64_t i) {
+      std::int64_t at[1];
+      step.at(i, at);
+      to[i] = C{in[at[0]].re, -in[at[0]].im};
+    });
+    return;
+  }
+  T* to = device::data<T>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    const C z = in[at[0]];
+    to[i] = part == ComplexPart::Abs ? device::magnitude(z)
+        : part == ComplexPart::Angle ? device::argument(z)
+        : part == ComplexPart::Real ? z.re
+                                    : z.im;
+  });
+}
+
+// As torch converts: a real number becomes (x, 0), a complex one gives up its imaginary part, and Bool asks whether
+// either part is nonzero.
+template <typename From, typename To>
+__device__ To converted_(From x) {
+  if constexpr (device::is_complex<From>::value && device::is_complex<To>::value) {
+    return To{static_cast<decltype(To::re)>(x.re), static_cast<decltype(To::re)>(x.im)};
+  } else if constexpr (device::is_complex<To>::value) {
+    return To{static_cast<decltype(To::re)>(x), 0};
+  } else if constexpr (std::is_same_v<To, bool>) {
+    return x.re != 0 || x.im != 0;
+  } else {
+    return static_cast<To>(x.re);
+  }
+}
+
+// nvcc: a __device__ lambda may not first capture a variable inside `if constexpr`, hence converted_() above.
+template <typename From, typename To>
+void complex_cast_(const Series& in, Series& out) {
+  const auto step = device::walk<1>(out.sizes(), {&in});
+  const From* from = device::data<const From>(in);
+  To* to = device::data<To>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    to[i] = converted_<From, To>(from[at[0]]);
+  });
+}
+
 template <typename T>
 void clamp_(const Series& a, double low, double high, Series& out) {
   const auto step = device::walk<1>(out.sizes(), {&a});
@@ -323,8 +395,6 @@ void math_(MathOp op, const Series& a, const Series& b, Series& out) {
     return x;
   });
 }
-
-struct Bytes16 { std::uint64_t low, high; };
 
 template <typename Item>
 void copy_(const Series& in, Series& out) {
@@ -386,6 +456,10 @@ bool run_binary_elementwise(native::cpu::BinaryOpId op, const Series& a, const S
       a.scalar_type() != b.scalar_type() || out.scalar_type() != result) {
     return false;
   }
+  if (complex_op_supported(op) &&
+      device::with_complex(a.scalar_type(), [&](auto tag) { complex_binary_<decltype(tag)>(op, a, b, out); })) {
+    return true;
+  }
   return device::with_type(a.scalar_type(), [&](auto tag) { binary_<decltype(tag)>(op, a, b, out); });
 }
 
@@ -395,7 +469,7 @@ bool run_where_elementwise(const Series& cond, const Series& a, const Series& b,
       b.scalar_type() != out.scalar_type()) {
     return false;
   }
-  return device::with_type(out.scalar_type(), [&](auto tag) { where_<decltype(tag)>(cond, a, b, out); });
+  return device::with_item(out.scalar_type(), [&](auto tag) { where_<decltype(tag)>(cond, a, b, out); });
 }
 
 bool run_remainder(const Series& a, const Series& b, Series& out, bool truncated) noexcept {
@@ -444,9 +518,19 @@ bool run_cast(const Series& in, Series& out) noexcept {
   if (!on_device_(in) || !on_device_(out) || !out.is_contiguous()) return false;
   bool done = false;
   device::with_type(in.scalar_type(), [&](auto from) {
-    done = device::with_type(out.scalar_type(), [&](auto to) { cast_<decltype(from), decltype(to)>(in, out); });
+    done = device::with_type(out.scalar_type(), [&](auto to) { cast_<decltype(from), decltype(to)>(in, out); }) ||
+        device::with_complex(out.scalar_type(), [&](auto to) { complex_cast_<decltype(from), decltype(to)>(in, out); });
+  });
+  device::with_complex(in.scalar_type(), [&](auto from) {
+    done = device::with_type(out.scalar_type(), [&](auto to) { complex_cast_<decltype(from), decltype(to)>(in, out); }) ||
+        device::with_complex(out.scalar_type(), [&](auto to) { complex_cast_<decltype(from), decltype(to)>(in, out); });
   });
   return done;
+}
+
+bool run_complex_part(ComplexPart part, const Series& a, Series& out) noexcept {
+  if (!on_device_(a) || !on_device_(out) || !out.is_contiguous()) return false;
+  return device::with_complex(a.scalar_type(), [&](auto tag) { complex_part_<decltype(tag.re)>(part, a, out); });
 }
 
 bool run_copy(const Series& in, Series& out) noexcept {
@@ -456,7 +540,7 @@ bool run_copy(const Series& in, Series& out) noexcept {
     case 2: copy_<std::uint16_t>(in, out); return true;
     case 4: copy_<std::uint32_t>(in, out); return true;
     case 8: copy_<std::uint64_t>(in, out); return true;
-    case 16: copy_<Bytes16>(in, out); return true;
+    case 16: copy_<device::Bytes16>(in, out); return true;
     default: return false;
   }
 }

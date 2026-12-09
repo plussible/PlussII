@@ -1,3 +1,4 @@
+#include <pluss/detail/result_read.h>
 #include "CodeM/compat/Invoke.h"
 #include "CodeM/compat/Fourier.h"
 #include "CodeM/core/Scalar.h"
@@ -1039,6 +1040,42 @@ static void bind_put_backward_1d_(
   series_tape::bind_source_link(out, std::move(link));
 }
 
+// An index_put with integer indices on the leading dimensions, written on the GPU: every (index, trailing position)
+// pair becomes one flat position of the contiguous tensor, and the values are scattered there.
+static bool put_on_gpu_by_flat_positions_(Series& out, const std::vector<Series>& indices, const Series& values,
+                                          bool accumulate) {
+  if (out.platform() != Platform::CUDA || indices.empty() || indices.size() > static_cast<std::size_t>(out.dim())) {
+    return false;
+  }
+  for (const Series& idx : indices) {
+    if (!idx.defined() || !is_integer_index_dtype_(idx.scalar_type())) return false;
+  }
+  const Series base = out.contiguous();
+  const auto sizes = base.sizes();
+  std::int64_t stride = base.numel();
+  Series linear;
+  for (std::size_t k = 0; k < indices.size(); ++k) {
+    stride /= sizes[k];
+    const Series idx = indices[k].to(ScalarType::Int64);
+    const Series wrapped = idx + idx.lt(0).to(ScalarType::Int64) * sizes[k];  // a negative index counts from the end
+    const Series part = wrapped * stride;
+    linear = linear.defined() ? linear + part : part;
+  }
+  const std::int64_t tail = stride;  // the elements each index selects
+  const std::vector<std::int64_t> chosen(linear.sizes().begin(), linear.sizes().end());
+  std::vector<std::int64_t> shape = chosen;
+  shape.insert(shape.end(), sizes.begin() + static_cast<std::ptrdiff_t>(indices.size()), sizes.end());
+  const Series offsets = pluss::codem::factory::arange(0, static_cast<double>(tail), 1, ScalarType::Int64, out.platform());
+  const Series positions = (linear.unsqueeze(-1) + offsets).reshape({-1});
+  const Series expanded = values.expand(std::span<const std::int64_t>(shape.data(), shape.size()), /*implicit=*/true)
+                              .contiguous()
+                              .reshape({-1});
+  const Series flat = base.reshape({base.numel()});
+  out = (accumulate ? flat.scatter_add(0, positions, expanded) : flat.scatter(0, positions, expanded))
+            .reshape(std::span<const std::int64_t>(sizes.data(), sizes.size()));
+  return true;
+}
+
 static Series put_dispatch_copy_indices_(
     const Series& self,
     const Arg::SeriesList& indices,
@@ -1063,7 +1100,7 @@ static Series put_dispatch_copy_indices_(
   if (use_flat_put_fast_path) {
     auto put_fn = static_cast<Series (Series::*)(const Series&, const Series&, bool)>(&Series::put_raw_);
     out = (out.*put_fn)(normalized_indices.front(), val, accumulate);
-  } else {
+  } else if (!put_on_gpu_by_flat_positions_(out, normalized_indices, val, accumulate)) {
     native::cpu::index_put_inplace(out, normalized_indices, val, accumulate);
   }
 
@@ -3552,11 +3589,11 @@ static Series stft_overlap_add_(const Series& frames, std::int64_t hop, std::int
   const std::int64_t batch = frames.sizes()[0];
   const std::int64_t n_frames = frames.sizes()[1];
   const std::int64_t n_fft = frames.sizes()[2];
-  Series idx2d = pluss::codem::factory::empty({n_frames * n_fft}, ScalarType::Int64).to(frames.platform());
-  auto* ip = reinterpret_cast<std::int64_t*>(idx2d.raw_mutable_data());
-  for (std::int64_t f = 0; f < n_frames; ++f)
-    for (std::int64_t p = 0; p < n_fft; ++p)
-      ip[f * n_fft + p] = f * hop + p;
+  // sample p of frame f lands at f * hop + p; built where the frames are
+  const auto upto = [&](std::int64_t n) {
+    return pluss::codem::factory::arange(0, static_cast<double>(n), 1, ScalarType::Int64, frames.platform());
+  };
+  const Series idx2d = upto(n_frames).mul(hop).unsqueeze(1).add(upto(n_fft).unsqueeze(0));
   Series idx_row = idx2d.reshape({1, n_frames * n_fft});
   Series index = batch == 1 ? idx_row : idx_row.repeat(std::vector<std::int64_t>{batch, 1});
   const Series flat = frames.reshape({batch, n_frames * n_fft});
@@ -3629,6 +3666,7 @@ static Series istft_impl(const Series& self, std::int64_t n_fft, std::int64_t ho
   envelope = envelope.slice(1, start, crop_end);
   {
     series_tape::DisableGrad no_grad;
+    const ::pluss::detail::ResultRead checking;  // one number, to raise on a window that leaves gaps
     const double lowest =
         envelope.abs().min().to(Platform::CPU).to(ScalarType::Float64).item<double>();
     PLUSS_CHECK(lowest >= 1e-11,

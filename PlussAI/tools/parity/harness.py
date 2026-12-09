@@ -45,7 +45,7 @@ class Cases:
         write_tensor(path, value)
         return path
 
-    def add(self, label, op, x, expected, gradient=None, ties=None, **settings):
+    def add(self, label, op, x, expected, gradient=None, ties=None, tolerance=None, **settings):
         if self.device != "cpu" and op in self.host_ops:
             return
         if self.device == "mps" and torch.float64 in (x.dtype, expected.dtype):
@@ -59,10 +59,10 @@ class Cases:
             grad_path = self.folder / f"grad{n}.bin"
             words += [f"sens={self.tensor(sensitivity)}", f"grad={grad_path}"]
         self.lines.append(" ".join(words))
-        self.checks.append((f"{op} {label}", out, expected, grad_path, None if gradient is None else gradient[1], ties))
+        self.checks.append((f"{op} {label}", out, expected, grad_path, None if gradient is None else gradient[1], ties, tolerance))
 
 
-def difference(actual, expected):
+def difference(actual, expected, tolerance=None):
     """None when they agree, otherwise a description of how they do not."""
     if actual.shape != expected.shape:
         return f"shape {tuple(actual.shape)} instead of {tuple(expected.shape)}"
@@ -72,7 +72,7 @@ def difference(actual, expected):
         gap = (actual - expected).abs()
         scale = expected.abs().clamp(min=1.0)
         worst = float((gap / scale).max()) if gap.numel() else 0.0
-        return None if worst <= FLOAT_TOLERANCE[expected.dtype] else f"relative difference {worst:.2e}"
+        return None if worst <= (tolerance or FLOAT_TOLERANCE[expected.dtype]) else f"relative difference {worst:.2e}"
     gap = (actual.to(torch.int64) - expected.to(torch.int64)).abs()
     wrong = int((gap != 0).sum())
     return None if wrong == 0 else f"{wrong} of {gap.numel()} values differ, by up to {int(gap.max())}"
@@ -108,7 +108,7 @@ def compare(description, builders, host_ops=()):
 
         failures = []
         totals = {}
-        for label, out, expected, grad_path, expected_gradient, ties in cases.checks:
+        for label, out, expected, grad_path, expected_gradient, ties, tolerance in cases.checks:
             group = label.split()[0]
             totals[group] = totals.get(group, [0, 0])
             totals[group][1] += 1
@@ -121,7 +121,7 @@ def compare(description, builders, host_ops=()):
                 near = ties & ((actual.to(torch.int64) - expected.to(torch.int64)).abs() <= 1)
                 # torch.where has no 16-bit kernel.
                 actual = torch.where(near, expected.to(torch.int32), actual.to(torch.int32)).to(expected.dtype)
-            problem = difference(actual, expected)
+            problem = difference(actual, expected, tolerance)
             if problem is None and grad_path is not None:
                 gradient_problem = difference(read_tensor(grad_path), expected_gradient)
                 problem = None if gradient_problem is None else f"gradient: {gradient_problem}"
