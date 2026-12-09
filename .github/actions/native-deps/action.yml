@@ -33,11 +33,12 @@ runs:
       id: vcpkg-cache
       uses: actions/cache/restore@v4
       with:
-        path: ${{ runner.temp }}/vcpkg-binary-cache
-        key: vcpkg-native-${{ runner.os }}-${{ runner.arch }}-93ad765c7b66-${{ hashFiles('.github/actions/native-deps/action.yml') }}
+        # Inside a container the runner's temporary folder is mounted elsewhere than runner.temp says.
+        path: ${{ job.container.id != '' && '/__w/_temp' || runner.temp }}/vcpkg-binary-cache
+        key: vcpkg-native-${{ runner.os }}-${{ runner.arch }}${{ job.container.id != '' && '-el8' || '' }}-93ad765c7b66-${{ hashFiles('.github/actions/native-deps/action.yml') }}
 
     - name: Install Linux build tools
-      if: runner.os == 'Linux'
+      if: runner.os == 'Linux' && job.container.id == ''  # a container is prepared by ../rocky8
       shell: bash
       run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build pkg-config bison flex nasm zip unzip curl tar
 
@@ -81,5 +82,5 @@ runs:
       if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
-        path: ${{ runner.temp }}/vcpkg-binary-cache
+        path: ${{ job.container.id != '' && '/__w/_temp' || runner.temp }}/vcpkg-binary-cache
         key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
