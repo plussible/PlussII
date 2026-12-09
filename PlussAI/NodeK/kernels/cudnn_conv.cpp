@@ -23,6 +23,7 @@
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && __has_include(<cuda_runtime_api.h>) && __has_include(<cudnn.h>)
 #include <cuda_runtime_api.h>
 #include <cudnn.h>
+#include "NodeK/kernels/cuda/cudnn_handle.h"
 #define PLUSS_AI_HAS_CUDNN_CONV_KERNELS 1
 #else
 #define PLUSS_AI_HAS_CUDNN_CONV_KERNELS 0
@@ -234,14 +235,10 @@ bool check_status_(const CudnnApi& api, cudnnStatus_t st, const char* what, std:
   return false;
 }
 
+// The handle belongs to the thread (cuda/cudnn_handle.h), so there is nothing to release here.
 struct HandleGuard {
   const CudnnApi* api{nullptr};
   cudnnHandle_t value{nullptr};
-  ~HandleGuard() {
-    if (api != nullptr && value != nullptr && api->destroy_handle != nullptr) {
-      (void)api->destroy_handle(value);
-    }
-  }
 };
 
 struct TensorDescGuard {
@@ -282,55 +279,6 @@ struct WorkspaceGuard {
     }
   }
 };
-
-struct DeviceBuffer {
-  void* ptr{nullptr};
-  std::size_t bytes{0};
-  ~DeviceBuffer() {
-    if (ptr != nullptr) {
-      (void)cudaFree(ptr);
-    }
-  }
-};
-
-std::size_t bytes_of_(const Series& s) noexcept {
-  return static_cast<std::size_t>(s.numel()) * static_cast<std::size_t>(s.itemsize());
-}
-
-bool alloc_device_buffer_(DeviceBuffer* buf, std::size_t bytes, std::string* reason) {
-  if (buf == nullptr) {
-    if (reason != nullptr) *reason = "internal: null device buffer";
-    return false;
-  }
-  buf->bytes = bytes;
-  if (bytes == 0) return true;
-  const cudaError_t st = cudaMalloc(&buf->ptr, bytes);
-  if (st == cudaSuccess) return true;
-  if (reason != nullptr) {
-    *reason = std::string("cudaMalloc failed: ") + cudaGetErrorString(st);
-  }
-  return false;
-}
-
-bool copy_h2d_(void* dst, const void* src, std::size_t bytes, std::string* reason) {
-  if (bytes == 0) return true;
-  const cudaError_t st = cudaMemcpy(dst, src, bytes, cudaMemcpyHostToDevice);
-  if (st == cudaSuccess) return true;
-  if (reason != nullptr) {
-    *reason = std::string("cudaMemcpy(H2D) failed: ") + cudaGetErrorString(st);
-  }
-  return false;
-}
-
-bool copy_d2h_(void* dst, const void* src, std::size_t bytes, std::string* reason) {
-  if (bytes == 0) return true;
-  const cudaError_t st = cudaMemcpy(dst, src, bytes, cudaMemcpyDeviceToHost);
-  if (st == cudaSuccess) return true;
-  if (reason != nullptr) {
-    *reason = std::string("cudaMemcpy(D2H) failed: ") + cudaGetErrorString(st);
-  }
-  return false;
-}
 
 bool map_dtype_(
     ScalarType st,
@@ -480,7 +428,7 @@ bool prepare_common_(
     TensorDescGuard* y_desc,
     Series* output,
     std::string* reason) {
-  if (!check_status_(api, api.create_handle(&handle->value), "cudnnCreate", reason)) return false;
+  if (!check_status_(api, thread_handle(api.create_handle, &handle->value), "cudnnCreate", reason)) return false;
   if (!check_status_(api, api.create_tensor_desc(&x_desc->value), "cudnnCreateTensorDescriptor(x)", reason)) return false;
   if (!check_status_(api, api.create_filter_desc(&w_desc->value), "cudnnCreateFilterDescriptor", reason)) return false;
   if (!check_status_(api, api.create_conv_desc(&conv_desc->value), "cudnnCreateConvolutionDescriptor", reason)) return false;
@@ -583,15 +531,6 @@ bool try_forward_algo_(
     Series* output,
     cudnnConvolutionFwdAlgo_t algo,
     std::string* reason) {
-  DeviceBuffer d_input{};
-  DeviceBuffer d_weight{};
-  DeviceBuffer d_output{};
-  if (!alloc_device_buffer_(&d_input, bytes_of_(input), reason)) return false;
-  if (!alloc_device_buffer_(&d_weight, bytes_of_(weight), reason)) return false;
-  if (!alloc_device_buffer_(&d_output, bytes_of_(*output), reason)) return false;
-  if (!copy_h2d_(d_input.ptr, input.raw_data(), d_input.bytes, reason)) return false;
-  if (!copy_h2d_(d_weight.ptr, weight.raw_data(), d_weight.bytes, reason)) return false;
-
   size_t workspace_bytes = 0;
   if (api.get_fwd_workspace(handle, x_desc, w_desc, conv_desc, y_desc, algo, &workspace_bytes) != CUDNN_STATUS_SUCCESS) {
     return false;
@@ -610,21 +549,20 @@ bool try_forward_algo_(
               handle,
               &alpha,
               x_desc,
-              d_input.ptr,
+              input.device_data(),
               w_desc,
-              d_weight.ptr,
+              weight.device_data(),
               conv_desc,
               algo,
               workspace.ptr,
               workspace_bytes,
               &beta,
               y_desc,
-              d_output.ptr),
+              output->device_data()),
           "cudnnConvolutionForward",
           reason)) {
     return false;
   }
-  if (!copy_d2h_(output->raw_mutable_data(), d_output.ptr, d_output.bytes, reason)) return false;
   return true;
 }
 
@@ -640,15 +578,6 @@ bool try_backward_data_algo_(
     Series* grad_input,
     cudnnConvolutionBwdDataAlgo_t algo,
     std::string* reason) {
-  DeviceBuffer d_weight{};
-  DeviceBuffer d_grad_out{};
-  DeviceBuffer d_grad_input{};
-  if (!alloc_device_buffer_(&d_weight, bytes_of_(weight), reason)) return false;
-  if (!alloc_device_buffer_(&d_grad_out, bytes_of_(grad_out), reason)) return false;
-  if (!alloc_device_buffer_(&d_grad_input, bytes_of_(*grad_input), reason)) return false;
-  if (!copy_h2d_(d_weight.ptr, weight.raw_data(), d_weight.bytes, reason)) return false;
-  if (!copy_h2d_(d_grad_out.ptr, grad_out.raw_data(), d_grad_out.bytes, reason)) return false;
-
   size_t workspace_bytes = 0;
   if (api.get_bwd_data_workspace(handle, w_desc, go_desc, conv_desc, dx_desc, algo, &workspace_bytes) != CUDNN_STATUS_SUCCESS) {
     return false;
@@ -667,21 +596,20 @@ bool try_backward_data_algo_(
               handle,
               &alpha,
               w_desc,
-              d_weight.ptr,
+              weight.device_data(),
               go_desc,
-              d_grad_out.ptr,
+              grad_out.device_data(),
               conv_desc,
               algo,
               workspace.ptr,
               workspace_bytes,
               &beta,
               dx_desc,
-              d_grad_input.ptr),
+              grad_input->device_data()),
           "cudnnConvolutionBackwardData",
           reason)) {
     return false;
   }
-  if (!copy_d2h_(grad_input->raw_mutable_data(), d_grad_input.ptr, d_grad_input.bytes, reason)) return false;
   return true;
 }
 
@@ -697,15 +625,6 @@ bool try_backward_filter_algo_(
     Series* grad_weight,
     cudnnConvolutionBwdFilterAlgo_t algo,
     std::string* reason) {
-  DeviceBuffer d_input{};
-  DeviceBuffer d_grad_out{};
-  DeviceBuffer d_grad_weight{};
-  if (!alloc_device_buffer_(&d_input, bytes_of_(input), reason)) return false;
-  if (!alloc_device_buffer_(&d_grad_out, bytes_of_(grad_out), reason)) return false;
-  if (!alloc_device_buffer_(&d_grad_weight, bytes_of_(*grad_weight), reason)) return false;
-  if (!copy_h2d_(d_input.ptr, input.raw_data(), d_input.bytes, reason)) return false;
-  if (!copy_h2d_(d_grad_out.ptr, grad_out.raw_data(), d_grad_out.bytes, reason)) return false;
-
   size_t workspace_bytes = 0;
   if (api.get_bwd_filter_workspace(handle, x_desc, go_desc, conv_desc, dw_desc, algo, &workspace_bytes) != CUDNN_STATUS_SUCCESS) {
     return false;
@@ -724,21 +643,20 @@ bool try_backward_filter_algo_(
               handle,
               &alpha,
               x_desc,
-              d_input.ptr,
+              input.device_data(),
               go_desc,
-              d_grad_out.ptr,
+              grad_out.device_data(),
               conv_desc,
               algo,
               workspace.ptr,
               workspace_bytes,
               &beta,
               dw_desc,
-              d_grad_weight.ptr),
+              grad_weight->device_data()),
           "cudnnConvolutionBackwardFilter",
           reason)) {
     return false;
   }
-  if (!copy_d2h_(grad_weight->raw_mutable_data(), d_grad_weight.ptr, d_grad_weight.bytes, reason)) return false;
   return true;
 }
 

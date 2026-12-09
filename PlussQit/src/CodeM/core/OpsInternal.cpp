@@ -2461,11 +2461,11 @@ static Series prod_dim_backward_(const Series& grad_out, const Series& input,
 
   const Series ones = pluss::codem::factory::ones(keep_sizes, input.scalar_type()).to(input.platform());
 
-  const Series prefix_in = native::cpu::cat({ones, input.narrow_copy(dim, 0, n - 1)}, dim);
+  const Series prefix_in = ones.unite({input.narrow_copy(dim, 0, n - 1)}, dim);
   const Series excl_prefix = prefix_in.cumprod(dim);
 
   const Series suffix_rev = reverse_dim_(input.narrow_copy(dim, 1, n - 1), dim);
-  const Series suffix_in = native::cpu::cat({ones, suffix_rev}, dim);
+  const Series suffix_in = ones.unite({suffix_rev}, dim);
   const Series excl_suffix = reverse_dim_(suffix_in.cumprod(dim), dim);
 
   Series excl = excl_prefix.mul(excl_suffix);

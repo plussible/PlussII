@@ -21,6 +21,7 @@
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && __has_include(<cuda_runtime_api.h>) && __has_include(<cudnn.h>)
 #include <cuda_runtime_api.h>
 #include <cudnn.h>
+#include "NodeK/kernels/cuda/cudnn_handle.h"
 #define PLUSS_AI_HAS_CUDNN_ATTN_KERNELS 1
 #else
 #define PLUSS_AI_HAS_CUDNN_ATTN_KERNELS 0
@@ -188,14 +189,10 @@ bool check_status_(const CudnnApi& api, cudnnStatus_t st, const char* what, std:
   return false;
 }
 
+// The handle belongs to the thread (cuda/cudnn_handle.h), so there is nothing to release here.
 struct HandleGuard {
   const CudnnApi* api{nullptr};
   cudnnHandle_t value{nullptr};
-  ~HandleGuard() {
-    if (api != nullptr && value != nullptr && api->destroy_handle != nullptr) {
-      (void)api->destroy_handle(value);
-    }
-  }
 };
 
 struct TensorDescGuard {
@@ -207,55 +204,6 @@ struct TensorDescGuard {
     }
   }
 };
-
-struct DeviceBuffer {
-  void* ptr{nullptr};
-  std::size_t bytes{0};
-  ~DeviceBuffer() {
-    if (ptr != nullptr) {
-      (void)cudaFree(ptr);
-    }
-  }
-};
-
-std::size_t bytes_of_(const Series& s) noexcept {
-  return static_cast<std::size_t>(s.numel()) * static_cast<std::size_t>(s.itemsize());
-}
-
-bool alloc_device_buffer_(DeviceBuffer* buf, std::size_t bytes, std::string* reason) {
-  if (buf == nullptr) {
-    if (reason != nullptr) *reason = "internal: null device buffer";
-    return false;
-  }
-  buf->bytes = bytes;
-  if (bytes == 0) return true;
-  const cudaError_t st = cudaMalloc(&buf->ptr, bytes);
-  if (st == cudaSuccess) return true;
-  if (reason != nullptr) {
-    *reason = std::string("cudaMalloc failed: ") + cudaGetErrorString(st);
-  }
-  return false;
-}
-
-bool copy_h2d_(void* dst, const void* src, std::size_t bytes, std::string* reason) {
-  if (bytes == 0) return true;
-  const cudaError_t st = cudaMemcpy(dst, src, bytes, cudaMemcpyHostToDevice);
-  if (st == cudaSuccess) return true;
-  if (reason != nullptr) {
-    *reason = std::string("cudaMemcpy(H2D) failed: ") + cudaGetErrorString(st);
-  }
-  return false;
-}
-
-bool copy_d2h_(void* dst, const void* src, std::size_t bytes, std::string* reason) {
-  if (bytes == 0) return true;
-  const cudaError_t st = cudaMemcpy(dst, src, bytes, cudaMemcpyDeviceToHost);
-  if (st == cudaSuccess) return true;
-  if (reason != nullptr) {
-    *reason = std::string("cudaMemcpy(D2H) failed: ") + cudaGetErrorString(st);
-  }
-  return false;
-}
 
 bool set_softmax_desc_(
     const CudnnApi& api,
@@ -311,7 +259,7 @@ bool cudnn_softmax_forward_(
   }
 
   HandleGuard handle{&ctx.api};
-  if (!check_status_(ctx.api, ctx.api.create_handle(&handle.value), "cudnnCreate", reason)) return false;
+  if (!check_status_(ctx.api, thread_handle(ctx.api.create_handle, &handle.value), "cudnnCreate", reason)) return false;
 
   TensorDescGuard desc{&ctx.api};
   if (!check_status_(ctx.api, ctx.api.create_tensor_desc(&desc.value), "cudnnCreateTensorDescriptor", reason)) return false;
@@ -320,11 +268,6 @@ bool cudnn_softmax_forward_(
   Series out_series = pluss::series::empty(
       in.sizes(),
       Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCUDA));
-  DeviceBuffer d_in{};
-  DeviceBuffer d_out{};
-  if (!alloc_device_buffer_(&d_in, bytes_of_(in), reason)) return false;
-  if (!alloc_device_buffer_(&d_out, bytes_of_(out_series), reason)) return false;
-  if (!copy_h2d_(d_in.ptr, in.raw_data(), d_in.bytes, reason)) return false;
 
   const float alpha = 1.0f;
   const float beta = 0.0f;
@@ -336,15 +279,14 @@ bool cudnn_softmax_forward_(
               CUDNN_SOFTMAX_MODE_CHANNEL,
               &alpha,
               desc.value,
-              d_in.ptr,
+              in.device_data(),
               &beta,
               desc.value,
-              d_out.ptr),
+              out_series.device_data()),
           "cudnnSoftmaxForward",
           reason)) {
     return false;
   }
-  if (!copy_d2h_(out_series.raw_mutable_data(), d_out.ptr, d_out.bytes, reason)) return false;
 
   *out = std::move(out_series);
   return true;
@@ -435,7 +377,8 @@ std::optional<Series> try_scaled_attention_softmax(
     auto link = std::make_shared<pluss::codem::series_tape::SourceLink>();
     link->op_name = "cudnn_attention_softmax";
     link->parents = {logits};
-    link->propagate = [logits, out](const Series& output_sens) {
+    link->propagate = [logits, saved_out = ::pluss::codem::series_tape::SavedOutput(out)](const Series& output_sens) {
+      const Series out = saved_out;
       pluss::codem::series_tape::PauseRecording pause;
       const Series go = (output_sens.platform() == out.platform() && output_sens.scalar_type() == out.scalar_type())
           ? (output_sens.is_contiguous() ? output_sens : output_sens.contiguous())

@@ -22,6 +22,7 @@
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && __has_include(<cuda_runtime_api.h>) && __has_include(<cudnn.h>)
 #include <cuda_runtime_api.h>
 #include <cudnn.h>
+#include "NodeK/kernels/cuda/cudnn_handle.h"
 #define PLUSS_AI_HAS_CUDNN_RNN_KERNELS 1
 #else
 #define PLUSS_AI_HAS_CUDNN_RNN_KERNELS 0
@@ -281,14 +282,10 @@ bool check_status_(const CudnnApi& api, cudnnStatus_t st, const char* what, std:
   return false;
 }
 
+// The handle belongs to the thread (cuda/cudnn_handle.h), so there is nothing to release here.
 struct HandleGuard {
   const CudnnApi* api{nullptr};
   cudnnHandle_t value{nullptr};
-  ~HandleGuard() {
-    if (api != nullptr && value != nullptr && api->destroy_handle != nullptr) {
-      (void)api->destroy_handle(value);
-    }
-  }
 };
 
 struct TensorDescGuard {
@@ -414,7 +411,7 @@ bool cuda_copy_(void* dst, const Series& src_raw, std::int64_t expected_numel, S
   }
   const auto bytes = static_cast<std::size_t>(src.numel()) * static_cast<std::size_t>(src.itemsize());
   if (bytes == 0) return true;
-  if (cudaMemcpy(dst, src.raw_data(), bytes, cudaMemcpyDeviceToDevice) != cudaSuccess) {
+  if (cudaMemcpy(dst, src.device_data(), bytes, cudaMemcpyDeviceToDevice) != cudaSuccess) {
     if (reason != nullptr) {
       *reason = std::string(what) + ": cudaMemcpy failed";
     }
@@ -718,7 +715,7 @@ bool copy_gate_weights_and_biases_(
                     static_cast<int>(layer_idx),
                     x_desc,
                     w_desc,
-                    weight_space->raw_data(),
+                    weight_space->device_data(),
                     g,
                     mat_ih_desc.value,
                     &ih_ptr),
@@ -734,7 +731,7 @@ bool copy_gate_weights_and_biases_(
                     static_cast<int>(layer_idx),
                     x_desc,
                     w_desc,
-                    weight_space->raw_data(),
+                    weight_space->device_data(),
                     g + gates,
                     mat_hh_desc.value,
                     &hh_ptr),
@@ -750,7 +747,7 @@ bool copy_gate_weights_and_biases_(
                     static_cast<int>(layer_idx),
                     x_desc,
                     w_desc,
-                    weight_space->raw_data(),
+                    weight_space->device_data(),
                     g,
                     bias_ih_desc.value,
                     &bi_ptr),
@@ -766,7 +763,7 @@ bool copy_gate_weights_and_biases_(
                     static_cast<int>(layer_idx),
                     x_desc,
                     w_desc,
-                    weight_space->raw_data(),
+                    weight_space->device_data(),
                     g + gates,
                     bias_hh_desc.value,
                     &bh_ptr),
@@ -830,7 +827,7 @@ bool copy_gate_weights_and_biases_(
                     static_cast<int>(layer_idx),
                     x_desc,
                     w_desc,
-                    weight_space->raw_data(),
+                    weight_space->device_data(),
                     proj_linear_id,
                     proj_desc.value,
                     &proj_ptr),
@@ -890,7 +887,7 @@ bool cudnn_forward_kind_(
   const std::int64_t stacked = cfg.num_layers * dirs;
 
   HandleGuard handle{&api};
-  if (!check_status_(api, api.create_handle(&handle.value), "cudnnCreate", reason)) return false;
+  if (!check_status_(api, thread_handle(api.create_handle, &handle.value), "cudnnCreate", reason)) return false;
 
   DropoutDescGuard dropout_desc{&api};
   if (!check_status_(api, api.create_dropout_desc(&dropout_desc.value), "cudnnCreateDropoutDescriptor", reason)) return false;
@@ -1110,8 +1107,8 @@ bool cudnn_forward_kind_(
 
   const auto cx_desc_ptr = kind == RnnKind::Lstm ? cx_desc.value : nullptr;
   const auto cy_desc_ptr = kind == RnnKind::Lstm ? cy_desc.value : nullptr;
-  const auto cx_ptr = kind == RnnKind::Lstm ? reinterpret_cast<const void*>(cx.raw_data()) : nullptr;
-  auto* cy_ptr = kind == RnnKind::Lstm && cy != nullptr ? reinterpret_cast<void*>(cy->raw_data()) : nullptr;
+  const auto cx_ptr = kind == RnnKind::Lstm ? reinterpret_cast<const void*>(cx.device_data()) : nullptr;
+  auto* cy_ptr = kind == RnnKind::Lstm && cy != nullptr ? reinterpret_cast<void*>(cy->device_data()) : nullptr;
 
   if (use_training_path) {
     if (!check_status_(
@@ -1121,17 +1118,17 @@ bool cudnn_forward_kind_(
                 rnn_desc.value,
                 static_cast<int>(seq_len),
                 x_desc_raw.data(),
-                input.raw_data(),
+                input.device_data(),
                 hx_desc.value,
-                hx.raw_data(),
+                hx.device_data(),
                 cx_desc_ptr,
                 cx_ptr,
                 w_desc.value,
-                weight_space.raw_data(),
+                weight_space.device_data(),
                 y_desc_raw.data(),
-                output->raw_data(),
+                output->device_data(),
                 hy_desc.value,
-                hy->raw_data(),
+                hy->device_data(),
                 cy_desc_ptr,
                 cy_ptr,
                 workspace.ptr,
@@ -1150,17 +1147,17 @@ bool cudnn_forward_kind_(
                 rnn_desc.value,
                 static_cast<int>(seq_len),
                 x_desc_raw.data(),
-                input.raw_data(),
+                input.device_data(),
                 hx_desc.value,
-                hx.raw_data(),
+                hx.device_data(),
                 cx_desc_ptr,
                 cx_ptr,
                 w_desc.value,
-                weight_space.raw_data(),
+                weight_space.device_data(),
                 y_desc_raw.data(),
-                output->raw_data(),
+                output->device_data(),
                 hy_desc.value,
-                hy->raw_data(),
+                hy->device_data(),
                 cy_desc_ptr,
                 cy_ptr,
                 workspace.ptr,
