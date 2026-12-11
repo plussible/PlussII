@@ -25,29 +25,28 @@ the parameter updates directly from Series operations.
 #include <iostream>
 
 int main() {
-  pluss::Series point = pluss::make_series({-1.2, 1.0});
+  pluss::Series point = pluss::make_series({-1.2, 1.0}, pluss::cfg::tracks_slope());
   pluss::Series first_moment = pluss::series::zeros({2}, pluss::ScalarType::Float64);
   pluss::Series second_moment = pluss::series::zeros({2}, pluss::ScalarType::Float64);
   constexpr double rate = 0.01, beta1 = 0.9, beta2 = 0.999;
 
   for (int step = 1; step <= 5'000; ++step) {
-    pluss::Series current = point.detach();
-    current.tracks_slope_(true);
-
-    pluss::Series x = current.select(0, 0);
-    pluss::Series y = current.select(0, 1);
-    pluss::Series loss = (1.0 - x).square()
-        + 100.0 * (y - x.square()).square();
+    pluss::Series x = point.select(0, 0);
+    pluss::Series y = point.select(0, 1);
+    pluss::Series loss = (1.0 - x).square() + 100.0 * (y - x.square()).square();
 
     loss.reverse();
-    pluss::Series gradient = current.sensitivity();
+    pluss::Series gradient = point.sensitivity();
     first_moment = first_moment * beta1 + gradient * (1.0 - beta1);
     second_moment = second_moment * beta2 + gradient.square() * (1.0 - beta2);
 
     pluss::Series corrected_first = first_moment / (1.0 - std::pow(beta1, step));
     pluss::Series corrected_second = second_moment / (1.0 - std::pow(beta2, step));
-    point = current.detach()
-        - corrected_first / (corrected_second.sqrt() + 1e-8) * rate;
+    {
+      pluss::AutoGradMode no_grad(false);
+      point = pluss::make_series(point - corrected_first / (corrected_second.sqrt() + 1e-8) * rate,
+                                 pluss::cfg::tracks_slope());
+    }
 
     if (step % 1'000 == 0)
       std::cout << "step " << step << ", loss " << loss.item<double>() << '\n';
@@ -74,21 +73,20 @@ explains project layouts, targets, dependencies, and build options. The
 
 ### Working with structured data
 
+Given a CSV with `month` and `sales` columns, load the data, add a target,
+plot the two series, and save both the chart and updated table:
+
 ```cpp
 #include <pluss/pluss.h>
 
 int main() {
   using pluss::table::DataFrame;
 
-  auto df = DataFrame::load_csv("path/to/data.csv");
-  df.head();
-  df.info();
-
-  auto by_agency = df.features("Agency Name").freq();
-  auto numeric_data = df.feataxis().series();
-
-  auto df2 = df.assign("Lifecycle Cost x2", df.features("Lifecycle Cost") * 2.0);
-  df2.save_csv("path/to/save/data.csv");
+  auto sales = DataFrame::load_csv("monthly_sales.csv");
+  auto planned = sales.assign("target", sales.features("sales") * 1.10);
+  auto chart = planned.plot().line("month", {"sales", "target"});
+  chart.headline("Monthly sales and target").save_svg("sales_vs_target.svg");
+  planned.save_csv("monthly_sales_with_target.csv");
 }
 ```
 
@@ -105,27 +103,6 @@ int main() {
 - Feature axis terminology: `features(...)`
 - Case axis terminology: `cases(...)`
 - Preferred methods: `transform`, `arrange`, `assign`, `set`
-
-## Loading and Saving
-
-```cpp
-using pluss::table::DataFrame;
-
-auto csv = DataFrame::load_csv("data.csv");                // auto separator + auto engine
-auto xlsx = DataFrame::load_excel("report.xlsx", "Prices");
-
-csv.save_csv("out.csv");                                   // add_cases=false by default
-xlsx.save_excel("out.xlsx", "Sheet1");
-```
-
-Workbook mode for Excel:
-
-```cpp
-auto wb = DataFrame::load_excel("report.xlsx", nullptr, true);
-for (const auto& name : wb.sheet_names()) {
-  wb.sheets(name).head();
-}
-```
 
 ## Documentation
 
