@@ -535,7 +535,8 @@ inline Finding analyse(const Record& record) {
       finding.owner = Owner::YourCode;
     }
     for (std::size_t i = 0; i < errors.size() && i < 4; ++i) {
-      finding.evidence.push_back(errors[i]->file + ":" + std::to_string(errors[i]->line) + ":" + std::to_string(errors[i]->column) +
+      finding.evidence.push_back(errors[i]->file + ":" + std::to_string(errors[i]->line) +
+                                 (errors[i]->column > 0 ? ":" + std::to_string(errors[i]->column) : std::string()) +
                                  ": error: " + errors[i]->message);
     }
     if (finding.owner == Owner::Library) {
