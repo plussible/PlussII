@@ -127,6 +127,22 @@ for its direction, releases, and fixes remains with the project maintainer. We
 publish our tests and known limitations, and welcome independent review and
 contributions.
 
+These are the checks, and the places where they are still thin:
+
+- Automated tests run on macOS, Linux, and Windows.
+- Audits compare operations and gradients against an independent reference
+  implementation (`PlussQit/tools/audit/`).
+- PlussII was inspired by PyTorch, MATLAB, scikit-learn and other scientific
+  libraries, and uses them as benchmarks to test the correctness of its own
+  code (see `NOTICE.md` for trademarks).
+- [`PROJECT_STATUS.md`](PROJECT_STATUS.md) says what has been verified and what
+  has not, for example that the CUDA backend has not yet run on real NVIDIA
+  hardware.
+
+If you find a mistake, please open an issue. Review from people who know the
+field is the most useful contribution there is; see
+[`HELP_WANTED.md`](HELP_WANTED.md).
+
 ## Build PlussII from source
 
 With a PlussII distribution's `pluss` command installed, this repository's

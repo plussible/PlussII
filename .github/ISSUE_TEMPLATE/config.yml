@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://plussible.org/docs
+    about: Guides and the API reference.
+  - name: Security problem
+    url: https://github.com/plussible/PlussII/security/advisories/new
+    about: Report a vulnerability privately, not as a public issue.

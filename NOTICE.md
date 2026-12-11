@@ -28,3 +28,18 @@ and Linux, SQLite and curl come from the operating system and are not included.
 The full license text of every bundled library is in the vcpkg port that
 supplied it. LibTorch is never included; see `LICENSE_PYTORCH` for the notice
 that accompanies the Torch bridge.
+
+## Inspiration, benchmarks and trademarks
+
+PlussII was inspired by PyTorch, MATLAB, scikit-learn and other scientific
+libraries. They were also used as benchmarks, to test and authenticate the
+correctness of PlussII's own source code.
+
+MATLAB and Simulink are registered trademarks of The MathWorks, Inc. PyTorch is
+a trademark of The Linux Foundation. Microsoft Excel and Windows are trademarks
+of Microsoft Corporation. NVIDIA and CUDA are trademarks of NVIDIA Corporation.
+Apple, macOS and Metal are trademarks of Apple Inc. Tableau is a trademark of
+Salesforce, Inc. All other names are the property of their owners. PlussII is
+not affiliated with, endorsed by, or sponsored by any of them; their names are
+used only to say what PlussII was inspired by, compared with, or reads and
+writes.

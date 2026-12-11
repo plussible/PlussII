@@ -1,0 +1,48 @@
+name: Bug report
+description: Something gives a wrong result, crashes, or does not build.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Smallest example that reproduces it
+      description: A short program or the exact commands. Include any output or error text.
+      render: cpp
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Failure report
+      description: If your `pluss` has the command, run `pluss chronicle --stdout` after the failure and paste the result. It replaces your home folder with `~` and leaves your code out.
+      render: markdown
+  - type: input
+    id: version
+    attributes:
+      label: PlussII version or commit
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and compiler
+      placeholder: "e.g. Ubuntu 24.04, clang 18"
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - CPU
+        - Apple GPU (MPS)
+        - NVIDIA GPU (CUDA)
+    validations:
+      required: true

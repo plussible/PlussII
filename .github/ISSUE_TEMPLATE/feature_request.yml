@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a new capability or an API change.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: Describe the task first, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to write
+      description: A few lines showing how you would like to use it.
+      render: cpp
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead
