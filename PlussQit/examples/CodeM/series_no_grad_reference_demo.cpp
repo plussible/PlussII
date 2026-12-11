@@ -12,8 +12,7 @@ void heading(const char* label) {
 
 int main() {
   heading("no_grad_evaluation");
-  auto weights = pluss::make_series({2.0, 3.0, 4.0});
-  weights.tracks_slope_(true);
+  auto weights = pluss::make_series({2.0, 3.0, 4.0}, pluss::cfg::tracks_slope());
   auto prediction = pluss::series::undefined();
   {
     pluss::DisableGrad guard;
@@ -24,8 +23,7 @@ int main() {
   pluss::series::print(std::cout, prediction) << "\n\n";
 
   heading("recording_resumes");
-  auto x = pluss::make_series({1.0, 2.0, 3.0});
-  x.tracks_slope_(true);
+  auto x = pluss::make_series({1.0, 2.0, 3.0}, pluss::cfg::tracks_slope());
   auto report = pluss::series::undefined();
   {
     pluss::DisableGrad guard;
@@ -35,25 +33,8 @@ int main() {
   std::cout << "report tracks: " << report.tracks_slope() << "\n";
   pluss::series::print(std::cout, x.sensitivity()) << "\n\n";
 
-  heading("nested_enable");
-  auto nested = pluss::make_series({2.0, 3.0});
-  nested.tracks_slope_(true);
-  auto outside_graph = pluss::series::undefined();
-  auto inside_graph = pluss::series::undefined();
-  {
-    pluss::DisableGrad guard;
-    outside_graph = nested.add(1.0);
-    {
-      pluss::AutoGradMode enable(true);
-      inside_graph = nested.square();
-    }
-  }
-  std::cout << "outer result tracks: " << outside_graph.tracks_slope() << "\n";
-  std::cout << "inner result tracks: " << inside_graph.tracks_slope() << "\n\n";
-
   heading("pause_recording");
-  auto paused = pluss::make_series({-2.0, 1.0, 4.0});
-  paused.tracks_slope_(true);
+  auto paused = pluss::make_series({-2.0, 1.0, 4.0}, pluss::cfg::tracks_slope());
   auto positive_mask = pluss::series::undefined();
   {
     pluss::PauseRecording pause;

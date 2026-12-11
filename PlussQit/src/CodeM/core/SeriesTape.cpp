@@ -164,13 +164,11 @@ bool grad_mode_enabled() noexcept { return g_grad_mode_enabled; }
 
 void set_grad_mode_enabled(bool enabled) noexcept { g_grad_mode_enabled = enabled; }
 
-AutoGradMode::AutoGradMode(bool enabled) noexcept : previous_(grad_mode_enabled()) {
-  set_grad_mode_enabled(enabled);
+DisableGrad::DisableGrad() noexcept : previous_(grad_mode_enabled()) {
+  set_grad_mode_enabled(false);
 }
 
-AutoGradMode::~AutoGradMode() { set_grad_mode_enabled(previous_); }
-
-DisableGrad::DisableGrad() noexcept : guard_(false) {}
+DisableGrad::~DisableGrad() { set_grad_mode_enabled(previous_); }
 
 void set_reverse_diagnostics(bool enabled, bool check_non_finite) noexcept {
   g_reverse_diag.enabled = enabled;
