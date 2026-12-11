@@ -62,6 +62,13 @@ void plain_cpp_error_does_not_blame_pluss() {
   require(has_step(finding, "plain C++"), "it says the error is plain C++");
 }
 
+void msvc_error_without_a_column() {
+  const auto diagnostics = failure::read_diagnostics("C:\\work\\forecast.cpp(14): error C2039: 'averge': is not a member of 'pluss::Series'\n");
+  require(diagnostics.size() == 1 && diagnostics[0].line == 14 && diagnostics[0].column == 0, "MSVC's (line) form is read");
+  const auto finding = failure::analyse(record_of("C:\\work\\forecast.cpp(14): error C2039: 'averge': is not a member of 'pluss::Series'\n", 2, "build"));
+  require(finding.kind == failure::Kind::Compile, "an MSVC error is a compile error");
+}
+
 void link_error() {
   const auto finding = failure::analyse(record_of(
       "Undefined symbols for architecture arm64:\n"
@@ -77,6 +84,12 @@ void configure_error() {
   require(finding.kind == failure::Kind::Configure, "a CMake failure is a setup failure");
   require(finding.owner == failure::Owner::Setup, "setup failures are the machine's");
   require(has_step(finding, "pluss doctor"), "it points to pluss doctor");
+
+  // CMake's own sentences begin with a capital letter: "Could not find a package configuration file".
+  const auto cmake = failure::analyse(record_of("CMake Error at CMakeLists.txt:3 (find_package):\n  Could not find a package configuration file provided by \"Arrow\"\n", 1, "configure"));
+  bool found_sentence = false;
+  for (const auto& line : cmake.evidence) found_sentence = found_sentence || line.find("Could not find a package") != std::string::npos;
+  require(found_sentence, "the line that says what is missing is kept as evidence");
 }
 
 void runtime_error_with_traceback() {
@@ -116,6 +129,13 @@ void optimised_build_folds_the_program_away() {
   require(finding.kind == failure::Kind::Runtime, "the traceback on the terminate line is read");
   require(finding.owner == failure::Owner::Unclear, "a folded frame does not blame the library");
   require(has_step(finding, "pluss run --debug"), "it asks for a build that keeps the lines");
+
+  // A run that was already a --debug run is not told to do the same again.
+  auto again = record_of(text, 134, "run");
+  again.command = "pluss run --debug demo.cpp";
+  const auto second = failure::analyse(again);
+  require(!has_step(second, "Run again with `pluss run --debug`"), "a --debug run is not asked to run with --debug");
+  require(has_step(second, "debugger"), "it points to a debugger instead");
 }
 
 void real_traceback_at_O0() {
@@ -144,6 +164,8 @@ void crash_codes() {
   auto finding = failure::analyse(record_of("", 139, "run"));
   require(finding.kind == failure::Kind::Crash, "139 is a segmentation fault");
   require(finding.headline.find("SIGSEGV") != std::string::npos, "the signal is named");
+  finding = failure::analyse(record_of("", 133, "run"));
+  require(finding.headline.find("SIGTRAP") != std::string::npos, "133 is a trap and is named");
   finding = failure::analyse(record_of("", 137, "run"));
   require(has_step(finding, "memory"), "137 is likely out of memory");
 }
@@ -167,6 +189,24 @@ void the_page_hides_the_machine() {
   require(page.find("~/work/demo.cpp") != std::string::npos, "the path keeps its shape under ~");
   require(page.find("Where to begin") != std::string::npos, "the page says where to begin");
   require(page.find("not included") != std::string::npos, "the page says the program's text is left out");
+  require(page.find("Exit code: 1") != std::string::npos, "a recorded run shows its exit code");
+  auto piped = record;
+  piped.command = "(text piped to pluss chronicle)";
+  require(failure::render(piped, failure::analyse(piped), false).find("not known") != std::string::npos,
+          "piped text does not invent an exit code");
+
+  // A command typed with a path under the home folder is shown without it.
+  require(failure::redact("pluss run /Users/example/work/demo.cpp").find("example") == std::string::npos, "a command's path is redacted");
+
+  // A Windows user name may hold a space.
+  const std::string spaced = failure::redact("C:\\Users\\Ada Lovelace\\work\\forecast.cpp(14): error C2039");
+  require(spaced.find("Lovelace") == std::string::npos && spaced.find("~\\work") != std::string::npos, "the whole user folder name is replaced");
+
+  // A home path joined to another folder keeps the slash that separated them.
+  const std::string joined = failure::redact("CMakeFiles/p_1.dir/Users/example/work/demo.cpp.o and (/home/user/x) and /Users/example\n");
+  require(joined.find("p_1.dir/~/work/demo.cpp.o") != std::string::npos, "a joined path keeps its separator");
+  require(joined.find("(~/x)") != std::string::npos, "a path after a bracket starts with ~");
+  require(joined.find("example") == std::string::npos && joined.find("user") == std::string::npos, "no user name is left");
 }
 
 void records_round_trip() {
@@ -195,6 +235,7 @@ int main() {
   compile_error_in_the_program();
   compile_error_inside_the_library();
   plain_cpp_error_does_not_blame_pluss();
+  msvc_error_without_a_column();
   link_error();
   configure_error();
   runtime_error_with_traceback();
