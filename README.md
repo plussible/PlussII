@@ -11,24 +11,50 @@ source builds, and using PlussII from an existing CMake project.
 
 ## Quick Start
 
-### Solution to the Monte Carlo π problem
+### Solving the Rosenbrock optimization problem
 
-The following code estimates π by sampling points in the unit interval and
-averaging `4 / (1 + x²)`. Its integral from 0 to 1 is π. The numerical work is
-performed on a `pluss::Series`.
+The Rosenbrock function is a classic numerical-analysis test: its curved,
+narrow valley makes finding the minimum at `(1, 1)` harder than it looks.
+This example uses `pluss::Series` autodiff to compute the gradient and builds
+the parameter updates directly from Series operations.
 
 ```cpp
 #include <pluss/pluss.h>
 
-#include <cstdint>
+#include <cmath>
 #include <iostream>
 
 int main() {
-  constexpr std::int64_t samples = 1'000'000;
-  pluss::Series x = pluss::series::rand({samples}, pluss::ScalarType::Float64, 17);
-  auto integrand = (x.square() + 1.0).reciprocal() * 4.0;
+  pluss::Series point = pluss::make_series({-1.2, 1.0});
+  pluss::Series first_moment = pluss::series::zeros({2}, pluss::ScalarType::Float64);
+  pluss::Series second_moment = pluss::series::zeros({2}, pluss::ScalarType::Float64);
+  constexpr double rate = 0.01, beta1 = 0.9, beta2 = 0.999;
 
-  std::cout << "Estimated pi: " << integrand.mean().item<double>() << '\n';
+  for (int step = 1; step <= 5'000; ++step) {
+    pluss::Series current = point.detach();
+    current.tracks_slope_(true);
+
+    pluss::Series x = current.select(0, 0);
+    pluss::Series y = current.select(0, 1);
+    pluss::Series loss = (1.0 - x).square()
+        + 100.0 * (y - x.square()).square();
+
+    loss.reverse();
+    pluss::Series gradient = current.sensitivity();
+    first_moment = first_moment * beta1 + gradient * (1.0 - beta1);
+    second_moment = second_moment * beta2 + gradient.square() * (1.0 - beta2);
+
+    pluss::Series corrected_first = first_moment / (1.0 - std::pow(beta1, step));
+    pluss::Series corrected_second = second_moment / (1.0 - std::pow(beta2, step));
+    point = current.detach()
+        - corrected_first / (corrected_second.sqrt() + 1e-8) * rate;
+
+    if (step % 1'000 == 0)
+      std::cout << "step " << step << ", loss " << loss.item<double>() << '\n';
+  }
+
+  std::cout << "minimum near x = " << point.select(0, 0).item<double>()
+            << ", y = " << point.select(0, 1).item<double>() << '\n';
 }
 ```
 
