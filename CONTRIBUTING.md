@@ -4,7 +4,7 @@ Thank you for helping improve the PlussII C++ technical computing ecosystem. Con
 
 ## Before you start
 
-- Search [existing issues](https://github.com/asanteyaw/PlussDev/issues) before opening a new one.
+- Search [existing issues](https://github.com/plussible/PlussII/issues) before opening a new one.
 - For a bug, include a minimal reproduction, expected and actual behavior, operating system, compiler, and CMake version.
 - For a substantial feature or public API change, open an issue first so the design can be discussed before implementation.
 
