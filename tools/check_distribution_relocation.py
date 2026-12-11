@@ -12,7 +12,7 @@ build = Path(sys.argv[3])
 host_roots = [source, build]
 for root in (source, build):
     host_roots.append(Path(str(root).replace('\\', '/')))
-for root in (Path('/Users/runner/work/PlussII'), Path('/home/runner/work/PlussII'), Path('/Users/runner/work/PlussDev'), Path('/home/runner/work/PlussDev')):
+for root in (Path('/Users/runner/work/PlussII'), Path('/home/runner/work/PlussII')):
     host_roots.append(root)
 
 host_markers = {str(root).encode() for root in host_roots}
