@@ -86,24 +86,10 @@ public:
 bool grad_mode_enabled() noexcept;
 void set_grad_mode_enabled(bool enabled) noexcept;
 
-class AutoGradMode final {
-public:
-  explicit AutoGradMode(bool enabled) noexcept;
-  ~AutoGradMode();
-
-  AutoGradMode(const AutoGradMode&) = delete;
-  AutoGradMode& operator=(const AutoGradMode&) = delete;
-  AutoGradMode(AutoGradMode&&) = delete;
-  AutoGradMode& operator=(AutoGradMode&&) = delete;
-
-private:
-  bool previous_{true};
-};
-
 class [[nodiscard]] DisableGrad final {
 public:
   DisableGrad() noexcept;
-  ~DisableGrad() = default;
+  ~DisableGrad();
 
   DisableGrad(const DisableGrad&) = delete;
   DisableGrad& operator=(const DisableGrad&) = delete;
@@ -111,7 +97,7 @@ public:
   DisableGrad& operator=(DisableGrad&&) = delete;
 
 private:
-  AutoGradMode guard_;
+  bool previous_{true};
 };
 
 struct ReverseDiagnostics {

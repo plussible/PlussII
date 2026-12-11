@@ -392,7 +392,6 @@ namespace pluss {
   using BlobDeleter = codem::BlobDeleter;
   using PrintOptions = codem::PrintOptions;
   using DisableGrad = codem::series_tape::DisableGrad;
-  using AutoGradMode = codem::series_tape::AutoGradMode;
   using PauseRecording = codem::series_tape::PauseRecording;
 
   using codem::to_string;

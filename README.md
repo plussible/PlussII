@@ -43,7 +43,7 @@ int main() {
     pluss::Series corrected_first = first_moment / (1.0 - std::pow(beta1, step));
     pluss::Series corrected_second = second_moment / (1.0 - std::pow(beta2, step));
     {
-      pluss::AutoGradMode no_grad(false);
+      pluss::DisableGrad no_grad;
       point = pluss::make_series(point - corrected_first / (corrected_second.sqrt() + 1e-8) * rate,
                                  pluss::cfg::tracks_slope());
     }

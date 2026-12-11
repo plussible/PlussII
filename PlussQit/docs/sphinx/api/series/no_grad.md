@@ -8,7 +8,6 @@
 
 ```cpp
 pluss::DisableGrad guard;
-pluss::AutoGradMode mode(bool enabled);
 pluss::PauseRecording pause;
 ```
 
@@ -43,13 +42,6 @@ every operation in a lexical scope.
 Use this for the ordinary case: recording should be off for an entire block.
 It is concise, nestable, and restores the previous state automatically.
 
-### `pluss::AutoGradMode`
-
-Use `pluss::AutoGradMode(false)` when code needs to choose the mode from a
-runtime condition. Use `pluss::AutoGradMode(true)` for a smaller nested block
-that must record even though an enclosing `DisableGrad` disabled recording.
-On destruction, it restores the mode that was active before construction.
-
 ### `pluss::PauseRecording`
 
 `pluss::PauseRecording` also prevents new graph links, but it represents a
@@ -69,10 +61,9 @@ The input remains a tracked leaf, but the value produced inside the guarded
 scope is independent of the reverse graph.
 
 ```cpp
-auto weights = pluss::make_series({2.0, 3.0, 4.0});
-weights.tracks_slope_(true);
+auto weights = pluss::make_series({2.0, 3.0, 4.0}, pluss::cfg::tracks_slope());
 
-pluss::Series prediction;
+auto prediction = pluss::series::undefined();
 {
   pluss::DisableGrad guard;
   prediction = weights.square();
@@ -100,10 +91,9 @@ The same leaf can produce an untracked result inside the block and a tracked
 result immediately afterward.
 
 ```cpp
-auto x = pluss::make_series({1.0, 2.0, 3.0});
-x.tracks_slope_(true);
+auto x = pluss::make_series({1.0, 2.0, 3.0}, pluss::cfg::tracks_slope());
 
-pluss::Series report;
+auto report = pluss::series::undefined();
 {
   pluss::DisableGrad guard;
   report = x.mul(10.0);
@@ -127,50 +117,15 @@ data=[2.0000, 4.0000, 6.0000]
 The report did not join the graph. The later objective did, so its reverse pass
 still produces `2 * x`.
 
-### Enabling A Deliberate Inner Calculation
-
-`AutoGradMode(true)` can restore recording for a carefully chosen inner block.
-
-```cpp
-auto x = pluss::make_series({2.0, 3.0});
-x.tracks_slope_(true);
-
-pluss::Series outside_graph;
-pluss::Series inside_graph;
-{
-  pluss::DisableGrad guard;
-  outside_graph = x.add(1.0);
-
-  {
-    pluss::AutoGradMode enable(true);
-    inside_graph = x.square();
-  }
-}
-
-std::cout << "outer result tracks: " << outside_graph.tracks_slope() << "\n";
-std::cout << "inner result tracks: " << inside_graph.tracks_slope() << "\n";
-```
-
-#### Output
-
-```text
-outer result tracks: 0
-inner result tracks: 1
-```
-
-Keep such overrides narrow. A broad re-enable inside evaluation code can retain
-an unexpectedly large graph.
-
 ### Suspending Bookkeeping Work
 
 The pause guard is appropriate when a helper computes a diagnostic from a
 tracked value but must not alter the caller's surrounding mode.
 
 ```cpp
-auto x = pluss::make_series({-2.0, 1.0, 4.0});
-x.tracks_slope_(true);
+auto x = pluss::make_series({-2.0, 1.0, 4.0}, pluss::cfg::tracks_slope());
 
-pluss::Series positive_mask;
+auto positive_mask = pluss::series::undefined();
 {
   pluss::PauseRecording pause;
   positive_mask = x.gt(0.0);
@@ -216,15 +171,12 @@ lexical lifetime is what makes restoration predictable and exception-safe.
   Recompute outside the guard if derivatives become necessary.
 - In-place mutation still mutates data. Disabling recording is not a rollback,
   copy, or immutability mechanism.
-- Keep `AutoGradMode(true)` blocks small so evaluation code does not retain a
-  graph accidentally.
 
 ## Summary
 
 Use `pluss::DisableGrad` to perform real `Series` computations without building
-new reverse links. Use `pluss::AutoGradMode` when the mode is selected
-explicitly, and `pluss::PauseRecording` for nestable infrastructure-level
-suspension. All three restore prior state automatically at scope exit.
+new reverse links, and `pluss::PauseRecording` for nestable infrastructure-level
+suspension. Both restore prior state automatically at scope exit.
 
 ## See Also
 
