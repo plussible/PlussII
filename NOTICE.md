@@ -3,7 +3,7 @@
 PlussII is open source software distributed under the BSD 3-Clause License.
 See `LICENSE` for the license terms.
 
-Copyright (c) 2026 asanteyaw.
+Copyright (c) 2026 plussible.
 
 ## Third-party components in the release archives
 
