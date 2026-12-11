@@ -5,7 +5,7 @@ Thank you for helping improve the PlussII C++ technical computing ecosystem. Con
 ## Before you start
 
 - Search [existing issues](https://github.com/plussible/PlussII/issues) before opening a new one.
-- For a bug, include a minimal reproduction, expected and actual behavior, operating system, compiler, and CMake version.
+- For a bug, include a minimal reproduction, expected and actual behavior, operating system, compiler, and CMake version. If your `pluss` command has `pluss chronicle`, run it after the failure and attach its page: it says what failed, where, and where to begin, and it never leaves your machine unless you send it.
 - For a substantial feature or public API change, open an issue first so the design can be discussed before implementation.
 
 ## Make a focused change
@@ -28,15 +28,16 @@ Thank you for helping improve the PlussII C++ technical computing ecosystem. Con
 
 The [installation guide](docs/sphinx/installation.md) covers optional dependencies and source builds. The source is available under the [BSD 3-Clause License](LICENSE).
 
-## One codebase
+## Project conventions
 
-`main` on GitHub is the single source of truth. Everyone, and every tool or session that edits the code, works from it, so the version one person sees is the version everyone sees.
-
-- **Start from the latest.** Run `git pull --rebase origin main` before you begin, and again before you push.
-- **Commit and push when a piece is done.** At the end of a working session nothing should be left uncommitted in your folder. A change that exists only on one disk is not in the next transient or Steady build, and it cannot be reviewed or merged with anyone else's.
-- **Keep work small and short-lived.** One focused piece per commit; use a branch for anything that will take more than a day, and merge it back into `main` instead of letting it drift.
-- **Do not commit generated output.** Build folders (`build*`, `build_cpp_env`), Sphinx output (`_build`, `.doctrees`), compiled binaries and LaTeX by-products stay out of git. Regenerate them; do not edit them by hand.
+- **Rebase on the latest `main`** before you open a pull request, and keep the change small and focused. One piece per commit makes review quick.
+- **Do not commit generated output.** Build folders (`build*`, `build_cpp_env`), Sphinx output (`_build`, `.doctrees`), compiled binaries and LaTeX by-products stay out of git. Regenerate them; do not edit them by hand. Do not commit machine-specific paths either; `python3 tools/check_public_tree.py` checks for both.
 - **Names follow one rule.** Free functions live in the lowercase namespaces (`pluss::series`, `pluss::timeline`, `pluss::duration`, `pluss::note`, `pluss::loader`); the capitalised types, such as `Series`, hold methods. Public method and function names are one or two words in `snake_case`.
 - **Docs keep the standards.** Run `python3 tools/docs_lint_types.py --check` (it must report 0 hits) and, for the PlussMa reference, `python3 PlussMa/docs/apiref.py lint` before you push documentation.
-- **A change to a shared name changes its callers and docs in the same commit.** Rename a function, move it, or remove it only with every call site, example and documentation page updated together, and add the change to `docs/releases/transient.md` under "Names that changed".
-- **If your folder and GitHub have diverged, say so before resetting.** Save your work on a branch first (`git switch -c backup-<date>` and commit), then bring your folder to `origin/main`.
+- **A change to a shared name changes its callers and docs in the same pull request.** Rename a function, move it, or remove it only with every call site, example and documentation page updated together, and add the change to `docs/releases/transient.md` under "Names that changed".
+
+## Where to help
+
+- [`HELP_WANTED.md`](HELP_WANTED.md) lists scoped tasks that need outside hands, such as GPU testing and formula review.
+- [`PROJECT_STATUS.md`](PROJECT_STATUS.md) says what is verified today and what is not, so you know where the rough edges are.
+- Please read the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [`SECURITY.md`](SECURITY.md), not a public issue.
