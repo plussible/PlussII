@@ -6,8 +6,8 @@ This file snapshots the last external-reference parity run before removing vendo
 
 ## Reference Revisions
 
-- `nomad-master` HEAD: `31ca9eb638a78f393a61104c22eb50a38b26598a`
-- `optim-master` HEAD: `31ca9eb638a78f393a61104c22eb50a38b26598a`
+- `nomad-master` HEAD: `c528012f317a443c537f8e1c4c9d903961765309`
+- `optim-master` HEAD: `c528012f317a443c537f8e1c4c9d903961765309`
 
 ## External Parity Run
 
