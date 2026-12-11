@@ -832,9 +832,9 @@ CMake Error at CMakeLists.txt:3 (find_package):
 When every error is in a PlussII header and none is in the program's own file, the page names the library as the more likely owner, and the area the first error is in. The text was written for this example and is given in full.
 
 ```text
-/Users/sam/PlussII/PlussQit/include/pluss/codem/series_ops.h:212:9: error: static assertion failed due to requirement 'sizeof(float) == 8': element width mismatch
-/Users/sam/PlussII/PlussQit/include/pluss/codem/series_ops.h:318:21: error: no matching function for call to 'widen'
-/Users/sam/PlussII/PlussMa/include/pluss/subsp/math/linalg.h:77:14: error: no member named 'rows' in 'pluss::codem::Series'
+/Users/example/PlussII/PlussQit/include/pluss/codem/series_ops.h:212:9: error: static assertion failed due to requirement 'sizeof(float) == 8': element width mismatch
+/Users/example/PlussII/PlussQit/include/pluss/codem/series_ops.h:318:21: error: no matching function for call to 'widen'
+/Users/example/PlussII/PlussMa/include/pluss/subsp/math/linalg.h:77:14: error: no member named 'rows' in 'pluss::codem::Series'
 3 errors generated.
 ```
 
@@ -916,7 +916,7 @@ MSVC prints `file(line): error Cnnnn: message`, without a column. The page reads
 ```text
 C:\Users\Ada Lovelace\work\forecast.cpp(14): error C2039: 'averge': is not a member of 'pluss::Series'
 see declaration of 'pluss::Series'
-/home/ada/work/forecast.cpp:14:5: note: did you mean 'average'?
+/home/example/work/forecast.cpp:14:5: note: did you mean 'average'?
 ```
 
 ```bash
@@ -942,7 +942,7 @@ pluss chronicle - --stdout < msvc-errors.txt
 ## The lines that matter
 
 ```text
-~\work\forecast.cpp:14:0: error: 'averge': is not a member of 'pluss::Series'
+~\work\forecast.cpp:14: error: 'averge': is not a member of 'pluss::Series'
 ```
 
 ## Output
@@ -954,7 +954,7 @@ see declaration of 'pluss::Series'
 ```
 ````
 
-Neither `Ada Lovelace` nor `ada` is in the page.
+Neither `Ada Lovelace` nor `example` is in the page.
 
 ### Example 17: deleting the kept failures
 

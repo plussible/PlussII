@@ -67,6 +67,9 @@ void msvc_error_without_a_column() {
   require(diagnostics.size() == 1 && diagnostics[0].line == 14 && diagnostics[0].column == 0, "MSVC's (line) form is read");
   const auto finding = failure::analyse(record_of("C:\\work\\forecast.cpp(14): error C2039: 'averge': is not a member of 'pluss::Series'\n", 2, "build"));
   require(finding.kind == failure::Kind::Compile, "an MSVC error is a compile error");
+  require(!finding.evidence.empty() && finding.evidence.front().find(":14: error:") != std::string::npos &&
+              finding.evidence.front().find(":0:") == std::string::npos,
+          "a missing column is left out, not shown as 0");
 }
 
 void link_error() {
