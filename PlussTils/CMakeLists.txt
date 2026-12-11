@@ -125,6 +125,12 @@ target_link_libraries(plusstils_suppose_checked PRIVATE PlussTils)
 target_compile_features(plusstils_suppose_checked PRIVATE cxx_std_20)
 
 if(BUILD_TESTING)
+    add_executable(plusstils_chronicle_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/chronicle_tests.cpp
+    )
+    target_compile_features(plusstils_chronicle_tests PRIVATE cxx_std_20)
+    add_test(NAME plusstils_chronicle COMMAND plusstils_chronicle_tests)
+
     add_executable(plusstils_suppose_reasoning_tests
         ${CMAKE_CURRENT_SOURCE_DIR}/test/suppose_reasoning_tests.cpp
     )
