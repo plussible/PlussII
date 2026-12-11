@@ -464,12 +464,12 @@ void run_regressions() {
   // repository, and Linux addr2line output is read frame by frame.
   {
     using pluss::codem::StackTrace;
-    const std::string unix_this = "/home/builder/PlussDev/PlussQit/src/CodeM/core/StackTrace.cpp";
-    assert(StackTrace::shorten_path("/home/builder/PlussDev/PlussPl/src/x.cpp", unix_this) == "PlussPl/src/x.cpp");
+    const std::string unix_this = "/home/builder/PlussII/PlussQit/src/CodeM/core/StackTrace.cpp";
+    assert(StackTrace::shorten_path("/home/builder/PlussII/PlussPl/src/x.cpp", unix_this) == "PlussPl/src/x.cpp");
     assert(StackTrace::shorten_path("/usr/include/c++/v1/vector", unix_this) == "/usr/include/c++/v1/vector");
     assert(StackTrace::shorten_path("./local/file.cpp", unix_this) == "local/file.cpp");
-    const std::string windows_this = "C:\\build\\PlussDev\\PlussQit\\src\\CodeM\\core\\StackTrace.cpp";
-    assert(StackTrace::shorten_path("C:\\build\\PlussDev\\PlussPl\\src\\x.cpp", windows_this) == "PlussPl/src/x.cpp");
+    const std::string windows_this = "C:\\build\\PlussII\\PlussQit\\src\\CodeM\\core\\StackTrace.cpp";
+    assert(StackTrace::shorten_path("C:\\build\\PlussII\\PlussPl\\src\\x.cpp", windows_this) == "PlussPl/src/x.cpp");
     assert(StackTrace::shorten_path("c:/BUILD/plussdev/PlussPl/src/x.cpp", windows_this) == "PlussPl/src/x.cpp");
     pluss::codem::Frame frame;
     assert(StackTrace::parse_addr2line("pluss::run(int)", "/a/b.cpp:42 (discriminator 3)", frame));

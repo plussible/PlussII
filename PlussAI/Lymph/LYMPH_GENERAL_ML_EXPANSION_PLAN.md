@@ -998,7 +998,7 @@ Current coverage:
   -- each `label(...)` overload now resets the other, so "last call wins"
   and the two queries are genuinely exclusive. `lymph_workflow_test` +
   `lymph_validate/search/spotcheck_test` still green.
-  NOTE: the user committed the first-follow-up work as `288aae763`
+  NOTE: the user committed the first-follow-up work as `8f7ad59f4`
   ("completed series api reference"); the `_static/layout.js` double-nav
   fix was dropped in that commit and has been re-applied as a working-tree
   change. A concurrent `PlussQit/src/CodeH` Timeline refactor by the user
@@ -1079,7 +1079,7 @@ Current coverage:
     `lymph_validate/search/spotcheck/metrics/builder/model_append_test` all
     green.
   - `_static/layout.js` double-nav fix was reverted a SECOND time by a user
-    git operation (it is a tracked file at HEAD `ff77415be` with no
+    git operation (it is a tracked file at HEAD `3b825489d` with no
     working-tree change every time it gets clobbered) -- re-applied a third
     time; verified single footer in the browser on the new pages. **This
     one-line guard in `buildPrevNext()` needs to actually be committed** or

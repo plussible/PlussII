@@ -57,7 +57,7 @@ def draft(base: str, head: str) -> str:
             lines.extend([f'## {heading}', '', *groups[heading], ''])
     lines.extend(['## Changed areas', ''])
     lines.extend(f'- {area}: {count} changed files' for area, count in areas.most_common())
-    lines.extend(['', f'Compare: https://github.com/asanteyaw/PlussDev/compare/{base}...{head}', ''])
+    lines.extend(['', f'Compare: https://github.com/plussible/PlussII/compare/{base}...{head}', ''])
     return '\n'.join(lines)
 
 

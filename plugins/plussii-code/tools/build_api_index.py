@@ -1,6 +1,6 @@
 """Build docs-api-index.json: every documented PlussII function, method and type with its exact signatures.
 
-    python3 build_api_index.py --root <PlussDev checkout> [--manifest docs-manifest.json] [--out docs-api-index.json]
+    python3 build_api_index.py --root <PlussII checkout> [--manifest docs-manifest.json] [--out docs-api-index.json]
 
 The website publishes docs-manifest.json (one entry per page: slug, source, title, space). This reads the Markdown source
 of each page and keeps the pages that state a signature, so an assistant can confirm that a call exists, with which
@@ -91,7 +91,7 @@ def summary_of(text):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--root", required=True, help="the PlussDev checkout the docs sources are in")
+    parser.add_argument("--root", required=True, help="the PlussII checkout the docs sources are in")
     parser.add_argument("--manifest", default=None, help="docs-manifest.json (default: the published one)")
     parser.add_argument("--revision", default=None, help="the docs revision (default: the published one)")
     parser.add_argument("--out", default="docs-api-index.json")

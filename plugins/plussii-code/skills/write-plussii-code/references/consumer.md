@@ -1,6 +1,6 @@
 # C++ consumer setup
 
-The following is based on `docs/sphinx/installation.md` in PlussDev. Recheck that guide for the user's release before using it.
+The following is based on `docs/sphinx/installation.md` in PlussII. Recheck that guide for the user's release before using it.
 
 The extracted PlussII distribution has `include/`, `lib/`, and `lib/cmake/Pluss/`. It requires a C++20 compiler and CMake 3.28 or newer.
 

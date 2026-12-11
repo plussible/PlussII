@@ -16,7 +16,7 @@ The source build flow is:
 ## Build The Distribution From Source
 
 Install CMake 3.28 or newer, a C++20 compiler, and Python 3.11 or newer.
-From the `PlussDev` repo root:
+From the `PlussII` repo root:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \

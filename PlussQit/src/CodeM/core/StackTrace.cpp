@@ -202,6 +202,7 @@ static std::string image_basename_(std::string_view p) {
 
 static bool text_has_pluss_hint_(std::string_view text) {
   return text.find("pluss::") != std::string_view::npos ||
+         text.find("PlussII") != std::string_view::npos ||
          text.find("PlussDev") != std::string_view::npos ||
          text.find("PlussQit") != std::string_view::npos ||
          text.find("PlussAI") != std::string_view::npos ||

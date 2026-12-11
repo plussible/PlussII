@@ -16,7 +16,7 @@ import argparse, concurrent.futures, hashlib, importlib.util, os, pathlib, shuti
 
 HERE = pathlib.Path(__file__).resolve().parent
 SPHINX = HERE.parent
-ROOT = SPHINX.parents[2]            # PlussDev
+ROOT = SPHINX.parents[2]            # the repository root
 API = SPHINX / "api" / "types"
 IMG = API / "img"
 SPECS = HERE / "specs"
