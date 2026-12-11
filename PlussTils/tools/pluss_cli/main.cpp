@@ -10,6 +10,7 @@
 
 #include <pluss/version.h>
 #include "cmake_file_api.h"
+#include "chronicle.h"
 #include "native_build.h"
 #include "package_command.h"
 #include "project_build.h"
@@ -18,6 +19,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -196,6 +198,60 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
 
 #endif
 
+// Runs a program with its own input and output as usual, and also keeps what it writes to standard error (where an
+// uncaught error and its traceback go), so that a failure can be reported. What the program writes to standard error is
+// still shown as it is written. On Windows nothing is kept: the output only goes to the terminal.
+#if defined(_WIN32)
+constexpr bool kKeepsProgramErrors = false;
+#else
+constexpr bool kKeepsProgramErrors = true;
+#endif
+
+Outcome run_program_keeping_errors(const std::vector<std::string>& args) {
+#if defined(_WIN32)
+  return run_program(args, /*capture=*/false);
+#else
+  int pipes[2];
+  if (pipe(pipes) != 0) return run_program(args, /*capture=*/false);
+  std::vector<char*> argv;
+  for (const auto& arg : args) argv.push_back(const_cast<char*>(arg.c_str()));
+  argv.push_back(nullptr);
+  posix_spawn_file_actions_t actions;
+  posix_spawn_file_actions_init(&actions);
+  posix_spawn_file_actions_adddup2(&actions, pipes[1], 2);
+  posix_spawn_file_actions_addclose(&actions, pipes[0]);
+  posix_spawn_file_actions_addclose(&actions, pipes[1]);
+  pid_t pid = 0;
+  const int started = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
+  posix_spawn_file_actions_destroy(&actions);
+  close(pipes[1]);
+  Outcome outcome;
+  if (started != 0) {
+    close(pipes[0]);
+    outcome.output = "could not start '" + args.front() + "'";
+    return outcome;
+  }
+  constexpr std::size_t kept_most = 1u << 20;  // a program that prints without end is not kept whole
+  char buffer[4096];
+  for (;;) {
+    const ssize_t got = read(pipes[0], buffer, sizeof buffer);
+    if (got < 0 && errno == EINTR) continue;
+    if (got <= 0) break;
+    for (ssize_t done = 0; done < got;) {
+      const ssize_t wrote = write(2, buffer + done, static_cast<std::size_t>(got - done));
+      if (wrote <= 0) break;
+      done += wrote;
+    }
+    if (outcome.output.size() < kept_most) outcome.output.append(buffer, static_cast<std::size_t>(got));
+  }
+  close(pipes[0]);
+  int status = 0;
+  waitpid(pid, &status, 0);
+  outcome.code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
+  return outcome;
+#endif
+}
+
 // ---- where things are ----------------------------------------------------------------------------
 
 [[nodiscard]] fs::path self_path() {
@@ -308,6 +364,9 @@ void usage() {
             << "      --report[=page.html]    also write one page of everything it printed and showed (tables, plots)\n"
             << "      --parallel              run the programs at the same time (outputs printed whole, in order)\n"
             << "  pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)\n"
+            << "  pluss chronicle [N] [--include-source] [--stdout]  explain the last failure: what, where, and where to begin\n"
+            << "  pluss chronicle -                                  the same for text piped in: program 2>&1 | pluss chronicle -\n"
+            << "  pluss chronicle --list | --clear                   the failures kept on this machine (only here) | delete them\n"
             << "  pluss new name                                     start a project in a new folder\n"
             << "  pluss init [folder]                                write the pluss.toml that a folder's layout stands for\n"
             << "  pluss kernel install [options]                     add the PlussII C++ kernel to Jupyter and VS Code\n"
@@ -703,6 +762,34 @@ std::string link_advice(const std::string& output, const fs::path& main_file) {
     return name + " and a file it brings in both have int main(). A program has one; run each program by its own name.";
   }
   return {};
+}
+
+// ---- keeping failures for `pluss chronicle` ----------------------------------------------------------------------------
+
+bool g_failure_kept = false;  // the command already kept a record with the output; main() adds none then
+
+// Keeps what a failed command printed, on this machine only, for `pluss chronicle`. Set PLUSS_NO_CHRONICLE=1 to keep nothing.
+// A problem writing the record never changes what the command does.
+void keep_failure(const std::string& command, const std::vector<std::string>& args, const std::string& stage, int code,
+                  const std::string& output, bool captured, const fs::path& source = {}, const std::string& advice = {}) {
+  if (std::getenv("PLUSS_NO_CHRONICLE") != nullptr) return;
+  try {
+    pluss_cli::failure::Record record;
+    record.when = pluss_cli::failure::now_utc();
+    record.command = "pluss " + command;
+    for (const auto& arg : args) record.command += " " + arg;
+    record.version = std::string(PLUSS_VERSION_STRING) + " " + PLUSS_RELEASE_CHANNEL;
+    record.platform = pluss_cli::failure::platform_name();
+    record.stage = stage;
+    record.source = source.empty() ? std::string() : source.string();
+    record.advice = advice;
+    record.output = output;
+    record.code = code;
+    record.captured = captured;
+    pluss_cli::failure::save(cache_root() / "chronicle", record);
+    g_failure_kept = true;
+  } catch (...) {
+  }
 }
 
 // ---- building without CMake -----------------------------------------------------------------------------
@@ -1564,20 +1651,31 @@ int command_run(const std::vector<std::string>& args) {
     const Built built = build_program(prefix, one, /*capture=*/!one.verbose);
     if (built.stage == "configure") {
       std::cerr << built.output << "\npluss: the build could not be set up. Run 'pluss doctor' to see what is missing.\n";
+      keep_failure("run", args, "configure", 1, built.output, !one.verbose, main_file);
       return 1;
     }
     if (built.stage != "done") {
       const std::string advice = link_advice(built.output, main_file);
       if (!advice.empty()) std::cerr << "pluss: " << advice << "\n";
       else std::cerr << built.output << "\npluss: the build of " << main_file.filename().string() << " failed.\n";
+      keep_failure("run", args, "build", 1, built.output, !one.verbose, main_file, advice);
+      if (!one.verbose) std::cerr << "pluss: to see what went wrong and where to begin, run: pluss chronicle\n";
       return 1;
     }
     std::vector<std::string> command{built.binary->string()};
     for (const auto& arg : request->program_args) command.push_back(arg);
     if (request->sources.size() > 1) std::cerr << "pluss: running " << main_file.filename().string() << "\n";
     if (!report) {
-      const int code = run_program(command, /*capture=*/false).code;
-      if (code != 0) return code;
+      // The program's error output is shown as it is written, and kept in case it fails.
+      const Outcome ran = run_program_keeping_errors(command);
+      if (ran.code != 0) {
+        keep_failure("run", args, "run", ran.code, ran.output, kKeepsProgramErrors, main_file);
+        // A program that chooses a non-zero exit code is left alone; one that crashed or raised an error is pointed to the report.
+        const bool failed = pluss_cli::failure::detail::is_crash_code(ran.code) || ran.output.find("Traceback (most recent call last)") != std::string::npos ||
+                            ran.output.find("uncaught exception") != std::string::npos || ran.output.find("terminate called") != std::string::npos;
+        if (failed) std::cerr << "pluss: the program failed. To see what went wrong and where to begin, run: pluss chronicle\n";
+        return ran.code;
+      }
       continue;
     }
     // Tables and plots come back as HTML and SVG instead of opening windows, as in a notebook.
@@ -1601,48 +1699,8 @@ int command_run(const std::vector<std::string>& args) {
 
 // ---- check: build without running, and say what is wrong where -------------------------------------
 
-struct Diagnostic {
-  std::string file, severity, message;
-  int line = 0, column = 0;
-};
-
-// The compiler's and linker's complaints, from what the build printed: "file:line:col: error: message" (clang, GCC),
-// "file(line,col): error ...: message" (MSVC) and the linker's missing symbols.
-std::vector<Diagnostic> read_diagnostics(const std::string& output) {
-  static const std::regex unix_style(R"(^(.+?):(\d+):(\d+): (fatal error|error|warning|note): (.*)$)");
-  static const std::regex msvc_style(R"(^(.+?)\((\d+),(\d+)\): (fatal error|error|warning|note) [A-Z]*\d*: (.*)$)");
-  static const std::regex linker(R"((undefined reference to .*|Undefined symbols for architecture .*|unresolved external symbol .*|ld: .*|lld-link: error: .*))");
-  // Apple's linker names each missing symbol on a line of its own, under a heading that names none.
-  static const std::regex apple_symbol(R"re(^\s+"(.+)", referenced from:$)re");
-  static const std::regex apple_summary(R"(Undefined symbols for architecture|ld: symbol\(s\) not found)");
-  const bool apple_named = output.find("\", referenced from:") != std::string::npos;
-  std::vector<Diagnostic> found;
-  std::istringstream lines(output);
-  std::string line;
-  while (std::getline(lines, line)) {
-    if (!line.empty() && line.back() == '\r') line.pop_back();
-    std::smatch m;
-    if (apple_named) {
-      if (std::regex_match(line, m, apple_symbol)) {
-        found.push_back({.file = "", .severity = "error", .message = "undefined symbol: " + m[1].str()});
-        continue;
-      }
-      if (std::regex_search(line, apple_summary)) continue;
-    }
-    if (std::regex_match(line, m, unix_style) || std::regex_match(line, m, msvc_style)) {
-      Diagnostic d;
-      d.file = m[1];
-      d.line = std::stoi(m[2]);
-      d.column = std::stoi(m[3]);
-      d.severity = m[4] == "fatal error" ? "error" : std::string(m[4]);
-      d.message = m[5];
-      found.push_back(std::move(d));
-    } else if (std::regex_search(line, m, linker)) {
-      found.push_back({.file = "", .severity = "error", .message = m[1]});
-    }
-  }
-  return found;
-}
+using pluss_cli::failure::Diagnostic;
+using pluss_cli::failure::read_diagnostics;
 
 int command_check(const std::vector<std::string>& args) {
   const fs::path prefix = sdk_prefix();
@@ -1711,6 +1769,7 @@ int command_check(const std::vector<std::string>& args) {
     }
     std::cerr << "pluss check: " << (built.stage == "configure" ? "CMake could not set up the build" : "the build failed")
               << " (" << main_file.filename().string() << ")\n";
+    keep_failure("check", args, built.stage == "configure" ? "configure" : "build", 1, built.output, true, main_file, advice);
   }
   if (json) {
     if (answers.size() == 1) {
@@ -1997,7 +2056,14 @@ int main(int argc, char** argv) {
   }
   const std::string command = args[0];
   args.erase(args.begin());
-  if (command == "run") return command_run(args);
+  if (command == "chronicle") {
+    return pluss_cli::failure::command(cache_root() / "chronicle", args, std::string(PLUSS_VERSION_STRING) + " " + PLUSS_RELEASE_CHANNEL);
+  }
+  if (command == "run") {
+    const int code = command_run(args);
+    if (code != 0 && !g_failure_kept) keep_failure("run", args, "", code, "", false);
+    return code;
+  }
   if (command == "package") {
     const fs::path prefix = sdk_prefix();
     if (const auto file = project_file_for(args, true)) return command_native_project(prefix, *file, args, command);
@@ -2006,7 +2072,12 @@ int main(int argc, char** argv) {
   }
   if (command == "build" || command == "test") {
     const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still build
-    if (const auto file = project_file_for(args, true)) return command_native_project(prefix, *file, args, command);
+    if (const auto file = project_file_for(args, true)) {
+      const int code = command_native_project(prefix, *file, args, command);
+      // The build printed its own output; only the fact of the failure is kept, with how to get the rest.
+      if (code != 0 && !g_failure_kept) keep_failure(command, args, command, code, "", false);
+      return code;
+    }
     if (command == "test") { std::cerr << "pluss test: there is no pluss.toml here or above, and no src/ or lib/ folder here\n"; return 2; }
     if (prefix.empty()) { std::cerr << "pluss: this program must stay in the extracted PlussII download.\n"; return 2; }
     return command_project(prefix, args, false);
