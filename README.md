@@ -119,6 +119,14 @@ int main() {
 - [Documentation source](docs/sphinx/index.md) for contributors
 - [Development records](docs/development/README.md): proposals, audits, and measured benchmarks
 
+## How PlussII is built
+
+PlussII was designed and built by its founder, with AI-accelerated implementation
+under direct supervision, review, and testing across the ecosystem. Responsibility
+for its direction, releases, and fixes remains with the project maintainer. We
+publish our tests and known limitations, and welcome independent review and
+contributions.
+
 ## Build PlussII from source
 
 With a PlussII distribution's `pluss` command installed, this repository's
