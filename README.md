@@ -82,10 +82,15 @@ plot the two series, and save both the chart and updated table:
 int main() {
   using pluss::table::DataFrame;
 
+  // Load the monthly sales data.
   auto sales = DataFrame::load_csv("monthly_sales.csv");
+  // Add a target column set 10% above sales.
   auto planned = sales.assign("target", sales.features("sales") * 1.10);
+  // Plot monthly sales against the target.
   auto chart = planned.plot().line("month", {"sales", "target"});
+  // Save the figure as SVG.
   chart.headline("Monthly sales and target").save_svg("sales_vs_target.svg");
+  // Save the updated table as CSV.
   planned.save_csv("monthly_sales_with_target.csv");
 }
 ```
