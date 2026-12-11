@@ -47,7 +47,7 @@ struct Diagnostic {
 // "file(line,col): error ...: message" (MSVC) and the linker's missing symbols.
 inline std::vector<Diagnostic> read_diagnostics(const std::string& output) {
   static const std::regex unix_style(R"(^(.+?):(\d+):(\d+): (fatal error|error|warning|note): (.*)$)");
-  static const std::regex msvc_style(R"(^(.+?)\((\d+),(\d+)\): (fatal error|error|warning|note) [A-Z]*\d*: (.*)$)");
+  static const std::regex msvc_style(R"(^(.+?)\((\d+)(?:,(\d+))?\): (fatal error|error|warning|note) [A-Z]*\d*: (.*)$)");
   static const std::regex linker(R"((undefined reference to .*|Undefined symbols for architecture .*|unresolved external symbol .*|ld: .*|lld-link: error: .*))");
   // Apple's linker names each missing symbol on a line of its own, under a heading that names none.
   static const std::regex apple_symbol(R"re(^\s+"(.+)", referenced from:$)re");
@@ -70,7 +70,7 @@ inline std::vector<Diagnostic> read_diagnostics(const std::string& output) {
       Diagnostic d;
       d.file = m[1];
       d.line = std::stoi(m[2]);
-      d.column = std::stoi(m[3]);
+      d.column = m[3].matched ? std::stoi(m[3]) : 0;
       d.severity = m[4] == "fatal error" ? "error" : std::string(m[4]);
       d.message = m[5];
       found.push_back(std::move(d));
@@ -307,6 +307,7 @@ inline bool same_file(const std::string& a, const std::string& b) {
 inline std::string signal_meaning(int code) {
   switch (code) {
     case 132: return "an illegal instruction (SIGILL)";
+    case 133: return "a trap (SIGTRAP): a deliberate trap or a bad memory write that the compiler turned into one";
     case 134: return "an abort (SIGABRT): the program called abort(), or an exception was not caught";
     case 135:
     case 138: return "a bus error (SIGBUS): a bad memory access";
@@ -435,8 +436,13 @@ inline Finding analyse(const Record& record) {
       // labelled "main". That says nothing about whose fault it is: ask for a build that keeps the lines.
       const bool folded = raised != nullptr && (raised->function == "main" || raised->function.empty());
       finding.owner = folded ? Owner::Unclear : Owner::Library;
-      finding.steps.push_back(folded ? "None of the frames is your program's own: an optimised build folded your calls into the "
-                                       "library's. Run again with `pluss run --debug` (or compile with -O0 -g) to get your line."
+      const bool already_debug = detail::contains(record.command, "--debug");
+      finding.steps.push_back(folded ? (already_debug
+                                            ? "None of the frames is your program's own: the library is built optimised, so the "
+                                              "line that called it is folded into the library's. Find the call by the message below "
+                                              "and by stepping through the program in a debugger (`lldb` or `gdb`)."
+                                            : "None of the frames is your program's own: an optimised build folded your calls into the "
+                                              "library's. Run again with `pluss run --debug` (or compile with -O0 -g) to get your line.")
                                      : "None of the frames is your program's own. If the program is a few lines, the error came "
                                        "from inside PlussII.");
     }
@@ -487,7 +493,10 @@ inline Finding analyse(const Record& record) {
     finding.owner = Owner::Setup;
     finding.headline = "The build could not be set up (before any of your code was compiled).";
     for (const auto& line : lines) {
-      if (detail::contains(line, "CMake Error") || detail::contains(line, "not found") || detail::contains(line, "could not")) {
+      std::string lower = line;
+      std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+      if (detail::contains(lower, "cmake error") || detail::contains(lower, "not found") || detail::contains(lower, "could not") ||
+          detail::contains(lower, "cannot find") || detail::contains(lower, "no such file")) {
         finding.evidence.push_back(line);
         if (finding.evidence.size() >= 6) break;
       }
@@ -624,9 +633,11 @@ inline Finding analyse(const Record& record) {
 
 // The home folder and the user name replaced by "~", so a report can be shared without showing whose machine it came from.
 inline std::string redact(std::string text) {
+  static const std::regex unix_home_start(R"((^|[\s"'`(=:\[])(/Users|/home)/[^/\s"'`:]+)");
   static const std::regex unix_home(R"((/Users|/home)/[^/\s"'`:]+)");
-  static const std::regex windows_home(R"(([A-Za-z]:)[\\/]+Users[\\/]+[^\\/\s"'`:]+)");
-  text = std::regex_replace(text, unix_home, "~");
+  static const std::regex windows_home(R"(([A-Za-z]:)[\\/]+Users[\\/]+[^\\/"'`:\r\n]+)");
+  text = std::regex_replace(text, unix_home_start, "$1~");  // a path that begins here: "/Users/example/x" -> "~/x"
+  text = std::regex_replace(text, unix_home, "/~");          // a path joined to another ("dir/Users/example/x") keeps its slash
   text = std::regex_replace(text, windows_home, "~");
   for (const char* variable : {"HOME", "USERPROFILE"}) {
     if (const char* home = std::getenv(variable); home != nullptr && std::string_view(home).size() > 3) {
@@ -721,7 +732,7 @@ inline std::string render(const Record& record, const Finding& finding, bool inc
   page << "## About this run\n\n"
        << "- Command: `" << record.command << "`\n"
        << "- Stage: " << (record.stage.empty() ? "unknown" : record.stage) << "\n"
-       << "- Exit code: " << describe_code(record.code) << "\n"
+       << "- Exit code: " << (!record.command.empty() && record.command.front() == '(' ? std::string("not known (the text was piped in)") : describe_code(record.code)) << "\n"
        << "- PlussII: " << (record.version.empty() ? "unknown" : record.version) << "\n"
        << "- Platform: " << (record.platform.empty() ? "unknown" : record.platform) << "\n"
        << "- When: " << record.when << "\n\n";
@@ -765,6 +776,8 @@ inline int command(const fs::path& folder, const std::vector<std::string>& args,
     else if (arg == "--out" && i + 1 < args.size()) out = args[++i];
     else if (!arg.empty() && std::all_of(arg.begin(), arg.end(), [](unsigned char c) { return std::isdigit(c) != 0; })) which = std::stoul(arg);
     else {
+      if (arg == "--out") std::cerr << "pluss chronicle: --out needs a file name\n";
+      else std::cerr << "pluss chronicle: unknown option '" << arg << "'\n";
       std::cerr << "usage: pluss chronicle [N] [--out file] [--stdout] [--include-source]\n"
                    "       pluss chronicle -            analyse text piped in, for example: program 2>&1 | pluss chronicle -\n"
                    "       pluss chronicle --list       the failures kept on this machine\n"
@@ -792,7 +805,7 @@ inline int command(const fs::path& folder, const std::vector<std::string>& args,
       if (records.empty()) std::cout << "No failures are kept on this machine.\n";
       for (std::size_t i = 0; i < records.size(); ++i) {
         const Finding found = analyse(records[i]);
-        std::cout << (i + 1) << ". " << records[i].when << "  " << records[i].command << "\n   " << redact(found.headline) << "\n";
+        std::cout << (i + 1) << ". " << records[i].when << "  " << redact(records[i].command) << "\n   " << redact(found.headline) << "\n";
       }
       return 0;
     }
@@ -802,7 +815,8 @@ inline int command(const fs::path& folder, const std::vector<std::string>& args,
       return 0;
     }
     if (which < 1 || which > records.size()) {
-      std::cerr << "pluss chronicle: there are only " << records.size() << " saved failures (see: pluss chronicle --list)\n";
+      std::cerr << "pluss chronicle: " << which << " is not a saved failure; " << records.size() << (records.size() == 1 ? " is" : " are")
+                << " kept, numbered 1" << (records.size() == 1 ? "" : "-" + std::to_string(records.size())) << " (see: pluss chronicle --list)\n";
       return 2;
     }
     record = records[which - 1];
@@ -813,7 +827,16 @@ inline int command(const fs::path& folder, const std::vector<std::string>& args,
     std::cout << page;
     return 0;
   }
-  std::ofstream(out, std::ios::binary) << page;
+  {
+    std::ofstream file(out, std::ios::binary);
+    file << page;
+    file.flush();
+    if (!file) {
+      std::cerr << "pluss chronicle: cannot write " << out.string() << " (does the folder exist, and may it be written to?). "
+                << "Use --stdout to print the report instead.\n";
+      return 1;
+    }
+  }
   std::cout << redact(finding.headline) << "\n";
   if (!finding.where.empty()) std::cout << "Open first: " << redact(finding.where) << "\n";
   for (std::size_t i = 0; i < finding.steps.size() && i < 2; ++i) std::cout << "  " << (i + 1) << ". " << redact(finding.steps[i]) << "\n";
