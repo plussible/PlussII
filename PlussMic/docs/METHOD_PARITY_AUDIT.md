@@ -191,7 +191,7 @@ covered only for the three types' own methods.
 
 ## R12: the final audit (2026-12-03)
 
-Re-run over the headers as committed after R11 (`160eb9ecc`): the public method sets of DataFrame (195), Catalog (224) and
+Re-run over the headers as committed after R11 (`57a3b9d8c`): the public method sets of DataFrame (195), Catalog (224) and
 Registry (196), every accessor pair, and the return shape of every name the three share.
 
 ### Accessors: full parity
