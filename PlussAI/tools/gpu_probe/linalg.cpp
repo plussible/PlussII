@@ -100,6 +100,10 @@ int main(int argc, char** argv) {
   };
   if (device != "mps") variants.push_back({"float64", spd, rhs});
   for (const auto& v : variants) {
-    for (const auto& [name, op] : ops) run(v.name + " " + name, op, v.a, v.b, gpu);
+    for (const auto& [name, op] : ops) {
+      // mv and tensordot are defined for single matrices, not for a stack of them.
+      if (v.name == "batch" && (name == "mv" || name == "tensordot")) continue;
+      run(v.name + " " + name, op, v.a, v.b, gpu);
+    }
   }
 }

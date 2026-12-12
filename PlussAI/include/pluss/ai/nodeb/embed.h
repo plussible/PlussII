@@ -148,7 +148,9 @@ public:
       const Doc& prompt, const GenerateOptions& options = {}) const;
 
   void save(std::string_view filepath) const;
-  [[nodiscard]] static ContextualEmbedder load(std::string_view filepath);
+  // `platform` is where the loaded weights live; the CPU unless asked, as for training.
+  [[nodiscard]] static ContextualEmbedder load(std::string_view filepath,
+                                               pluss::ai::TrainPlatform platform = pluss::ai::TrainPlatform::CPU);
 
 private:
   struct Impl;

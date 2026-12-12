@@ -413,14 +413,16 @@ namespace {
 constexpr std::string_view kMagicLine = "pluss_nodeb_contextual_embedder";
 constexpr std::int64_t kCurrentSchema = 1;
 
-[[nodiscard]] Config contextual_float_cfg() {
-  return Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCPU);
+[[nodiscard]] Config contextual_float_cfg(pluss::Platform platform) {
+  return Config{}.with_dtype(ScalarType::Float32).with_platform(platform);
 }
 
 } // namespace
 
 void ContextualEmbedder::save(std::string_view filepath) const {
   PLUSS_CALL_GUARD();
+  // Saving writes the model's state to a file the caller asked for: the whole of it is read once.
+  const pluss::detail::ResultRead reading;
   if (filepath.empty()) {
     ::pluss::ai::nodeb::detail::fail("nlp::embed::ContextualEmbedder::save: output path cannot be empty.");
   }
@@ -447,8 +449,6 @@ void ContextualEmbedder::save(std::string_view filepath) const {
     body << "embedding_" << i << "=" << embedding_lines[i] << "\n";
   }
 
-  // Saving writes the model's state to a file the caller asked for: the whole of it is read once.
-  const pluss::detail::ResultRead reading;
   const auto output_weight_flat =
       impl_->output_weight.to(pluss::pCPU, ScalarType::Float64).reshape({impl_->output_weight.numel()}).host<double>();
   const auto output_bias_flat =
@@ -482,7 +482,8 @@ void ContextualEmbedder::save(std::string_view filepath) const {
   }
 }
 
-ContextualEmbedder ContextualEmbedder::load(std::string_view filepath) {
+ContextualEmbedder ContextualEmbedder::load(std::string_view filepath, pluss::ai::TrainPlatform requested) {
+  const pluss::Platform platform = pluss::ai::resolve_platform(requested);
   PLUSS_CALL_GUARD();
   if (filepath.empty()) {
     ::pluss::ai::nodeb::detail::fail("nlp::embed::ContextualEmbedder::load: input path cannot be empty.");
@@ -598,14 +599,15 @@ ContextualEmbedder ContextualEmbedder::load(std::string_view filepath) {
 
   const auto embedding_lines_raw = collect_indexed_lines("embedding_", embedding_line_count);
   const std::vector<std::string_view> embedding_views(embedding_lines_raw.begin(), embedding_lines_raw.end());
-  auto embedding = std::make_shared<runtime::EmbeddingTable>();
+  auto embedding = std::make_shared<runtime::EmbeddingTable>(
+      runtime::EmbeddingOptions{.cfg = contextual_float_cfg(platform)});
   const auto embedding_status =
       embedding->load_state_lines(pluss::msharp::RangeView::Of<std::string_view>(embedding_views));
   if (!embedding_status.ok()) {
     ::pluss::ai::nodeb::detail::fail("nlp::embed::ContextualEmbedder::load: " + embedding_status.message);
   }
 
-  const auto cfg = contextual_float_cfg();
+  const auto cfg = contextual_float_cfg(platform);
   auto encoder = std::make_shared<runtime::TransformerTextEncoder>(pluss::nn::TransformerEncoderOptions{
       .d_model = width,
       .nhead = num_heads,
