@@ -230,7 +230,7 @@ struct DataLoaderOptions {
   std::function<DataBatch(DataBatch)> collate_fn{};
 
   // A custom index-sampling strategy, overriding `shuffle` when set (the
-  // two are mutually exclusive, the same convention torch.utils.data uses --
+  // two are mutually exclusive --
   // see Sampler in <pluss/tils/kit/sampler.h>). Leave unset (the default)
   // to keep the plain `shuffle` bool's existing behavior unchanged.
   std::shared_ptr<Sampler> sampler{};
@@ -240,12 +240,12 @@ struct DataLoaderOptions {
   // exactly as before this field existed -- every existing caller is
   // unaffected. `> 0` spawns that many worker threads (not OS processes --
   // C++ has no GIL to work around, so a thread pool avoids the
-  // serialization/IPC cost torch's own multiprocessing workers pay).
+  // serialization/IPC cost of worker processes).
   std::size_t num_workers{0};
 
   // How many batches each worker may compute ahead of the consumer, before
   // blocking. Only meaningful when `num_workers > 0`; setting it with
-  // `num_workers == 0` throws, matching torch's own constraint. Defaults to
+  // `num_workers == 0` throws. Defaults to
   // `2` when left unset and `num_workers > 0`.
   std::optional<std::int64_t> prefetch_factor{};
 
@@ -275,9 +275,7 @@ struct DataLoaderOptions {
 
   // Called once per worker thread, from that thread, right after it starts
   // and before it computes its first batch -- given the worker's own id in
-  // `[0, num_workers)`. Unlike torch's `worker_init_fn` (which exists partly
-  // to work around per-process RNG state and picklability across a process
-  // boundary), this is a plain thread-entry hook; use it for thread-local
+  // `[0, num_workers)`. This is a plain thread-entry hook; use it for thread-local
   // setup a caller's own `collate_fn` might need.
   std::function<void(std::size_t)> worker_init_fn{};
 };

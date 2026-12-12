@@ -1,9 +1,8 @@
 #pragma once
 
-// Index-sampling strategies for DataLoader, mirroring torch.utils.data's
-// Sampler hierarchy (Sampler / SequentialSampler / RandomSampler /
-// SubsetRandomSampler / WeightedRandomSampler). Unlike torch's lazy
-// per-element __iter__ protocol, `sample()` returns the full epoch order up
+// Index-sampling strategies for DataLoader: Sampler, SequentialSampler,
+// RandomSampler, SubsetRandomSampler and WeightedRandomSampler.
+// `sample()` returns the full epoch order up
 // front as a single std::vector<int64_t> -- matching how DataLoader already
 // builds its own `order_` vector, and avoiding a coroutine/generator design
 // this codebase has no existing idiom for.

@@ -26,7 +26,7 @@ TimeIndex slice_index(std::int64_t start, std::int64_t stop) const
 TimeIndex head(std::int64_t n = 5) const 
 TimeIndex tail(std::int64_t n = 5) const 
 
-// ---- Set-like operations (pandas Index semantics) ----
+// ---- Set-like operations ----
 TimeIndex union_(const TimeIndex& other) const 
 TimeIndex intersection(const TimeIndex& other) const 
 TimeIndex difference(const TimeIndex& other) const 
@@ -66,7 +66,7 @@ pluss::codem::Series resample_agg(const pluss::codem::Series& values, std::strin
 }
 
 
-// Friendly aliases (pandas)
+// Friendly aliases
 pluss::codem::Series resample_size(std::string_view freq, std::int64_t step = 1) const 
 
 // ---- Rolling (multi-agg) ----
@@ -95,7 +95,7 @@ pluss::coden::Note to_string() const
 pluss::coden::Note format_iso() const 
 pluss::coden::Note format() const 
 
-// Extra pandas-like naming variants
+// Extra naming variants
 TimeIndex sort_values() const 
 TimeIndex sort_index() const 
 TimeIndex unionIndex(const TimeIndex& other) const 
