@@ -1043,7 +1043,7 @@ The initial source audit establishes the following decisions.
 
 ### Runtime Method Invocation
 
-The MATLAB-like facility remembered during design already exists as
+The facility planned during design already exists as
 `pluss::dispense`:
 
 ```cpp
@@ -2652,7 +2652,7 @@ Public calls: `operators::stochastic::{malliavin_derivative, skorokhod_integral}
 **Fused COS kernel.** The vectorized `option_price_cos` now reduces on the host in one pass per option column
 for CPU data that records no derivative: closed-form endpoint terms (`cos k pi = (-1)^k`), rotation recurrences
 for the trig factors (reseeded every 32 terms), no `n x m` temporaries, a few threads for large batches. Results
-unchanged (golden and MATLAB comparisons identical); the Heston strike chain went from 21.4 ms to 2.75 ms
+unchanged (golden and benchmark comparisons identical); the Heston strike chain went from 21.4 ms to 2.75 ms
 and the generic GBM path now beats the scalar loop at N = 256 (7.5 vs 9.6 ms for 1000 strikes) and N = 1024
 (16.1 vs 36.8 ms). Autodiff and non-CPU data keep the Series path.
 

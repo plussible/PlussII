@@ -70,7 +70,7 @@ first optional dependency (MPI or a scheduler), not more thread utilities. Until
 3. **A portable job interface.** PSI/J exists because every site's scheduler differs; its idea is one job description
    (resources, executable, environment) and one set of verbs (submit, status, cancel) over many schedulers. Copy the shape,
    not the code.
-4. **Resources are explicit.** MATLAB's parallel pool and Ray's per-task resources both let a call say how many CPUs,
+4. **Resources are explicit.** Parallel runtimes such as Ray let a call say how many CPUs,
    GPUs or how much memory it needs. Tasks and jobs take a resource request; nothing is implied.
 5. **Failures name their cause.** An error in an iteration, task, job or rank says which one and why (as `parfor` does now:
    "iteration 17 failed: …"). Retries are explicit and bounded.
@@ -100,17 +100,16 @@ size that justifies it. They are not commitments.
 
 ### Tier 1: threads on one machine, no dependencies (about 40)
 
-- **Reductions.** `parfor` with a reduction (MATLAB's reduction variables): `parsum`, `parmin`, `parmax`, `reduce(fn)`,
+- **Reductions.** `parfor` with a reduction: `parsum`, `parmin`, `parmax`, `reduce(fn)`,
   with a fixed combination order option so results do not depend on thread count.
 - **Scheduling options.** static, dynamic and guided iteration scheduling; a `chunk` policy; affinity and pinning.
-- **Progress and cancellation.** a `Channel` for workers to send messages to the caller while a loop runs (MATLAB's
-  `DataQueue` with `afterEach`); a cancellation token and early stop (MATLAB's `cancel`, `fetchNext` then stop);
-  timeouts on tasks.
-- **Per-worker state.** worker-local values created once per thread (MATLAB's `parallel.pool.Constant`): scratch buffers,
+- **Progress and cancellation.** a `Channel` for workers to send messages to the caller while a loop runs;
+  a cancellation token and early stop; timeouts on tasks.
+- **Per-worker state.** worker-local values created once per thread: scratch buffers,
   a file handle, a model copy.
 - **Task graphs.** `then`, `when_all`, `when_any`: continuations on futures, so a pipeline is declared, not hand-waited.
 - **Scoped pools.** a `Pool` object with its own threads and limits (a library inside a program must not take every core).
-- **Background batch.** `batch(fn)` for long work with results fetched later (MATLAB's `batch`).
+- **Background batch.** `batch(fn)` for long work with results fetched later.
 - **Data-parallel helpers** that other spaces call: group-apply for DataFrame and Catalog (`apply` over groups, keys,
   catalogs of an Archive), `blocks` for chunked processing of data larger than memory (Dask's block idea).
 - **Reproducible randomness.** counter-based streams (`Stream(seed, id)`), skip-ahead, per-element and per-block draws.
@@ -211,7 +210,6 @@ Phases A to C do not need the new space and can happen in PlussTils and PlussQit
 
 - Kokkos and RAJA: performance portability layers, and their share of ECP C++ projects: [Exascale Computing Project, Kokkos/RAJA](https://www.exascaleproject.org/research-project/kokkos-raja/); [ALCF programming models slides](https://www.alcf.anl.gov/sites/default/files/2023-10/Programming_Models_Kokkos_RAJA_0.pdf).
 - HPX, a C++ standard library for parallelism and concurrency: [arXiv 2401.03353](https://arxiv.org/pdf/2401.03353).
-- MATLAB's parallel language (parfor, parfeval, spmd, batch, distributed and GPU arrays): [parallel language decision tables](https://www.mathworks.com/help/parallel-computing/parallel-language-decision-tables.html); and MATLAB's own `parfeval`, `parforOptions`, `Future` and `DataQueue` sources, read from the local installation.
 - Dask and Ray, futures and task graphs, cluster deployment: [Ray paper, arXiv 1712.05889](https://arxiv.org/pdf/1712.05889); [Dask related work](https://distributed.dask.org/en/stable/related-work.html); [executorlib comparison](https://executorlib.readthedocs.io/en/latest/comparison.html) (a tool vendor's own page).
 - `submitit` and Slurm job arrays: [Meta's announcement](https://ai.meta.com/blog/open-sourcing-submitit-a-lightweight-tool-for-slurm-cluster-computation).
 - PSI/J, a portable job interface: [arXiv 2307.07895](https://arxiv.org/pdf/2307.07895).

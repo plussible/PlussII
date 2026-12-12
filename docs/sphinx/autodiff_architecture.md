@@ -12,7 +12,7 @@ The goal is not to clone PyTorch or JAX mechanically. The goal is to build a pro
 
 - eager, runtime-friendly ML/DL workflows
 - JAXopt-style transform-driven optimization
-- MATLAB `fmincon`-style solver flexibility
+- flexible constrained-solver choices
 - strong mutation / aliasing correctness
 - backward-compatible evolution of the existing `Series` API
 
@@ -369,7 +369,7 @@ Responsibilities:
 This layer should combine:
 
 - **JAXopt-like derivative composition**
-- **MATLAB `fmincon`-style flexibility**
+- **Flexible constrained-solver choices**
 
 It should support:
 

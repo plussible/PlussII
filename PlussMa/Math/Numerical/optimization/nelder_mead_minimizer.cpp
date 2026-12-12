@@ -168,7 +168,7 @@ bool has_converged(const SimplexState& state, const NelderMeadConfig& config) {
     max_position_delta = std::max(max_position_delta, scalar_as_f64(delta, "nelder_mead_minimizer"));
   }
 
-  // Match MATLAB fminsearch's eps(max(v(:,1))) scaling in the position test.
+  // Scale the position test by the machine spacing at the best coordinate, so it holds at any magnitude.
   const double best_coord = scalar_as_f64(best_x.amax(), "nelder_mead_minimizer");
   const double best_value_scalar = scalar_as_f64(best_value, "nelder_mead_minimizer");
   const double position_limit = std::max(config.position_tolerance, 10.0 * machine_gap(best_coord));

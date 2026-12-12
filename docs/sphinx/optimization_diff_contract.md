@@ -5,7 +5,7 @@
 This document is for implementers working on:
 
 - gradient-based unconstrained optimization
-- constrained optimization in the style of MATLAB `fmincon`
+- constrained optimization with bounds and with linear and nonlinear constraints
 - transform-driven solver stacks in the spirit of JAXopt
 
 It explains how such solvers are expected to interact with the Pluss autodiff system.
