@@ -101,6 +101,25 @@ int main(int argc, char** argv) {
   });
   const std::vector<std::string> cat_docs = {"Compiler warnings break builds", "Unit tests guard regressions",
                                               "Beaches make quiet holidays", "Flights land near coastal towns"};
+  run("tagger Workflow save/load", [&]() -> std::string {
+    std::vector<std::string> texts{};
+    for (int i = 0; i < 30; ++i) { texts.push_back("the cat sleeps"); texts.push_back("the dog runs"); }
+    auto d = tokenizer.infer(texts);
+    for (auto& doc : d) { doc.tokens[0].pos = "DET"; doc.tokens[1].pos = "NOUN"; doc.tokens[2].pos = "VERB"; }
+    nb::Workflow w{.lang = nb::Language::English,
+                   .stages = {nb::stage::tagger(nb::TaggerOptions{.prefer_learned = false, .use_heuristics = false,
+                                                                  .backend = nb::TaskBackend::Sequence, .sequence_width = 24,
+                                                                  .sequence_seed = 5, .platform = platform})}};
+    w.learn(d, nb::TrainOptions{});
+    const std::string path = (std::filesystem::temp_directory_path() / "pluss_probe_workflow.bin").string();
+    w.save(path);
+    const auto loaded = nb::Workflow::load(path, platform);
+    std::filesystem::remove(path);
+    auto test = tokenizer.infer("the cat runs");
+    loaded.stages.front()->apply(test);
+    const bool ok = test.tokens[0].pos == "DET" && test.tokens[1].pos == "NOUN" && test.tokens[2].pos == "VERB";
+    return std::string(ok ? "OK " : "FAIL ") + test.tokens[0].pos + test.tokens[1].pos + test.tokens[2].pos;
+  });
   run("textcat Sequence single", [&]() -> std::string {
     nb::Workflow w{.lang = nb::Language::English,
                    .stages = {nb::stage::tokenize(), nb::stage::lemmatize(),

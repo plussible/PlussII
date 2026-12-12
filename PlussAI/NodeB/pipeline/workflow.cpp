@@ -1,3 +1,5 @@
+#include "pluss/detail/result_read.h"
+#include "../tasks/deep/token_classifier.h"
 #include "pluss/ai/nodeb/io.h"
 #include "pluss/ai/nodeb/workflow.h"
 
@@ -242,6 +244,8 @@ WorkflowReport Workflow::assess(const std::vector<Doc>& docs,
 
 void Workflow::save(std::string_view filepath) const {
   PLUSS_CALL_GUARD();
+  // Saving writes every stage's weights to a file the caller asked for, which reads them back from the device.
+  const pluss::detail::ResultRead reading;
   if (filepath.empty()) {
     ::pluss::ai::nodeb::detail::fail(
         "nlp::Workflow::save: output path cannot be empty.");
@@ -258,8 +262,9 @@ void Workflow::save(std::string_view filepath) const {
   }
 }
 
-Workflow Workflow::load(std::string_view filepath) {
+Workflow Workflow::load(std::string_view filepath, pluss::ai::TrainPlatform platform) {
   PLUSS_CALL_GUARD();
+  const ::pluss::ai::nodeb::detail::LoadPlatform where(pluss::ai::resolve_platform(platform));
   if (filepath.empty()) {
     ::pluss::ai::nodeb::detail::fail(
         "nlp::Workflow::load: input path cannot be empty.");

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/ai/compute.h"
 #include "pluss/ai/nodeb/options.h"
 #include "pluss/msharp/msharp.h"
 #include "pluss/pluss.h"
@@ -309,7 +310,9 @@ struct Workflow {
                                       const AssessOptions& options = {}) const;
 
   void save(std::string_view filepath) const;
-  [[nodiscard]] static Workflow load(std::string_view filepath);
+  // `platform` is where the loaded neural stages keep their weights; the CPU unless asked.
+  [[nodiscard]] static Workflow load(std::string_view filepath,
+                                     pluss::ai::TrainPlatform platform = pluss::ai::TrainPlatform::CPU);
 };
 
 } // namespace pluss::ai::nodeb

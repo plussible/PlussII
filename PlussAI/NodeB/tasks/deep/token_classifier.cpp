@@ -18,6 +18,8 @@ namespace {
   return Config{}.with_dtype(ScalarType::Float32).with_platform(platform);
 }
 
+thread_local pluss::Platform g_load_platform = pluss::pCPU;
+
 // Collects `<prefix><index>=<value>` lines into an index-ordered vector.
 [[nodiscard]] std::vector<std::string> collect_indexed_lines(
     const std::string& prefix,
@@ -39,6 +41,10 @@ namespace {
 }
 
 } // namespace
+
+LoadPlatform::LoadPlatform(pluss::Platform platform) noexcept : previous_(g_load_platform) { g_load_platform = platform; }
+LoadPlatform::~LoadPlatform() { g_load_platform = previous_; }
+pluss::Platform LoadPlatform::current() noexcept { return g_load_platform; }
 
 void train_token_classifier(TokenClassifierState& state,
                             const std::vector<Doc>& docs,
@@ -390,7 +396,8 @@ void load_token_classifier_state_lines(const char* prefix,
 
   const auto embedding_lines_raw = collect_indexed_lines(p + "_embedding_", embedding_line_count, lines);
   const std::vector<std::string_view> embedding_views(embedding_lines_raw.begin(), embedding_lines_raw.end());
-  auto embedding = std::make_shared<runtime::EmbeddingTable>();
+  auto embedding = std::make_shared<runtime::EmbeddingTable>(
+      runtime::EmbeddingOptions{.cfg = token_classifier_float_cfg(LoadPlatform::current())});
   const auto embedding_status =
       embedding->load_state_lines(pluss::msharp::RangeView::Of<std::string_view>(embedding_views));
   if (!embedding_status.ok()) {
@@ -398,7 +405,7 @@ void load_token_classifier_state_lines(const char* prefix,
         std::string("nlp::detail::load_token_classifier_state_lines: ") + embedding_status.message);
   }
 
-  const auto cfg = token_classifier_float_cfg();
+  const auto cfg = token_classifier_float_cfg(LoadPlatform::current());
   auto encoder = std::make_shared<runtime::TransformerTextEncoder>(pluss::nn::TransformerEncoderOptions{
       .d_model = width,
       .nhead = num_heads,
