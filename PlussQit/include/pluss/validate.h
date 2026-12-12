@@ -111,6 +111,30 @@ inline void warn(
   }
 }
 
+// A condition that, when false, only warns: the program carries on. The counterpart of check() for a situation the
+// caller can continue from. With (given, options) the warning says "Did you mean 'x'?".
+//   pluss::validate::ask(n_mels <= bins, "n_mels is larger than the spectrum has bins; some filters will be empty.");
+inline void ask(
+    bool condition,
+    std::string_view message = "validation warning",
+    const std::source_location& loc = std::source_location::current()) {
+  if (condition) return;
+  ::pluss::codem::warn(detail::normalized_message(message, "validation warning"), loc);
+}
+
+template <typename Options>
+inline void ask(
+    bool condition,
+    std::string_view message,
+    std::string_view given,
+    const Options& options,
+    const std::source_location& loc = std::source_location::current()) {
+  if (condition) return;
+  ::pluss::codem::warn(::pluss::exception::with_suggestion(detail::normalized_message(message, "validation warning"),
+                                                          ::pluss::exception::make_hint(given, options)),
+                       loc);
+}
+
 inline void inspect(
     bool condition,
     std::string_view message = "validation inspect failed",

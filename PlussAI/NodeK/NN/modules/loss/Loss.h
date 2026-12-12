@@ -453,7 +453,7 @@ inline Series CrossEntropy(const Series& logits, const Series& target, const Cro
   return detail::reduce_loss_with_denom_(per, options.reduction, denom, "nn::losses::CrossEntropy");
 }
 
-// torchvision's sigmoid_focal_loss: binary cross entropy in which examples already predicted well count for little. For
+// Sigmoid focal loss: binary cross entropy in which examples already predicted well count for little. For
 // detectors, where almost every place is background. `target` holds 0s and 1s in the shape of `logits`.
 inline Series SigmoidFocal(const Series& logits, const Series& target, const SigmoidFocalOptions& options = {}) {
   PLUSS_CHECK(options.gamma >= 0.0 && options.alpha <= 1.0,
@@ -502,7 +502,7 @@ inline constexpr double kCtcImpossible = -1e30;
 
 }  // namespace detail
 
-// Connectionist temporal classification (Graves et al., 2006), as torch's ctc_loss: how unlikely a label sequence is
+// Connectionist temporal classification (Graves et al., 2006): how unlikely a label sequence is
 // under any alignment of it to the frames. `log_probs` is [frames, N, classes] (apply log_softmax first), `targets`
 // [N, longest] holds class numbers (never the blank), and the lengths [N] say how much of each row counts.
 inline Series CTC(const Series& log_probs, const Series& targets, const Series& input_lengths,

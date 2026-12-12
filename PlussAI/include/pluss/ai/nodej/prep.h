@@ -232,7 +232,7 @@ private:
   };
 
   [[nodiscard]] Status validate_options_() const;
-  [[nodiscard]] StatusOr<std::vector<double>> score_dense_(const Series& x, ObservationLayout layout, const char* where) const;
+  [[nodiscard]] StatusOr<Series> score_dense_(const Series& x, ObservationLayout layout, const char* where) const;
 
   OutlierIsolatorOptions options_{};
   bool learned_{false};
@@ -264,6 +264,11 @@ public:
                                            const InferOptions& infer_options = {}) override;
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
+
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
 
 private:
   FunctionTransformerOptions options_{};
@@ -305,6 +310,8 @@ public:
   [[nodiscard]] FeatureRemainderPolicy remainder_policy() const noexcept;
   void set_remainder_policy(FeatureRemainderPolicy policy) noexcept;
 
+  Status place(const Placement& where) override;
+
 private:
   struct Stage {
     std::vector<std::unique_ptr<TransformerBase>> transformers{};
@@ -332,13 +339,15 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   StandardScalerOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<double> center_{};
-  std::vector<double> scale_{};
+  Series center_{};
+  Series scale_{};
 };
 
 class MinMaxScaler final : public TransformerBase {
@@ -354,13 +363,15 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   MinMaxScalerOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<double> data_min_{};
-  std::vector<double> data_max_{};
+  Series data_min_{};
+  Series data_max_{};
 };
 
 class RobustScaler final : public TransformerBase {
@@ -376,13 +387,15 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   RobustScalerOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<double> center_{};
-  std::vector<double> scale_{};
+  Series center_{};
+  Series scale_{};
 };
 
 class SimpleImputer final : public TransformerBase {
@@ -398,12 +411,14 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   SimpleImputerOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<double> fill_values_{};
+  Series fill_values_{};
 };
 
 class NeighborImputer final : public TransformerBase {
@@ -419,14 +434,15 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   NeighborImputerOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<double> train_values_{};
-  std::int64_t train_samples_{0};
-  std::vector<double> fallback_{};
+  Series train_values_{};
+  Series fallback_{};
 };
 
 class IterativeImputer final : public TransformerBase {
@@ -442,14 +458,17 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   IterativeImputerOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<double> fallback_{};
-  std::vector<std::vector<double>> coefs_{};
-  std::vector<double> intercept_{};
+  Series fallback_{};
+  Series coefs_{};
+  Series intercept_{};
+  Series solved_{};
 };
 
 class VectorNormalizer final : public TransformerBase {
@@ -464,6 +483,11 @@ public:
                                            const InferOptions& infer_options = {}) override;
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
+
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
 
 private:
   VectorNormalizerOptions options_{};
@@ -485,12 +509,14 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   MaxAbsScalerOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<double> scale_{};
+  Series scale_{};
 };
 
 class QuantileMap final : public TransformerBase {
@@ -506,12 +532,15 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   QuantileMapOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<std::vector<double>> sorted_{};
+  Series sorted_{};
+  Series counts_{};
 };
 
 class PowerMap final : public TransformerBase {
@@ -527,14 +556,16 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override;
+
 private:
   PowerMapOptions options_{};
   bool trained_{false};
   ObservationLayout layout_{ObservationLayout::Rows};
   std::int64_t feature_count_{0};
-  std::vector<double> lambda_{};
-  std::vector<double> center_{};
-  std::vector<double> scale_{};
+  Series lambda_{};
+  Series center_{};
+  Series scale_{};
 };
 
 class ThresholdBinarizer final : public TransformerBase {
@@ -549,6 +580,11 @@ public:
                                            const InferOptions& infer_options = {}) override;
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
+
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
 
 private:
   ThresholdBinarizerOptions options_{};
@@ -569,6 +605,11 @@ public:
                                            const InferOptions& infer_options = {}) override;
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
+
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
 
 private:
   PolynomialLiftOptions options_{};
@@ -596,6 +637,11 @@ public:
                                            const InferOptions& infer_options = {});
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
+
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
 
 private:
   OneHotEncoderOptions options_{};
@@ -626,6 +672,11 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
+
 private:
   FrequencyEncoderOptions options_{};
   bool trained_{false};
@@ -653,6 +704,11 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
+
 private:
   OrdinalEncoderOptions options_{};
   bool trained_{false};
@@ -679,6 +735,11 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
+
 private:
   LabelEncoderOptions options_{};
   bool trained_{false};
@@ -704,6 +765,11 @@ public:
                                            const InferOptions& infer_options = {});
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
+
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
 
 private:
   BaseNEncoderOptions options_{};
@@ -733,6 +799,11 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override;
   Status load_state(pluss::msharp::RangeView::Series state) override;
 
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
+
 private:
   HashingEncoderOptions options_{};
   bool trained_{false};
@@ -757,14 +828,19 @@ public:
   [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const final;
   Status load_state(pluss::msharp::RangeView::Series state) final;
 
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
+
 protected:
   [[nodiscard]] virtual const char* encoder_name_() const noexcept = 0;
   [[nodiscard]] virtual std::int64_t max_categories_() const noexcept = 0;
   [[nodiscard]] virtual CategoryOverflowPolicy overflow_() const noexcept = 0;
   // Fill `values_out[f]` with one encoded value per category key, and
   // `unknown_out[f]` with the value an unseen category receives.
-  virtual Status fit_feature_values_(const std::vector<double>& column,
-                                     const std::vector<double>& target,
+  virtual Status fit_feature_values_(const Series& column,
+                                     const Series& target,
                                      const std::vector<std::uint64_t>& keys,
                                      std::vector<double>& values_out,
                                      double& unknown_out) = 0;
@@ -785,8 +861,8 @@ protected:
   [[nodiscard]] const char* encoder_name_() const noexcept override { return "TargetEncoder"; }
   [[nodiscard]] std::int64_t max_categories_() const noexcept override { return options_.max_categories; }
   [[nodiscard]] CategoryOverflowPolicy overflow_() const noexcept override { return options_.overflow; }
-  Status fit_feature_values_(const std::vector<double>& column,
-                             const std::vector<double>& target,
+  Status fit_feature_values_(const Series& column,
+                             const Series& target,
                              const std::vector<std::uint64_t>& keys,
                              std::vector<double>& values_out,
                              double& unknown_out) override;
@@ -803,8 +879,8 @@ protected:
   [[nodiscard]] const char* encoder_name_() const noexcept override { return "WOEEncoder"; }
   [[nodiscard]] std::int64_t max_categories_() const noexcept override { return options_.max_categories; }
   [[nodiscard]] CategoryOverflowPolicy overflow_() const noexcept override { return options_.overflow; }
-  Status fit_feature_values_(const std::vector<double>& column,
-                             const std::vector<double>& target,
+  Status fit_feature_values_(const Series& column,
+                             const Series& target,
                              const std::vector<std::uint64_t>& keys,
                              std::vector<double>& values_out,
                              double& unknown_out) override;

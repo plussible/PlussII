@@ -362,8 +362,7 @@ void backpropagate(const Series& loss,
     // result of only non-differentiable ops (argsort, sort/topk indices,
     // argmax/argmin, comparisons, integer casts, nonzero, ...). Silently
     // returning a zero sensitivity buffer hides a training loop that learns
-    // nothing, so raise instead. (Mirrors libtorch's "element 0 of tensors
-    // does not require grad and does not have a grad_fn".)
+    // nothing, so raise instead.
     if (root_state == nullptr ||
         (!root_state->tracks_slope && !root_state->source_link)) {
       throw_error(

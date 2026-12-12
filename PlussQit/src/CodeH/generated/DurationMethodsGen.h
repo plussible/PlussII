@@ -42,7 +42,7 @@ Duration mod(std::int64_t k) const { return ::pluss::codeh::_compat::invoke<Dura
 Duration operator*(std::int64_t k) const { return mul(k); }
 Duration operator/(std::int64_t k) const { return div(k); }
 
-// ---- Unit conversions (vectorized; pandas-style total_seconds, etc.) ----
+// ---- Unit conversions (vectorized; total_seconds, etc.) ----
 // Deliberately NOT exposed as flat total_nanoseconds()/total_seconds()/etc.
 // methods on Duration itself -- total() (see Duration.h's DurationTotal)
 // is the sole entry point: d.total().seconds(), not d.total_seconds().

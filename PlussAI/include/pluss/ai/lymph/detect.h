@@ -30,7 +30,7 @@ inline void require_anomaly_model_(const Model& model, std::string_view where) {
   if (states.empty() || states.front().size() < 3 || !states.front()[2].defined()) {
     return std::numeric_limits<double>::quiet_NaN();
   }
-  return states.front()[2].to(pluss::pCPU, ScalarType::Float64).reshape({states.front()[2].numel()}).host<double>().front();
+  return small_values(states.front()[2]).front();
 }
 
 [[nodiscard]] inline DataFrameBatchOptions default_data_options_(pluss::msharp::RangeView::Of<std::string> names) {
@@ -121,7 +121,8 @@ class ModelRunner final {
                            const InferOptions& infer_options = {}) const {
     Model trained = model_;
     Series labels = trained.learn_map(batch, learn_options, infer_options);
-    return Result("model", std::move(labels), pluss::series::undefined(), detail::model_threshold_(trained), std::move(trained));
+    const double threshold = detail::model_threshold_(trained);  // read before the model is handed over
+    return Result("model", std::move(labels), pluss::series::undefined(), threshold, std::move(trained));
   }
 
   [[nodiscard]] Result run(const pluss::table::DataFrame& frame,
@@ -130,7 +131,8 @@ class ModelRunner final {
                            const InferOptions& infer_options = {}) const {
     Model trained = model_;
     Series labels = trained.learn_map(frame, data_options, learn_options, infer_options);
-    return Result("model", std::move(labels), pluss::series::undefined(), detail::model_threshold_(trained), std::move(trained));
+    const double threshold = detail::model_threshold_(trained);  // read before the model is handed over
+    return Result("model", std::move(labels), pluss::series::undefined(), threshold, std::move(trained));
   }
 
   [[nodiscard]] Result run(const pluss::table::DataFrame& x,
@@ -138,7 +140,8 @@ class ModelRunner final {
                            const InferOptions& infer_options = {}) const {
     Model trained = model_;
     Series labels = trained.learn_map(x, learn_options, infer_options);
-    return Result("model", std::move(labels), pluss::series::undefined(), detail::model_threshold_(trained), std::move(trained));
+    const double threshold = detail::model_threshold_(trained);  // read before the model is handed over
+    return Result("model", std::move(labels), pluss::series::undefined(), threshold, std::move(trained));
   }
 
  private:

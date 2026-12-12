@@ -1,3 +1,4 @@
+#include "pluss/detail/result_read.h"
 #include "pluss/ai/audible/features/mel.h"
 
 #include "../core/filterbank.h"
@@ -43,8 +44,10 @@ Series mel_filters(std::int64_t n_freqs, std::int64_t sample_rate, const MelOpti
   if (o.norm == MelNorm::Slaney) {
     bank = bank * ((points.slice(0, 2, o.n_mels + 2) - points.slice(0, 0, o.n_mels)).reciprocal() * 2.0);
   }
-  if (bank.amax(std::vector<std::int64_t>{0}, false).eq(0.0).any().item<bool>()) {
-    pluss::validate::warn("audible::mel_filters: at least one mel filter is all zeros. Lower n_mels or raise n_fft.");
+  {
+    const ::pluss::detail::ResultRead checking;  // one yes-or-no, to decide whether to warn
+    const bool empty = bank.amax(std::vector<std::int64_t>{0}, false).eq(0.0).any().item<bool>();
+    PLUSS_ASK(!empty, "audible::mel_filters: at least one mel filter is all zeros. Lower n_mels or raise n_fft.");
   }
   return detail::placed(bank, config.dtype, config.platform);
 }

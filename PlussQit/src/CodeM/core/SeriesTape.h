@@ -35,7 +35,7 @@ enum class HigherOrderSupport {
 // directly; they carry engine-internal detail (capture file/line, the raw
 // propagate closure) that the public wrapper deliberately does not expose.
 //
-// Renamed internal terms (previously torch-style autograd naming; this
+// Renamed internal terms (previously the usual autograd naming; this
 // engine consistently calls the whole system "autodiff"):
 // - tracks_slope  (was requires_grad)
 // - sensitivity   (was grad)
@@ -46,8 +46,7 @@ struct SourceLink {
   // Optional, parallel to `parents`: false means this parent is only a graph
   // edge for gradient accumulation and its *data* is not read by any backward
   // rule that will run, so an in-place mutation of it after capture is
-  // harmless and must not trip the version check (matches how libtorch guards
-  // only actually-saved variables). Empty => guard every parent (safe default).
+  // harmless and must not trip the version check (only actually-saved variables are guarded). Empty => guard every parent (safe default).
   std::vector<bool> parent_data_guarded{};
   std::int64_t output_version{0};
   std::string op_name{};
@@ -80,7 +79,7 @@ public:
   PauseRecording& operator=(const PauseRecording&) = delete;
 };
 
-// Thread-local grad-mode control, mirroring the core libtorch shape:
+// Thread-local grad-mode control:
 // a process-wide API would be wrong here because one thread's inference
 // scope must not silently affect another thread's training work.
 bool grad_mode_enabled() noexcept;

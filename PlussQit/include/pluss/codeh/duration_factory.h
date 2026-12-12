@@ -171,7 +171,7 @@ inline pluss::Duration make(pluss::msharp::RangeView::Of<std::string> flat,
   return make(pluss::codeh::detail::TimelineTextReader(flat, sizes));
 }
 
-// pluss::duration::range(start, end, step) -> 1D Duration, like pandas timedelta_range.
+// pluss::duration::range(start, end, step) -> 1D Duration.
 // Inclusive start, stops before exceeding end; all three arguments are
 // themselves scalar Durations, typically built from one of the factories above.
 inline pluss::Duration range(const pluss::Duration& start,

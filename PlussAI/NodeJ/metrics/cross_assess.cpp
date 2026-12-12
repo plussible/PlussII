@@ -1,6 +1,8 @@
 #include "pluss/ai/nodej/metrics.h"
+#include "../core/dtype.h"
 
 #include "pluss/codem/series_factory.h"
+#include "../core/dtype.h"
 
 #include <algorithm>
 #include <chrono>
@@ -20,7 +22,7 @@ using pluss::Config;
 using pluss::ScalarType;
 
 [[nodiscard]] Config f64_on(Platform platform) {
-  return Config{}.with_dtype(ScalarType::Float64).with_platform(platform);
+  return Config{}.with_dtype(wide_on(platform)).with_platform(platform);
 }
 
 [[nodiscard]] Config i64_on(Platform platform) {
@@ -51,7 +53,7 @@ using pluss::ScalarType;
   if (!labels.defined()) {
     return StatusOr<Series>(Status::invalid_argument(std::string(where) + " requires defined label vectors."));
   }
-  const Series flat = labels.to(ScalarType::Float64).reshape({labels.numel()});
+  const Series flat = labels.to(wide_for(labels)).reshape({labels.numel()});
   if (flat.numel() <= 0) {
     return StatusOr<Series>(Status::invalid_argument(std::string(where) + " requires non-empty label vectors."));
   }
@@ -68,7 +70,7 @@ using pluss::ScalarType;
   if (!weights.defined()) {
     return StatusOr<Series>(pluss::series::ones({expected}, f64_on(platform)));
   }
-  const Series flat = weights.to(platform, ScalarType::Float64).reshape({weights.numel()});
+  const Series flat = weights.to(platform, wide_on(platform)).reshape({weights.numel()});
   if (flat.numel() != expected) {
     return StatusOr<Series>(
         Status::shape_mismatch(std::string(where) + " sample_weights length must match label length."));
@@ -126,7 +128,7 @@ using pluss::ScalarType;
   Series labels = order_or.move_value();
   const std::int64_t n = truth.numel();
   const Platform platform = truth.platform();
-  labels = labels.to(platform, ScalarType::Float64).reshape({labels.numel()});
+  labels = labels.to(platform, wide_on(platform)).reshape({labels.numel()});
   const std::int64_t k = labels.numel();
 
   const Series truth_match = truth.reshape({n, 1}).eq(labels.reshape({1, k}));
@@ -143,35 +145,35 @@ using pluss::ScalarType;
   StatusOr<Series> weights_or = normalize_sample_weights_1d(options.sample_weights, n, platform, "confusion_table");
   if (!weights_or.ok()) return StatusOr<ConfusionTable>(weights_or.status());
   const Series weights = weights_or.value().reshape({n, 1});
-  const Series pred_weighted = pred_match.to(ScalarType::Float64).mul(weights);
-  Series counts = truth_match.to(ScalarType::Float64).transpose(0, 1).matmul(pred_weighted);
+  const Series pred_weighted = pred_match.to(wide_for(pred_match)).mul(weights);
+  Series counts = truth_match.to(wide_for(truth_match)).transpose(0, 1).matmul(pred_weighted);
   counts = counts.reshape({k, k});
 
   if (options.normalize == ConfusionNormalize::ByTruth) {
     const Series row_sum = counts.sum(1, true);
-    const Series row_mask = row_sum.gt(0.0).to(ScalarType::Float64);
+    const Series row_mask = widen(row_sum.gt(0.0));
     counts = counts.div(row_sum.clamp_min(1.0)).mul(row_mask);
   } else if (options.normalize == ConfusionNormalize::ByPrediction) {
     const Series col_sum = counts.sum(0, true);
-    const Series col_mask = col_sum.gt(0.0).to(ScalarType::Float64);
+    const Series col_mask = widen(col_sum.gt(0.0));
     counts = counts.div(col_sum.clamp_min(1.0)).mul(col_mask);
   } else if (options.normalize == ConfusionNormalize::Global) {
     const Series total = counts.sum().reshape({1, 1});
-    const Series total_mask = total.gt(0.0).to(ScalarType::Float64);
+    const Series total_mask = widen(total.gt(0.0));
     counts = counts.div(total.clamp_min(1.0)).mul(total_mask);
   }
 
   ConfusionTable out{};
-  out.labels = labels.to(platform, ScalarType::Float64).reshape({k});
-  out.counts = counts.to(platform, ScalarType::Float64).reshape({k, k});
+  out.labels = labels.to(platform, wide_on(platform)).reshape({k});
+  out.counts = counts.to(platform, wide_on(platform)).reshape({k, k});
   out.normalize = options.normalize;
   return StatusOr<ConfusionTable>(std::move(out));
 }
 
 [[nodiscard]] Series safe_ratio(const Series& numer, const Series& denom, double zero_division) {
-  const Series denom_f = denom.to(ScalarType::Float64);
-  const Series numer_f = numer.to(ScalarType::Float64);
-  const Series mask = denom_f.gt(0.0).to(ScalarType::Float64);
+  const Series denom_f = denom.to(wide_for(denom));
+  const Series numer_f = numer.to(wide_for(numer));
+  const Series mask = widen(denom_f.gt(0.0));
   const Series fallback = denom_f.mul(0.0).add(zero_division);
   return numer_f.div(denom_f.clamp_min(1.0)).mul(mask).add(fallback.mul(mask.mul(-1.0).add(1.0)));
 }
@@ -182,9 +184,9 @@ using pluss::ScalarType;
 // / (1 - p_e) rather than integer counts, so safe_ratio's clamp_min(1.0) would
 // corrupt them.
 [[nodiscard]] Series guarded_ratio(const Series& numer, const Series& denom) {
-  const Series denom_f = denom.to(ScalarType::Float64);
-  const Series numer_f = numer.to(ScalarType::Float64);
-  const Series nonzero = denom_f.gt(0.0).to(ScalarType::Float64);      // 1 where denom > 0, else 0
+  const Series denom_f = denom.to(wide_for(denom));
+  const Series numer_f = numer.to(wide_for(numer));
+  const Series nonzero = widen(denom_f.gt(0.0));      // 1 where denom > 0, else 0
   const Series safe_den = denom_f.add(nonzero.mul(-1.0).add(1.0));     // denom where > 0, else 1
   return numer_f.div(safe_den).mul(nonzero);
 }
@@ -217,7 +219,7 @@ using pluss::ScalarType;
   if (!table_or.ok()) return StatusOr<ClassReport>(table_or.status());
   const ConfusionTable& table = table_or.value();
 
-  const Series counts = table.counts.to(ScalarType::Float64);
+  const Series counts = table.counts.to(wide_for(table.counts));
   const Platform platform = counts.platform();
   const std::int64_t k = counts.sizes()[0];
   const Series support = counts.sum(1, false).reshape({k});
@@ -283,17 +285,17 @@ using pluss::ScalarType;
   const Series weighted_bq = balance_quality.mul(weight).sum().reshape({1});
 
   ClassReport out{};
-  out.labels = table.labels.to(platform, ScalarType::Float64).reshape({k});
-  out.support = support.to(platform, ScalarType::Float64).reshape({k});
-  out.precision = precision.to(platform, ScalarType::Float64).reshape({k});
-  out.recall = recall.to(platform, ScalarType::Float64).reshape({k});
-  out.f1 = f1.to(platform, ScalarType::Float64).reshape({k});
-  out.specificity = specificity.to(platform, ScalarType::Float64).reshape({k});
-  out.geometric_mean = geometric_mean.to(platform, ScalarType::Float64).reshape({k});
-  out.balance_quality = balance_quality.to(platform, ScalarType::Float64).reshape({k});
-  out.accuracy = accuracy.to(platform, ScalarType::Float64).reshape({1});
-  out.mcc = mcc.to(platform, ScalarType::Float64).reshape({1});
-  out.cohen_kappa = kappa.to(platform, ScalarType::Float64).reshape({1});
+  out.labels = table.labels.to(platform, wide_on(platform)).reshape({k});
+  out.support = support.to(platform, wide_on(platform)).reshape({k});
+  out.precision = precision.to(platform, wide_on(platform)).reshape({k});
+  out.recall = recall.to(platform, wide_on(platform)).reshape({k});
+  out.f1 = f1.to(platform, wide_on(platform)).reshape({k});
+  out.specificity = specificity.to(platform, wide_on(platform)).reshape({k});
+  out.geometric_mean = geometric_mean.to(platform, wide_on(platform)).reshape({k});
+  out.balance_quality = balance_quality.to(platform, wide_on(platform)).reshape({k});
+  out.accuracy = accuracy.to(platform, wide_on(platform)).reshape({1});
+  out.mcc = mcc.to(platform, wide_on(platform)).reshape({1});
+  out.cohen_kappa = kappa.to(platform, wide_on(platform)).reshape({1});
   out.micro_average = micro_p.unite({micro_r, micro_f1}, 0).reshape({3});
   out.macro_average = macro_p.unite({macro_r, macro_f1}, 0).reshape({3});
   out.weighted_average = weighted_p.unite({weighted_r, weighted_f1}, 0).reshape({3});
@@ -385,7 +387,7 @@ template <class ModelT>
   StatusOr<Series> fold_metrics_or = model.assess(test, assess_options);
   const auto score_end = std::chrono::steady_clock::now();
   if (!fold_metrics_or.ok()) return StatusOr<FoldAssessResult>(fold_metrics_or.status());
-  Series fold_metrics = fold_metrics_or.move_value().to(ScalarType::Float64);
+  Series fold_metrics = widen(fold_metrics_or.move_value());
   FoldAssessResult fold{};
   fold.metrics = fold_metrics.reshape({fold_metrics.numel()});
   fold.train_indices = split.train_indices;
@@ -584,7 +586,7 @@ StatusOr<Series> cross_scores(const ModelSpec& spec,
       {1},
       i64_on(fold_matrix.platform()));
   const Series picked = fold_matrix.index_select(1, metric_index_series).reshape({fold_count});
-  return StatusOr<Series>(picked.to(fold_matrix.platform(), ScalarType::Float64));
+  return StatusOr<Series>(picked.to(fold_matrix.platform(), wide_on(fold_matrix.platform())));
 }
 
 StatusOr<double> cross_score(const ModelSpec& spec,
@@ -598,7 +600,7 @@ StatusOr<double> cross_score(const ModelSpec& spec,
   Series scores = scores_or.move_value();
   scores = scores.reshape({scores.numel()});
   if (scores.numel() <= 0) return StatusOr<double>(Status::internal("cross_score received an empty fold score vector."));
-  const double mean = scores.mean().reshape({1}).host<double>().front();
+  const double mean = value_of(scores.mean());
   if (!std::isfinite(mean)) return StatusOr<double>(Status::numerical_failure("cross_score produced a non-finite value."));
   return StatusOr<double>(mean);
 }
@@ -717,15 +719,15 @@ StatusOr<Series> classification_metrics(const Series& truth_labels,
   for (std::size_t i = 1; i < out.size(); ++i) {
     merged = merged.unite({out[i]}, 0);
   }
-  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(platform, ScalarType::Float64));
+  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(platform, wide_on(platform)));
 }
 
 StatusOr<Series> regression_metrics(const Series& truth, const Series& prediction, const std::vector<MetricKind>& metrics) {
   if (!truth.defined() || !prediction.defined()) {
     return StatusOr<Series>(Status::invalid_argument("regression_metrics requires defined truth/prediction vectors."));
   }
-  const Series y = truth.to(ScalarType::Float64).reshape({truth.numel()});
-  const Series yhat = prediction.to(ScalarType::Float64).reshape({prediction.numel()});
+  const Series y = truth.to(wide_for(truth)).reshape({truth.numel()});
+  const Series yhat = prediction.to(wide_for(prediction)).reshape({prediction.numel()});
   if (y.numel() != yhat.numel()) {
     return StatusOr<Series>(Status::shape_mismatch("regression_metrics requires equal truth/prediction lengths."));
   }
@@ -771,7 +773,7 @@ StatusOr<Series> regression_metrics(const Series& truth, const Series& predictio
   for (std::size_t i = 1; i < out.size(); ++i) {
     merged = merged.unite({out[i]}, 0);
   }
-  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(platform, ScalarType::Float64));
+  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(platform, wide_on(platform)));
 }
 
 StatusOr<ConfusionTable> confusion_table(const ClassifierBase& classifier,

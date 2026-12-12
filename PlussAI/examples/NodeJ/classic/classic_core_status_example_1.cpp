@@ -12,7 +12,7 @@ int main() {
   const cls::Status bad_arg = cls::Status::invalid_argument("feature_names must not be empty");
   const cls::Status precond = cls::Status::precondition("learn() requires an untrained estimator");
   const cls::Status shape = cls::Status::shape_mismatch("y.numel() must equal x.sizes().front()");
-  const cls::Status unimpl = cls::Status::not_implemented("dump_state() is not implemented for this estimator");
+  const cls::Status unimpl = cls::Status::not_implemented("dump_state() is not supported yet for this estimator");
   const cls::Status numeric = cls::Status::numerical_failure("Cholesky factorization encountered a non-finite pivot");
   const cls::Status internal = cls::Status::internal("unreachable branch in family dispatch");
 

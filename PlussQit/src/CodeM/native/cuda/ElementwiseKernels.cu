@@ -327,7 +327,7 @@ void complex_part_(ComplexPart part, const Series& a, Series& out) {
   });
 }
 
-// As torch converts: a real number becomes (x, 0), a complex one gives up its imaginary part, and Bool asks whether
+// Conversion: a real number becomes (x, 0), a complex one gives up its imaginary part, and Bool asks whether
 // either part is nonzero.
 template <typename From, typename To>
 __device__ To converted_(From x) {

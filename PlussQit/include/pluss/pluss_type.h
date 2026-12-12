@@ -275,7 +275,7 @@ public:
     try {
       switch (x.kind()) {
         case Kind::Series:
-          // Force torch-style semantics: where(mask, x, y) => mask ? x : y.
+          // where(mask, x, y) => mask ? x : y.
           return Type(pluss::series::where(condition.as_series(), x.as_series(), y.as_series()));
         case Kind::Timeline:
           return x.invoke("where", {condition.as_series(), y.as_timeline()});

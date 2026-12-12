@@ -193,7 +193,7 @@ public:
   std::int64_t numel() const { return ticks_.numel(); }
   bool is_scalar() const { return dim() == 0; }
 
-  // Time zone metadata (pandas-like): ticks_ always represent UTC instants.
+  // Time zone metadata: ticks_ always represent UTC instants.
   std::string_view tz() const noexcept { return tz_name_; }
 
   // Internal escape hatches for compat/dispatch layers.

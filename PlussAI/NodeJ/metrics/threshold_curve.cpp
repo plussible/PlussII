@@ -1,6 +1,8 @@
 #include "pluss/ai/nodej/metrics.h"
+#include "../core/dtype.h"
 
 #include "pluss/codem/series_factory.h"
+#include "../core/dtype.h"
 
 #include <vector>
 
@@ -11,7 +13,7 @@ using pluss::Config;
 using pluss::ScalarType;
 
 [[nodiscard]] Config f64_on(Platform platform) {
-  return Config{}.with_dtype(ScalarType::Float64).with_platform(platform);
+  return Config{}.with_dtype(wide_on(platform)).with_platform(platform);
 }
 
 [[nodiscard]] Config i64_on(Platform platform) {
@@ -23,8 +25,8 @@ using pluss::ScalarType;
 namespace detail {
 
 StatusOr<BinaryScoreCurve> binary_score_curve(const Series& scores, const Series& labels01) {
-  const Series y = labels01.to(ScalarType::Float64).reshape({labels01.numel()});
-  const Series p = scores.to(ScalarType::Float64).reshape({scores.numel()});
+  const Series y = labels01.to(wide_for(labels01)).reshape({labels01.numel()});
+  const Series p = scores.to(wide_for(scores)).reshape({scores.numel()});
   if (p.numel() == 0 || p.numel() != y.numel()) {
     return StatusOr<BinaryScoreCurve>(
         Status::shape_mismatch("binary_score_curve requires equal non-empty score/label vectors."));
@@ -91,7 +93,7 @@ StatusOr<ThresholdCurve> threshold_curve(const Series& scores, const Series& lab
   // legitimate sub-1.0 sum up to 1.0 would silently shrink F1 whenever
   // precision + recall < 1, which is the common case, not the exception.
   const Series f1_den = precision_curve.add(recall_curve);
-  const Series f1_mask = f1_den.gt(0.0).to(ScalarType::Float64);
+  const Series f1_mask = widen(f1_den.gt(0.0));
   const Series f1_curve = precision_curve.mul(recall_curve).mul(2.0).div(f1_den.clamp_min(1e-12)).mul(f1_mask);
 
   return StatusOr<ThresholdCurve>(ThresholdCurve{

@@ -32,7 +32,7 @@ inline void save(
     const ::pluss::ai::lymph::models::Model& model,
     std::string_view path,
     const ::pluss::ai::nodej::LabeledBatch& train_batch,
-    const ::pluss::ai::nodej::TrainOptions& train_options = {},
+    const ::pluss::ai::lymph::TrainOptions& train_options = {},
     ::pluss::ai::nodej::io::FlowBundleMetadata metadata = {}) {
   model.save(std::string(path), train_batch, train_options, std::move(metadata));
 }

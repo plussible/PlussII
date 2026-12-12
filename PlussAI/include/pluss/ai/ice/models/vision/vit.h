@@ -1,6 +1,7 @@
+// Adopted in part from torchvision.
 #pragma once
 
-// Vision transformer (Dosovitskiy et al. 2021), laid out as torchvision's: the picture is cut into square patches, each
+// Vision transformer (Dosovitskiy et al. 2021), the picture is cut into square patches, each
 // becomes a vector, and a transformer encoder lets every patch look at every other. The class is read off an extra
 // learned vector that goes through with them.
 

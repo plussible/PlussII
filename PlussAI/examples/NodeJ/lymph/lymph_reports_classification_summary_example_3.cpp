@@ -38,7 +38,7 @@ int main() {
       workflow::payload::make(raw).features({"income", "balance"}).label("default");
 
   const lymph::ClassReport report = lymph::reports::classification_summary(trained, payload);
-  std::cout << "workflow accuracy = " << report.accuracy.item<double>() << "\n";
+  std::cout << "workflow accuracy = " << report.accuracy.items<double>().front() << "\n";
   std::cout << "workflow f1       =\n" << report.f1 << "\n";
 
   const pluss::Series metric_series =

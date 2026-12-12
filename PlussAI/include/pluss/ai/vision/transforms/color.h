@@ -12,7 +12,7 @@ namespace pluss::ai::vision {
 // luma over three channels. A one-channel image is taken to be grey already.
 ::pluss::Series grayscale(const ::pluss::Series& image, std::int64_t channels = 1);
 
-// The adjustments of torchvision, on images with 1 or 3 channels; the result keeps the dtype and is held to its range
+// Colour adjustments, on images with 1 or 3 channels; the result keeps the dtype and is held to its range
 // (0..255, 0..65535, or 0..1 for floating point). A factor of 1 leaves the image as it is.
 
 // factor times every value.

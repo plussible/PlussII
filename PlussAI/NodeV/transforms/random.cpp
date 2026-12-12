@@ -1,3 +1,4 @@
+#include "pluss/detail/portable_random.h"
 #include <pluss/ai/vision/transforms/random.h>
 
 #include <pluss/ai/vision/transforms/color.h>
@@ -19,11 +20,11 @@ using ::pluss::Series;
 std::mt19937_64 draws(std::uint64_t seed) { return std::mt19937_64(::pluss::tils::seed_or_next(seed)); }
 
 double between(std::mt19937_64& generator, double low, double high) {
-  return low == high ? low : std::uniform_real_distribution<double>(low, high)(generator);
+  return low == high ? low : low + (high - low) * ::pluss::detail::portable_unit(generator);
 }
 
 std::int64_t whole(std::mt19937_64& generator, std::int64_t low, std::int64_t high) {
-  return std::uniform_int_distribution<std::int64_t>(low, high)(generator);
+  return low + static_cast<std::int64_t>(::pluss::detail::portable_below(generator, static_cast<std::uint64_t>(high - low) + 1));
 }
 
 bool happens(std::mt19937_64& generator, double probability, const char* op) {
@@ -71,7 +72,7 @@ Moved resized_crop_(const Moved& image, std::array<std::int64_t, 2> size, const 
               "vision::random::resized_crop: scale and ratio are positive ranges");
   const auto [height, width] = extent(image, "random::resized_crop");
   const double area = static_cast<double>(height * width);
-  constexpr int kTries = 10;  // torchvision's, before it falls back to the centre
+  constexpr int kTries = 10;  // before it falls back to the centre
   for (int attempt = 0; attempt < kTries; ++attempt) {
     const double target = area * between(generator, range.scale[0], range.scale[1]);
     const double ratio = std::exp(between(generator, std::log(range.ratio[0]), std::log(range.ratio[1])));
@@ -156,7 +157,7 @@ Series color_jitter(const Series& image, const Jitter& jitter, std::uint64_t see
               "vision::random::color_jitter: amounts must not be negative, and hue at most 0.5");
   const auto factor = [&](double amount) { return between(generator, std::max(0.0, 1.0 - amount), 1.0 + amount); };
   std::array<int, 4> order{0, 1, 2, 3};
-  std::shuffle(order.begin(), order.end(), generator);
+  ::pluss::detail::portable_shuffle(order.begin(), order.end(), generator);
   Series out = image;
   for (const int which : order) {
     if (which == 0 && jitter.brightness > 0) out = adjust_brightness(out, factor(jitter.brightness));

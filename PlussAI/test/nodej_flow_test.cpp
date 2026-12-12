@@ -7,6 +7,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <string>
 #include <vector>
 
 #ifdef PLUSS_AI_HAS_CATCH2
@@ -661,15 +662,58 @@ bool run_nodej_flow_checks(std::ostream* err = nullptr) {
   return true;
 }
 
+// A fitted model moves and converts with .to(); data that does not match it is refused, never moved for the caller.
+bool run_nodej_move_checks(std::ostream* err) {
+  const auto fail = [err](const std::string& why) {
+    *err << "move checks: " << why << "\n";
+    return false;
+  };
+  const Series x = pluss::series::randn({40, 3}, ScalarType::Float32, 7);
+  const Series y = x.sum(1) + 1.0;
+  Flow flow;
+  ModelSpec spec;
+  spec.family = ModelFamily::Linear;
+  spec.task = TaskKind::Regression;
+  spec.options = LinearFamilyOptions{};
+  if (!flow.add_standard_scaler().ok() || !flow.set_model(spec).ok()) return fail("could not build the flow");
+  if (!flow.learn(LabeledBatch{.features = {x}, .y = y}).ok()) return fail("learn failed");
+  const auto fitted = flow.infer(FeatureBatch{x});
+  if (!fitted.ok() || fitted.value().scalar_type() != ScalarType::Float32) return fail("float32 data must give float32");
+
+  const auto wide = flow.infer(FeatureBatch{x.to(ScalarType::Float64)});
+  if (wide.ok() || wide.status().message.find("model.to(") == std::string::npos) return fail("float64 data must be refused");
+  if (!flow.to(ScalarType::Float64).ok() || !flow.infer(FeatureBatch{x.to(ScalarType::Float64)}).ok()) {
+    return fail("a converted model must take float64");
+  }
+  if (flow.to(ScalarType::Int64).ok()) return fail("models compute in floating types only");
+
+  const pluss::Platform gpu = pluss::cuda::is_ready() ? pluss::pCUDA : pluss::pMPS;
+  if (!pluss::cuda::is_ready() && !pluss::mps::is_ready()) return true;
+  if (gpu == pluss::pMPS) {
+    const Status held = flow.to(gpu);
+    if (held.ok() || held.message.find("MPS does not support") == std::string::npos) return fail("float64 on MPS");
+  }
+  if (!flow.to(ScalarType::Float32).ok() || !flow.to(gpu).ok()) return fail("could not move to the GPU");
+  if (flow.infer(FeatureBatch{x}).ok()) return fail("CPU data must be refused by a GPU model");
+  const auto there = flow.infer(FeatureBatch{x.to(gpu)});
+  if (!there.ok() || there.value().platform() != gpu) return fail("inference on the GPU");
+  if ((there.value().to(pluss::pCPU) - fitted.value()).abs().max().item<float>() > 1e-4f) return fail("GPU answers differ");
+  return true;
+}
+
 } // namespace
 
 #ifdef PLUSS_AI_HAS_CATCH2
 TEST_CASE("nodej flow compose lifecycle") {
   REQUIRE(run_nodej_flow_checks(&std::cerr));
 }
+
+TEST_CASE("nodej fitted models move with to()") {
+  REQUIRE(run_nodej_move_checks(&std::cerr));
+}
 #else
 int main() {
-  if (!run_nodej_flow_checks(&std::cerr)) {
+  if (!run_nodej_flow_checks(&std::cerr) || !run_nodej_move_checks(&std::cerr)) {
     return 1;
   }
   std::cout << "nodej_flow_test passed\n";

@@ -1,4 +1,6 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/nodej/builders.h"
+#include "../core/dtype.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +19,7 @@ using pluss::Config;
 using pluss::ScalarType;
 
 [[nodiscard]] Config f64_on(Platform platform) {
-  return Config{}.with_dtype(ScalarType::Float64).with_platform(platform);
+  return Config{}.with_dtype(wide_on(platform)).with_platform(platform);
 }
 
 [[nodiscard]] Config i64_on(Platform platform) {
@@ -32,14 +34,6 @@ using pluss::ScalarType;
 [[nodiscard]] std::vector<double> vec_f64(const Series& x) {
   if (!x.defined()) return {};
   return x.to(pluss::pCPU, ScalarType::Float64).reshape({x.numel()}).host<double>().array().data;
-}
-
-[[nodiscard]] bool all_finite(const Series& x) {
-  return x.isfinite().all().item<bool>();
-}
-
-[[nodiscard]] bool has_nan(const Series& x) {
-  return x.isnan().any().item<bool>();
 }
 
 [[nodiscard]] std::uint64_t splitmix64(std::uint64_t x) {
@@ -76,8 +70,8 @@ struct DenseFeatureMatrix {
   out.layout = batch.layout;
   out.original_platform = batch.x.platform();
   out.x_rows = batch.layout == ObservationLayout::Rows
-                   ? batch.x.to(ScalarType::Float64)
-                   : batch.x.to(ScalarType::Float64).transpose(0, 1);
+                   ? batch.x.to(wide_for(batch.x))
+                   : batch.x.to(wide_for(batch.x)).transpose(0, 1);
   return StatusOr<DenseFeatureMatrix>(std::move(out));
 }
 
@@ -202,7 +196,7 @@ public:
       std::mt19937_64 rng(splitmix64(base_seed + static_cast<std::uint64_t>(restart)));
       std::vector<std::int64_t> ids(static_cast<std::size_t>(n));
       for (std::int64_t i = 0; i < n; ++i) ids[static_cast<std::size_t>(i)] = i;
-      std::shuffle(ids.begin(), ids.end(), rng);
+      ::pluss::detail::portable_shuffle(ids.begin(), ids.end(), rng);
       ids.resize(static_cast<std::size_t>(k));
       Series center_idx = pluss::make_series(ids, {k}, i64_on(platform));
       Series centers = matrix.x_rows.index_select(0, center_idx).reshape({k, p});
@@ -216,7 +210,7 @@ public:
 
         Series next_centers = pluss::series::undefined();
         for (std::int64_t ci = 0; ci < k; ++ci) {
-          const Series mask = assign.eq(ci).to(ScalarType::Float64).reshape({n, 1});
+          const Series mask = widen(assign.eq(ci)).reshape({n, 1});
           const double count = mask.sum().item<double>();
           Series center_row = pluss::series::undefined();
           if (count > 0.0) {
@@ -236,7 +230,11 @@ public:
 
       const Series inertia_terms = pairwise_distance2(matrix.x_rows, centers).min(1, false);
       const double inertia = inertia_terms.sum().item<double>();
-      if (std::isfinite(inertia) && inertia < best_inertia) {
+      // A restart replaces the best only when it is better by more than rounding: two that reach the same clustering
+      // differ in their total error by the way the sums were taken, and must not swap the cluster numbering.
+      const double rounding = 4.0 * static_cast<double>(n) * ::pluss::ai::epsilon_of(matrix.x_rows.scalar_type()) *
+                              (std::isfinite(best_inertia) ? best_inertia : 0.0);
+      if (std::isfinite(inertia) && inertia < best_inertia - rounding) {
         best_inertia = inertia;
         best_centers = centers;
       }
@@ -268,9 +266,9 @@ public:
 
     const Series labels = pairwise_distance2(matrix.x_rows, centers_).argmin(1, false).reshape({matrix.sample_count});
     if (matrix.layout == ObservationLayout::Rows) {
-      return StatusOr<Series>(labels.to(matrix.original_platform, ScalarType::Float64).reshape({matrix.sample_count, 1}));
+      return StatusOr<Series>(labels.to(matrix.original_platform, wide_on(matrix.original_platform)).reshape({matrix.sample_count, 1}));
     }
-    return StatusOr<Series>(labels.to(matrix.original_platform, ScalarType::Float64).reshape({1, matrix.sample_count}));
+    return StatusOr<Series>(labels.to(matrix.original_platform, wide_on(matrix.original_platform)).reshape({1, matrix.sample_count}));
   }
 
   [[nodiscard]] StatusOr<Series> learn_map(const FeatureBatch& batch,
@@ -299,6 +297,10 @@ public:
     layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[2]));
     centers_ = state[1];
     return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    return move_fitted(where, {&centers_});
   }
 
 private:
@@ -366,12 +368,12 @@ public:
     }
     const Series k = kernel_similarity(matrix.x_rows, x_train_, options_.kernel, gamma_);
     const Series score = k.mean(1, false).reshape({matrix.sample_count});
-    const Series ones = pluss::series::ones_like(score, ScalarType::Float64);
+    const Series ones = pluss::series::ones_like(score, wide_for(score));
     const Series labels = pluss::series::where(score.ge(offset_.reshape({1})), ones, ones.mul(-1.0));
     if (matrix.layout == ObservationLayout::Rows) {
-      return StatusOr<Series>(labels.to(matrix.original_platform, ScalarType::Float64).reshape({matrix.sample_count, 1}));
+      return StatusOr<Series>(labels.to(matrix.original_platform, wide_on(matrix.original_platform)).reshape({matrix.sample_count, 1}));
     }
-    return StatusOr<Series>(labels.to(matrix.original_platform, ScalarType::Float64).reshape({1, matrix.sample_count}));
+    return StatusOr<Series>(labels.to(matrix.original_platform, wide_on(matrix.original_platform)).reshape({1, matrix.sample_count}));
   }
 
   [[nodiscard]] StatusOr<Series> learn_map(const FeatureBatch& batch,
@@ -404,9 +406,13 @@ public:
     gamma_ = meta[3];
     x_train_ = state[1];
     offset_ = state.size() > 2
-                  ? state[2].to(x_train_.platform(), ScalarType::Float64).reshape({1})
+                  ? state[2].to(x_train_.platform(), wide_on(x_train_.platform())).reshape({1})
                   : pluss::make_series(std::vector<double>{meta[4]}, {1}, f64_on(x_train_.platform()));
     return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    return move_fitted(where, {&offset_, &x_train_});
   }
 
 private:
@@ -451,6 +457,11 @@ public:
     return StatusOr<Series>(labels_or.move_value().reshape({batch.sample_count(), 1}));
   }
 
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
+    return Status::success();
+  }
+
 private:
   DetectFamilyOptions options_{};
   prep::OutlierIsolator core_{};
@@ -489,6 +500,8 @@ public:
     const double denom = static_cast<double>(std::max<std::int64_t>(1, n - 1));
     Series cov = centered.transpose(0, 1).matmul(centered).div(denom).reshape({p, p});
 
+    const double rounding_floor =
+        64.0 * static_cast<double>(p) * ::pluss::ai::epsilon_of(cov.scalar_type()) * std::max(1.0, value_of(centered.square().sum()) / denom);
     std::vector<Series> component_cols{};
     component_cols.reserve(static_cast<std::size_t>(k));
     std::vector<double> eigen_vals{};
@@ -497,11 +510,10 @@ public:
     std::uint64_t seed = compose_seed(options.random);
     if (seed == 0) seed = 1;
     std::mt19937_64 rng(seed);
-    std::uniform_real_distribution<double> uni(-1.0, 1.0);
 
     for (std::int64_t ci = 0; ci < k; ++ci) {
       std::vector<double> init(static_cast<std::size_t>(p), 0.0);
-      for (double& v : init) v = uni(rng);
+      for (double& v : init) v = 2.0 * ::pluss::detail::portable_unit(rng) - 1.0;
       Series v = pluss::make_series(init, {p}, f64_on(platform));
       const double vn = v.square().sum().sqrt().item<double>();
       if (vn <= 0.0 || !std::isfinite(vn)) {
@@ -520,7 +532,9 @@ public:
         if (delta <= options_.tolerance) break;
       }
 
-      const double ev = v.reshape({1, p}).matmul(cov).matmul(v.reshape({p, 1})).reshape({1}).host<double>().front();
+      double ev = value_of(v.reshape({1, p}).matmul(cov).matmul(v.reshape({p, 1})));
+      // Once the real directions are taken out, what is left is rounding: a value just below zero is zero.
+      if (std::isfinite(ev) && ev < 0.0 && ev > -rounding_floor) ev = 0.0;
       if (!std::isfinite(ev) || ev < 0.0) {
         return Status::numerical_failure("PcaTransformer::learn encountered non-finite eigenvalue.");
       }
@@ -568,9 +582,9 @@ public:
       projected = projected.div(variances_.clamp_min(1e-12).sqrt().reshape({1, component_count_}));
     }
     if (matrix.layout == ObservationLayout::Rows) {
-      return StatusOr<Series>(projected.to(matrix.original_platform, ScalarType::Float64));
+      return StatusOr<Series>(projected.to(matrix.original_platform, wide_on(matrix.original_platform)));
     }
-    return StatusOr<Series>(projected.transpose(0, 1).to(matrix.original_platform, ScalarType::Float64));
+    return StatusOr<Series>(projected.transpose(0, 1).to(matrix.original_platform, wide_on(matrix.original_platform)));
   }
 
   [[nodiscard]] StatusOr<Series> learn_map(const FeatureBatch& batch,
@@ -605,6 +619,10 @@ public:
     components_ = state[2];
     variances_ = state[3];
     return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    return move_fitted(where, {&mean_, &components_, &variances_});
   }
 
 private:

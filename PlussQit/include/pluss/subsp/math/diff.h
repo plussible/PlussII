@@ -1,3 +1,4 @@
+// Adopted in part from torch.
 #pragma once
 
 #include "pluss/codem/series_factory.h"
@@ -174,13 +175,10 @@ inline bool close_enough_(double analytic, double numeric, double atol, double r
 
 // Track C batch 6: QR's forward-mode formula needs Q and R together (see
 // qr_q/qr_r below, which each recompute this and take one half -- simple
-// over clever, matches this batch's general approach). Ported from
-// torch/csrc/autograd/FunctionsManual.cpp's linalg_qr_jvp, m>=n branch only
+// over clever, matches this batch's general approach). The m>=n branch only
 // (the common "tall or square" case); m<n (wide matrices) throws loud
-// rather than silently using a formula that doesn't apply, matching
-// upstream's own restriction (its m<n branch needs mode='reduced', which
-// pluss's qr_q/qr_r always effectively use here anyway, but the underlying
-// math genuinely differs by branch and porting only one honestly).
+// rather than silently using a formula that doesn't apply (the m<n branch
+// is a different formula and is not provided).
 inline std::pair<Series, Series> qr_jvp_(const Series& Q, const Series& R, const Series& dA) {
   const auto rank = Q.dim();
   const auto m = Q.sizes()[static_cast<std::size_t>(rank - 2)];
@@ -1142,9 +1140,8 @@ inline DualTrace std(const DualTrace& x, std::int64_t dim, bool unbiased, bool k
 // Track C batch 3: cumulative ops. cumsum is linear (same "apply the op to
 // the tangent" rule as batch 1). cumprod is NOT linear and has a genuine
 // singularity at zero elements (the naive quotient-rule form divides by
-// x_k) -- mirrors the exact zero-safe construction PyTorch's own
-// `cumprod_jvp` (torch/csrc/autograd/FunctionsManual.cpp) uses rather than
-// inventing a formula: everywhere before the first zero (per reduced-dim
+// x_k) -- the standard zero-safe construction rather than
+// an invented formula: everywhere before the first zero (per reduced-dim
 // slice) the quotient-rule form is exact and used directly; from the first
 // zero onward, the correct value is a cumprod of (that position's own
 // tangent substituted in) times the values after it.
@@ -1172,8 +1169,7 @@ inline DualTrace cumprod(const DualTrace& x, std::int64_t dim) {
   const Series mask_zeros_f = mask_zeros.to(x.value().scalar_type());
   const Series mask_first_zero = mask_zeros.logical_and(mask_zeros_f.cumsum(dim).eq(1.0));
   // Series::where(cond, other) selects `other` where cond is true and self
-  // (the receiver) where false -- the opposite of torch's Tensor::where --
-  // so "mask_first_zero ? tangent : value" is pluss::series::where(mask, tangent, value).
+  // (the receiver) where false, so "mask_first_zero ? tangent : value" is pluss::series::where(mask, tangent, value).
   const Series new_grad = pluss::series::where(mask_first_zero, x.tangent(), x.value()).cumprod(dim);
   const Series mask_after_first_zero = mask_first_zero.to(x.value().scalar_type()).cumsum(dim).gt(0.0);
   const Series grad = pluss::series::where(mask_after_first_zero, new_grad, generic_grad);
@@ -1181,7 +1177,7 @@ inline DualTrace cumprod(const DualTrace& x, std::int64_t dim) {
 }
 
 // ---------------------------------------------------------------------------
-// Track C batch 4: index/gather/scatter and pile (torch's `stack` -- pluss
+// Track C batch 4: index/gather/scatter and pile (a stack -- pluss
 // has no separate `cat`, see Series::pile in OpsInternal.cpp). All of these
 // are linear: each output element is either a fixed input element or a
 // fixed sum of input elements, entirely independent of the actual values,
@@ -1440,7 +1436,7 @@ inline DualTrace matmul(const DualTrace& a, const DualTrace& b) {
 }
 
 // pluss DOES have a `cat`-equivalent after all -- Series::unite(others, dim)
-// (torch's `cat`, joins along an EXISTING dim) -- this batch's `pile` note
+// (joins along an EXISTING dim) -- this batch's `pile` note
 // above ("pluss has no cat, only pile/stack") was wrong; correcting it here
 // rather than leaving it stand. Same linearity as pile.
 inline Trace unite(const std::vector<Trace>& xs, std::int64_t dim = 0) {
@@ -1476,11 +1472,9 @@ inline DualTrace unite(const std::vector<DualTrace>& xs, std::int64_t dim = 0) {
 // matching the scope the reverse-mode linalg oracle tests already use for
 // this same op family (det/logdet/inverse/pinverse/cholesky/matrix_exp/
 // matrix_power in F64/F32; QR/SVD's complex coverage was a separate,
-// narrower reverse-mode test). Formulas ported from PyTorch's own
-// FunctionsManual.cpp (`cholesky_jvp`, `differential_analytic_matrix_
-// function`, `pinv_jvp`, `linalg_qr_jvp`) rather than re-derived, per the
-// project's "check against local torch" standard -- these are exactly the
-// formulas that file already documents, translated to Series calls.
+// narrower reverse-mode test). Formulas for cholesky, matrix functions,
+// pseudoinverse and QR are the published forward-mode rules rather than re-derived, per the
+// project's standard of checking against an independent reference.
 // ---------------------------------------------------------------------------
 
 inline Trace det(const Trace& x) {
@@ -1560,8 +1554,7 @@ inline Trace matrix_exp(const Trace& x) {
 inline DualTrace matrix_exp(const DualTrace& x) {
   const Series& A = x.value();
   const Series primal = pluss::subsp::linearalg::matrix_exp(A);
-  // Higham's classic trick (ported from torch's
-  // differential_analytic_matrix_function): the JVP of any analytic matrix
+  // Higham's classic trick: the JVP of any analytic matrix
   // function f at A in direction dA is the top-right block of
   // f([[A, dA], [0, A]]).
   const Series zero_block = detail::zeros_like_(A);
@@ -1600,9 +1593,8 @@ inline DualTrace matrix_power(const DualTrace& x, std::int64_t n) {
 }
 
 // Direct (non-shape-optimized) form of Golub & Pereyra's pseudoinverse JVP,
-// ported from torch's pinv_jvp -- that function branches on m<=n vs m>n
-// purely to shrink an intermediate matrix for performance; both branches
-// are algebraically equivalent, so this uses the single unbranched formula.
+// in its unbranched form: the shape-optimized variants are algebraically
+// equivalent, so this uses the single formula.
 inline Trace pinverse(const Trace& x, double rcond = 1e-12) {
   detail::require_defined_(x.value(), "pinverse");
   return Trace(pluss::subsp::linearalg::pinverse(x.value(), rcond));

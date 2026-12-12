@@ -1,3 +1,4 @@
+// Adopted in part from torchvision.
 #pragma once
 
 // Operations for finding objects, following torchvision.ops: box geometry, non-maximum suppression, anchors, the offsets
@@ -36,8 +37,8 @@ enum class Overlap { Plain, Generalized, Distance, Complete };
 // Every box of `a` against every box of `b`: [N, M].
 ::pluss::Series box_iou(const ::pluss::Series& a, const ::pluss::Series& b, Overlap kind = Overlap::Plain);
 
-// One minus the overlap of each predicted box with its own target, both [N, 4]: [N]. As torchvision's
-// generalized_box_iou_loss, distance_box_iou_loss and complete_box_iou_loss.
+// One minus the overlap of each predicted box with its own target, both [N, 4]: [N]. The generalized, distance and complete
+// box IoU losses.
 ::pluss::Series box_loss(const ::pluss::Series& predicted, const ::pluss::Series& target,
                          Overlap kind = Overlap::Complete);
 
@@ -63,7 +64,7 @@ enum class Overlap { Plain, Generalized, Distance, Complete };
 ::pluss::Series grid_points(std::int64_t rows, std::int64_t columns, double stride,
                             ::pluss::Platform platform = ::pluss::pCPU);
 
-// Anchor boxes on a grid, as torchvision's AnchorGenerator makes them: for each cell, a box per ratio (height over
+// Anchor boxes on a grid, for each cell, a box per ratio (height over
 // width) and size (the square root of its area). [rows * columns * ratios * sizes, 4].
 ::pluss::Series grid_anchors(std::int64_t rows, std::int64_t columns, double stride, const std::vector<double>& sizes,
                              const std::vector<double>& ratios, ::pluss::Platform platform = ::pluss::pCPU);
@@ -82,8 +83,7 @@ enum class Overlap { Plain, Generalized, Distance, Complete };
                             bool keep_best = true);
 
 // Tells apart the objects of a mask [height, width]: every set of touching non-zero pixels gets a number, 1, 2, ... in
-// the order met row by row, and the rest is 0. `diagonal` counts pixels touching at a corner. The result is Int64, as
-// scipy.ndimage.label gives it. mask.eq(k) is then object k, and mask_boxes its box.
+// the order met row by row, and the rest is 0. `diagonal` counts pixels touching at a corner. The result is Int64. mask.eq(k) is then object k, and mask_boxes its box.
 ::pluss::Series connected_components(const ::pluss::Series& mask, bool diagonal = false);
 
 }  // namespace pluss::ai::vision::ops

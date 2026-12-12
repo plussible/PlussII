@@ -30,7 +30,7 @@ int main() {
       .y = pluss::make_series(std::vector<double>{0, 0, 0, 0, 1, 1, 1, 1}, {8}, f64),
   };
 
-  lymph::Builder candidates = lymph::builder::build({
+  lymph::models::Builder candidates = lymph::models::build({
       {"bayes", lymph::models::gaussian_nb_classifier()},
       {"tree", lymph::models::decision_tree_classifier({.max_depth = 2})},
       {"knn", lymph::models::knn_classifier({.k = 3})},
@@ -49,7 +49,7 @@ int main() {
                            lymph::MetricKind::Accuracy, lymph::TuneObjectivePolicy::Maximize,
                            lymph::selection::FitOptions{.fit_top = 1, .fit_bottom = 1});
 
-  lymph::spotcheck::Result checked = lymph::spotcheck::suite(candidates)
+  lymph::selection::spotcheck::Result checked = lymph::selection::suite(candidates)
                                        .strategy("plain", lymph::TrainOptions{})
                                        .strategy("weighted", lymph::TrainOptions{
                                                                  .class_weight = lymph::ClassWeightMode::Balanced,
@@ -58,10 +58,10 @@ int main() {
                                             lymph::TuneObjectivePolicy::Maximize,
                                             lymph::selection::FitOptions{.fit_top = 2, .fit_bottom = 2});
 
-  const std::vector<lymph::GridAxis> axes = {
+  const std::vector<lymph::selection::GridAxis> axes = {
       {.name = "regularization_strength", .values = {0.01, 0.1, 1.0}},
   };
-  const auto make_model = [](const lymph::GridPoint& point) {
+  const auto make_model = [](const lymph::selection::GridPoint& point) {
     lymph::models::Model model = lymph::models::logistic_regression({
         .regularization_strength = point.at("regularization_strength"),
         .fit_intercept = true,
@@ -70,7 +70,7 @@ int main() {
     return model;
   };
 
-  lymph::search::Result tuned = lymph::search::grid(axes, cv)
+  lymph::selection::search::Result tuned = lymph::selection::grid(axes, cv)
                                   .run(make_model, batch, lymph::TrainOptions{}, assess,
                                        lymph::MetricKind::Accuracy,
                                        lymph::TuneObjectivePolicy::Maximize,

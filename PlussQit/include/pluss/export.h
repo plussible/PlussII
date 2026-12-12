@@ -41,7 +41,7 @@
   #define FLAME_API MSHARP_API
 #endif
 
-// CodeM (Torch's ATen/torch)
+// CodeM
 #ifdef CODEM_BUILD_MAIN_LIB
   #define CODEM_API PLUSS_EXPORT
 #else

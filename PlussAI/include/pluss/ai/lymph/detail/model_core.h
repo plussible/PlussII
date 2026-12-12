@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/detail/result_read.h"
 #include "pluss/ai/lymph/common.h"
 #include "pluss/ai/lymph/prep.h"
 #include "pluss/ai/lymph/metrics.h"
@@ -196,7 +197,7 @@ public:
           "resolve their ColumnRouter against. Use the (frame, DataFrameBatchOptions) or (x, y) "
           "overload instead.");
     }
-    resolve(workflow_.learn(apply_target_transform_forward_(batch), options), "learn");
+    fit_(batch, options);
     refresh_linear_summary_();
     return *this;
   }
@@ -210,7 +211,7 @@ public:
     const LabeledBatch batch = resolve(
         labeled_batch_from_dataframe(frame, data_options, nullptr, &category_maps_),
         "learn_.labeled_batch_from_dataframe");
-    resolve(workflow_.learn(apply_target_transform_forward_(batch), options), "learn");
+    fit_(batch, options);
     feature_names_ = names;
     refresh_linear_summary_();
     return *this;
@@ -302,7 +303,8 @@ public:
     // data to a model with no scaler of its own" class of bug elsewhere in
     // this family -- fail loudly instead.
     require_no_pending_stages_("map");
-    return resolve(workflow_.map(batch, options), "map");
+    const Runner_ run = runner_(options);
+    return resolve(run.flow().map(placed(batch, run.place), options), "map");
   }
 
   [[nodiscard]] Series map(const pluss::table::DataFrame& frame,
@@ -329,7 +331,9 @@ public:
     // DataFrame-based overload below always materializes first, so
     // pending_stages_ is already empty by the time it calls this one.
     require_no_pending_stages_("learn_map");
-    Series mapped = resolve(workflow_.learn_map(batch, learn_options, infer_options), "learn_map");
+    place_ = train_place(learn_options);
+    Series mapped = resolve(
+        workflow_.learn_map(placed(batch, place_), placed(learn_options, place_), infer_options), "learn_map");
     refresh_linear_summary_();
     return mapped;
   }
@@ -361,7 +365,8 @@ public:
   }
 
   [[nodiscard]] Series infer(const FeatureBatch& batch, const InferOptions& options = {}) const {
-    const Series predicted = resolve(workflow_.infer(batch, options), "infer");
+    const Runner_ run = runner_(options);
+    const Series predicted = resolve(run.flow().infer(placed(batch, run.place), options), "infer");
     return target_transform_.has_value() ? target_transform_->inverse(predicted) : predicted;
   }
 
@@ -381,7 +386,8 @@ public:
   }
 
   [[nodiscard]] Series infer_scores(const FeatureBatch& batch, const InferOptions& options = {}) const {
-    return resolve(workflow_.infer_scores(batch, options), "infer_scores");
+    const Runner_ run = runner_(options);
+    return resolve(run.flow().infer_scores(placed(batch, run.place), options), "infer_scores");
   }
 
   [[nodiscard]] Series infer_scores(const pluss::table::DataFrame& frame,
@@ -406,10 +412,13 @@ public:
       // directly here would silently compare transformed-space predictions
       // against batch.y, which is in the original space. Keep the fix folded
       // into the chokepoint every assess()/assess_series() overload shares.
-      const Series predicted = infer(batch.features, InferOptions{});
-      return regression_metric_series(batch.y, predicted, resolved_metrics_(options));
+      const Series predicted =
+          infer(batch.features, InferOptions{.platform = options.platform, .precision = options.precision});
+      return regression_metric_series(placed_values(batch.y, call_place(options, place_)), predicted,
+                                      resolved_metrics_(options));
     }
-    return resolve(workflow_.assess(batch, options), "assess");
+    const Runner_ run = runner_(options);
+    return resolve(run.flow().assess(placed(batch, run.place), placed(options, run.place)), "assess");
   }
 
   [[nodiscard]] Series assess_series(const pluss::table::DataFrame& frame,
@@ -607,6 +616,7 @@ public:
   [[nodiscard]] static ModelCore restore(const io::FlowBundle& bundle) {
     ModelCore out(resolve(io::restore(bundle), "restore"));
     out.category_maps_ = bundle.category_maps;
+    out.adopt_place_of_state_();
     return out;
   }
 
@@ -631,6 +641,7 @@ public:
 
   ModelCore& load_model_state_(pluss::msharp::RangeView::Series state) {
     resolve(workflow_.load_model_state(state), "load_model_state");
+    adopt_place_of_state_();
     refresh_linear_summary_();
     return *this;
   }
@@ -823,7 +834,57 @@ private:
     // these get resolved and folded in.
     out.pending_stages_ = pending_stages_;
     out.target_transform_ = target_transform_;
+    out.place_ = place_;
     return out;
+  }
+
+  // The workflow one call runs on: this model's own, or a copy moved to where the call asked to run.
+  struct Runner_ {
+    const ::pluss::ai::nodej::Workflow* own = nullptr;
+    std::optional<::pluss::ai::nodej::Workflow> moved{};
+    Place place{};
+
+    [[nodiscard]] const ::pluss::ai::nodej::Workflow& flow() const { return moved ? *moved : *own; }
+  };
+
+  template <class Options>
+  [[nodiscard]] Runner_ runner_(const Options& options) const {
+    Runner_ run{.own = &workflow_, .place = call_place(options, place_)};
+    if (!(run.place == place_) && workflow_.trained()) {
+      run.moved = resolve(workflow_.clone(), "Flow::clone");
+      move_(*run.moved, run.place);
+    }
+    return run;
+  }
+
+  static void move_(::pluss::ai::nodej::Workflow& flow, const Place& place) {
+    const ::pluss::ai::nodej::Placement where{.platform = place.platform, .type = place.precision};
+    ::pluss::ai::nodej::Placement possible = where;
+    possible.dry = true;
+    for (const auto& step : {possible, where}) {
+      const ::pluss::ai::nodej::Status moved = flow.place(step);
+      PLUSS_CHECK(moved.ok(), std::string("pluss::ai::lymph: ") + std::string(moved.message));
+    }
+  }
+
+  void fit_(const LabeledBatch& batch, const TrainOptions& options) {
+    const Place place = train_place(options);
+    if (options.warm_start && workflow_.trained() && !(place == place_)) move_(workflow_, place);
+    place_ = place;
+    resolve(workflow_.learn(placed(apply_target_transform_forward_(batch), place), placed(options, place)), "learn");
+  }
+
+  // A restored model computes where its learned Series are.
+  void adopt_place_of_state_() {
+    if (!workflow_.trained()) return;
+    const auto state = workflow_.dump_model_state();
+    if (!state.ok()) return;
+    for (const Series& s : state.value()) {
+      if (s.defined() && (s.scalar_type() == ScalarType::Float32 || s.scalar_type() == ScalarType::Float64)) {
+        place_ = {s.platform(), s.scalar_type()};
+        return;
+      }
+    }
   }
 
   [[nodiscard]] static Series scalar_series_(double value) {
@@ -848,7 +909,7 @@ private:
   [[nodiscard]] static MetricReport as_metric_report_(const Series& metrics, pluss::msharp::RangeView::Of<MetricKind> requested) {
     MetricReport report{};
     report.requested = copy_range_values(requested);
-    report.values = metrics.to(pluss::pCPU, ScalarType::Float64).reshape({metrics.numel()});
+    report.values = metrics.to(::pluss::ai::compute_type(metrics)).reshape({metrics.numel()});
 
     // Slice each named metric straight off the already-materialized
     // `report.values` Series instead of round-tripping through a host
@@ -902,6 +963,7 @@ private:
   }
 
   ::pluss::ai::nodej::Workflow workflow_{};
+  Place place_{};  // where the model learned, and in what type
   std::vector<std::string> feature_names_{};
   // Fitted at learn() time for any DataNotePolicy::Factorize column;
   // reused (not refit) by every later infer()/map()/assess()/save() call so
@@ -1070,7 +1132,6 @@ struct FoldFramePair_ {
     const ModelCore trained = model.learn(fold_batch.train, train_options);
     const Series fold_metrics =
         trained.assess_series(fold_batch.test, assess_options)
-            .to(ScalarType::Float64)
             .reshape({static_cast<std::int64_t>(metrics.size())});
     return FoldAssessResult{
         .metrics = fold_metrics,
@@ -1146,7 +1207,6 @@ struct FoldFramePair_ {
     const ModelCore trained = model.learn(fold_frame.train, data_options, train_options);
     const Series fold_metrics =
         trained.assess_series(fold_frame.test, data_options, assess_options)
-            .to(ScalarType::Float64)
             .reshape({metric_count});
     return FoldAssessResult{
         .metrics = fold_metrics,
@@ -1419,8 +1479,9 @@ struct FoldFramePair_ {
 // anything that escapes that range gets sigmoid-mapped into [0,1] first,
 // matching the same escape hatch other framework call sites already use.
 [[nodiscard]] inline Series as_probability_like_(const Series& scores) {
-  const Series s = scores.to(ScalarType::Float64);
+  const Series s = scores.to(::pluss::ai::compute_type(scores));
   if (s.numel() == 0) return s;
+  const ::pluss::detail::ResultRead checking;
   const bool out_of_range = s.lt(0.0).any().item<bool>() || s.gt(1.0).any().item<bool>();
   return out_of_range ? s.sigmoid() : s;
 }

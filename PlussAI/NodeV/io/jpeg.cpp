@@ -41,7 +41,7 @@ boolean on_truncated(j_decompress_ptr codec) {
   std::longjmp(failure->back, 1);
 }
 
-// CMYK files to RGB as Pillow and torchvision convert them: each ink is scaled by the black channel and removed.
+// CMYK files to RGB: each ink is scaled by the black channel and removed.
 std::uint8_t without_ink(int black, int inverse_ink) {
   int v = black * inverse_ink + 128;
   v = ((v >> 8) + v) >> 8;

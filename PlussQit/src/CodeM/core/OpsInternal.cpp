@@ -771,8 +771,7 @@ static Series reduce_broadcasted_sensitivity_to_like_(const Series& sens, const 
 // tracks slope. The `*_reads_*` flags say which operand's *data* each rule
 // actually consumes (default: assume both, i.e. guard conservatively). A parent
 // is version-checked only when some rule that will run reads its data -- so
-// `z = y * c; y.add_(k); z.backward()` is allowed when `c` is a constant,
-// exactly as in libtorch.
+// `z = y * c; y.add_(k); z.backward()` is allowed when `c` is a constant.
 static void maybe_link_binary_op_(
     const Series& out,
     const Series& a,
@@ -1230,8 +1229,7 @@ Series pow(const Series& a, const Series& b) {
 }
 
 // Rank-0 constant: broadcasts against anything without changing the other
-// operand's rank (a shape-[1] constant would promote a 0-d operand to rank 1,
-// unlike libtorch where python scalars are wrapped 0-d numbers).
+// operand's rank (a shape-[1] constant would promote a 0-d operand to rank 1).
 static Series scalar_like_(const Series& a, double s) {
   return pluss::codem::factory::full(
       std::span<const std::int64_t>{},
@@ -1517,15 +1515,15 @@ Series angle(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::MPS) {
-    // Use atan2(0, x) to match torch.angle(real) semantics and avoid
+    // Use atan2(0, x) for the angle of a real input and avoid
     // extra predicate/where plumbing on MPS.
     auto aa = a.contiguous().to(ScalarType::Float32);
     const Series zero = scalar_like_(aa, 0.0);
     return atan2(zero, aa);
   }
-  // For real inputs, match torch.angle semantics: atan2(0, x). Delegating to
+  // For real inputs the angle is atan2(0, x). Delegating to
   // atan2 (rather than a scalar loop) keeps this vectorized and differentiable
-  // -- the local slope is 0 everywhere it is defined, same as torch.
+  // -- the local slope is 0 everywhere it is defined.
   const ScalarType out_dt =
       (a.scalar_type() == ScalarType::Float64) ? ScalarType::Float64 : ScalarType::Float32;
   auto aa = a.contiguous().to(out_dt);
@@ -4383,7 +4381,7 @@ static void maybe_link_scatter_reduce_(
       const Series a_is_zero = a_value.eq(zero);
       const Series src_is_zero = src_value.eq(zero);
 
-      // Match torch::autograd::scatter_reduce_backward. Receiver and source
+      // The scatter_reduce backward rule. Receiver and source
       // use different exclusive products because source zero counts
       // intentionally exclude zeros from the receiver.
       const Series masked_a = where(a_is_zero, one, a_value);
@@ -7501,7 +7499,8 @@ static Series transfer_platform_(const Series& self, Platform target) {
     case Platform::CPU:
       // Asking for the values on the CPU is always honoured: PLUSS_CUDA_ALLOW_CPU_BRIDGE is about operations computing
       // on the CPU behind the caller's back, not about this. Only the explicit opt-in below forbids it.
-      if (src_platform == Platform::CUDA && native::cuda::cpu_materialization_forbidden()) {
+      // A single number is a decision (a sum, a loss, a flag), not data moving to the CPU, so it is let through.
+      if (src_platform == Platform::CUDA && self.numel() > 1 && native::cuda::cpu_materialization_forbidden()) {
         PLUSS_FAIL("Series::to(CPU): CUDA CPU materialization is forbidden by PLUSS_CUDA_FORBID_CPU_MATERIALIZATION=1");
       }
       break;
@@ -8738,7 +8737,7 @@ Series Series::index(pluss::msharp::RangeView::Of<ExtractSpec> specs) const {
     return packed;
   };
 
-  // CPU indices may index data on a GPU (torch semantics); they are moved to it.
+  // CPU indices may index data on a GPU; they are moved to it.
   auto indices_here = [&](std::vector<Series> indices) {
     for (auto& idx : indices) {
       if (!idx.defined()) continue;
@@ -9606,7 +9605,7 @@ std::pair<Series, Series> histogram_impl_(const Series& self, std::int64_t bins,
     hi = any ? mx : 1.0;
   }
   PLUSS_CHECK(hi >= lo, "histogram: range max must be >= range min");
-  if (!(hi > lo)) { lo -= 0.5; hi += 0.5; }  // torch: widen a degenerate range
+  if (!(hi > lo)) { lo -= 0.5; hi += 0.5; }  // widen a degenerate range
 
   const double width = (hi - lo) / static_cast<double>(bins);
   Series edges = pluss::codem::factory::linspace(lo, hi, bins + 1, ScalarType::Float64);
@@ -9875,7 +9874,7 @@ namespace ops_internal {
 
 } // namespace ops_internal
 
-// ATen semantics: x.where(condition, y) keeps x where the condition is true and takes y elsewhere.
+// x.where(condition, y) keeps x where the condition is true and takes y elsewhere.
 Series Series::where(const Series& condition, const Series& other) const {
   PLUSS_CALL_GUARD();
   ops_internal::PlatformScope platform_scope{platform()};
@@ -10453,7 +10452,7 @@ Series Series::grouped_median(const Series& group_ids, std::int64_t group_count)
 
   // Same value-equality-mask technique as grouped_mode/median_flat_impl, but
   // grouped_median averages TWO order statistics for an even-sized group
-  // (numpy's convention -- unlike plain median()'s single-element rule), so
+  // (unlike plain median()'s single-element rule), so
   // the mask is applied once per bound, each carrying half the incoming
   // gradient, and summed. For an odd-sized group the two bounds are the same
   // value, so the two half-weighted masks recombine into exactly the single
@@ -10500,8 +10499,8 @@ Series Series::grouped_mode(const Series& group_ids, std::int64_t group_count) c
   if (!series_tape::recording_enabled() || !series_tape::tracks_slope(*this)) return out;
 
   // Each group's mode is its single most-frequent value -- a discrete,
-  // non-smooth selection with no ATen equivalent to check a convention
-  // against. Route gradient to every element that equals its OWN group's
+  // non-smooth selection with no established convention.
+  // Route gradient to every element that equals its OWN group's
   // winning value, split evenly among ties within that group: the same
   // value-equality-mask technique median_flat_impl (Invoke.cpp) uses for
   // plain median(), generalized to per-group scope via index_select (route

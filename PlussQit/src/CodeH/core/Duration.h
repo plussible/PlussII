@@ -90,7 +90,7 @@ public:
   Duration() = delete; // construction via factories only
 
 // ---------------------------------------------------------------------------
-// Full op surface (pandas/MATLAB-inspired)
+// Full op surface
 // ---------------------------------------------------------------------------
 #if defined(CODEH_ENABLE_DURATION_SURFACE) && !defined(CODEH_NO_DURATION_SURFACE)
   #include "CodeH/core/DurationSurface.h"

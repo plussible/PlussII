@@ -39,10 +39,10 @@ int main() {
   const lymph::ClassReport by_hand =
       lymph::metrics::classification::summary(y, model.infer(x));
 
-  std::cout << "reports accuracy = " << via_reports.accuracy.item<double>() << "\n";
-  std::cout << "by-hand accuracy = " << by_hand.accuracy.item<double>() << "\n";
+  std::cout << "reports accuracy = " << via_reports.accuracy.items<double>().front() << "\n";
+  std::cout << "by-hand accuracy = " << by_hand.accuracy.items<double>().front() << "\n";
   std::cout << "reports f1        =\n" << via_reports.f1 << "\n";
-  std::cout << "reports mcc      = " << via_reports.mcc.item<double>() << "\n";
+  std::cout << "reports mcc      = " << via_reports.mcc.items<double>().front() << "\n";
 
   return 0;
 }

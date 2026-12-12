@@ -11,9 +11,9 @@
 
 namespace pluss::codem {
 
-// ATen-inspired SeriesIterator for CPU.
+// SeriesIterator for CPU.
 // Features:
-// - broadcasting (torch-like)
+// - broadcasting
 // - expanded strides (0 for broadcast dims)
 // - basic dimension coalescing for faster linear iteration
 // - optional parallel for_each_index when numel is large

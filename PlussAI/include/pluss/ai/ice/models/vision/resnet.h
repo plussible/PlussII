@@ -1,7 +1,8 @@
+// Adopted in part from torchvision.
 #pragma once
 
-// ResNet, as torchvision builds it (ResNet v1.5), with the same names for its values, so that torchvision's pretrained
-// weights load into it.
+// ResNet (v1.5), with the same names for its values as the common pretrained
+// weights, so that they load into it.
 
 #include "pluss/ai/ice/model.h"
 #include "pluss/nn.h"
@@ -32,7 +33,7 @@ public:
   [[nodiscard]] std::vector<Series> features(const Series& x) const;
   [[nodiscard]] std::vector<std::int64_t> channels() const;
 
-  // Pretrained values from a .safetensors file with torchvision's names. When the model has another number of classes
+  // Pretrained values from a .safetensors file with the standard names. When the model has another number of classes
   // than the file, its last layer keeps its fresh values, ready to be trained; anything else that does not fit raises.
   void load_pretrained(const std::string& path);
 

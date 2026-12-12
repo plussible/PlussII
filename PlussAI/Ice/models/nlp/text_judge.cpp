@@ -1,3 +1,4 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/ice/models/nlp/text_judge.h"
 
 #include "pluss/ai/ice/io/kv_artifact.h"
@@ -196,7 +197,7 @@ split_labeled_indices_(pluss::msharp::RangeView::Of<std::string_view> labels,
   for (const auto& label : label_order) {
     auto& ids = groups[label];
     if (shuffle) {
-      std::shuffle(ids.begin(), ids.end(), rng);
+      ::pluss::detail::portable_shuffle(ids.begin(), ids.end(), rng);
     }
     const auto holdout = std::clamp<std::int64_t>(
         static_cast<std::int64_t>(std::llround(static_cast<double>(ids.size()) * holdout_ratio)),
@@ -207,8 +208,8 @@ split_labeled_indices_(pluss::msharp::RangeView::Of<std::string_view> labels,
     val_ids.insert(val_ids.end(), ids.begin() + static_cast<std::ptrdiff_t>(split), ids.end());
   }
   if (shuffle) {
-    std::shuffle(train_ids.begin(), train_ids.end(), rng);
-    std::shuffle(val_ids.begin(), val_ids.end(), rng);
+    ::pluss::detail::portable_shuffle(train_ids.begin(), train_ids.end(), rng);
+    ::pluss::detail::portable_shuffle(val_ids.begin(), val_ids.end(), rng);
   }
   return {std::move(train_ids), std::move(val_ids)};
 }

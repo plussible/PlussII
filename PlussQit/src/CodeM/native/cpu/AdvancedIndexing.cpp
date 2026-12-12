@@ -629,7 +629,7 @@ Series index(const Series& a, pluss::msharp::RangeView::Of<Series> indices) {
   // - supports mixing bool masks with int indices (bool -> positions, or multi-d mask -> nonzero -> multi indices)
   // - supports indices list length == a.dim() with undefined entries (":" dimensions)
   if ((std::int64_t)indices.size() == a.dim()) {
-    // if any bool or any undefined index present, or any non-leading advanced likely -> use torch-like path
+    // if any bool or any undefined index present, or any non-leading advanced likely -> use the general path
     bool need = false;
     for (const auto& t : indices) {
       if (!t.defined()) { need = true; break; }
@@ -787,7 +787,7 @@ Series index_put(const Series& a, pluss::msharp::RangeView::Of<Series> indices, 
           accumulate);
     }
   }
-  // Bool mask path: allow mask broadcast to a (torch-y), but we require final broadcast to exactly a.shape.
+  // Bool mask path: allow mask broadcast to a, but we require final broadcast to exactly a.shape.
   if (indices.size() == 1 && indices[0].scalar_type() == ScalarType::Bool) {
     auto mask = indices[0];
     auto shape = SeriesIterator::broadcast_shape(a.sizes(), mask.sizes());

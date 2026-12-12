@@ -1,4 +1,6 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/nodej/builders.h"
+#include "../core/dtype.h"
 #include "../core/tree.h"
 #include "pluss/ai/nodej/spatial_index.h"
 
@@ -13,6 +15,7 @@
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <string>
 #include <thread>
@@ -75,7 +78,7 @@ bool is_phase0_family(ModelFamily family) {
 }
 
 [[nodiscard]] Config f64_on(Platform platform) {
-  return Config{}.with_dtype(ScalarType::Float64).with_platform(platform);
+  return Config{}.with_dtype(wide_on(platform)).with_platform(platform);
 }
 
 [[nodiscard]] std::uint64_t splitmix64(std::uint64_t x) {
@@ -119,14 +122,6 @@ bool is_phase0_family(ModelFamily family) {
       Config{}.with_dtype(ScalarType::Int64).with_platform(platform));
 }
 
-[[nodiscard]] bool all_finite(const Series& x) {
-  return x.isfinite().all().item<bool>();
-}
-
-[[nodiscard]] bool has_nan(const Series& x) {
-  return x.isnan().any().item<bool>();
-}
-
 struct DenseFeatureMatrix {
   Series x_rows = pluss::series::undefined();
   std::int64_t sample_count = 0;
@@ -135,7 +130,8 @@ struct DenseFeatureMatrix {
   ScalarType original_dtype = ScalarType::Float64;
 };
 
-[[nodiscard]] StatusOr<DenseFeatureMatrix> to_dense_rows(const FeatureBatch& batch, const char* where) {
+[[nodiscard]] StatusOr<DenseFeatureMatrix> to_dense_rows(const FeatureBatch& batch, const char* where,
+                                                        std::optional<ScalarType> type = std::nullopt) {
   Status check = validate_features(batch);
   if (!check.ok()) return StatusOr<DenseFeatureMatrix>(std::move(check));
   if (batch.x.dim() != 2) {
@@ -149,7 +145,7 @@ struct DenseFeatureMatrix {
   out.original_platform = batch.x.platform();
   out.original_dtype = batch.x.scalar_type();
 
-  Series x = batch.x.to(trees::real_of(batch.x.platform()));
+  Series x = batch.x.to(type.value_or(trees::real_of(batch.x.platform())));
   if (batch.layout == ObservationLayout::Columns) {
     x = x.transpose(0, 1);
   }
@@ -163,14 +159,15 @@ struct DenseFeatureMatrix {
 
 [[nodiscard]] StatusOr<Series> to_label_vector(const LabeledBatch& batch,
                                                std::int64_t expected_samples,
-                                               const char* where) {
+                                               const char* where,
+                                               std::optional<ScalarType> type = std::nullopt) {
   if (!batch.y.defined()) {
     return StatusOr<Series>(Status::invalid_argument(std::string(where) + " requires a defined label vector."));
   }
   if (batch.y.numel() != expected_samples) {
     return StatusOr<Series>(Status::shape_mismatch(std::string(where) + " label count must match sample count."));
   }
-  Series y = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+  Series y = batch.y.to(type.value_or(wide_for(batch.y))).reshape({batch.y.numel()});
   if (has_nan(y)) {
     return StatusOr<Series>(Status::invalid_argument(
         std::string(where) + " does not support NaN labels; impute/drop missing labels before learn()."));
@@ -179,8 +176,25 @@ struct DenseFeatureMatrix {
 }
 
 [[nodiscard]] Series prepend_intercept(const Series& x_rows) {
-  const Series ones = pluss::series::ones({x_rows.sizes()[0], 1}, f64_on(x_rows.platform()));
+  const Series ones = pluss::series::ones({x_rows.sizes()[0], 1}, config_like(x_rows));
   return ones.unite({x_rows}, 1);
+}
+
+constexpr double kProbabilityFloor = 1e-9;
+// The squared ratio of the Cholesky factor's largest and smallest diagonal values never exceeds the condition number
+// of the matrix it factors, so a warning from it is not a false alarm.
+// One for every coefficient but the first, which is the intercept and is not penalized.
+[[nodiscard]] Series unpenalized_first_(std::int64_t count, const Series& like) {
+  return pluss::series::zeros({1}, config_like(like)).unite({pluss::series::ones({count - 1}, config_like(like))}, 0);
+}
+
+void warn_if_ill_conditioned_(const Series& factor) {
+  const std::int64_t p = factor.sizes()[0];
+  const Series diagonal = factor.reshape({p * p}).index_select(0, pluss::series::arange(0, static_cast<double>(p * p), static_cast<double>(p + 1),
+      Config{}.with_dtype(ScalarType::Int64).with_platform(factor.platform()))).abs();
+  const ::pluss::detail::ResultRead checking;  // two numbers, to decide whether to warn
+  const double ratio = value_of(diagonal.max()) / value_of(diagonal.min());
+  ::pluss::ai::detail::warn_if_ill_conditioned(ratio * ratio, factor.scalar_type(), "Linear regression");
 }
 
 [[nodiscard]] StatusOr<Series> solve_ridge_least_squares(const Series& design,
@@ -202,26 +216,23 @@ struct DenseFeatureMatrix {
   Series rhs = xt.matmul(labels.reshape({labels.numel(), 1}));
 
   if (lambda > 0.0) {
-    Series ridge_diag = pluss::series::ones({feature_dim}, f64_on(platform)).mul(lambda);
-    if (fit_intercept) {
-      const Series idx0 = make_index_series(std::vector<std::int64_t>{0}, platform);
-      ridge_diag = pluss::index_put(ridge_diag,
-                                    std::vector<Series>{idx0},
-                                    pluss::series::zeros({1}, f64_on(platform)),
-                                    false);
-    }
-    gram = gram.add(pluss::series::eye(feature_dim, feature_dim, f64_on(platform)).mul(ridge_diag.reshape({1, feature_dim})));
+    Series ridge_diag = fit_intercept ? unpenalized_first_(feature_dim, design).mul(lambda)
+                                      : pluss::series::ones({feature_dim}, config_like(design)).mul(lambda);
+    gram = gram.add(pluss::series::eye(feature_dim, feature_dim, config_like(design)).mul(ridge_diag.reshape({1, feature_dim})));
   }
 
-  const Series eye = pluss::series::eye(feature_dim, feature_dim, f64_on(platform));
+  const Series eye = pluss::series::eye(feature_dim, feature_dim, config_like(design));
   const std::array<double, 7> jitters{0.0, 1e-12, 1e-10, 1e-8, 1e-6, 1e-4, 1e-2};
   for (double jitter : jitters) {
     try {
       Series g = gram;
       if (jitter > 0.0) g = g.add(eye.mul(jitter));
-      const Series chol = pluss::subsp::math::linalg::cholesky(g, false).to(platform, ScalarType::Float64);
-      const Series beta = pluss::subsp::math::linalg::cholesky_solve(rhs, chol, false).reshape({feature_dim}).to(platform, ScalarType::Float64);
-      if (all_finite(beta)) return StatusOr<Series>(beta);
+      const Series chol = for_solver(g).linearalg.cholesky();
+      const Series beta = chol.linearalg.cholesky_solve(for_solver(rhs)).reshape({feature_dim}).to(design.scalar_type());
+      if (all_finite(beta)) {
+        warn_if_ill_conditioned_(chol);
+        return StatusOr<Series>(beta);
+      }
     } catch (const std::exception&) {
     }
   }
@@ -230,15 +241,14 @@ struct DenseFeatureMatrix {
   Series x_aug = design;
   Series y_aug = labels.reshape({labels.numel(), 1});
   if (lambda > 0.0) {
-    Series penalty = pluss::series::eye(feature_dim, feature_dim, f64_on(platform)).mul(std::sqrt(lambda));
-    if (fit_intercept) {
-      const Series idx0 = make_index_series(std::vector<std::int64_t>{0}, penalty.platform());
-      penalty = pluss::index_put(penalty, std::vector<Series>{idx0, idx0}, pluss::series::zeros({1}, f64_on(penalty.platform())), false);
-    }
+    Series penalty = pluss::series::eye(feature_dim, feature_dim, config_like(design)).mul(std::sqrt(lambda));
+    if (fit_intercept) penalty = penalty.mul(unpenalized_first_(feature_dim, design).reshape({1, feature_dim}));
     x_aug = x_aug.unite({penalty}, 0);
-    y_aug = y_aug.unite({pluss::series::zeros({feature_dim, 1}, f64_on(platform))}, 0);
+    y_aug = y_aug.unite({pluss::series::zeros({feature_dim, 1}, config_like(design))}, 0);
   }
-  const Series beta = pluss::subsp::math::linalg::pinverse(x_aug, pinv_rcond).matmul(y_aug).reshape({feature_dim});
+  const Series x_solve = for_solver(x_aug);
+  const Series beta = x_solve.linearalg.pinverse(std::max(pinv_rcond, epsilon_of(x_solve.scalar_type())))
+                          .matmul(y_aug.to(x_solve.scalar_type())).reshape({feature_dim}).to(design.scalar_type());
   if (all_finite(beta)) return StatusOr<Series>(beta);
   return StatusOr<Series>(Status::numerical_failure("Linear regression failed to produce finite coefficients."));
 }
@@ -285,9 +295,9 @@ struct LinearPenalty {
   Series penalized = weights;
   if (fit_intercept) {
     const Series idx0 = make_index_series(std::vector<std::int64_t>{0}, penalized.platform());
-    penalized = pluss::index_put(penalized, std::vector<Series>{idx0}, pluss::series::zeros({1}, f64_on(penalized.platform())), false);
+    penalized = pluss::index_put(penalized, std::vector<Series>{idx0}, pluss::series::zeros({1}, config_like(penalized)), false);
   }
-  return 0.5 * lambda_l2 * penalized.square().sum().item<double>();
+  return 0.5 * lambda_l2 * value_of(penalized.square().sum());
 }
 
 [[nodiscard]] double linear_l1_term(const Series& weights, bool fit_intercept, double lambda_l1) {
@@ -295,9 +305,9 @@ struct LinearPenalty {
   Series penalized = weights;
   if (fit_intercept) {
     const Series idx0 = make_index_series(std::vector<std::int64_t>{0}, penalized.platform());
-    penalized = pluss::index_put(penalized, std::vector<Series>{idx0}, pluss::series::zeros({1}, f64_on(penalized.platform())), false);
+    penalized = pluss::index_put(penalized, std::vector<Series>{idx0}, pluss::series::zeros({1}, config_like(penalized)), false);
   }
-  return lambda_l1 * penalized.abs().sum().item<double>();
+  return lambda_l1 * value_of(penalized.abs().sum());
 }
 
 [[nodiscard]] StatusOr<Series> solve_elastic_least_squares(const Series& design,
@@ -317,10 +327,10 @@ struct LinearPenalty {
     return StatusOr<Series>(Status::invalid_argument(std::string(where) + " requires positive max_iterations and tolerance."));
   }
 
-  Series weights = pluss::series::zeros({p}, f64_on(design.platform()));
+  Series weights = pluss::series::zeros({p}, config_like(design));
   const Series design_t = design.transpose(0, 1);
   const Series col_sq_sum = design.square().sum(0, false);
-  const double max_col_sq = col_sq_sum.max().reshape({1}).host<double>().front();
+  const double max_col_sq = value_of(col_sq_sum.max());
   double lipschitz = (std::isfinite(max_col_sq) ? max_col_sq : 0.0) / static_cast<double>(n);
   lipschitz += std::max(0.0, lambda_l2);
   if (!(lipschitz > 0.0) || !std::isfinite(lipschitz)) {
@@ -337,7 +347,7 @@ struct LinearPenalty {
       Series ridge = weights;
       if (fit_intercept) {
         const Series idx0 = make_index_series(std::vector<std::int64_t>{0}, ridge.platform());
-        ridge = pluss::index_put(ridge, std::vector<Series>{idx0}, pluss::series::zeros({1}, f64_on(ridge.platform())), false);
+        ridge = pluss::index_put(ridge, std::vector<Series>{idx0}, pluss::series::zeros({1}, config_like(ridge)), false);
       }
       grad = grad.add(ridge.mul(lambda_l2));
     }
@@ -352,13 +362,13 @@ struct LinearPenalty {
     }
 
     const Series next_pred = design.matmul(w_next.reshape({p, 1})).reshape({n});
-    const double data_loss = 0.5 * next_pred.sub(labels).square().mean().item<double>();
+    const double data_loss = 0.5 * value_of(next_pred.sub(labels).square().mean());
     const double loss = data_loss + linear_l2_term(w_next, fit_intercept, lambda_l2) + linear_l1_term(w_next, fit_intercept, lambda_l1);
     if (!std::isfinite(loss)) {
       return StatusOr<Series>(Status::numerical_failure(std::string(where) + " encountered non-finite objective."));
     }
 
-    const double step_inf = w_next.sub(weights).abs().max().reshape({1}).host<double>().front();
+    const double step_inf = value_of(w_next.sub(weights).abs().max());
     if (step_inf <= tolerance || std::abs(prev_loss - loss) <= tolerance) {
       weights = w_next;
       break;
@@ -390,10 +400,10 @@ struct LinearPenalty {
     return StatusOr<Series>(Status::invalid_argument(std::string(where) + " requires finite robust_transition > 0."));
   }
 
-  Series weights = pluss::series::zeros({p}, f64_on(design.platform()));
+  Series weights = pluss::series::zeros({p}, config_like(design));
   const Series design_t = design.transpose(0, 1);
   const Series col_sq_sum = design.square().sum(0, false);
-  const double max_col_sq = col_sq_sum.max().reshape({1}).host<double>().front();
+  const double max_col_sq = value_of(col_sq_sum.max());
   // Lipschitz upper bound for Huber gradient in prediction space is 1.
   double lipschitz = (std::isfinite(max_col_sq) ? max_col_sq : 0.0) / static_cast<double>(n);
   lipschitz += std::max(0.0, lambda_l2);
@@ -414,7 +424,7 @@ struct LinearPenalty {
       Series ridge = weights;
       if (fit_intercept) {
         const Series idx0 = make_index_series(std::vector<std::int64_t>{0}, ridge.platform());
-        ridge = pluss::index_put(ridge, std::vector<Series>{idx0}, pluss::series::zeros({1}, f64_on(ridge.platform())), false);
+        ridge = pluss::index_put(ridge, std::vector<Series>{idx0}, pluss::series::zeros({1}, config_like(ridge)), false);
       }
       grad = grad.add(ridge.mul(lambda_l2));
     }
@@ -434,12 +444,12 @@ struct LinearPenalty {
     const Series quadratic = next_abs.clamp_max(robust_transition);
     const Series linear = next_abs.sub(quadratic);
     const Series huber_loss = quadratic.square().mul(0.5).add(linear.mul(robust_transition)).mean();
-    const double loss = huber_loss.host<double>().front() + linear_l2_term(w_next, fit_intercept, lambda_l2) + linear_l1_term(w_next, fit_intercept, lambda_l1);
+    const double loss = value_of(huber_loss) + linear_l2_term(w_next, fit_intercept, lambda_l2) + linear_l1_term(w_next, fit_intercept, lambda_l1);
     if (!std::isfinite(loss)) {
       return StatusOr<Series>(Status::numerical_failure(std::string(where) + " encountered non-finite objective."));
     }
 
-    const double step_inf = w_next.sub(weights).abs().max().reshape({1}).host<double>().front();
+    const double step_inf = value_of(w_next.sub(weights).abs().max());
     if (step_inf <= tolerance || std::abs(prev_loss - loss) <= tolerance) {
       weights = w_next;
       break;
@@ -462,22 +472,24 @@ struct LinearPenalty {
   if (n <= 0 || p <= 0) {
     return StatusOr<Series>(Status::invalid_argument(std::string(where) + " requires non-empty design matrix."));
   }
-  Series y = labels01.to(ScalarType::Float64).reshape({n}).clamp(0.0, 1.0);
-  Series weights = pluss::series::zeros({p}, f64_on(design.platform()));
+  Series y = labels01.to(design.scalar_type()).reshape({n}).clamp(0.0, 1.0);
+  // Probabilities stay this far from 0 and 1, so that their logarithms are finite in the computing type.
+  const double floor = std::max(kProbabilityFloor, epsilon_of(design.scalar_type()));
+  Series weights = pluss::series::zeros({p}, config_like(design));
   const Series design_t = design.transpose(0, 1);
-  const Series eye = pluss::series::eye(p, p, f64_on(design.platform()));
+  const Series eye = pluss::series::eye(p, p, config_like(design));
   const Series idx0 = make_index_series(std::vector<std::int64_t>{0}, design.platform());
 
   double prev_loss = std::numeric_limits<double>::infinity();
   for (std::int64_t iter = 0; iter < max_iterations; ++iter) {
     const Series logits = design.matmul(weights.reshape({p, 1})).reshape({n});
-    const Series probs = logits.sigmoid().clamp(1e-9, 1.0 - 1e-9);
+    const Series probs = logits.sigmoid().clamp(floor, 1.0 - floor);
     const Series err = probs.sub(y);
     Series grad = design_t.matmul(err.reshape({n, 1})).div(static_cast<double>(n)).reshape({p});
     if (lambda_l2 > 0.0) {
       Series ridge = weights;
       if (fit_intercept) {
-        ridge = pluss::index_put(ridge, std::vector<Series>{idx0}, pluss::series::zeros({1}, f64_on(ridge.platform())), false);
+        ridge = pluss::index_put(ridge, std::vector<Series>{idx0}, pluss::series::zeros({1}, config_like(ridge)), false);
       }
       grad = grad.add(ridge.mul(lambda_l2));
     }
@@ -486,24 +498,25 @@ struct LinearPenalty {
     if (lambda_l2 > 0.0) {
       Series reg = eye.mul(lambda_l2);
       if (fit_intercept) {
-        reg = pluss::index_put(reg, std::vector<Series>{idx0, idx0}, pluss::series::zeros({1}, f64_on(reg.platform())), false);
+        reg = pluss::index_put(reg, std::vector<Series>{idx0, idx0}, pluss::series::zeros({1}, config_like(reg)), false);
       }
       hessian = hessian.add(reg);
     }
-    const Series delta =
-        pluss::subsp::math::linalg::pinverse(hessian.add(eye.mul(1e-12)), 1e-12).matmul(grad.reshape({p, 1})).reshape({p});
+    const Series damped = for_solver(hessian.add(eye.mul(1e-12)));
+    const Series delta = damped.linearalg.pinverse(std::max(1e-12, epsilon_of(damped.scalar_type())))
+                             .matmul(grad.reshape({p, 1}).to(damped.scalar_type())).reshape({p}).to(weights.scalar_type());
     const Series next = weights.sub(delta);
     if (!all_finite(next)) {
       return StatusOr<Series>(Status::numerical_failure(std::string(where) + " produced non-finite coefficients."));
     }
-    const Series p_next = design.matmul(next.reshape({p, 1})).reshape({n}).sigmoid().clamp(1e-9, 1.0 - 1e-9);
+    const Series p_next = design.matmul(next.reshape({p, 1})).reshape({n}).sigmoid().clamp(floor, 1.0 - floor);
     const Series bce = y.mul(p_next.log()).add(y.mul(-1.0).add(1.0).mul(p_next.mul(-1.0).add(1.0).log())).mul(-1.0);
     Series ridge = next;
     if (fit_intercept) {
-      ridge = pluss::index_put(ridge, std::vector<Series>{idx0}, pluss::series::zeros({1}, f64_on(ridge.platform())), false);
+      ridge = pluss::index_put(ridge, std::vector<Series>{idx0}, pluss::series::zeros({1}, config_like(ridge)), false);
     }
-    const double loss = bce.mean().item<double>() + 0.5 * lambda_l2 * ridge.square().sum().item<double>();
-    const double step = delta.abs().max().reshape({1}).host<double>().front();
+    const double loss = value_of(bce.mean()) + 0.5 * lambda_l2 * value_of(ridge.square().sum());
+    const double step = value_of(delta.abs().max());
     weights = next;
     if (step <= tolerance || std::abs(prev_loss - loss) <= tolerance) break;
     prev_loss = loss;
@@ -515,8 +528,9 @@ struct LinearPenalty {
                                                   const Series& prediction,
                                                   const std::vector<MetricKind>& requested,
                                                   double quantile) {
-  const Series y = truth.to(ScalarType::Float64).reshape({truth.numel()});
-  const Series yhat = prediction.to(ScalarType::Float64).reshape({prediction.numel()});
+  const ScalarType type = compute_type(prediction);
+  const Series y = truth.to(type).reshape({truth.numel()});
+  const Series yhat = prediction.to(type).reshape({prediction.numel()});
   if (y.numel() != yhat.numel()) {
     return StatusOr<Series>(Status::shape_mismatch("assess regression metrics require equal truth/prediction lengths."));
   }
@@ -532,13 +546,13 @@ struct LinearPenalty {
   const Series sse = err.square().sum();
   const Series mse = err.square().mean();
   const Series mae = err.abs().mean();
-  const Series neg_indicator = residual.lt(0.0).to(ScalarType::Float64);
+  const Series neg_indicator = residual.lt(0.0).to(type);
   const Series quantile_loss = residual.mul(quantile).sub(residual.mul(neg_indicator)).mean();
   const Series y_centered = y.sub(y.mean());
   const Series sst = y_centered.square().sum();
-  const Series zero = pluss::series::zeros_like(sst, ScalarType::Float64);
-  const Series one = pluss::series::ones_like(sst, ScalarType::Float64);
-  const Series sse_small = sse.le(std::numeric_limits<double>::epsilon()).to(ScalarType::Float64);
+  const Series zero = pluss::series::zeros_like(sst);
+  const Series one = pluss::series::ones_like(sst);
+  const Series sse_small = sse.le(std::numeric_limits<double>::epsilon()).to(type);
   const Series r2 = pluss::series::where(sst.gt(std::numeric_limits<double>::epsilon()), one.sub(sse.div(sst)), pluss::series::where(one, zero, sse_small));
 
   std::vector<Series> out{};
@@ -565,13 +579,13 @@ struct LinearPenalty {
     }
   }
   if (out.empty()) {
-    return StatusOr<Series>(pluss::make_series(std::vector<double>{}, {0}, f64_on(y.platform())));
+    return StatusOr<Series>(pluss::make_series(std::vector<double>{}, {0}, config_like(y)));
   }
   Series merged = out.front();
   for (std::size_t i = 1; i < out.size(); ++i) {
     merged = merged.unite({out[i]}, 0);
   }
-  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(y.platform(), ScalarType::Float64));
+  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(y.platform(), type));
 }
 
 [[nodiscard]] Status validate_linear_regression_options(const LinearFamilyOptions& options) {
@@ -707,7 +721,7 @@ struct LinearPenalty {
                                      bool distance_weighted) {
   const std::int64_t nq = query_rows.sizes()[0];
   const std::int64_t nt = train_rows.sizes()[0];
-  const auto yv = y_train.to(pluss::pCPU, ScalarType::Float64).reshape({y_train.numel()}).contiguous().host<double>().array().data;
+  const auto yv = host_values(y_train.to(pluss::pCPU, ScalarType::Float64).reshape({y_train.numel()}).contiguous());
   const std::int64_t kk = std::max<std::int64_t>(1, std::min<std::int64_t>(k, nt));
   std::vector<double> out(static_cast<std::size_t>(nq), 0.0);
   constexpr double eps = 1e-12;
@@ -722,7 +736,7 @@ struct LinearPenalty {
   if (!knn_or.ok()) return pluss::make_series(out, {nq}, f64_cpu());
   const KNearestResult knn = knn_or.move_value();
   const auto knn_idx = knn.indices.to(pluss::pCPU, ScalarType::Int64).reshape({knn.indices.numel()}).host<std::int64_t>().array().data;
-  const auto knn_d2 = knn.distances2.to(pluss::pCPU, ScalarType::Float64).reshape({knn.distances2.numel()}).host<double>().array().data;
+  const auto knn_d2 = host_values(knn.distances2.to(pluss::pCPU, ScalarType::Float64).reshape({knn.distances2.numel()}));
 
   for (std::int64_t qi = 0; qi < nq; ++qi) {
     std::vector<std::pair<double, std::int64_t>> best{};
@@ -775,9 +789,9 @@ struct LinearPenalty {
   const std::int64_t nq = query_rows.sizes()[0];
   const std::int64_t nt = train_rows.sizes()[0];
   const std::int64_t d = train_rows.sizes()[1];
-  const auto qv = query_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
-  const auto tv = train_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
-  const auto yv = y_train.to(pluss::pCPU, ScalarType::Float64).reshape({y_train.numel()}).contiguous().host<double>().array().data;
+  const auto qv = host_values(query_rows.to(pluss::pCPU, ScalarType::Float64).contiguous());
+  const auto tv = host_values(train_rows.to(pluss::pCPU, ScalarType::Float64).contiguous());
+  const auto yv = host_values(y_train.to(pluss::pCPU, ScalarType::Float64).reshape({y_train.numel()}).contiguous());
   const std::int64_t kk = std::max<std::int64_t>(1, std::min<std::int64_t>(fallback_k, nt));
   const double radius2 = radius * radius;
   std::vector<double> out(static_cast<std::size_t>(nq), 0.0);
@@ -860,13 +874,13 @@ struct LinearPenalty {
 
   constexpr double eps = 1e-12;
   const Series d2_knn = dist2.gather(1, knn_idx);
-  const Series zero_mask = d2_knn.le(eps).to(ScalarType::Float64);
-  const Series has_zero = zero_mask.any(1, true).to(ScalarType::Float64);
-  const Series inv_dist = pluss::series::ones_like(d2_knn, ScalarType::Float64).div(d2_knn.sqrt().add(eps));
+  const Series zero_mask = widen(d2_knn.le(eps));
+  const Series has_zero = widen(zero_mask.any(1, true));
+  const Series inv_dist = pluss::series::ones_like(d2_knn, wide_for(d2_knn)).div(d2_knn.sqrt().add(eps));
   const Series weights = has_zero.mul(zero_mask).add(has_zero.mul(-1.0).add(1.0).mul(inv_dist));
   const Series wsum = weights.sum(1, false);
   const Series ysum = weights.mul(y_knn).sum(1, false);
-  return pluss::series::where(wsum.gt(0.0), ysum.div(wsum), pluss::series::zeros_like(wsum, ScalarType::Float64));
+  return pluss::series::where(wsum.gt(0.0), ysum.div(wsum), pluss::series::zeros_like(wsum, wide_for(wsum)));
 }
 
 [[nodiscard]] Series radius_predict_series(const Series& query_rows,
@@ -878,7 +892,7 @@ struct LinearPenalty {
   const std::int64_t sample_count = train_rows.sizes()[0];
   const std::int64_t query_count = query_rows.sizes()[0];
   const Series dist2 = pairwise_distance2(query_rows, train_rows);
-  const Series mask = dist2.le(radius * radius).to(ScalarType::Float64);
+  const Series mask = widen(dist2.le(radius * radius));
   const Series in_count = mask.sum(1, false).reshape({query_count});
   const Series fallback = knn_predict_series(query_rows, train_rows, y_train, fallback_k, distance_weighted);
   const Series y_train_2d =
@@ -887,9 +901,9 @@ struct LinearPenalty {
   Series radius_pred = pluss::series::undefined();
   if (distance_weighted) {
     constexpr double eps = 1e-12;
-    const Series zero_mask = dist2.le(eps).to(ScalarType::Float64).mul(mask);
-    const Series has_zero = zero_mask.any(1, true).to(ScalarType::Float64);
-    const Series inv_dist = pluss::series::ones_like(dist2, ScalarType::Float64).div(dist2.sqrt().add(eps));
+    const Series zero_mask = widen(dist2.le(eps)).mul(mask);
+    const Series has_zero = widen(zero_mask.any(1, true));
+    const Series inv_dist = pluss::series::ones_like(dist2, wide_for(dist2)).div(dist2.sqrt().add(eps));
     const Series weights = has_zero.mul(zero_mask).add(has_zero.mul(-1.0).add(1.0).mul(inv_dist).mul(mask));
     const Series wsum = weights.sum(1, false);
     const Series ysum = weights.mul(y_train_2d).sum(1, false);
@@ -996,20 +1010,20 @@ public:
         if (options_.distance_weighted) {
           constexpr double eps = 1e-12;
           const Series d2_knn = dist2.gather(1, knn_idx);
-          const Series zero_mask = d2_knn.le(eps).to(ScalarType::Float64);
-          const Series has_zero = zero_mask.any(1, true).to(ScalarType::Float64);
-          const Series inv_dist = pluss::series::ones_like(d2_knn, ScalarType::Float64).div(d2_knn.sqrt().add(eps));
+          const Series zero_mask = widen(d2_knn.le(eps));
+          const Series has_zero = widen(zero_mask.any(1, true));
+          const Series inv_dist = pluss::series::ones_like(d2_knn, wide_for(d2_knn)).div(d2_knn.sqrt().add(eps));
           const Series weights = has_zero.mul(zero_mask).add(has_zero.mul(-1.0).add(1.0).mul(inv_dist));
           const Series wsum = weights.sum(1, false);
           const Series ysum = weights.mul(y_knn).sum(1, false);
-          pred = pluss::series::where(wsum.gt(0.0), ysum.div(wsum), pluss::series::zeros_like(wsum, ScalarType::Float64));
+          pred = pluss::series::where(wsum.gt(0.0), ysum.div(wsum), pluss::series::zeros_like(wsum, wide_for(wsum)));
         } else {
           pred = y_knn.mean(1, false);
         }
       }
     }
 
-    return StatusOr<Series>(pred.to(matrix.original_platform, ScalarType::Float64));
+    return StatusOr<Series>(pred.to(matrix.original_platform, wide_on(matrix.original_platform)));
   }
 
   [[nodiscard]] StatusOr<Series> assess(const LabeledBatch& batch,
@@ -1023,7 +1037,7 @@ public:
     StatusOr<Series> pred_or = infer(batch.features);
     if (!pred_or.ok()) return StatusOr<Series>(pred_or.status());
 
-    const Series truth = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+    const Series truth = batch.y.to(wide_for(batch.y)).reshape({batch.y.numel()});
     if (has_nan(truth)) {
       return StatusOr<Series>(Status::invalid_argument("NeighborRegressor::assess requires finite labels."));
     }
@@ -1073,6 +1087,10 @@ public:
     mean_ = state[3];
     scale_ = state[4];
     return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    return move_fitted(where, {&x_train_, &y_train_, &mean_, &scale_});
   }
 
 private:
@@ -1135,6 +1153,7 @@ public:
     } else {
       x_train_ = matrix.x_rows.contiguous();
       y_train_ = y_or.value().reshape({sample_count_}).to(trees::real_of(platform)).to(platform);
+      impurity_floor_ = trees::impurity_floor(y_train_);
     }
 
     nodes_.clear();
@@ -1185,7 +1204,7 @@ public:
     StatusOr<Series> pred_or = infer(batch.features);
     if (!pred_or.ok()) return StatusOr<Series>(pred_or.status());
 
-    const Series truth = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+    const Series truth = batch.y.to(wide_for(batch.y)).reshape({batch.y.numel()});
     if (has_nan(truth)) {
       return StatusOr<Series>(Status::invalid_argument("TreeRegressor::assess requires finite labels."));
     }
@@ -1241,6 +1260,11 @@ public:
     }
     x_train_host_.clear();
     y_train_host_.clear();
+    return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
     return Status::success();
   }
 
@@ -1339,7 +1363,7 @@ private:
 
     const bool depth_limited = options_.max_depth >= 0 && depth >= options_.max_depth;
     const bool size_limited = n < options_.min_samples_split || n < (2 * options_.min_samples_leaf);
-    constexpr double impurity_floor = 1e-14;
+    const double impurity_floor = impurity_floor_;
     if (depth_limited || size_limited || parent_impurity <= impurity_floor) {
       return node_index;
     }
@@ -1548,7 +1572,7 @@ private:
     std::vector<std::int64_t> candidates(static_cast<std::size_t>(feature_count_));
     std::iota(candidates.begin(), candidates.end(), static_cast<std::int64_t>(0));
     if (options_.max_features > 0 && options_.max_features < feature_count_) {
-      std::shuffle(candidates.begin(), candidates.end(), feature_rng_);
+      ::pluss::detail::portable_shuffle(candidates.begin(), candidates.end(), feature_rng_);
       candidates.resize(static_cast<std::size_t>(options_.max_features));
       std::sort(candidates.begin(), candidates.end());
     }
@@ -1603,6 +1627,7 @@ private:
   std::int64_t feature_count_{0};
   std::vector<double> x_train_host_{};
   std::vector<double> y_train_host_{};
+  double impurity_floor_ = 1e-14;  // below this a node is pure; set from the labels while a GPU tree grows
   Series x_train_ = pluss::series::undefined();  // the training data, kept here only while a GPU tree grows
   Series y_train_ = pluss::series::undefined();
   std::vector<trees::Node> nodes_{};
@@ -1633,7 +1658,7 @@ public:
 
     StatusOr<Series> y_or = to_label_vector(batch, matrix.sample_count, "BayesRegressor::learn");
     if (!y_or.ok()) return y_or.status();
-    Series y = y_or.move_value().to(ScalarType::Float64).reshape({matrix.sample_count});
+    Series y = widen(y_or.move_value()).reshape({matrix.sample_count});
     likelihood_ = resolved_bayes_likelihood(options_);
     Series design = prepend_intercept(matrix.x_rows);
     StatusOr<Series> beta_or = [&]() -> StatusOr<Series> {
@@ -1707,7 +1732,7 @@ public:
     if (!all_finite(pred)) {
       return StatusOr<Series>(Status::numerical_failure("BayesRegressor::infer produced non-finite predictions."));
     }
-    return StatusOr<Series>(pred.to(matrix.original_platform, ScalarType::Float64));
+    return StatusOr<Series>(pred.to(matrix.original_platform, wide_on(matrix.original_platform)));
   }
 
   [[nodiscard]] StatusOr<Series> assess(const LabeledBatch& batch,
@@ -1721,7 +1746,7 @@ public:
     StatusOr<Series> pred_or = infer(batch.features);
     if (!pred_or.ok()) return StatusOr<Series>(pred_or.status());
 
-    const Series truth = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+    const Series truth = batch.y.to(wide_for(batch.y)).reshape({batch.y.numel()});
     if (has_nan(truth)) {
       return StatusOr<Series>(Status::invalid_argument("BayesRegressor::assess requires finite labels."));
     }
@@ -1755,6 +1780,10 @@ public:
                       : BayesLikelihood::Gaussian;
     beta_ = state[1];
     return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    return move_fitted(where, {&beta_});
   }
 
 private:
@@ -1805,15 +1834,14 @@ public:
     const Platform platform = matrix.x_rows.platform();
     const Series x_train = matrix.x_rows.contiguous();
     // The rows one member trains on, with their targets, where the features are.
-    const auto member_batch = [&](const std::vector<std::int64_t>& row_ids, const std::vector<double>& targets) {
+    const auto member_batch = [&](const Series& row_ids, const Series& targets) {
       return LabeledBatch{
-          .features = FeatureBatch{.x = x_train.index_select(0, trees::indices_on(row_ids, platform)),
-                                   .layout = ObservationLayout::Rows},
-          .y = trees::reals_on(targets, platform),
+          .features = FeatureBatch{.x = x_train.index_select(0, row_ids), .layout = ObservationLayout::Rows},
+          .y = targets,
       };
     };
-    const std::vector<double> y_train_host =
-        y_train.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
+    // The targets stay where the features are; the rows each member draws are host numbers placed with them.
+    const Series y_dev = y_train.to(platform, trees::real_of(platform));
 
     feature_count_ = matrix.feature_count;
     sample_count_ = matrix.sample_count;
@@ -1837,9 +1865,8 @@ public:
     }
 
     auto train_bagged_member = [&](std::int64_t learner_index,
-                                   const std::vector<double>& targets) -> StatusOr<EnsembleMember> {
+                                   const Series& targets) -> StatusOr<EnsembleMember> {
       std::mt19937_64 rng(splitmix64(base_seed + static_cast<std::uint64_t>(learner_index)));
-      std::uniform_int_distribution<std::int64_t> row_dist(0, sample_count_ - 1);
 
       // Every tree sees all the features; a random forest draws its `mtry` candidates again at every split, inside the tree.
       std::vector<std::int64_t> feature_ids(static_cast<std::size_t>(feature_count_));
@@ -1847,10 +1874,11 @@ public:
 
       std::vector<std::int64_t> row_ids(static_cast<std::size_t>(subsample_count), 0);
       for (std::int64_t i = 0; i < subsample_count; ++i) {
-        row_ids[static_cast<std::size_t>(i)] = row_dist(rng);
+        row_ids[static_cast<std::size_t>(i)] = static_cast<std::int64_t>(::pluss::detail::portable_below(rng, static_cast<std::uint64_t>(sample_count_)));
       }
 
-      const LabeledBatch sub_batch = member_batch(row_ids, gather_rows(targets, row_ids));
+      const Series drawn = trees::indices_on(row_ids, platform);
+      const LabeledBatch sub_batch = member_batch(drawn, targets.index_select(0, drawn));
 
       auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
           .criterion = TreeCriterion::Mse,
@@ -1872,24 +1900,17 @@ public:
     };
 
     if (options_.method == EnsembleMethod::GradientBoost) {
-      initial_prediction_ =
-          std::accumulate(y_train_host.begin(), y_train_host.end(), 0.0) / static_cast<double>(sample_count_);
-      std::vector<double> running_prediction(static_cast<std::size_t>(sample_count_), initial_prediction_);
+      initial_prediction_ = value_of(y_dev.mean());
+      Series running_prediction = pluss::series::full_like(y_dev, initial_prediction_);
       std::vector<std::int64_t> feature_ids(static_cast<std::size_t>(feature_count_));
       std::iota(feature_ids.begin(), feature_ids.end(), static_cast<std::int64_t>(0));
       std::mt19937_64 rng(splitmix64(base_seed));
 
       for (std::int64_t l = 0; l < learner_count; ++l) {
-        std::vector<std::int64_t> row_ids =
-            draw_stochastic_boost_rows(rng, sample_count_, subsample_count);
-        std::vector<double> residual_targets(static_cast<std::size_t>(subsample_count), 0.0);
-        for (std::int64_t i = 0; i < subsample_count; ++i) {
-          const std::int64_t row = row_ids[static_cast<std::size_t>(i)];
-          residual_targets[static_cast<std::size_t>(i)] =
-              y_train_host[static_cast<std::size_t>(row)] - running_prediction[static_cast<std::size_t>(row)];
-        }
-
-        const LabeledBatch sub_batch = member_batch(row_ids, residual_targets);
+        const Series row_ids =
+            trees::indices_on(draw_stochastic_boost_rows(rng, sample_count_, subsample_count), platform);
+        const Series residual = y_dev.sub(running_prediction);
+        const LabeledBatch sub_batch = member_batch(row_ids, residual.index_select(0, row_ids));
 
         auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
             .criterion = TreeCriterion::Mse,
@@ -1901,12 +1922,8 @@ public:
               + std::to_string(l) + ".");
         }
 
-        const std::vector<double> update_values = trees::host_reals(tree->values_for(x_train));
-
         const double step = learning_rate_;
-        for (std::int64_t i = 0; i < sample_count_; ++i) {
-          running_prediction[static_cast<std::size_t>(i)] += step * update_values[static_cast<std::size_t>(i)];
-        }
+        running_prediction = running_prediction.add(tree->values_for(x_train).mul(step));
 
         EnsembleMember member{};
         member.tree = std::move(tree);
@@ -1914,26 +1931,21 @@ public:
         member.weight = step;
         learners_.push_back(std::move(member));
 
-        double residual_mse = 0.0;
-        for (std::int64_t i = 0; i < sample_count_; ++i) {
-          const double e = y_train_host[static_cast<std::size_t>(i)] - running_prediction[static_cast<std::size_t>(i)];
-          residual_mse += e * e;
-        }
-        residual_mse /= static_cast<double>(sample_count_);
+        const Series error = y_dev.sub(running_prediction);
+        const double residual_mse = value_of(error.mul(error).mean());
         if (residual_mse <= options.tolerance) {
           break;
         }
       }
     } else if (options_.method == EnsembleMethod::AdaBoost) {
-      std::vector<double> sample_weights(static_cast<std::size_t>(sample_count_), 1.0 / static_cast<double>(sample_count_));
+      Series sample_weights = pluss::series::full_like(y_dev, 1.0 / static_cast<double>(sample_count_));
       std::vector<std::int64_t> feature_ids(static_cast<std::size_t>(feature_count_));
       std::iota(feature_ids.begin(), feature_ids.end(), static_cast<std::int64_t>(0));
       std::mt19937_64 rng(splitmix64(base_seed));
 
       for (std::int64_t l = 0; l < learner_count; ++l) {
-        std::vector<std::int64_t> row_ids =
-            draw_weighted_bootstrap_rows(rng, sample_weights, sample_count_);
-        const LabeledBatch sub_batch = member_batch(row_ids, gather_rows(y_train_host, row_ids));
+        const Series row_ids = trees::weighted_draw(rng, sample_weights, sample_count_);
+        const LabeledBatch sub_batch = member_batch(row_ids, y_dev.index_select(0, row_ids));
 
         auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
             .criterion = TreeCriterion::Mse,
@@ -1945,15 +1957,8 @@ public:
               + std::to_string(l) + ".");
         }
 
-        const std::vector<double> pred_values = trees::host_reals(tree->values_for(x_train));
-
-        double max_abs_err = 0.0;
-        std::vector<double> abs_err(static_cast<std::size_t>(sample_count_), 0.0);
-        for (std::int64_t i = 0; i < sample_count_; ++i) {
-          const double e = std::abs(y_train_host[static_cast<std::size_t>(i)] - pred_values[static_cast<std::size_t>(i)]);
-          abs_err[static_cast<std::size_t>(i)] = e;
-          max_abs_err = std::max(max_abs_err, e);
-        }
+        const Series abs_err = y_dev.sub(tree->values_for(x_train)).abs();
+        const double max_abs_err = value_of(abs_err.max());
         if (!(max_abs_err > 0.0)) {
           EnsembleMember member{};
           member.tree = std::move(tree);
@@ -1963,13 +1968,8 @@ public:
           break;
         }
 
-        double weighted_loss = 0.0;
-        std::vector<double> loss(static_cast<std::size_t>(sample_count_), 0.0);
-        for (std::int64_t i = 0; i < sample_count_; ++i) {
-          const double li = std::clamp(abs_err[static_cast<std::size_t>(i)] / max_abs_err, 0.0, 1.0);
-          loss[static_cast<std::size_t>(i)] = li;
-          weighted_loss += sample_weights[static_cast<std::size_t>(i)] * li;
-        }
+        const Series loss = abs_err.div(max_abs_err).clamp(0.0, 1.0);
+        double weighted_loss = value_of(sample_weights.mul(loss).sum());
         weighted_loss = std::clamp(weighted_loss, 1e-12, 1.0 - 1e-12);
         if (weighted_loss >= 0.5) {
           return Status::internal(
@@ -1978,15 +1978,12 @@ public:
         const double beta = weighted_loss / (1.0 - weighted_loss);
         const double alpha = learning_rate_ * std::log(1.0 / beta);
 
-        double norm = 0.0;
-        for (std::int64_t i = 0; i < sample_count_; ++i) {
-          sample_weights[static_cast<std::size_t>(i)] *= std::pow(beta, 1.0 - loss[static_cast<std::size_t>(i)]);
-          norm += sample_weights[static_cast<std::size_t>(i)];
-        }
+        sample_weights = sample_weights.mul(loss.mul(-1.0).add(1.0).mul(std::log(beta)).exp());
+        const double norm = value_of(sample_weights.sum());
         if (!(norm > 0.0) || !std::isfinite(norm)) {
           return Status::numerical_failure("EnsembleRegressor::learn AdaBoost weight normalization failed.");
         }
-        for (double& w : sample_weights) w /= norm;
+        sample_weights = sample_weights.div(norm);
 
         EnsembleMember member{};
         member.tree = std::move(tree);
@@ -1999,7 +1996,7 @@ public:
       const std::int64_t workers = platform == pluss::pCPU ? resolved_parallel_workers(learner_count) : 1;
       if (workers <= 1) {
         for (std::int64_t l = 0; l < learner_count; ++l) {
-          StatusOr<EnsembleMember> member_or = train_bagged_member(l, y_train_host);
+          StatusOr<EnsembleMember> member_or = train_bagged_member(l, y_dev);
           if (!member_or.ok()) return member_or.status();
           learners_.push_back(member_or.move_value());
         }
@@ -2010,7 +2007,7 @@ public:
           futures.reserve(static_cast<std::size_t>(end - start));
           for (std::int64_t l = start; l < end; ++l) {
             futures.emplace_back(std::async(std::launch::async, [&, l]() {
-              return train_bagged_member(l, y_train_host);
+              return train_bagged_member(l, y_dev);
             }));
           }
           for (std::int64_t l = start; l < end; ++l) {
@@ -2097,7 +2094,7 @@ public:
     StatusOr<Series> pred_or = infer(batch.features);
     if (!pred_or.ok()) return StatusOr<Series>(pred_or.status());
 
-    const Series truth = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+    const Series truth = batch.y.to(wide_for(batch.y)).reshape({batch.y.numel()});
     if (has_nan(truth)) {
       return StatusOr<Series>(Status::invalid_argument("EnsembleRegressor::assess requires finite labels."));
     }
@@ -2188,6 +2185,15 @@ public:
     return Status::success();
   }
 
+  Status place(const Placement& where) override {
+    for (auto& member : learners_) {
+      if (!member.tree) continue;
+      Status moved = member.tree->place(where);
+      if (!moved.ok()) return moved;
+    }
+    return Status::success();
+  }
+
 private:
   struct EnsembleMember {
     std::unique_ptr<TreeRegressor> tree{};
@@ -2204,15 +2210,6 @@ private:
     return true;
   }
 
-  [[nodiscard]] static std::vector<double> gather_rows(const std::vector<double>& source,
-                                                       const std::vector<std::int64_t>& row_ids) {
-    std::vector<double> out(static_cast<std::size_t>(row_ids.size()), 0.0);
-    for (std::size_t i = 0; i < row_ids.size(); ++i) {
-      out[i] = source[static_cast<std::size_t>(row_ids[i])];
-    }
-    return out;
-  }
-
   [[nodiscard]] static std::vector<std::int64_t> draw_stochastic_boost_rows(std::mt19937_64& rng,
                                                                              std::int64_t sample_count,
                                                                              std::int64_t subsample_count) {
@@ -2223,20 +2220,8 @@ private:
     }
     std::vector<std::int64_t> rows(static_cast<std::size_t>(sample_count), 0);
     std::iota(rows.begin(), rows.end(), static_cast<std::int64_t>(0));
-    std::shuffle(rows.begin(), rows.end(), rng);
+    ::pluss::detail::portable_shuffle(rows.begin(), rows.end(), rng);
     rows.resize(static_cast<std::size_t>(subsample_count));
-    return rows;
-  }
-
-  [[nodiscard]] static std::vector<std::int64_t> draw_weighted_bootstrap_rows(
-      std::mt19937_64& rng,
-      const std::vector<double>& sample_weights,
-      std::int64_t sample_count) {
-    std::vector<std::int64_t> rows(static_cast<std::size_t>(sample_count), 0);
-    std::discrete_distribution<std::int64_t> dist(sample_weights.begin(), sample_weights.end());
-    for (std::int64_t i = 0; i < sample_count; ++i) {
-      rows[static_cast<std::size_t>(i)] = dist(rng);
-    }
     return rows;
   }
 
@@ -2323,10 +2308,10 @@ private:
   const Series eye = pluss::series::eye(n, n, f64_on(platform));
   const Series a = kernel.add(eye.mul(lambda));
   Series x = pluss::series::zeros({n}, f64_on(platform));
-  Series b = rhs.to(platform, ScalarType::Float64).reshape({n});
+  Series b = rhs.to(platform, wide_on(platform)).reshape({n});
   Series r = b;
   Series p = r;
-  double rs = r.square().sum().reshape({1}).host<double>().front();
+  double rs = value_of(r.square().sum());
   if (!std::isfinite(rs)) {
     return StatusOr<Series>(Status::numerical_failure(std::string(where) + " produced non-finite residual norm."));
   }
@@ -2339,14 +2324,14 @@ private:
   constexpr double eps = 1e-18;
   for (std::int64_t iter = 0; iter < iters; ++iter) {
     const Series ap = a.matmul(p.reshape({n, 1})).reshape({n});
-    const double denom = p.mul(ap).sum().reshape({1}).host<double>().front();
+    const double denom = value_of(p.mul(ap).sum());
     if (!std::isfinite(denom) || std::abs(denom) <= eps) {
       return StatusOr<Series>(Status::numerical_failure(std::string(where) + " encountered unstable CG denominator."));
     }
     const double alpha = rs / denom;
     x = x.add(p.mul(alpha));
     r = r.sub(ap.mul(alpha));
-    const double rs_new = r.square().sum().reshape({1}).host<double>().front();
+    const double rs_new = value_of(r.square().sum());
     if (!std::isfinite(rs_new)) {
       return StatusOr<Series>(Status::numerical_failure(std::string(where) + " produced non-finite CG residual norm."));
     }
@@ -2371,9 +2356,9 @@ private:
   const std::int64_t nq = query_rows.sizes()[0];
   const std::int64_t nt = train_rows.sizes()[0];
   const std::int64_t d = train_rows.sizes()[1];
-  const auto qv = query_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
-  const auto tv = train_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
-  const auto av = alpha.to(pluss::pCPU, ScalarType::Float64).reshape({alpha.numel()}).contiguous().host<double>().array().data;
+  const auto qv = host_values(query_rows.to(pluss::pCPU, ScalarType::Float64).contiguous());
+  const auto tv = host_values(train_rows.to(pluss::pCPU, ScalarType::Float64).contiguous());
+  const auto av = host_values(alpha.to(pluss::pCPU, ScalarType::Float64).reshape({alpha.numel()}).contiguous());
   std::vector<double> out(static_cast<std::size_t>(nq), 0.0);
   for (std::int64_t qi = 0; qi < nq; ++qi) {
     const double* qptr = qv.data() + static_cast<std::size_t>(qi * d);
@@ -2433,7 +2418,8 @@ public:
     } else {
       // Fallback for indefinite kernels (for example sigmoid/polynomial edge cases).
       Series shifted = k_series.add(pluss::series::eye(sample_count_, sample_count_, f64_cpu()).to(x_train_.platform()).mul(lambda_));
-      alpha = pluss::subsp::math::linalg::pinverse(shifted, 1e-12).matmul(y).reshape({sample_count_});
+      const Series solvable = for_solver(shifted);
+      alpha = solvable.linearalg.pinverse().matmul(y.to(solvable.scalar_type())).reshape({sample_count_}).to(shifted.scalar_type());
     }
     if (!all_finite(alpha)) {
       return Status::numerical_failure("KernelRegressor::learn produced non-finite dual coefficients.");
@@ -2465,7 +2451,7 @@ public:
       const Series k_query = kernel_matrix(matrix.x_rows, x_train_, options_.kernel, gamma_);
       pred = k_query.matmul(alpha_.reshape({sample_count_, 1})).reshape({matrix.sample_count});
     }
-    return StatusOr<Series>(pred.to(matrix.original_platform, ScalarType::Float64));
+    return StatusOr<Series>(pred.to(matrix.original_platform, wide_on(matrix.original_platform)));
   }
 
   [[nodiscard]] StatusOr<Series> assess(const LabeledBatch& batch,
@@ -2479,7 +2465,7 @@ public:
     StatusOr<Series> pred_or = infer(batch.features);
     if (!pred_or.ok()) return StatusOr<Series>(pred_or.status());
 
-    const Series truth = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+    const Series truth = batch.y.to(wide_for(batch.y)).reshape({batch.y.numel()});
     if (has_nan(truth)) {
       return StatusOr<Series>(Status::invalid_argument("KernelRegressor::assess requires finite labels."));
     }
@@ -2515,6 +2501,10 @@ public:
     x_train_ = state[1];
     alpha_ = state[2];
     return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    return move_fitted(where, {&x_train_, &alpha_});
   }
 
 private:
@@ -2553,7 +2543,7 @@ public:
     Status option_status = validate_linear_regression_options(options_);
     if (!option_status.ok()) return option_status;
 
-    StatusOr<DenseFeatureMatrix> matrix_or = to_dense_rows(batch.features, "LinearRegressor::learn");
+    StatusOr<DenseFeatureMatrix> matrix_or = to_dense_rows(batch.features, "LinearRegressor::learn", compute_type(batch.features.x));
     if (!matrix_or.ok()) return matrix_or.status();
     DenseFeatureMatrix matrix = matrix_or.move_value();
     if (has_nan(matrix.x_rows)) {
@@ -2561,7 +2551,13 @@ public:
           "LinearRegressor::learn does not support NaN features; apply a nodej::prep imputer before learn().");
     }
 
-    StatusOr<Series> y_or = to_label_vector(batch, matrix.sample_count, "LinearRegressor::learn");
+    if (batch.y.defined()) {
+      const std::string apart = ::pluss::ai::detail::label_mismatch(matrix.x_rows, batch.y, "LinearRegressor::learn");
+      if (!apart.empty()) return Status::invalid_argument(apart);
+    }
+
+    StatusOr<Series> y_or = to_label_vector(batch, matrix.sample_count, "LinearRegressor::learn",
+                                            matrix.x_rows.scalar_type());
     if (!y_or.ok()) return y_or.status();
     Series y = y_or.move_value();
 
@@ -2608,13 +2604,16 @@ public:
     Status ready_status = validate_ready(batch, "infer");
     if (!ready_status.ok()) return StatusOr<Series>(std::move(ready_status));
 
-    StatusOr<DenseFeatureMatrix> matrix_or = to_dense_rows(batch, "LinearRegressor::infer");
+    StatusOr<DenseFeatureMatrix> matrix_or = to_dense_rows(batch, "LinearRegressor::infer", compute_type(batch.x));
     if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
     DenseFeatureMatrix matrix = matrix_or.move_value();
     if (has_nan(matrix.x_rows)) {
       return StatusOr<Series>(Status::invalid_argument(
           "LinearRegressor::infer does not support NaN features; apply the same fitted imputer used for learn()."));
     }
+
+    const std::string apart = ::pluss::ai::detail::model_mismatch(beta_, batch.x, "LinearRegressor::infer");
+    if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
 
     Series design = matrix.x_rows;
     if (options_.fit_intercept) {
@@ -2625,7 +2624,7 @@ public:
     if (!all_finite(pred)) {
       return StatusOr<Series>(Status::numerical_failure("LinearRegressor::infer produced non-finite predictions."));
     }
-    return StatusOr<Series>(pred.to(matrix.original_platform, ScalarType::Float64));
+    return StatusOr<Series>(pred.to(matrix.original_platform, result_type(matrix.original_dtype, pred.scalar_type())));
   }
 
   [[nodiscard]] StatusOr<Series> assess(const LabeledBatch& batch,
@@ -2639,7 +2638,10 @@ public:
     StatusOr<Series> pred_or = infer(batch.features);
     if (!pred_or.ok()) return StatusOr<Series>(pred_or.status());
 
-    const Series truth = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+    const std::string apart = ::pluss::ai::detail::label_mismatch(batch.features.x, batch.y, "LinearRegressor::assess");
+    if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+
+    const Series truth = batch.y.reshape({batch.y.numel()});
     if (has_nan(truth)) {
       return StatusOr<Series>(Status::invalid_argument("LinearRegressor::assess requires finite labels."));
     }
@@ -2667,6 +2669,10 @@ public:
     pinv_rcond_ = meta[2];
     beta_ = state[1];
     return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    return move_fitted(where, {&beta_});
   }
 
 private:
@@ -2738,6 +2744,11 @@ public:
     if (meta.size() < 2) return Status::invalid_argument("FamilyRegressor::load_state invalid metadata.");
     trained_ = meta[0] > 0.5;
     features_ = static_cast<std::int64_t>(meta[1]);
+    return Status::success();
+  }
+
+  Status place(const Placement& where) override {
+    (void)where;  // holds plain numbers, which follow the data
     return Status::success();
   }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/ai/compute.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -108,6 +109,8 @@ struct TextCatOptions {
   double sequence_learning_rate = 5e-2;
   double sequence_dropout = 0.0;
   std::uint64_t sequence_seed = 0;
+  // Where the Sequence backend trains. The default is the CPU; GPU and Auto are as in pluss::ai::TrainPlatform.
+  pluss::ai::TrainPlatform platform = pluss::ai::TrainPlatform::CPU;
 };
 
 struct MatcherOptions {
@@ -123,6 +126,8 @@ struct TaggerOptions {
   TaskBackend backend = TaskBackend::Classic;
   std::int64_t sequence_width = 48;
   std::uint64_t sequence_seed = 0;
+  // Where the Sequence backend trains. The default is the CPU; GPU and Auto are as in pluss::ai::TrainPlatform.
+  pluss::ai::TrainPlatform platform = pluss::ai::TrainPlatform::CPU;
 };
 
 struct NerOptions {
@@ -135,6 +140,8 @@ struct NerOptions {
   std::int64_t sequence_max_span_width = 4;
   double sequence_min_score = 0.55;
   std::uint64_t sequence_seed = 0;
+  // Where the Sequence backend trains. The default is the CPU; GPU and Auto are as in pluss::ai::TrainPlatform.
+  pluss::ai::TrainPlatform platform = pluss::ai::TrainPlatform::CPU;
 };
 
 struct SyntaxOptions {

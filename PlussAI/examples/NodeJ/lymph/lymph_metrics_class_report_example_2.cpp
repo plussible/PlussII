@@ -20,7 +20,7 @@ int main() {
   const lymph::ClassReport report =
       lymph::metrics::classification::summary(truth, predicted);
 
-  std::cout << "accuracy         = " << report.accuracy.item<double>() << "\n";
+  std::cout << "accuracy         = " << report.accuracy.items<double>().front() << "\n";
   std::cout << "macro_average    = " << report.macro_average << "\n";
   std::cout << "weighted_average = " << report.weighted_average << "\n";
   std::cout << "micro_average    = " << report.micro_average << "\n";

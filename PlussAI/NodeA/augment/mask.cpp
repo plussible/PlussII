@@ -1,3 +1,4 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/audible/augment/mask.h"
 
 #include "../core/waveform.h"
@@ -22,11 +23,10 @@ namespace {
   // one draw for everything, or one for each matrix of a batch
   const std::int64_t matrices = o.each ? spectrogram.numel() / (spectrogram.size(-2) * spectrogram.size(-1)) : 1;
   std::mt19937_64 generator(::pluss::tils::seed_or_next(o.seed));
-  std::uniform_real_distribution<double> unit(0.0, 1.0);
   std::vector<std::int64_t> starts(matrices), ends(matrices);
   for (std::int64_t i = 0; i < matrices; ++i) {
-    const double width = unit(generator) * static_cast<double>(o.max_width);
-    const double start = unit(generator) * (static_cast<double>(length) - width);
+    const double width = ::pluss::detail::portable_unit(generator) * static_cast<double>(o.max_width);
+    const double start = ::pluss::detail::portable_unit(generator) * (static_cast<double>(length) - width);
     starts[i] = static_cast<std::int64_t>(start);
     ends[i] = starts[i] + static_cast<std::int64_t>(width);
   }

@@ -1524,6 +1524,26 @@ Status Flow::add_feature_transformer(prep::FeatureTransformer transformer) {
   return append_transform(std::make_unique<prep::FeatureTransformer>(std::move(transformer)));
 }
 
+Status Flow::place(const Placement& where) {
+  for (auto& transform : transforms_) {
+    Status moved = transform->place(where);
+    if (!moved.ok()) return moved;
+  }
+  if (classifier_) return classifier_->place(where);
+  if (regressor_) return regressor_->place(where);
+  return Status::success();
+}
+
+Status Flow::to(Platform platform) {
+  Status possible = place({.platform = platform, .dry = true});
+  return possible.ok() ? place({.platform = platform}) : possible;
+}
+
+Status Flow::to(ScalarType type) {
+  Status possible = place({.type = type, .dry = true});
+  return possible.ok() ? place({.type = type}) : possible;
+}
+
 Status Flow::set_model(const ModelSpec& spec) {
   clear_model();
   if (spec.task == TaskKind::Classification) {

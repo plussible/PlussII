@@ -37,7 +37,7 @@ struct ConvArgs {
 
 namespace detail {
 
-// torch's default for convolution weights: uniform within 1 / sqrt(weight.size(1) * kernel area), the bias likewise.
+// The default for convolution weights: uniform within 1 / sqrt(weight.size(1) * kernel area), the bias likewise.
 // Fills the existing storage, so registration is not disturbed.
 inline void reset_kernel_(Series& weight, Series& bias, const Config& cfg, std::uint64_t seed) {
   const ::pluss::ai::nn::DisableGrad initialising;  // setting values is not part of any computation
@@ -70,7 +70,7 @@ public:
            std::uint64_t seed = 0)
       : ConvImpl(ConvOptions{in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, cfg, seed}) {}
 
-  // A square kernel, stride and padding given once, as torch writes it: Conv2d(3, 16, 5) or Conv2d(3, 16, 3, 2, 1).
+  // A square kernel, stride and padding given once: Conv2d(3, 16, 5) or Conv2d(3, 16, 3, 2, 1).
   ConvImpl(std::int64_t in_channels,
            std::int64_t out_channels,
            std::int64_t kernel,

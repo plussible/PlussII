@@ -60,7 +60,7 @@ class Result final {
     const Series flat_labels = labels_.reshape({labels_.numel()});
     Series counts = pluss::series::undefined();
     for (std::int64_t ci = 0; ci < k; ++ci) {
-      const Series count = flat_labels.eq(static_cast<double>(ci)).to(ScalarType::Float64).sum().reshape({1});
+      const Series count = flat_labels.eq(static_cast<double>(ci)).to(ScalarType::Int64).sum().reshape({1});
       counts = counts.defined() ? counts.unite({count}, 0) : count;
     }
     return pluss::table::DataFrame({

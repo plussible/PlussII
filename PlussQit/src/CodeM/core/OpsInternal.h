@@ -32,7 +32,7 @@ class PlatformScope final {
 };
 
 // dtype of the constant built for a scalar operand `v` combined with a tensor of dtype `tensor_dt`.
-// libtorch wraps a Python scalar as a 0-dim "wrapped number" that takes part in type promotion:
+// A scalar operand takes part in type promotion as a 0-dim "wrapped number":
 // an integer/bool tensor combined with a floating scalar gives a floating result (default dtype
 // float32). The scalar here is a C++ double, so an integral value keeps the tensor's dtype (it
 // cannot be told apart from a Python int) while a fractional or non-finite value would be
@@ -188,7 +188,7 @@ void require_same_platform(const Series& a, const Series& b, std::string_view op
   Series real(const Series& a);
   Series imag(const Series& a);
   Series angle(const Series& a);
-  // torch.complex: build a complex Series from real + imaginary parts.
+  // complex: build a complex Series from real + imaginary parts.
   // Differentiable — grad flows back as real(grad) / imag(grad).
   Series complex_from_parts(const Series& real_part, const Series& imag_part,
                             ScalarType out_dt);
@@ -210,7 +210,7 @@ void require_same_platform(const Series& a, const Series& b, std::string_view op
   Series& softplus_(Series& a, double beta=1.0, double threshold=20.0);
   Series silu(const Series& a);
   Series& silu_(Series& a);
-  // approximate=false is exact-erf gelu (x*Phi(x)); matches the torch default
+  // approximate=false is exact-erf gelu (x*Phi(x)); the default
   // ('none'). Pass true for the tanh approximation.
   Series gelu(const Series& a, bool approximate=false);
   Series& gelu_(Series& a, bool approximate=false);

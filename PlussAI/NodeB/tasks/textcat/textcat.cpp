@@ -1,3 +1,4 @@
+#include "pluss/detail/result_read.h"
 #include "pluss/ai/nodeb/tasks.h"
 #include "../deep/sequence_heads.h"
 
@@ -71,12 +72,12 @@ std::vector<std::string> build_feature_docs(const std::vector<Doc>& docs,
   return terms;
 }
 
-[[nodiscard]] Config sequence_float_config() {
-  return Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCPU);
+[[nodiscard]] Config sequence_float_config(pluss::Platform platform) {
+  return Config{}.with_dtype(ScalarType::Float32).with_platform(platform);
 }
 
-[[nodiscard]] Config sequence_index_config() {
-  return Config{}.with_dtype(ScalarType::Int64).with_platform(pluss::pCPU);
+[[nodiscard]] Config sequence_index_config(pluss::Platform platform) {
+  return Config{}.with_dtype(ScalarType::Int64).with_platform(platform);
 }
 
 [[nodiscard]] std::vector<std::vector<double>> to_host_matrix(const Series& values,
@@ -361,8 +362,9 @@ void TextCatStage::learn(const std::vector<Doc>& docs,
     const auto vocab_size = static_cast<std::int64_t>(vocab.vocabulary.size());
     const auto num_classes = static_cast<std::int64_t>(label_values.size());
     const auto width = options_.sequence_width;
-    const auto cfg = sequence_float_config();
-    const auto idx_cfg = sequence_index_config();
+    const pluss::Platform platform = pluss::ai::resolve_platform(options_.platform);
+    const auto cfg = sequence_float_config(platform);
+    const auto idx_cfg = sequence_index_config(platform);
     const double scale = 0.5 / static_cast<double>(width);
 
     Series embedding_weights =
@@ -424,6 +426,8 @@ void TextCatStage::learn(const std::vector<Doc>& docs,
           std::string("nlp::TextCatStage::learn: training became numerically unstable: ") + e.what());
     }
 
+    // What training learned is kept on the host for inference: one read of it, wherever it was trained.
+    const pluss::detail::ResultRead reading;
     impl_->sequence_vocabulary = std::move(vocab.vocabulary);
     impl_->sequence_token_to_id = std::move(vocab.token_to_id);
     impl_->sequence_embedding = to_host_matrix(embedding_weights, vocab_size, width);
@@ -505,8 +509,9 @@ void TextCatStage::learn(const std::vector<Doc>& docs,
     const auto vocab_size = static_cast<std::int64_t>(vocab.vocabulary.size());
     const auto num_classes = static_cast<std::int64_t>(impl_->label_values.size());
     const auto width = options_.sequence_width;
-    const auto cfg = sequence_float_config();
-    const auto idx_cfg = sequence_index_config();
+    const pluss::Platform platform = pluss::ai::resolve_platform(options_.platform);
+    const auto cfg = sequence_float_config(platform);
+    const auto idx_cfg = sequence_index_config(platform);
     const double scale = 0.5 / static_cast<double>(width);
 
     Series embedding_weights =
@@ -560,6 +565,8 @@ void TextCatStage::learn(const std::vector<Doc>& docs,
           std::string("nlp::TextCatStage::learn: training became numerically unstable: ") + e.what());
     }
 
+    // What training learned is kept on the host for inference: one read of it, wherever it was trained.
+    const pluss::detail::ResultRead reading;
     impl_->sequence_vocabulary = std::move(vocab.vocabulary);
     impl_->sequence_token_to_id = std::move(vocab.token_to_id);
     impl_->sequence_embedding = to_host_matrix(embedding_weights, vocab_size, width);

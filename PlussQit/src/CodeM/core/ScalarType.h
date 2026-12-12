@@ -6,7 +6,7 @@
 
 namespace pluss::codem {
 
-// CPU-only scalar types. Mirrors torch's ScalarType set in spirit.
+// CPU-only scalar types.
 // Float8 types are included as storage formats; compute paths can upcast later.
 enum class ScalarType : std::uint8_t {
   Bool,

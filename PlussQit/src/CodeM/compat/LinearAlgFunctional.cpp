@@ -3175,6 +3175,25 @@ EigenDecomposition eigh(const Series &a, bool upper) {
 
   if (a.platform() == Platform::CPU)
     return finish(solve_cpu());
+  if (a.platform() == Platform::CUDA && a.dim() > 2 && a.numel() > 0) {
+    // The CUDA solver takes one matrix: a batch is solved matrix by matrix, on the device, and stacked.
+    const auto tail = tail_shape_(a, 2, "eigh");
+    const auto batch = batch_shape_(a, 2, "eigh");
+    const Series flat = flatten_expanded_batch_(a, batch, tail, "eigh");
+    const std::int64_t count = numel_from_shape_(batch);
+    std::vector<Series> values_parts;
+    std::vector<Series> vectors_parts;
+    values_parts.reserve(static_cast<std::size_t>(count));
+    vectors_parts.reserve(static_cast<std::size_t>(count));
+    for (std::int64_t i = 0; i < count; ++i) {
+      auto part = eigh(flat.select(0, i).contiguous(), upper);
+      values_parts.push_back(part.values);
+      vectors_parts.push_back(part.vectors);
+    }
+    return finish(EigenDecomposition{
+        restore_flat_batch_shape_(stack_dim0_(values_parts, "eigh"), batch, std::vector<std::int64_t>{tail[1]}),
+        restore_flat_batch_shape_(stack_dim0_(vectors_parts, "eigh"), batch, tail)});
+  }
   if (a.platform() == Platform::MPS) {
     PLUSS_CHECK(linearalg_mps_cpu_bridge_enabled(),
                 "subsp::linearalg::eigh: MPS requires the CPU solver bridge");

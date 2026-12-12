@@ -23,8 +23,8 @@ int main() {
 
   std::cout << "abs_error   =";
   for (const double v : diff.abs_error.host<double>()) std::cout << " " << v;
-  std::cout << "\nmax_abs_diff = " << diff.max_abs_diff.item<double>() << "\n";
-  std::cout << "mae         = " << diff.mae.item<double>() << "\n";
+  std::cout << "\nmax_abs_diff = " << diff.max_abs_diff.items<double>().front() << "\n";
+  std::cout << "mae         = " << diff.mae.items<double>().front() << "\n";
 
   return 0;
 }

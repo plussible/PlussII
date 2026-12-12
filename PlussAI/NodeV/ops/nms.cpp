@@ -22,7 +22,7 @@ using ::pluss::Series;
 // Boxes settled together on a GPU: the block's overlaps are a block x block array.
 constexpr std::int64_t kGpuBlock = 2048;
 // Up to this many boxes batched_nms shifts the groups apart and suppresses once; beyond it, shifting costs precision and
-// the groups are taken one at a time. torchvision's bound on the CPU, used on every device so that they agree.
+// the groups are taken one at a time. The same bound on every device, so that they agree.
 constexpr std::int64_t kMostShifted = 1000;
 
 void check(const Series& boxes, const Series& scores, const char* op) {

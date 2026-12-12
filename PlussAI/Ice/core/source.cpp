@@ -1,3 +1,4 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/ice/source.h"
 #include "Ice/core/device_checks.h"
 
@@ -56,7 +57,7 @@ namespace {
   std::iota(order.begin(), order.end(), std::int64_t{0});
   if (plan.shuffle && n > 1) {
     std::mt19937_64 rng(plan.seed);
-    std::ranges::shuffle(order, rng);
+    ::pluss::detail::portable_shuffle(order.begin(), order.end(), rng);
   }
 
   const std::int64_t batch_size =

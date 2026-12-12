@@ -17,6 +17,7 @@
 #include "CodeM/native/mps/Stochastic.h"
 #include "pluss/detail/data_reader.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cmath>
 #include <limits>
@@ -471,10 +472,22 @@ namespace pluss::series {
                          ScalarType dt = ScalarType::Int64,
                          std::uint64_t seed = 0) {
     PLUSS_CHECK(n >= 0, "randperm: expected n >= 0");
+    // The order that hashed keys sort into: the CUDA kernel does the same, so a seed names one permutation on every
+    // device, and no standard library's shuffle is involved.
+    const std::uint64_t base = pluss::tils::seed_or_next(seed);
+    const auto mix = [](std::uint64_t x) {
+      x += 0x9E3779B97F4A7C15ull;
+      x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+      x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+      return x ^ (x >> 31);
+    };
+    std::vector<std::pair<std::int64_t, std::int64_t>> keyed(static_cast<std::size_t>(n));
+    for (std::int64_t i = 0; i < n; ++i) {
+      keyed[static_cast<std::size_t>(i)] = {static_cast<std::int64_t>(mix(base ^ (static_cast<std::uint64_t>(i) * 0xD1B54A32D192ED03ull)) >> 1), i};
+    }
+    std::sort(keyed.begin(), keyed.end());
     std::vector<std::int64_t> v(static_cast<std::size_t>(n));
-    std::iota(v.begin(), v.end(), 0);
-    auto rng = FactoryCore::make_rng(seed);
-    std::shuffle(v.begin(), v.end(), rng);
+    for (std::int64_t i = 0; i < n; ++i) v[static_cast<std::size_t>(i)] = keyed[static_cast<std::size_t>(i)].second;
     Series out = codem::make_series<std::int64_t>(
       v,
       std::span<const std::int64_t>(&n, 1),

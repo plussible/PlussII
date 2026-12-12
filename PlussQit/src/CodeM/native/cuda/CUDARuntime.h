@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <cstdint>
 #include <string_view>
 
@@ -55,6 +56,9 @@ bool copy_device_to_host(void* dst, const void* src, std::size_t nbytes) noexcep
 bool copy_device_to_device(void* dst, const void* src, std::size_t nbytes) noexcept;
 bool memset_device(void* dst, int value, std::size_t nbytes) noexcept;
 bool allocate_device(void** ptr, std::size_t nbytes) noexcept;
+// Why an allocation of `nbytes` just failed, in words for the person running the program: the size asked for, what
+// the card has left, and what to do about it.
+[[nodiscard]] std::string describe_allocation_failure(std::size_t nbytes);
 bool free_device(void* ptr) noexcept;
 
 } // namespace pluss::codem::native::cuda

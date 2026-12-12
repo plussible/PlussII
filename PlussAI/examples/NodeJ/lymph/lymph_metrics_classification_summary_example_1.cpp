@@ -26,7 +26,7 @@ int main() {
   std::cout << "precision = " << report.precision << "\n";
   std::cout << "recall    = " << report.recall << "\n";
   std::cout << "f1        = " << report.f1 << "\n";
-  std::cout << "accuracy  = " << report.accuracy.item<double>() << "\n";
+  std::cout << "accuracy  = " << report.accuracy.items<double>().front() << "\n";
   std::cout << "macro_average (p,r,f1) = " << report.macro_average << "\n";
 
   return 0;

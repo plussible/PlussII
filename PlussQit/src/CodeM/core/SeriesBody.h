@@ -28,7 +28,7 @@ inline Series neg_inf(ScalarType dtype=ScalarType::Float32) {
   return pluss::codem::factory::full({}, v, dtype);
 }
 
-// Create a scalar Series (rvalue-style), similar to torch::tensor(scalar).
+// Create a scalar Series (rvalue-style).
 inline Series value(double v, ScalarType dtype = ScalarType::Float32) {
   return pluss::codem::factory::full({}, v, dtype);
 }

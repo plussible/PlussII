@@ -10,7 +10,7 @@ Series inverse_mel(const Series& mel_spectrogram, std::int64_t n_freqs, std::int
   PLUSS_CHECK(mel_spectrogram.dim() >= 2 && mel_spectrogram.size(-2) == options.n_mels,
               "audible::inverse_mel: expected [..., n_mels, frames] with n_mels = " + std::to_string(options.n_mels) + ".");
   const Series bank = mel_filters(n_freqs, sample_rate, options, Config{}.with_dtype(ScalarType::Float64));
-  // The system is wider than it is tall: the pseudo-inverse gives its smallest solution, as torchaudio's solver does.
+  // The system is wider than it is tall: the pseudo-inverse gives its smallest solution.
   const Series back = bank.transpose(0, 1).linearalg().pinverse();
   const Series out =
       detail::placed(back, type, mel_spectrogram.platform()).matmul(mel_spectrogram.to(type)).clamp_min(0.0);

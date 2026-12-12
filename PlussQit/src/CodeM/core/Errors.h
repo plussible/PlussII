@@ -254,6 +254,11 @@ inline std::string suggestion_for(const std::string& message, const Hint& hint) 
   return (last == '.' || last == '?' || last == '!' || last == ':') ? added : "." + added;
 }
 
+// The message with the suggestion an error would carry, for the warnings that ask the same question.
+inline std::string with_suggestion(const std::string& message, const Hint& hint) {
+  return message + suggestion_for(message, hint);
+}
+
 // Every error the libraries raise. what() is a Python-style traceback: the frames from the program's
 // main() down to the line that raised, each with its file, line, function and source text, then the
 // error type and message. The frames are captured as raw addresses when the error is thrown (cheap) and
@@ -622,6 +627,17 @@ inline void warn(
 #define PLUSS_WARN(msg)        \
   do {                         \
     ::pluss::codem::warn((msg)); \
+  } while (false)
+
+// Like PLUSS_CHECK, but when the condition is false it warns and the program goes on. For a situation the caller can
+// carry on from, such as a setting that will be ignored or a value that was changed to one that works. It takes the
+// same optional (given, options) pair, so the warning can say "Did you mean 'thermal'?".
+//   PLUSS_ASK(n_mels <= n_fft / 2 + 1, "n_mels is larger than the spectrum has bins; some filters will be empty.");
+#define PLUSS_ASK(cond, msg, ...) \
+  do { \
+    if (!(cond)) { \
+      PLUSS_WARN(::pluss::exception::with_suggestion(std::string(msg), ::pluss::exception::make_hint(__VA_ARGS__))); \
+    } \
   } while (false)
 
 // Equality check with single evaluation of both operands.

@@ -1,5 +1,6 @@
 #pragma once
 
+// Adopted from torchaudio, which adopted it from Librosa.
 // Triangular filters along a frequency axis, whatever spaces their corners.
 
 #include "waveform.h"

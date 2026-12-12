@@ -17,7 +17,8 @@ class OnlineLinearClassifier final {
   [[nodiscard]] std::int64_t seen_samples() const noexcept { return core_.seen_samples(); }
 
   OnlineLinearClassifier& learn_(const LabeledBatch& batch, const TrainOptions& options = {}) {
-    resolve(core_.learn(batch, options), "online.learn");
+    place_ = detail::train_place(options);
+    resolve(core_.learn(detail::placed(batch, place_), detail::placed(options, place_)), "online.learn");
     return *this;
   }
 
@@ -37,7 +38,12 @@ class OnlineLinearClassifier final {
   }
 
   OnlineLinearClassifier& advance_(const LabeledBatch& batch, const TrainOptions& options = {}) {
-    resolve(core_.advance(batch, options), "online.advance");
+    const detail::Place place = detail::train_place(options);
+    PLUSS_CHECK(!core_.trained() || place == place_,
+                "pluss::ai::lymph: advance_() continues where the model learned. Give it the same .platform and "
+                ".precision as learn_().");
+    place_ = place;
+    resolve(core_.advance(detail::placed(batch, place_), detail::placed(options, place_)), "online.advance");
     return *this;
   }
 
@@ -57,7 +63,7 @@ class OnlineLinearClassifier final {
   }
 
   [[nodiscard]] Series infer_scores(const FeatureBatch& batch, const InferOptions& options = {}) const {
-    return resolve(core_.infer_scores(batch, options), "online.infer_scores");
+    return resolve(core_.infer_scores(detail::placed(batch, fitted_place_(options)), options), "online.infer_scores");
   }
 
   [[nodiscard]] Series infer_scores(const pluss::table::DataFrame& x,
@@ -68,7 +74,7 @@ class OnlineLinearClassifier final {
   }
 
   [[nodiscard]] Series infer(const FeatureBatch& batch, const InferOptions& options = {}) const {
-    return resolve(core_.infer(batch, options), "online.infer");
+    return resolve(core_.infer(detail::placed(batch, fitted_place_(options)), options), "online.infer");
   }
 
   [[nodiscard]] Series infer(const pluss::table::DataFrame& x,
@@ -79,7 +85,8 @@ class OnlineLinearClassifier final {
   }
 
   [[nodiscard]] Series assess_series(const LabeledBatch& batch, const AssessOptions& options = {}) const {
-    return resolve(core_.assess(batch, options), "online.assess");
+    const detail::Place place = fitted_place_(options);
+    return resolve(core_.assess(detail::placed(batch, place), detail::placed(options, place)), "online.assess");
   }
 
   [[nodiscard]] Series assess_series(const pluss::table::DataFrame& x,
@@ -116,6 +123,15 @@ class OnlineLinearClassifier final {
   [[nodiscard]] ::pluss::ai::nodej::online::OnlineLinearClassifier& core() noexcept { return core_; }
 
 private:
+  // An online model stays where it learned.
+  template <class Options>
+  [[nodiscard]] detail::Place fitted_place_(const Options& options) const {
+    const detail::Place place = detail::call_place(options, place_);
+    PLUSS_CHECK(place == place_, "pluss::ai::lymph: an online model infers and assesses where it learned.");
+    return place;
+  }
+
+  detail::Place place_{};
   [[nodiscard]] static DataFrameBatchOptions default_data_options_(pluss::msharp::RangeView::Of<std::string> feature_names) {
     DataFrameBatchOptions options{};
     options.feature_names = copy_range_values(feature_names);
@@ -170,7 +186,8 @@ class OnlineLinearRegressor final {
   [[nodiscard]] std::int64_t seen_samples() const noexcept { return core_.seen_samples(); }
 
   OnlineLinearRegressor& learn_(const LabeledBatch& batch, const TrainOptions& options = {}) {
-    resolve(core_.learn(batch, options), "online.learn");
+    place_ = detail::train_place(options);
+    resolve(core_.learn(detail::placed(batch, place_), detail::placed(options, place_)), "online.learn");
     return *this;
   }
 
@@ -190,7 +207,12 @@ class OnlineLinearRegressor final {
   }
 
   OnlineLinearRegressor& advance_(const LabeledBatch& batch, const TrainOptions& options = {}) {
-    resolve(core_.advance(batch, options), "online.advance");
+    const detail::Place place = detail::train_place(options);
+    PLUSS_CHECK(!core_.trained() || place == place_,
+                "pluss::ai::lymph: advance_() continues where the model learned. Give it the same .platform and "
+                ".precision as learn_().");
+    place_ = place;
+    resolve(core_.advance(detail::placed(batch, place_), detail::placed(options, place_)), "online.advance");
     return *this;
   }
 
@@ -210,7 +232,7 @@ class OnlineLinearRegressor final {
   }
 
   [[nodiscard]] Series infer(const FeatureBatch& batch, const InferOptions& options = {}) const {
-    return resolve(core_.infer(batch, options), "online.infer");
+    return resolve(core_.infer(detail::placed(batch, fitted_place_(options)), options), "online.infer");
   }
 
   [[nodiscard]] Series infer(const pluss::table::DataFrame& x,
@@ -221,7 +243,8 @@ class OnlineLinearRegressor final {
   }
 
   [[nodiscard]] Series assess_series(const LabeledBatch& batch, const AssessOptions& options = {}) const {
-    return resolve(core_.assess(batch, options), "online.assess");
+    const detail::Place place = fitted_place_(options);
+    return resolve(core_.assess(detail::placed(batch, place), detail::placed(options, place)), "online.assess");
   }
 
   [[nodiscard]] Series assess_series(const pluss::table::DataFrame& x,
@@ -258,6 +281,15 @@ class OnlineLinearRegressor final {
   [[nodiscard]] ::pluss::ai::nodej::online::OnlineLinearRegressor& core() noexcept { return core_; }
 
 private:
+  // An online model stays where it learned.
+  template <class Options>
+  [[nodiscard]] detail::Place fitted_place_(const Options& options) const {
+    const detail::Place place = detail::call_place(options, place_);
+    PLUSS_CHECK(place == place_, "pluss::ai::lymph: an online model infers and assesses where it learned.");
+    return place;
+  }
+
+  detail::Place place_{};
   [[nodiscard]] static DataFrameBatchOptions default_data_options_(pluss::msharp::RangeView::Of<std::string> feature_names) {
     DataFrameBatchOptions options{};
     options.feature_names = copy_range_values(feature_names);

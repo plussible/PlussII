@@ -54,13 +54,13 @@ int main(int argc, char** argv) {
     const Series train_y = split.train_set.features("total_count").as_series();
     const Series test_y = split.test_set.features("total_count").as_series();
 
-    TrainOptions train_options{};
+    nja::TrainOptions train_options{};
     train_options.max_iterations = 2500;
     train_options.tolerance = 1e-8;
     train_options.random.seed = 7;
     train_options.random.deterministic = true;
 
-    AssessOptions assess_options{};
+    nja::AssessOptions assess_options{};
     assess_options.metrics = {MetricKind::Rmse, MetricKind::R2, MetricKind::Mae};
 
     nja::selection::CrossValOptions cv_options{};

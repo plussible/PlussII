@@ -29,16 +29,6 @@ struct SequenceTaskState {
 [[nodiscard]] QuantizationHint parse_quantization_hint(std::string_view value);
 [[nodiscard]] DistillationHint parse_distillation_hint(std::string_view value);
 
-void initialize_sequence_state(SequenceTaskState& state,
-                               const std::vector<Doc>& docs,
-                               bool use_lemmas,
-                               bool lowercase,
-                               bool skip_punct,
-                               SequenceHead head,
-                               SequencePooling pooling,
-                               std::int64_t width,
-                               std::uint64_t seed);
-
 [[nodiscard]] std::vector<std::vector<std::vector<double>>> encode_docs(
     const SequenceTaskState& state,
     const std::vector<Doc>& docs);

@@ -20,7 +20,7 @@ inline std::vector<std::int64_t> leading_(const Series& x, std::int64_t factor, 
 }  // namespace detail
 
 // [..., channels * r * r, height, width] to [..., channels, height * r, width * r]: each group of r * r channels is laid
-// out as an r by r block of pixels, as torch.nn.functional.pixel_shuffle does. Super-resolution models end with it.
+// out as an r by r block of pixels, (pixel shuffle). Super-resolution models end with it.
 inline Series pixel_shuffle(const Series& x, std::int64_t factor) {
   std::vector<std::int64_t> shape = detail::leading_(x, factor, "pluss::ai::pixel_shuffle");
   const std::int64_t before = static_cast<std::int64_t>(shape.size());

@@ -39,8 +39,8 @@ int main() {
   ridge.learn_(x, y);
 
   std::cout << "true value at x = 10                 : 100\n";
-  std::cout << "light (strength 1e-6) prediction     : " << ols.infer(probe).item<double>() << "\n";
-  std::cout << "heavy (strength 1e3)  prediction     : " << ridge.infer(probe).item<double>() << "\n";
+  std::cout << "light (strength 1e-6) prediction     : " << ols.infer(probe).items<double>().front() << "\n";
+  std::cout << "heavy (strength 1e3)  prediction     : " << ridge.infer(probe).items<double>().front() << "\n";
 
   return 0;
 }

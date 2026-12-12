@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/lymph/common.h"
 #include "pluss/ai/lymph/metrics.h"
 #include "pluss/ai/lymph/model.h"
@@ -169,9 +170,7 @@ struct CompareResult {
     names.push_back(trials[i].name);
     objectives.push_back(trials[i].objective);
     ranks.push_back(i < objective_rank.size() ? objective_rank[i] : 0);
-    const auto values = trials[i].cv.mean.values.to(pluss::pCPU, ScalarType::Float64)
-                             .reshape({trials[i].cv.mean.values.numel()})
-                             .host<double>().array().data;
+    const auto values = small_values(trials[i].cv.mean.values);
     for (std::size_t m = 0; m < metrics.size(); ++m) {
       metric_columns[m].push_back(m < values.size() ? values[m] : std::numeric_limits<double>::quiet_NaN());
     }
@@ -314,7 +313,7 @@ struct Scorer {
 
 [[nodiscard]] inline double scalar_metric_(const MetricReport& report, MetricKind metric) {
   const std::size_t n = std::min(report.requested.size(), static_cast<std::size_t>(report.values.numel()));
-  const auto values = report.values.to(pluss::pCPU, ScalarType::Float64).reshape({report.values.numel()}).host<double>().array().data;
+  const auto values = small_values(report.values);
   for (std::size_t i = 0; i < n && i < values.size(); ++i) {
     if (report.requested[i] == metric) return values[i];
   }
@@ -465,7 +464,7 @@ inline void assign_objective_ranks_(CompareReport& report) {
       custom = objective.fn(fold_batch.test.y, prediction);
     }
     const Series fold_metrics =
-        trained.assess_series(fold_batch.test, assess_options).to(ScalarType::Float64).reshape({metric_count});
+        trained.assess_series(fold_batch.test, assess_options).reshape({metric_count});
     return FoldCellOutcome_{
         FoldAssessResult{
             .metrics = fold_metrics,
@@ -683,7 +682,7 @@ struct FoldFramePair_ {
       custom = objective.fn(y_test, prediction);
     }
     const Series fold_metrics =
-        trained.assess_series(fold_frame.test, data_options, assess_options).to(ScalarType::Float64).reshape({metric_count});
+        trained.assess_series(fold_frame.test, data_options, assess_options).reshape({metric_count});
     return FoldCellOutcome_{
         FoldAssessResult{
             .metrics = fold_metrics,
@@ -870,11 +869,13 @@ struct FoldFramePair_ {
                                                const AssessOptions& assess_options = {},
                                                MetricKind objective_metric = MetricKind::Accuracy,
                                                TuneObjectivePolicy objective_policy = TuneObjectivePolicy::Auto) {
+  ::pluss::ai::lymph::detail::require_one_place(assess_options, "selection::tune_specs");
+  const ::pluss::ai::lymph::detail::Place place = ::pluss::ai::lymph::detail::train_place(train_options);
   auto report = resolve(::pluss::ai::nodej::sweep(candidates,
-                                                  batch,
+                                                  ::pluss::ai::lymph::detail::placed(batch, place),
                                                   split,
-                                                  train_options,
-                                                  assess_options,
+                                                  ::pluss::ai::lymph::detail::placed(train_options, place),
+                                                  ::pluss::ai::lymph::detail::placed(assess_options, place),
                                                   objective_metric,
                                                   objective_policy),
                         "selection::tune_specs.sweep");
@@ -894,11 +895,13 @@ struct FoldFramePair_ {
                                                const AssessOptions& assess_options = {},
                                                MetricKind objective_metric = MetricKind::Accuracy,
                                                TuneObjectivePolicy objective_policy = TuneObjectivePolicy::Auto) {
+  ::pluss::ai::lymph::detail::require_one_place(assess_options, "selection::tune_specs");
+  const ::pluss::ai::lymph::detail::Place place = ::pluss::ai::lymph::detail::train_place(train_options);
   auto report = resolve(::pluss::ai::nodej::tune(candidates,
-                                                 batch,
+                                                 ::pluss::ai::lymph::detail::placed(batch, place),
                                                  tune_options,
-                                                 train_options,
-                                                 assess_options,
+                                                 ::pluss::ai::lymph::detail::placed(train_options, place),
+                                                 ::pluss::ai::lymph::detail::placed(assess_options, place),
                                                  objective_metric,
                                                  objective_policy),
                         "selection::tune_specs.tune");
@@ -982,12 +985,14 @@ struct FoldFramePair_ {
                                                 MetricKind objective_metric = MetricKind::Accuracy,
                                                 TuneObjectivePolicy objective_policy = TuneObjectivePolicy::Auto,
                                                 RandomState random = {}) {
+  ::pluss::ai::lymph::detail::require_one_place(assess_options, "selection::probe_specs");
+  const ::pluss::ai::lymph::detail::Place place = ::pluss::ai::lymph::detail::train_place(train_options);
   auto report = resolve(::pluss::ai::nodej::probe(sampler,
                                                   trials,
-                                                  batch,
+                                                  ::pluss::ai::lymph::detail::placed(batch, place),
                                                   split,
-                                                  train_options,
-                                                  assess_options,
+                                                  ::pluss::ai::lymph::detail::placed(train_options, place),
+                                                  ::pluss::ai::lymph::detail::placed(assess_options, place),
                                                   objective_metric,
                                                   objective_policy,
                                                   random),
@@ -1008,11 +1013,13 @@ struct FoldFramePair_ {
                                                 const AssessOptions& assess_options = {},
                                                 MetricKind objective_metric = MetricKind::Accuracy,
                                                 TuneObjectivePolicy objective_policy = TuneObjectivePolicy::Auto) {
+  ::pluss::ai::lymph::detail::require_one_place(assess_options, "selection::probe_specs");
+  const ::pluss::ai::lymph::detail::Place place = ::pluss::ai::lymph::detail::train_place(train_options);
   auto report = resolve(::pluss::ai::nodej::tune(sampler,
-                                                 batch,
+                                                 ::pluss::ai::lymph::detail::placed(batch, place),
                                                  tune_options,
-                                                 train_options,
-                                                 assess_options,
+                                                 ::pluss::ai::lymph::detail::placed(train_options, place),
+                                                 ::pluss::ai::lymph::detail::placed(assess_options, place),
                                                  objective_metric,
                                                  objective_policy),
                         "selection::probe_specs.tune");
@@ -1226,7 +1233,7 @@ class GridPoint {
   std::vector<std::int64_t> indices(static_cast<std::size_t>(population));
   std::iota(indices.begin(), indices.end(), std::int64_t{0});
   std::mt19937_64 rng(random.deterministic ? random.seed : std::random_device{}());
-  std::shuffle(indices.begin(), indices.end(), rng);
+  ::pluss::detail::portable_shuffle(indices.begin(), indices.end(), rng);
   const std::int64_t count = std::min(sample_size, population);
   indices.resize(static_cast<std::size_t>(count));
   std::sort(indices.begin(), indices.end());

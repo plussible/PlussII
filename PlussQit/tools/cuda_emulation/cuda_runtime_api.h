@@ -56,3 +56,9 @@ inline cudaError_t cudaMemcpy(void* to, const void* from, std::size_t bytes, cud
 inline cudaError_t cudaMemset(void* to, int value, std::size_t bytes) {
   return std::memset(to, value, bytes), cudaSuccess;
 }
+// The emulated card has the computer's memory to itself, so report a fixed 8 GiB.
+inline cudaError_t cudaMemGetInfo(std::size_t* free_bytes, std::size_t* total_bytes) {
+  *free_bytes = std::size_t{8} << 30;
+  *total_bytes = std::size_t{8} << 30;
+  return cudaSuccess;
+}

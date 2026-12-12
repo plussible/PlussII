@@ -20,7 +20,7 @@ void persist_a_trained_model() {
   model.save(path.string());
   const auto restored = lymph::models::Model::load(path.string());
   std::cout << "persist_trained saved=" << std::boolalpha << restored.trained()
-            << " predictions=" << restored.infer(x).size().item<std::int64_t>() << '\n';
+            << " predictions=" << restored.infer(x).size().items<std::int64_t>().front() << '\n';
   std::filesystem::remove(path);
 }
 // END SAVE 1 / LOAD 1
@@ -35,7 +35,7 @@ void fit_and_persist_from_separate_xy() {
   template_model.save(path.string(), x, y);
   const auto restored = lymph::models::Model::load(path.string());
   std::cout << "persist_xy saved=" << std::boolalpha << restored.trained()
-            << " predictions=" << restored.infer(x).size().item<std::int64_t>() << '\n';
+            << " predictions=" << restored.infer(x).size().items<std::int64_t>().front() << '\n';
   std::filesystem::remove(path);
 }
 // END SAVE 2 / LOAD 2
@@ -53,7 +53,7 @@ void fit_and_persist_from_a_dataframe_contract() {
   template_model.save(path.string(), rows, contract);
   const auto restored = lymph::models::Model::load(path.string());
   std::cout << "persist_frame saved=" << std::boolalpha << restored.trained()
-            << " predictions=" << restored.infer(rows, contract).size().item<std::int64_t>() << '\n';
+            << " predictions=" << restored.infer(rows, contract).size().items<std::int64_t>().front() << '\n';
   std::filesystem::remove(path);
 }
 // END SAVE 3 / LOAD 3

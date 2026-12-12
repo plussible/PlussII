@@ -1,6 +1,6 @@
 // Pooling. A 2-D window is separable, so each kind is a pass along the width and one along the height: averages are
 // weighted passes (as in resampling), maxima remember which position they came from so that the gradient can go back
-// there. Taking the first maximum in each pass gives the first of the 2-D window in row-major order, as torch does.
+// there. Taking the first maximum in each pass gives the first of the 2-D window in row-major order.
 
 #include <pluss/ai/pooling.h>
 

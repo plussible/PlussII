@@ -25,7 +25,7 @@ enum class BitwiseOp { And, Or, Xor, Not };
 // Bool and the integers. Not reads only `a`.
 bool run_bitwise(BitwiseOp op, const Series& a, const Series& b, Series& out) noexcept;
 bool run_clamp(const Series& a, double low, double high, Series& out) noexcept;
-// torch.remainder, or torch.fmod when `truncated`.
+// the remainder, or the truncated remainder (fmod) when `truncated`.
 bool run_remainder(const Series& a, const Series& b, Series& out, bool truncated) noexcept;
 bool run_cast(const Series& in, Series& out) noexcept;
 // Abs, Angle, Real and Imag turn a complex `a` into a real `out` of its precision; Conj keeps the complex dtype.

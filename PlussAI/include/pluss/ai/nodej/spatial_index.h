@@ -17,8 +17,10 @@ struct KNearestResult {
 // hyperplane-distance pruning). Query results are always exact -- same
 // k-nearest set brute force would return, just found faster on average.
 //
-// CPU-only by construction: the tree is a real host-memory recursive
-// structure, not a Series-vectorized computation, so it cannot run on GPU.
+// The tree is a host-memory recursive structure, so it serves host rows. Rows that live on a GPU are kept there
+// instead: the index holds them as a Series and answers each query by measuring the distances to every point in
+// blocks and keeping the k smallest (ties to the lower row), with no copy to the host. Both give the same exact
+// answer; the results come back where the rows are.
 // This is meant to replace the CPU host-loop brute-force k-NN already
 // present in a few places (family_classifier.cpp's knn_probability_cpu,
 // family_regressor.cpp's knn_predict_cpu, balance.cpp's BlendNeighbors
@@ -37,7 +39,7 @@ class SpatialIndex {
  public:
   SpatialIndex() = default;
 
-  // rows: [n, dim] Series. Copies into host memory once; the index owns its
+  // rows: [n, dim] Series. Host rows are copied into the tree once; rows on a GPU stay on it. The index owns its
   // own copy and does not alias `rows` afterward.
   [[nodiscard]] static StatusOr<SpatialIndex> build(const Series& rows);
 
@@ -52,7 +54,7 @@ class SpatialIndex {
   // at distance 0 are still returned correctly). k is clamped to n-1.
   [[nodiscard]] StatusOr<KNearestResult> query_self_k(std::int64_t k) const;
 
-  [[nodiscard]] std::int64_t size() const noexcept { return static_cast<std::int64_t>(points_.size() / static_cast<std::size_t>(dim_ > 0 ? dim_ : 1)); }
+  [[nodiscard]] std::int64_t size() const noexcept { return count_; }
   [[nodiscard]] std::int64_t dim() const noexcept { return dim_; }
 
  private:
@@ -64,6 +66,8 @@ class SpatialIndex {
   };
 
   std::vector<double> points_{};  // n * dim_, row-major host copy
+  Series device_points_ = pluss::series::undefined();  // the rows, where they live, when that is a GPU
+  std::int64_t count_ = 0;
   std::vector<Node> nodes_{};
   std::int64_t dim_ = 0;
   std::int32_t root_ = -1;
@@ -83,6 +87,8 @@ class SpatialIndex {
                            std::int64_t k,
                            std::int32_t exclude_point_index,
                            std::vector<std::pair<double, std::int32_t>>& heap) const;
+
+  [[nodiscard]] StatusOr<KNearestResult> query_device_(const Series& queries, std::int64_t k, bool self_query) const;
 
   [[nodiscard]] StatusOr<KNearestResult> query_k_impl_(const double* query_data,
                                                         std::int64_t n_queries,

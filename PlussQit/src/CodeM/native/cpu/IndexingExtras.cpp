@@ -95,7 +95,7 @@ Series masked_fill(const Series& a, const Series& mask, double value) {
   if (mask.scalar_type() != ScalarType::Bool) throw_error("masked_fill: mask must be bool");
 
   auto shape = SeriesIterator::broadcast_shape(a.sizes(), mask.sizes());
-  // For torch compatibility, require shape == a.shape (mask can broadcast to a).
+  // Require shape == a.shape (mask can broadcast to a).
   if (shape != std::vector<std::int64_t>(a.sizes().begin(), a.sizes().end())) {
     throw_error("masked_fill: mask must broadcast to a.shape");
   }

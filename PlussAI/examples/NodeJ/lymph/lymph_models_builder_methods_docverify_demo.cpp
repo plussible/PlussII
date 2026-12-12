@@ -153,9 +153,9 @@ int main() {
   print_names("list_negative", map_registry.list(-3));
 
   std::cout << "benchmarked_after_second_run=" << benchmark_registry.benchmarked() << '\n';
-  std::cout << "best_cases=" << benchmark_registry.best().infer(x).size().item<std::int64_t>()
+  std::cout << "best_cases=" << benchmark_registry.best().infer(x).size().items<std::int64_t>().front()
             << '\n';
-  std::cout << "worst_cases=" << benchmark_registry.worst().infer(x).size().item<std::int64_t>()
+  std::cout << "worst_cases=" << benchmark_registry.worst().infer(x).size().items<std::int64_t>().front()
             << '\n';
 
   auto single_inject_registry = lymph::models::build();

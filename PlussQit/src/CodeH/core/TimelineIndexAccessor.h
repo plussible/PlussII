@@ -44,7 +44,7 @@ public:
   TimelineIndexAccessor() = delete;
 
 // ---------------------------------------------------------------------------
-// Full op surface (pandas/MATLAB-inspired)
+// Full op surface
 // ---------------------------------------------------------------------------
 #if defined(CODEH_ENABLE_INDEX_ACCESSOR_SURFACE) && !defined(CODEH_NO_INDEX_ACCESSOR_SURFACE)
   #include "CodeH/core/TimelineIndexAccessorSurface.h"
@@ -54,7 +54,7 @@ public:
   std::int64_t size() const { return engine_.timeline.numel(); }
   std::vector<std::int64_t> host() const { return engine_.timeline.ticks(); }
 
-  // searchsorted (like numpy/pandas). Returns insertion index in [0, size()].
+  // searchsorted. Returns insertion index in [0, size()].
   std::int64_t searchsorted(const Timeline& key, bool right = false) const { return ::pluss::codeh::_compat::invoke<std::int64_t>("searchsorted", *this, {key, right}); }
 
   // Slice by time bounds (inclusive). Returns indices [lo, hi) as a 1D Series<int64>.

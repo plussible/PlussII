@@ -1,3 +1,4 @@
+// Adopted from torchaudio.
 #include "pluss/ai/audible/transforms/resample.h"
 
 #include "../core/waveform.h"
@@ -9,7 +10,7 @@
 
 namespace pluss::ai::audible {
 
-// Polyphase filtering, as torchaudio does it: after dividing both rates by their common factor, every `from` input
+// Polyphase filtering: after dividing both rates by their common factor, every `from` input
 // samples give `to` output samples, each through its own windowed-sinc filter.
 Series resample(const Series& waveform, std::int64_t from, std::int64_t to, const ResampleOptions& options) {
   PLUSS_CHECK(from > 0 && to > 0, "audible::resample: sample rates must be positive.");

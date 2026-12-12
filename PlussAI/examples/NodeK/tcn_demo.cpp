@@ -61,7 +61,7 @@ int main() {
   const Series features = take_range(series, 2, 0, 23);
   const Series target = take_range(series, 2, 1, 23);
 
-  // A torch-like strictly causal TCN stack: left-only padding with dilations 1, 2, 4.
+  // A strictly causal TCN stack: left-only padding with dilations 1, 2, 4.
   // causal_padding1d(kernel, dilation) returns {left_pad, 0}, so no future timestep leaks in.
   nn::Conv1d input_proj(nn::Conv1dOptions{
       .in_channels = 1,

@@ -357,9 +357,8 @@ protected:
   // already be a *defined* Series (real storage/shape, values don't matter
   // yet) at the call site.
   //
-  // The contract this enforces, modeled on libtorch's
-  // torch::nn::Module::register_parameter (which takes the tensor by value
-  // and returns a reference into its own storage, so there is no way to
+  // The contract this enforces, (the tensor is taken by value
+  // and a reference into its own storage is returned, so there is no way to
   // register something before it exists): allocate real storage for a
   // parameter *before* registering it (e.g. `weight_ = pluss::series::empty(shape,
   // dtype, platform);`), register it once via this method, and do any

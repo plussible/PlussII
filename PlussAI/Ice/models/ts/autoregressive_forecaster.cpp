@@ -1,3 +1,4 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/ice/models/ts/autoregressive_forecaster.h"
 #include "Ice/core/device_checks.h"
 
@@ -572,7 +573,7 @@ void AutoregressiveForecaster::learn(const AutoregressiveBatch& train,
   std::mt19937_64 rng(options.seed);
   std::vector<std::int64_t> order(static_cast<std::size_t>(n));
   std::iota(order.begin(), order.end(), std::int64_t{0});
-  if (options.shuffle) std::ranges::shuffle(order, rng);
+  if (options.shuffle) ::pluss::detail::portable_shuffle(order.begin(), order.end(), rng);
 
   const auto val_n =
       static_cast<std::int64_t>(static_cast<double>(n) * options.validation.split_ratio);
@@ -660,7 +661,7 @@ void AutoregressiveForecaster::learn(const AutoregressiveBatch& train,
       state.metrics.clear();
       callbacks.on_epoch_begin(state);
       if (state.stop_requested) break;
-      if (options.shuffle) std::ranges::shuffle(order, rng);
+      if (options.shuffle) ::pluss::detail::portable_shuffle(order.begin(), order.end(), rng);
       double train_weighted_loss_sum = 0.0;
       std::int64_t train_total_rows = 0;
       std::int64_t batch_counter = 0;
