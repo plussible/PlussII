@@ -22,7 +22,7 @@ namespace fs = std::filesystem;
 
 inline bool is_source(const fs::path& file) {
   const std::string e = file.extension().string();
-  return e == ".cpp" || e == ".cc" || e == ".cxx" || e == ".c";
+  return e == ".cpp" || e == ".cc" || e == ".cxx" || e == ".c" || e == ".cu";
 }
 
 inline bool is_header(const fs::path& file) {

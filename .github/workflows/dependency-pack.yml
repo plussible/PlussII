@@ -10,9 +10,13 @@ on:
     paths:
       - .github/workflows/dependency-pack.yml
       - .github/actions/native-deps/**
+      - .github/actions/rocky8/**
 
 env:
-  PACK: deps-1
+  PACK: deps-3
+  # deps-3 differs from deps-2 on Linux only (it adds FreeType, curl and SQLite); the macOS and Windows archives are
+  # deps-2's, which are deps-1's, unchanged. Empty UNCHANGED_FROM to build every system anew.
+  UNCHANGED_FROM: deps-2
 
 permissions:
   contents: write
@@ -23,18 +27,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, name: Linux-x86_64 }
-          - { os: ubuntu-24.04-arm, name: Linux-aarch64 }
-          - { os: macos-15, name: Darwin-arm64 }
-          - { os: macos-15-intel, name: Darwin-x86_64 }
-          - { os: windows-2022, name: Windows-AMD64 }
+          - { os: ubuntu-24.04, name: Linux-x86_64, container: "rockylinux/rockylinux:8" }
+          - { os: ubuntu-24.04-arm, name: Linux-aarch64, container: "rockylinux/rockylinux:8" }
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     timeout-minutes: 180
     steps:
+      - name: Install git for the checkout
+        run: dnf install -y git
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
           sparse-checkout: .github/actions
+
+      - uses: ./.github/actions/rocky8
+        with:
+          bison: 'true'
 
       - name: Build the static libraries
         uses: ./.github/actions/native-deps
@@ -83,6 +92,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+      - name: Take the unchanged systems from the earlier pack
+        if: env.UNCHANGED_FROM != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$UNCHANGED_FROM" --repo "$GITHUB_REPOSITORY" --pattern "plussii-*-Darwin-*" --pattern "plussii-*-Windows-*"
+          for file in plussii-"$UNCHANGED_FROM"-Darwin-* plussii-"$UNCHANGED_FROM"-Windows-*; do
+            mv "$file" "${file/$UNCHANGED_FROM/$PACK}"
+          done
+
       - name: Publish the pack
         env:
           GH_TOKEN: ${{ github.token }}

@@ -10,6 +10,8 @@
 #include <X11/extensions/XInput2.h>
 #endif
 
+#include <dlfcn.h>
+
 #include <algorithm>
 #include <clocale>
 #include <cmath>
@@ -23,6 +25,129 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+// The X11 functions this window uses are looked up when the first window is opened, so that a program needs no X11 library to
+// be built or to start: a server or a cluster node without a screen often has none that its compiler can find. The libraries
+// below are the ones every desktop installs; their headers are needed only to build PlussII.
+#define PLUSSVIEW_X11_CORE(F) \
+  F(XChangeProperty) F(XCloseDisplay) F(XCloseIM) F(XCreateGC) F(XCreateIC) F(XCreateImage) F(XCreateSimpleWindow) \
+  F(XCreateWindow) F(XDestroyIC) F(XDestroyWindow) F(XDrawRectangle) F(XDrawString) F(XFillPolygon) \
+  F(XFillRectangle) F(XFlush) F(XFreeEventData) F(XFreeFont) F(XFreeGC) F(XGetEventData) F(XGetSelectionOwner) \
+  F(XGrabKeyboard) F(XGrabPointer) F(XInternAtom) F(XLoadQueryFont) F(XLookupString) F(XMapRaised) F(XNextEvent) \
+  F(XOpenDisplay) F(XOpenIM) F(XPending) F(XPutImage) F(XQueryExtension) F(XSelectInput) F(XSendEvent) \
+  F(XSetClassHint) F(XSetFont) F(XSetForeground) F(XSetICFocus) F(XSetLocaleModifiers) F(XSetSelectionOwner) \
+  F(XSetWMNormalHints) F(XSetWMProtocols) F(XStoreName) F(XTextWidth) F(XTranslateCoordinates) F(XUngrabKeyboard) \
+  F(XUngrabPointer) F(XUnsetICFocus) F(Xutf8LookupString)
+#if defined(PLUSSTILS_VIEW_HAVE_XINPUT2) && PLUSSTILS_VIEW_HAVE_XINPUT2
+#define PLUSSVIEW_X11_INPUT(F) \
+  F(XIFreeDeviceInfo) F(XIQueryDevice) F(XIQueryVersion) F(XISelectEvents)
+#endif
+
+namespace pluss::view::window::x11 {
+
+#define PLUSSVIEW_X11_MEMBER(name) decltype(&::name) name{nullptr};
+#define PLUSSVIEW_X11_FIND(name) complete = (name = reinterpret_cast<decltype(name)>(::dlsym(library, #name))) != nullptr && complete;
+
+[[nodiscard]] inline void* library_of(const char* name, const char* other) {
+  void* library = ::dlopen(name, RTLD_NOW | RTLD_LOCAL);
+  return library != nullptr ? library : ::dlopen(other, RTLD_NOW | RTLD_LOCAL);
+}
+
+struct Core {
+  PLUSSVIEW_X11_CORE(PLUSSVIEW_X11_MEMBER)
+  bool complete{false};
+  Core() {
+    void* library = library_of("libX11.so.6", "libX11.so");
+    if (library == nullptr) return;
+    complete = true;
+    PLUSSVIEW_X11_CORE(PLUSSVIEW_X11_FIND)
+  }
+};
+
+[[nodiscard]] inline const Core& core() {
+  static const Core loaded;
+  return loaded;
+}
+
+#if defined(PLUSSTILS_VIEW_HAVE_XINPUT2) && PLUSSTILS_VIEW_HAVE_XINPUT2
+struct Input {
+  PLUSSVIEW_X11_INPUT(PLUSSVIEW_X11_MEMBER)
+  bool complete{false};
+  Input() {
+    void* library = library_of("libXi.so.6", "libXi.so");
+    if (library == nullptr) return;
+    complete = true;
+    PLUSSVIEW_X11_INPUT(PLUSSVIEW_X11_FIND)
+  }
+};
+
+[[nodiscard]] inline const Input& input() {
+  static const Input loaded;
+  return loaded;
+}
+#endif
+
+#undef PLUSSVIEW_X11_MEMBER
+#undef PLUSSVIEW_X11_FIND
+
+} // namespace pluss::view::window::x11
+
+// From here on each name means the function that was looked up.
+#define XChangeProperty pluss::view::window::x11::core().XChangeProperty
+#define XCloseDisplay pluss::view::window::x11::core().XCloseDisplay
+#define XCloseIM pluss::view::window::x11::core().XCloseIM
+#define XCreateGC pluss::view::window::x11::core().XCreateGC
+#define XCreateIC pluss::view::window::x11::core().XCreateIC
+#define XCreateImage pluss::view::window::x11::core().XCreateImage
+#define XCreateSimpleWindow pluss::view::window::x11::core().XCreateSimpleWindow
+#define XCreateWindow pluss::view::window::x11::core().XCreateWindow
+#define XDestroyIC pluss::view::window::x11::core().XDestroyIC
+#define XDestroyWindow pluss::view::window::x11::core().XDestroyWindow
+#define XDrawRectangle pluss::view::window::x11::core().XDrawRectangle
+#define XDrawString pluss::view::window::x11::core().XDrawString
+#define XFillPolygon pluss::view::window::x11::core().XFillPolygon
+#define XFillRectangle pluss::view::window::x11::core().XFillRectangle
+#define XFlush pluss::view::window::x11::core().XFlush
+#define XFreeEventData pluss::view::window::x11::core().XFreeEventData
+#define XFreeFont pluss::view::window::x11::core().XFreeFont
+#define XFreeGC pluss::view::window::x11::core().XFreeGC
+#define XGetEventData pluss::view::window::x11::core().XGetEventData
+#define XGetSelectionOwner pluss::view::window::x11::core().XGetSelectionOwner
+#define XGrabKeyboard pluss::view::window::x11::core().XGrabKeyboard
+#define XGrabPointer pluss::view::window::x11::core().XGrabPointer
+#define XInternAtom pluss::view::window::x11::core().XInternAtom
+#define XLoadQueryFont pluss::view::window::x11::core().XLoadQueryFont
+#define XLookupString pluss::view::window::x11::core().XLookupString
+#define XMapRaised pluss::view::window::x11::core().XMapRaised
+#define XNextEvent pluss::view::window::x11::core().XNextEvent
+#define XOpenDisplay pluss::view::window::x11::core().XOpenDisplay
+#define XOpenIM pluss::view::window::x11::core().XOpenIM
+#define XPending pluss::view::window::x11::core().XPending
+#define XPutImage pluss::view::window::x11::core().XPutImage
+#define XQueryExtension pluss::view::window::x11::core().XQueryExtension
+#define XSelectInput pluss::view::window::x11::core().XSelectInput
+#define XSendEvent pluss::view::window::x11::core().XSendEvent
+#define XSetClassHint pluss::view::window::x11::core().XSetClassHint
+#define XSetFont pluss::view::window::x11::core().XSetFont
+#define XSetForeground pluss::view::window::x11::core().XSetForeground
+#define XSetICFocus pluss::view::window::x11::core().XSetICFocus
+#define XSetLocaleModifiers pluss::view::window::x11::core().XSetLocaleModifiers
+#define XSetSelectionOwner pluss::view::window::x11::core().XSetSelectionOwner
+#define XSetWMNormalHints pluss::view::window::x11::core().XSetWMNormalHints
+#define XSetWMProtocols pluss::view::window::x11::core().XSetWMProtocols
+#define XStoreName pluss::view::window::x11::core().XStoreName
+#define XTextWidth pluss::view::window::x11::core().XTextWidth
+#define XTranslateCoordinates pluss::view::window::x11::core().XTranslateCoordinates
+#define XUngrabKeyboard pluss::view::window::x11::core().XUngrabKeyboard
+#define XUngrabPointer pluss::view::window::x11::core().XUngrabPointer
+#define XUnsetICFocus pluss::view::window::x11::core().XUnsetICFocus
+#define Xutf8LookupString pluss::view::window::x11::core().Xutf8LookupString
+#if defined(PLUSSTILS_VIEW_HAVE_XINPUT2) && PLUSSTILS_VIEW_HAVE_XINPUT2
+#define XIFreeDeviceInfo pluss::view::window::x11::input().XIFreeDeviceInfo
+#define XIQueryDevice pluss::view::window::x11::input().XIQueryDevice
+#define XIQueryVersion pluss::view::window::x11::input().XIQueryVersion
+#define XISelectEvents pluss::view::window::x11::input().XISelectEvents
+#endif
 
 namespace pluss::view::window {
 
@@ -96,6 +221,10 @@ class X11WindowShell final : public IWindowShell {
 
   bool open(const ShellConfig& config) override {
     close();
+    if (!x11::core().complete) {
+      events_.push_back(ShellEvent{ShellEventKind::Error, {}, "x11_library_not_found"});
+      return false;
+    }
     std::setlocale(LC_CTYPE, "");
     XSetLocaleModifiers("");
 
@@ -779,6 +908,10 @@ class X11WindowShell final : public IWindowShell {
   };
 
   void initialize_smooth_scrolling() {
+    if (!x11::input().complete) {
+      xi_opcode_ = -1;
+      return;
+    }
     int event_base = 0;
     int error_base = 0;
     if (!XQueryExtension(display_, "XInputExtension", &xi_opcode_, &event_base, &error_base)) {

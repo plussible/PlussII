@@ -13,6 +13,8 @@
 // LLVM) in its ordinary command-line form, against the same Microsoft C++ runtime as the libraries.
 #pragma once
 
+#include "cuda_toolkit.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -52,6 +54,7 @@ struct Sdk {
   std::vector<std::string> includes;     // searched as system headers
   std::vector<std::string> libraries;    // in link order: each before the ones it needs
   std::vector<std::string> system;       // system libraries and frameworks, after them
+  std::vector<std::string> toolkits;     // "cuda", "cudnn": what the download was built with and this machine must have
   std::string stamp;                     // changes when any of the libraries does
 };
 
@@ -160,6 +163,8 @@ inline std::vector<std::string> system_flags() {
 inline std::vector<std::string> system_link_flags() {
 #if defined(_WIN32)
   return {"-Wl,/NODEFAULTLIB:libcmt", "-Wl,/INCREMENTAL:NO"};  // programs are linked afresh under a staging name
+#elif defined(__linux__)
+  return {"-pthread", "-ldl"};  // part of the C library on new systems, separate libraries on older ones
 #else
   return {};
 #endif
@@ -278,6 +283,7 @@ class SdkReader {
       else if (kind == "include") sdk_.includes.push_back(prefix_ + "/" + value);
       else if (kind == "library") sdk_.libraries.push_back(prefix_ + "/" + value);
       else if (kind == "system") sdk_.system.push_back(value);
+      else if (kind == "toolkit") sdk_.toolkits.push_back(value);
     }
     return !sdk_.libraries.empty();
   }
@@ -287,6 +293,7 @@ class SdkReader {
       why = "the download's description (share/pluss/sdk.txt) names no library";
       return std::nullopt;
     }
+    if (!add_toolkits(why)) return std::nullopt;
     std::error_code ec;
     std::string stamp;
     for (const auto& library : sdk_.libraries) {
@@ -300,6 +307,29 @@ class SdkReader {
     sdk_.stamp = digest(stamp);
     sdk_.definitions.push_back("PLUSS_SDK_PREFIX=\"" + prefix_ + "\"");
     return sdk_;
+  }
+
+  // A download built for NVIDIA GPUs carries neither CUDA nor cuDNN: its programs take this machine's. CUDA must be
+  // there; without cuDNN they still build, and say at run time that it is unavailable.
+  bool add_toolkits(std::string& why) {
+    for (const auto& name : sdk_.toolkits) {
+      std::string missing;
+      if (name == "cuda") {
+        const auto cuda = toolkit::find_cuda(missing);
+        if (!cuda) {
+          why = "this download is built for NVIDIA GPUs, and " + missing;
+          return false;
+        }
+        if (!cuda->include.empty()) add_once(sdk_.includes, cuda->include);
+        for (const auto& word : cuda->link) add_once(sdk_.system, word);
+      } else if (name == "cudnn") {
+        if (const auto cudnn = toolkit::find_cudnn(missing)) {
+          if (!cudnn->include.empty()) add_once(sdk_.includes, cudnn->include);
+          for (const auto& word : cudnn->link) add_once(sdk_.system, word);
+        }
+      }
+    }
+    return true;
   }
 
   static void add_once(std::vector<std::string>& list, const std::string& item) {
@@ -334,7 +364,7 @@ class SdkReader {
   bool link(std::string item) {
     if (item.rfind("$<LINK_ONLY:", 0) == 0 && item.back() == '>') item = item.substr(12, item.size() - 13);
     if (item.empty()) return true;
-    if (targets_.count(item) != 0) return visit(item);
+    if (targets_.count(item) != 0 || load_external_target(item)) return visit(item);
     if (item == "Pluss::NativeBundle") {
       if (!seen_.insert(item).second) return true;
       // Recorded needed-first, so after the final reversal they come out in the bundle's own order.
@@ -391,6 +421,53 @@ class SdkReader {
     // A bare name is a system library, as it is to CMake; a name with :: is a target only CMake could look up.
     if (item.find_first_of(":/\\$<> ") == std::string::npos) return add_system("-l" + item);
     why_ = "the download links '" + item + "', which only CMake knows how to find";
+    return false;
+  }
+
+  // Imported dependencies are often already installed beside a user's C++
+  // environment. Read their exported target records directly, using the same
+  // small parser as the PlussII download; this does not invoke CMake.
+  bool load_external_target(const std::string& name) {
+    const std::size_t separator = name.find("::");
+    if (separator == std::string::npos) return false;
+    const std::string package = name.substr(0, separator);
+    if (package.empty() || package.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") != std::string::npos)
+      return false;
+    std::vector<fs::path> prefixes;
+    const auto append_env = [&](const char* key) {
+      const char* value = std::getenv(key);
+      if (!value) return;
+#if defined(_WIN32)
+      constexpr char separator_char = ';';
+#else
+      constexpr char separator_char = ':';
+#endif
+      for (const auto& part : split(value, separator_char)) prefixes.emplace_back(part);
+    };
+    append_env("CMAKE_PREFIX_PATH");
+    append_env("CONDA_PREFIX");
+    std::error_code ec;
+    for (const auto& prefix : prefixes) {
+      for (const auto& base : {prefix / "lib" / "cmake", prefix / "lib64" / "cmake"}) {
+        const fs::path folder = base / package;
+        std::vector<fs::path> files;
+        for (const auto& entry : fs::directory_iterator(folder, ec)) {
+          const std::string filename = entry.path().filename().string();
+          if (filename.find("Targets") != std::string::npos && entry.path().extension() == ".cmake") files.push_back(entry.path());
+        }
+        ec.clear();
+        std::sort(files.begin(), files.end());
+        for (const auto& file : files) read_targets(text_of(file), prefix.generic_string(), targets_);
+        if (targets_.count(name) != 0) {
+          const fs::path library_dir = base.parent_path();
+          add_once(sdk_.system, "-L" + library_dir.generic_string());
+#if !defined(_WIN32)
+          add_once(sdk_.system, "-Wl,-rpath," + library_dir.generic_string());
+#endif
+          return true;
+        }
+      }
+    }
     return false;
   }
 

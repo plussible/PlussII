@@ -91,6 +91,7 @@ inline fs::path fetch_pack(const project::Pack& pack, const fs::path& store, con
 
 struct Description {
   std::vector<std::string> definitions, includes, libraries, system;  // includes and libraries are paths in the download
+  std::vector<std::string> toolkits;
 };
 
 inline void copy_to(const fs::path& from, const fs::path& to) {
@@ -216,6 +217,7 @@ inline fs::path make(const project::Project& project, const project::BuildOption
   }
   Description description;
   description.definitions = used.definitions;
+  description.toolkits = used.toolkits;
   description.includes = package.include;
   for (const auto& library : used.libraries) {
     const std::string place = "lib/" + library.filename().string();
@@ -235,6 +237,7 @@ inline fs::path make(const project::Project& project, const project::BuildOption
   for (const auto& item : description.includes) text += "include " + item + "\n";
   for (const auto& item : description.libraries) text += "library " + item + "\n";
   for (const auto& item : description.system) text += "system " + item + "\n";
+  for (const auto& item : description.toolkits) text += "toolkit " + item + "\n";
   write_text(stage / "share" / "pluss" / "sdk.txt", text);
 
   for (const auto& [destination, source] : package.templates) {
@@ -252,6 +255,7 @@ inline fs::path make(const project::Project& project, const project::BuildOption
     made = fill_in(made, "@INCLUDE@", cmake_list(description.includes, "${_pluss_prefix}/"));
     made = fill_in(made, "@LIBRARIES@", cmake_list(description.libraries, "${_pluss_prefix}/"));
     made = fill_in(made, "@SYSTEM@", cmake_list(system));
+    made = fill_in(made, "@TOOLKITS@", cmake_list(description.toolkits));
     write_text(stage / destination, made);
   }
 
