@@ -157,9 +157,25 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
 
 #else
 
+// Older Linux (glibc before 2.29) cannot give a new program its folder when starting it.
+#if defined(__GLIBC__)
+#if !__GLIBC_PREREQ(2, 29)
+#define PLUSS_SPAWN_WITHOUT_CHDIR
+#endif
+#endif
+
 Outcome run_program(const std::vector<std::string>& args, bool capture, const fs::path& folder = {}) {
   Outcome outcome;
+  const std::string where = folder.string();
   std::vector<char*> argv;
+#if defined(PLUSS_SPAWN_WITHOUT_CHDIR)
+  // A shell goes to the folder and becomes the program.
+  static const char* const move[] = {"/bin/sh", "-c", "cd -- \"$0\" && exec \"$@\""};
+  if (!where.empty()) {
+    for (const char* word : move) argv.push_back(const_cast<char*>(word));
+    argv.push_back(const_cast<char*>(where.c_str()));
+  }
+#endif
   for (const auto& arg : args) argv.push_back(const_cast<char*>(arg.c_str()));
   argv.push_back(nullptr);
 
@@ -172,11 +188,12 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
     posix_spawn_file_actions_adddup2(&actions, 1, 2);
   }
   // The child's own working folder, so programs run at the same time can each have theirs.
-  const std::string where = folder.string();
+#if !defined(PLUSS_SPAWN_WITHOUT_CHDIR)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"  // the unsuffixed name only exists from macOS 26 on
   if (!where.empty()) posix_spawn_file_actions_addchdir_np(&actions, where.c_str());
 #pragma GCC diagnostic pop
+#endif
   pid_t pid = 0;
   const int started = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
   posix_spawn_file_actions_destroy(&actions);

@@ -17,6 +17,10 @@ on:
         description: Comma-separated matrix entry names to leave out (for example a platform that is still being fixed)
         type: string
         default: ''
+      cuda:
+        description: Also build the NVIDIA GPU download (left out of nightly and tagged releases until it is ready)
+        type: boolean
+        default: false
   schedule:
     - cron: "23 4 * * *"
   push:
@@ -37,17 +41,22 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           SKIP: ${{ inputs.skip }}
+          CUDA: ${{ inputs.cuda }}
         run: |
           import json, os
+          # Linux downloads are built on Rocky Linux 8, so that they run on older systems (clusters) as well as new ones.
+          EL8 = "rockylinux/rockylinux:8"
           # Apple Silicon ships twice: a CPU-only archive and a larger one with the Apple GPU (MPS) backend.
           entries = [
               {"name": "macos-15", "os": "macos-15", "mps": "off"},
               {"name": "macos-15-mps", "os": "macos-15", "mps": "on"},
               {"name": "macos-15-intel", "os": "macos-15-intel", "mps": "off"},
-              {"name": "ubuntu-24.04", "os": "ubuntu-24.04", "mps": "off"},
-              {"name": "ubuntu-24.04-arm", "os": "ubuntu-24.04-arm", "mps": "off"},
+              {"name": "ubuntu-24.04", "os": "ubuntu-24.04", "mps": "off", "container": EL8},
+              {"name": "ubuntu-24.04-arm", "os": "ubuntu-24.04-arm", "mps": "off", "container": EL8},
               {"name": "windows-2022", "os": "windows-2022", "mps": "off"},
           ]
+          if os.environ.get("CUDA") == "true":
+              entries.append({"name": "linux-cuda", "os": "ubuntu-24.04", "mps": "off", "container": EL8, "cuda": "on"})
           only = os.environ.get("ONLY", "")
           if only:
               entries = [e for e in entries if e["name"] == only]
@@ -63,13 +72,18 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    container: ${{ matrix.container }}
+    timeout-minutes: ${{ matrix.cuda == 'on' && 240 || 120 }}
     env:
       # Goes into pluss/version.h and the name of the download.
       PLUSS_RELEASE_CHANNEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'steady' || 'transient' }}
       PLUSS_CACHE_DIR: ${{ github.workspace }}/pluss-cache
 
     steps:
+      - name: Install git for the checkout
+        if: matrix.container
+        run: dnf install -y git
+
       - name: Checkout
         uses: actions/checkout@v4
         env:
@@ -79,6 +93,7 @@ jobs:
           GIT_CONFIG_VALUE_0: 'false'
         with:
           sparse-checkout: |
+            .github/actions
             PlussAI
             PlussMa
             PlussMic
@@ -93,19 +108,37 @@ jobs:
             pluss
             tools
 
+      - uses: ./.github/actions/rocky8
+        if: matrix.container
+
       - name: Set up Python
+        if: ${{ !matrix.container }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Python packages the code generators use
+        if: ${{ !matrix.container }}  # the container has them from the system
         run: python -m pip install pyyaml
 
       # libx11-dev and libxi-dev give the Linux archive its PlussView window shell; Freetype gives it the same text
       # rendering as the other platforms. curl and SQLite are the system's on Linux.
       - name: Install Linux development files
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+        # The system's CMake is older than the example project of the download check asks for.
+        run: |
+          dnf install -y libcurl-devel libX11-devel libXi-devel libXext-devel freetype-devel sqlite-devel
+          python3 -m pip install "cmake>=3.28"
+
+      # Compiling needs no GPU. Neither toolkit goes into the download: users have their own.
+      - name: Install the CUDA toolkit and cuDNN
+        if: matrix.cuda == 'on'
+        shell: bash
+        run: |
+          dnf config-manager --add-repo https://developer.download.nvidia.com/compute/cuda/repos/rhel8/x86_64/cuda-rhel8.repo
+          dnf install -y cuda-minimal-build-12-6 libcudnn9-devel-cuda-12
+          echo "CUDA_HOME=/usr/local/cuda-12.6" >> "$GITHUB_ENV"
+          echo "/usr/local/cuda-12.6/bin" >> "$GITHUB_PATH"
 
       - name: Compile pluss from this commit
         shell: bash
@@ -115,7 +148,7 @@ jobs:
       # so users install nothing.
       - name: Build and package with pluss
         shell: bash
-        run: tool/pluss package ${{ matrix.mps == 'on' && '--suffix mps' || (runner.os == 'macOS' && '--without mps' || '') }} --out dist
+        run: tool/pluss package ${{ matrix.cuda == 'on' && '--with cuda --suffix cuda' || (matrix.mps == 'on' && '--suffix mps' || (runner.os == 'macOS' && '--without mps' || '')) }} --out dist
 
       - name: Check that nothing in the download points at this machine
         shell: bash

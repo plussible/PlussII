@@ -27,6 +27,7 @@ endif()
 
 add_library(PlussTilsCore STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/env/env.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/env/older_glibc.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/doc/doc.cpp
 )
 target_include_directories(PlussTilsCore PRIVATE ${PLUSS_DOC_INDEX_DIR} ${CMAKE_SOURCE_DIR}/PlussQit/include)

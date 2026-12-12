@@ -186,6 +186,7 @@ class Planner {
   struct Consumption {
     std::vector<fs::path> libraries;
     std::vector<std::string> definitions, link;
+    std::vector<std::string> toolkits;  // "cuda", "cudnn": found on the machine that uses the package, never carried
   };
 
   Consumption consumption(const std::vector<std::string>& names) {
@@ -197,6 +198,8 @@ class Planner {
     }
     const Needs needs = needs_of(user);
     Consumption out;
+    if (needs.cuda) out.toolkits.push_back("cuda");
+    if (needs.cudnn) out.toolkits.push_back("cudnn");
     const auto once = [](std::vector<std::string>& list, const std::vector<std::string>& more) {
       for (const auto& item : more) {
         if (std::find(list.begin(), list.end(), item) == list.end()) list.push_back(item);
@@ -381,7 +384,13 @@ class Planner {
     std::vector<const Target*> targets;
     std::vector<const Dependency*> dependencies;
     bool pluss = false;
+    bool cuda = false, cudnn = false;
   };
+
+  static bool has_kernels(const Target& target) {
+    return std::any_of(target.sources.begin(), target.sources.end(),
+                       [](const std::string& s) { return s.size() > 3 && s.compare(s.size() - 3, 3, ".cu") == 0; });
+  }
 
   Needs needs_of(const Target& target) const {
     Needs needs;
@@ -392,6 +401,8 @@ class Planner {
       for (auto it = from.deps.rbegin(); it != from.deps.rend(); ++it) {
         if (*it == "pluss" && project_.target(*it) == nullptr) {  // a target of the project's own takes the name
           needs.pluss = true;
+        } else if ((*it == "cuda" || *it == "cudnn") && project_.target(*it) == nullptr) {
+          (*it == "cuda" ? needs.cuda : needs.cudnn) = true;
         } else if (seen.insert(*it).second) {
           if (const Dependency* external = project_.dependency(*it)) {
             dependencies.push_back(external);
@@ -399,11 +410,13 @@ class Planner {
             const Target* library = project_.target(*it);
             visit(*library);
             targets.push_back(library);
+            needs.cuda = needs.cuda || has_kernels(*library);
           }
         }
       }
     };
     visit(target);
+    needs.cuda = needs.cuda || has_kernels(target);
     needs.targets.assign(targets.rbegin(), targets.rend());
     needs.dependencies.assign(dependencies.rbegin(), dependencies.rend());
     return needs;
@@ -473,6 +486,39 @@ class Planner {
       if (!sdk_) throw Mistake{"the PlussII download cannot be used: " + why};
     }
     return *sdk_;
+  }
+
+  // ---- the CUDA toolkit and cuDNN, looked for once, when a target needs them
+
+  const toolkit::Cuda& cuda() {
+    if (!cuda_) {
+      std::string why;
+      cuda_ = toolkit::find_cuda(why);
+      if (!cuda_) throw Mistake{why};
+      cuda_version_ = options_.run({cuda_->nvcc, "--version"}).output;
+    }
+    return *cuda_;
+  }
+
+  // What a target's own CUDA needs add (a PlussII download built for GPUs brings its own with sdk()).
+  struct Gpu {
+    std::vector<std::string> compile, link;
+  };
+
+  Gpu gpu_of(const Needs& needs) {
+    Gpu out;
+    const auto add = [&](const std::string& include, const std::vector<std::string>& link) {
+      if (!include.empty()) out.compile.insert(out.compile.end(), {"-isystem", include});
+      out.link.insert(out.link.end(), link.begin(), link.end());
+    };
+    if (needs.cuda) add(cuda().include, cuda().link);
+    if (needs.cudnn) {
+      std::string why;
+      const auto cudnn = toolkit::find_cudnn(why);
+      if (!cudnn) throw Mistake{why};
+      add(cudnn->include, cudnn->link);
+    }
+    return out;
   }
 
   // ---- generators
@@ -587,6 +633,7 @@ class Planner {
     std::vector<std::string> cxx;     // for C++
     std::vector<std::string> objcxx;  // added for Objective-C++
     std::vector<std::string> c;       // for C and Objective-C
+    std::vector<std::string> cuda;    // added for CUDA, which is otherwise given the C++ flags
   };
 
   Flags flags_of(const Target& target) {
@@ -651,6 +698,7 @@ class Planner {
       for (const auto& definition : sdk().definitions) shared.push_back("-D" + definition);
       for (const auto& folder : sdk().includes) shared.insert(shared.end(), {"-isystem", folder});
     }
+    for (const auto& word : gpu_of(needs).compile) shared.push_back(word);
     if (const auto profile = project_.profiles.find(options_.profile); profile != project_.profiles.end()) {
       include(profile->second.include, false);
       define(profile->second.define);
@@ -662,6 +710,8 @@ class Planner {
     for (const auto& word : native::words_of_variable("CXXFLAGS")) flags.cxx.push_back(word);
     for (const auto& item : all.objcxx_flags) flags.objcxx.push_back(expand(item));
     for (const auto& item : own.objcxx_flags) flags.objcxx.push_back(expand(item));
+    for (const auto& item : all.cuda_flags) flags.cuda.push_back(expand(item));
+    for (const auto& item : own.cuda_flags) flags.cuda.push_back(expand(item));
     flags.c = shared;
     for (const auto& word : native::words_of_variable("CFLAGS")) flags.c.push_back(word);
     return flags;
@@ -795,19 +845,31 @@ class Planner {
       const std::string extension = source.extension().string();
       const bool is_c = extension == ".c" || extension == ".m";
       const bool is_objc = extension == ".mm" || extension == ".m";
+      const bool is_cuda = extension == ".cu";
       objc = objc || is_objc;
       const fs::path object = options_.build / "obj" / target.name / (source.stem().string() + "-" + digest(source.generic_string()) + ".o");
       objects.push_back(object);
       std::vector<std::string> command{is_c ? options_.c_compiler : options_.compiler};
+      // nvcc hands the C++ compiler whatever it does not know itself, so the C++ flags are given to it as they are.
+      if (is_cuda) command = {cuda().nvcc, "-forward-unknown-to-host-compiler", "-ccbin=" + options_.compiler};
       const auto& base = is_c ? flags.c : flags.cxx;
       command.insert(command.end(), base.begin(), base.end());
+      if (is_cuda) {  // nvcc knows the standards by their plain names only
+        for (auto& word : command) {
+          if (word.rfind("-std=gnu++", 0) == 0) word = "-std=c++" + word.substr(10);
+        }
+      }
       if (is_objc) command.insert(command.end(), flags.objcxx.begin(), flags.objcxx.end());
-      const bool with_header = header && !is_c && !is_objc;
+      if (is_cuda) {
+        command.insert(command.end(), flags.cuda.begin(), flags.cuda.end());
+        command.insert(command.end(), {"-x", "cu"});
+      }
+      const bool with_header = header && !is_c && !is_objc && !is_cuda;
       if (with_header) command.insert(command.end(), {"-Winvalid-pch", "-include", header->include.string()});
       commands_.emplace_back(source.string(), command);
       commands_.back().second.insert(commands_.back().second.end(), {"-c", source.string(), "-o", object.string()});
 
-      std::string identity = options_.compiler_version + (needs.pluss ? sdk().stamp : std::string());
+      std::string identity = options_.compiler_version + (needs.pluss ? sdk().stamp : std::string()) + (is_cuda ? cuda_version_ : std::string());
       for (const auto& word : command) identity += "\n" + word;
       identity = digest(identity);
       Step step;
@@ -825,7 +887,7 @@ class Planner {
         std::error_code failed;
         fs::create_directories(object.parent_path(), failed);
         const fs::path listed = fs::path(object.string() + ".d");
-        const fs::path staged = fs::path(object.string() + ".tmp");
+        const fs::path staged = fs::path(object.string() + ".tmp.o");  // nvcc wants an object's name to end as one
         std::vector<std::string> full = command;
         full.insert(full.end(), {"-MD", "-MF", listed.string(), "-c", source.string(), "-o", staged.string()});
         if (options_.verbose) say(full);
@@ -996,14 +1058,23 @@ class Planner {
       add(library->settings.public_link);
     }
     for (const Dependency* dependency : needs.dependencies) add(settings_of(*dependency).public_link);
+    const Gpu gpu = gpu_of(needs);
     if (needs.pluss) {
       native::copy_download_dlls(options_.prefix, options_.build / "bin");
+#if !defined(__APPLE__) && !defined(_WIN32)
+      // The download's static libraries need each other in no single order, as when pluss runs one file.
+      words.push_back("-Wl,--start-group");
+#endif
       words.insert(words.end(), sdk().libraries.begin(), sdk().libraries.end());
+#if !defined(__APPLE__) && !defined(_WIN32)
+      words.push_back("-Wl,--end-group");
+#endif
       words.insert(words.end(), sdk().system.begin(), sdk().system.end());
 #if !defined(_WIN32)
       words.push_back("-Wl,-rpath," + (options_.prefix / "lib").string());
 #endif
     }
+    words.insert(words.end(), gpu.link.begin(), gpu.link.end());  // after every library that calls into them
     add(project_.all.link);
     add(project_.all.public_link);
     if (const auto profile = project_.profiles.find(options_.profile); profile != project_.profiles.end()) add(profile->second.link);
@@ -1041,6 +1112,8 @@ class Planner {
   std::map<std::string, std::vector<std::string>> listings_;
   std::vector<std::pair<std::string, std::vector<std::string>>> commands_;
   std::optional<native::Sdk> sdk_;
+  std::optional<toolkit::Cuda> cuda_;
+  std::string cuda_version_;
   std::mutex printing_;
 };
 

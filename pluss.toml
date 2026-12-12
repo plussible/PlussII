@@ -16,15 +16,25 @@ name = "PlussII"
 [option.mps]
 default = ["macos"]
 
+# NVIDIA GPUs: --with cuda, on Linux with the CUDA toolkit and cuDNN installed (pluss finds them; PlussTils/tools/pluss_cli/
+# cuda_toolkit.h says where it looks). The CUDA download is `pluss package --with cuda --suffix cuda`.
+[option.cuda]
+default = []
+
+# The Linux on-screen window. --without x11 builds where there are no X11 development files (a cluster); figures are
+# still saved to files.
+[option.x11]
+default = ["linux"]
+
 [all]
 include = ["${pack}/include"]
 # As the CMake build does: nothing compiled remembers where on the building machine it was.
 flags = ["-ffile-prefix-map=${project}=.", "-ffile-prefix-map=${build}=."]
 
 [pack]
-name = "deps-1"
-url = "https://github.com/plussible/PlussII/releases/download/deps-1/plussii-deps-1-${host}.tar.gz"
-sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "772cf267dcaf12f7d6f8399e40843eccd90dc536631140d1581d712b0a6d7708", "Linux-x86_64" = "4a1bca1487bf814aa327be1528c53cff82ecc6fe462e158cb8f5fe773e2c9415", "Windows-AMD64" = "9d6d56378a84491f3af3f11071e4e9d474e1bd1d6fc650211119eaaa99acc7f7" }
+name = "deps-3"
+url = "https://github.com/plussible/PlussII/releases/download/deps-3/plussii-deps-3-${host}.tar.gz"
+sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46ff2502b405029", "Darwin-x86_64" = "7c8ffdb40cc111ebf6ede24ed273aae629cbddd47f249cd67b88b6e64adb3559", "Linux-aarch64" = "1f09ef37b2aae55b4d54a95b03aeced1d93a66099750277c94f0cbcc06b46407", "Linux-x86_64" = "9a095dc644b5e52f2e414823cc1d0457514be2e478f935940d1a1ae7c8ea489d", "Windows-AMD64" = "9d6d56378a84491f3af3f11071e4e9d474e1bd1d6fc650211119eaaa99acc7f7" }
 
 [generate.docs]
 command = ["python3", "PlussTils/tools/bundle_docs.py", "${project}", "${gen}/docs/docs.pack"]
@@ -240,7 +250,6 @@ sources = [
 ]
 exclude = ["PlussQit/src/CodeM/native/cpu/BinaryOps.cpp", "PlussQit/src/CodeM/native/cpu/Compare.cpp"]
 public-include = ["${gen}", "PlussQit/include", "PlussQit/src", "PlussTils/include"]
-public-define = ["PLUSS_HAS_CUDA=0"]
 define = ["PLUSS_CODEM_GEN_AVAILABLE"]
 flags = ["-fno-omit-frame-pointer"]
 
@@ -249,6 +258,22 @@ public-define = ["ACCELERATE_NEW_LAPACK=1", "PLUSS_HAS_ACCELERATE=1"]
 define = ["PLUSSQIT_CPU_BLAS_PROVIDER=1"]
 flags = ["-gline-tables-only"]
 public-link = ["-framework", "Accelerate"]
+
+# With NVIDIA GPUs. Without, the same .cpp files are the stand-ins that say this build has no CUDA.
+[target.plussqit_codem.cuda]
+sources = ["PlussQit/src/CodeM/native/cuda/*.cu"]
+deps = ["cuda"]
+public-define = ["PLUSS_HAS_CUDA=1"]
+cuda-flags = [
+  "--expt-extended-lambda",
+  "--generate-code=arch=compute_70,code=[compute_70,sm_70]",
+  "--generate-code=arch=compute_80,code=sm_80",
+  "--generate-code=arch=compute_89,code=sm_89",
+  "--generate-code=arch=compute_90,code=sm_90",
+]
+
+[target.plussqit_codem.no-cuda]
+public-define = ["PLUSS_HAS_CUDA=0"]
 
 # With the Apple GPU: --with mps (what a Mac does unless told --without mps).
 [target.plussqit_codem.mps]
@@ -455,6 +480,18 @@ objcxx-flags = ["-fobjc-arc"]
 # These kernels are Metal code whether or not CodeM is built with MPS.
 public-link = ["-framework", "Metal", "-framework", "MetalPerformanceShaders", "-framework", "MetalPerformanceShadersGraph", "-framework", "Foundation"]
 
+[target.pluss.cuda]
+sources = ["PlussAI/NodeK/kernels/cuda/*.cu"]
+deps = ["cuda", "cudnn"]
+define = ["PLUSS_NODEK_CUDA=1"]
+cuda-flags = [
+  "--expt-extended-lambda",
+  "--generate-code=arch=compute_70,code=[compute_70,sm_70]",
+  "--generate-code=arch=compute_80,code=sm_80",
+  "--generate-code=arch=compute_89,code=sm_89",
+  "--generate-code=arch=compute_90,code=sm_90",
+]
+
 [target.pluss.windows]
 define = ["WIN32", "_WINDOWS"]
 
@@ -539,18 +576,24 @@ exclude = [
   "PlussTils/view/src/window/render/text_raster_native_windows.cpp",
   "PlussTils/view/src/window/shell/Win32WindowShell.cpp",
 ]
-include = ["/usr/include/freetype2"]
-public-define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_X11_SHELL=1"]
-define = ["PLUSSTILS_VIEW_HAVE_FREETYPE=1", "PLUSSTILS_VIEW_HAVE_LIBZIP=1", "PLUSSTILS_VIEW_HAVE_XINPUT2=1"]
+# FreeType, curl and SQLite come with the pack, so a program built against the download needs none of them installed.
+include = ["${pack}/include/freetype2"]
+public-define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0"]
+define = ["PLUSSTILS_VIEW_HAVE_FREETYPE=1", "PLUSSTILS_VIEW_HAVE_LIBZIP=1"]
 public-link = [
   "${pack}/lib/libzip.a",
+  "${pack}/lib/libfreetype.a",
+  "${pack}/lib/libpng16.a",
+  "${pack}/lib/libbrotlidec.a",
+  "${pack}/lib/libbrotlicommon.a",
   "${pack}/lib/libbz2.a",
   "${pack}/lib/libz.a",
-  "-lXi",
-  "-lXext",
-  "-lX11",
-  "-lfreetype",
 ]
+
+[target.PlussTilsView.x11]
+public-define = ["PLUSSTILS_VIEW_HAVE_X11_SHELL=1"]
+define = ["PLUSSTILS_VIEW_HAVE_XINPUT2=1"]
+# The X11 libraries are looked up when a window opens (X11WindowShell.cpp), so nothing is linked here.
 
 [target.PlussTilsView.windows]
 exclude = [
@@ -609,7 +652,10 @@ define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=1", "PLUSSTILS_VIEW_HAVE_X11_SHELL=0"]
 flags = ["-gline-tables-only"]
 
 [target.PlussPl.linux]
-define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_X11_SHELL=1"]
+define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0"]
+
+[target.PlussPl.x11]
+define = ["PLUSSTILS_VIEW_HAVE_X11_SHELL=1"]
 
 [target.PlussPl.windows]
 define = ["PLUSSTILS_VIEW_HAVE_MAC_WEBKIT=0", "PLUSSTILS_VIEW_HAVE_X11_SHELL=0", "WIN32", "_WINDOWS"]
@@ -675,9 +721,10 @@ public-link = [
   "-lpthread",
   "${pack}/lib/libarrow.a",
   "${pack}/lib/libbz2.a",
-  "${pack}/lib/libz.a",
+  "${pack}/lib/libcurl.a",
   "${pack}/lib/libssl.a",
   "${pack}/lib/libcrypto.a",
+  "${pack}/lib/libz.a",
   "${pack}/lib/libbrotlienc.a",
   "${pack}/lib/libbrotlidec.a",
   "${pack}/lib/libbrotlicommon.a",
@@ -687,11 +734,9 @@ public-link = [
   "${pack}/lib/libsnappy.a",
   "${pack}/lib/libzstd.a",
   "${pack}/lib/liburiparser.a",
+  "${pack}/lib/libsqlite3.a",
   "-ldl",
   "-lrt",
-  "-lcurl",
-  "${pack}/lib/libzip.a",
-  "-lsqlite3",
 ]
 
 [target.PlussMic.windows]
@@ -763,6 +808,13 @@ public-link = ["${pack}/lib/libjpeg.a", "${pack}/lib/libpng16.a", "${pack}/lib/l
 
 [target.pluss_vision.windows]
 public-link = ["${pack}/lib/jpeg.lib", "${pack}/lib/libpng16.lib", "${pack}/lib/libzs.lib", "${pack}/lib/libwebp.lib", "${pack}/lib/libsharpyuv.lib"]
+
+# Audio (pluss::ai::audible): a library of its own. It reads WAV itself, so it needs no codec.
+[target.pluss_audible]
+type = "static"
+standard = "c++20"
+deps = ["pluss"]
+sources = ["PlussAI/NodeA/augment/*.cpp", "PlussAI/NodeA/datasets/*.cpp", "PlussAI/NodeA/features/*.cpp", "PlussAI/NodeA/filters/*.cpp", "PlussAI/NodeA/io/*.cpp", "PlussAI/NodeA/metrics/*.cpp", "PlussAI/NodeA/models/*.cpp", "PlussAI/NodeA/text/*.cpp", "PlussAI/NodeA/synthesis/*.cpp", "PlussAI/NodeA/transforms/*.cpp"]
 
 [dependency.catch2]
 
@@ -929,7 +981,12 @@ type = "test"
 sources = ["PlussAI/test/ice_vision_test.cpp"]
 deps = ["pluss_vision", "PlussMic"]
 
-# Driven by the run_parity.py beside each, which compares with torch and torchvision.
+[target.audible_test]
+type = "test"
+sources = ["PlussAI/NodeA/test/audible_test.cpp"]
+deps = ["pluss_audible", "catch2"]
+
+# Driven by the run_parity.py beside each, which compares with torch, torchvision and torchaudio.
 [target.nodek_parity_runner]
 default = false
 sources = ["PlussAI/NodeK/parity/runner.cpp"]
@@ -939,6 +996,11 @@ deps = ["pluss"]
 default = false
 sources = ["PlussAI/NodeV/parity/runner.cpp"]
 deps = ["pluss_vision"]
+
+[target.audible_parity_runner]
+default = false
+sources = ["PlussAI/NodeA/parity/runner.cpp"]
+deps = ["pluss_audible"]
 
 [target.eng_control_lqr_test]
 type = "test"

@@ -4,6 +4,16 @@ The latest validated development build. It carries no version number and is repl
 
 ## Changes since 0.0.6
 
+- PlussMa: the engineering, numerics, optimisation and distribution routines now report every refused input as a `pluss::Error`. Code that caught `std::invalid_argument`, `std::out_of_range` or `std::runtime_error` from them no longer catches it: catch `pluss::Error`, and read `e.message()`.
+- Parquet: reading a file into a table or a catalog keeps each column's stored type. Before, the types were worked out again from the text, so a decimal column of whole numbers came back as integers. A type you ask for (`dtype`, `parse_dates`) still applies.
+- Terminal tables line up when text has accented letters or other characters outside plain English.
+- Fixed a crash on Linux in `Nexus::save`, and the same fault in reading the keys of an `Archive`.
+- Linux: a project folder that uses the Excel support links.
+- Linux downloads are built on an older system, so they also run on research clusters and other long-term installations (glibc 2.28 and newer).
+- `pluss` builds CUDA sources itself when asked (`--with cuda`).
+- Linux: programs build and run without the X11, FreeType, curl or SQLite packages, as on a server or a cluster. The X11 libraries of a desktop are picked up when a window is opened.
+- Plots: a heat map with a single row or column is drawn; it had no height or width before.
+- Plots: `save_png` draws the picture itself when no converter program (rsvg-convert, inkscape, ImageMagick) is installed, so PNG export works on servers and clusters.
 - `pluss` builds PlussII itself: these downloads are built and packaged by `pluss` from the repository, with the third-party libraries ready-made, and no CMake. `pluss package` lays out and zips a download of your own project, and `pluss.toml` gained one program per matching file, options (`--with`, `--without`), targets left out by default and a downloadable pack of third-party libraries. Your own projects can use `pluss` alone or CMake: the download serves both, and `pluss` uses CMake only for a folder that has a `CMakeLists.txt` and no `pluss.toml`, or when asked. Guide: "The pluss command".
 - Install with one command, then `pluss setup` makes `pluss` a command in every new terminal. Guide: "Installation".
 - Notebook: each type shows in the shape that suits it. A `DataFrame` is a compact HTML table in the notebook's own colours (a long one shows its first and last five cases). A `Catalog` or a `Registry` is a ragged table, blank where a key has no entry. An `Atlas`, an `Archive` or an `Axel` is a short summary of how many tables are stacked and what they hold. A `Shelf`, a `Stream` or a `Slot` is text, as in the terminal. A compile error is a traceback about your own line. The notebook starts with `<pluss/pluss.h>` only, as a `main.cpp` does.

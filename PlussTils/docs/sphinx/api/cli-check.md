@@ -17,6 +17,17 @@ pluss check - [--json]
 With `--json` each file gives an object holding `file`, `ok`, `stage` and `diagnostics`; each diagnostic has `file`,
 `line`, `column`, `severity` and `message`. Several files give a list.
 
+If this PlussII download links libraries installed in another prefix, set `CMAKE_PREFIX_PATH` to that prefix before
+running `pluss check`. The native builder reads the installed libraries' exported target records and links their
+libraries directly; it does not invoke CMake. For example, a download with Arrow and Parquet supplied by a Conda
+environment can be checked with:
+
+```bash
+CMAKE_PREFIX_PATH="$CONDA_PREFIX" pluss check program.cpp
+```
+
+The variable names the location of installed dependency records, even when `pluss` builds with its own engine.
+
 ## Examples
 
 ### Example 1: a program that builds
