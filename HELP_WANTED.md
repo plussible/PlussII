@@ -10,15 +10,17 @@ an issue first so two people do not do the same work.
 
 ## You have an NVIDIA GPU
 
-The CUDA backend has kernels and tests, but it has not yet been run on real
-NVIDIA hardware by the maintainers. Running it is the most valuable thing a
-GPU owner can do.
+The CUDA backend has been run on real NVIDIA hardware by the maintainers
+(V100, L40, H100 and RTX 6000 cards): classic machine learning, Lymph, vision,
+text models, Ice, linear algebra and audio all run on the GPU with no fallback
+to the CPU. What we lack is the variety of machines people actually have.
 
 - Run the CUDA test suite with `tools/run_codem_cuda_cluster_hardware.sh`
-  (see `docs/CODEM_CUDA_CLUSTER_HARDWARE_TESTS.md`) and open an issue with the
-  four summary files it produces. `tools/kaggle_codem_cuda_first_run.ipynb`
-  is a notebook version for a hosted GPU.
-- Done when: we have a log from a real GPU host, with the GPU model, driver, and
+  (see `docs/CODEM_CUDA_CLUSTER_HARDWARE_TESTS.md`) on a card, driver or CUDA
+  toolkit we have not listed, and open an issue with the four summary files it
+  produces. `tools/kaggle_codem_cuda_first_run.ipynb` is a notebook version for
+  a hosted GPU.
+- Done when: we have a log from that GPU host, with the GPU model, driver, and
   CUDA toolkit version, and every failure is an issue.
 
 ## You use Linux, Windows, or an unusual setup
