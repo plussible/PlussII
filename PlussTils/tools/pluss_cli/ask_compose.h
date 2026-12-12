@@ -1,0 +1,335 @@
+#pragma once
+
+#include "cmake_file_api.h"
+#include "ask_search.h"
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <optional>
+#include <regex>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace pluss_cli::ask {
+
+inline std::string file_text(const fs::path& file) {
+  std::ifstream in(file, std::ios::binary);
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+inline std::optional<Json> json_file(const fs::path& file) { return JsonReader(file_text(file)).parse(); }
+inline std::string value(const Json& object, std::string_view key) {
+  const Json* field = object.get(key);
+  return field ? field->text() : std::string{};
+}
+inline bool documented(const SearchIndex& index, const Json& rule) {
+  const Page* page = index.page(value(rule, "slug"));
+  return page && !value(rule, "signature").empty() &&
+         page->signatures.find(value(rule, "signature")) != std::string::npos;
+}
+inline std::string cpp_quote(std::string_view text) {
+  std::string out = "\"";
+  for (unsigned char c : text) {
+    if (c == '\\' || c == '"') { out += '\\'; out += static_cast<char>(c); }
+    else if (c == '\n') out += "\\n";
+    else out += static_cast<char>(c);
+  }
+  return out + '"';
+}
+
+struct Program { std::string code; std::vector<std::string> sources; };
+
+inline bool accepts(const std::string& actual, const std::string& expected) {
+  return actual == expected || (expected == "SeriesAny" && (actual == "Series1D" || actual == "SeriesScalar"));
+}
+
+inline std::optional<Program> compose_series(const fs::path& prefix, const SearchIndex& index, std::string question) {
+  const auto knowledge = json_file(prefix / "share/pluss/docs/series_knowledge.json");
+  const auto cases = json_file(prefix / "share/pluss/docs/series_cases.json");
+  if (!knowledge || !cases || value(*knowledge, "version") != "" ||
+      !knowledge->get("version") || knowledge->get("version")->scalar != "1") return std::nullopt;
+  const Json* operations = knowledge->get("operations");
+  if (!operations || operations->kind != Json::Kind::Array) return std::nullopt;
+  const auto open = question.find('['), close = question.find(']', open == std::string::npos ? 0 : open + 1);
+  if (open == std::string::npos || close == std::string::npos ||
+      question.find('[', open + 1) != std::string::npos || question.find(']', close + 1) != std::string::npos) return std::nullopt;
+  const std::string raw = question.substr(open + 1, close - open - 1);
+  static const std::regex number(R"(^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$)");
+  std::vector<std::string> numbers;
+  std::stringstream input(raw);
+  std::string part;
+  while (std::getline(input, part, ',')) {
+    const auto first = part.find_first_not_of(" \t"), last = part.find_last_not_of(" \t");
+    if (first == std::string::npos) return std::nullopt;
+    part = part.substr(first, last - first + 1);
+    if (!std::regex_match(part, number) || numbers.size() == 128) return std::nullopt;
+    if (part.find('.') == std::string::npos && part.find_first_of("eE") == std::string::npos) part += ".0";
+    numbers.push_back(part);
+  }
+  if (numbers.empty()) return std::nullopt;
+  question.replace(open, close - open + 1, " ");
+  const std::string remaining = lower(question);
+  struct Hit { std::size_t start, end; const Json* rule; };
+  std::vector<Hit> candidates, hits;
+  for (const Json& rule : operations->array) {
+    const Json* aliases = rule.get("aliases");
+    if (!aliases || aliases->kind != Json::Kind::Array) return std::nullopt;
+    for (const Json& alias_json : aliases->array) {
+      const std::string alias = lower(alias_json.text());
+      if (alias.empty()) continue;
+      std::vector<std::string> variants{alias};
+      if (alias.size() > 3 && alias.find(' ') == std::string::npos && alias.back() != 's') variants.push_back(alias + 's');
+      for (const auto& variant : variants) {
+        std::size_t at = 0;
+        while ((at = remaining.find(variant, at)) != std::string::npos) {
+          const auto end = at + variant.size();
+          const auto edge = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+          if ((at == 0 || !edge(remaining[at - 1])) && (end == remaining.size() || !edge(remaining[end])))
+            candidates.push_back({at, end, &rule});
+          at = end;
+        }
+      }
+    }
+  }
+  std::sort(candidates.begin(), candidates.end(), [](const Hit& a, const Hit& b) {
+    if (a.end - a.start != b.end - b.start) return a.end - a.start > b.end - b.start;
+    return a.start < b.start;
+  });
+  std::string residual = remaining;
+  for (const auto& candidate : candidates) {
+    bool overlap = false;
+    for (const auto& chosen : hits) if (candidate.start < chosen.end && candidate.end > chosen.start) { overlap = true; break; }
+    if (overlap) continue;
+    hits.push_back(candidate);
+    std::fill(residual.begin() + candidate.start, residual.begin() + candidate.end, ' ');
+  }
+  if (hits.empty() || hits.size() > 8) return std::nullopt;
+  static const std::unordered_set<std::string> allowed = {
+      "series", "values", "numbers", "number", "list", "vector", "array", "create", "make", "build", "write", "show", "print", "compute", "calculate", "find", "get", "give", "take", "apply", "program", "code", "cpp", "cxx", "from", "of", "the", "these", "them", "each", "every", "then", "after", "and", "also", "its", "their", "result", "results", "for", "me", "please", "using", "use", "in", "with", "a", "an", "to", "on"};
+  for (const auto& word : query_words(residual)) if (!allowed.count(word)) return std::nullopt;
+  std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.start < b.start; });
+  for (const auto& hit : hits) if (!documented(index, *hit.rule)) return std::nullopt;
+  auto next_type = [](const std::string& actual, const Json& rule) -> std::string {
+    const Json* in = rule.get("inputs");
+    if (!in || in->array.size() != 1 || !accepts(actual, in->array[0].text())) return {};
+    const std::string output = value(rule, "output");
+    return output == "$0" ? actual : output;
+  };
+  bool goal_first = false;
+  if (hits.size() > 1) {
+    const auto between = remaining.substr(hits[0].start, hits[1].start - hits[0].start);
+    goal_first = between.find("of") != std::string::npos && between.find("then") == std::string::npos && between.find("and") == std::string::npos;
+  }
+  std::vector<const Json*> ordered;
+  std::string result_type = "Series1D";
+  if (goal_first) {
+    // Bounded type-directed permutation. Only a workflow family witnessed by
+    // two checked examples may generalize beyond those exact examples.
+    std::vector<std::size_t> order(hits.size());
+    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+    bool found = false;
+    do {
+      if (order.back() != 0) continue;
+      std::string type = "Series1D";
+      bool valid = true;
+      for (auto i : order) { type = next_type(type, *hits[i].rule); if (type.empty()) { valid = false; break; } }
+      if (!valid) continue;
+      const Json* examples = cases->get("examples");
+      std::set<std::vector<std::string>> witnessed;
+      if (examples) for (const Json& example : examples->array) {
+        const Json* steps = example.get("steps");
+        if (!steps || steps->array.size() != order.size()) continue;
+        std::vector<std::string> profile, names;
+        for (const Json& step : steps->array) {
+          const std::string name = step.text(); names.push_back(name);
+          for (const Json& rule : operations->array) if (value(rule, "rule") == name) { profile.push_back(value(rule, "kind")); break; }
+        }
+        std::vector<std::string> requested_profile;
+        for (auto i : order) requested_profile.push_back(value(*hits[i].rule, "kind"));
+        if (profile == requested_profile) witnessed.insert(names);
+      }
+      if (witnessed.size() < 2) continue;
+      for (auto i : order) ordered.push_back(hits[i].rule);
+      result_type = type; found = true; break;
+    } while (std::next_permutation(order.begin(), order.end()));
+    if (!found) return std::nullopt;
+  } else {
+    for (const auto& hit : hits) ordered.push_back(hit.rule);
+    // Independent reductions share the transformed receiver. A reduction
+    // followed by a transform needs explicit "then" and a scalar-compatible method.
+    std::size_t first_reduction = ordered.size();
+    for (std::size_t i = 0; i < ordered.size(); ++i) if (value(*ordered[i], "kind") == "reduction") { first_reduction = i; break; }
+    if (first_reduction < ordered.size()) {
+      for (std::size_t i = first_reduction + 1; i < ordered.size(); ++i) {
+        if (value(*ordered[i], "kind") == "transform") {
+          if (first_reduction != 0 || remaining.find("then", hits[i - 1].end) == std::string::npos) return std::nullopt;
+          std::string type = "Series1D";
+          for (const auto* rule : ordered) { type = next_type(type, *rule); if (type.empty()) return std::nullopt; }
+          result_type = type;
+          break;
+        }
+      }
+    }
+  }
+  std::vector<std::string> sources;
+  for (const auto* rule : ordered) {
+    const auto slug = value(*rule, "slug");
+    if (std::find(sources.begin(), sources.end(), slug) == sources.end()) sources.push_back(slug);
+  }
+  std::ostringstream code;
+  code << "#include <pluss/codem/series_factory.h>\n#include <iostream>\n\nint main() {\n  const auto input = pluss::make_series({";
+  for (std::size_t i = 0; i < numbers.size(); ++i) { if (i) code << ", "; code << numbers[i]; }
+  code << "});\n";
+  std::string chain = "input";
+  auto append = [&](const Json& rule) { chain += "." + value(rule, "method") + "(" + value(rule, "arguments") + ")"; };
+  if (goal_first || result_type == "SeriesScalar") {
+    for (const auto* rule : ordered) append(*rule);
+    code << "  const auto result = " << chain << ";\n  std::cout << \"result = \" << "
+         << (result_type == "SeriesScalar" ? "result.item<double>()" : "result") << " << '\\n';\n";
+  } else {
+    std::vector<const Json*> reductions;
+    for (const auto* rule : ordered) {
+      if (value(*rule, "kind") == "transform") {
+        const std::string next = next_type("Series1D", *rule);
+        if (next.empty()) return std::nullopt;
+        append(*rule);
+      } else if (value(*rule, "kind") == "reduction") reductions.push_back(rule);
+      else return std::nullopt;
+    }
+    if (chain != "input") code << "  const auto result = " << chain << ";\n";
+    const std::string receiver = chain == "input" ? "input" : "result";
+    if (reductions.empty()) code << "  std::cout << " << receiver << " << '\\n';\n";
+    for (const auto* rule : reductions) {
+      if (next_type("Series1D", *rule) != "SeriesScalar") return std::nullopt;
+      const std::string method = value(*rule, "method");
+      code << "  std::cout << \"" << method << " = \" << " << receiver << "." << method << "("
+           << value(*rule, "arguments") << ").item<double>() << '\\n';\n";
+    }
+  }
+  code << "}";
+  return Program{code.str(), sources};
+}
+
+inline std::optional<Program> compose_dataframe(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
+  const auto knowledge = json_file(prefix / "share/pluss/docs/dataframe_knowledge.json");
+  if (!knowledge || !knowledge->get("version") || knowledge->get("version")->scalar != "1") return std::nullopt;
+  const Json* checks = knowledge->get("checks");
+  if (!checks || checks->kind != Json::Kind::Array) return std::nullopt;
+  std::unordered_map<std::string, const Json*> rules;
+  for (const Json& check : checks->array) rules.emplace(value(check, "rule"), &check);
+  const std::vector<std::pair<std::string, std::regex>> patterns = {
+    {"input", std::regex(R"(\b(?:load|read)\s+([A-Za-z0-9_./-]+\.csv)\b)", std::regex::icase)},
+    {"feature", std::regex(R"(\b(?:add|assign|create)\s+([A-Za-z_]\w*)\s+(?:as|from|equal to)\s+([A-Za-z_]\w*)\s*\*\s*(\d+(?:\.\d+)?)\b)", std::regex::icase)},
+    {"plot", std::regex(R"(\b(?:plot|chart|graph)\s+([A-Za-z_]\w*)\s+(?:against|versus|vs\.?|with)\s+([A-Za-z_]\w*(?:\s*(?:,|and)\s*[A-Za-z_]\w*)*?)(?=\s*(?:,?\s*(?:then\s+)?(?:save|export)\b|$)))", std::regex::icase)},
+    {"svg", std::regex(R"(\b(?:save|export)\s+(?:the\s+)?(?:chart|plot|figure)\s+(?:to|as)\s+([A-Za-z0-9_./-]+\.svg)\b)", std::regex::icase)},
+    {"output", std::regex(R"(\b(?:save|export)\s+(?:the\s+)?(?:data|dataframe|frame|results?)\s+(?:to|as)\s+([A-Za-z0-9_./-]+\.csv)\b)", std::regex::icase)}
+  };
+  struct Match { std::size_t begin, end; std::vector<std::string> groups; };
+  std::unordered_map<std::string, Match> matched;
+  std::string residual = lower(question);
+  for (const auto& [name, pattern] : patterns) {
+    auto begin = std::sregex_iterator(question.begin(), question.end(), pattern);
+    const auto end = std::sregex_iterator();
+    if (begin == end) continue;
+    auto next = begin; ++next;
+    if (next != end) return std::nullopt;
+    const auto& found = *begin;
+    Match match{static_cast<std::size_t>(found.position()), static_cast<std::size_t>(found.position() + found.length()), {}};
+    for (std::size_t i = 1; i < found.size(); ++i) match.groups.push_back(found[i].str());
+    matched.emplace(name, std::move(match));
+  }
+  if (!matched.count("input") || (!matched.count("feature") && !matched.count("plot") && !matched.count("output")) ||
+      matched.count("plot") != matched.count("svg")) return std::nullopt;
+  for (const auto& [_, match] : matched) std::fill(residual.begin() + match.begin, residual.begin() + match.end, ' ');
+  static const std::unordered_set<std::string> allowed = {
+      "then", "and", "also", "please", "using", "use", "code", "program", "plussii", "pluss", "dataframe", "the", "it"};
+  for (const auto& word : query_words(residual)) if (!allowed.count(word)) return std::nullopt;
+  const std::vector<std::string> empty_groups;
+  const auto& feature = matched.count("feature") ? matched.at("feature").groups : empty_groups;
+  const auto& plot = matched.count("plot") ? matched.at("plot").groups : empty_groups;
+  if (matched.count("feature") && feature[0] == feature[1]) return std::nullopt;
+  std::vector<std::string> ys;
+  if (matched.count("plot")) {
+    static const std::regex split(R"(\s*(?:,|\band\b)\s*)", std::regex::icase);
+    std::sregex_token_iterator part(plot[1].begin(), plot[1].end(), split, -1), end;
+    for (; part != end; ++part) if (!part->str().empty()) ys.push_back(part->str());
+    if (ys.empty() || ys.size() > 8 || std::set<std::string>(ys.begin(), ys.end()).size() != ys.size()) return std::nullopt;
+    if (matched.count("feature") && (std::find(ys.begin(), ys.end(), feature[1]) == ys.end() ||
+                                      std::find(ys.begin(), ys.end(), feature[0]) == ys.end())) return std::nullopt;
+  }
+  std::vector<std::string> requested{"load_csv"};
+  if (matched.count("feature")) requested.insert(requested.end(), {"features", "mul", "assign"});
+  if (matched.count("plot")) requested.insert(requested.end(), {"plot", "line", "headline", "save_svg"});
+  if (matched.count("output")) requested.push_back("save_csv");
+  std::vector<std::string> sources;
+  for (const auto& name : requested) {
+    const auto found = rules.find(name);
+    if (found == rules.end() || !documented(index, *found->second)) return std::nullopt;
+    const std::string slug = value(*found->second, "slug");
+    if (std::find(sources.begin(), sources.end(), slug) == sources.end()) sources.push_back(slug);
+  }
+  std::unordered_map<std::string, std::string> variables, types;
+  std::ostringstream code;
+  code << "#include <pluss/table/table.h>\n\nint main() {\n  using pluss::table::DataFrame;\n";
+  auto emit = [&](std::string name, std::vector<std::string> inputs, std::unordered_map<std::string, std::string> arguments) -> bool {
+    const Json& rule = *rules.at(name);
+    const Json* expected = rule.get("inputs");
+    if (!expected || expected->array.size() != inputs.size()) return false;
+    for (std::size_t i = 0; i < inputs.size(); ++i) if (types[inputs[i]] != expected->array[i].text()) return false;
+    std::string expression = value(rule, "expression");
+    if (expression.empty()) return false;
+    for (std::size_t i = 0; i < inputs.size(); ++i) arguments.emplace("input" + std::to_string(i), variables[inputs[i]]);
+    std::size_t at = 0;
+    while ((at = expression.find('{', at)) != std::string::npos) {
+      const auto end = expression.find('}', at + 1);
+      if (end == std::string::npos) return false;
+      const auto field = expression.substr(at + 1, end - at - 1);
+      const auto replacement = arguments.find(field);
+      if (replacement == arguments.end()) return false;
+      expression.replace(at, end - at + 1, replacement->second);
+      at += replacement->second.size();
+    }
+    const Json* output = rule.get("output");
+    if (!output || output->scalar == "null") code << "  " << expression << ";\n";
+    else {
+      const std::string variable = value(rule, "variable");
+      if (variable.empty() || variables.count(name)) return false;
+      const std::string declaration = value(rule, "declaration");
+      if (!declaration.empty() && declaration != "auto&") return false;
+      code << "  " << (declaration.empty() ? "auto" : declaration) << ' ' << variable << " = " << expression << ";\n";
+      variables[name] = variable; types[name] = output->text();
+    }
+    return true;
+  };
+  if (!emit("load_csv", {}, {{"path", cpp_quote(matched["input"].groups[0])}})) return std::nullopt;
+  const std::string frame = matched.count("feature") ? "assign" : "load_csv";
+  if (matched.count("feature")) {
+    if (!emit("features", {"load_csv"}, {{"source", cpp_quote(feature[1])}}) ||
+        !emit("mul", {"features"}, {{"factor", feature[2]}}) ||
+        !emit("assign", {"load_csv", "mul"}, {{"target", cpp_quote(feature[0])}})) return std::nullopt;
+  }
+  if (matched.count("plot")) {
+    std::string y_literal = "{";
+    for (std::size_t i = 0; i < ys.size(); ++i) { if (i) y_literal += ", "; y_literal += cpp_quote(ys[i]); }
+    y_literal += '}';
+    const std::string title = matched.count("feature") ? feature[0] + " compared with " + feature[1] :
+                              plot[0] + " versus " + plot[1];
+    if (!emit("plot", {frame}, {}) ||
+        !emit("line", {"plot"}, {{"x", cpp_quote(plot[0])}, {"ys", y_literal}}) ||
+        !emit("headline", {"line"}, {{"title", cpp_quote(title)}}) ||
+        !emit("save_svg", {"headline"}, {{"path", cpp_quote(matched["svg"].groups[0])}})) return std::nullopt;
+  }
+  if (matched.count("output") && !emit("save_csv", {frame}, {{"path", cpp_quote(matched["output"].groups[0])}})) return std::nullopt;
+  code << '}';
+  return Program{code.str(), sources};
+}
+
+}  // namespace pluss_cli::ask

@@ -5,8 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/pluss_cli"))
-from plussist_discover import discover_series  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from ask_discover import discover_series  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[2]

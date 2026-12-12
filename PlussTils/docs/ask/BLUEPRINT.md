@@ -1,9 +1,9 @@
-# Plussist without a language model
+# Native pluss ask blueprint
 
 The [execution roadmap](ROADMAP.md) records the current stage, the next implementation step, exit criteria, and
-the path to a public website release. Keep its status current as work lands.
+the path to a CLI release. Keep its status current as work lands.
 
-Plussist can answer documented PlussII questions and compose programs without a model when it has enough structured
+pluss ask can answer documented PlussII questions and compose programs without a model when it has enough structured
 knowledge to prove the requested steps. Search, deterministic composition, and an optional user-configured model are
 separate paths. The deterministic path must never silently omit part of a request or claim that code ran when it did not.
 
@@ -13,8 +13,8 @@ The public API references establish method names, signatures, return types, and 
 combinations. Machine-readable knowledge adds aliases and planning facts that prose cannot reliably supply: input and
 output kinds, shape effects, null/absent behavior, platform constraints, mutation, required arguments, and preconditions.
 Every executable rule points to source pages. A rule is disabled when its recorded signature no longer appears in the
-current docs. Publishing prose changes updates search immediately; adding a new executable rule also requires publishing
-its structured knowledge.
+bundled docs. Publishing prose changes updates search after the next revision check; adding a new executable rule also
+requires a new CLI download containing its structured knowledge.
 
 The first registry is `series_knowledge.json`. It allows numeric literals and a small set of 1D Series transforms and
 reductions. `dataframe_knowledge.json` records the checked calls for a CSV, feature, line chart, and persistence plan.
@@ -26,19 +26,26 @@ for every task. API discovery can supply names and signatures in bulk; family co
 small annotations cover exceptions. A goal-directed planner combines those operations into workflows and verifies
 the complete program. Count novel tasks solved from existing families as the measure of scaling.
 
-The first case library stores operation traces in `series_cases.json`, validates each step against the public
-reference, and generalizes a sequence only after two different checked examples share its operation-family shape.
-Series cases currently cover unary chains. DataFrame cases now provide the first checked dataflow graph: the same
-assigned frame can feed both plotting and persistence, and the graph planner binds the multi-input `assign` call.
-This works for fragments of the documented CSV workflow. Future case generalization needs goal-to-input search,
-algorithm preconditions, and numerical checks before it can adapt full methods such as option pricing. DataFrame
-programs now render from per-operation expressions and the graph's bound values instead of a fixed program body.
+`series_cases.json` records operation traces. The native Series planner allows a goal-first chain only when two
+different examples share its operation-family shape, then checks the proposed chain's types and signatures. The
+DataFrame composer binds `assign` to its frame and scaled feature and can reuse the resulting frame for plotting and
+persistence. Its current scheduler covers this documented CSV family; broader graph inference remains planned.
+Future case generalization needs goal-to-input search, algorithm preconditions, and numerical checks before it can
+adapt full methods such as option pricing.
+
+The CLI also loads reviewed algorithm contracts from `share/pluss/ask/algorithms/index.json`. A contract binds
+intent words, a C++ template, required inputs, preconditions, and reference links. The native matcher accounts for
+every word in a request and declines ambiguous or extra work; a new contract can be installed without adding another
+algorithm-specific branch to the CLI. This route currently covers one custom American GBM finite-difference solver.
+It selects a complete reviewed program, not a general option-pricing planner; numerical inputs are supplied when the
+program runs. Each new contract needs an execution check against an independent result before release.
 
 The search path follows the useful parts of classic search engines: gather published pages, build a term catalog,
 give exact names and titles greater weight than incidental body mentions, rank rarer matching terms higher, suggest
 nearby documented method names without silently correcting the request, and show the signature and a coherent
-description with a direct source link. The index is rebuilt from public
-docs during packaging; the live revision is checked periodically. Search coverage is broad, but a search hit is not
+description with a direct source link. The build writes a compact inverted index for the C++ CLI, which reads term
+postings at query time. The live revision is checked periodically and newer indexes are cached in the same binary
+format. Search coverage is broad, but a search hit is not
 proof that a requested program can be assembled. Generation requires a checked plan.
 
 ## Planner contract
@@ -50,13 +57,16 @@ proof that a requested program can be assembled. Generation requires a checked p
 5. Where a usable SDK is available, compile the program. Distinguish syntax checks, link checks, and actual execution.
 6. If planning fails, show the most relevant docs or ask for a missing input. Clearly decline unrelated topics.
 
-The current Series and DataFrame composers implement steps 1–4 for their limited operations. They share a typed plan
-and signature-block validator, while their language parsers and C++ renderers remain family-specific. Generated programs
+The current native C++ Series and DataFrame composers implement steps 1–4 for their limited operations. They share
+signature and type checks, while their language parsers and C++ renderers remain family-specific. Generated programs
 are not compiled inside `pluss ask` yet; the command tells users to run `pluss check` and
 `pluss run`. Representative generated programs were syntax-checked against a staged SDK during initial validation.
 
 ## Execution order and release gate
 
-The [execution roadmap](ROADMAP.md) is the single source for stage order, the next action, and website release criteria.
+The [execution roadmap](ROADMAP.md) is the single source for CLI stage order, the next action, and release criteria.
+
+The website's Plussist is a separate deployment. The SDK bundles only the C++ `pluss ask` executable and its
+documentation indexes, rules, and reviewed algorithm contracts; it does not bundle the website service.
 Whole-codebase API lookup is a realistic index goal. Reliable task completion is a separate goal that requires typed
 planning rules, examples, and tests; it cannot be inferred from the number of indexed pages.
