@@ -18,7 +18,7 @@ on:
         type: string
         default: ''
       cuda:
-        description: Also build the NVIDIA GPU download (left out of nightly and tagged releases until it is ready)
+        description: Also build the NVIDIA GPU download (the nightly build always includes it; tagged releases leave it out until it is ready)
         type: boolean
         default: false
   schedule:
@@ -41,7 +41,8 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           SKIP: ${{ inputs.skip }}
-          CUDA: ${{ inputs.cuda }}
+          # The nightly Transient carries the NVIDIA GPU download too, so it is not dropped when the night's build replaces it.
+          CUDA: ${{ github.event_name == 'schedule' || inputs.cuda }}
         run: |
           import json, os
           # Linux downloads are built on Rocky Linux 8, so that they run on older systems (clusters) as well as new ones.
