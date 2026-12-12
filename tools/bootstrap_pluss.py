@@ -41,7 +41,7 @@ generated.parent.mkdir(parents=True, exist_ok=True)
 generated.write_text(header, encoding="utf-8")
 
 program = OUT / ("pluss.exe" if WINDOWS else "pluss")
-command = [compiler, "-std=c++20", "-O2", "-I", str(OUT / "include"),
+command = [compiler, "-std=c++20", "-O2", "-I", str(OUT / "include"), "-I", str(ROOT / "PlussQit" / "include"),
            str(ROOT / "PlussTils" / "tools" / "pluss_cli" / "main.cpp"), "-o", str(program)]
 if sys.platform.startswith("linux"):
     command.insert(3, "-pthread")
