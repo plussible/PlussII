@@ -1,0 +1,13 @@
+[
+  {"query": "Series::sensitivity", "expected": "qit/api/series/sensitivity"},
+  {"query": "Series::mean", "expected": "qit/api/series/mean"},
+  {"query": "DataFrame::assign", "expected": "mic/api/dataframe/assign"},
+  {"query": "Catalog::fillabsent", "expected": "mic/api/catalog/fillabsent"},
+  {"query": "Studio::save_svg", "expected": "pl/api/studio/save_svg"},
+  {"query": "pluss run", "expected": "tils/api/cli-run"},
+  {"query": "pluss ask", "expected": "tils/api/cli-ask"},
+  {"query": "pluss::ai::ice::Model", "expected": "ai/api/ice/model"},
+  {"query": "actuarial::annuity_due", "expected": "ma/api/actuarial/core/annuity_due"},
+  {"query": "DataFrame plot line chart", "expected": "mic/api/dataframe-plot/line"},
+  {"query": "Series gradient", "expected": "qit/manual/series/learning_by_gradient"}
+]

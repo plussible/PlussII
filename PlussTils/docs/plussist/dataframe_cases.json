@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "description": "Dataflow examples. Value names and independent save order differ; producer-consumer edges are inferred and checked against API references.",
+  "examples": [
+    {"steps": [
+      {"rule": "load_csv", "inputs": [], "output": "data"},
+      {"rule": "features", "inputs": ["data"], "output": "feature"},
+      {"rule": "mul", "inputs": ["feature"], "output": "scaled"},
+      {"rule": "assign", "inputs": ["data", "scaled"], "output": "planned"},
+      {"rule": "plot", "inputs": ["planned"], "output": "accessor"},
+      {"rule": "line", "inputs": ["accessor"], "output": "chart"},
+      {"rule": "headline", "inputs": ["chart"], "output": "titled"},
+      {"rule": "save_svg", "inputs": ["titled"]},
+      {"rule": "save_csv", "inputs": ["planned"]}
+    ]},
+    {"steps": [
+      {"rule": "load_csv", "inputs": [], "output": "frame"},
+      {"rule": "features", "inputs": ["frame"], "output": "column"},
+      {"rule": "mul", "inputs": ["column"], "output": "changed"},
+      {"rule": "assign", "inputs": ["frame", "changed"], "output": "updated"},
+      {"rule": "save_csv", "inputs": ["updated"]},
+      {"rule": "plot", "inputs": ["updated"], "output": "plotter"},
+      {"rule": "line", "inputs": ["plotter"], "output": "figure"},
+      {"rule": "headline", "inputs": ["figure"], "output": "named"},
+      {"rule": "save_svg", "inputs": ["named"]}
+    ]}
+  ]
+}

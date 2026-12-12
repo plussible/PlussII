@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "description": "Verified operations for the deterministic DataFrame CSV, feature, line chart, and persistence workflow.",
+  "checks": [
+    {"rule": "load_csv", "inputs": [], "output": "DataFrame", "slug": "mic/api/dataframe/load_csv", "signature": "static DataFrame load_csv(std::string_view filepath)", "variable": "data", "expression": "DataFrame::load_csv({path})"},
+    {"rule": "features", "inputs": ["DataFrame"], "output": "NumericShelf", "slug": "mic/api/dataframe/features", "signature": "Shelf DataFrame::features(std::string_view name) const", "variable": "feature", "expression": "{input0}.features({source})"},
+    {"rule": "mul", "inputs": ["NumericShelf"], "output": "NumericShelf", "slug": "mic/api/shelf/mul", "signature": "Shelf Shelf::mul(double other) const", "variable": "scaled", "expression": "{input0}.mul({factor})"},
+    {"rule": "assign", "inputs": ["DataFrame", "NumericShelf"], "output": "DataFrame", "slug": "mic/api/dataframe/assign", "signature": "DataFrame DataFrame::assign(std::string_view name, const Shelf& value)", "variable": "planned", "expression": "{input0}.assign({target}, {input1})"},
+    {"rule": "plot", "inputs": ["DataFrame"], "output": "DataFramePlotAccessor", "slug": "mic/api/dataframe/plot", "signature": "DataFramePlotAccessor DataFrame::plot() const", "variable": "accessor", "expression": "{input0}.plot()"},
+    {"rule": "line", "inputs": ["DataFramePlotAccessor"], "output": "Studio", "slug": "mic/api/dataframe-plot/line", "signature": "pluss::pl::Studio DataFramePlotAccessor::line(std::string_view x_feature, std::initializer_list<std::string_view> y_features) const", "variable": "chart", "expression": "{input0}.line({x}, {ys})"},
+    {"rule": "headline", "inputs": ["Studio"], "output": "Studio", "slug": "pl/api/studio/headline", "signature": "Studio& Studio::headline(std::string text)", "variable": "titled_chart", "expression": "{input0}.headline({title})", "declaration": "auto&"},
+    {"rule": "save_svg", "inputs": ["Studio"], "output": null, "slug": "pl/api/studio/save_svg", "signature": "void Studio::save_svg(std::string_view path) const", "expression": "{input0}.save_svg({path})"},
+    {"rule": "save_csv", "inputs": ["DataFrame"], "output": null, "slug": "mic/api/dataframe/save_csv", "signature": "void DataFrame::save_csv(std::string_view filepath) const", "expression": "{input0}.save_csv({path})"}
+  ]
+}

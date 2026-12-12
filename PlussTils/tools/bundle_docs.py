@@ -13,19 +13,30 @@ pluss::tils::doc reads pages from this file when there is no network. Layout, li
 import struct
 import sys
 import zlib
+import json
+import re
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import public_docs as pd  # noqa: E402
+from pluss_cli.plussist_discover import discover_series  # noqa: E402
 
 
 def main(source, output):
     source = Path(source).resolve()
     entries = []
+    search = []
     for space, folder, path in pd.public_pages(source):
         raw = pd.public_text(path, source).encode("utf-8")
         packer = zlib.compressobj(9, zlib.DEFLATED, -15)
         entries.append((path.relative_to(source).as_posix().encode(), packer.compress(raw) + packer.flush(), len(raw)))
+        body = raw.decode("utf-8", errors="replace")
+        terms = Counter(re.findall(r"[a-z][a-z0-9_]{2,}", body.lower()))
+        common = terms.most_common(160)
+        search.append({"slug": pd.slug_for(path, space, folder), "source": path.relative_to(source).as_posix(),
+                       "title": pd.title_of(body, path), "terms": " ".join(word for word, _ in common),
+                       "freq": {word: count for word, count in common}})
     head = 8 + 4 + sum(2 + len(name) + 8 + 4 + 4 for name, _, _ in entries)
     index, blobs, offset = bytearray(), bytearray(), head
     for name, packed, size in entries:
@@ -37,6 +48,15 @@ def main(source, output):
     data = b"PLDOCPK1" + struct.pack("<I", len(entries)) + bytes(index) + bytes(blobs)
     if not out.exists() or out.read_bytes() != data:
         out.write_bytes(data)
+    search_file = out.with_name("ask-index.json")
+    search_data = json.dumps(search, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if not search_file.exists() or search_file.read_bytes() != search_data:
+        search_file.write_bytes(search_data)
+    # Candidate rules are a build-time review queue, never active codegen rules.
+    candidate_file = out.with_name("ask-rule-candidates.json")
+    candidate_data = json.dumps(discover_series(source), indent=2).encode("utf-8") + b"\n"
+    if not candidate_file.exists() or candidate_file.read_bytes() != candidate_data:
+        candidate_file.write_bytes(candidate_data)
     print(f"docs pack: {len(entries)} pages, {len(data) // 1024} KB")
 
 

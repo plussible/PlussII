@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "description": "Documented 1D Series operations accepted by Plussist's deterministic composer. Each signature must remain present in the linked API reference.",
+  "operations": [
+    {"rule": "abs", "inputs": ["SeriesAny"], "output": "$0", "method": "abs", "kind": "transform", "aliases": ["absolute value", "absolute values", "abs"], "slug": "qit/api/series/abs", "signature": "Series Series::abs() const", "arguments": ""},
+    {"rule": "square", "inputs": ["SeriesAny"], "output": "$0", "method": "square", "kind": "transform", "aliases": ["square", "squared", "square each", "square the values"], "slug": "qit/api/series/square", "signature": "Series Series::square() const", "arguments": ""},
+    {"rule": "sqrt", "inputs": ["SeriesAny"], "output": "$0", "method": "sqrt", "kind": "transform", "aliases": ["square root", "square roots", "sqrt"], "slug": "qit/api/series/sqrt", "signature": "Series Series::sqrt() const", "arguments": ""},
+    {"rule": "exp", "inputs": ["SeriesAny"], "output": "$0", "method": "exp", "kind": "transform", "aliases": ["exponential", "exp"], "slug": "qit/api/series/exp", "signature": "Series Series::exp() const", "arguments": ""},
+    {"rule": "log", "inputs": ["SeriesAny"], "output": "$0", "method": "log", "kind": "transform", "aliases": ["natural logarithm", "logarithm", "log"], "slug": "qit/api/series/log", "signature": "Series Series::log() const", "arguments": ""},
+    {"rule": "sin", "inputs": ["SeriesAny"], "output": "$0", "method": "sin", "kind": "transform", "aliases": ["sine", "sin"], "slug": "qit/api/series/sin", "signature": "Series Series::sin() const", "arguments": ""},
+    {"rule": "cos", "inputs": ["SeriesAny"], "output": "$0", "method": "cos", "kind": "transform", "aliases": ["cosine", "cos"], "slug": "qit/api/series/cos", "signature": "Series Series::cos() const", "arguments": ""},
+    {"rule": "tanh", "inputs": ["SeriesAny"], "output": "$0", "method": "tanh", "kind": "transform", "aliases": ["hyperbolic tangent", "tanh"], "slug": "qit/api/series/tanh", "signature": "Series Series::tanh() const", "arguments": ""},
+    {"rule": "relu", "inputs": ["SeriesAny"], "output": "$0", "method": "relu", "kind": "transform", "aliases": ["rectified linear", "relu"], "slug": "qit/api/series/relu", "signature": "Series Series::relu() const", "arguments": ""},
+    {"rule": "cumsum", "inputs": ["Series1D"], "output": "Series1D", "method": "cumsum", "kind": "transform", "aliases": ["cumulative sum", "running total", "running totals", "cumsum"], "slug": "qit/api/series/cumsum", "signature": "Series Series::cumsum(std::int64_t dim) const", "arguments": "0"},
+    {"rule": "sum", "inputs": ["Series1D"], "output": "SeriesScalar", "method": "sum", "kind": "reduction", "aliases": ["sum", "total"], "slug": "qit/api/series/sum", "signature": "Series Series::sum() const", "arguments": ""},
+    {"rule": "mean", "inputs": ["Series1D"], "output": "SeriesScalar", "method": "mean", "kind": "reduction", "aliases": ["mean", "average"], "slug": "qit/api/series/mean", "signature": "Series Series::mean() const", "arguments": ""},
+    {"rule": "min", "inputs": ["Series1D"], "output": "SeriesScalar", "method": "min", "kind": "reduction", "aliases": ["minimum", "min"], "slug": "qit/api/series/min", "signature": "Series Series::min() const", "arguments": ""},
+    {"rule": "max", "inputs": ["Series1D"], "output": "SeriesScalar", "method": "max", "kind": "reduction", "aliases": ["maximum", "max"], "slug": "qit/api/series/max", "signature": "Series Series::max() const", "arguments": ""},
+    {"rule": "median", "inputs": ["Series1D"], "output": "SeriesScalar", "method": "median", "kind": "reduction", "aliases": ["median"], "slug": "qit/api/series/median", "signature": "Series Series::median() const", "arguments": ""},
+    {"rule": "prod", "inputs": ["Series1D"], "output": "SeriesScalar", "method": "prod", "kind": "reduction", "aliases": ["product", "prod"], "slug": "qit/api/series/prod", "signature": "Series Series::prod() const", "arguments": ""},
+    {"rule": "std", "inputs": ["Series1D"], "output": "SeriesScalar", "method": "std", "kind": "reduction", "aliases": ["standard deviation", "std"], "slug": "qit/api/series/std", "signature": "Series Series::std() const", "arguments": ""},
+    {"rule": "var", "inputs": ["Series1D"], "output": "SeriesScalar", "method": "var", "kind": "reduction", "aliases": ["variance", "var"], "slug": "qit/api/series/var", "signature": "Series Series::var() const", "arguments": ""}
+  ]
+}

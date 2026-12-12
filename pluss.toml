@@ -38,8 +38,8 @@ sha256 = { "Darwin-arm64" = "f222e8adfda2e4c1b98bdfbcd950d8852726a5cf6aa552ead46
 
 [generate.docs]
 command = ["python3", "PlussTils/tools/bundle_docs.py", "${project}", "${gen}/docs/docs.pack"]
-inputs = ["PlussTils/tools/bundle_docs.py"]
-outputs = ["docs/docs.pack"]
+inputs = ["PlussTils/tools/bundle_docs.py", "PlussTils/tools/pluss_cli/plussist_discover.py"]
+outputs = ["docs/docs.pack", "docs/ask-index.json"]
 
 [generate.codeh_methods]
 command = [
@@ -943,6 +943,17 @@ templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md
 ]
 "share/pluss/docs" = [
   "${gen}/docs/docs.pack",
+  "${gen}/docs/ask-index.json",
+  "PlussTils/docs/plussist/series_knowledge.json",
+  "PlussTils/docs/plussist/series_cases.json",
+  "PlussTils/docs/plussist/dataframe_knowledge.json",
+  "PlussTils/docs/plussist/dataframe_cases.json",
+]
+"share/pluss/ask" = [
+  "PlussTils/tools/pluss_cli/pluss_ask.py",
+  "PlussTils/tools/pluss_cli/plussist_planner.py",
+  "PlussTils/tools/pluss_cli/plussist_cases.py",
+  "PlussTils/tools/pluss_cli/plussist_render.py",
 ]
 "share/pluss/notebook" = [
   "PlussTils/tools/notebook/pluss_kernel.py",
