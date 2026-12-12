@@ -2,34 +2,38 @@
 
 [Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
 
-`pluss ask` composes code for supported PlussII tasks and finds API pages and examples for other questions. It reads the documentation bundled in your download
+`pluss ask` is implemented in the C++ `pluss` executable. It composes code for supported PlussII tasks and finds API pages and examples for other questions. It reads the documentation bundled in your download
 without a network connection. When online, it checks the published documentation revision at most once every six hours,
 caches newer indexes and the pages it uses, and prefers those pages. Publishing new documentation makes it available to
 the CLI at its next check; you do not have to download a new binary just to read newer docs. `--refresh` checks now, and
 `--offline` uses cached or bundled material without contacting the website.
 
-This command uses Python 3's standard library; it needs no Python packages. Set `PLUSS_PYTHON` if Python 3 is not the
-default `python3` command on your machine (or `python` on Windows).
+The installed command does not require Python. Its documentation index is generated when PlussII is built and stored
+as a compact inverted index in the download. A query scores matching postings and short titles and paths; it does not
+split and scan every page body at runtime. Documentation preparation during a source build may use Python, but `pluss ask`
+does not invoke it.
 
 By default it first tries a deterministic composer. One supported family accepts a numeric list such as
 `[1, 4, 9]` and combines documented one-dimensional `Series` transforms and reductions. The operations and natural
-language aliases are recorded in `PlussTils/docs/plussist/series_knowledge.json`; the composer checks each linked API
-signature against the current documentation's signature block before using it. Series and DataFrame workflows share
+language aliases are recorded in `PlussTils/docs/ask/series_knowledge.json`; the composer checks each linked API
+signature against the bundled documentation's signature block before using it. Series and DataFrame workflows share
 typed action checks, so an action cannot consume a result of the wrong kind or shape. The composer refuses a request containing an extra task
 it does not understand, rather than silently dropping that task. If it cannot compose the request, it shows relevant
 documentation instead. A second family can load a CSV into a `DataFrame`, assign a scaled numeric feature, plot a line
 chart, save the chart as SVG, and save the updated CSV. Each generated call is checked against the current API reference.
-`--search` always selects the search-only path.
+`--search` always selects the search-only path. Code composition uses the operation rules and signatures in your
+installed download; refreshed search results can include newer pages from the website.
 
 No question or documentation is sent to an AI provider in these free modes, and no provider account is needed. For
 open-ended answers or programs, configure a local Ollama model or your own OpenAI API key. The selected
-pages and your question are then sent to that model. The response always lists its source pages and says that generated
+documentation passages and your question are then sent to that model. The response always lists its source pages and says that generated
 code has not been compiled. Use `pluss check` or `pluss run` to verify the result.
 
 ## Usage
 
 ```text
 pluss ask [--search] [--offline | --refresh] [--top 1..8] "question"
+pluss ask --example --offline "PlussII topic or method"
 pluss ask --provider ollama --model MODEL "question"
 pluss ask --provider openai --model MODEL "question"
 ```
@@ -37,6 +41,11 @@ pluss ask --provider openai --model MODEL "question"
 `pluss ask` without a question prompts in a terminal. Use `pluss ask -` to read the question from standard input.
 `--search` explicitly keeps the search-only mode even if a provider was configured. `--top` controls how many pages
 the answer may draw from; the default is five. All modes print the documentation revision and source URLs.
+
+`--example` retrieves a complete `int main()` program from the bundled documentation, including documented output
+when present. It searches example-bearing pages across PlussQit, PlussMic, PlussMa, PlussAI, PlussPl, and PlussTils.
+The program is copied from a source page and may address only part of your request; it is not a newly composed
+solution. Check the source link and adapt inputs before running it. No model or API account is used.
 
 ## Compose a Series program without a model
 
@@ -57,9 +66,10 @@ mean = 2
 The Series composer understands a numeric list in square brackets and the operations listed in its knowledge file.
 It also composes absolute value, square, exponential, logarithm, sine, cosine, hyperbolic tangent, ReLU, cumulative sum,
 minimum, maximum, median, product, variance, and standard deviation. To extend it,
-add a documented operation and its aliases to that file; the method signature in the API reference must match. New
-documentation prose and signatures are picked up when published, but a **new composer operation requires an updated
-knowledge file in a PlussII download**. Other task families need a planner for their inputs and output types as well.
+add a documented operation and its aliases to that file; the method signature in the bundled API reference must match.
+Published documentation updates become searchable at the next revision check, while a **new composer operation requires
+an updated PlussII download** containing its rule and checked signature. Other task families need a planner for their
+inputs and output types as well.
 
 A second combination transforms the Series and then branches into two reductions:
 
@@ -82,7 +92,7 @@ pluss ask --offline "Series [1, 4, 9] sum then square"
 ```
 
 It generates `input.sum().square()` and prints `result = 196`. A one-dimensional-only operation such as `cumsum(0)`
-cannot follow that full reduction; Plussist declines the combination rather than emitting invalid code.
+cannot follow that full reduction; pluss ask declines the combination rather than emitting invalid code.
 
 ## Compose a DataFrame workflow without a model
 
@@ -90,7 +100,7 @@ cannot follow that full reduction; Plussist declines the combination rather than
 pluss ask --offline "Load monthly_sales.csv, add target as sales * 1.10, plot month against sales and target, save chart to sales_vs_target.svg and save data to monthly_sales_with_target.csv"
 ```
 
-This plan names every input feature and output file. Plussist checks the `DataFrame`, plot accessor, and `Studio` API
+This plan names every input feature and output file. pluss ask checks the `DataFrame`, plot accessor, and `Studio` API
 signatures, then writes a complete program. The input CSV must contain numeric `sales` and a `month` feature. This
 family deliberately requires those steps to be stated explicitly; a request with extra steps falls back to sourced
 documentation instead of producing incomplete code.
@@ -114,6 +124,21 @@ month,sales,target
 ```
 
 This result was checked by compiling and running the generated program against the PlussII 0.0.6 macOS SDK.
+
+## Use a reviewed algorithm contract
+
+```bash
+pluss ask --offline "build me an American option with GBM using finite differences"
+```
+
+The bundled contract selects a complete C++ implicit finite-difference solver, explains its required arguments,
+and links its algorithm references. It does not infer market parameters from the question. After saving the output
+as `main.cpp`, pass the option kind, spot, strike, rate, dividend yield, volatility, maturity, grid sizes, and
+maximum stock price at run time. The contract is selected only when the requested method is fully covered. For
+example, asking for a payoff plot as well causes pluss ask to decline code composition and show relevant docs.
+Adding a new reviewed algorithm requires a contract and template in the download; it does not require another
+algorithm-specific branch in the C++ command. Numerical tests compare the bundled solver with reference European
+values and check its early-exercise bounds.
 
 ## Search without a model
 

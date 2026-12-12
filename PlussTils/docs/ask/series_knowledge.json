@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Documented 1D Series operations accepted by Plussist's deterministic composer. Each signature must remain present in the linked API reference.",
+  "description": "Documented 1D Series operations accepted by the pluss ask deterministic composer. Each signature must remain present in the linked API reference.",
   "operations": [
     {"rule": "abs", "inputs": ["SeriesAny"], "output": "$0", "method": "abs", "kind": "transform", "aliases": ["absolute value", "absolute values", "abs"], "slug": "qit/api/series/abs", "signature": "Series Series::abs() const", "arguments": ""},
     {"rule": "square", "inputs": ["SeriesAny"], "output": "$0", "method": "square", "kind": "transform", "aliases": ["square", "squared", "square each", "square the values"], "slug": "qit/api/series/square", "signature": "Series Series::square() const", "arguments": ""},

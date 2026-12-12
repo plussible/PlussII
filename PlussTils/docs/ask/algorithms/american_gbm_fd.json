@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "id": "american_gbm_fd",
+  "title": "American vanilla option under GBM by implicit finite differences",
+  "template": "american_gbm_fd.cpp",
+  "code_marker": "double price_fd(const Inputs& in, bool american)",
+  "description": "A custom finite-difference C++ solver for GBM. PlussMa's listed Black-Scholes engines do not expose this particular finite-difference path.",
+  "usage": "pluss run main.cpp -- put 100 100 0.05 0 0.2 1 200 200 300",
+  "match": {
+    "required": [["american"], ["option"], ["gbm", "geometric", "scholes"], ["finite", "fdm"]],
+    "accepted": ["build", "make", "write", "create", "show", "give", "me", "an", "a", "the", "american", "option", "put", "call", "with", "using", "under", "for", "in", "c", "cpp", "code", "program", "solver", "pricer", "pricing", "value", "price", "via", "by", "on", "gbm", "geometric", "brownian", "motion", "black", "scholes", "finite", "difference", "differences", "fdm", "implicit", "backward", "euler", "please", "reusable", "function", "implementation"]
+  },
+  "method": "backward Euler on a stock-price grid with upwind drift and projected SOR",
+  "inputs": ["call_or_put", "spot", "strike", "rate", "dividend_yield", "volatility", "maturity", "stock_nodes", "time_steps", "stock_max"],
+  "preconditions": ["spot and strike are positive", "rate and dividend yield are nonnegative", "volatility and maturity are positive", "stock_max exceeds spot and strike", "stock_nodes is at least 16", "time_steps is positive"],
+  "checks": ["American value is no less than intrinsic value", "American value is no less than the European value computed on the same grid", "American no-dividend call matches the European call on the tested grid"],
+  "references": [
+    "https://www.implementingquantlib.com/2023/11/black-scholes.html",
+    "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/E1393501C1DAAE2CDC345E06D8F77958/S1446181110000854a.pdf"
+  ]
+}
