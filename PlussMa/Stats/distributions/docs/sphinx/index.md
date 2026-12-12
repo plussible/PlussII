@@ -1,6 +1,6 @@
 # PlussMa Distribution Documentation
 
-The legacy Matlab `randraw.m` surface has been retired. Probability distributions now live in the C++ API as `pluss::distr`, available directly from:
+Probability distributions live in the C++ API as `pluss::distr`, available directly from:
 
 ```cpp
 #include <pluss/ma.h>
