@@ -566,9 +566,9 @@ void Studio::save_png(std::string_view path, std::int64_t dpi) const {
   const bool converted = convert_svg_to_png_(temp_svg, out_path, width_px, height_px, dpi);
   std::filesystem::remove(temp_svg, ec);
 
-  if (!converted) {
-    PLUSS_FAIL(
-        "save_png(): unable to rasterize SVG. Install one of: rsvg-convert, inkscape, or ImageMagick (magick).");
+  // With none of the converter programs (a server, a cluster, most Windows machines) the library draws the picture itself.
+  if (!converted && !plotism::render::save_png(*this, path, width_px, height_px, dpi)) {
+    PLUSS_FAIL("save_png(): unable to write '" + out_path.string() + "'");
   }
 }
 
