@@ -1,5 +1,7 @@
 #include "pluss/ai/nodej/split.h"
+#include "../core/dtype.h"
 #include "pluss/tils.h"
+#include "../core/dtype.h"
 
 #include <algorithm>
 #include <chrono>
@@ -139,11 +141,11 @@ void shuffle_like_numpy(std::vector<T>& values, NumpyRandomState& rng) {
   if (!labels.defined()) return StatusOr<std::vector<double>>(Status::invalid_argument("labels must be a defined Series."));
   if (labels.numel() < 2) return StatusOr<std::vector<double>>(Status::invalid_argument("labels must contain at least 2 observations."));
 
-  const Series flat = labels.to(ScalarType::Float64).reshape({labels.numel()});
+  const Series flat = labels.to(wide_for(labels)).reshape({labels.numel()});
   if (flat.isnan().any().item<bool>()) {
     return StatusOr<std::vector<double>>(Status::invalid_argument("labels must not contain NaN."));
   }
-  std::vector<double> values = flat.host<double>().array().data;
+  std::vector<double> values = host_values(flat);
   return StatusOr<std::vector<double>>(std::move(values));
 }
 
@@ -151,16 +153,16 @@ void shuffle_like_numpy(std::vector<T>& values, NumpyRandomState& rng) {
   if (!groups.defined()) return StatusOr<std::vector<double>>(Status::invalid_argument("groups must be a defined Series."));
   if (groups.numel() < 2) return StatusOr<std::vector<double>>(Status::invalid_argument("groups must contain at least 2 observations."));
 
-  const Series flat = groups.to(ScalarType::Float64).reshape({groups.numel()});
+  const Series flat = groups.to(wide_for(groups)).reshape({groups.numel()});
   if (flat.isnan().any().item<bool>()) {
     return StatusOr<std::vector<double>>(Status::invalid_argument("groups must not contain NaN."));
   }
-  std::vector<double> values = flat.host<double>().array().data;
+  std::vector<double> values = host_values(flat);
   return StatusOr<std::vector<double>>(std::move(values));
 }
 
 [[nodiscard]] std::vector<std::vector<std::int64_t>> class_partitions(const std::vector<double>& labels) {
-  // sklearn np.unique returns sorted classes; keep that ordering for parity.
+  // Classes come back sorted; keep that ordering.
   std::vector<double> unique_labels = labels;
   for (double& value : unique_labels) {
     if (value == 0.0) value = 0.0; // normalize -0.0/+0.0

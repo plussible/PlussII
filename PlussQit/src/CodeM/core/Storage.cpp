@@ -171,7 +171,7 @@ Storage::Storage(std::size_t nbytes, std::size_t alignment)
 
   void* p = pool_take_(alloc_size, alignment);
   if (!p) p = aligned_allocate_(alloc_size, alignment);
-  if (!p) throw_error("Storage: aligned_alloc failed");
+  if (!p) throw_error("Storage: the computer ran out of memory: " + std::to_string(alloc_size) + " bytes were asked for. Use smaller data, free Series you no longer need, or compute in Float32 instead of Float64.");
   data_ = std::shared_ptr<std::byte>(reinterpret_cast<std::byte*>(p), AlignedDeleter{alloc_size, alignment});
 }
 
@@ -186,7 +186,7 @@ Storage Storage::cuda_device(std::size_t nbytes) {
   }
   void* p = nullptr;
   if (!native::cuda::allocate_device(&p, nbytes) || p == nullptr) {
-    throw_error("Storage::cuda_device: cuda device allocation failed");
+    throw_error("Storage::cuda_device: " + native::cuda::describe_allocation_failure(nbytes));
   }
   storage.data_ = std::shared_ptr<std::byte>(
       reinterpret_cast<std::byte*>(p),

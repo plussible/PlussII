@@ -814,7 +814,7 @@ bool run_nodej_prep_checks(std::ostream* err = nullptr) {
 
 #ifdef PLUSS_AI_HAS_CATCH2
 TEST_CASE("nodej preprocessors expose learn/map/learn_map behavior") {
-  REQUIRE(run_nodej_prep_checks());
+  REQUIRE(run_nodej_prep_checks(&std::cerr));
 }
 #else
 int main() {

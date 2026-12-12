@@ -617,7 +617,7 @@ bool run_nodej_bayes_kernel_checks(std::ostream* err = nullptr) {
 
     auto bernoulli_reg = pluss::ai::lymph::models::bayes::bernoulli_nb_regressor(BayesFamilyOptions{
         .smoothing = 1e-6,
-    }).learn(batch, TrainOptions{.max_iterations = 100, .tolerance = 1e-5});
+    }).learn(batch, pluss::ai::lymph::TrainOptions{.max_iterations = 100, .tolerance = 1e-5});
     const auto bernoulli_reg_pred = bernoulli_reg.infer(features).to(pluss::pCPU, ScalarType::Float64).host<double>();
     if (bernoulli_reg_pred.size() != 4) {
       if (err) *err << "lymph bernoulli_nb_regressor prediction size mismatch\n";

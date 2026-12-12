@@ -1,6 +1,8 @@
 #include "pluss/ai/nodej/io.h"
+#include "../core/dtype.h"
 
 #include <chrono>
+#include "../core/dtype.h"
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -42,7 +44,7 @@ public:
     pod(rank);
     for (std::int64_t i = 0; i < rank; ++i) pod(value.sizes()[static_cast<std::size_t>(i)]);
     const Series host = value.to(pluss::pCPU, ScalarType::Float64).reshape({value.numel()});
-    const std::vector<double> data = host.host<double>().array().data;
+    const std::vector<double> data = host_values(host);
     const std::uint64_t n = static_cast<std::uint64_t>(data.size());
     pod(n);
     if (n > 0) out_.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(n * sizeof(double)));

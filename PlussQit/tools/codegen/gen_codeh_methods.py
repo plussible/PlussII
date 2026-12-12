@@ -184,7 +184,7 @@ def emit_duration(out_dir: Path) -> None:
     lines.append("Duration operator*(std::int64_t k) const { return mul(k); }")
     lines.append("Duration operator/(std::int64_t k) const { return div(k); }")
     lines.append("")
-    lines.append("// ---- Unit conversions (vectorized; pandas-style total_seconds, etc.) ----")
+    lines.append("// ---- Unit conversions (vectorized; total_seconds, etc.) ----")
     lines.append("// Deliberately NOT exposed as flat total_nanoseconds()/total_seconds()/etc.")
     lines.append("// methods on Duration itself -- total() (see Duration.h's DurationTotal)")
     lines.append("// is the sole entry point: d.total().seconds(), not d.total_seconds().")
@@ -277,7 +277,7 @@ def emit_index_accessor(out_dir: Path) -> None:
     add("TimelineIndexAccessor tail(std::int64_t n = 5) const { return ::pluss::codeh::_compat::invoke<TimelineIndexAccessor>(\"tail\", *this, n); }",
         "tail")
     lines.append("")
-    lines.append("// ---- Set-like operations (pandas Index semantics) ----")
+    lines.append("// ---- Set-like operations ----")
     add("TimelineIndexAccessor union_(const TimelineIndexAccessor& other) const { return ::pluss::codeh::_compat::invoke<TimelineIndexAccessor>(\"union\", *this, other); }",
         "union_")
     add("TimelineIndexAccessor intersection(const TimelineIndexAccessor& other) const { return ::pluss::codeh::_compat::invoke<TimelineIndexAccessor>(\"intersection\", *this, other); }",

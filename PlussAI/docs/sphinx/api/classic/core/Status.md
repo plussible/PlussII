@@ -129,7 +129,7 @@ int main() {
   const cls::Status bad_arg = cls::Status::invalid_argument("feature_names must not be empty");
   const cls::Status precond = cls::Status::precondition("learn() requires an untrained estimator");
   const cls::Status shape = cls::Status::shape_mismatch("y.numel() must equal x.sizes().front()");
-  const cls::Status unimpl = cls::Status::not_implemented("dump_state() is not implemented for this estimator");
+  const cls::Status unimpl = cls::Status::not_implemented("dump_state() is not supported yet for this estimator");
   const cls::Status numeric = cls::Status::numerical_failure("Cholesky factorization encountered a non-finite pivot");
   const cls::Status internal = cls::Status::internal("unreachable branch in family dispatch");
 
@@ -154,7 +154,7 @@ code = 0, ok = true, message = ""
 code = 1, ok = false, message = "feature_names must not be empty"
 code = 2, ok = false, message = "learn() requires an untrained estimator"
 code = 3, ok = false, message = "y.numel() must equal x.sizes().front()"
-code = 4, ok = false, message = "dump_state() is not implemented for this estimator"
+code = 4, ok = false, message = "dump_state() is not supported yet for this estimator"
 code = 5, ok = false, message = "Cholesky factorization encountered a non-finite pivot"
 code = 6, ok = false, message = "unreachable branch in family dispatch"
 default-constructed ok = true

@@ -58,6 +58,11 @@ bool parse_bool_env_(const char* name, bool default_value) noexcept {
   return default_value;
 }
 
+bool allow_tf32_() noexcept {
+  static const bool allowed = parse_bool_env_("PLUSS_CUDA_ALLOW_TF32", true);
+  return allowed;
+}
+
 bool in_int_range_(std::int64_t v) noexcept {
   return v >= static_cast<std::int64_t>(std::numeric_limits<int>::min()) &&
       v <= static_cast<std::int64_t>(std::numeric_limits<int>::max());
@@ -78,6 +83,7 @@ struct CudnnApi {
   decltype(&cudnnCreateConvolutionDescriptor) create_conv_desc{nullptr};
   decltype(&cudnnSetConvolution2dDescriptor) set_conv2d_desc{nullptr};
   decltype(&cudnnSetConvolutionGroupCount) set_conv_group_count{nullptr};
+  decltype(&cudnnSetConvolutionMathType) set_conv_math_type{nullptr};
   decltype(&cudnnDestroyConvolutionDescriptor) destroy_conv_desc{nullptr};
   decltype(&cudnnGetConvolution2dForwardOutputDim) get_fwd_output_dim{nullptr};
   decltype(&cudnnGetConvolutionForwardWorkspaceSize) get_fwd_workspace{nullptr};
@@ -112,6 +118,7 @@ struct CudnnApi {
         load_sym(create_conv_desc, "cudnnCreateConvolutionDescriptor") &&
         load_sym(set_conv2d_desc, "cudnnSetConvolution2dDescriptor") &&
         load_sym(set_conv_group_count, "cudnnSetConvolutionGroupCount") &&
+        load_sym(set_conv_math_type, "cudnnSetConvolutionMathType") &&
         load_sym(destroy_conv_desc, "cudnnDestroyConvolutionDescriptor") &&
         load_sym(get_fwd_output_dim, "cudnnGetConvolution2dForwardOutputDim") &&
         load_sym(get_fwd_workspace, "cudnnGetConvolutionForwardWorkspaceSize") &&
@@ -476,6 +483,14 @@ bool prepare_common_(
           "cudnnSetConvolution2dDescriptor",
           reason)) {
     return false;
+  }
+
+  // Cards from Ampere on run Float32 convolutions in TensorFloat-32 (a 10-bit mantissa) unless told not to, as in
+  // torch. PLUSS_CUDA_ALLOW_TF32=0 asks for the full Float32 arithmetic instead.
+  if (!allow_tf32_()) {
+    if (!check_status_(api, api.set_conv_math_type(conv_desc->value, CUDNN_FMA_MATH), "cudnnSetConvolutionMathType", reason)) {
+      return false;
+    }
   }
 
   if (!check_status_(

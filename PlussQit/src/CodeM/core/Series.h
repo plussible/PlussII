@@ -1320,11 +1320,8 @@ public:
   // Series-native antiderivative accessor:
   // - safe call style: `s.antidiff().trapezoid(x)`, `s.antidiff(x).trapezoid()`
   // - convenience dot style: `s.antidiff.trapezoid(x)`
-  // Composite trapezoidal-rule integration along `dim` (torch parity:
-  // torch.trapezoid/torch.cumulative_trapezoid -- real torch implements
-  // these compositionally too, no dedicated ATen kernel behind them: no
-  // `dispatch:` entry in native_functions.yaml, so this mirrors that
-  // choice rather than shortcutting it). Built entirely from diff/slice/
+  // Composite trapezoidal-rule integration along `dim` (trapezoid and
+  // cumulative_trapezoid). Built entirely from diff/slice/
   // mul/add/sum/cumsum above, so no new native kernel or backward-manifest
   // entry is needed, and both are differentiable for free through the ops
   // they compose -- see OpsInternal.cpp for the implementation.
@@ -1939,7 +1936,7 @@ public:
   Series logical_xor(const Series &rhs) const;
   Series logical_not() const;
   Series &logical_not_();
-  // ATen semantics: x.where(condition, y) keeps x where the condition is true and takes y elsewhere (the condition may be any dtype;
+  // x.where(condition, y) keeps x where the condition is true and takes y elsewhere (the condition may be any dtype;
   // non-zero is true; all three broadcast). Free form: pluss::series::where(condition, x, y).
   Series where(const Series &condition, const Series &other) const;
   Series &where_(const Series &condition, const Series &other);
@@ -2026,7 +2023,7 @@ public:
   Series sum(std::int64_t dim, bool keepdim) const;
   Series amax(std::int64_t dim, bool keepdim) const;
   Series amin(std::int64_t dim, bool keepdim) const;
-  // Multi-axis reductions (torch's `x.sum({1,2}, keepdim)`): each axis is
+  // Multi-axis reductions (`x.sum({1,2}, keepdim)`): each axis is
   // reduced in turn with keepdim held true internally (mean/sum/amax/amin all
   // commute across separate axes, so this is exact, not an approximation),
   // then the reduced axes are squeezed together if the caller asked for
@@ -2281,7 +2278,7 @@ public:
 #include "CodeM/core/SeriesSurface.h"
 #endif
 
-  // ---- Core reductions / a small torch-compatible surface ----
+  // ---- Core reductions / a small core surface ----
   // These are depended on internally (e.g. norm implementation) and are
   // implemented in Series.cpp / OpsInternal.cpp
 
@@ -2334,7 +2331,7 @@ public:
 
   // Split family: partition one axis into a variable-length list of pieces
   // (each a view). Returns std::vector<Series> because the piece count is a
-  // runtime value -- the same choice torch makes for chunk/split/unbind.
+  // runtime value.
   std::vector<Series> chunk(std::int64_t chunks, std::int64_t dim = 0) const;
   std::vector<Series> split(std::int64_t split_size,
                             std::int64_t dim = 0) const;
@@ -2345,7 +2342,7 @@ public:
                    std::int64_t dim = 0) const;
   std::vector<Series> unbind(std::int64_t dim = 0) const;
 
-  // Contraction family (torch parity: torch.tensordot / torch.einsum).
+  // Contraction family (tensordot and einsum).
   // Composites over diagonal/sum/permute/reshape/bmm, so reverse-mode
   // autograd flows through the existing verified reverse rules.
   //
@@ -2354,13 +2351,13 @@ public:
   // contracts `dims_self[i]` with `dims_other[i]` (negative axes allowed);
   // result axes are this's free axes followed by other's free axes. A
   // contracted pair whose sizes differ is allowed only when one of them is 1
-  // (that axis is summed first), as in torch.
+  // (that axis is summed first).
   Series tensordot(const Series &other, std::int64_t dims = 2) const;
   Series tensordot(const Series &other,
                    const std::vector<std::int64_t> &dims_self,
                    const std::vector<std::int64_t> &dims_other) const;
   // einsum is a free function, pluss::series::einsum(equation, operands): Einstein
-  // summation with torch's grammar -- lower/upper-case subscripts, implicit mode
+  // summation: lower/upper-case subscripts, implicit mode
   // (no "->": output is the labels seen once, ellipsis axes first, then
   // alphabetical), explicit mode, "..." broadcasting, repeated subscripts within
   // one operand (diagonal), and size-1 broadcasting of a shared label. Operands

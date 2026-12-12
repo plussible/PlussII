@@ -106,14 +106,14 @@ int main() {
 
   // INFER
   const auto inference_model = tree().learn(x, y);
-  std::cout << "infer_frame cases=" << inference_model.infer(x).size().item<std::int64_t>() << '\n';
-  std::cout << "infer_options cases=" << inference_model.infer(frame, options).size().item<std::int64_t>() << '\n';
-  std::cout << "infer_scores cases=" << inference_model.infer_scores(x).size().item<std::int64_t>() << '\n';
+  std::cout << "infer_frame cases=" << inference_model.infer(x).size().items<std::int64_t>().front() << '\n';
+  std::cout << "infer_options cases=" << inference_model.infer(frame, options).size().items<std::int64_t>().front() << '\n';
+  std::cout << "infer_scores cases=" << inference_model.infer_scores(x).size().items<std::int64_t>().front() << '\n';
 
   // ASSESS
   print_metric("assess_xy", inference_model.assess(x, y));
   print_metric("assess_frame", inference_model.assess(frame, options));
-  std::cout << "assess_series cases=" << inference_model.assess_series(x, y).size().item<std::int64_t>() << '\n';
+  std::cout << "assess_series cases=" << inference_model.assess_series(x, y).size().items<std::int64_t>().front() << '\n';
 
   // SAVE AND LOAD
   const std::filesystem::path plain_path = "/tmp/pluss_lymph_model_methods_plain.flow";
@@ -132,7 +132,7 @@ int main() {
   std::cout << "save_frame loaded=" << loaded_frame.trained() << '\n';
 
   const auto restored_prediction = loaded_plain.infer(x);
-  std::cout << "load_prediction cases=" << restored_prediction.size().item<std::int64_t>() << '\n';
+  std::cout << "load_prediction cases=" << restored_prediction.size().items<std::int64_t>().front() << '\n';
   std::cout << "load_state stages=" << loaded_training.stage_count() << '\n';
 
   std::filesystem::remove(plain_path);

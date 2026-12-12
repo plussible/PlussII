@@ -14,7 +14,7 @@ inline bool is_valid_strided_view(const std::vector<std::int64_t>& sizes,
   if (sizes.size() != strides.size()) return false;
   // zero-numel is always fine
   for (auto s: sizes) { if (s < 0) return false; if (s==0) return true; }
-  // Sort dims by stride magnitude (like torch)
+  // Sort dims by stride magnitude
   std::vector<std::size_t> perm(sizes.size());
   for (std::size_t i=0;i<perm.size();++i) perm[i]=i;
   std::sort(perm.begin(), perm.end(), [&](auto i, auto j){

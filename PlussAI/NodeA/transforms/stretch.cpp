@@ -1,3 +1,4 @@
+// Adopted from torchaudio.
 #include "pluss/ai/audible/transforms/stretch.h"
 
 #include "../core/waveform.h"

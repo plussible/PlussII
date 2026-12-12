@@ -220,7 +220,7 @@ static Series mps_matmul_batched_dispatch_(const Series& a, const Series& b) {
   const Series aa0 = a.is_contiguous() ? a : a.contiguous();
   const Series bb0 = b.is_contiguous() ? b : b.contiguous();
 
-  // Vector/matrix promotion follows torch semantics.
+  // Vector/matrix promotion.
   if (aa0.dim() == 1 && bb0.dim() == 1) {
     const Series mm = mps_matmul_batched_dispatch_(aa0.unsqueeze(0), bb0.unsqueeze(-1));
     return mm.reshape({});
@@ -390,6 +390,17 @@ static Series matmul_dispatch_(const Series& a, const Series& b) {
       return native::mps::matmul(aa, bb);
     }
     return mps_matmul_batched_dispatch_(aa, bb);
+  }
+  if (a.platform() == Platform::CUDA &&
+      (a.scalar_type() == ScalarType::Complex64 || a.scalar_type() == ScalarType::Complex128) &&
+      a.scalar_type() == b.scalar_type()) {
+    // No complex kernel: a product of complex matrices is four products of real ones, (ar br - ai bi) + i (ar bi + ai br),
+    // each run on the device.
+    const Series ar = ops_internal::real(a), ai = ops_internal::imag(a);
+    const Series br = ops_internal::real(b), bi = ops_internal::imag(b);
+    const Series re = matmul_dispatch_(ar, br).sub(matmul_dispatch_(ai, bi));
+    const Series im = matmul_dispatch_(ar, bi).add(matmul_dispatch_(ai, br));
+    return ops_internal::complex_from_parts(re, im, a.scalar_type());
   }
   if (a.platform() == Platform::CUDA) {
     if (auto cublas_out = native::cuda::try_cublas_matmul(a, b); cublas_out.has_value()) {
@@ -655,8 +666,8 @@ static double as_numeric_or_series_scalar_double(const Arg& a) {
 }
 
 static Series scalar_like(const Series& self, double value) {
-  // Rank-0 so combining with a 0-d operand keeps rank 0 (matches libtorch's
-  // wrapped-number semantics; a shape-[1] constant promoted 0-d results).
+  // Rank-0 so combining with a 0-d operand keeps rank 0 (a shape-[1]
+  // constant would promote 0-d results).
   // Force construction on the target platform scope to avoid leaking a prior
   // scope (e.g. MPS) into CPU-side scalar temporaries.
   ops_internal::PlatformScope scope{self.platform()};
@@ -2145,11 +2156,8 @@ static Series bernoulli_sample_from_probs_cpu_(const Series& probs) {
   // under an ambient MPS scope trips Series::to(MPS)'s Float64 guard
   // even though this function never intends to touch MPS at all.
   auto u = pluss::codem::factory::rand(p.sizes(), ScalarType::Float64, /*seed=*/0, Platform::CPU);
-  // torch parity: torch.bernoulli(input) preserves input's own dtype
-  // (values 0.0/1.0), it does NOT return a Bool mask -- confirmed against
-  // aten/native_functions.yaml's `bernoulli(Tensor self, ...) -> Tensor`
-  // signature and torch's own documented behavior. lt() itself returns
-  // Bool; this cast is the intentional, correct conversion back to probs'
+  // bernoulli keeps the input's own dtype (values 0.0/1.0), it does
+  // not return a Bool mask. lt() itself returns Bool; this cast is the intentional, correct conversion back to probs'
   // dtype, not a bug.
   return ops_internal::lt(u, p).to(probs.scalar_type());
 }
@@ -3493,7 +3501,7 @@ static Series hilbert_impl(const Series& self, std::int64_t dim = -1) {
 // --- Short-time Fourier transform -----------------------------------------
 // Built entirely from differentiable primitives (pad via slice/flip/cat,
 // framing via unfold, windowing via mul, the DFT as a constant-matrix matmul)
-// so the reverse pass comes for free and matches libtorch's composite graph.
+// so the reverse pass comes for free.
 
 static Series stft_pad_center_(const Series& x, std::int64_t pad, std::string_view mode) {
   if (pad == 0) return x;
@@ -4118,12 +4126,11 @@ static Series hardshrink_backward_impl(const Series& grad_out, const Series& inp
   // where(|input| > lambda, grad_out, 0): built from tracked ops (matches
   // hardshrink_impl's own style) instead of a raw buffer loop, so this
   // itself forms a proper reverse-mode node. That also makes it correct for
-  // free per torch's own recursive derivatives.yaml formula --
-  // hardshrink_backward's backward w.r.t. grad_out is `hardshrink_backward`
+  // free: hardshrink_backward's backward w.r.t. grad_out is `hardshrink_backward`
   // again with the same mask, which is exactly what `where`'s own backward
   // already gives (the mask selects grad_out verbatim where kept, so the
   // upstream gradient flows straight back through the same mask). input's
-  // contribution is legitimately zero (torch: self -> zeros_like(grad)),
+  // contribution is legitimately zero,
   // which the non-differentiable `gt` comparison feeding the mask already
   // gives for free.
   const Series x = dtype_of(input.scalar_type()).is_floating()
@@ -4150,7 +4157,7 @@ static Series heaviside_impl(const Series& self, const Series& values) {
   const auto* vp = reinterpret_cast<const double*>(vv.raw_data());
   auto* op = reinterpret_cast<double*>(out.raw_data());
   for (std::int64_t i = 0; i < n; ++i) {
-    if (std::isnan(xp[i])) op[i] = xp[i];          // torch: NaN input -> NaN
+    if (std::isnan(xp[i])) op[i] = xp[i];          // NaN input -> NaN
     else if (xp[i] < 0.0) op[i] = 0.0;
     else if (xp[i] > 0.0) op[i] = 1.0;
     else op[i] = vp[i];
@@ -5435,7 +5442,7 @@ static Series diag_extract_2d(const Series& self, std::int64_t diagonal) {
   return out;
 }
 
-// diagonal() on any rank / any axis pair (torch semantics: `diagonal` shifts
+// diagonal() on any rank / any axis pair (`diagonal` shifts
 // the diagonal along (dim1, dim2) and the extracted diagonal becomes the LAST
 // axis of the result). 2-D (0,1)/(1,0) keeps the dedicated kernel; every other
 // case is a composite -- bring (dim1, dim2) last, flatten them, and
@@ -5506,7 +5513,7 @@ static Series diag_embed_from_1d(const Series& self, std::int64_t diagonal) {
   return out;
 }
 
-// diag_embed() with torch semantics: the LAST axis of the input becomes a
+// diag_embed(): the LAST axis of the input becomes a
 // diagonal (shifted by `offset`) of a new (side x side) plane, every leading
 // axis is a batch axis, and the plane's two axes are placed at (dim1, dim2) of
 // the result. Built from scatter into zeros so reverse-mode is scatter's
@@ -6121,8 +6128,8 @@ static Series multinomial_impl_cpu_(const Series& self, std::int64_t num_samples
   return out;
 }
 
-// multinomial() where the probabilities are. Without replacement: the largest Gumbel-perturbed log probabilities
-// (torch's method). With replacement: each draw is looked up in the running sum.
+// multinomial() where the probabilities are. Without replacement: the largest Gumbel-perturbed log probabilities.
+// With replacement: each draw is looked up in the running sum.
 static Series multinomial_on_device_(const Series& self, std::int64_t num_samples, bool replacement) {
   PLUSS_CHECK(is_floating_dtype(self.scalar_type()),
               "multinomial: probabilities must have a floating-point dtype");

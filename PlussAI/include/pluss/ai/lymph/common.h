@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/ai/lymph/compute.h"
 #include "pluss/ai/nodej/nodej.h"
 #include "pluss/ai/nodej/sparse_runtime.h"
 #include "pluss/codem/series_factory.h"
@@ -28,7 +29,6 @@
 
 namespace pluss::ai::lymph {
 
-using ::pluss::ai::nodej::AssessOptions;
 using ::pluss::ai::nodej::BalanceCleanKind;
 using ::pluss::ai::nodej::BalanceCleanVote;
 using ::pluss::ai::nodej::BalanceGrowthKind;
@@ -68,7 +68,6 @@ using ::pluss::ai::nodej::FlowGraphInfo;
 using ::pluss::ai::nodej::FlowStageInfo;
 using ::pluss::ai::nodej::FoldAssessResult;
 using ::pluss::ai::nodej::IndexSplit;
-using ::pluss::ai::nodej::InferOptions;
 using ::pluss::ai::nodej::KernelFamilyOptions;
 using ::pluss::ai::nodej::KernelForm;
 using ::pluss::ai::nodej::KernelKind;
@@ -96,7 +95,6 @@ using ::pluss::ai::nodej::Status;
 using ::pluss::ai::nodej::StatusOr;
 using ::pluss::ai::nodej::TaskKind;
 using ::pluss::ai::nodej::ThresholdCurve;
-using ::pluss::ai::nodej::TrainOptions;
 using ::pluss::ai::nodej::TransformerBase;
 using ::pluss::ai::nodej::TransformKind;
 using ::pluss::ai::nodej::TransformOptions;

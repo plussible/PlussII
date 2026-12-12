@@ -178,13 +178,13 @@ int main() {
       .subsample = 1.0,
   });
 
-  pluss::ai::nodej::TrainOptions train_options{};
+  lymph::TrainOptions train_options{};
   train_options.max_iterations = 2500;
   train_options.tolerance = 1e-8;
   train_options.random.seed = 42;
   train_options.random.deterministic = true;
 
-  pluss::ai::nodej::AssessOptions assess_options{};
+  lymph::AssessOptions assess_options{};
   assess_options.metrics = {
       pluss::ai::nodej::MetricKind::Rmse,
       pluss::ai::nodej::MetricKind::R2,

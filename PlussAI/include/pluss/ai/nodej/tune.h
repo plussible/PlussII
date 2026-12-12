@@ -45,7 +45,7 @@ struct TuneReport {
   std::int64_t best_index = -1;
   MetricKind objective_metric = MetricKind::Accuracy;
   TuneObjectivePolicy objective_policy = TuneObjectivePolicy::Auto;
-  // 1-based rank where 1 is best, inspired by sklearn rank_test_score.
+  // 1-based rank where 1 is best.
   // Trials with failed/non-finite objective receive the worst rank bucket.
   std::vector<std::int64_t> objective_rank{};
   TuneLedger ledger{};

@@ -165,6 +165,11 @@ public:
   Status add_function_transformer(prep::FunctionTransformer transformer);
   Status add_feature_transformer(prep::FeatureTransformer transformer);
 
+  // Moves every learned part of the pipeline, or converts it to Float32 or Float64.
+  Status to(Platform platform);
+  Status to(ScalarType type);
+  Status place(const Placement& where);
+
   Status set_model(const ModelSpec& spec);
   Status set_classifier(std::unique_ptr<ClassifierBase> model);
   Status set_regressor(std::unique_ptr<RegressorBase> model);

@@ -290,13 +290,13 @@ int main(int argc, char** argv) {
 
     //========== modelling setup ========
     // This section defines common optimizer/fit controls and CV policy.
-    TrainOptions train_options{};
+    lymph::TrainOptions train_options{};
     train_options.max_iterations = 3000;
     train_options.tolerance = 1e-8;
     train_options.random.seed = 7;
     train_options.random.deterministic = true;
 
-    AssessOptions assess_options{};
+    lymph::AssessOptions assess_options{};
     assess_options.metrics = {MetricKind::Rmse, MetricKind::R2, MetricKind::Mae};
 
     lymph::selection::CrossValOptions cv_options{};
@@ -804,7 +804,6 @@ int main(int argc, char** argv) {
     std::cout << "mae=" << final_metrics.mae << "\n";
 
     const Series test_pred = final_workflow.infer(test_x);
-    const Series test_pred_scores = final_workflow.infer_scores(test_x);
 
     const fs::path final_model_path = model_dir / "lymph_hour_end_to_end_final.bin";
     final_workflow.save(final_model_path.string(), train_x, train_y, train_options);
@@ -821,7 +820,6 @@ int main(int argc, char** argv) {
     // This section exports prediction diagnostics for direct inspection.
     const Series y_true_cpu = test_y.to(pluss::pCPU, ScalarType::Float64).reshape({test_y.numel()});
     const Series y_pred_cpu = test_pred.to(pluss::pCPU, ScalarType::Float64).reshape({test_pred.numel()});
-    const Series y_score_cpu = test_pred_scores.to(pluss::pCPU, ScalarType::Float64).reshape({test_pred_scores.numel()});
     const Series residual_cpu = y_true_cpu.sub(y_pred_cpu);
     const Series abs_error_cpu = residual_cpu.abs();
     const Series sq_error_cpu = residual_cpu.square();
@@ -829,7 +827,6 @@ int main(int argc, char** argv) {
     DataFrame pred_frame({
         {"y_true", Shelf(y_true_cpu)},
         {"y_pred", Shelf(y_pred_cpu)},
-        {"y_score", Shelf(y_score_cpu)},
         {"residual", Shelf(residual_cpu)},
         {"abs_error", Shelf(abs_error_cpu)},
         {"sq_error", Shelf(sq_error_cpu)},
@@ -869,9 +866,9 @@ int main(int argc, char** argv) {
         {"holdout_test_rows", Shelf(pluss::make_series(std::vector<double>{static_cast<double>(test_x.ncases())}, {1}))},
         {"broad_candidates", Shelf(pluss::make_series(std::vector<double>{static_cast<double>(broad_tune.report.trials.size())}, {1}))},
         {"tuned_candidates", Shelf(pluss::make_series(std::vector<double>{static_cast<double>(tuned_final.report.trials.size())}, {1}))},
-        {"final_rmse", Shelf(final_metrics.rmse)},
-        {"final_r2", Shelf(final_metrics.r2)},
-        {"final_mae", Shelf(final_metrics.mae)},
+        {"final_rmse", Shelf(final_metrics.rmse.reshape({1}))},
+        {"final_r2", Shelf(final_metrics.r2.reshape({1}))},
+        {"final_mae", Shelf(final_metrics.mae.reshape({1}))},
         {"restored_max_abs_diff", Shelf(pluss::make_series(std::vector<double>{restored_max_abs_diff}, {1}))},
     });
     run_summary.save_csv((out_dir / "run_summary.csv").string());

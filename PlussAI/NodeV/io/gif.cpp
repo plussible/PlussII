@@ -349,7 +349,7 @@ Series decode_gif(const std::uint8_t* data, std::size_t size, ImageReadMode mode
   std::memcpy(all.raw_data(), frames.data(), frames.size());
   if (count == 1) all = all.squeeze(0);
   const std::int64_t axis = all.dim() - 3;
-  // Colour only unless alpha is asked for, as torchvision reads GIFs.
+  // Colour only unless alpha is asked for.
   const bool alpha = mode == ImageReadMode::Rgba || mode == ImageReadMode::GrayAlpha;
   return as_mode(all.slice(axis, 0, 3), alpha ? all.slice(axis, 3, 4) : Series(), mode);
 }

@@ -14,7 +14,7 @@ namespace pluss::codem::native::cuda {
 bool run_gather(const Series& input, std::int64_t dim, const Series& index, Series& out);
 // self[i with its `dim` coordinate replaced by index[i]] = src[i], or += src[i] when `add`.
 bool run_scatter(Series& self, std::int64_t dim, const Series& index, const Series& src, bool add);
-// torch.scatter_reduce_ into `self`; negative indices count from the end. `initial` is used when `has_initial`.
+// scatter_reduce into `self`; negative indices count from the end. `initial` is used when `has_initial`.
 enum class Reduce { Sum, Prod, Mean, Max, Min };
 bool run_scatter_reduce(Series& self, std::int64_t dim, const Series& index, const Series& src, Reduce reduce,
                         bool include_self, bool has_initial, double initial);

@@ -24,7 +24,7 @@ TimelineIndexAccessor slice_index(std::int64_t start, std::int64_t stop) const {
 TimelineIndexAccessor head(std::int64_t n = 5) const { return slice_index(0, n); }
 TimelineIndexAccessor tail(std::int64_t n = 5) const { return ::pluss::codeh::_compat::invoke<TimelineIndexAccessor>("tail", *this, {n}); }
 
-// ---- Set-like operations (pandas Index semantics) ----
+// ---- Set-like operations ----
 TimelineIndexAccessor union_(const TimelineIndexAccessor& other) const { return ::pluss::codeh::_compat::invoke<TimelineIndexAccessor>("union", *this, {other}); }
 TimelineIndexAccessor intersection(const TimelineIndexAccessor& other) const { return ::pluss::codeh::_compat::invoke<TimelineIndexAccessor>("intersection", *this, {other}); }
 TimelineIndexAccessor difference(const TimelineIndexAccessor& other) const { return ::pluss::codeh::_compat::invoke<TimelineIndexAccessor>("difference", *this, {other}); }

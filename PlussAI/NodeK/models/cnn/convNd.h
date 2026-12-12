@@ -210,7 +210,7 @@ inline Series conv2d_impl_(const Series& input,
   // over the *kernel_h* axis using the *kernel_w* size/step) -- correct by
   // construction only in the degenerate in_channels==1 case, wrong for any
   // real multi-channel 2D convolution. Caught via a Track A drill pass
-  // comparing pluss::ai::conv1d/conv2d directly against libtorch.
+  // comparing pluss::ai::conv1d/conv2d directly against a reference.
   Series patches = padded.unfold(2, effective_kh, stride[0]).unfold(3, effective_kw, stride[1]);
   // patches is now [B(0), Cin(1), outH(2), outW(3), kh(4), kw(5)].
   if (dilation[0] > 1) {
@@ -391,7 +391,7 @@ inline Series conv2d(const Series& input,
   return conv(input, weight, bias, stride, padding, dilation, groups);
 }
 
-// The transposed ("upsampling") convolution, following torch.nn.functional.conv_transpose2d: input [N,C,H,W] or
+// The transposed ("upsampling") convolution (conv_transpose2d): input [N,C,H,W] or
 // [C,H,W], weight [C, out/groups, kh, kw], and a result of (H - 1) * stride - 2 * padding + dilation * (kh - 1) +
 // output_padding + 1 rows, likewise columns. Float32 and Float64.
 inline Series conv_transpose2d(const Series& input,

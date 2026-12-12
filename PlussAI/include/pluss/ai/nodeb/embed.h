@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/ai/compute.h"
 #include "pluss/ai/nodeb/workflow.h"
 #include "pluss/ai/nodeb/status.h"
 
@@ -24,6 +25,8 @@ struct EmbedOptions {
   std::int64_t batch_size = 256;
   double learning_rate = 0.01;
   std::uint64_t seed = 0;
+  // Where training runs. The default is the CPU; GPU and Auto are as in pluss::ai::TrainPlatform.
+  pluss::ai::TrainPlatform platform = pluss::ai::TrainPlatform::CPU;
 };
 
 // A standalone, directly-callable text embedding model.
@@ -88,6 +91,8 @@ struct ContextualEmbedOptions {
   std::int64_t epochs = 30;
   double learning_rate = 1e-3;
   std::uint64_t seed = 0;
+  // Where training and encoding run. The default is the CPU; GPU and Auto are as in pluss::ai::TrainPlatform.
+  pluss::ai::TrainPlatform platform = pluss::ai::TrainPlatform::CPU;
 };
 
 struct GenerateOptions {

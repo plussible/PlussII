@@ -33,12 +33,12 @@ int main() {
 
   lymph::models::Model forest = lymph::models::random_forest_classifier({.learners = 15, .subsample = 1.0});
   lymph::models::ModelPrep prep = forest.prepare();
-  const lymph::ColumnRouter categorical = prep.names({"region"});
+  const lymph::prep::Route categorical = prep.names({"region"});
   prep.fill({"income", "debt", "age"})
       .standardize(prep.remaining(categorical))
       .encode(categorical, {.max_categories = 16, .include_unknown_bucket = true});
 
-  lymph::Workflow deployed = lymph::workflow::make(forest, cleanup);
+  lymph::workflow::Workflow deployed = lymph::workflow::make(forest, cleanup);
   lymph::TrainOptions train{};
   train.random.seed = 20260810ULL;
   train.random.deterministic = true;
@@ -59,7 +59,7 @@ int main() {
   const std::filesystem::path bundle =
       std::filesystem::temp_directory_path() / "plussai_lymph_supervised_workflow_demo.bundle";
   deployed.save(bundle.string());
-  lymph::Workflow loaded = lymph::workflow::load(bundle.string());
+  lymph::workflow::Workflow loaded = lymph::workflow::load(bundle.string());
   const Series roundtrip_labels = loaded.infer(incoming, data);
   std::filesystem::remove(bundle);
   std::filesystem::remove(bundle.string() + ".policy");

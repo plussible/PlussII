@@ -12,14 +12,14 @@ namespace {
 namespace nn = ::pluss::nn;
 
 constexpr double kPositionSpread = 0.02;   // standard deviation of the position vectors at the start
-constexpr double kNormEpsilon = 1e-6;      // as torchvision's ViT has it, not the 1e-5 of other layers
+constexpr double kNormEpsilon = 1e-6;      // the ViT value, not the 1e-5 of other layers
 constexpr double kSmallBiasSpread = 1e-6;  // likewise for the biases between attentions
 
 void fill_normal(Series& values, double spread) {
   values.copy_(pluss::series::randn(values.sizes(), values.scalar_type(), ::pluss::tils::next_rng_seed()).mul(spread));
 }
 
-// Xavier's uniform start, as torchvision gives the layers between attentions.
+// Xavier's uniform start for the layers between attentions.
 void start_between(nn::Fusion& layer) {
   auto& weight = layer->weight();
   const double limit = std::sqrt(6.0 / static_cast<double>(weight.size(0) + weight.size(1)));

@@ -4,7 +4,7 @@
 // It carries the bulk method surface (generated wrappers + ergonomic aliases),
 // routed through CodeH's invoke engine.
 
-// Generated Timedelta/Duration methods (Torch/pandas-style wrappers).
+// Generated Timedelta/Duration methods (wrappers).
 #include "CodeH/generated/DurationMethodsGen.h"
 
 // Convenience operators / aliases

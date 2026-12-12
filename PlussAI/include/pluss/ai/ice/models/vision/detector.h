@@ -1,8 +1,9 @@
+// Adopted in part from torchvision.
 #pragma once
 
 // An object detector: it says where the objects of a picture are and what each one is.
 //
-// One stage and without anchors, as FCOS (Tian et al., 2019) and torchvision's fcos build it: a ResNet backbone, a
+// One stage and without anchors, as FCOS (Tian et al., 2019): a ResNet backbone, a
 // pyramid of feature maps for objects of different sizes, and at every point of each map a score per class, the
 // distances to the four sides of a box, and how central the point is in it. A program that uses it links the vision
 // library as well as pluss.

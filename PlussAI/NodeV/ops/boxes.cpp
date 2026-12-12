@@ -18,7 +18,8 @@ namespace {
 using ::pluss::ScalarType;
 using ::pluss::Series;
 
-// torchvision's guard against dividing by zero, and its largest change of log size a predicted offset may ask for.
+// The guard against dividing by zero, and the largest change of log size a predicted
+// offset may ask for.
 constexpr double kTiny = 1e-7;
 const double kMostLogGrowth = std::log(1000.0 / 16.0);
 
@@ -71,7 +72,7 @@ Series overlap(const Series& a, const Series& b, Overlap kind, double union_guar
   const Series turn = ((p.x2 - p.x1) / (p.y2 - p.y1)).atan() - ((t.x2 - t.x1) / (t.y2 - t.y1)).atan();
   const Series shape = turn.square() * (4.0 / (std::numbers::pi * std::numbers::pi));
   // The weight of the shape term is a weight, not something to learn from.
-  const Series weight = (shape / (shape + (1.0 + kTiny) - iou)).detach();
+  const Series weight = (shape / ((shape - iou + 1.0) + kTiny)).detach();
   return distance - weight * shape;
 }
 
@@ -172,7 +173,7 @@ Series grid_anchors(std::int64_t rows, std::int64_t columns, double stride, cons
   }
   const auto kinds = static_cast<std::int64_t>(shapes.size() / 4);
   const Series base = ::pluss::make_series(shapes, {kinds, 4}).to(platform);
-  // Anchors sit on the cells' top left corners, as in torchvision.
+  // Anchors sit on the cells' top left corners.
   const Series corner = grid_points(rows, columns, stride, platform) - 0.5 * stride;
   const Series shift = corner.unite({corner}, 1).unsqueeze(1);  // [cells, 1, 4]
   return (shift + base.unsqueeze(0)).reshape({rows * columns * kinds, 4});

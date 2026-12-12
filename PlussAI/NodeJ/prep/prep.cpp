@@ -1,4 +1,6 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/nodej/prep.h"
+#include "../core/dtype.h"
 #include "pluss/table/table.h"
 
 #include <algorithm>
@@ -80,6 +82,132 @@ struct DenseMatrix {
 
 [[nodiscard]] Series from_dense_like(const DenseMatrix& matrix, std::vector<double> values) {
   return from_dense(matrix, std::move(values), matrix.feature_count);
+}
+
+// The features as [samples, features] in the type they compute in, where they already are.
+struct Table {
+  Series x{};
+  ObservationLayout layout = ObservationLayout::Rows;
+  ScalarType original = ScalarType::Float64;
+  std::int64_t samples = 0;
+  std::int64_t features = 0;
+};
+
+[[nodiscard]] StatusOr<Table> to_table(const FeatureBatch& batch, const char* where) {
+  Status check = validate_features(batch);
+  if (!check.ok()) return StatusOr<Table>(std::move(check));
+  if (batch.x.dim() != 2) {
+    return StatusOr<Table>(Status::shape_mismatch(std::string(where) + " requires rank-2 feature matrices."));
+  }
+  Table table{};
+  table.layout = batch.layout;
+  table.original = batch.x.scalar_type();
+  table.samples = batch.sample_count();
+  table.features = batch.feature_count();
+  const Series typed = batch.x.to(::pluss::ai::compute_type(batch.x));
+  table.x = batch.layout == ObservationLayout::Rows ? typed : typed.transpose(0, 1).contiguous();
+  return StatusOr<Table>(std::move(table));
+}
+
+// A [samples, features] result back in the shape and type the caller gave.
+[[nodiscard]] Series from_table(const Table& table, const Series& rows) {
+  const Series laid = table.layout == ObservationLayout::Rows ? rows : rows.transpose(0, 1).contiguous();
+  return laid.to(table.original);
+}
+
+// The values that are not NaN, and how many there are in each feature.
+[[nodiscard]] Series seen_in(const Series& x) { return x.isnan().logical_not(); }
+
+// Quantile q of each feature's values that are not NaN, as the sorted-position interpolation of a single column.
+[[nodiscard]] Series column_quantile(const Series& x, const Series& seen, const Series& count, double q) {
+  const Series sorted = pluss::series::where(seen, x, pluss::series::full_like(x, std::numeric_limits<double>::infinity()))
+                            .sort(0, false, false);
+  const Series position = (count.clamp_min(1.0) - 1.0) * q;
+  const Series low = position.floor();
+  const Series high = position.ceil();
+  const Series fraction = position - low;
+  const std::int64_t features = x.size(1);
+  const Series at_low = sorted.gather(0, low.to(ScalarType::Int64).reshape({1, features})).reshape({features});
+  const Series at_high = sorted.gather(0, high.to(ScalarType::Int64).reshape({1, features})).reshape({features});
+  return pluss::series::where(low.eq(high), at_low, at_low * (fraction * -1.0 + 1.0) + at_high * fraction);
+}
+
+// The most frequent value of one feature among those that are not NaN (the smaller on a tie), or the fallback.
+[[nodiscard]] Series column_mode(const Series& column, const Series& seen, double fallback) {
+  const std::int64_t kept = seen.to(ScalarType::Int64).sum().item<std::int64_t>();
+  if (kept == 0) return pluss::series::full_like(column.slice(0, 0, 1), fallback);
+  const Series sorted =
+      pluss::series::where(seen, column, pluss::series::full_like(column, std::numeric_limits<double>::infinity()))
+          .sort(0, false, false)
+          .slice(0, 0, kept);
+  const Series values = sorted.unique(true);
+  const Series same = sorted.reshape({kept, 1}).eq(values.reshape({1, values.numel()}));
+  const Series counts = same.to(ScalarType::Int64).sum(0, false);
+  return values.gather(0, counts.argmax(0, true));
+}
+
+// Inverse normal distribution, Acklam's approximation, on every element.
+[[nodiscard]] Series normal_quantile_of(const Series& p) {
+  constexpr double a[] = {-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
+                          1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00};
+  constexpr double b[] = {-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
+                          6.680131188771972e+01, -1.328068155288572e+01};
+  constexpr double c[] = {-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
+                          -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00};
+  constexpr double d[] = {7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00};
+  constexpr double p_low = 0.02425;
+  constexpr double p_high = 1.0 - p_low;
+
+  const Series inside = p.gt(0.0).logical_and(p.lt(1.0));
+  const Series safe = pluss::series::where(inside, p, pluss::series::full_like(p, 0.5));
+  const Series lower = safe.lt(p_low);
+  const Series upper = safe.gt(p_high);
+
+  const Series tail_p = pluss::series::where(upper, safe * -1.0 + 1.0, safe);
+  const Series q_tail = (pluss::series::where(lower.logical_or(upper), tail_p, pluss::series::full_like(p, 0.5)).log() * -2.0).sqrt();
+  const Series numerator = (((((q_tail * c[0] + c[1]) * q_tail + c[2]) * q_tail + c[3]) * q_tail + c[4]) * q_tail + c[5]);
+  const Series denominator = ((((q_tail * d[0] + d[1]) * q_tail + d[2]) * q_tail + d[3]) * q_tail + 1.0);
+  const Series tail = numerator / denominator;
+
+  const Series q = safe - 0.5;
+  const Series r = q * q;
+  const Series centre = (((((r * a[0] + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+                        (((((r * b[0] + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1.0);
+
+  const Series value = pluss::series::where(lower, tail, pluss::series::where(upper, tail * -1.0, centre));
+  const Series infinity = pluss::series::full_like(p, std::numeric_limits<double>::infinity());
+  return pluss::series::where(inside, value, pluss::series::where(p.le(0.0), infinity * -1.0, infinity));
+}
+
+[[nodiscard]] Series yeo_johnson_of(const Series& x, const Series& lambda) {
+  const Series zero = pluss::series::zeros_like(x);
+  const Series positive = x.ge(0.0);
+  const Series near_zero = lambda.abs().le(1e-12);
+  const Series near_two = (lambda - 2.0).abs().le(1e-12);
+  const Series safe_lambda = pluss::series::where(near_zero, pluss::series::ones_like(lambda), lambda);
+  const Series safe_other = pluss::series::where(near_two, pluss::series::ones_like(lambda), lambda * -1.0 + 2.0);
+  const Series up = pluss::series::where(positive, x, zero);
+  const Series down = pluss::series::where(positive, zero, x * -1.0);
+  const Series above = pluss::series::where(near_zero, up.log1p(), ((up + 1.0).log() * safe_lambda).exp().sub(1.0) / safe_lambda);
+  const Series below = pluss::series::where(near_two, down.log1p() * -1.0,
+                                            (((down + 1.0).log() * safe_other).exp().sub(1.0) / safe_other) * -1.0);
+  return pluss::series::where(positive, above, below);
+}
+
+[[nodiscard]] Series box_cox_of(const Series& x, const Series& lambda) {
+  const Series near_zero = lambda.abs().le(1e-12);
+  const Series safe_lambda = pluss::series::where(near_zero, pluss::series::ones_like(lambda), lambda);
+  return pluss::series::where(near_zero, x.log(), (x.log() * safe_lambda).exp().sub(1.0) / safe_lambda);
+}
+
+// One feature predicted from the others by the fitted line, in the places where it was missing.
+[[nodiscard]] Series refill_feature(const Series& matrix, const Series& missing, const Series& coefs, const Series& intercept,
+                                    const Series& solved, std::int64_t feature) {
+  const std::int64_t features = matrix.size(1);
+  const Series column_mask = pluss::series::eye(features, features, config_like(matrix)).select(0, feature).reshape({1, features});
+  const Series prediction = matrix.matmul(coefs.select(0, feature).reshape({features, 1})) + intercept.select(0, feature);
+  const Series replace = missing.logical_and(column_mask.gt(0.0)).logical_and(solved.select(0, feature).gt(0.0));
+  return pluss::series::where(replace, prediction.expand({matrix.size(0), features}), matrix);
 }
 
 [[nodiscard]] std::vector<double> feature_non_missing(const DenseMatrix& matrix, std::int64_t feature_idx) {
@@ -418,8 +546,7 @@ template <class URBG>
 void shuffle_indices(std::vector<std::int64_t>& indices, URBG& rng) {
   if (indices.size() < 2) return;
   for (std::size_t i = indices.size(); i > 1; --i) {
-    std::uniform_int_distribution<std::size_t> dist(0, i - 1);
-    const std::size_t j = dist(rng);
+    const std::size_t j = static_cast<std::size_t>(::pluss::detail::portable_below(rng, static_cast<std::uint64_t>(i)));
     std::swap(indices[i - 1], indices[j]);
   }
 }
@@ -788,6 +915,50 @@ void collect_combinations_no_repetition(std::int64_t start,
   return state.to(pluss::pCPU, ScalarType::Int64).reshape({state.numel()}).host<std::int64_t>().array().data;
 }
 
+// The distinct values of a column (NaN left out) and how often each occurs, smallest value first. The list of
+// categories a model learns is small, so it is the one thing read back.
+[[nodiscard]] std::vector<std::pair<std::uint64_t, std::int64_t>> category_counts(const Series& column) {
+  const Series seen = seen_in(column);
+  const std::int64_t kept = seen.to(ScalarType::Int64).sum().item<std::int64_t>();
+  if (kept == 0) return {};
+  const Series sorted =
+      pluss::series::where(seen, column, pluss::series::full_like(column, std::numeric_limits<double>::infinity()))
+          .sort(0, false, false)
+          .slice(0, 0, kept);
+  const Series values = sorted.unique(true);
+  const Series counts = ranked_among(sorted, values, true) - ranked_among(sorted, values, false);
+  const ::pluss::detail::ResultRead reading;
+  const std::vector<double> distinct = vec_f64(values);
+  const std::vector<std::int64_t> repeats = vec_i64(counts);
+  std::vector<std::pair<std::uint64_t, std::int64_t>> out{};
+  out.reserve(distinct.size());
+  for (std::size_t i = 0; i < distinct.size(); ++i) out.emplace_back(key_for_value(distinct[i]), repeats[i]);
+  return out;
+}
+
+// Where each value sits among the sorted category keys, or -1 when it is not one of them (or is NaN).
+[[nodiscard]] Series category_codes(const Series& column, const std::vector<std::uint64_t>& keys) {
+  const std::int64_t rows = column.numel();
+  const Series flat = column.reshape({rows});
+  const Series none = pluss::series::full({rows}, -1.0, ScalarType::Int64, column.platform());
+  if (keys.empty()) return none;
+  std::vector<double> values{};
+  values.reserve(keys.size());
+  for (std::uint64_t key : keys) values.push_back(std::bit_cast<double>(key));
+  const std::int64_t count = static_cast<std::int64_t>(values.size());
+  const Series sorted = pluss::make_series(std::move(values), {count}, prep_work_config()).to(column.platform(), column.scalar_type());
+  const Series position = ranked_among(sorted, flat, false);
+  const Series safe = position.clamp(0.0, static_cast<double>(count - 1));
+  const Series hit = sorted.gather(0, safe).eq(flat).logical_and(position.lt(count));
+  return pluss::series::where(hit, safe, none);
+}
+
+// A category the encoder has not seen, or a missing value, found anywhere in the codes.
+[[nodiscard]] bool any_unseen(const Series& codes) {
+  return codes.lt(0.0).to(ScalarType::Int64).sum().item<std::int64_t>() > 0;
+}
+
+
 [[nodiscard]] std::vector<double> flatten_nested(const std::vector<std::vector<double>>& nested) {
   std::vector<double> out{};
   std::size_t total = 0;
@@ -906,6 +1077,16 @@ Status FunctionTransformer::load_state(pluss::msharp::RangeView::Series state) {
 FeatureTransformer::FeatureTransformer(FeatureRemainderPolicy remainder) : remainder_(remainder) {}
 
 bool FeatureTransformer::trained() const noexcept { return trained_; }
+
+Status FeatureTransformer::place(const Placement& where) {
+  for (auto& stage : stages_) {
+    for (auto& transformer : stage.transformers) {
+      Status moved = transformer->place(where);
+      if (!moved.ok()) return moved;
+    }
+  }
+  return Status::success();
+}
 
 Status FeatureTransformer::add_stage(std::unique_ptr<TransformerBase> transformer,
                                      pluss::msharp::RangeView::Int feature_route) {
@@ -1285,46 +1466,23 @@ Status StandardScaler::learn(const FeatureBatch& batch, const TrainOptions& opti
   (void)options;
   Status floor_status = validate_floor(options_.variance_floor, "StandardScaler");
   if (!floor_status.ok()) return floor_status;
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "StandardScaler::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  center_.assign(static_cast<std::size_t>(feature_count_), 0.0);
-  scale_.assign(static_cast<std::size_t>(feature_count_), 1.0);
-
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    double sum = 0.0;
-    std::int64_t count = 0;
-    for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-      const double v = matrix.values[offset(matrix, i, f)];
-      if (std::isnan(v)) continue;
-      sum += v;
-      ++count;
-    }
-
-    double mean = 0.0;
-    double stddev = 1.0;
-    if (count > 0) {
-      mean = sum / static_cast<double>(count);
-      double var = 0.0;
-      for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-        const double v = matrix.values[offset(matrix, i, f)];
-        if (std::isnan(v)) continue;
-        const double d = v - mean;
-        var += d * d;
-      }
-      var /= static_cast<double>(count);
-      stddev = std::sqrt(var);
-      if (!std::isfinite(stddev) || !(stddev > options_.variance_floor)) stddev = 1.0;
-    }
-
-    center_[static_cast<std::size_t>(f)] = options_.with_centering ? mean : 0.0;
-    scale_[static_cast<std::size_t>(f)] = options_.with_scaling ? stddev : 1.0;
-  }
-
+  StatusOr<Table> table_or = to_table(batch, "StandardScaler::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  const Series count = seen.to(x.scalar_type()).sum(0, false);
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  const Series zero = pluss::series::zeros_like(x);
+  const Series kept = count.clamp_min(1.0);
+  const Series mean = pluss::series::where(seen, x, zero).sum(0, false) / kept;
+  const Series deviation = pluss::series::where(seen, x - mean, zero);
+  const Series spread = (deviation.square().sum(0, false) / kept).sqrt();
+  const Series usable = count.gt(0.0).logical_and(spread.isfinite()).logical_and(spread.gt(options_.variance_floor));
+  const Series stddev = pluss::series::where(usable, spread, pluss::series::ones_like(spread));
+  center_ = options_.with_centering ? mean : pluss::series::zeros_like(mean);
+  scale_ = options_.with_scaling ? stddev : pluss::series::ones_like(stddev);
   trained_ = true;
   return Status::success();
 }
@@ -1333,24 +1491,16 @@ StatusOr<Series> StandardScaler::map(const FeatureBatch& batch, const InferOptio
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "StandardScaler::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "StandardScaler::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-
-  std::vector<double> out = matrix.values;
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t idx = offset(matrix, i, f);
-      const double v = out[idx];
-      if (std::isnan(v)) continue;
-      const double center = center_[static_cast<std::size_t>(f)];
-      double denom = scale_[static_cast<std::size_t>(f)];
-      if (!std::isfinite(denom) || !(std::abs(denom) > options_.variance_floor)) denom = 1.0;
-      out[idx] = (v - center) / denom;
-    }
-  }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  const std::string apart = ::pluss::ai::detail::model_mismatch(center_, batch.x, "StandardScaler::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "StandardScaler::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  const Series usable = scale_.isfinite().logical_and(scale_.abs().gt(options_.variance_floor));
+  const Series denominator = pluss::series::where(usable, scale_, pluss::series::ones_like(scale_));
+  return StatusOr<Series>(from_table(table, pluss::series::where(isnan, x, (x - center_) / denominator)));
 }
 
 StatusOr<Series> StandardScaler::learn_map(const FeatureBatch& batch,
@@ -1371,35 +1521,20 @@ Status MinMaxScaler::learn(const FeatureBatch& batch, const TrainOptions& option
   if (!range_status.ok()) return range_status;
   Status floor_status = validate_floor(options_.range_floor, "MinMaxScaler");
   if (!floor_status.ok()) return floor_status;
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "MinMaxScaler::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  data_min_.assign(static_cast<std::size_t>(feature_count_), 0.0);
-  data_max_.assign(static_cast<std::size_t>(feature_count_), 1.0);
-
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    double minv = std::numeric_limits<double>::infinity();
-    double maxv = -std::numeric_limits<double>::infinity();
-    bool seen = false;
-    for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-      const double v = matrix.values[offset(matrix, i, f)];
-      if (std::isnan(v)) continue;
-      minv = std::min(minv, v);
-      maxv = std::max(maxv, v);
-      seen = true;
-    }
-    if (!seen) {
-      minv = 0.0;
-      maxv = 1.0;
-    }
-    data_min_[static_cast<std::size_t>(f)] = minv;
-    data_max_[static_cast<std::size_t>(f)] = maxv;
-  }
-
+  StatusOr<Table> table_or = to_table(batch, "MinMaxScaler::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  const Series count = seen.to(x.scalar_type()).sum(0, false);
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  const Series infinity = pluss::series::full_like(x, std::numeric_limits<double>::infinity());
+  const Series smallest = pluss::series::where(seen, x, infinity).amin(0, false);
+  const Series largest = pluss::series::where(seen, x, infinity * -1.0).amax(0, false);
+  const Series any = count.gt(0.0);
+  data_min_ = pluss::series::where(any, smallest, pluss::series::zeros_like(smallest));
+  data_max_ = pluss::series::where(any, largest, pluss::series::ones_like(largest));
   trained_ = true;
   return Status::success();
 }
@@ -1408,32 +1543,21 @@ StatusOr<Series> MinMaxScaler::map(const FeatureBatch& batch, const InferOptions
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "MinMaxScaler::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "MinMaxScaler::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-
-  std::vector<double> out = matrix.values;
-  const double out_span = options_.upper - options_.lower;
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t idx = offset(matrix, i, f);
-      const double v = out[idx];
-      if (std::isnan(v)) continue;
-      const double minv = data_min_[static_cast<std::size_t>(f)];
-      const double maxv = data_max_[static_cast<std::size_t>(f)];
-      const double den = maxv - minv;
-      double mapped = options_.lower;
-      if (std::abs(den) >= options_.range_floor) {
-        mapped = ((v - minv) / den) * out_span + options_.lower;
-      }
-      if (options_.clip) {
-        mapped = std::clamp(mapped, options_.lower, options_.upper);
-      }
-      out[idx] = mapped;
-    }
-  }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  const std::string apart = ::pluss::ai::detail::model_mismatch(data_min_, batch.x, "MinMaxScaler::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "MinMaxScaler::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  const double span = options_.upper - options_.lower;
+  const Series width = data_max_ - data_min_;
+  const Series usable = width.abs().ge(options_.range_floor);
+  const Series safe = pluss::series::where(usable, width, pluss::series::ones_like(width));
+  Series mapped = pluss::series::where(usable, (x - data_min_) / safe * span + options_.lower,
+                                       pluss::series::full_like(x, options_.lower));
+  if (options_.clip) mapped = mapped.clamp(options_.lower, options_.upper);
+  return StatusOr<Series>(from_table(table, pluss::series::where(isnan, x, mapped)));
 }
 
 StatusOr<Series> MinMaxScaler::learn_map(const FeatureBatch& batch,
@@ -1454,32 +1578,24 @@ Status RobustScaler::learn(const FeatureBatch& batch, const TrainOptions& option
   if (!q_status.ok()) return q_status;
   Status floor_status = validate_floor(options_.range_floor, "RobustScaler");
   if (!floor_status.ok()) return floor_status;
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "RobustScaler::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  center_.assign(static_cast<std::size_t>(feature_count_), 0.0);
-  scale_.assign(static_cast<std::size_t>(feature_count_), 1.0);
-
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    std::vector<double> values = feature_non_missing(matrix, f);
-    double med = 0.0;
-    double iqr = 1.0;
-    if (!values.empty()) {
-      med = quantile(values, 0.5);
-      const double q_low = quantile(values, options_.lower_quantile);
-      const double q_high = quantile(values, options_.upper_quantile);
-      iqr = q_high - q_low;
-      if (!(std::abs(iqr) >= options_.range_floor)) iqr = 1.0;
-    }
-
-    center_[static_cast<std::size_t>(f)] = options_.with_centering ? med : 0.0;
-    scale_[static_cast<std::size_t>(f)] = options_.with_scaling ? iqr : 1.0;
-  }
-
+  StatusOr<Table> table_or = to_table(batch, "RobustScaler::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  const Series count = seen.to(x.scalar_type()).sum(0, false);
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  const Series any = count.gt(0.0);
+  const Series median = column_quantile(x, seen, count, 0.5);
+  const Series low = column_quantile(x, seen, count, options_.lower_quantile);
+  const Series high = column_quantile(x, seen, count, options_.upper_quantile);
+  const Series range = high - low;
+  const Series usable = any.logical_and(range.abs().ge(options_.range_floor));
+  center_ = options_.with_centering ? pluss::series::where(any, median, pluss::series::zeros_like(median))
+                                    : pluss::series::zeros_like(median);
+  scale_ = options_.with_scaling ? pluss::series::where(usable, range, pluss::series::ones_like(range))
+                                 : pluss::series::ones_like(range);
   trained_ = true;
   return Status::success();
 }
@@ -1488,21 +1604,14 @@ StatusOr<Series> RobustScaler::map(const FeatureBatch& batch, const InferOptions
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "RobustScaler::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "RobustScaler::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-
-  std::vector<double> out = matrix.values;
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t idx = offset(matrix, i, f);
-      const double v = out[idx];
-      if (std::isnan(v)) continue;
-      out[idx] = (v - center_[static_cast<std::size_t>(f)]) / scale_[static_cast<std::size_t>(f)];
-    }
-  }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  const std::string apart = ::pluss::ai::detail::model_mismatch(center_, batch.x, "RobustScaler::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "RobustScaler::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  return StatusOr<Series>(from_table(table, pluss::series::where(isnan, x, (x - center_) / scale_)));
 }
 
 StatusOr<Series> RobustScaler::learn_map(const FeatureBatch& batch,
@@ -1519,41 +1628,39 @@ bool SimpleImputer::trained() const noexcept { return trained_; }
 
 Status SimpleImputer::learn(const FeatureBatch& batch, const TrainOptions& options) {
   (void)options;
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "SimpleImputer::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  fill_values_.assign(static_cast<std::size_t>(feature_count_), options_.constant_value);
-
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    std::vector<double> values = feature_non_missing(matrix, f);
-    double fill = options_.empty_feature_fallback;
-    switch (options_.strategy) {
-      case SimpleImputerStrategy::Mean: {
-        if (!values.empty()) {
-          const double sum = std::accumulate(values.begin(), values.end(), 0.0);
-          fill = sum / static_cast<double>(values.size());
-        }
-        break;
-      }
-      case SimpleImputerStrategy::Median: {
-        if (!values.empty()) fill = quantile(std::move(values), 0.5);
-        break;
-      }
-      case SimpleImputerStrategy::MostFrequent: {
-        fill = most_frequent(values, options_.empty_feature_fallback);
-        break;
-      }
-      case SimpleImputerStrategy::Constant: {
-        fill = options_.constant_value;
-        break;
-      }
+  StatusOr<Table> table_or = to_table(batch, "SimpleImputer::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  const Series count = seen.to(x.scalar_type()).sum(0, false);
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  const Series any = count.gt(0.0);
+  const Series fallback = pluss::series::full_like(count, options_.empty_feature_fallback);
+  Series fill = pluss::series::full_like(count, options_.constant_value);
+  switch (options_.strategy) {
+    case SimpleImputerStrategy::Mean: {
+      const Series mean = pluss::series::where(seen, x, pluss::series::zeros_like(x)).sum(0, false) / count.clamp_min(1.0);
+      fill = pluss::series::where(any, mean, fallback);
+      break;
     }
-    fill_values_[static_cast<std::size_t>(f)] = fill;
+    case SimpleImputerStrategy::Median:
+      fill = pluss::series::where(any, column_quantile(x, seen, count, 0.5), fallback);
+      break;
+    case SimpleImputerStrategy::MostFrequent: {
+      std::vector<Series> modes{};
+      for (std::int64_t f = 0; f < table.features; ++f) {
+        modes.push_back(column_mode(x.select(1, f), seen.select(1, f), options_.empty_feature_fallback));
+      }
+      std::vector<Series> rest(modes.begin() + 1, modes.end());
+      fill = modes.front().unite(rest, 0);
+      break;
+    }
+    case SimpleImputerStrategy::Constant:
+      break;
   }
-
+  fill_values_ = fill;
   trained_ = true;
   return Status::success();
 }
@@ -1562,19 +1669,14 @@ StatusOr<Series> SimpleImputer::map(const FeatureBatch& batch, const InferOption
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "SimpleImputer::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "SimpleImputer::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-
-  std::vector<double> out = matrix.values;
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t idx = offset(matrix, i, f);
-      if (std::isnan(out[idx])) out[idx] = fill_values_[static_cast<std::size_t>(f)];
-    }
-  }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  const std::string apart = ::pluss::ai::detail::model_mismatch(fill_values_, batch.x, "SimpleImputer::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "SimpleImputer::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  return StatusOr<Series>(from_table(table, pluss::series::where(isnan, fill_values_.reshape({1, table.features}).expand({table.samples, table.features}), x)));
 }
 
 StatusOr<Series> SimpleImputer::learn_map(const FeatureBatch& batch,
@@ -1596,26 +1698,17 @@ Status NeighborImputer::learn(const FeatureBatch& batch, const TrainOptions& opt
   Status floor_status = validate_floor(options_.distance_floor, "NeighborImputer");
   if (!floor_status.ok()) return floor_status;
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "NeighborImputer::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  train_samples_ = matrix.sample_count;
-  train_values_ = matrix.values;
-  fallback_.assign(static_cast<std::size_t>(feature_count_), options_.empty_feature_fallback);
-
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    const std::vector<double> values = feature_non_missing(matrix, f);
-    if (values.empty()) {
-      fallback_[static_cast<std::size_t>(f)] = options_.empty_feature_fallback;
-      continue;
-    }
-    const double sum = std::accumulate(values.begin(), values.end(), 0.0);
-    fallback_[static_cast<std::size_t>(f)] = sum / static_cast<double>(values.size());
-  }
-
+  StatusOr<Table> table_or = to_table(batch, "NeighborImputer::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  const Series count = seen.to(x.scalar_type()).sum(0, false);
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  train_values_ = x;
+  const Series mean = pluss::series::where(seen, x, pluss::series::zeros_like(x)).sum(0, false) / count.clamp_min(1.0);
+  fallback_ = pluss::series::where(count.gt(0.0), mean, pluss::series::full_like(count, options_.empty_feature_fallback));
   trained_ = true;
   return Status::success();
 }
@@ -1624,79 +1717,63 @@ StatusOr<Series> NeighborImputer::map(const FeatureBatch& batch, const InferOpti
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "NeighborImputer::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
+  const std::string apart = ::pluss::ai::detail::model_mismatch(fallback_, batch.x, "NeighborImputer::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "NeighborImputer::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const std::int64_t features = table.features;
+  const std::int64_t known = train_values_.size(0);
+  const std::int64_t reach = std::min<std::int64_t>(options_.neighbors, known);
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "NeighborImputer::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix query = matrix_or.move_value();
+  const Series missing = table.x.isnan();
+  const Series train_seen = seen_in(train_values_).to(table.x.scalar_type());
+  const Series train_zero = pluss::series::where(train_seen.gt(0.0), train_values_, pluss::series::zeros_like(train_values_));
+  const Series identity = pluss::series::eye(features, features, config_like(table.x));
+  const Series infinity = pluss::series::full_like(train_zero.select(1, 0), std::numeric_limits<double>::infinity());
+  const Series position = pluss::series::arange(0, reach, config_like(table.x)).reshape({1, reach});
 
-  DenseMatrix train{};
-  train.values = train_values_;
-  train.sample_count = train_samples_;
-  train.feature_count = feature_count_;
-  train.layout = layout_;
-
-  std::vector<double> out = query.values;
-  for (std::int64_t i = 0; i < query.sample_count; ++i) {
-    for (std::int64_t f = 0; f < query.feature_count; ++f) {
-      const std::size_t qidx = offset(query, i, f);
-      if (!std::isnan(out[qidx])) continue;
-
-      std::vector<std::pair<double, double>> candidates{}; // (distance2, value)
-      candidates.reserve(static_cast<std::size_t>(train.sample_count));
-      for (std::int64_t j = 0; j < train.sample_count; ++j) {
-        const double target = train.values[offset(train, j, f)];
-        if (std::isnan(target)) continue;
-
-        double d2 = 0.0;
-        std::int64_t overlap = 0;
-        for (std::int64_t k = 0; k < query.feature_count; ++k) {
-          if (k == f) continue;
-          const double qv = out[offset(query, i, k)];
-          const double tv = train.values[offset(train, j, k)];
-          if (std::isnan(qv) || std::isnan(tv)) continue;
-          const double d = qv - tv;
-          d2 += d * d;
-          ++overlap;
-        }
-        if (overlap == 0) continue;
-        candidates.emplace_back(d2, target);
-      }
-
-      if (candidates.empty()) {
-        out[qidx] = fallback_[static_cast<std::size_t>(f)];
-        continue;
-      }
-
-      const std::int64_t k = std::min<std::int64_t>(options_.neighbors, static_cast<std::int64_t>(candidates.size()));
-      std::partial_sort(
-          candidates.begin(), candidates.begin() + k, candidates.end(), [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
-
-      double num = 0.0;
-      double den = 0.0;
-      if (options_.weighting == NeighborImputerWeighting::Uniform) {
-        for (std::int64_t t = 0; t < k; ++t) num += candidates[static_cast<std::size_t>(t)].second;
-        den = static_cast<double>(k);
-      } else {
-        bool had_exact = false;
-        for (std::int64_t t = 0; t < k; ++t) {
-          const double d2 = candidates[static_cast<std::size_t>(t)].first;
-          const double y = candidates[static_cast<std::size_t>(t)].second;
-          if (d2 <= options_.distance_floor) {
-            num += y;
-            den += 1.0;
-            had_exact = true;
-          } else if (!had_exact) {
-            const double w = 1.0 / std::sqrt(d2 + options_.distance_floor);
-            num += w * y;
-            den += w;
-          }
-        }
-      }
-      out[qidx] = (den > 0.0) ? (num / den) : fallback_[static_cast<std::size_t>(f)];
+  // Features are filled in order, and a filled one counts as known for the ones after it.
+  Series matrix = table.x;
+  for (std::int64_t f = 0; f < features; ++f) {
+    const Series keep = identity.select(0, f) * -1.0 + 1.0;
+    const Series known_now = matrix.isnan().logical_not().to(matrix.scalar_type());
+    const Series query = pluss::series::where(known_now.gt(0.0), matrix, pluss::series::zeros_like(matrix)) * keep;
+    const Series query_known = known_now * keep;
+    const Series train_known = train_seen * keep;
+    const Series train_values = train_zero * keep;
+    const Series distance = (query.square().matmul(train_known.transpose(0, 1)) -
+                             query.matmul(train_values.transpose(0, 1)) * 2.0 +
+                             query_known.matmul(train_values.square().transpose(0, 1))).clamp_min(0.0);
+    const Series overlap = query_known.matmul(train_known.transpose(0, 1));
+    const Series target = train_values_.select(1, f);
+    const Series candidate = train_seen.select(1, f).reshape({1, known}).gt(0.0).logical_and(overlap.gt(0.0));
+    const Series ranked = pluss::series::where(candidate, distance, infinity.reshape({1, known}).expand({table.samples, known}));
+    const Series order = ranked.argsort(1, false, true).slice(1, 0, reach);
+    const Series nearest = ranked.gather(1, order);
+    const Series values = pluss::series::where(train_seen.select(1, f).gt(0.0), target, pluss::series::zeros_like(target))
+                              .reshape({1, known}).expand({table.samples, known}).gather(1, order);
+    const Series found = candidate.to(matrix.scalar_type()).sum(1, true);
+    const Series chosen = position.lt(found.clamp(0.0, static_cast<double>(reach)));
+    Series weight;
+    if (options_.weighting == NeighborImputerWeighting::Uniform) {
+      weight = chosen.to(matrix.scalar_type());
+    } else {
+      const Series exact = chosen.logical_and(nearest.le(options_.distance_floor));
+      const Series any_exact = exact.to(matrix.scalar_type()).sum(1, true).gt(0.0);
+      const Series inverse = chosen.to(matrix.scalar_type()) / (pluss::series::where(chosen, nearest, pluss::series::zeros_like(nearest)) + options_.distance_floor).sqrt();
+      weight = pluss::series::where(any_exact, exact.to(matrix.scalar_type()), inverse);
     }
+    const Series numerator = (weight * values).sum(1, false);
+    const Series denominator = weight.sum(1, false);
+    const Series fallback = fallback_.select(0, f);
+    const Series filled = pluss::series::where(denominator.gt(0.0), numerator / denominator.clamp_min(std::numeric_limits<double>::min()),
+                                               fallback.expand({table.samples}));
+    const Series column = pluss::series::where(missing.select(1, f), filled, matrix.select(1, f));
+    const Series column_mask = identity.select(0, f).reshape({1, features}).gt(0.0);
+    matrix = pluss::series::where(column_mask, column.reshape({table.samples, 1}).expand({table.samples, features}), matrix);
   }
-
-  return StatusOr<Series>(from_dense_like(query, std::move(out)));
+  return StatusOr<Series>(from_table(table, matrix));
 }
 
 StatusOr<Series> NeighborImputer::learn_map(const FeatureBatch& batch,
@@ -1719,68 +1796,59 @@ Status IterativeImputer::learn(const FeatureBatch& batch, const TrainOptions& op
     return Status::invalid_argument("IterativeImputer requires finite ridge >= 0.");
   }
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "IterativeImputer::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
+  StatusOr<Table> table_or = to_table(batch, "IterativeImputer::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  const Series count = seen.to(x.scalar_type()).sum(0, false);
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  const std::int64_t features = table.features;
 
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  fallback_.assign(static_cast<std::size_t>(feature_count_), options_.empty_feature_fallback);
-  std::vector<bool> missing(static_cast<std::size_t>(matrix.values.size()), false);
+  const Series mean = pluss::series::where(seen, x, pluss::series::zeros_like(x)).sum(0, false) / count.clamp_min(1.0);
+  fallback_ = pluss::series::where(count.gt(0.0), mean, pluss::series::full_like(count, options_.empty_feature_fallback));
+  const Series missing = x.isnan();
+  Series matrix = pluss::series::where(missing, fallback_.reshape({1, features}).expand({table.samples, features}), x);
 
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    std::vector<double> values = feature_non_missing(matrix, f);
-    double fill = options_.empty_feature_fallback;
-    if (!values.empty()) {
-      fill = std::accumulate(values.begin(), values.end(), 0.0) / static_cast<double>(values.size());
-    }
-    fallback_[static_cast<std::size_t>(f)] = fill;
-    for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-      const std::size_t idx = offset(matrix, i, f);
-      if (std::isnan(matrix.values[idx])) {
-        matrix.values[idx] = fill;
-        missing[idx] = true;
-      }
-    }
-  }
-
-  coefs_.assign(static_cast<std::size_t>(feature_count_), std::vector<double>{});
-  intercept_.assign(static_cast<std::size_t>(feature_count_), 0.0);
-  if (feature_count_ <= 1) {
+  coefs_ = pluss::series::zeros({features, features}, config_like(x));
+  intercept_ = pluss::series::zeros({features}, config_like(x));
+  solved_ = pluss::series::zeros({features}, config_like(x));
+  if (features <= 1) {
     trained_ = true;
     return Status::success();
   }
 
+  const Series identity = pluss::series::eye(features, features, config_like(x));
+  const Series ones_column = pluss::series::ones({table.samples, 1}, config_like(x));
+  const Series bias_identity = pluss::series::eye(features + 1, features + 1, config_like(x));
   for (std::int64_t round = 0; round < options_.rounds; ++round) {
-    for (std::int64_t f = 0; f < feature_count_; ++f) {
-      std::vector<std::int64_t> rows{};
-      std::vector<double> target{};
-      rows.reserve(static_cast<std::size_t>(matrix.sample_count));
-      target.reserve(static_cast<std::size_t>(matrix.sample_count));
-
-      for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-        const std::size_t idx = offset(matrix, i, f);
-        if (missing[idx]) continue;
-        rows.push_back(i);
-        target.push_back(matrix.values[idx]);
+    for (std::int64_t f = 0; f < features; ++f) {
+      const Series observed = missing.select(1, f).logical_not().to(x.scalar_type());
+      if (observed.sum().item<double>() == 0.0) continue;
+      const Series own = identity.select(0, f);
+      const Series design = ones_column.unite(std::vector<Series>{matrix * (own * -1.0 + 1.0).reshape({1, features})}, 1);
+      const Series weighted = design * observed.reshape({table.samples, 1});
+      Series gram = weighted.transpose(0, 1).matmul(design);
+      const Series rhs = weighted.transpose(0, 1).matmul(matrix.select(1, f).reshape({table.samples, 1}));
+      const Series pad = pluss::series::zeros({1}, config_like(x)).unite(std::vector<Series>{(own * -1.0 + 1.0) * options_.ridge + own}, 0);
+      gram = gram + bias_identity * pad.reshape({1, features + 1});
+      Series beta;
+      try {
+        const Series chol = for_solver(gram).linearalg.cholesky();
+        beta = chol.linearalg.cholesky_solve(for_solver(rhs)).reshape({features + 1}).to(x.scalar_type());
+      } catch (const std::exception&) {
+        continue;
       }
-      if (rows.empty()) continue;
-      std::vector<double> coef_full = fit_ridge_coefficients(matrix, target, f, rows, options_.ridge);
-      if (coef_full.empty()) continue;
-
-      intercept_[static_cast<std::size_t>(f)] = coef_full.front();
-      coefs_[static_cast<std::size_t>(f)] =
-          std::vector<double>(coef_full.begin() + 1, coef_full.end());
-
-      for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-        const std::size_t idx = offset(matrix, i, f);
-        if (!missing[idx]) continue;
-        matrix.values[idx] = predict_ridge_row(
-            matrix, i, f, coefs_[static_cast<std::size_t>(f)], intercept_[static_cast<std::size_t>(f)]);
-      }
+      if (!all_finite(beta)) continue;
+      const Series row = own.reshape({features, 1}).gt(0.0);
+      const Series place_row = row.expand({features, features});
+      coefs_ = pluss::series::where(place_row, beta.slice(0, 1, features + 1).reshape({1, features}).expand({features, features}), coefs_);
+      intercept_ = pluss::series::where(own.gt(0.0), beta.select(0, 0), intercept_);
+      solved_ = pluss::series::where(own.gt(0.0), pluss::series::ones_like(solved_), solved_);
+      matrix = refill_feature(matrix, missing, coefs_, intercept_, solved_, f);
     }
   }
-
   trained_ = true;
   return Status::success();
 }
@@ -1789,36 +1857,22 @@ StatusOr<Series> IterativeImputer::map(const FeatureBatch& batch, const InferOpt
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "IterativeImputer::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "IterativeImputer::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-  std::vector<bool> missing(static_cast<std::size_t>(matrix.values.size()), false);
-
-  for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-    for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-      const std::size_t idx = offset(matrix, i, f);
-      if (std::isnan(matrix.values[idx])) {
-        matrix.values[idx] = fallback_[static_cast<std::size_t>(f)];
-        missing[idx] = true;
-      }
-    }
-  }
-
+  const std::string apart = ::pluss::ai::detail::model_mismatch(fallback_, batch.x, "IterativeImputer::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "IterativeImputer::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series missing = x.isnan();
+  Series matrix = pluss::series::where(missing, fallback_.reshape({1, table.features}).expand({table.samples, table.features}), x);
   if (feature_count_ > 1) {
     for (std::int64_t round = 0; round < options_.rounds; ++round) {
-      for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-        const auto& coef = coefs_[static_cast<std::size_t>(f)];
-        if (coef.empty()) continue;
-        for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-          const std::size_t idx = offset(matrix, i, f);
-          if (!missing[idx]) continue;
-          matrix.values[idx] = predict_ridge_row(matrix, i, f, coef, intercept_[static_cast<std::size_t>(f)]);
-        }
+      for (std::int64_t f = 0; f < table.features; ++f) {
+        matrix = refill_feature(matrix, missing, coefs_, intercept_, solved_, f);
       }
     }
   }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(matrix.values)));
+  return StatusOr<Series>(from_table(table, matrix));
 }
 
 StatusOr<Series> IterativeImputer::learn_map(const FeatureBatch& batch,
@@ -1837,11 +1891,10 @@ Status VectorNormalizer::learn(const FeatureBatch& batch, const TrainOptions& op
   (void)options;
   Status floor_status = validate_floor(options_.floor, "VectorNormalizer");
   if (!floor_status.ok()) return floor_status;
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "VectorNormalizer::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  StatusOr<Table> table_or = to_table(batch, "VectorNormalizer::learn");
+  if (!table_or.ok()) return table_or.status();
+  layout_ = table_or.value().layout;
+  feature_count_ = table_or.value().features;
   trained_ = true;
   return Status::success();
 }
@@ -1850,41 +1903,22 @@ StatusOr<Series> VectorNormalizer::map(const FeatureBatch& batch, const InferOpt
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "VectorNormalizer::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "VectorNormalizer::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-
-  std::vector<double> out = matrix.values;
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    double norm = 0.0;
-    if (options_.norm == VectorNorm::L1) {
-      for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-        const double v = out[offset(matrix, i, f)];
-        if (std::isnan(v)) continue;
-        norm += std::abs(v);
-      }
-    } else if (options_.norm == VectorNorm::L2) {
-      for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-        const double v = out[offset(matrix, i, f)];
-        if (std::isnan(v)) continue;
-        norm += v * v;
-      }
-      norm = std::sqrt(norm);
-    } else {
-      for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-        const double v = out[offset(matrix, i, f)];
-        if (std::isnan(v)) continue;
-        norm = std::max(norm, std::abs(v));
-      }
-    }
-    if (!(norm >= options_.floor)) norm = 1.0;
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t idx = offset(matrix, i, f);
-      if (std::isnan(out[idx])) continue;
-      out[idx] /= norm;
-    }
+  StatusOr<Table> table_or = to_table(batch, "VectorNormalizer::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  const Series kept = pluss::series::where(isnan, pluss::series::zeros_like(x), x);
+  Series norm;
+  if (options_.norm == VectorNorm::L1) {
+    norm = kept.abs().sum(1, true);
+  } else if (options_.norm == VectorNorm::L2) {
+    norm = kept.square().sum(1, true).sqrt();
+  } else {
+    norm = kept.abs().amax(1, true);
   }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  norm = pluss::series::where(norm.ge(options_.floor), norm, pluss::series::ones_like(norm));
+  return StatusOr<Series>(from_table(table, pluss::series::where(isnan, x, x / norm)));
 }
 
 StatusOr<Series> VectorNormalizer::learn_map(const FeatureBatch& batch,
@@ -1903,24 +1937,16 @@ Status MaxAbsScaler::learn(const FeatureBatch& batch, const TrainOptions& option
   (void)options;
   Status floor_status = validate_floor(options_.floor, "MaxAbsScaler");
   if (!floor_status.ok()) return floor_status;
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "MaxAbsScaler::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  scale_.assign(static_cast<std::size_t>(feature_count_), 1.0);
-
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    double maxabs = 0.0;
-    for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-      const double v = matrix.values[offset(matrix, i, f)];
-      if (std::isnan(v)) continue;
-      maxabs = std::max(maxabs, std::abs(v));
-    }
-    if (!(maxabs >= options_.floor)) maxabs = 1.0;
-    scale_[static_cast<std::size_t>(f)] = maxabs;
-  }
-
+  StatusOr<Table> table_or = to_table(batch, "MaxAbsScaler::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  const Series count = seen.to(x.scalar_type()).sum(0, false);
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  const Series largest = pluss::series::where(seen, x.abs(), pluss::series::zeros_like(x)).amax(0, false);
+  scale_ = pluss::series::where(largest.ge(options_.floor), largest, pluss::series::ones_like(largest));
   trained_ = true;
   return Status::success();
 }
@@ -1929,19 +1955,14 @@ StatusOr<Series> MaxAbsScaler::map(const FeatureBatch& batch, const InferOptions
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "MaxAbsScaler::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "MaxAbsScaler::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-  std::vector<double> out = matrix.values;
-
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t idx = offset(matrix, i, f);
-      if (std::isnan(out[idx])) continue;
-      out[idx] /= scale_[static_cast<std::size_t>(f)];
-    }
-  }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  const std::string apart = ::pluss::ai::detail::model_mismatch(scale_, batch.x, "MaxAbsScaler::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "MaxAbsScaler::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  return StatusOr<Series>(from_table(table, pluss::series::where(isnan, x, x / scale_)));
 }
 
 StatusOr<Series> MaxAbsScaler::learn_map(const FeatureBatch& batch,
@@ -1963,18 +1984,15 @@ Status QuantileMap::learn(const FeatureBatch& batch, const TrainOptions& options
   if (!(options_.clip < 0.5)) {
     return Status::invalid_argument("QuantileMap requires clip < 0.5.");
   }
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "QuantileMap::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  sorted_.assign(static_cast<std::size_t>(feature_count_), {});
-
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    auto values = feature_non_missing(matrix, f);
-    std::sort(values.begin(), values.end());
-    sorted_[static_cast<std::size_t>(f)] = std::move(values);
-  }
+  StatusOr<Table> table_or = to_table(batch, "QuantileMap::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  counts_ = seen.to(x.scalar_type()).sum(0, false);
+  sorted_ = pluss::series::where(seen, x, pluss::series::full_like(x, std::numeric_limits<double>::infinity())).sort(0, false, false);
   trained_ = true;
   return Status::success();
 }
@@ -1983,27 +2001,30 @@ StatusOr<Series> QuantileMap::map(const FeatureBatch& batch, const InferOptions&
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "QuantileMap::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "QuantileMap::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-  std::vector<double> out = matrix.values;
-
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t idx = offset(matrix, i, f);
-      const double v = out[idx];
-      if (std::isnan(v)) continue;
-      const auto& sorted = sorted_[static_cast<std::size_t>(f)];
-      if (sorted.empty()) {
-        out[idx] = std::numeric_limits<double>::quiet_NaN();
-        continue;
-      }
-      double p = feature_cdf(sorted, v);
-      p = std::clamp(p, options_.clip, 1.0 - options_.clip);
-      out[idx] = (options_.output == QuantileMapOutput::Uniform) ? p : normal_quantile(p);
-    }
+  const std::string apart = ::pluss::ai::detail::model_mismatch(sorted_, batch.x, "QuantileMap::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "QuantileMap::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  std::vector<Series> columns{};
+  for (std::int64_t f = 0; f < table.features; ++f) {
+    const Series column = x.select(1, f);
+    const Series count = counts_.select(0, f);
+    const Series below = ranked_among(sorted_.select(1, f), column, false).to(x.scalar_type());
+    const Series upto = ranked_among(sorted_.select(1, f), column, true).to(x.scalar_type()).minimum(count);
+    const Series size = count.clamp_min(1.0);
+    const Series rank = (below + upto) * 0.5 / size;
+    Series p = rank.clamp(0.0, 1.0);
+    p = pluss::series::where(count.eq(1.0), pluss::series::full_like(p, 0.5), p);
+    p = p.clamp(options_.clip, 1.0 - options_.clip);
+    Series out = options_.output == QuantileMapOutput::Uniform ? p : normal_quantile_of(p);
+    out = pluss::series::where(count.eq(0.0), pluss::series::full_like(out, std::numeric_limits<double>::quiet_NaN()), out);
+    columns.push_back(pluss::series::where(column.isnan(), column, out).reshape({table.samples, 1}));
   }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  std::vector<Series> rest(columns.begin() + 1, columns.end());
+  return StatusOr<Series>(from_table(table, columns.front().unite(rest, 1)));
 }
 
 StatusOr<Series> QuantileMap::learn_map(const FeatureBatch& batch,
@@ -2031,95 +2052,72 @@ Status PowerMap::learn(const FeatureBatch& batch, const TrainOptions& options) {
     return Status::invalid_argument("PowerMap requires finite lambda when explicitly provided.");
   }
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "PowerMap::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
-  lambda_.assign(static_cast<std::size_t>(feature_count_), 1.0);
-  center_.assign(static_cast<std::size_t>(feature_count_), 0.0);
-  scale_.assign(static_cast<std::size_t>(feature_count_), 1.0);
-
-  for (std::int64_t f = 0; f < feature_count_; ++f) {
-    const std::vector<double> values = feature_non_missing(matrix, f);
-    if (values.empty()) continue;
-    if (options_.mode == PowerMapMode::BoxCox) {
-      for (double v : values) {
-        if (!(v > 0.0)) {
-          return Status::invalid_argument("PowerMap(BoxCox) requires strictly positive observed values.");
-        }
-      }
-    }
-
-    double best_lambda = options_.lambda.has_value() ? *options_.lambda : 1.0;
-    if (!options_.lambda.has_value()) {
-      double best_score = -std::numeric_limits<double>::infinity();
-      const double step = (options_.lambda_max - options_.lambda_min) / static_cast<double>(options_.lambda_grid - 1);
-      const double sum_pos_log = std::accumulate(values.begin(), values.end(), 0.0, [](double acc, double v) {
-        return acc + (v >= 0.0 ? std::log1p(v) : 0.0);
-      });
-      const double sum_neg_log = std::accumulate(values.begin(), values.end(), 0.0, [](double acc, double v) {
-        return acc + (v < 0.0 ? std::log1p(-v) : 0.0);
-      });
-      const double sum_box_log = std::accumulate(values.begin(), values.end(), 0.0, [](double acc, double v) {
-        return acc + std::log(v);
-      });
-
-      for (std::int64_t gi = 0; gi < options_.lambda_grid; ++gi) {
-        const double l = options_.lambda_min + step * static_cast<double>(gi);
-        std::vector<double> transformed{};
-        transformed.reserve(values.size());
-        for (double v : values) {
-          transformed.push_back(options_.mode == PowerMapMode::YeoJohnson ? yeo_johnson_value(v, l) : box_cox_value(v, l));
-        }
-        const double mean = std::accumulate(transformed.begin(), transformed.end(), 0.0) / static_cast<double>(transformed.size());
-        double var = 0.0;
-        for (double v : transformed) {
-          const double d = v - mean;
-          var += d * d;
-        }
-        var /= static_cast<double>(transformed.size());
-        if (!(var > 0.0) || !std::isfinite(var)) continue;
-        double score = -0.5 * static_cast<double>(transformed.size()) * std::log(var);
-        if (options_.mode == PowerMapMode::YeoJohnson) {
-          score += (l - 1.0) * (sum_pos_log - sum_neg_log);
-        } else {
-          score += (l - 1.0) * sum_box_log;
-        }
-        if (score > best_score) {
-          best_score = score;
-          best_lambda = l;
-        }
-      }
-    }
-    lambda_[static_cast<std::size_t>(f)] = best_lambda;
-
-    if (options_.standardize) {
-      double sum = 0.0;
-      std::int64_t count = 0;
-      for (double v : values) {
-        sum += options_.mode == PowerMapMode::YeoJohnson ? yeo_johnson_value(v, best_lambda) : box_cox_value(v, best_lambda);
-        ++count;
-      }
-      double mean = 0.0;
-      double stddev = 1.0;
-      if (count > 0) {
-        mean = sum / static_cast<double>(count);
-        double var = 0.0;
-        for (double v : values) {
-          const double y = options_.mode == PowerMapMode::YeoJohnson ? yeo_johnson_value(v, best_lambda) : box_cox_value(v, best_lambda);
-          const double d = y - mean;
-          var += d * d;
-        }
-        var /= static_cast<double>(count);
-        stddev = std::sqrt(var);
-        if (!(stddev >= options_.variance_floor)) stddev = 1.0;
-      }
-      center_[static_cast<std::size_t>(f)] = mean;
-      scale_[static_cast<std::size_t>(f)] = stddev;
+  StatusOr<Table> table_or = to_table(batch, "PowerMap::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series seen = seen_in(x);
+  const Series count = seen.to(x.scalar_type()).sum(0, false);
+  const Series any = count.gt(0.0);
+  const Series zero = pluss::series::zeros_like(x);
+  const bool box_cox = options_.mode == PowerMapMode::BoxCox;
+  if (box_cox) {
+    const Series bad = seen.logical_and(x.gt(0.0).logical_not());
+    if (bad.to(ScalarType::Int64).sum().item<std::int64_t>() > 0) {
+      return Status::invalid_argument("PowerMap(BoxCox) requires strictly positive observed values.");
     }
   }
+  layout_ = table.layout;
+  feature_count_ = table.features;
+  const auto transform = [&](const Series& lambda) {
+    return box_cox ? box_cox_of(x, lambda) : yeo_johnson_of(x, lambda);
+  };
+  const Series kept = count.clamp_min(1.0);
+  const Series ones = pluss::series::ones_like(count);
 
+  Series best_lambda = ones;
+  if (options_.lambda.has_value()) {
+    best_lambda = ones * *options_.lambda;
+  } else {
+    const double step = (options_.lambda_max - options_.lambda_min) / static_cast<double>(options_.lambda_grid - 1);
+    const Series safe_x = pluss::series::where(seen, x, pluss::series::ones_like(x));
+    Series log_term;
+    if (box_cox) {
+      log_term = safe_x.log();
+    } else {
+      const Series negative = x.lt(0.0);
+      log_term = pluss::series::where(negative, (safe_x * -1.0).log1p() * -1.0, safe_x.log1p());
+    }
+    const Series log_sum = pluss::series::where(seen, log_term, zero).sum(0, false);
+    Series best_score = pluss::series::full_like(count, -std::numeric_limits<double>::infinity());
+    for (std::int64_t gi = 0; gi < options_.lambda_grid; ++gi) {
+      const double l = options_.lambda_min + step * static_cast<double>(gi);
+      const Series moved = pluss::series::where(seen, transform(ones * l), zero);
+      const Series mean = moved.sum(0, false) / kept;
+      const Series spread = pluss::series::where(seen, moved - mean, zero);
+      const Series var = spread.square().sum(0, false) / kept;
+      const Series valid = var.gt(0.0).logical_and(var.isfinite()).logical_and(any);
+      const Series score = count * var.clamp_min(std::numeric_limits<double>::min()).log() * -0.5 + log_sum * (l - 1.0);
+      const Series better = valid.logical_and(score.gt(best_score));
+      best_lambda = pluss::series::where(better, ones * l, best_lambda);
+      best_score = pluss::series::where(better, score, best_score);
+    }
+  }
+  best_lambda = pluss::series::where(any, best_lambda, ones);
+
+  Series center = pluss::series::zeros_like(count);
+  Series scale = ones;
+  if (options_.standardize) {
+    const Series moved = pluss::series::where(seen, transform(best_lambda), zero);
+    const Series mean = moved.sum(0, false) / kept;
+    const Series spread = pluss::series::where(seen, moved - mean, zero);
+    const Series stddev = (spread.square().sum(0, false) / kept).sqrt();
+    center = pluss::series::where(any, mean, center);
+    scale = pluss::series::where(any.logical_and(stddev.ge(options_.variance_floor)), stddev, ones);
+  }
+  lambda_ = best_lambda;
+  center_ = center;
+  scale_ = scale;
   trained_ = true;
   return Status::success();
 }
@@ -2128,29 +2126,23 @@ StatusOr<Series> PowerMap::map(const FeatureBatch& batch, const InferOptions& op
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "PowerMap::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "PowerMap::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-  std::vector<double> out = matrix.values;
-
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t idx = offset(matrix, i, f);
-      const double v = out[idx];
-      if (std::isnan(v)) continue;
-      if (options_.mode == PowerMapMode::BoxCox && !(v > 0.0)) {
-        return StatusOr<Series>(Status::invalid_argument("PowerMap(BoxCox) map() saw non-positive values."));
-      }
-      const double l = lambda_[static_cast<std::size_t>(f)];
-      double y = options_.mode == PowerMapMode::YeoJohnson ? yeo_johnson_value(v, l) : box_cox_value(v, l);
-      if (options_.standardize) {
-        y = (y - center_[static_cast<std::size_t>(f)]) / scale_[static_cast<std::size_t>(f)];
-      }
-      out[idx] = y;
+  const std::string apart = ::pluss::ai::detail::model_mismatch(lambda_, batch.x, "PowerMap::map");
+  if (!apart.empty()) return StatusOr<Series>(Status::invalid_argument(apart));
+  StatusOr<Table> table_or = to_table(batch, "PowerMap::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  const bool box_cox = options_.mode == PowerMapMode::BoxCox;
+  if (box_cox) {
+    const Series bad = isnan.logical_not().logical_and(x.gt(0.0).logical_not());
+    if (bad.to(ScalarType::Int64).sum().item<std::int64_t>() > 0) {
+      return StatusOr<Series>(Status::invalid_argument("PowerMap(BoxCox) map() saw non-positive values."));
     }
   }
-
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  Series moved = box_cox ? box_cox_of(x, lambda_) : yeo_johnson_of(x, lambda_);
+  if (options_.standardize) moved = (moved - center_) / scale_;
+  return StatusOr<Series>(from_table(table, pluss::series::where(isnan, x, moved)));
 }
 
 StatusOr<Series> PowerMap::learn_map(const FeatureBatch& batch,
@@ -2170,11 +2162,10 @@ Status ThresholdBinarizer::learn(const FeatureBatch& batch, const TrainOptions& 
   if (!std::isfinite(options_.threshold) || !std::isfinite(options_.low_value) || !std::isfinite(options_.high_value)) {
     return Status::invalid_argument("ThresholdBinarizer requires finite threshold/low/high values.");
   }
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "ThresholdBinarizer::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  StatusOr<Table> table_or = to_table(batch, "ThresholdBinarizer::learn");
+  if (!table_or.ok()) return table_or.status();
+  layout_ = table_or.value().layout;
+  feature_count_ = table_or.value().features;
   trained_ = true;
   return Status::success();
 }
@@ -2183,15 +2174,14 @@ StatusOr<Series> ThresholdBinarizer::map(const FeatureBatch& batch, const InferO
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "ThresholdBinarizer::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "ThresholdBinarizer::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-  std::vector<double> out = matrix.values;
-  for (double& v : out) {
-    if (std::isnan(v)) continue;
-    v = (v > options_.threshold) ? options_.high_value : options_.low_value;
-  }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  StatusOr<Table> table_or = to_table(batch, "ThresholdBinarizer::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
+  const Series isnan = x.isnan();
+  const Series high = x.gt(options_.threshold).to(x.scalar_type());
+  const Series binary = high * (options_.high_value - options_.low_value) + options_.low_value;
+  return StatusOr<Series>(from_table(table, pluss::series::where(isnan, x, binary)));
 }
 
 StatusOr<Series> ThresholdBinarizer::learn_map(const FeatureBatch& batch,
@@ -2211,11 +2201,10 @@ Status PolynomialLift::learn(const FeatureBatch& batch, const TrainOptions& opti
   if (options_.degree < 1) {
     return Status::invalid_argument("PolynomialLift requires degree >= 1.");
   }
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "PolynomialLift::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  StatusOr<Table> table_or = to_table(batch, "PolynomialLift::learn");
+  if (!table_or.ok()) return table_or.status();
+  layout_ = table_or.value().layout;
+  feature_count_ = table_or.value().features;
   terms_.clear();
   out_feature_count_ = options_.include_bias ? 1 : 0;
 
@@ -2236,33 +2225,23 @@ StatusOr<Series> PolynomialLift::map(const FeatureBatch& batch, const InferOptio
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "PolynomialLift::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "PolynomialLift::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
+  StatusOr<Table> table_or = to_table(batch, "PolynomialLift::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const Series& x = table.x;
 
-  std::vector<double> out(static_cast<std::size_t>(matrix.sample_count * out_feature_count_), 0.0);
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    std::int64_t out_col = 0;
-    if (options_.include_bias) {
-      out[out_offset(matrix.layout, matrix.sample_count, out_feature_count_, i, out_col++)] = 1.0;
-    }
-    for (const auto& term : terms_) {
-      double v = 1.0;
-      bool has_nan = false;
-      for (std::int64_t f : term) {
-        const double x = matrix.values[offset(matrix, i, f)];
-        if (std::isnan(x)) {
-          has_nan = true;
-          break;
-        }
-        v *= x;
-      }
-      out[out_offset(matrix.layout, matrix.sample_count, out_feature_count_, i, out_col++)] =
-          has_nan ? std::numeric_limits<double>::quiet_NaN() : v;
-    }
+  // A term holding a NaN is NaN, which multiplying already gives.
+  std::vector<Series> columns{};
+  if (options_.include_bias) columns.push_back(pluss::series::ones_like(x.select(1, 0)));
+  for (const auto& term : terms_) {
+    Series product = x.select(1, term.front());
+    for (std::size_t i = 1; i < term.size(); ++i) product = product * x.select(1, term[i]);
+    columns.push_back(product);
   }
-
-  return StatusOr<Series>(from_dense(matrix, std::move(out), out_feature_count_));
+  std::vector<Series> rest(columns.begin() + 1, columns.end());
+  const Series lifted = columns.front().reshape({table.samples, 1}).unite(
+      [&] { std::vector<Series> shaped{}; for (const Series& c : rest) shaped.push_back(c.reshape({table.samples, 1})); return shaped; }(), 1);
+  return StatusOr<Series>(from_table(table, lifted));
 }
 
 StatusOr<Series> PolynomialLift::learn_map(const FeatureBatch& batch,
@@ -2281,31 +2260,18 @@ Status OneHotEncoder::learn(const FeatureBatch& batch, const TrainOptions& optio
   (void)options;
   Status max_cat_status = validate_max_categories(options_.max_categories, "OneHotEncoder");
   if (!max_cat_status.ok()) return max_cat_status;
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "OneHotEncoder::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  StatusOr<Table> table_or = to_table(batch, "OneHotEncoder::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  layout_ = table.layout;
+  feature_count_ = table.features;
   category_keys_.assign(static_cast<std::size_t>(feature_count_), {});
   feature_offsets_.assign(static_cast<std::size_t>(feature_count_), 0);
   feature_widths_.assign(static_cast<std::size_t>(feature_count_), 0);
   encoded_feature_count_ = 0;
-
   for (std::int64_t f = 0; f < feature_count_; ++f) {
-    std::unordered_map<std::uint64_t, std::int64_t> counts{};
-    counts.reserve(static_cast<std::size_t>(matrix.sample_count));
-
-    for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-      const double v = matrix.values[offset(matrix, i, f)];
-      if (std::isnan(v)) continue;
-      ++counts[key_for_value(v)];
-    }
-
-    std::vector<std::pair<std::uint64_t, std::int64_t>> ranked(counts.begin(), counts.end());
+    std::vector<std::pair<std::uint64_t, std::int64_t>> ranked = category_counts(table.x.select(1, f));
     const std::size_t cap = options_.max_categories > 0 ? static_cast<std::size_t>(options_.max_categories) : ranked.size();
-
     bool active = true;
     if (ranked.size() > cap) {
       switch (options_.overflow) {
@@ -2329,28 +2295,23 @@ Status OneHotEncoder::learn(const FeatureBatch& batch, const TrainOptions& optio
         }
       }
     }
-
     std::vector<std::uint64_t> keys{};
     keys.reserve(ranked.size());
     for (const auto& [key, _count] : ranked) keys.push_back(key);
     std::sort(keys.begin(), keys.end(), [](std::uint64_t a, std::uint64_t b) {
       return std::bit_cast<double>(a) < std::bit_cast<double>(b);
     });
-
     if (!active) keys.clear();
     category_keys_[static_cast<std::size_t>(f)] = std::move(keys);
-
     std::int64_t width = static_cast<std::int64_t>(category_keys_[static_cast<std::size_t>(f)].size());
     if (active && options_.include_unknown_bucket) ++width;
     feature_offsets_[static_cast<std::size_t>(f)] = encoded_feature_count_;
     feature_widths_[static_cast<std::size_t>(f)] = width;
     encoded_feature_count_ += width;
   }
-
   if (encoded_feature_count_ <= 0) {
     return Status::invalid_argument("OneHotEncoder produced zero output features; adjust category options.");
   }
-
   trained_ = true;
   return Status::success();
 }
@@ -2364,57 +2325,30 @@ Status OneHotEncoder::learn(const pluss::table::Shelf& feature, const TrainOptio
 StatusOr<Series> OneHotEncoder::map(const FeatureBatch& batch, const InferOptions& options) const {
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "OneHotEncoder::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
+  StatusOr<Table> table_or = to_table(batch, "OneHotEncoder::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const ScalarType type = table.x.scalar_type();
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "OneHotEncoder::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-
-  std::vector<double> out(static_cast<std::size_t>(matrix.sample_count * encoded_feature_count_), 0.0);
-  for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
+  std::vector<Series> blocks{};
+  for (std::int64_t f = 0; f < table.features; ++f) {
     const auto& keys = category_keys_[static_cast<std::size_t>(f)];
-    const std::int64_t start = feature_offsets_[static_cast<std::size_t>(f)];
     const std::int64_t width = feature_widths_[static_cast<std::size_t>(f)];
-    const std::int64_t unknown_idx = options_.include_unknown_bucket ? start + static_cast<std::int64_t>(keys.size()) : -1;
     if (width <= 0) continue;
-
-    for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-      const double v = matrix.values[offset(matrix, i, f)];
-      bool unknown = std::isnan(v);
-      std::int64_t local_idx = -1;
-      if (!unknown) {
-        const std::uint64_t key = key_for_value(v);
-        auto it = std::find(keys.begin(), keys.end(), key);
-        if (it == keys.end()) {
-          unknown = true;
-        } else {
-          local_idx = static_cast<std::int64_t>(std::distance(keys.begin(), it));
-        }
-      }
-
-      if (unknown) {
-        switch (options.unknown_categorical) {
-          case UnknownCategoryPolicy::Error: {
-            return StatusOr<Series>(Status::invalid_argument("OneHotEncoder saw unknown category during map()."));
-          }
-          case UnknownCategoryPolicy::MissingBucket: {
-            if (unknown_idx >= 0) {
-              out[out_offset(matrix.layout, matrix.sample_count, encoded_feature_count_, i, unknown_idx)] = 1.0;
-            }
-            break;
-          }
-          case UnknownCategoryPolicy::Ignore: {
-            break;
-          }
-        }
-        continue;
-      }
-
-      const std::int64_t encoded_idx = start + local_idx;
-      out[out_offset(matrix.layout, matrix.sample_count, encoded_feature_count_, i, encoded_idx)] = 1.0;
+    const Series codes = category_codes(table.x.select(1, f), keys);
+    if (any_unseen(codes) && options.unknown_categorical == UnknownCategoryPolicy::Error) {
+      return StatusOr<Series>(Status::invalid_argument("OneHotEncoder saw unknown category during map()."));
     }
+    // An unseen category goes to the extra bucket when there is one and the policy asks for it, otherwise nowhere.
+    const std::int64_t bucket = (options_.include_unknown_bucket && options.unknown_categorical == UnknownCategoryPolicy::MissingBucket)
+                                    ? static_cast<std::int64_t>(keys.size())
+                                    : -1;
+    const Series slot = pluss::series::where(codes.lt(0.0), pluss::series::full_like(codes, static_cast<double>(bucket)), codes);
+    const Series positions = pluss::series::arange(0, width, config_like(table.x)).reshape({1, width});
+    blocks.push_back(positions.eq(slot.to(type).reshape({table.samples, 1})).to(type));
   }
-
-  return StatusOr<Series>(from_dense(matrix, std::move(out), encoded_feature_count_));
+  std::vector<Series> rest(blocks.begin() + 1, blocks.end());
+  return StatusOr<Series>(from_table(table, blocks.front().unite(rest, 1)));
 }
 
 StatusOr<Series> OneHotEncoder::map(const pluss::table::Shelf& feature, const InferOptions& options) const {
@@ -2449,27 +2383,15 @@ Status FrequencyEncoder::learn(const FeatureBatch& batch, const TrainOptions& op
   if (!max_cat_status.ok()) return max_cat_status;
   Status unknown_status = validate_unit_interval(options_.unknown_frequency, "FrequencyEncoder");
   if (!unknown_status.ok()) return unknown_status;
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "FrequencyEncoder::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  StatusOr<Table> table_or = to_table(batch, "FrequencyEncoder::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  layout_ = table.layout;
+  feature_count_ = table.features;
   category_keys_.assign(static_cast<std::size_t>(feature_count_), {});
   category_freqs_.assign(static_cast<std::size_t>(feature_count_), {});
-
   for (std::int64_t f = 0; f < feature_count_; ++f) {
-    std::unordered_map<std::uint64_t, std::int64_t> counts{};
-    counts.reserve(static_cast<std::size_t>(matrix.sample_count));
-
-    for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-      const double v = matrix.values[offset(matrix, i, f)];
-      if (std::isnan(v)) continue;
-      ++counts[key_for_value(v)];
-    }
-
-    std::vector<std::pair<std::uint64_t, std::int64_t>> ranked(counts.begin(), counts.end());
+    std::vector<std::pair<std::uint64_t, std::int64_t>> ranked = category_counts(table.x.select(1, f));
     const std::size_t cap = options_.max_categories > 0 ? static_cast<std::size_t>(options_.max_categories) : ranked.size();
     if (ranked.size() > cap) {
       switch (options_.overflow) {
@@ -2492,17 +2414,14 @@ Status FrequencyEncoder::learn(const FeatureBatch& batch, const TrainOptions& op
         }
       }
     }
-
     const double total = static_cast<double>(std::accumulate(
         ranked.begin(),
         ranked.end(),
         std::int64_t{0},
         [](std::int64_t acc, const std::pair<std::uint64_t, std::int64_t>& item) { return acc + item.second; }));
-
     std::sort(ranked.begin(), ranked.end(), [](const auto& lhs, const auto& rhs) {
       return std::bit_cast<double>(lhs.first) < std::bit_cast<double>(rhs.first);
     });
-
     auto& keys = category_keys_[static_cast<std::size_t>(f)];
     auto& freqs = category_freqs_[static_cast<std::size_t>(f)];
     keys.reserve(ranked.size());
@@ -2512,7 +2431,6 @@ Status FrequencyEncoder::learn(const FeatureBatch& batch, const TrainOptions& op
       freqs.push_back(total > 0.0 ? static_cast<double>(count) / total : 0.0);
     }
   }
-
   trained_ = true;
   return Status::success();
 }
@@ -2526,51 +2444,36 @@ Status FrequencyEncoder::learn(const pluss::table::Shelf& feature, const TrainOp
 StatusOr<Series> FrequencyEncoder::map(const FeatureBatch& batch, const InferOptions& options) const {
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "FrequencyEncoder::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
+  StatusOr<Table> table_or = to_table(batch, "FrequencyEncoder::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  const ScalarType type = table.x.scalar_type();
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "FrequencyEncoder::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-
-  std::vector<double> out(static_cast<std::size_t>(matrix.sample_count * matrix.feature_count), 0.0);
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const std::size_t out_idx = offset(matrix, i, f);
-      const auto& keys = category_keys_[static_cast<std::size_t>(f)];
-      const auto& freqs = category_freqs_[static_cast<std::size_t>(f)];
-
-      const double v = matrix.values[offset(matrix, i, f)];
-      bool unknown = std::isnan(v);
-      double mapped = 0.0;
-      if (!unknown) {
-        const std::uint64_t key = key_for_value(v);
-        auto it = std::find(keys.begin(), keys.end(), key);
-        if (it == keys.end()) {
-          unknown = true;
-        } else {
-          const std::size_t idx = static_cast<std::size_t>(std::distance(keys.begin(), it));
-          mapped = freqs[idx];
-        }
+  std::vector<Series> columns{};
+  for (std::int64_t f = 0; f < table.features; ++f) {
+    const auto& keys = category_keys_[static_cast<std::size_t>(f)];
+    const auto& freqs = category_freqs_[static_cast<std::size_t>(f)];
+    const Series codes = category_codes(table.x.select(1, f), keys);
+    double unseen = 0.0;
+    if (any_unseen(codes)) {
+      switch (options.unknown_categorical) {
+        case UnknownCategoryPolicy::Error:
+          return StatusOr<Series>(Status::invalid_argument("FrequencyEncoder saw unknown category during map()."));
+        case UnknownCategoryPolicy::MissingBucket:
+          unseen = options_.unknown_frequency;
+          break;
+        case UnknownCategoryPolicy::Ignore:
+          break;
       }
-
-      if (unknown) {
-        switch (options.unknown_categorical) {
-          case UnknownCategoryPolicy::Error: {
-            return StatusOr<Series>(Status::invalid_argument("FrequencyEncoder saw unknown category during map()."));
-          }
-          case UnknownCategoryPolicy::MissingBucket: {
-            mapped = options_.unknown_frequency;
-            break;
-          }
-          case UnknownCategoryPolicy::Ignore: {
-            mapped = 0.0;
-            break;
-          }
-        }
-      }
-      out[out_idx] = mapped;
     }
+    std::vector<double> table_values{unseen};
+    table_values.insert(table_values.end(), freqs.begin(), freqs.end());
+    const std::int64_t size = static_cast<std::int64_t>(table_values.size());
+    const Series lookup = pluss::make_series(std::move(table_values), {size}, prep_work_config()).to(table.x.platform(), type);
+    columns.push_back(lookup.gather(0, (codes + 1).reshape({table.samples})).reshape({table.samples, 1}));
   }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  std::vector<Series> rest(columns.begin() + 1, columns.end());
+  return StatusOr<Series>(from_table(table, columns.front().unite(rest, 1)));
 }
 
 StatusOr<Series> FrequencyEncoder::map(const pluss::table::Shelf& feature, const InferOptions& options) const {
@@ -2598,8 +2501,7 @@ StatusOr<Series> FrequencyEncoder::learn_map(const pluss::table::Shelf& feature,
 namespace {
 
 template <class EncoderOptions>
-[[nodiscard]] std::vector<std::uint64_t> fit_category_keys_for_feature(const DenseMatrix& matrix,
-                                                                        std::int64_t feature_idx,
+[[nodiscard]] std::vector<std::uint64_t> fit_category_keys_for_feature(const Series& column,
                                                                         const EncoderOptions& options,
                                                                         bool* active_out,
                                                                         Status* status_out,
@@ -2607,15 +2509,7 @@ template <class EncoderOptions>
   if (active_out) *active_out = true;
   if (status_out) *status_out = Status::success();
 
-  std::unordered_map<std::uint64_t, std::int64_t> counts{};
-  counts.reserve(static_cast<std::size_t>(matrix.sample_count));
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    const double v = matrix.values[offset(matrix, i, feature_idx)];
-    if (std::isnan(v)) continue;
-    ++counts[key_for_value(v)];
-  }
-
-  std::vector<std::pair<std::uint64_t, std::int64_t>> ranked(counts.begin(), counts.end());
+  std::vector<std::pair<std::uint64_t, std::int64_t>> ranked = category_counts(column);
   const std::size_t cap = options.max_categories > 0 ? static_cast<std::size_t>(options.max_categories) : ranked.size();
   if (ranked.size() > cap) {
     switch (options.overflow) {
@@ -2653,14 +2547,14 @@ template <class EncoderOptions>
 }
 
 template <class EncoderOptions>
-[[nodiscard]] StatusOr<std::vector<std::vector<std::uint64_t>>> fit_category_keys(const DenseMatrix& matrix,
+[[nodiscard]] StatusOr<std::vector<std::vector<std::uint64_t>>> fit_category_keys(const Table& table,
                                                                                    const EncoderOptions& options,
                                                                                    const char* where) {
-  std::vector<std::vector<std::uint64_t>> keys(static_cast<std::size_t>(matrix.feature_count));
-  for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
+  std::vector<std::vector<std::uint64_t>> keys(static_cast<std::size_t>(table.features));
+  for (std::int64_t f = 0; f < table.features; ++f) {
     bool active = true;
     Status status = Status::success();
-    auto fitted = fit_category_keys_for_feature(matrix, f, options, &active, &status, where);
+    auto fitted = fit_category_keys_for_feature(table.x.select(1, f), options, &active, &status, where);
     if (!status.ok()) return StatusOr<std::vector<std::vector<std::uint64_t>>>(std::move(status));
     if (!active) fitted.clear();
     keys[static_cast<std::size_t>(f)] = std::move(fitted);
@@ -2669,52 +2563,35 @@ template <class EncoderOptions>
 }
 
 template <class EncoderOptions>
-[[nodiscard]] StatusOr<Series> map_index_like(const DenseMatrix& matrix,
+[[nodiscard]] StatusOr<Series> map_index_like(const Table& table,
                                               const std::vector<std::vector<std::uint64_t>>& category_keys,
                                               const EncoderOptions& options,
                                               const InferOptions& infer_options,
                                               const char* where) {
-  std::vector<double> out(static_cast<std::size_t>(matrix.sample_count * matrix.feature_count),
-                          std::numeric_limits<double>::quiet_NaN());
   const double base = options.one_based ? 1.0 : 0.0;
-
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    for (std::int64_t f = 0; f < matrix.feature_count; ++f) {
-      const auto& keys = category_keys[static_cast<std::size_t>(f)];
-      const double v = matrix.values[offset(matrix, i, f)];
-      bool unknown = std::isnan(v);
-      std::int64_t index = -1;
-
-      if (!unknown) {
-        const std::uint64_t key = key_for_value(v);
-        auto it = std::find(keys.begin(), keys.end(), key);
-        if (it == keys.end()) {
-          unknown = true;
-        } else {
-          index = static_cast<std::int64_t>(std::distance(keys.begin(), it));
-        }
+  const ScalarType type = table.x.scalar_type();
+  std::vector<Series> columns{};
+  for (std::int64_t f = 0; f < table.features; ++f) {
+    const auto& keys = category_keys[static_cast<std::size_t>(f)];
+    const Series codes = category_codes(table.x.select(1, f), keys);
+    const Series unknown = codes.lt(0.0);
+    double bucket = std::numeric_limits<double>::quiet_NaN();
+    if (any_unseen(codes)) {
+      switch (infer_options.unknown_categorical) {
+        case UnknownCategoryPolicy::Error:
+          return StatusOr<Series>(Status::invalid_argument(std::string(where) + " saw unknown category during map()."));
+        case UnknownCategoryPolicy::MissingBucket:
+          if (options.include_unknown_bucket) bucket = base + static_cast<double>(keys.size());
+          break;
+        case UnknownCategoryPolicy::Ignore:
+          break;
       }
-
-      double mapped = std::numeric_limits<double>::quiet_NaN();
-      if (!unknown) {
-        mapped = base + static_cast<double>(index);
-      } else {
-        switch (infer_options.unknown_categorical) {
-          case UnknownCategoryPolicy::Error:
-            return StatusOr<Series>(Status::invalid_argument(std::string(where) + " saw unknown category during map()."));
-          case UnknownCategoryPolicy::MissingBucket:
-            if (options.include_unknown_bucket) {
-              mapped = base + static_cast<double>(keys.size());
-            }
-            break;
-          case UnknownCategoryPolicy::Ignore:
-            break;
-        }
-      }
-      out[offset(matrix, i, f)] = mapped;
     }
+    const Series known = codes.to(type) + base;
+    columns.push_back(pluss::series::where(unknown, pluss::series::full_like(known, bucket), known).reshape({table.samples, 1}));
   }
-  return StatusOr<Series>(from_dense_like(matrix, std::move(out)));
+  std::vector<Series> rest(columns.begin() + 1, columns.end());
+  return StatusOr<Series>(from_table(table, columns.front().unite(rest, 1)));
 }
 
 } // namespace
@@ -2727,16 +2604,13 @@ Status OrdinalEncoder::learn(const FeatureBatch& batch, const TrainOptions& opti
   (void)options;
   Status max_cat_status = validate_max_categories(options_.max_categories, "OrdinalEncoder");
   if (!max_cat_status.ok()) return max_cat_status;
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "OrdinalEncoder::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  auto keys_or = fit_category_keys(matrix, options_, "OrdinalEncoder::learn");
+  StatusOr<Table> table_or = to_table(batch, "OrdinalEncoder::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  auto keys_or = fit_category_keys(table, options_, "OrdinalEncoder::learn");
   if (!keys_or.ok()) return keys_or.status();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  layout_ = table.layout;
+  feature_count_ = table.features;
   category_keys_ = keys_or.move_value();
   trained_ = true;
   return Status::success();
@@ -2751,10 +2625,9 @@ Status OrdinalEncoder::learn(const pluss::table::Shelf& feature, const TrainOpti
 StatusOr<Series> OrdinalEncoder::map(const FeatureBatch& batch, const InferOptions& options) const {
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "OrdinalEncoder::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "OrdinalEncoder::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  return map_index_like(matrix_or.value(), category_keys_, options_, options, "OrdinalEncoder::map");
+  StatusOr<Table> table_or = to_table(batch, "OrdinalEncoder::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  return map_index_like(table_or.value(), category_keys_, options_, options, "OrdinalEncoder::map");
 }
 
 StatusOr<Series> OrdinalEncoder::map(const pluss::table::Shelf& feature, const InferOptions& options) const {
@@ -2826,16 +2699,13 @@ Status LabelEncoder::learn(const FeatureBatch& batch, const TrainOptions& option
   (void)options;
   Status max_cat_status = validate_max_categories(options_.max_categories, "LabelEncoder");
   if (!max_cat_status.ok()) return max_cat_status;
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "LabelEncoder::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-
-  auto keys_or = fit_category_keys(matrix, options_, "LabelEncoder::learn");
+  StatusOr<Table> table_or = to_table(batch, "LabelEncoder::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  auto keys_or = fit_category_keys(table, options_, "LabelEncoder::learn");
   if (!keys_or.ok()) return keys_or.status();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  layout_ = table.layout;
+  feature_count_ = table.features;
   category_keys_ = keys_or.move_value();
   trained_ = true;
   return Status::success();
@@ -2850,10 +2720,9 @@ Status LabelEncoder::learn(const pluss::table::Shelf& feature, const TrainOption
 StatusOr<Series> LabelEncoder::map(const FeatureBatch& batch, const InferOptions& options) const {
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "LabelEncoder::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "LabelEncoder::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  return map_index_like(matrix_or.value(), category_keys_, options_, options, "LabelEncoder::map");
+  StatusOr<Table> table_or = to_table(batch, "LabelEncoder::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  return map_index_like(table_or.value(), category_keys_, options_, options, "LabelEncoder::map");
 }
 
 StatusOr<Series> LabelEncoder::map(const pluss::table::Shelf& feature, const InferOptions& options) const {
@@ -2979,16 +2848,13 @@ Status BaseNEncoder::learn(const FeatureBatch& batch, const TrainOptions& option
   }
   Status max_cat_status = validate_max_categories(options_.max_categories, "BaseNEncoder");
   if (!max_cat_status.ok()) return max_cat_status;
-
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "BaseNEncoder::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  const DenseMatrix matrix = matrix_or.move_value();
-
-  auto keys_or = fit_category_keys(matrix, options_, "BaseNEncoder::learn");
+  StatusOr<Table> table_or = to_table(batch, "BaseNEncoder::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
+  auto keys_or = fit_category_keys(table, options_, "BaseNEncoder::learn");
   if (!keys_or.ok()) return keys_or.status();
-
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  layout_ = table.layout;
+  feature_count_ = table.features;
   category_keys_ = keys_or.move_value();
   digit_counts_.assign(static_cast<std::size_t>(feature_count_), 1);
   out_feature_count_ = 0;
@@ -3012,29 +2878,26 @@ StatusOr<Series> BaseNEncoder::map(const FeatureBatch& batch, const InferOptions
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "BaseNEncoder::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "BaseNEncoder::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  const DenseMatrix matrix = matrix_or.move_value();
+  StatusOr<Table> table_or = to_table(batch, "BaseNEncoder::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
   const double base = static_cast<double>(options_.base);
-
   std::vector<Series> columns{};
   columns.reserve(static_cast<std::size_t>(out_feature_count_));
   for (std::int64_t f = 0; f < feature_count_; ++f) {
-    const Series codes = encoder_codes_(encoder_feature_column_(batch, f),
-                                        category_keys_[static_cast<std::size_t>(f)]);
+    const Series codes = (category_codes(table.x.select(1, f), category_keys_[static_cast<std::size_t>(f)]) + 1.0).to(table.x.scalar_type());
     const std::int64_t digits = digit_counts_[static_cast<std::size_t>(f)];
     for (std::int64_t d = 0; d < digits; ++d) {
       double divisor = 1.0;
       for (std::int64_t e = 0; e < d; ++e) divisor *= base;
       const Series shifted = codes.div(divisor).floor();          // floor(code / base^d)
       const Series digit = shifted.sub(shifted.div(base).floor().mul(base)); // shifted mod base
-      columns.push_back(digit.reshape({matrix.sample_count, 1}));
+      columns.push_back(digit.reshape({table.samples, 1}));
     }
   }
-
   Series canonical = columns.front();
   for (std::size_t i = 1; i < columns.size(); ++i) canonical = canonical.unite({columns[i]}, 1);
-  return StatusOr<Series>(encoder_finish_layout_(std::move(canonical), matrix));
+  return StatusOr<Series>(from_table(table, canonical));
 }
 
 StatusOr<Series> BaseNEncoder::map(const pluss::table::Shelf& feature, const InferOptions& options) const {
@@ -3068,11 +2931,10 @@ Status HashingEncoder::learn(const FeatureBatch& batch, const TrainOptions& opti
   if (options_.n_components < 1) {
     return Status::invalid_argument("HashingEncoder requires n_components >= 1.");
   }
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "HashingEncoder::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  const DenseMatrix matrix = matrix_or.move_value();
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  StatusOr<Table> table_or = to_table(batch, "HashingEncoder::learn");
+  if (!table_or.ok()) return table_or.status();
+  layout_ = table_or.value().layout;
+  feature_count_ = table_or.value().features;
   trained_ = true;
   return Status::success();
 }
@@ -3087,14 +2949,20 @@ StatusOr<Series> HashingEncoder::map(const FeatureBatch& batch, const InferOptio
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "HashingEncoder::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "HashingEncoder::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  const DenseMatrix matrix = matrix_or.move_value();
-
+  StatusOr<Table> table_or = to_table(batch, "HashingEncoder::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
+  if (table.x.platform() == ::pluss::Platform::MPS) {
+    // The hash needs 64-bit arithmetic, which MPS does not have, and a shorter type would put values in other buckets.
+    // So the features make one round trip: hashed on the host in 64-bit, the counts returned to where they came from.
+    FeatureBatch on_host{.x = batch.x.to(pluss::pCPU, ScalarType::Float64), .layout = batch.layout};
+    StatusOr<Series> hashed = map(on_host, options);
+    if (!hashed.ok()) return hashed;
+    return StatusOr<Series>(hashed.value().to(batch.x.platform(), wide_for(batch.x)));
+  }
   const double components = static_cast<double>(options_.n_components);
   const double golden = 0.6180339887498949;
   const double seed_offset = static_cast<double>(options_.seed % 1000000ULL) * 0.7548776662466927;
-
   std::vector<Series> columns{};
   columns.reserve(static_cast<std::size_t>(feature_count_ * options_.n_components));
   for (std::int64_t f = 0; f < feature_count_; ++f) {
@@ -3103,13 +2971,12 @@ StatusOr<Series> HashingEncoder::map(const FeatureBatch& batch, const InferOptio
     const Series frac = hashed.sub(hashed.floor());                 // [0, 1); NaN -> NaN row
     const Series bucket = frac.mul(components).floor().clamp_max(components - 1.0);
     for (std::int64_t j = 0; j < options_.n_components; ++j) {
-      columns.push_back(bucket.eq(static_cast<double>(j)).to(ScalarType::Float64).reshape({matrix.sample_count, 1}));
+      columns.push_back(bucket.eq(static_cast<double>(j)).to(ScalarType::Float64).reshape({table.samples, 1}));
     }
   }
-
   Series canonical = columns.front();
   for (std::size_t i = 1; i < columns.size(); ++i) canonical = canonical.unite({columns[i]}, 1);
-  return StatusOr<Series>(encoder_finish_layout_(std::move(canonical), matrix));
+  return StatusOr<Series>(from_table(table, canonical));
 }
 
 StatusOr<Series> HashingEncoder::map(const pluss::table::Shelf& feature, const InferOptions& options) const {
@@ -3208,13 +3075,6 @@ Status HashingEncoder::load_state(pluss::msharp::RangeView::Series state) {
 // --------------------------------------------------------------------------- //
 namespace {
 
-// Column f of a batch as a host vector, NaN preserved.
-[[nodiscard]] std::vector<double> encoder_feature_host_(const DenseMatrix& matrix, std::int64_t f) {
-  std::vector<double> out(static_cast<std::size_t>(matrix.sample_count));
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) out[static_cast<std::size_t>(i)] = matrix.values[offset(matrix, i, f)];
-  return out;
-}
-
 // Options shim so fit_category_keys<> can be reused for the supervised encoders.
 struct SupervisedFitOptions {
   std::int64_t max_categories = 0;
@@ -3240,27 +3100,27 @@ Status SupervisedEncoderBase::learn_supervised(const FeatureBatch& batch,
   Status max_cat_status = validate_max_categories(max_categories_(), encoder_name_());
   if (!max_cat_status.ok()) return max_cat_status;
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "SupervisedEncoder::learn");
-  if (!matrix_or.ok()) return matrix_or.status();
-  const DenseMatrix matrix = matrix_or.move_value();
+  StatusOr<Table> table_or = to_table(batch, "SupervisedEncoder::learn");
+  if (!table_or.ok()) return table_or.status();
+  const Table table = table_or.move_value();
 
-  if (!target.defined() || target.numel() != matrix.sample_count) {
+  if (!target.defined() || target.numel() != table.samples) {
     return Status::shape_mismatch(std::string(encoder_name_()) + " target length must match the sample count.");
   }
-  const std::vector<double> y = target.to(pluss::pCPU, ScalarType::Float64).reshape({target.numel()}).host<double>().array().data;
+  const Series y = target.to(table.x.platform(), table.x.scalar_type()).reshape({table.samples});
 
   const SupervisedFitOptions fit_options{.max_categories = max_categories_(), .overflow = overflow_()};
-  auto keys_or = fit_category_keys(matrix, fit_options, encoder_name_());
+  auto keys_or = fit_category_keys(table, fit_options, encoder_name_());
   if (!keys_or.ok()) return keys_or.status();
 
-  layout_ = matrix.layout;
-  feature_count_ = matrix.feature_count;
+  layout_ = table.layout;
+  feature_count_ = table.features;
   category_keys_ = keys_or.move_value();
   category_values_.assign(static_cast<std::size_t>(feature_count_), {});
   unknown_values_.assign(static_cast<std::size_t>(feature_count_), 0.0);
 
   for (std::int64_t f = 0; f < feature_count_; ++f) {
-    const std::vector<double> column = encoder_feature_host_(matrix, f);
+    const Series column = table.x.select(1, f);
     std::vector<double> values{};
     double unknown = 0.0;
     Status s = fit_feature_values_(column, y, category_keys_[static_cast<std::size_t>(f)], values, unknown);
@@ -3276,28 +3136,22 @@ StatusOr<Series> SupervisedEncoderBase::map(const FeatureBatch& batch, const Inf
   (void)options;
   Status ready = validate_trained_input(trained_, layout_, feature_count_, batch, "SupervisedEncoder::map");
   if (!ready.ok()) return StatusOr<Series>(std::move(ready));
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "SupervisedEncoder::map");
-  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
-  const DenseMatrix matrix = matrix_or.move_value();
+  StatusOr<Table> table_or = to_table(batch, "SupervisedEncoder::map");
+  if (!table_or.ok()) return StatusOr<Series>(table_or.status());
+  const Table table = table_or.move_value();
 
   std::vector<Series> columns{};
   columns.reserve(static_cast<std::size_t>(feature_count_));
   for (std::int64_t f = 0; f < feature_count_; ++f) {
-    const Series column = encoder_feature_column_(batch, f);
-    const double unknown = unknown_values_[static_cast<std::size_t>(f)];
-    const auto& keys = category_keys_[static_cast<std::size_t>(f)];
-    const auto& values = category_values_[static_cast<std::size_t>(f)];
-    Series encoded = pluss::series::full({column.numel()}, unknown, ScalarType::Float64, column.platform());
-    for (std::size_t k = 0; k < keys.size(); ++k) {
-      const double kv = std::bit_cast<double>(keys[k]);
-      encoded = encoded.add(column.eq(kv).to(ScalarType::Float64).mul(values[k] - unknown));
-    }
-    columns.push_back(encoded.reshape({matrix.sample_count, 1}));
+    const Series codes = category_codes(table.x.select(1, f), category_keys_[static_cast<std::size_t>(f)]);
+    std::vector<double> values{unknown_values_[static_cast<std::size_t>(f)]};
+    values.insert(values.end(), category_values_[static_cast<std::size_t>(f)].begin(), category_values_[static_cast<std::size_t>(f)].end());
+    const std::int64_t size = static_cast<std::int64_t>(values.size());
+    const Series lookup = pluss::make_series(std::move(values), {size}, prep_work_config()).to(table.x.platform(), table.x.scalar_type());
+    columns.push_back(lookup.gather(0, (codes + 1).reshape({table.samples})).reshape({table.samples, 1}));
   }
-
-  Series canonical = columns.front();
-  for (std::size_t i = 1; i < columns.size(); ++i) canonical = canonical.unite({columns[i]}, 1);
-  return StatusOr<Series>(encoder_finish_layout_(std::move(canonical), matrix));
+  std::vector<Series> rest(columns.begin() + 1, columns.end());
+  return StatusOr<Series>(from_table(table, columns.front().unite(rest, 1)));
 }
 
 StatusOr<std::vector<Series>> SupervisedEncoderBase::dump_state() const {
@@ -3356,81 +3210,72 @@ Status SupervisedEncoderBase::load_state(pluss::msharp::RangeView::Series state)
 
 namespace {
 
-// One O(n) pass: per-category { sum of target, row count }, keyed by value bits.
+// Per category key: the sum of the target and the row count, over rows where neither value is NaN.
 struct CategoryStat {
-  double sum = 0.0;
-  double count = 0.0;
+  std::vector<double> sum{};
+  std::vector<double> count{};
 };
 
-[[nodiscard]] std::unordered_map<std::uint64_t, CategoryStat> accumulate_category_stats_(
-    const std::vector<double>& column, const std::vector<double>& target) {
-  std::unordered_map<std::uint64_t, CategoryStat> stats{};
-  stats.reserve(column.size());
-  for (std::size_t i = 0; i < column.size(); ++i) {
-    const double cv = column[i];
-    const double yv = target[i];
-    if (std::isnan(cv) || std::isnan(yv)) continue;
-    CategoryStat& s = stats[key_for_value(cv)];
-    s.sum += yv;
-    s.count += 1.0;
-  }
-  return stats;
+[[nodiscard]] CategoryStat accumulate_category_stats_(const Series& column,
+                                                      const Series& target,
+                                                      const std::vector<std::uint64_t>& keys) {
+  const std::int64_t slots = static_cast<std::int64_t>(keys.size());
+  const Series codes = category_codes(column, keys);
+  const Series valid = codes.ge(0.0).logical_and(target.isnan().logical_not());
+  const Series slot = pluss::series::where(valid, codes, pluss::series::full_like(codes, static_cast<double>(slots)));
+  const Series zero = pluss::series::zeros({slots + 1}, column.scalar_type(), column.platform());
+  const Series sums = zero.scatter_add(0, slot, pluss::series::where(valid, target, pluss::series::zeros_like(target)));
+  const Series counts = zero.scatter_add(0, slot, valid.to(column.scalar_type()));
+  const ::pluss::detail::ResultRead reading;
+  CategoryStat stat{};
+  stat.sum = vec_f64(sums.slice(0, 0, slots));
+  stat.count = vec_f64(counts.slice(0, 0, slots));
+  return stat;
 }
 
 } // namespace
 
-Status TargetEncoder::fit_feature_values_(const std::vector<double>& column,
-                                          const std::vector<double>& target,
+Status TargetEncoder::fit_feature_values_(const Series& column,
+                                          const Series& target,
                                           const std::vector<std::uint64_t>& keys,
                                           std::vector<double>& values_out,
                                           double& unknown_out) {
-  double prior_sum = 0.0;
-  std::int64_t prior_count = 0;
-  for (double v : target) {
-    if (std::isnan(v)) continue;
-    prior_sum += v;
-    ++prior_count;
-  }
-  const double prior = prior_count > 0 ? prior_sum / static_cast<double>(prior_count) : 0.0;
+  const Series seen = seen_in(target);
+  const double prior_count = seen.to(target.scalar_type()).sum().item<double>();
+  const double prior_sum = pluss::series::where(seen, target, pluss::series::zeros_like(target)).sum().item<double>();
+  const double prior = prior_count > 0.0 ? prior_sum / prior_count : 0.0;
   unknown_out = prior;
 
   const double m = options_.smoothing;
-  const auto stats = accumulate_category_stats_(column, target);
+  const CategoryStat stats = accumulate_category_stats_(column, target, keys);
   values_out.assign(keys.size(), prior);
   for (std::size_t k = 0; k < keys.size(); ++k) {
-    const auto it = stats.find(keys[k]);
-    const double sum_y = it != stats.end() ? it->second.sum : 0.0;
-    const double count = it != stats.end() ? it->second.count : 0.0;
-    values_out[k] = (sum_y + m * prior) / (count + m);
+    values_out[k] = (stats.sum[k] + m * prior) / (stats.count[k] + m);
   }
   return Status::success();
 }
 
-Status WOEEncoder::fit_feature_values_(const std::vector<double>& column,
-                                       const std::vector<double>& target,
+Status WOEEncoder::fit_feature_values_(const Series& column,
+                                       const Series& target,
                                        const std::vector<std::uint64_t>& keys,
                                        std::vector<double>& values_out,
                                        double& unknown_out) {
-  double total_pos = 0.0;
-  double total = 0.0;
-  for (double v : target) {
-    if (std::isnan(v)) continue;
-    if (v != 0.0 && v != 1.0) {
-      return Status::invalid_argument("WOEEncoder requires a binary 0/1 target.");
-    }
-    total_pos += v;
-    total += 1.0;
+  const Series seen = seen_in(target);
+  const Series other = target.ne(0.0).logical_and(target.ne(1.0)).logical_and(seen);
+  if (other.to(ScalarType::Int64).sum().item<std::int64_t>() > 0) {
+    return Status::invalid_argument("WOEEncoder requires a binary 0/1 target.");
   }
+  const double total_pos = pluss::series::where(seen, target, pluss::series::zeros_like(target)).sum().item<double>();
+  const double total = seen.to(target.scalar_type()).sum().item<double>();
   const double total_neg = total - total_pos;
   const double reg = options_.regularization;
   unknown_out = 0.0;
 
-  const auto stats = accumulate_category_stats_(column, target);
+  const CategoryStat stats = accumulate_category_stats_(column, target, keys);
   values_out.assign(keys.size(), 0.0);
   for (std::size_t k = 0; k < keys.size(); ++k) {
-    const auto it = stats.find(keys[k]);
-    const double pos = it != stats.end() ? it->second.sum : 0.0;
-    const double neg = (it != stats.end() ? it->second.count : 0.0) - pos;
+    const double pos = stats.sum[k];
+    const double neg = stats.count[k] - pos;
     const double numerator = (pos + reg) / (total_pos + 2.0 * reg);
     const double denominator = (neg + reg) / (total_neg + 2.0 * reg);
     values_out[k] = (numerator > 0.0 && denominator > 0.0) ? std::log(numerator / denominator) : 0.0;
@@ -3462,17 +3307,56 @@ Status OutlierIsolator::validate_options_() const {
   return Status::success();
 }
 
+namespace {
+
+// The features as rows in 32-bit values (what the reference isolates on), in the working type, where the caller put them.
+struct IsolationData {
+  Series rows = pluss::series::undefined();
+  std::int64_t sample_count{0};
+  std::int64_t feature_count{0};
+  ObservationLayout layout{ObservationLayout::Rows};
+};
+
+[[nodiscard]] StatusOr<IsolationData> isolation_data(const FeatureBatch& batch, const char* where) {
+  Status check = validate_features(batch);
+  if (!check.ok()) return StatusOr<IsolationData>(std::move(check));
+  if (batch.x.dim() != 2) {
+    return StatusOr<IsolationData>(Status::shape_mismatch(std::string(where) + " requires rank-2 feature matrices."));
+  }
+  IsolationData out{};
+  out.layout = batch.layout;
+  out.sample_count = batch.sample_count();
+  out.feature_count = batch.feature_count();
+  Series rows = batch.x.to(ScalarType::Float32).to(wide_for(batch.x));
+  if (batch.layout == ObservationLayout::Columns) rows = rows.transpose(0, 1);
+  out.rows = rows.contiguous();
+  return StatusOr<IsolationData>(std::move(out));
+}
+
+// A host number as the largest value of the data's type that is not above it: comparing against this in a shorter type
+// gives the answer the comparison against the number itself gives.
+[[nodiscard]] double floor_in(double value, ScalarType type) {
+  if (type == ScalarType::Float64) return value;
+  float f = static_cast<float>(value);
+  if (static_cast<double>(f) > value) f = std::nextafter(f, -std::numeric_limits<float>::infinity());
+  return static_cast<double>(f);
+}
+
+[[nodiscard]] Series ids_on(const std::vector<std::int64_t>& ids, Platform platform) {
+  return pluss::make_series(ids, {static_cast<std::int64_t>(ids.size())},
+                            Config{}.with_dtype(ScalarType::Int64).with_platform(pluss::pCPU)).to(platform);
+}
+
+} // namespace
+
 Status OutlierIsolator::learn(const FeatureBatch& batch, const TrainOptions& options) {
   (void)options;
   Status options_status = validate_options_();
   if (!options_status.ok()) return options_status;
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, "OutlierIsolator::learn");
+  StatusOr<IsolationData> matrix_or = isolation_data(batch, "OutlierIsolator::learn");
   if (!matrix_or.ok()) return matrix_or.status();
-  DenseMatrix matrix = matrix_or.move_value();
-  for (double& v : matrix.values) {
-    if (std::isfinite(v)) v = static_cast<double>(static_cast<float>(v));
-  }
+  const IsolationData matrix = matrix_or.move_value();
 
   if (matrix.sample_count < 2) {
     return Status::invalid_argument("OutlierIsolator::learn requires at least 2 samples.");
@@ -3492,8 +3376,8 @@ Status OutlierIsolator::learn(const FeatureBatch& batch, const TrainOptions& opt
   max_depth_ = static_cast<std::int64_t>(std::ceil(std::log2(static_cast<double>(depth_base))));
 
   NumpyRandomState global_rng(static_cast<std::uint32_t>(compose_seed(options_.random)));
-  std::vector<std::int64_t> all_samples(static_cast<std::size_t>(matrix.sample_count));
-  std::iota(all_samples.begin(), all_samples.end(), std::int64_t{0});
+  const Platform where_data = matrix.rows.platform();
+  const ScalarType data_type = matrix.rows.scalar_type();
   std::vector<std::int64_t> all_features(static_cast<std::size_t>(feature_count_));
   std::iota(all_features.begin(), all_features.end(), std::int64_t{0});
 
@@ -3540,20 +3424,22 @@ Status OutlierIsolator::learn(const FeatureBatch& batch, const TrainOptions& opt
     std::vector<std::int64_t> constant_features = feature_subset;
     constexpr std::size_t kPerNodeMaxFeatures = 1; // ExtraTreeRegressor(max_features=1)
 
-    std::function<std::int32_t(const std::vector<std::int64_t>&, std::int64_t, std::size_t)> build =
-        [&](const std::vector<std::int64_t>& rows,
+    // A node's rows are ids held where the data is; only their count is known here.
+    std::function<std::int32_t(const Series&, std::int64_t, std::int64_t, std::size_t)> build =
+        [&](const Series& rows,
+            std::int64_t row_count,
             std::int64_t depth,
             std::size_t n_known_constants_initial) -> std::int32_t {
-      if (rows.empty()) return add_leaf(0);
-      if (depth >= max_depth_ || rows.size() <= 1) {
-        return add_leaf(static_cast<std::int64_t>(rows.size()));
+      if (row_count == 0) return add_leaf(0);
+      if (depth >= max_depth_ || row_count <= 1) {
+        return add_leaf(row_count);
       }
 
       std::int64_t split_feature = -1;
       double split_min = 0.0;
       double split_max = 0.0;
       if (splitter_features.empty()) {
-        return add_leaf(static_cast<std::int64_t>(rows.size()));
+        return add_leaf(row_count);
       }
       n_known_constants_initial = std::min<std::size_t>(n_known_constants_initial, splitter_features.size());
 
@@ -3589,17 +3475,14 @@ Status OutlierIsolator::learn(const FeatureBatch& batch, const TrainOptions& opt
         }
         f_j += n_found_constants;
         const std::int64_t f = splitter_features[f_j];
-        double minv = std::numeric_limits<double>::infinity();
-        double maxv = -std::numeric_limits<double>::infinity();
-        std::int64_t non_missing = 0;
-        for (std::int64_t row : rows) {
-          const double v = matrix.values[offset(matrix, row, f)];
-          if (std::isnan(v)) continue;
-          minv = std::min(minv, v);
-          maxv = std::max(maxv, v);
-          ++non_missing;
-        }
-        const std::int64_t missing_count = static_cast<std::int64_t>(rows.size()) - non_missing;
+        const Series node_values = matrix.rows.select(1, f).index_select(0, rows);
+        const Series node_missing = node_values.isnan();
+        const Series node_present = node_missing.logical_not();
+        const double inf = std::numeric_limits<double>::infinity();
+        const double minv = value_of(pluss::series::where(node_present, node_values, pluss::series::full_like(node_values, inf)).min());
+        const double maxv = value_of(pluss::series::where(node_present, node_values, pluss::series::full_like(node_values, -inf)).max());
+        const std::int64_t non_missing = static_cast<std::int64_t>(value_of(node_present.to(ScalarType::Int64).sum()));
+        const std::int64_t missing_count = row_count - non_missing;
         constexpr double kFeatureThreshold = 1e-7;
         const bool all_missing = non_missing == 0;
         const bool effectively_constant_no_missing = (!all_missing) && (maxv <= minv + kFeatureThreshold) && (missing_count == 0);
@@ -3618,169 +3501,166 @@ Status OutlierIsolator::learn(const FeatureBatch& batch, const TrainOptions& opt
       }
       if (split_feature < 0) {
         restore_constant_prefix();
-        return add_leaf(static_cast<std::int64_t>(rows.size()));
+        return add_leaf(row_count);
       }
 
       double split_value = sklearn_rand_uniform(split_min, split_max, splitter_seed);
       if (split_value == split_max) split_value = split_min;
-      std::vector<std::int64_t> left_rows{};
-      std::vector<std::int64_t> right_rows{};
-      std::vector<std::int64_t> missing_rows{};
-      left_rows.reserve(rows.size());
-      right_rows.reserve(rows.size());
-      missing_rows.reserve(rows.size());
-      for (std::int64_t row : rows) {
-        const double value = matrix.values[offset(matrix, row, split_feature)];
-        if (std::isnan(value)) {
-          missing_rows.push_back(row);
-          continue;
-        }
-        if (value <= split_value) {
-          left_rows.push_back(row);
-        } else {
-          right_rows.push_back(row);
-        }
-      }
-
+      const Series split_values = matrix.rows.select(1, split_feature).index_select(0, rows);
+      const Series split_missing = split_values.isnan();
+      std::int64_t missing_total = static_cast<std::int64_t>(value_of(split_missing.to(ScalarType::Int64).sum()));
       std::uint8_t missing_go_left = 0;
-      if (!missing_rows.empty()) {
+      if (missing_total > 0) {
         missing_go_left = static_cast<std::uint8_t>(sklearn_rand_int(0, 2, splitter_seed));
       }
-      if (missing_go_left) {
-        left_rows.insert(left_rows.end(), missing_rows.begin(), missing_rows.end());
-      } else {
-        right_rows.insert(right_rows.end(), missing_rows.begin(), missing_rows.end());
-      }
+      const Series to_left =
+          pluss::series::where(split_missing, pluss::series::full_like(split_values, missing_go_left ? 1.0 : 0.0),
+                               split_values.le(floor_in(split_value, data_type)).to(data_type));
+      const std::int64_t left_count = static_cast<std::int64_t>(value_of(to_left.sum()));
+      const std::int64_t right_count = row_count - left_count;
+      const std::int64_t missing_rows_count = missing_total;
 
-      if (left_rows.empty() || right_rows.empty()) {
+      if (left_count == 0 || right_count == 0) {
         restore_constant_prefix();
-        return add_leaf(static_cast<std::int64_t>(rows.size()));
+        return add_leaf(row_count);
       }
+      const Series order = to_left.mul(-1.0).add(1.0).argsort(0, false, true);  // lefts first, rows keeping their order
+      const Series ordered = rows.index_select(0, order);
+      const Series left_rows = ordered.slice(0, 0, left_count).contiguous();
+      const Series right_rows = ordered.slice(0, left_count, row_count).contiguous();
 
-      const std::int32_t node = add_leaf(static_cast<std::int64_t>(rows.size()));
+      const std::int32_t node = add_leaf(row_count);
       tree.split_feature[static_cast<std::size_t>(node)] = static_cast<std::int32_t>(split_feature);
       tree.split_value[static_cast<std::size_t>(node)] = split_value;
-      if (missing_rows.empty()) {
+      if (missing_rows_count == 0) {
         tree.missing_go_left[static_cast<std::size_t>(node)] =
-            static_cast<std::uint8_t>(left_rows.size() > right_rows.size());
+            static_cast<std::uint8_t>(left_count > right_count);
       } else {
         tree.missing_go_left[static_cast<std::size_t>(node)] = missing_go_left;
       }
       restore_constant_prefix();
-      tree.left_child[static_cast<std::size_t>(node)] = build(left_rows, depth + 1, n_total_constants);
-      tree.right_child[static_cast<std::size_t>(node)] = build(right_rows, depth + 1, n_total_constants);
+      tree.left_child[static_cast<std::size_t>(node)] = build(left_rows, left_count, depth + 1, n_total_constants);
+      tree.right_child[static_cast<std::size_t>(node)] = build(right_rows, right_count, depth + 1, n_total_constants);
       return node;
     };
 
-    (void)build(sampled_rows, 0, 0);
+    (void)build(ids_on(sampled_rows, where_data), static_cast<std::int64_t>(sampled_rows.size()), 0, 0);
     forest_.push_back(std::move(tree));
   }
 
   learned_ = true;
   offset_ = -0.5; // sklearn contamination='auto'
   if (!options_.contamination_auto) {
-    StatusOr<std::vector<double>> scores_or = score_dense_(batch.x, batch.layout, "OutlierIsolator::learn");
+    StatusOr<Series> scores_or = score_dense_(batch.x, batch.layout, "OutlierIsolator::learn");
     if (!scores_or.ok()) {
       learned_ = false;
       forest_.clear();
       return scores_or.status();
     }
-    offset_ = quantile(scores_or.move_value(), options_.contamination);
+    const Series sorted_scores = scores_or.value().sort(0, false, false);
+    const std::int64_t count = sorted_scores.numel();
+    if (count == 1) {
+      offset_ = value_of(sorted_scores);
+    } else {
+      const double pos = options_.contamination * static_cast<double>(count - 1);
+      const auto lo = static_cast<std::int64_t>(std::floor(pos));
+      const auto hi = static_cast<std::int64_t>(std::ceil(pos));
+      const double low_value = value_of(sorted_scores.select(0, lo));
+      if (lo == hi) {
+        offset_ = low_value;
+      } else {
+        const double t = pos - static_cast<double>(lo);
+        offset_ = low_value * (1.0 - t) + value_of(sorted_scores.select(0, hi)) * t;
+      }
+    }
   }
 
   return Status::success();
 }
 
-StatusOr<std::vector<double>> OutlierIsolator::score_dense_(const Series& x,
-                                                            ObservationLayout layout,
-                                                            const char* where) const {
+StatusOr<Series> OutlierIsolator::score_dense_(const Series& x,
+                                               ObservationLayout layout,
+                                               const char* where) const {
   FeatureBatch batch{};
   batch.x = x;
   batch.layout = layout;
   Status ready = validate_trained_input(learned_, layout_, feature_count_, batch, where);
-  if (!ready.ok()) return StatusOr<std::vector<double>>(std::move(ready));
+  if (!ready.ok()) return StatusOr<Series>(std::move(ready));
 
-  StatusOr<DenseMatrix> matrix_or = to_dense(batch, where);
-  if (!matrix_or.ok()) return StatusOr<std::vector<double>>(matrix_or.status());
-  DenseMatrix matrix = matrix_or.move_value();
-  for (double& v : matrix.values) {
-    if (std::isfinite(v)) v = static_cast<double>(static_cast<float>(v));
-  }
+  StatusOr<IsolationData> matrix_or = isolation_data(batch, where);
+  if (!matrix_or.ok()) return StatusOr<Series>(matrix_or.status());
+  const IsolationData matrix = matrix_or.move_value();
   if (forest_.empty()) {
-    return StatusOr<std::vector<double>>(Status::precondition(std::string(where) + " requires a learned forest."));
+    return StatusOr<Series>(Status::precondition(std::string(where) + " requires a learned forest."));
   }
 
+  const Platform here = matrix.rows.platform();
+  const ScalarType type = matrix.rows.scalar_type();
   const double norm = std::max(average_isolation_path_length(max_samples_used_), 1e-12);
-  std::vector<double> scores(static_cast<std::size_t>(matrix.sample_count), 0.0);
+  const std::int64_t n = matrix.sample_count;
+  const Config config = config_like(matrix.rows);
+  const Series flat = matrix.rows.reshape({n * matrix.feature_count});
+  const Series row_base = pluss::series::arange(0, n, config_like(matrix.rows).with_dtype(ScalarType::Int64)).mul(matrix.feature_count);
+  Series total = pluss::series::zeros({n}, config);
 
-  auto path_length = [&](const IsolationTree& tree, std::int64_t row) -> double {
-    if (tree.split_feature.empty()) return 0.0;
-    std::int32_t node = 0;
-    std::int64_t depth = 0;
-    while (node >= 0 && node < static_cast<std::int32_t>(tree.split_feature.size())) {
-      const std::int32_t feat = tree.split_feature[static_cast<std::size_t>(node)];
-      if (feat < 0 || tree.left_child[static_cast<std::size_t>(node)] < 0 || tree.right_child[static_cast<std::size_t>(node)] < 0) {
-        const std::int64_t leaf_size = tree.node_size[static_cast<std::size_t>(node)];
-        return static_cast<double>(depth) + average_isolation_path_length(leaf_size);
-      }
-      const double split = tree.split_value[static_cast<std::size_t>(node)];
-      const double value = matrix.values[offset(matrix, row, static_cast<std::int64_t>(feat))];
-      if (std::isnan(value)) {
-        const bool go_left = tree.missing_go_left[static_cast<std::size_t>(node)] != 0;
-        node = go_left ? tree.left_child[static_cast<std::size_t>(node)]
-                       : tree.right_child[static_cast<std::size_t>(node)];
-      } else {
-        node = value <= split ? tree.left_child[static_cast<std::size_t>(node)]
-                              : tree.right_child[static_cast<std::size_t>(node)];
-      }
-      ++depth;
+  for (const auto& tree : forest_) {
+    const std::size_t nodes = tree.split_feature.size();
+    if (nodes == 0) continue;
+    std::vector<std::int64_t> feature(nodes), left(nodes), right(nodes), missing_left(nodes);
+    std::vector<double> split(nodes), adjust(nodes);
+    for (std::size_t i = 0; i < nodes; ++i) {
+      const bool leaf = tree.split_feature[i] < 0 || tree.left_child[i] < 0 || tree.right_child[i] < 0;
+      feature[i] = leaf ? -1 : tree.split_feature[i];
+      left[i] = leaf ? static_cast<std::int64_t>(i) : tree.left_child[i];
+      right[i] = leaf ? static_cast<std::int64_t>(i) : tree.right_child[i];
+      missing_left[i] = tree.missing_go_left[i] != 0 ? 1 : 0;
+      split[i] = floor_in(tree.split_value[i], type);
+      adjust[i] = leaf ? average_isolation_path_length(tree.node_size[i]) : 0.0;
     }
-    return static_cast<double>(depth);
-  };
+    const Series feature_of = ids_on(feature, here);
+    const Series left_of = ids_on(left, here);
+    const Series right_of = ids_on(right, here);
+    const Series missing_of = ids_on(missing_left, here);
+    const Series split_of = pluss::make_series(split, {static_cast<std::int64_t>(nodes)}, Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU)).to(here, type);
+    const Series adjust_of = pluss::make_series(adjust, {static_cast<std::int64_t>(nodes)}, Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU)).to(here, type);
 
-  for (std::int64_t i = 0; i < matrix.sample_count; ++i) {
-    double total_path = 0.0;
-    for (const auto& tree : forest_) {
-      total_path += path_length(tree, i);
+    Series node = pluss::series::zeros({n}, config.with_dtype(ScalarType::Int64));
+    Series depth = pluss::series::zeros({n}, config);
+    for (std::int64_t step = 0; step <= max_depth_; ++step) {
+      const Series f = feature_of.index_select(0, node);
+      const Series at_leaf = f.lt(0);
+      const Series value = flat.index_select(0, row_base.add(f.clamp(0, matrix.feature_count - 1)));
+      const Series goes_left = value.le(split_of.index_select(0, node));
+      const Series ahead_value = pluss::series::where(goes_left, left_of.index_select(0, node), right_of.index_select(0, node));
+      const Series ahead_missing = pluss::series::where(missing_of.index_select(0, node).gt(0),
+                                                        left_of.index_select(0, node), right_of.index_select(0, node));
+      const Series ahead = pluss::series::where(value.isnan(), ahead_missing, ahead_value);
+      node = pluss::series::where(at_leaf, node, ahead);
+      depth = depth.add(at_leaf.logical_not().to(type));
     }
-    const double avg_path = total_path / static_cast<double>(forest_.size());
-    const double anomaly_score = std::exp2(-avg_path / norm);
-    scores[static_cast<std::size_t>(i)] = -anomaly_score; // reference-aligned score_samples: lower means more anomalous.
+    total = total.add(depth.add(adjust_of.index_select(0, node)));
   }
 
-  return StatusOr<std::vector<double>>(std::move(scores));
+  const Series average = total.div(static_cast<double>(forest_.size()));
+  const Series scores = average.mul(-1.0 / norm).mul(0.69314718055994530942).exp().mul(-1.0);  // -2^(-path/norm)
+  return StatusOr<Series>(scores);
 }
 
 StatusOr<Series> OutlierIsolator::score_samples(const FeatureBatch& batch, const InferOptions& options) const {
   (void)options;
-  StatusOr<std::vector<double>> scores_or = score_dense_(batch.x, batch.layout, "OutlierIsolator::score_samples");
+  StatusOr<Series> scores_or = score_dense_(batch.x, batch.layout, "OutlierIsolator::score_samples");
   if (!scores_or.ok()) return StatusOr<Series>(scores_or.status());
-
-  std::vector<double> scores = scores_or.move_value();
-  Series out = pluss::make_series(
-      std::move(scores),
-      {batch.sample_count()},
-      Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU));
-  return StatusOr<Series>(out.to(batch.x.platform(), ScalarType::Float64));
+  return StatusOr<Series>(scores_or.value().to(batch.x.platform(), wide_for(batch.x)));
 }
 
 StatusOr<Series> OutlierIsolator::infer(const FeatureBatch& batch, const InferOptions& options) const {
   (void)options;
-  StatusOr<std::vector<double>> scores_or = score_dense_(batch.x, batch.layout, "OutlierIsolator::infer");
+  StatusOr<Series> scores_or = score_dense_(batch.x, batch.layout, "OutlierIsolator::infer");
   if (!scores_or.ok()) return StatusOr<Series>(scores_or.status());
-
-  std::vector<double> scores = scores_or.move_value();
-  std::vector<std::int64_t> labels(scores.size(), 1);
-  for (std::size_t i = 0; i < scores.size(); ++i) {
-    const double decision = scores[i] - offset_;
-    labels[i] = decision < 0.0 ? -1 : 1;
-  }
-
-  Series out = pluss::make_series(
-      std::move(labels),
-      {batch.sample_count()},
-      Config{}.with_dtype(ScalarType::Int64).with_platform(pluss::pCPU));
-  return StatusOr<Series>(out.to(batch.x.platform(), ScalarType::Int64));
+  const Series scores = scores_or.move_value();
+  const Series below = scores.sub(offset_).lt(0.0);
+  const Series ones = pluss::series::ones({scores.numel()}, config_like(scores).with_dtype(ScalarType::Int64));
+  return StatusOr<Series>(pluss::series::where(below, ones.mul(-1), ones).to(batch.x.platform(), ScalarType::Int64));
 }
 
 StatusOr<Series> OutlierIsolator::learn_infer(const FeatureBatch& batch,
@@ -3794,8 +3674,8 @@ StatusOr<Series> OutlierIsolator::learn_infer(const FeatureBatch& batch,
 StatusOr<std::vector<Series>> StandardScaler::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)), static_cast<double>(feature_count_)}),
-      state_f64(center_),
-      state_f64(scale_),
+      center_,
+      scale_,
   });
 }
 
@@ -3806,20 +3686,20 @@ Status StandardScaler::load_state(pluss::msharp::RangeView::Series state) {
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  center_ = vec_f64(state[1]);
-  scale_ = vec_f64(state[2]);
-  if (!trained_) {
-    center_.clear();
-    scale_.clear();
-  }
+  center_ = trained_ ? state[1] : pluss::series::undefined();
+  scale_ = trained_ ? state[2] : pluss::series::undefined();
   return Status::success();
+}
+
+Status StandardScaler::place(const Placement& where) {
+  return move_fitted(where, {&center_, &scale_});
 }
 
 StatusOr<std::vector<Series>> MinMaxScaler::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)), static_cast<double>(feature_count_)}),
-      state_f64(data_min_),
-      state_f64(data_max_),
+      data_min_,
+      data_max_,
   });
 }
 
@@ -3830,20 +3710,20 @@ Status MinMaxScaler::load_state(pluss::msharp::RangeView::Series state) {
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  data_min_ = vec_f64(state[1]);
-  data_max_ = vec_f64(state[2]);
-  if (!trained_) {
-    data_min_.clear();
-    data_max_.clear();
-  }
+  data_min_ = trained_ ? state[1] : pluss::series::undefined();
+  data_max_ = trained_ ? state[2] : pluss::series::undefined();
   return Status::success();
+}
+
+Status MinMaxScaler::place(const Placement& where) {
+  return move_fitted(where, {&data_min_, &data_max_});
 }
 
 StatusOr<std::vector<Series>> RobustScaler::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)), static_cast<double>(feature_count_)}),
-      state_f64(center_),
-      state_f64(scale_),
+      center_,
+      scale_,
   });
 }
 
@@ -3854,19 +3734,19 @@ Status RobustScaler::load_state(pluss::msharp::RangeView::Series state) {
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  center_ = vec_f64(state[1]);
-  scale_ = vec_f64(state[2]);
-  if (!trained_) {
-    center_.clear();
-    scale_.clear();
-  }
+  center_ = trained_ ? state[1] : pluss::series::undefined();
+  scale_ = trained_ ? state[2] : pluss::series::undefined();
   return Status::success();
+}
+
+Status RobustScaler::place(const Placement& where) {
+  return move_fitted(where, {&center_, &scale_});
 }
 
 StatusOr<std::vector<Series>> SimpleImputer::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)), static_cast<double>(feature_count_)}),
-      state_f64(fill_values_),
+      fill_values_,
   });
 }
 
@@ -3877,47 +3757,47 @@ Status SimpleImputer::load_state(pluss::msharp::RangeView::Series state) {
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  fill_values_ = vec_f64(state[1]);
-  if (!trained_) fill_values_.clear();
+  fill_values_ = trained_ ? state[1] : pluss::series::undefined();
   return Status::success();
+}
+
+Status SimpleImputer::place(const Placement& where) {
+  return move_fitted(where, {&fill_values_});
 }
 
 StatusOr<std::vector<Series>> NeighborImputer::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0,
                  static_cast<double>(static_cast<std::int64_t>(layout_)),
-                 static_cast<double>(feature_count_),
-                 static_cast<double>(train_samples_)}),
-      state_f64(train_values_),
-      state_f64(fallback_),
+                 static_cast<double>(feature_count_)}),
+      train_values_,
+      fallback_,
   });
 }
 
 Status NeighborImputer::load_state(pluss::msharp::RangeView::Series state) {
   if (state.size() < 3) return Status::invalid_argument("NeighborImputer::load_state expects 3 state tensors.");
   const auto meta = vec_f64(state[0]);
-  if (meta.size() < 4) return Status::invalid_argument("NeighborImputer::load_state invalid metadata.");
+  if (meta.size() < 3) return Status::invalid_argument("NeighborImputer::load_state invalid metadata.");
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  train_samples_ = static_cast<std::int64_t>(meta[3]);
-  train_values_ = vec_f64(state[1]);
-  fallback_ = vec_f64(state[2]);
-  if (!trained_) {
-    train_values_.clear();
-    fallback_.clear();
-    train_samples_ = 0;
-  }
+  train_values_ = trained_ ? state[1] : pluss::series::undefined();
+  fallback_ = trained_ ? state[2] : pluss::series::undefined();
   return Status::success();
+}
+
+Status NeighborImputer::place(const Placement& where) {
+  return move_fitted(where, {&train_values_, &fallback_});
 }
 
 StatusOr<std::vector<Series>> IterativeImputer::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)), static_cast<double>(feature_count_)}),
-      state_f64(fallback_),
-      state_f64(intercept_),
-      state_i64(nested_sizes(coefs_)),
-      state_f64(flatten_nested(coefs_)),
+      fallback_,
+      intercept_,
+      coefs_,
+      solved_,
   });
 }
 
@@ -3928,15 +3808,15 @@ Status IterativeImputer::load_state(pluss::msharp::RangeView::Series state) {
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  fallback_ = vec_f64(state[1]);
-  intercept_ = vec_f64(state[2]);
-  coefs_ = unflatten_nested(vec_f64(state[4]), vec_i64(state[3]));
-  if (!trained_) {
-    fallback_.clear();
-    intercept_.clear();
-    coefs_.clear();
-  }
+  fallback_ = trained_ ? state[1] : pluss::series::undefined();
+  intercept_ = trained_ ? state[2] : pluss::series::undefined();
+  coefs_ = trained_ ? state[3] : pluss::series::undefined();
+  solved_ = trained_ ? state[4] : pluss::series::undefined();
   return Status::success();
+}
+
+Status IterativeImputer::place(const Placement& where) {
+  return move_fitted(where, {&fallback_, &intercept_, &coefs_, &solved_});
 }
 
 StatusOr<std::vector<Series>> VectorNormalizer::dump_state() const {
@@ -3958,7 +3838,7 @@ Status VectorNormalizer::load_state(pluss::msharp::RangeView::Series state) {
 StatusOr<std::vector<Series>> MaxAbsScaler::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)), static_cast<double>(feature_count_)}),
-      state_f64(scale_),
+      scale_,
   });
 }
 
@@ -3969,16 +3849,19 @@ Status MaxAbsScaler::load_state(pluss::msharp::RangeView::Series state) {
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  scale_ = vec_f64(state[1]);
-  if (!trained_) scale_.clear();
+  scale_ = trained_ ? state[1] : pluss::series::undefined();
   return Status::success();
+}
+
+Status MaxAbsScaler::place(const Placement& where) {
+  return move_fitted(where, {&scale_});
 }
 
 StatusOr<std::vector<Series>> QuantileMap::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)), static_cast<double>(feature_count_)}),
-      state_i64(nested_sizes(sorted_)),
-      state_f64(flatten_nested(sorted_)),
+      counts_,
+      sorted_,
   });
 }
 
@@ -3989,17 +3872,21 @@ Status QuantileMap::load_state(pluss::msharp::RangeView::Series state) {
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  sorted_ = unflatten_nested(vec_f64(state[2]), vec_i64(state[1]));
-  if (!trained_) sorted_.clear();
+  counts_ = trained_ ? state[1] : pluss::series::undefined();
+  sorted_ = trained_ ? state[2] : pluss::series::undefined();
   return Status::success();
+}
+
+Status QuantileMap::place(const Placement& where) {
+  return move_fitted(where, {&counts_, &sorted_});
 }
 
 StatusOr<std::vector<Series>> PowerMap::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
       state_f64({trained_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)), static_cast<double>(feature_count_)}),
-      state_f64(lambda_),
-      state_f64(center_),
-      state_f64(scale_),
+      lambda_,
+      center_,
+      scale_,
   });
 }
 
@@ -4010,15 +3897,14 @@ Status PowerMap::load_state(pluss::msharp::RangeView::Series state) {
   trained_ = meta[0] > 0.5;
   layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
   feature_count_ = static_cast<std::int64_t>(meta[2]);
-  lambda_ = vec_f64(state[1]);
-  center_ = vec_f64(state[2]);
-  scale_ = vec_f64(state[3]);
-  if (!trained_) {
-    lambda_.clear();
-    center_.clear();
-    scale_.clear();
-  }
+  lambda_ = trained_ ? state[1] : pluss::series::undefined();
+  center_ = trained_ ? state[2] : pluss::series::undefined();
+  scale_ = trained_ ? state[3] : pluss::series::undefined();
   return Status::success();
+}
+
+Status PowerMap::place(const Placement& where) {
+  return move_fitted(where, {&lambda_, &center_, &scale_});
 }
 
 StatusOr<std::vector<Series>> ThresholdBinarizer::dump_state() const {

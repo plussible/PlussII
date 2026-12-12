@@ -1,3 +1,5 @@
+#include "pluss/detail/result_read.h"
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/nodeb/embed.h"
 
 #include "../io/io_detail.h"
@@ -19,12 +21,12 @@ namespace pluss::ai::nodeb::embed {
 
 namespace {
 
-[[nodiscard]] Config embedding_config() {
-  return Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCPU);
+[[nodiscard]] Config embedding_config(pluss::Platform platform) {
+  return Config{}.with_dtype(ScalarType::Float32).with_platform(platform);
 }
 
-[[nodiscard]] Config index_config() {
-  return Config{}.with_dtype(ScalarType::Int64).with_platform(pluss::pCPU);
+[[nodiscard]] Config index_config(pluss::Platform platform) {
+  return Config{}.with_dtype(ScalarType::Int64).with_platform(platform);
 }
 
 [[nodiscard]] std::string select_term(const Token& token, const EmbedOptions& options) {
@@ -189,9 +191,12 @@ nodej::Status Embedder::learn(const std::vector<Doc>& docs) {
         "too short for the configured window, or every token was filtered by min_count.");
   }
   const auto negative_probs = build_negative_distribution(vocab);
+  std::vector<double> negative_cdf(negative_probs.size());
+  std::partial_sum(negative_probs.begin(), negative_probs.end(), negative_cdf.begin());
 
-  const auto cfg = embedding_config();
-  const auto idx_cfg = index_config();
+  const pluss::Platform platform = pluss::ai::resolve_platform(options_.platform);
+  const auto cfg = embedding_config(platform);
+  const auto idx_cfg = index_config(platform);
   const double scale = 0.5 / static_cast<double>(options_.width);
   Series input_weights = pluss::series::rand({vocab_size, options_.width}, cfg, options_.seed)
                              .sub(0.5)
@@ -222,7 +227,7 @@ nodej::Status Embedder::learn(const std::vector<Doc>& docs) {
   try {
     std::uint64_t step = 0;
     for (std::int64_t epoch = 0; epoch < options_.epochs; ++epoch) {
-      std::ranges::shuffle(order, rng);
+      ::pluss::detail::portable_shuffle(order.begin(), order.end(), rng);
       for (std::int64_t start = 0; start < pair_count; start += options_.batch_size) {
         const auto end = std::min(pair_count, start + options_.batch_size);
         const auto batch_n = end - start;
@@ -235,10 +240,16 @@ nodej::Status Embedder::learn(const std::vector<Doc>& docs) {
           context_batch[static_cast<std::size_t>(k)] = pairs.contexts[idx];
         }
 
-        const Series neg_ids = pluss::series::multinomial(std::span<const double>(negative_probs),
-                                                   batch_n * options_.negative_samples,
-                                                   /*replacement=*/true, idx_cfg,
-                                                   options_.seed + 1000 + step);
+        // The negatives are drawn on the host from a portable stream, so every platform trains on the same ones.
+        std::mt19937_64 negative_rng(options_.seed + 1000 + step);
+        std::vector<std::int64_t> negative_batch(static_cast<std::size_t>(batch_n * options_.negative_samples));
+        for (auto& id : negative_batch) {
+          const double u = pluss::detail::portable_unit(negative_rng) * negative_cdf.back();
+          const auto it = std::upper_bound(negative_cdf.begin(), negative_cdf.end(), u);
+          id = std::min<std::int64_t>(it - negative_cdf.begin(), static_cast<std::int64_t>(negative_cdf.size()) - 1);
+        }
+        const Series neg_ids = pluss::make_series(
+            negative_batch, std::vector<std::int64_t>{batch_n * options_.negative_samples}, idx_cfg);
         ++step;
 
         const Series center_series =
@@ -270,6 +281,8 @@ nodej::Status Embedder::learn(const std::vector<Doc>& docs) {
         std::string("nlp::embed::Embedder::learn: training became numerically unstable: ") + e.what());
   }
 
+  // The learned table is the result of training, handed back as host vectors: one read of it, wherever it was trained.
+  const pluss::detail::ResultRead reading;
   const auto flat = input_weights.to(pluss::pCPU, ScalarType::Float64)
                         .reshape({vocab_size * options_.width})
                         .host<double>();

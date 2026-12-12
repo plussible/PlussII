@@ -1,5 +1,7 @@
 #include "pluss/ai/nodej/sparse_runtime.h"
+#include "../core/dtype.h"
 #include "pluss/ai/nodej/split.h"
+#include "../core/dtype.h"
 
 #include "pluss/codem/series_factory.h"
 
@@ -309,7 +311,7 @@ StatusOr<SparseCsrMatrix> sparse_triplet_to_csr(const SparseTripletMatrix& spars
 
   const auto rows = sparse.row_indices.to(pluss::pCPU, ScalarType::Int64).reshape({nnz}).host<std::int64_t>().array().data;
   const auto cols = sparse.column_indices.to(pluss::pCPU, ScalarType::Int64).reshape({nnz}).host<std::int64_t>().array().data;
-  const auto vals = sparse.values.to(pluss::pCPU, ScalarType::Float64).reshape({nnz}).host<double>().array().data;
+  const auto vals = host_values(sparse.values.to(pluss::pCPU, ScalarType::Float64).reshape({nnz}));
   for (std::int64_t i = 0; i < nnz; ++i) {
     if (rows[static_cast<std::size_t>(i)] < 0 || rows[static_cast<std::size_t>(i)] >= sparse.rows
         || cols[static_cast<std::size_t>(i)] < 0 || cols[static_cast<std::size_t>(i)] >= sparse.cols) {
@@ -542,11 +544,11 @@ StatusOr<std::vector<Series>> SparseLinearBinaryClassifier::dump_state() const {
 
 Status SparseLinearBinaryClassifier::load_state(pluss::msharp::RangeView::Series state) {
   if (state.size() < 2) return Status::invalid_argument("SparseLinearBinaryClassifier::load_state expects 2 tensors.");
-  const std::vector<double> meta = state[0].to(pluss::pCPU, ScalarType::Float64).reshape({state[0].numel()}).host<double>().array().data;
+  const std::vector<double> meta = host_values(state[0].to(pluss::pCPU, ScalarType::Float64).reshape({state[0].numel()}));
   if (meta.size() < 2) return Status::invalid_argument("SparseLinearBinaryClassifier::load_state invalid metadata.");
   trained_ = meta[0] > 0.5;
   feature_count_ = static_cast<std::int64_t>(meta[1]);
-  weights_ = state[1].to(pluss::pCPU, ScalarType::Float64).reshape({state[1].numel()}).host<double>().array().data;
+  weights_ = host_values(state[1].to(pluss::pCPU, ScalarType::Float64).reshape({state[1].numel()}));
   if (static_cast<std::int64_t>(weights_.size()) != feature_count_ + 1) {
     return Status::shape_mismatch("SparseLinearBinaryClassifier::load_state coefficient size mismatch.");
   }
@@ -707,11 +709,11 @@ StatusOr<std::vector<Series>> SparseLinearRegressor::dump_state() const {
 
 Status SparseLinearRegressor::load_state(pluss::msharp::RangeView::Series state) {
   if (state.size() < 2) return Status::invalid_argument("SparseLinearRegressor::load_state expects 2 tensors.");
-  const std::vector<double> meta = state[0].to(pluss::pCPU, ScalarType::Float64).reshape({state[0].numel()}).host<double>().array().data;
+  const std::vector<double> meta = host_values(state[0].to(pluss::pCPU, ScalarType::Float64).reshape({state[0].numel()}));
   if (meta.size() < 2) return Status::invalid_argument("SparseLinearRegressor::load_state invalid metadata.");
   trained_ = meta[0] > 0.5;
   feature_count_ = static_cast<std::int64_t>(meta[1]);
-  weights_ = state[1].to(pluss::pCPU, ScalarType::Float64).reshape({state[1].numel()}).host<double>().array().data;
+  weights_ = host_values(state[1].to(pluss::pCPU, ScalarType::Float64).reshape({state[1].numel()}));
   if (static_cast<std::int64_t>(weights_.size()) != feature_count_ + 1) {
     return Status::shape_mismatch("SparseLinearRegressor::load_state coefficient size mismatch.");
   }
@@ -979,12 +981,12 @@ StatusOr<std::vector<Series>> SparseLinearMultiClassifier::dump_state() const {
 
 Status SparseLinearMultiClassifier::load_state(pluss::msharp::RangeView::Series state) {
   if (state.size() < 3) return Status::invalid_argument("SparseLinearMultiClassifier::load_state expects 3 tensors.");
-  const std::vector<double> meta = state[0].to(pluss::pCPU, ScalarType::Float64).reshape({state[0].numel()}).host<double>().array().data;
+  const std::vector<double> meta = host_values(state[0].to(pluss::pCPU, ScalarType::Float64).reshape({state[0].numel()}));
   if (meta.size() < 2) return Status::invalid_argument("SparseLinearMultiClassifier::load_state invalid metadata.");
   trained_ = meta[0] > 0.5;
   feature_count_ = static_cast<std::int64_t>(meta[1]);
-  class_values_ = state[1].to(pluss::pCPU, ScalarType::Float64).reshape({state[1].numel()}).host<double>().array().data;
-  weights_ = state[2].to(pluss::pCPU, ScalarType::Float64).reshape({state[2].numel()}).host<double>().array().data;
+  class_values_ = host_values(state[1].to(pluss::pCPU, ScalarType::Float64).reshape({state[1].numel()}));
+  weights_ = host_values(state[2].to(pluss::pCPU, ScalarType::Float64).reshape({state[2].numel()}));
   const std::int64_t stride = feature_count_ + 1;
   if (class_values_.size() < 2) {
     return Status::shape_mismatch("SparseLinearMultiClassifier::load_state requires at least two classes.");
@@ -1013,7 +1015,7 @@ StatusOr<SparseCrossReport> cross_assess_sparse_impl(const SparseTripletMatrix& 
     return StatusOr<SparseCrossReport>(Status::shape_mismatch("sparse cross assess requires y length to match sparse rows."));
   }
 
-  const Series y64 = y.to(ScalarType::Float64).reshape({y.numel()});
+  const Series y64 = y.to(wide_for(y)).reshape({y.numel()});
   const SplitOptions effective_split = resolved_sparse_split_defaults(task, split);
   StatusOr<SplitPlan> plan_or = make_sparse_cross_plan(task, y64, csr.rows, effective_split);
   if (!plan_or.ok()) return StatusOr<SparseCrossReport>(plan_or.status());
@@ -1082,10 +1084,10 @@ StatusOr<SparseCrossReport> cross_assess_sparse_impl(const SparseTripletMatrix& 
     }
 
     SparseFoldReport fold{};
-    fold.metrics = test_metrics_or.move_value().to(ScalarType::Float64).reshape({static_cast<std::int64_t>(report.metrics.size())});
-    fold.train_metrics = train_metrics_or.move_value().to(ScalarType::Float64).reshape({static_cast<std::int64_t>(report.metrics.size())});
-    const std::vector<double> test_vec = fold.metrics.to(pluss::pCPU, ScalarType::Float64).reshape({static_cast<std::int64_t>(report.metrics.size())}).host<double>().array().data;
-    const std::vector<double> train_vec = fold.train_metrics.to(pluss::pCPU, ScalarType::Float64).reshape({static_cast<std::int64_t>(report.metrics.size())}).host<double>().array().data;
+    fold.metrics = widen(test_metrics_or.move_value()).reshape({static_cast<std::int64_t>(report.metrics.size())});
+    fold.train_metrics = widen(train_metrics_or.move_value()).reshape({static_cast<std::int64_t>(report.metrics.size())});
+    const std::vector<double> test_vec = host_values(fold.metrics.to(pluss::pCPU, ScalarType::Float64).reshape({static_cast<std::int64_t>(report.metrics.size())}));
+    const std::vector<double> train_vec = host_values(fold.train_metrics.to(pluss::pCPU, ScalarType::Float64).reshape({static_cast<std::int64_t>(report.metrics.size())}));
     test_metric_values.insert(test_metric_values.end(), test_vec.begin(), test_vec.end());
     train_metric_values.insert(train_metric_values.end(), train_vec.begin(), train_vec.end());
     fold.train_indices = split_fold.train_indices;

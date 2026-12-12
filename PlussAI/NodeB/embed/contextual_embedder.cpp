@@ -1,3 +1,4 @@
+#include "pluss/detail/result_read.h"
 #include "pluss/ai/nodeb/embed.h"
 
 #include "../io/io_detail.h"
@@ -86,7 +87,8 @@ nodej::Status ContextualEmbedder::learn(const std::vector<Doc>& docs) {
 
   const auto vocab_size = static_cast<std::int64_t>(indexer.vocabulary().size());
   const auto width = options_.width;
-  const auto cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCPU);
+  const pluss::Platform platform = pluss::ai::resolve_platform(options_.platform);
+  const auto cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(platform);
   const auto seq_len = full_batch.max_length - 1; // after the next-token shift.
 
   auto embedding = std::make_shared<runtime::EmbeddingTable>(runtime::EmbeddingOptions{
@@ -147,7 +149,7 @@ nodej::Status ContextualEmbedder::learn(const std::vector<Doc>& docs) {
   input_batch.max_length = seq_len;
   input_batch.batch_first = true;
 
-  const Series target_ids = full_batch.token_ids.narrow_copy(1, 1, seq_len).to(pluss::pCPU, ScalarType::Int64);
+  const Series target_ids = full_batch.token_ids.narrow_copy(1, 1, seq_len).to(platform, ScalarType::Int64);
 
   pluss::nn::losses::CrossEntropyOptions ce_options{};
   ce_options.use_ignore_index = true;
@@ -168,7 +170,7 @@ nodej::Status ContextualEmbedder::learn(const std::vector<Doc>& docs) {
       loss.reverse();
       optimizer->step();
 
-      const double loss_value = loss.to(pluss::pCPU, ScalarType::Float64).item<double>();
+      const double loss_value = loss.to(pluss::pCPU, ScalarType::Float64).item<double>();  // one number steers the stop
       if (std::abs(previous_loss - loss_value) < 1e-6) {
         previous_loss = loss_value;
         break;
@@ -224,6 +226,8 @@ nodej::StatusOr<std::vector<std::vector<double>>> ContextualEmbedder::encode(con
   // real content tokens, excluding the synthetic <bos>/<eos> framing.
   const auto content_len = batch.max_length - 2;
   const Series content = encoded.narrow_copy(1, 1, content_len).reshape({content_len, options_.width});
+  // The token vectors are the result handed back to the caller: one read of them.
+  const pluss::detail::ResultRead reading;
   const auto flat =
       content.to(pluss::pCPU, ScalarType::Float64).reshape({content_len * options_.width}).host<double>();
 
@@ -261,10 +265,11 @@ namespace {
 // `sequence` -- generation grows one sequence at a time and re-encodes it
 // from scratch every step (no KV-cache), so there is never any padding to
 // mask: every position is real and valid.
-[[nodiscard]] runtime::SequenceBatch make_single_sequence_batch(const std::vector<std::int64_t>& sequence) {
+[[nodiscard]] runtime::SequenceBatch make_single_sequence_batch(const std::vector<std::int64_t>& sequence,
+                                                                 pluss::Platform platform) {
   const auto length = static_cast<std::int64_t>(sequence.size());
-  const Config idx_cfg = Config{}.with_dtype(ScalarType::Int64).with_platform(pluss::pCPU);
-  const Config bool_cfg = Config{}.with_dtype(ScalarType::Bool).with_platform(pluss::pCPU);
+  const Config idx_cfg = Config{}.with_dtype(ScalarType::Int64).with_platform(platform);
+  const Config bool_cfg = Config{}.with_dtype(ScalarType::Bool).with_platform(platform);
 
   std::vector<std::int64_t> position_ids(static_cast<std::size_t>(length));
   std::iota(position_ids.begin(), position_ids.end(), std::int64_t{0});
@@ -367,7 +372,7 @@ nodej::StatusOr<std::vector<std::string>> ContextualEmbedder::generate(const Doc
     const auto length = static_cast<std::int64_t>(sequence.size());
     if (length >= max_positions) break; // out of position-embedding headroom.
 
-    const auto step_batch = make_single_sequence_batch(sequence);
+    const auto step_batch = make_single_sequence_batch(sequence, impl_->output_weight.platform());
     const Series embedded = impl_->embedding->forward(step_batch);
     // Same convention as encode()/training: attention was optimized under
     // causal masking, so decoding must use it too.
@@ -382,6 +387,7 @@ nodej::StatusOr<std::vector<std::string>> ContextualEmbedder::generate(const Doc
     if (options.greedy) {
       next_id = logits.argmax(0).to(pluss::pCPU, ScalarType::Int64).item<std::int64_t>();
     } else {
+      const pluss::detail::ResultRead reading;  // one vocabulary-sized row, to sample a token from
       const auto flat_logits = logits.to(pluss::pCPU, ScalarType::Float64)
                                    .reshape({vocab_size})
                                    .items<double>();
@@ -441,6 +447,8 @@ void ContextualEmbedder::save(std::string_view filepath) const {
     body << "embedding_" << i << "=" << embedding_lines[i] << "\n";
   }
 
+  // Saving writes the model's state to a file the caller asked for: the whole of it is read once.
+  const pluss::detail::ResultRead reading;
   const auto output_weight_flat =
       impl_->output_weight.to(pluss::pCPU, ScalarType::Float64).reshape({impl_->output_weight.numel()}).host<double>();
   const auto output_bias_flat =

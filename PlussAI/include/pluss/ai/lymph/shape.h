@@ -104,9 +104,7 @@ class Result final {
     const Series skewed = skewness_.abs().gt(options.skew_threshold);
     const Series tailed = excess_kurtosis_.abs().gt(options.heavy_tail_threshold);
     const Series candidate = variable.logical_and(skewed.logical_or(tailed));
-    const std::vector<double> mask = candidate.to(pluss::pCPU, ScalarType::Float64)
-                                         .reshape({candidate.numel()})
-                                         .host<double>().array().data;
+    const std::vector<double> mask = small_values(candidate);
     std::vector<std::string> selected{};
     selected.reserve(feature_names_.size());
     for (std::size_t i = 0; i < feature_names_.size() && i < mask.size(); ++i) {
@@ -140,8 +138,8 @@ class Runner final {
       ::pluss::throw_error("shape::data(...).run requires a rank-2 FeatureBatch.");
     }
     const Series x = batch_.layout == ObservationLayout::Rows
-                         ? batch_.x.to(ScalarType::Float64)
-                         : batch_.x.to(ScalarType::Float64).transpose(0, 1);
+                         ? batch_.x.to(::pluss::ai::compute_type(batch_.x))
+                         : batch_.x.to(::pluss::ai::compute_type(batch_.x)).transpose(0, 1);
     const std::int64_t n = x.sizes()[0];
     const std::int64_t p = x.sizes()[1];
     std::vector<std::string> names = feature_names_;
@@ -160,13 +158,13 @@ class Runner final {
     const Series z = centered.div(safe_std.reshape({1, p}));
     const Series skewness = z.pow(3.0).mean(0, false).reshape({p});
     const Series excess_kurtosis = z.pow(4.0).mean(0, false).sub(3.0).reshape({p});
-    const Series missing_rate = x.isnan().to(ScalarType::Float64).mean(0, false).reshape({p});
-    const Series negative_rate = x.lt(0.0).to(ScalarType::Float64).mean(0, false).reshape({p});
-    const Series zero_rate = x.eq(0.0).to(ScalarType::Float64).mean(0, false).reshape({p});
+    const Series missing_rate = x.isnan().to(x.scalar_type()).mean(0, false).reshape({p});
+    const Series negative_rate = x.lt(0.0).to(x.scalar_type()).mean(0, false).reshape({p});
+    const Series zero_rate = x.eq(0.0).to(x.scalar_type()).mean(0, false).reshape({p});
     const Series candidate = stddev.gt(options.low_variance_threshold)
                                  .logical_and(skewness.abs().gt(options.skew_threshold)
                                                   .logical_or(excess_kurtosis.abs().gt(options.heavy_tail_threshold)))
-                                 .to(ScalarType::Float64)
+                                 .to(x.scalar_type())
                                  .reshape({p});
 
     return Result(std::move(names),

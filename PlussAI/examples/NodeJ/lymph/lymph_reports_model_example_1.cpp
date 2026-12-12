@@ -30,7 +30,7 @@ int main() {
   const lymph::reports::Model r = model.reports();
 
   const lymph::ClassReport summary = r.classification_summary(x, y);
-  std::cout << "accuracy       = " << summary.accuracy.item<double>() << "\n";
+  std::cout << "accuracy       = " << summary.accuracy.items<double>().front() << "\n";
 
   const lymph::ConfusionTable table = r.confusion_table(x, y);
   std::cout << "confusion counts =\n" << table.counts << "\n";

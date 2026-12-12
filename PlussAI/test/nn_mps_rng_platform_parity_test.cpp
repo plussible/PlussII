@@ -1,7 +1,6 @@
 // Documents a real, by-design behavior discovered while investigating MPS
 // GRU training: MPS's RNG does NOT reproduce CPU's RNG for the same seed.
-// This matches real torch's own per-backend RNG streams -- torch.manual_seed
-// never promised bit-identical output between CPU/CUDA/MPS either, since
+// A seed never promised bit-identical output between CPU/CUDA/MPS, since
 // each backend uses its own generator. Pinned here so nobody re-discovers
 // this by chasing a phantom "wrong results" bug the way this test's own
 // investigation initially did (see nn_mps_gru_native_route_test.cpp).

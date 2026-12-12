@@ -1,6 +1,8 @@
 #include "pluss/ai/nodej/spatial_index.h"
+#include "../core/dtype.h"
 
 #include "pluss/codem/series_factory.h"
+#include "../core/dtype.h"
 
 #include <algorithm>
 #include <limits>
@@ -14,7 +16,7 @@ using pluss::Config;
 using pluss::ScalarType;
 
 [[nodiscard]] Config f64_on(Platform platform) {
-  return Config{}.with_dtype(ScalarType::Float64).with_platform(platform);
+  return Config{}.with_dtype(wide_on(platform)).with_platform(platform);
 }
 
 [[nodiscard]] Config i64_on(Platform platform) {
@@ -154,7 +156,12 @@ StatusOr<SpatialIndex> SpatialIndex::build(const Series& rows) {
 
   SpatialIndex index{};
   index.dim_ = dim;
+  index.count_ = n;
   index.platform_ = rows.platform();
+  if (rows.platform() != pluss::pCPU) {
+    index.device_points_ = widen(rows).contiguous();
+    return StatusOr<SpatialIndex>(std::move(index));
+  }
   index.points_ =
       rows.to(pluss::pCPU, ScalarType::Float64).contiguous().reshape({n * dim}).host<double>().array().data;
 
@@ -163,6 +170,48 @@ StatusOr<SpatialIndex> SpatialIndex::build(const Series& rows) {
   index.nodes_.reserve(static_cast<std::size_t>(n));
   index.root_ = index.build_recursive_(indices, 0, n, 0);
   return StatusOr<SpatialIndex>(std::move(index));
+}
+
+StatusOr<KNearestResult> SpatialIndex::query_device_(const Series& queries, std::int64_t k, bool self_query) const {
+  const std::int64_t n_points = size();
+  if (n_points <= 0) {
+    return StatusOr<KNearestResult>(Status::invalid_argument("SpatialIndex::query_k: index is empty."));
+  }
+  if (k <= 0) {
+    return StatusOr<KNearestResult>(Status::invalid_argument("SpatialIndex::query_k: k must be positive."));
+  }
+  const std::int64_t effective_k = std::min(k, self_query ? n_points - 1 : n_points);
+  if (effective_k <= 0) {
+    return StatusOr<KNearestResult>(
+        Status::invalid_argument("SpatialIndex::query_k: not enough other points in the index to satisfy k."));
+  }
+  const std::int64_t n_queries = queries.sizes()[0];
+  // Distances are measured a block of queries at a time so the block against every point stays a bounded size.
+  constexpr std::int64_t block_elements = std::int64_t{1} << 26;
+  const std::int64_t block = std::max<std::int64_t>(1, block_elements / std::max<std::int64_t>(1, n_points * dim_));
+  const Series points = device_points_.reshape({1, n_points, dim_});
+  const Series point_ids = pluss::series::arange(0, n_points, i64_on(platform_)).reshape({1, n_points});
+  const double inf = std::numeric_limits<double>::infinity();
+
+  std::vector<Series> index_parts{};
+  std::vector<Series> distance_parts{};
+  for (std::int64_t first = 0; first < n_queries; first += block) {
+    const std::int64_t last = std::min(n_queries, first + block);
+    const std::int64_t count = last - first;
+    const Series q = queries.slice(0, first, last).reshape({count, 1, dim_});
+    Series d2 = q.sub(points).square().sum(2, false);
+    if (self_query) {
+      const Series own = pluss::series::arange(first, last, i64_on(platform_)).reshape({count, 1}).eq(point_ids);
+      d2 = pluss::series::where(own, pluss::series::full_like(d2, inf), d2);
+    }
+    const Series order = d2.argsort(1, false, true).slice(1, 0, effective_k).contiguous();
+    index_parts.push_back(order);
+    distance_parts.push_back(d2.gather(1, order));
+  }
+  KNearestResult result{};
+  result.indices = index_parts.size() == 1 ? index_parts[0] : index_parts[0].unite(std::vector<Series>(index_parts.begin() + 1, index_parts.end()), 0);
+  result.distances2 = distance_parts.size() == 1 ? distance_parts[0] : distance_parts[0].unite(std::vector<Series>(distance_parts.begin() + 1, distance_parts.end()), 0);
+  return StatusOr<KNearestResult>(std::move(result));
 }
 
 StatusOr<KNearestResult> SpatialIndex::query_k(const Series& query_rows, std::int64_t k) const {
@@ -174,12 +223,14 @@ StatusOr<KNearestResult> SpatialIndex::query_k(const Series& query_rows, std::in
         "SpatialIndex::query_k requires a rank-2 [n_queries, dim] Series matching the index's dimensionality."));
   }
   const std::int64_t n_queries = query_rows.sizes()[0];
+  if (device_points_.defined()) return query_device_(query_rows.to(platform_, wide_on(platform_)).contiguous(), k, false);
   const auto data =
       query_rows.to(pluss::pCPU, ScalarType::Float64).contiguous().reshape({n_queries * dim_}).host<double>().array().data;
   return query_k_impl_(data.data(), n_queries, k, /*self_query=*/false);
 }
 
 StatusOr<KNearestResult> SpatialIndex::query_self_k(std::int64_t k) const {
+  if (device_points_.defined()) return query_device_(device_points_, k, true);
   return query_k_impl_(points_.data(), size(), k, /*self_query=*/true);
 }
 

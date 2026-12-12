@@ -52,7 +52,7 @@ struct FactoryCore final {
         .with_platform(resolve_like_platform(like, cfg));
   }
 
-  // Mirrors ATen's infer_dense_strides: retain the source's dimension order
+  // Retain the source's dimension order
   // while compacting sliced or overlapping layouts into safe dense storage.
   static std::vector<std::int64_t> infer_like_strides(const Series& like) {
     const auto sizes = like.sizes();

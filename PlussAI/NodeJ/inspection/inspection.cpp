@@ -1,6 +1,9 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/nodej/inspection.h"
+#include "../core/dtype.h"
 
 #include "pluss/codem/series_factory.h"
+#include "../core/dtype.h"
 #include "pluss/tils/kit/transmit.h"
 
 #include <algorithm>
@@ -68,7 +71,7 @@ struct DenseRows {
 
   Series rows = batch.x.to(pluss::pCPU, ScalarType::Float64).contiguous();
   if (batch.layout == ObservationLayout::Columns) rows = rows.transpose(0, 1).contiguous();
-  out.x = rows.host<double>().array().data;
+  out.x = host_values(rows);
   if (static_cast<std::int64_t>(out.x.size()) != out.samples * out.features) {
     return StatusOr<DenseRows>(Status::shape_mismatch(std::string(where) + " encountered inconsistent feature shape."));
   }
@@ -80,7 +83,7 @@ struct DenseRows {
                                          std::int64_t feature_count,
                                          Platform platform) {
   return FeatureBatch{
-      .x = pluss::make_series(rows, {sample_count, feature_count}, f64_cpu()).to(platform, ScalarType::Float64),
+      .x = pluss::make_series(rows, {sample_count, feature_count}, f64_cpu()).to(platform, wide_on(platform)),
       .layout = ObservationLayout::Rows,
   };
 }
@@ -90,7 +93,7 @@ struct DenseRows {
   if (flat.numel() != 1) {
     return StatusOr<double>(Status::shape_mismatch(std::string(where) + " expected one metric value."));
   }
-  const double value = flat.host<double>().front();
+  const double value = value_of(flat);
   if (!std::isfinite(value)) {
     return StatusOr<double>(Status::numerical_failure(std::string(where) + " produced non-finite metric value."));
   }
@@ -102,9 +105,8 @@ struct DenseRows {
 namespace {
 
 // One (feature, all repeats) unit of work: copy the eval matrix once for this
-// feature, then repeatedly reshuffle-in-place and re-score, matching
-// scikit-learn's _calculate_permutation_scores (a single copy per column, one
-// evolving shuffle across repeats -- not a fresh copy per repeat).
+// feature, then repeatedly reshuffle-in-place and re-score (a single
+// copy per column, one evolving shuffle across repeats -- not a fresh copy per repeat).
 struct PermuteFeatureResult {
   std::vector<double> drops{};  // one entry per repeat; empty on error
   bool ok = true;
@@ -125,20 +127,20 @@ struct PermuteFeatureResult {
   std::vector<double> permuted = dense_eval.x;  // one full copy for this feature
   std::vector<double> column(static_cast<std::size_t>(samples));
   std::vector<std::int64_t> order(static_cast<std::size_t>(samples));
-  std::mt19937_64 rng(seed);  // same seed per feature, mirrors sklearn's per-column reuse
+  std::mt19937_64 rng(seed);  // same seed per feature
 
   PermuteFeatureResult out{};
   out.drops.resize(static_cast<std::size_t>(repeats));
   for (std::int64_t r = 0; r < repeats; ++r) {
     // Snapshot the column's current values before overwriting (they may
-    // already be shuffled from a previous repeat) -- matches numpy fancy
-    // assignment's read-then-write semantics, and keeps this a valid uniform
+    // already be shuffled from a previous repeat) -- a read-then-write
+    // assignment, and keeps this a valid uniform
     // permutation of the original column on every repeat.
     for (std::int64_t i = 0; i < samples; ++i) {
       column[static_cast<std::size_t>(i)] = permuted[static_cast<std::size_t>(i * features + f)];
     }
     std::iota(order.begin(), order.end(), std::int64_t{0});
-    std::shuffle(order.begin(), order.end(), rng);
+    ::pluss::detail::portable_shuffle(order.begin(), order.end(), rng);
     for (std::int64_t i = 0; i < samples; ++i) {
       permuted[static_cast<std::size_t>(i * features + f)] = column[static_cast<std::size_t>(order[static_cast<std::size_t>(i)])];
     }

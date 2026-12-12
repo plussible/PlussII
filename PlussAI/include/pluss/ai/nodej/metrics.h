@@ -202,7 +202,7 @@ StatusOr<double> best_threshold(const Series& scores,
 // Uninterpolated average precision (area under the precision-recall curve) for
 // a binary 0/1 label vector and its positive-class scores:
 // AP = Sum (R_n - R_{n-1}) * P_n over the distinct-threshold boundary points,
-// the same step-sum sklearn's average_precision_score uses. 0.0 when there are
+// the usual step-sum. 0.0 when there are
 // no positives. Built on the shared binary_score_curve sort + cumulative sums.
 StatusOr<double> average_precision(const Series& scores, const Series& labels);
 

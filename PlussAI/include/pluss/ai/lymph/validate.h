@@ -171,9 +171,9 @@ inline void require_workflow_time_compatible_(const TimeValOptions& options,
   const std::int64_t index = metric_index_(report.report.metrics, metric, where);
   const std::int64_t metric_count = static_cast<std::int64_t>(report.report.metrics.size());
   const std::int64_t fold_count = static_cast<std::int64_t>(report.report.folds.size());
-  Series fold_matrix = report.report.folds.front().metrics.to(ScalarType::Float64).reshape({1, metric_count});
+  Series fold_matrix = report.report.folds.front().metrics.reshape({1, metric_count});
   for (std::size_t i = 1; i < report.report.folds.size(); ++i) {
-    fold_matrix = fold_matrix.unite({report.report.folds[i].metrics.to(ScalarType::Float64).reshape({1, metric_count})}, 0);
+    fold_matrix = fold_matrix.unite({report.report.folds[i].metrics.reshape({1, metric_count})}, 0);
   }
   return fold_matrix.reshape({fold_count, metric_count}).narrow_copy(1, index, 1).reshape({fold_count});
 }

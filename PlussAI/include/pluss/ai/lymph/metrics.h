@@ -113,7 +113,9 @@ namespace metrics::detail {
   split.shuffle = cv.shuffle;
   split.random.seed = cv.random_state;
   split.random.deterministic = cv.deterministic;
-  return resolve(::pluss::ai::nodej::cross_scores(spec, batch, metric, split, train_options, assess_options),
+  ::pluss::ai::lymph::detail::require_one_place(assess_options, "cross_validate_scores");
+  const ::pluss::ai::lymph::detail::Place place = ::pluss::ai::lymph::detail::train_place(train_options);
+  return resolve(::pluss::ai::nodej::cross_scores(spec, ::pluss::ai::lymph::detail::placed(batch, place), metric, split, ::pluss::ai::lymph::detail::placed(train_options, place), ::pluss::ai::lymph::detail::placed(assess_options, place)),
                  "cross_validate_scores");
 }
 
@@ -137,7 +139,9 @@ namespace metrics::detail {
   split.shuffle = cv.shuffle;
   split.random.seed = cv.random_state;
   split.random.deterministic = cv.deterministic;
-  return resolve(::pluss::ai::nodej::cross_score(spec, batch, metric, split, train_options, assess_options),
+  ::pluss::ai::lymph::detail::require_one_place(assess_options, "cross_validate_score");
+  const ::pluss::ai::lymph::detail::Place place = ::pluss::ai::lymph::detail::train_place(train_options);
+  return resolve(::pluss::ai::nodej::cross_score(spec, ::pluss::ai::lymph::detail::placed(batch, place), metric, split, ::pluss::ai::lymph::detail::placed(train_options, place), ::pluss::ai::lymph::detail::placed(assess_options, place)),
                  "cross_validate_score");
 }
 
@@ -277,7 +281,7 @@ namespace metrics::detail {
 [[nodiscard]] inline MetricReport metric_report_from_series_(const Series& metrics, pluss::msharp::RangeView::Of<MetricKind> requested) {
   MetricReport report{};
   report.requested = copy_range_values(requested);
-  report.values = metrics.to(pluss::pCPU, ScalarType::Float64).reshape({metrics.numel()});
+  report.values = metrics.to(::pluss::ai::compute_type(metrics)).reshape({metrics.numel()});
 
   // Slice each named metric straight off `report.values` instead of
   // round-tripping through a host std::vector and rebuilding one fresh
@@ -612,8 +616,10 @@ namespace metrics::detail {
                                                           TrainOptions train_options = {},
                                                           AssessOptions assess_options = {}) {
   const SplitOptions split = make_validation_split_options(cv);
+  ::pluss::ai::lymph::detail::require_one_place(assess_options, "cross_validate");
+  const ::pluss::ai::lymph::detail::Place place = ::pluss::ai::lymph::detail::train_place(train_options);
   CrossAssessReport report =
-      resolve(pluss::ai::nodej::cross_assess(spec, batch, split, train_options, assess_options), "cross_assess");
+      resolve(pluss::ai::nodej::cross_assess(spec, ::pluss::ai::lymph::detail::placed(batch, place), split, ::pluss::ai::lymph::detail::placed(train_options, place), ::pluss::ai::lymph::detail::placed(assess_options, place)), "cross_assess");
   const auto metrics = default_assess_metrics_(spec.task, assess_options);
   return CrossValidationReport{
       .report = report,

@@ -292,8 +292,8 @@ Series gather(const Series& input, std::int64_t dim, const Series& index) {
 
   for (std::int64_t d = 0; d < nd; ++d) {
     if (d == dim) continue;
-    if (index.sizes()[(std::size_t)d] != input.sizes()[(std::size_t)d]) {
-      throw_error("gather: index shape must match input except at dim");
+    if (index.sizes()[(std::size_t)d] > input.sizes()[(std::size_t)d]) {
+      throw_error("gather: index may not be larger than input except at dim");
     }
   }
 
@@ -380,7 +380,7 @@ Series scatter(const Series& input, std::int64_t dim, const Series& index, const
   if (dim < 0 || dim >= nd) throw_error("scatter: dim out of range");
   if (index.dim() != nd || src.dim() != nd) throw_error("scatter: index/src rank must match input rank");
 
-  // shape checks: index and src must match, and match input except possibly at dim (torch allows)
+  // shape checks: index and src must match, and match input except possibly at dim
   for (std::int64_t d = 0; d < nd; ++d) {
     if (index.sizes()[(std::size_t)d] != src.sizes()[(std::size_t)d]) throw_error("scatter: index/src shape mismatch");
     if (d == dim) continue;

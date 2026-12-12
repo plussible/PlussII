@@ -261,8 +261,7 @@ private:
       }
 
       // Complex parameters: view as real with a new trailing [.., 2] dim
-      // (real(g)^2 and imag(g)^2 tracked independently, matching torch's
-      // own `_view_as_real` in torch/optim/rmsprop.py -- capturable mode is
+      // (real(g)^2 and imag(g)^2 tracked independently -- capturable mode is
       // rejected for complex above). No-op for real parameters.
       const ScalarType original_dtype = parameter_value.scalar_type();
       sensitivity = view_as_real_(sensitivity);
@@ -504,8 +503,8 @@ private:
       if (anchor == nullptr || !anchor->defined()) {
         ::pluss::throw_error("pluss::ai::nn::optim::RMSprop: capturable mode expects defined group parameters");
       }
-      // Capturable mode is CUDA-graph-capture oriented (torch itself only
-      // supports it on cuda/xpu/hpu); complex-parameter support in this pass
+      // Capturable mode is CUDA-graph-capture oriented (only
+      // supported on CUDA-like devices); complex-parameter support in this pass
       // targets the ordinary Loop lane only (see view_as_real_/
       // view_as_complex_ in optim_base.h) and was never exercised against
       // capturable's own per-group bias-correction-power scalars, which are

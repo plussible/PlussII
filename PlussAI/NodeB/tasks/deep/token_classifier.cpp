@@ -1,3 +1,4 @@
+#include "pluss/detail/result_read.h"
 #include "token_classifier.h"
 
 #include "sequence_heads.h"
@@ -13,8 +14,8 @@ namespace pluss::ai::nodeb::detail {
 
 namespace {
 
-[[nodiscard]] Config token_classifier_float_cfg() {
-  return Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCPU);
+[[nodiscard]] Config token_classifier_float_cfg(pluss::Platform platform = pluss::pCPU) {
+  return Config{}.with_dtype(ScalarType::Float32).with_platform(platform);
 }
 
 // Collects `<prefix><index>=<value>` lines into an index-ordered vector.
@@ -100,7 +101,8 @@ void train_token_classifier(TokenClassifierState& state,
 
   const auto vocab_size = static_cast<std::int64_t>(indexer.vocabulary().size());
   const auto width = options.width;
-  const auto cfg = token_classifier_float_cfg();
+  const pluss::Platform platform = pluss::ai::resolve_platform(options.platform);
+  const auto cfg = token_classifier_float_cfg(platform);
   const auto num_classes = static_cast<std::int64_t>(labels.size());
   const auto n = batch.batch_size;
   const auto t = batch.max_length;
@@ -165,7 +167,7 @@ void train_token_classifier(TokenClassifierState& state,
     }
   }
   const Series target_series = pluss::make_series(
-      targets, std::vector<std::int64_t>{n, t}, Config{}.with_dtype(ScalarType::Int64).with_platform(pluss::pCPU));
+      targets, std::vector<std::int64_t>{n, t}, Config{}.with_dtype(ScalarType::Int64).with_platform(platform));
 
   pluss::nn::losses::CrossEntropyOptions ce_options{};
   ce_options.use_ignore_index = true;
@@ -226,6 +228,8 @@ std::vector<std::pair<std::string, double>> predict_token_labels(const TokenClas
   const auto num_classes = static_cast<std::int64_t>(state.labels.size());
   const Series logits =
       encoded.reshape({length, state.width}).matmul(state.cls_weight).add(state.cls_bias); // [length, classes]
+  // The per-token scores are the result handed back to the caller: one read of them.
+  const pluss::detail::ResultRead reading;
   const auto flat =
       logits.to(pluss::pCPU, ScalarType::Float64).reshape({length * num_classes}).host<double>();
 
@@ -292,6 +296,8 @@ std::vector<std::string> dump_token_classifier_state_lines(const char* prefix, c
     lines.push_back(p + "_embedding_" + std::to_string(i) + "=" + embedding_lines[i]);
   }
 
+  // Saving writes the model's state to a file the caller asked for: the whole of it is read once.
+  const pluss::detail::ResultRead reading;
   const auto cls_weight_flat =
       state.cls_weight.to(pluss::pCPU, ScalarType::Float64).reshape({state.cls_weight.numel()}).host<double>();
   const auto cls_bias_flat =

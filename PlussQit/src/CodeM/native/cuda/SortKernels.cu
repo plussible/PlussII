@@ -131,7 +131,7 @@ Series places_(const Series& mask) {
   return places;
 }
 
-// NaN above every number, so that it sorts last upwards and first downwards, as torch has it.
+// NaN above every number, so that it sorts last upwards and first downwards.
 template <typename T>
 __device__ bool before_(T a, T b, bool descending) {
   if (descending) {

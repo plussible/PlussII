@@ -34,10 +34,9 @@ struct CODEM_API SeriesSource {
   // Number of tracked inputs (parents) this op was recorded with.
   std::size_t parent_count{0};
 
-  // "grouped_mode" -> "GroupedModeReverse" -- this engine's analogue of
-  // torch's "AddBackward0" display convention: PascalCase + "Reverse"
+  // "grouped_mode" -> "GroupedModeReverse" -- PascalCase + "Reverse"
   // (matching .reverse() rather than .backward()). No trailing digit --
-  // unlike torch's codegen, op_name here isn't versioned per overload, so a
+  // op_name here isn't versioned per overload, so a
   // fake "0" would be noise, not information. Computed fresh from op_name
   // every call; purely for display, never compared against.
   std::string display_name() const {
@@ -61,7 +60,7 @@ inline std::ostream& operator<<(std::ostream& os, const SeriesSource& src) {
   return os << src.display_name();
 }
 
-// Prints like torch's `print(x.grad_fn)`: the display name when present,
+// Prints the display name when present,
 // "None" for a leaf or untracked value -- so `std::cout << y.source()`
 // works directly without unwrapping the optional first.
 inline std::ostream& operator<<(std::ostream& os, const std::optional<SeriesSource>& src) {

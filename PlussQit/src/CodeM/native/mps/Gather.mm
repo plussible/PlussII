@@ -336,8 +336,8 @@ void validate_inputs_(const Series& input, const Series& index, const Series& ou
   const auto nd = static_cast<std::int64_t>(in_sizes.size());
   const auto d = normalize_dim_(dim, nd, "mps::gather");
   for (std::int64_t i = 0; i < nd; ++i) {
-    if (i != d && idx_sizes[static_cast<std::size_t>(i)] != in_sizes[static_cast<std::size_t>(i)]) {
-      fail_("mps::gather: index shape must match input except at dim");
+    if (i != d && idx_sizes[static_cast<std::size_t>(i)] > in_sizes[static_cast<std::size_t>(i)]) {
+      fail_("mps::gather: index may not be larger than input except at dim");
     }
     if (out_sizes[static_cast<std::size_t>(i)] != idx_sizes[static_cast<std::size_t>(i)]) {
       fail_("mps::gather: output shape mismatch");

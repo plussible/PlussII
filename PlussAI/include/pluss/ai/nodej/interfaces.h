@@ -3,7 +3,17 @@
 #include "pluss/ai/nodej/dataset.h"
 #include "MSharp/RangeView.h"
 
+#include <optional>
+
 namespace pluss::ai::nodej {
+
+// Where a fitted model should go, or what type it should compute in. A `dry` pass only asks whether it can, so that a
+// model made of several parts moves all of them or none.
+struct Placement {
+  std::optional<Platform> platform{};
+  std::optional<ScalarType> type{};
+  bool dry = false;
+};
 
 class EstimatorBase {
 public:
@@ -17,12 +27,29 @@ public:
   [[nodiscard]] virtual StatusOr<Series> assess(const LabeledBatch& batch,
                                                 const AssessOptions& options = {}) const = 0;
 
+  // Moves what the model learned, or converts it to Float32 or Float64. Data given to the model afterwards must match.
+  Status to(Platform platform) { return move_all_({.platform = platform}); }
+  Status to(ScalarType type) { return move_all_({.type = type}); }
+  virtual Status place(const Placement& where) {
+    (void)where;
+    return Status::not_implemented("Moving this estimator is not supported yet.");
+  }
+
   [[nodiscard]] virtual StatusOr<std::vector<Series>> dump_state() const {
-    return StatusOr<std::vector<Series>>(Status::not_implemented("dump_state() is not implemented for this estimator."));
+    return StatusOr<std::vector<Series>>(Status::not_implemented("dump_state() is not supported yet for this estimator."));
   }
   virtual Status load_state(pluss::msharp::RangeView::Series state) {
     (void)state;
-    return Status::not_implemented("load_state() is not implemented for this estimator.");
+    return Status::not_implemented("load_state() is not supported yet for this estimator.");
+  }
+
+private:
+  Status move_all_(Placement where) {
+    where.dry = true;
+    Status possible = place(where);
+    if (!possible.ok()) return possible;
+    where.dry = false;
+    return place(where);
   }
 };
 
@@ -60,12 +87,29 @@ public:
     return learn(batch, options);
   }
 
+  // Moves what the model learned, or converts it to Float32 or Float64. Data given to the model afterwards must match.
+  Status to(Platform platform) { return move_all_({.platform = platform}); }
+  Status to(ScalarType type) { return move_all_({.type = type}); }
+  virtual Status place(const Placement& where) {
+    (void)where;
+    return Status::not_implemented("Moving this transformer is not supported yet.");
+  }
+
   [[nodiscard]] virtual StatusOr<std::vector<Series>> dump_state() const {
-    return StatusOr<std::vector<Series>>(Status::not_implemented("dump_state() is not implemented for this transformer."));
+    return StatusOr<std::vector<Series>>(Status::not_implemented("dump_state() is not supported yet for this transformer."));
   }
   virtual Status load_state(pluss::msharp::RangeView::Series state) {
     (void)state;
-    return Status::not_implemented("load_state() is not implemented for this transformer.");
+    return Status::not_implemented("load_state() is not supported yet for this transformer.");
+  }
+
+private:
+  Status move_all_(Placement where) {
+    where.dry = true;
+    Status possible = place(where);
+    if (!possible.ok()) return possible;
+    where.dry = false;
+    return place(where);
   }
 };
 

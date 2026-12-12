@@ -414,7 +414,7 @@ class search::Search final {
       custom = objective.fn(fold_batch.test.y, prediction);
     }
     const Series fold_metrics =
-        trained.assess_series(fold_batch.test, assess_options).to(ScalarType::Float64).reshape({metric_count});
+        trained.assess_series(fold_batch.test, assess_options).reshape({metric_count});
     return FoldCellOutcome_{
         FoldAssessResult{
             .metrics = fold_metrics,

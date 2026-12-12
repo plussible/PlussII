@@ -137,7 +137,7 @@ Strided<K> walk(std::span<const std::int64_t> shape, const Series* const (&opera
 template <class T>
 T* data(const Series& s) { return reinterpret_cast<T*>(s.device_data()); }
 
-// A complex number, laid out as std::complex and torch lay one out. std::complex has no device code.
+// A complex number, laid out as std::complex lays one out. std::complex has no device code.
 template <class T>
 struct Cx {
   T re, im;

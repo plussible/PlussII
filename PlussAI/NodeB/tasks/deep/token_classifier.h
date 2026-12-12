@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/ai/compute.h"
 #include "pluss/ai/nodeb/runtime.h"
 
 #include <memory>
@@ -42,6 +43,7 @@ struct TokenClassifierOptions {
   std::int64_t epochs = 60;
   double learning_rate = 5e-3;
   std::uint64_t seed = 0;
+  pluss::ai::TrainPlatform platform = pluss::ai::TrainPlatform::CPU;
 };
 
 // `token_labels[d][t]` is the gold label for `docs[d].tokens[t]`, or an

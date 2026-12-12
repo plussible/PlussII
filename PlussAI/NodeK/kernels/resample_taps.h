@@ -14,7 +14,7 @@
 
 namespace pluss::ai::detail::plane {
 
-constexpr int kMaxPrecisionBits = 22;  // fraction bits of the integer weights, as torch bounds them
+constexpr int kMaxPrecisionBits = 22;  // fraction bits of the integer weights
 constexpr int kWeightBits = 15;        // magnitude bits of an int16 weight
 
 // The taps of one pass: output position i reads index[i * width + j] with weight[i * width + j] for j < count[i].

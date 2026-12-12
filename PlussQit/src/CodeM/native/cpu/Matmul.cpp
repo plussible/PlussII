@@ -265,8 +265,7 @@ Series matmul(const Series& a, const Series& b) {
     return matmul_2d_core_(a.reshape({1, k}), b.reshape({k, 1})).reshape({});
   }
 
-  // Fold the batch of the larger operand into one GEMM instead of looping over pages, as libtorch's
-  // _matmul_impl / should_fold does (aten/src/ATen/native/LinearAlgebra.cpp): [..., n, k] @ [k, p]
+  // Fold the batch of the larger operand into one GEMM instead of looping over pages: [..., n, k] @ [k, p]
   // (or @ [k]) is a single [rows, k] @ [k, p] product.
   if (a.dim() >= 3 && (b.dim() == 2 || b.dim() == 1)) {
     const std::int64_t k = a.sizes().back();

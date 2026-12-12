@@ -3,12 +3,15 @@
 // candidate feature is scored at once with Series operations, and only the chosen split is read back.
 #pragma once
 
+#include "pluss/detail/portable_random.h"
+#include "dtype.h"
 #include "pluss/ai/nodej/builders.h"
 #include "pluss/codem/series_factory.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <random>
 #include <utility>
 #include <vector>
 
@@ -31,6 +34,21 @@ struct Split {
 };
 
 constexpr double kGainTie = 1e-15;  // gains this close are one: the lower feature, then the lower threshold, wins
+
+// Gains within this of each other are one. A gain comes from running sums, and a sum of n numbers carries rounding of
+// about n times what the type can resolve (a parallel scan on a GPU rounds differently from the host's one-by-one sum),
+// so splits that are equal in exact arithmetic, such as those from duplicated rows, must still count as tied.
+inline double gain_tie(ScalarType type, double top, std::int64_t rows) {
+  return std::max(kGainTie, 4.0 * static_cast<double>(rows) * ::pluss::ai::epsilon_of(type) * std::abs(top));
+}
+
+// An impurity or gain this small is rounding, not information: fixed in 64-bit, and in a shorter type the square of what
+// the type can resolve of the largest label (a mean of equal labels is only that close to them).
+inline double impurity_floor(const Series& labels) {
+  if (labels.scalar_type() == ScalarType::Float64) return 1e-14;
+  const double reach = 4.0 * ::pluss::ai::epsilon_of(labels.scalar_type()) * std::max(1.0, labels.abs().max().item<double>());
+  return std::max(1e-14, reach * reach);
+}
 
 inline bool better(const Split& candidate, const Split& incumbent) {
   if (!candidate.valid) return false;
@@ -64,6 +82,18 @@ inline std::vector<double> host_reals(const Series& values) {
 
 inline std::vector<std::int64_t> host_indices(const Series& values) {
   return values.to(pluss::pCPU).to(ScalarType::Int64).contiguous().host<std::int64_t>().array().data;
+}
+
+// `count` rows drawn with the chance each weight gives, where the weights are: the draw of a discrete distribution
+// (one uniform number per row from `rng`, placed among the running totals), so the numbers come from the host stream and
+// the placing is done where the weights are.
+inline Series weighted_draw(std::mt19937_64& rng, const Series& weights, std::int64_t count) {
+  const std::int64_t n = weights.numel();
+  const Series running = weights.cumsum(0);
+  const Series totals = running.div(running.select(0, n - 1));
+  std::vector<double> u(static_cast<std::size_t>(count));
+  for (double& v : u) v = ::pluss::detail::portable_unit(rng);
+  return ranked_among(totals, reals_on(u, weights.platform()).to(totals.scalar_type()), true).clamp(0, n - 1);
 }
 
 // The node each row of `x` [rows, features] ends in, as an index Series where `x` is.
@@ -161,7 +191,7 @@ struct Sorted {
 
 inline Sorted sort_columns(const Series& x, const Rows& rows, const std::vector<std::int64_t>& features) {
   const Series block = x.index_select(0, rows.device).index_select(1, indices_on(features, x.platform()));
-  const Series order = block.argsort(0).contiguous();
+  const Series order = block.argsort(0, false, true).contiguous();
   return {block.gather(0, order).contiguous(), order};
 }
 
@@ -194,7 +224,7 @@ inline Split best_split(const Series& gains, const Sorted& sorted, const std::ve
   if (!(top > none)) return best;
 
   // Feature by feature, thresholds rising: the first position within a tie of the top is the one to take.
-  const Series near_top = scored.transpose(0, 1).contiguous().reshape({k * (n - 1)}).ge(top - kGainTie);
+  const Series near_top = scored.transpose(0, 1).contiguous().reshape({k * (n - 1)}).ge(top - gain_tie(gains.scalar_type(), top, n));
   const std::int64_t at = near_top.to(ScalarType::Int64).argmax().item<std::int64_t>();
   const std::int64_t column = at / (n - 1);
   const std::int64_t row = at % (n - 1);

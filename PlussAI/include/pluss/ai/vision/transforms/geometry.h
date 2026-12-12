@@ -55,13 +55,12 @@ struct WarpOptions {
 // Turns the image counter-clockwise by `angle` degrees.
 ::pluss::Series rotate(const ::pluss::Series& image, double angle, const WarpOptions& options = {});
 
-// Turns clockwise by `angle` degrees, shears by {x, y} degrees, scales, then moves by {x, y} pixels, as torchvision's
-// affine does. The output has the input's size.
+// Turns clockwise by `angle` degrees, shears by {x, y} degrees, scales, then moves by {x, y} pixels. The output has the input's size.
 ::pluss::Series affine(const ::pluss::Series& image, double angle, std::array<double, 2> translate, double scale,
                        std::array<double, 2> shear, const WarpOptions& options = {});
 
 // Boxes of a picture, [N, 4] (x1, y1, x2, y2) in pixels, with the picture's size. Every transform above that moves
-// pixels also takes boxes and moves them to match, as torchvision.transforms.v2 does: cut to the new picture, and after a
+// pixels also takes boxes and moves them to match: cut to the new picture, and after a
 // rotation or affine warp the upright box around the moved corners. A box that left the picture ends up with no width or
 // height (ops::keep_large finds the rest).
 struct Boxes {

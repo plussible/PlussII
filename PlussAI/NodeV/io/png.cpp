@@ -48,7 +48,7 @@ void write_bytes(png_structp codec, png_bytep from, png_size_t count) {
   bytes->insert(bytes->end(), from, from + count);
 }
 
-// Asks libpng to deliver the channels of `mode`, and returns how many that is. Grey levels use torchvision's weights.
+// Asks libpng to deliver the channels of `mode`, and returns how many that is. Grey levels use the usual luma weights.
 int request_channels(png_structp codec, png_infop info, ImageReadMode mode, int color, int depth) {
   const bool palette = color == PNG_COLOR_TYPE_PALETTE;
   const bool has_color = (color & PNG_COLOR_MASK_COLOR) != 0;

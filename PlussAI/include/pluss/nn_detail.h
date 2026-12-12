@@ -43,10 +43,8 @@ inline void require_training_float_dtype_(ScalarType dtype, const char* what, co
 }
 
 // PARAMETERS (unlike the loss they feed into, which must stay real-valued
-// for "minimize" to mean anything) may additionally be complex -- matching
-// real torch, whose Adam/AdamW/RMSprop/NAdam/Adagrad/SGD all accept complex
-// Parameters (verified live: torch.optim.Adam trains a complex64 Parameter
-// correctly). Deliberately a SEPARATE function from
+// for "minimize" to mean anything) may additionally be complex (Adam/AdamW/RMSprop/NAdam/Adagrad/SGD
+// all accept complex Parameters). Deliberately a SEPARATE function from
 // is_training_float_dtype_ rather than widening it in place: loss/target/
 // prediction dtype checks throughout Loss.h reuse that one and must keep
 // rejecting complex, since a loss value has to be real to have a

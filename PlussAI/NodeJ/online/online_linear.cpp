@@ -1,4 +1,6 @@
 #include "pluss/ai/nodej/online.h"
+
+#include "../core/dtype.h"
 #include "pluss/ai/nodej/balance.h"
 
 #include "pluss/codem/series_factory.h"
@@ -16,15 +18,11 @@ using pluss::Config;
 using pluss::ScalarType;
 
 [[nodiscard]] Config f64_on(Platform platform) {
-  return Config{}.with_dtype(ScalarType::Float64).with_platform(platform);
+  return Config{}.with_dtype(wide_on(platform)).with_platform(platform);
 }
 
 [[nodiscard]] Config i64_on(Platform platform) {
   return Config{}.with_dtype(ScalarType::Int64).with_platform(platform);
-}
-
-[[nodiscard]] bool all_finite(const Series& x) {
-  return x.isfinite().all().item<bool>();
 }
 
 [[nodiscard]] bool training_balance_requested(const TrainOptions& options) {
@@ -50,10 +48,6 @@ using pluss::ScalarType;
   return balanced_or;
 }
 
-[[nodiscard]] bool has_nan(const Series& x) {
-  return x.isnan().any().item<bool>();
-}
-
 struct DenseFeatureMatrix {
   Series x_rows = pluss::series::undefined();
   std::int64_t sample_count = 0;
@@ -74,7 +68,7 @@ struct DenseFeatureMatrix {
   out.feature_count = batch.feature_count();
   out.original_platform = batch.x.platform();
 
-  Series x = batch.x.to(ScalarType::Float64);
+  Series x = batch.x.to(wide_for(batch.x));
   if (batch.layout == ObservationLayout::Columns) x = x.transpose(0, 1);
   if (x.sizes().size() != 2 || x.sizes()[0] != out.sample_count || x.sizes()[1] != out.feature_count) {
     return StatusOr<DenseFeatureMatrix>(
@@ -106,7 +100,7 @@ struct BinaryLabelEncoding {
     return StatusOr<BinaryLabelEncoding>(Status::shape_mismatch(std::string(where) + " label count must match sample count."));
   }
 
-  const Series y64 = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+  const Series y64 = batch.y.to(wide_for(batch.y)).reshape({batch.y.numel()});
   if (has_nan(y64)) {
     return StatusOr<BinaryLabelEncoding>(
         Status::invalid_argument(std::string(where) + " does not support NaN labels."));
@@ -120,9 +114,9 @@ struct BinaryLabelEncoding {
 
   const Series idx0 = pluss::series::arange(0, 1, i64_on(classes.platform()));
   const Series idx1 = pluss::series::arange(1, 2, i64_on(classes.platform()));
-  const double negative = classes.index_select(0, idx0).reshape({1}).host<double>().front();
-  const double positive = classes.index_select(0, idx1).reshape({1}).host<double>().front();
-  const Series y01 = y64.eq(positive).to(ScalarType::Float64);
+  const double negative = value_of(classes.index_select(0, idx0));
+  const double positive = value_of(classes.index_select(0, idx1));
+  const Series y01 = widen(y64.eq(positive));
 
   BinaryLabelEncoding out{};
   out.y01 = y01;
@@ -143,12 +137,12 @@ struct BinaryLabelEncoding {
   if (y_raw.numel() != expected_samples) {
     return StatusOr<Series>(Status::shape_mismatch(std::string(where) + " label count must match sample count."));
   }
-  const Series y64 = y_raw.to(ScalarType::Float64).reshape({expected_samples});
+  const Series y64 = y_raw.to(wide_for(y_raw)).reshape({expected_samples});
   if (has_nan(y64)) {
     return StatusOr<Series>(Status::invalid_argument(std::string(where) + " does not support NaN labels."));
   }
-  const Series is_neg = y64.eq(negative_label).to(ScalarType::Float64);
-  const Series is_pos = y64.eq(positive_label).to(ScalarType::Float64);
+  const Series is_neg = widen(y64.eq(negative_label));
+  const Series is_pos = widen(y64.eq(positive_label));
   const Series valid = is_neg.add(is_pos);
   if (!valid.eq(1.0).all().item<bool>()) {
     return StatusOr<Series>(
@@ -188,7 +182,7 @@ struct BinaryLabelEncoding {
   const Series scores = design.matmul(weights.reshape({weights.numel(), 1})).reshape({n});
   const Series ypm = y01.mul(2.0).sub(1.0);
   const Series margin = ypm.mul(scores).mul(-1.0).add(1.0);
-  const Series active = margin.gt(0.0).to(ScalarType::Float64);
+  const Series active = widen(margin.gt(0.0));
   const Series coeff = ypm.mul(active).mul(-1.0);
   Series grad = design.transpose(0, 1).matmul(coeff.reshape({n, 1})).div(static_cast<double>(n)).reshape({weights.numel()});
 
@@ -253,7 +247,7 @@ struct BinaryLabelEncoding {
                                         double positive_label,
                                         Platform out_platform,
                                         ScalarType out_dtype) {
-  const Series mask = scores.ge(0.0).to(ScalarType::Float64);
+  const Series mask = widen(scores.ge(0.0));
   const Series labels = mask.mul(positive_label - negative_label).add(negative_label);
   return labels.to(out_platform, out_dtype);
 }
@@ -262,23 +256,23 @@ struct BinaryLabelEncoding {
                                               const Series& labels01,
                                               const Series& probs,
                                               const std::vector<MetricKind>& requested) {
-  const Series y = truth01.to(ScalarType::Float64).reshape({truth01.numel()});
-  const Series yh = labels01.to(ScalarType::Float64).reshape({labels01.numel()});
-  const Series p = probs.to(ScalarType::Float64).reshape({probs.numel()});
+  const Series y = truth01.to(wide_for(truth01)).reshape({truth01.numel()});
+  const Series yh = labels01.to(wide_for(labels01)).reshape({labels01.numel()});
+  const Series p = probs.to(wide_for(probs)).reshape({probs.numel()});
   if (y.numel() == 0 || yh.numel() != y.numel() || p.numel() != y.numel()) {
     return StatusOr<Series>(Status::shape_mismatch("binary assess requires equal non-empty vectors."));
   }
 
   constexpr double eps = 1e-12;
-  const Series yb = y.ge(0.5).to(ScalarType::Float64);
-  const Series yhb = yh.ge(0.5).to(ScalarType::Float64);
+  const Series yb = widen(y.ge(0.5));
+  const Series yhb = widen(yh.ge(0.5));
   const Series clipped = p.clamp(eps, 1.0 - eps);
   const Series tp = yb.mul(yhb).sum();
   const Series tn = yb.mul(-1.0).add(1.0).mul(yhb.mul(-1.0).add(1.0)).sum();
   const Series fp = yb.mul(-1.0).add(1.0).mul(yhb).sum();
   const Series fn = yb.mul(yhb.mul(-1.0).add(1.0)).sum();
-  const Series accuracy = yb.eq(yhb).to(ScalarType::Float64).mean();
-  const Series zero = pluss::series::zeros_like(tp, ScalarType::Float64);
+  const Series accuracy = widen(yb.eq(yhb)).mean();
+  const Series zero = pluss::series::zeros_like(tp, wide_for(tp));
   const Series recall = pluss::series::where(tp.add(fn).gt(0.0), tp.div(tp.add(fn)), zero);
   const Series precision = pluss::series::where(tp.add(fp).gt(0.0), tp.div(tp.add(fp)), zero);
   const Series f1 = pluss::series::where(precision.add(recall).gt(0.0), precision.mul(recall).mul(2.0).div(precision.add(recall)), zero);
@@ -349,14 +343,14 @@ struct BinaryLabelEncoding {
   if (out.empty()) return StatusOr<Series>(pluss::make_series(std::vector<double>{}, {0}, f64_on(y.platform())));
   Series merged = out.front();
   for (std::size_t i = 1; i < out.size(); ++i) merged = merged.unite({out[i]}, 0);
-  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(y.platform(), ScalarType::Float64));
+  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(y.platform(), wide_on(y.platform())));
 }
 
 [[nodiscard]] StatusOr<Series> regression_metrics(const Series& truth,
                                                   const Series& pred,
                                                   const std::vector<MetricKind>& requested) {
-  const Series y = truth.to(ScalarType::Float64).reshape({truth.numel()});
-  const Series yp = pred.to(ScalarType::Float64).reshape({pred.numel()});
+  const Series y = truth.to(wide_for(truth)).reshape({truth.numel()});
+  const Series yp = pred.to(wide_for(pred)).reshape({pred.numel()});
   if (y.numel() == 0 || yp.numel() != y.numel()) {
     return StatusOr<Series>(Status::shape_mismatch("regression assess requires equal non-empty vectors."));
   }
@@ -395,7 +389,7 @@ struct BinaryLabelEncoding {
   if (out.empty()) return StatusOr<Series>(pluss::make_series(std::vector<double>{}, {0}, f64_on(y.platform())));
   Series merged = out.front();
   for (std::size_t i = 1; i < out.size(); ++i) merged = merged.unite({out[i]}, 0);
-  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(y.platform(), ScalarType::Float64));
+  return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(y.platform(), wide_on(y.platform())));
 }
 
 [[nodiscard]] Status validate_classifier_online_options(const OnlineLinearOptions& options) {
@@ -545,7 +539,7 @@ StatusOr<Series> OnlineLinearClassifier::infer_scores(const FeatureBatch& batch,
   if (!all_finite(scores)) {
     return StatusOr<Series>(Status::numerical_failure("OnlineLinearClassifier::infer_scores produced non-finite scores."));
   }
-  return StatusOr<Series>(scores.to(matrix.original_platform, ScalarType::Float64));
+  return StatusOr<Series>(scores.to(matrix.original_platform, wide_on(matrix.original_platform)));
 }
 
 StatusOr<Series> OnlineLinearClassifier::infer(const FeatureBatch& batch, const InferOptions& options) const {
@@ -569,7 +563,7 @@ StatusOr<Series> OnlineLinearClassifier::assess(const LabeledBatch& batch, const
   StatusOr<Series> pred_or = infer(batch.features);
   if (!pred_or.ok()) return StatusOr<Series>(pred_or.status());
 
-  const Series pred01 = pred_or.value().to(ScalarType::Float64).eq(positive_label_).to(ScalarType::Float64);
+  const Series pred01 = widen(widen(pred_or.value()).eq(positive_label_));
   std::vector<MetricKind> metrics = options.metrics;
   if (metrics.empty()) metrics = {MetricKind::Accuracy};
   return binary_metrics(y01, pred01, score_or.value().sigmoid(), metrics);
@@ -597,7 +591,7 @@ Status OnlineLinearRegressor::learn(const LabeledBatch& batch, const TrainOption
   if (has_nan(matrix.x_rows)) {
     return Status::invalid_argument("OnlineLinearRegressor::learn does not support NaN features.");
   }
-  const Series y = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+  const Series y = batch.y.to(wide_for(batch.y)).reshape({batch.y.numel()});
   if (y.numel() != matrix.sample_count) {
     return Status::shape_mismatch("OnlineLinearRegressor::learn label count must match sample count.");
   }
@@ -636,7 +630,7 @@ Status OnlineLinearRegressor::advance(const LabeledBatch& batch, const TrainOpti
     return Status::invalid_argument("OnlineLinearRegressor::advance does not support NaN features.");
   }
 
-  const Series y = batch.y.to(ScalarType::Float64).reshape({batch.y.numel()});
+  const Series y = batch.y.to(wide_for(batch.y)).reshape({batch.y.numel()});
   if (y.numel() != matrix.sample_count) {
     return Status::shape_mismatch("OnlineLinearRegressor::advance label count must match sample count.");
   }
@@ -687,7 +681,7 @@ StatusOr<Series> OnlineLinearRegressor::infer(const FeatureBatch& batch, const I
   if (!all_finite(pred)) {
     return StatusOr<Series>(Status::numerical_failure("OnlineLinearRegressor::infer produced non-finite predictions."));
   }
-  return StatusOr<Series>(pred.to(matrix.original_platform, ScalarType::Float64));
+  return StatusOr<Series>(pred.to(matrix.original_platform, wide_on(matrix.original_platform)));
 }
 
 StatusOr<Series> OnlineLinearRegressor::assess(const LabeledBatch& batch, const AssessOptions& options) const {

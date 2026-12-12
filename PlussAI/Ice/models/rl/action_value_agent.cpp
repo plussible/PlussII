@@ -1,3 +1,4 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/ice/models/rl/action_value_agent.h"
 #include "Ice/core/device_checks.h"
 
@@ -103,7 +104,7 @@ constexpr std::string_view kLoadContext = "pluss::ai::ice::models::ActionValueAg
   std::iota(order.begin(), order.end(), 0);
   if (shuffle) {
     std::mt19937_64 rng(seed);
-    std::shuffle(order.begin(), order.end(), rng);
+    ::pluss::detail::portable_shuffle(order.begin(), order.end(), rng);
   }
   const auto holdout =
       std::clamp<std::int64_t>(static_cast<std::int64_t>(std::llround(static_cast<double>(count) * holdout_ratio)),
@@ -429,7 +430,7 @@ void ActionValueAgent::learn(const ActionValueBatch& train,
       std::int64_t train_total_rows = 0;
       if (options.shuffle) {
         std::mt19937_64 rng(options.seed + static_cast<std::uint64_t>(epoch));
-        std::shuffle(order.begin(), order.end(), rng);
+        ::pluss::detail::portable_shuffle(order.begin(), order.end(), rng);
       }
 
       for (std::size_t begin = 0; begin < order.size(); begin += static_cast<std::size_t>(options.batch_size)) {
@@ -549,10 +550,8 @@ std::int64_t ActionValueAgent::act(const Series& observation,
                 "pluss::ai::ice::models::ActionValueAgent::act: observation must be [observation_size] or [1, observation_size].");
   }
   std::mt19937_64 rng(seed);
-  std::uniform_real_distribution<double> chance(0.0, 1.0);
-  if (chance(rng) < epsilon) {
-    std::uniform_int_distribution<std::int64_t> action_dist(0, options_.action_count - 1);
-    return action_dist(rng);
+  if (::pluss::detail::portable_unit(rng) < epsilon) {
+    return static_cast<std::int64_t>(::pluss::detail::portable_below(rng, static_cast<std::uint64_t>(options_.action_count)));
   }
   const Series q = predict(row);
   return q.argmax(1).to(pluss::pCPU, ScalarType::Int64).host<std::int64_t>().front();

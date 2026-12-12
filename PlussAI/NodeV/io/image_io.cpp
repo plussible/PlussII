@@ -58,7 +58,7 @@ Series opaque(const Series& color) {
   return filled<float>(shape, dtype, 1.0f);
 }
 
-// Grey for a picture just read. Unlike the grayscale transform, which follows torchvision and drops fractions, this
+// Grey for a picture just read. Unlike the grayscale transform, which drops fractions, this
 // rounds, so a grey picture stored as colour comes back exactly.
 Series file_grey(const Series& color) {
   const ScalarType dtype = color.scalar_type();

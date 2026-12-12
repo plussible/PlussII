@@ -221,39 +221,6 @@ DistillationHint parse_distillation_hint(std::string_view value) {
       "nlp::detail::parse_distillation_hint: unknown hint '" + std::string(value) + "'.");
 }
 
-void initialize_sequence_state(SequenceTaskState& state,
-                               const std::vector<Doc>& docs,
-                               bool use_lemmas,
-                               bool lowercase,
-                               bool skip_punct,
-                               SequenceHead head,
-                               SequencePooling pooling,
-                               std::int64_t width,
-                               std::uint64_t seed) {
-  PLUSS_CALL_GUARD();
-  state = SequenceTaskState{};
-  state.indexer = runtime::Indexer(sequence_options(use_lemmas, lowercase, skip_punct));
-  const auto learn = state.indexer.learn(docs);
-  if (!learn.ok()) {
-    ::pluss::ai::nodeb::detail::fail(
-        "nlp::detail::initialize_sequence_state: " + learn.message);
-  }
-  state.table = runtime::EmbeddingTable(runtime::EmbeddingOptions{
-      .width = width,
-      .use_positions = true,
-      .learned_positions = true,
-      .max_positions = 4096,
-      .cfg = Config{}.with_dtype(ScalarType::Float32).with_platform(pluss::pCPU),
-      .seed = seed,
-  });
-  state.table.reset(static_cast<std::int64_t>(state.indexer.vocabulary().size()),
-                    state.indexer.pad_id());
-  state.head = head;
-  state.pooling = pooling;
-  state.width = width;
-  state.ready = true;
-}
-
 std::vector<std::vector<std::vector<double>>> encode_docs(
     const SequenceTaskState& state,
     const std::vector<Doc>& docs) {

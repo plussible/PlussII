@@ -65,7 +65,7 @@ public:
                                                .groups = args.groups,
                                                .bias = args.bias}) {}
 
-  // Re-randomizes weight and bias in place, as torch initializes them.
+  // Re-randomizes weight and bias in place.
   void reset_parameters() {
     detail::reset_kernel_(weight_, bias_, ::pluss::detail::nn::floating_cfg_(options_.cfg), options_.seed);
   }

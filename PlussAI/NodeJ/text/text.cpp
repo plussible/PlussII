@@ -1,6 +1,8 @@
 #include "pluss/ai/nodej/text.h"
+#include "../core/dtype.h"
 
 #include "CodeN/native/cpu/TextKernels.h"
+#include "../core/dtype.h"
 #include "pluss/codem/series_factory.h"
 
 #include <algorithm>
@@ -299,7 +301,7 @@ StatusOr<FeatureBatch> LexiconMapper::map_tfidf_dense(pluss::msharp::RangeView::
   FeatureBatch base = base_or.move_value();
   const std::int64_t rows = base.sample_count();
   const std::int64_t cols = base.feature_count();
-  std::vector<double> x = base.x.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>().array().data;
+  std::vector<double> x = host_values(base.x.to(pluss::pCPU, ScalarType::Float64).contiguous());
 
   const double n_docs = static_cast<double>(std::max<std::int64_t>(learned_document_count_, 1));
   std::vector<double> idf(static_cast<std::size_t>(cols), 1.0);

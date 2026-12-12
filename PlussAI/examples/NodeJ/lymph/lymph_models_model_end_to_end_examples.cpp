@@ -20,7 +20,7 @@ void append_named_route() {
   model.append(lymph::prep::stage::standard_scaler(), lymph::prep::route::names({"income"}));
   model.learn_(x, y);
   std::cout << "append_named trained=" << std::boolalpha << model.trained()
-            << " predictions=" << model.infer(x).size().item<std::int64_t>() << '\n';
+            << " predictions=" << model.infer(x).size().items<std::int64_t>().front() << '\n';
 }
 // END APPEND 1
 
@@ -54,7 +54,7 @@ void append_categorical_encoder() {
   model.append(lymph::prep::stage::one_hot_encoder(), lymph::prep::route::names({"tier"}));
   model.learn_(rows, contract);
   std::cout << "append_encoder trained=" << std::boolalpha << model.trained()
-            << " predictions=" << model.infer(rows, contract).size().item<std::int64_t>() << '\n';
+            << " predictions=" << model.infer(rows, contract).size().items<std::int64_t>().front() << '\n';
 }
 // END APPEND 3
 
@@ -102,7 +102,7 @@ void prepare_categorical_encoding() {
   model.prepare().encode(lymph::prep::route::names({"tier"}));
   model.learn_(rows, contract);
   std::cout << "prepare_encode trained=" << std::boolalpha << model.trained()
-            << " predictions=" << model.infer(rows, contract).size().item<std::int64_t>() << '\n';
+            << " predictions=" << model.infer(rows, contract).size().items<std::int64_t>().front() << '\n';
 }
 // END PREPARE 3
 
@@ -114,7 +114,7 @@ void learn_mutates_current_model() {
   auto model = lymph::models::tree::decision_tree_classifier({.max_depth = 2});
   model.learn_(x, y);
   std::cout << "learn_mutating trained=" << std::boolalpha << model.trained()
-            << " predictions=" << model.infer(x).size().item<std::int64_t>() << '\n';
+            << " predictions=" << model.infer(x).size().items<std::int64_t>().front() << '\n';
 }
 // END LEARN 1
 
@@ -141,7 +141,7 @@ void learn_from_a_labelled_dataframe() {
   auto model = lymph::models::tree::decision_tree_classifier({.max_depth = 2});
   model.learn_(rows, contract);
   std::cout << "learn_dataframe trained=" << std::boolalpha << model.trained()
-            << " predictions=" << model.infer(rows, contract).size().item<std::int64_t>() << '\n';
+            << " predictions=" << model.infer(rows, contract).size().items<std::int64_t>().front() << '\n';
 }
 // END LEARN 3
 
@@ -151,7 +151,7 @@ void infer_feature_dataframe() {
   const DataFrame x({{"score", Shelf(pluss::make_series({1, 2, 8, 9}, {4}, cfg))}});
   const auto y = pluss::make_series({0, 0, 1, 1}, {4}, cfg);
   const auto model = lymph::models::tree::decision_tree_classifier({.max_depth = 2}).learn(x, y);
-  std::cout << "infer_features cases=" << model.infer(x).size().item<std::int64_t>() << '\n';
+  std::cout << "infer_features cases=" << model.infer(x).size().items<std::int64_t>().front() << '\n';
 }
 // END INFER 1
 
@@ -164,7 +164,7 @@ void infer_labelled_dataframe_contract() {
   contract.feature_names = {"score"};
   contract.label_feature = "defaulted";
   const auto model = lymph::models::tree::decision_tree_classifier({.max_depth = 2}).learn(rows, contract);
-  std::cout << "infer_dataframe cases=" << model.infer(rows, contract).size().item<std::int64_t>() << '\n';
+  std::cout << "infer_dataframe cases=" << model.infer(rows, contract).size().items<std::int64_t>().front() << '\n';
 }
 // END INFER 2
 
@@ -174,7 +174,7 @@ void infer_scores_instead_of_labels() {
   const DataFrame x({{"score", Shelf(pluss::make_series({1, 2, 8, 9}, {4}, cfg))}});
   const auto y = pluss::make_series({0, 0, 1, 1}, {4}, cfg);
   const auto model = lymph::models::tree::decision_tree_classifier({.max_depth = 2}).learn(x, y);
-  std::cout << "infer_scores cases=" << model.infer_scores(x).size().item<std::int64_t>() << '\n';
+  std::cout << "infer_scores cases=" << model.infer_scores(x).size().items<std::int64_t>().front() << '\n';
 }
 // END INFER 3
 

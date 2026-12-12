@@ -1,3 +1,4 @@
+// Adopted in part from torchvision.
 #include <pluss/ai/vision/transforms/color.h>
 #include <pluss/ai/vision/transforms/convert.h>
 
@@ -94,7 +95,7 @@ Series adjust_saturation(const Series& image, double factor) {
   return blend(image, grayscale(image).to(working(image)), factor);
 }
 
-// To hue, saturation and value, the hue turned, and back, step for step as torchvision does it.
+// To hue, saturation and value, the hue turned, and back.
 Series adjust_hue(const Series& image, double shift) {
   const std::int64_t channels = check_colour(image, "adjust_hue");
   PLUSS_CHECK(shift >= -0.5 && shift <= 0.5, "vision::adjust_hue: the shift must lie in -0.5..0.5");

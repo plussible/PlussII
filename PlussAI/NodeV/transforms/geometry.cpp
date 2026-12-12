@@ -1,3 +1,4 @@
+// Adopted in part from torchvision.
 #include <pluss/ai/vision/transforms/geometry.h>
 #include <pluss/ai/grid.h>
 #include <pluss/ai/vision/transforms/convert.h>
@@ -32,8 +33,8 @@ Series resize(const Series& image, std::array<std::int64_t, 2> size, ResizeOptio
   const std::int64_t channels = shape[shape.size() - 3];
   Series batch = image.contiguous().reshape({images, channels, height, width});
 
-  // torchvision resizes UInt8 images with a bilinear filter through float and rounds; its bicubic and nearest paths
-  // work on the bytes themselves.
+  // UInt8 images are resized with a bilinear filter through float and rounded; the bicubic
+  // and nearest paths work on the bytes themselves.
   const bool through_float = image.scalar_type() == ScalarType::UInt8 && options.mode == InterpolationMode::Bilinear;
   if (through_float) batch = batch.to(ScalarType::Float32);
   Series out = interpolate(batch, size, how);
@@ -115,7 +116,7 @@ Series vflip(const Series& image) {
 
 namespace {
 
-// torchvision's inverse affine matrix: for each output pixel, measured from the centre, where it comes from.
+// The inverse affine matrix: for each output pixel, measured from the centre, where it comes from.
 std::array<double, 6> inverse_matrix(std::array<double, 2> center, double angle, std::array<double, 2> translate,
                                      double scale, std::array<double, 2> shear) {
   const double radians = std::numbers::pi / 180.0;
@@ -207,7 +208,7 @@ Series quarter_turns(const Series& image, int turns) {
   return image.transpose(rows, columns).flip(columns).contiguous();
 }
 
-// The size that holds the whole turned image, computed as torchvision (after Pillow) does.
+// The size that holds the whole turned image, as Pillow does.
 std::array<std::int64_t, 2> turned_size(const std::array<double, 6>& matrix, std::int64_t rows, std::int64_t columns) {
   const float half_w = 0.5f * static_cast<float>(columns), half_h = 0.5f * static_cast<float>(rows);
   std::array<std::int64_t, 2> size{};

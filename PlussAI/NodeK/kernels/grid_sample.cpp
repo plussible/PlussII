@@ -26,7 +26,7 @@ Series grid_sample(const Series& input, const Series& grid, const SampleOptions&
   // The grid's x (axis 0) or y (axis 1) as pixel positions, [N, places].
   const auto positions = [&](std::int64_t axis, std::int64_t extent) {
     const Series g = grid.slice(3, axis, axis + 1).reshape({samples, places}).to(dtype);
-    // torch's order of operations, so that a position exactly between two pixels rounds the same way.
+    // The order of operations is chosen so that a position exactly between two pixels rounds the same way.
     const Series at = options.align_corners ? g.add(1.0).mul(static_cast<double>(extent - 1) / 2.0)
                                             : g.add(1.0).mul(static_cast<double>(extent) / 2.0).sub(0.5);
     return options.padding == SamplePadding::Border ? at.clamp(0.0, static_cast<double>(extent - 1)) : at;

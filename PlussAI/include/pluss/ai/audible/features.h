@@ -1,6 +1,6 @@
 #pragma once
 
-// What models learn from, with torchaudio's definitions and defaults. All are differentiable.
+// What models learn from. All are differentiable.
 
 #include <pluss/ai/audible/features/decibels.h>
 #include <pluss/ai/audible/features/deltas.h>

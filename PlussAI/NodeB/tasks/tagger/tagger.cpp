@@ -274,6 +274,7 @@ void TaggerStage::learn(const std::vector<Doc>& docs,
                                        .lowercase = options_.lowercase,
                                        .width = options_.sequence_width,
                                        .seed = options_.sequence_seed,
+                                       .platform = options_.platform,
                                    });
   }
   impl_ = std::move(next);

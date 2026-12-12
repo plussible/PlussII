@@ -68,13 +68,13 @@ inline void validate_options_(const Options& options) {
   if (raw_scores.dim() == 2 && raw_scores.sizes().size() == 2 && raw_scores.sizes()[1] > 1) {
     const std::int64_t n = raw_scores.sizes()[0];
     const std::int64_t c = raw_scores.sizes()[1];
-    const Series scores = raw_scores.to(ScalarType::Float64).reshape({n, c});
+    const Series scores = raw_scores.to(::pluss::ai::compute_type(raw_scores)).reshape({n, c});
     const Series shifted = scores.sub(scores.amax(1, true));
     const Series expv = shifted.exp();
     return expv.div(expv.sum(1, true).clamp_min(1e-12)).amax(1, false).reshape({n});
   }
 
-  const Series scores = raw_scores.to(ScalarType::Float64).reshape({raw_scores.numel()});
+  const Series scores = raw_scores.to(::pluss::ai::compute_type(raw_scores)).reshape({raw_scores.numel()});
   const double lo = scores.amin().reshape({1}).host<double>().front();
   const double hi = scores.amax().reshape({1}).host<double>().front();
   const Series prob = (std::isfinite(lo) && std::isfinite(hi) && lo >= 0.0 && hi <= 1.0)
@@ -167,7 +167,7 @@ class Runner final {
 
     const ::pluss::Platform label_platform = batch.y.platform();
     const Series all_idx = detail::index_series_(n, label_platform);
-    Series labels = batch.y.to(ScalarType::Float64).reshape({n});
+    Series labels = batch.y.to(::pluss::ai::compute_type(batch.y)).reshape({n});
     Series has_label = labels.ne(options.unlabeled_label).reshape({n});
     if (has_label.to(ScalarType::Int64).sum().item<std::int64_t>() == 0) {
       ::pluss::throw_error("semi::model(...).run requires at least one initially labeled sample.");
@@ -220,7 +220,7 @@ class Runner final {
       }
 
       labels.index_put_({selected_full.to(labels.platform(), ScalarType::Int64)},
-                        selected_pred.to(labels.platform(), ScalarType::Float64).reshape({selected_full.numel()}),
+                        selected_pred.to(labels.platform(), labels.scalar_type()).reshape({selected_full.numel()}),
                         false);
       labeled_round.index_put_({selected_full.to(label_platform, ScalarType::Int64)},
                                pluss::series::full({selected_full.numel()},

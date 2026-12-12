@@ -851,7 +851,7 @@ bool run_nodej_cv_tune_checks(std::ostream* err = nullptr) {
         x,
         y,
         cv,
-        TrainOptions{},
+        lymph::TrainOptions{},
         assess,
         MetricKind::Rmse,
         TuneObjectivePolicy::Minimize,
@@ -919,7 +919,7 @@ bool run_nodej_cv_tune_checks(std::ostream* err = nullptr) {
     assess.metrics = {MetricKind::Rmse};
 
     auto tuned = lymph::selection::compare(
-        std::move(candidates), x, y, cv, TrainOptions{}, assess, MetricKind::Rmse, TuneObjectivePolicy::Minimize);
+        std::move(candidates), x, y, cv, lymph::TrainOptions{}, assess, MetricKind::Rmse, TuneObjectivePolicy::Minimize);
 
     const auto board = tuned.report.board();
     if (board.ncases() != static_cast<std::int64_t>(tuned.report.trials.size())) {
@@ -1011,8 +1011,8 @@ bool run_nodej_cv_tune_checks(std::ostream* err = nullptr) {
         make_linear_model,
         tune_x,
         y_series,
-        TrainOptions{},
-        AssessOptions{.metrics = {MetricKind::Rmse}},
+        lymph::TrainOptions{},
+        lymph::AssessOptions{.metrics = {MetricKind::Rmse}},
         MetricKind::Rmse,
         TuneObjectivePolicy::Minimize);
     if (exhaustive.report.trials.size() != 4) {
@@ -1033,8 +1033,8 @@ bool run_nodej_cv_tune_checks(std::ostream* err = nullptr) {
                              .run(make_linear_model,
                                   tune_x,
                                   y_series,
-                                  TrainOptions{},
-                                  AssessOptions{.metrics = {MetricKind::Rmse}},
+                                  lymph::TrainOptions{},
+                                  lymph::AssessOptions{.metrics = {MetricKind::Rmse}},
                                   MetricKind::Rmse,
                                   TuneObjectivePolicy::Minimize);
     if (sampled.report.trials.size() != 2) {

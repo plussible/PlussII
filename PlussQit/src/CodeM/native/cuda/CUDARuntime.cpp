@@ -1,3 +1,5 @@
+#include <cstdio>
+#include <string>
 #include "CodeM/native/cuda/CUDARuntime.h"
 
 #include <pluss/detail/result_read.h>
@@ -465,6 +467,26 @@ bool allocate_device(void** ptr, std::size_t nbytes) noexcept {
 #else
   return false;
 #endif
+}
+
+std::string describe_allocation_failure(std::size_t nbytes) {
+  const auto mebibytes = [](double bytes) {
+    char text[64];
+    std::snprintf(text, sizeof(text), "%.1f MiB", bytes / (1024.0 * 1024.0));
+    return std::string(text);
+  };
+  std::string message = "the GPU ran out of memory: " + mebibytes(static_cast<double>(nbytes)) + " were asked for";
+#if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && defined(PLUSSQIT_HAS_CUDA_RUNTIME_API) && PLUSSQIT_HAS_CUDA_RUNTIME_API
+  std::size_t free_bytes = 0;
+  std::size_t total_bytes = 0;
+  if (runtime_available() && cudaMemGetInfo(&free_bytes, &total_bytes) == cudaSuccess) {
+    message += " and " + mebibytes(static_cast<double>(free_bytes)) + " of " + mebibytes(static_cast<double>(total_bytes)) +
+               " are free";
+  }
+#endif
+  message += ". Use a smaller batch or smaller data, free Series you no longer need, or compute in Float32 instead of "
+             "Float64; or run on the CPU.";
+  return message;
 }
 
 bool free_device(void* ptr) noexcept {

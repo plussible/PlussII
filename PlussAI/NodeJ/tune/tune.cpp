@@ -1,6 +1,9 @@
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/nodej/tune.h"
+#include "../core/dtype.h"
 
 #include <algorithm>
+#include "../core/dtype.h"
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -71,7 +74,7 @@ void populate_tune_ledger(TuneReport& report);
   const std::int64_t i = index_or.value();
   const Series idx = pluss::series::arange(i, i + 1, Config{}.with_dtype(ScalarType::Int64).with_platform(assess.mean_metrics.platform()));
   const Series objective = assess.mean_metrics.reshape({assess.mean_metrics.numel()}).index_select(0, idx);
-  const double value = objective.reshape({1}).to(ScalarType::Float64).host<double>().front();
+  const double value = value_of(widen(objective.reshape({1})));
   if (!std::isfinite(value)) {
     return StatusOr<double>(Status::numerical_failure("tune objective value is non-finite."));
   }
@@ -286,7 +289,7 @@ void assign_objective_ranks(TuneReport& report) {
     indices[i] = static_cast<std::int64_t>(i);
   }
   std::mt19937_64 rng(compose_seed(random));
-  std::shuffle(indices.begin(), indices.end(), rng);
+  ::pluss::detail::portable_shuffle(indices.begin(), indices.end(), rng);
   const std::int64_t count = std::max<std::int64_t>(
       0,
       std::min<std::int64_t>(take, static_cast<std::int64_t>(indices.size())));
@@ -688,7 +691,7 @@ void normalize_feature_matrix(std::vector<std::vector<double>>& features) {
     for (std::size_t i = 0; i < used.size(); ++i) {
       if (!used[i]) pool.push_back(static_cast<std::int64_t>(i));
     }
-    std::shuffle(pool.begin(), pool.end(), rng);
+    ::pluss::detail::portable_shuffle(pool.begin(), pool.end(), rng);
     return pool.empty() ? -1 : pool.front();
   };
 

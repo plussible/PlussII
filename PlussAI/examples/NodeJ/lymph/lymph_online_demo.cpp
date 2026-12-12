@@ -14,7 +14,7 @@ using pluss::ai::nodej::LinearFamilyOptions;
 using pluss::ai::nodej::LinearObjective;
 using pluss::ai::nodej::ObservationLayout;
 using pluss::ai::nodej::RegularizationKind;
-using pluss::ai::nodej::TrainOptions;
+using pluss::ai::lymph::TrainOptions;
 using pluss::ai::lymph::models::OnlineLinearClassifier;
 using pluss::ai::lymph::OnlineLinearOptions;
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pluss/detail/portable_random.h"
 #include "pluss/ai/lymph/common.h"
 #include "pluss/ai/lymph/model.h"
 #include "pluss/ai/lymph/selection.h"
@@ -60,7 +61,7 @@ using FeatureRankOptions = ::pluss::ai::nodej::FeatureRankOptions;
 
 // ---------------------------------------------------------------------------
 // Permutation importance -- model-agnostic feature importance from an
-// ALREADY-TRAINED model, matching sklearn.inspection.permutation_importance:
+// ALREADY-TRAINED model:
 // shuffle one feature column at a time, re-score, and call the drop in score
 // that feature's importance. Unlike nodej::permutation_impact (which takes a
 // ModelSpec and trains it internally), this takes the lymph models::Model you
@@ -90,9 +91,10 @@ namespace detail {
                                               const Series& truth,
                                               const Series& prediction) {
   if (objective.is_custom()) return objective.fn(truth, prediction);
-  return task == TaskKind::Classification
-             ? metrics::classification::report(truth, prediction, {*objective.builtin}).values.host<double>().front()
-             : metrics::regression::report(truth, prediction, {*objective.builtin}).values.host<double>().front();
+  return small_values(task == TaskKind::Classification
+                          ? metrics::classification::report(truth, prediction, {*objective.builtin}).values
+                          : metrics::regression::report(truth, prediction, {*objective.builtin}).values)
+      .front();
 }
 
 [[nodiscard]] inline std::uint64_t splitmix64_(std::uint64_t x) {
@@ -110,7 +112,7 @@ namespace detail {
   std::vector<std::int64_t> order(static_cast<std::size_t>(n));
   std::iota(order.begin(), order.end(), std::int64_t{0});
   std::mt19937_64 rng(seed);
-  std::shuffle(order.begin(), order.end(), rng);
+  ::pluss::detail::portable_shuffle(order.begin(), order.end(), rng);
   return pluss::make_series(order, {n}, Config{}.with_dtype(ScalarType::Int64).with_platform(platform));
 }
 
@@ -132,8 +134,8 @@ namespace detail {
 } // namespace detail
 
 // `eval` is scored as-is with the model exactly as it was fit -- pass a
-// held-out split for an honest importance signal (the same way you would
-// hand permutation_importance test data in sklearn), or the training batch
+// held-out split for an honest importance signal (the way you would
+// hand any importance test its test data), or the training batch
 // when that is all you have. `objective` is a selection::Scorer: implicitly a
 // MetricKind, or selection::make_scorer("name", fn) for a custom metric.
 [[nodiscard]] inline PermutationImportance permutation_importance(const models::Model& model,
@@ -158,7 +160,7 @@ namespace detail {
   const double baseline = detail::score_prediction_(objective, task, eval.y, model.infer(eval.features));
 
   const Platform platform = eval.features.x.platform();
-  const Series x = eval.features.x.to(platform, ScalarType::Float64);
+  const Series x = eval.features.x.to(platform, ::pluss::ai::compute_type(eval.features.x));
   const std::uint64_t base_seed =
       options.random.deterministic ? options.random.seed : detail::splitmix64_(options.random.seed ^ 0xa3f1c2b5ULL);
 
@@ -207,11 +209,14 @@ namespace detail {
     stdev[static_cast<std::size_t>(f)] = std::sqrt(var / static_cast<double>(options.repeats));
   }
 
+  // The importances come back where the features are, in the type the model computed in.
   const Config f64_cpu = Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+  const ScalarType result_type = ::pluss::ai::compute_type(eval.features.x);
+  const auto where_features = [&](const Series& host) { return host.to(platform, result_type); };
   return PermutationImportance{
-      .importances_mean = pluss::make_series(mean, {n_features}, f64_cpu),
-      .importances_std = pluss::make_series(stdev, {n_features}, f64_cpu),
-      .importances = pluss::make_series(drops, {options.repeats, n_features}, f64_cpu),
+      .importances_mean = where_features(pluss::make_series(mean, {n_features}, f64_cpu)),
+      .importances_std = where_features(pluss::make_series(stdev, {n_features}, f64_cpu)),
+      .importances = where_features(pluss::make_series(drops, {options.repeats, n_features}, f64_cpu)),
       .objective_name = objective.name,
   };
 }
@@ -219,8 +224,8 @@ namespace detail {
 // ---------------------------------------------------------------------------
 // Recursive feature elimination -- repeatedly fit, rank the surviving
 // features by permutation importance, drop the least important `step` of
-// them, and refit, until `n_features_to_select` remain. Mirrors sklearn's
-// RFE loop (support_ / ranking_ semantics included); the one deliberate
+// them, and refit, until `n_features_to_select` remain. Recursive feature
+// elimination (support / ranking semantics included); the one deliberate
 // departure is the importance signal: lymph's models::Model spans model
 // families with no uniform coef_ / feature_importances_ accessor, so RFE
 // ranks by permutation_importance instead -- model-agnostic, and consistent
@@ -228,7 +233,7 @@ namespace detail {
 // ---------------------------------------------------------------------------
 
 struct RFEOptions {
-  // < 0 => half the starting features (sklearn's own default), floored to 1.
+  // < 0 => half the starting features (the usual default), floored to 1.
   std::int64_t n_features_to_select = -1;
   // Features eliminated per round; the final round eliminates fewer if
   // `step` would overshoot n_features_to_select.
@@ -243,7 +248,7 @@ struct RFEReport {
   // count -- support[i] true means feature i survived to the final model;
   // ranking[i] is 1 for a surviving feature, and higher the earlier a
   // feature was eliminated (least important features carry the highest
-  // numbers), matching sklearn's ranking_ convention.
+  // numbers).
   std::vector<bool> support{};
   std::vector<std::int64_t> ranking{};
   std::vector<std::int64_t> selected_feature_indices{};
@@ -292,9 +297,7 @@ struct RFEReport {
     const models::Model trained = model.learn(sub_batch, options.train_options);
     const PermutationImportance importance = permutation_importance(
         trained, sub_batch, objective, PermutationOptions{.repeats = options.importance_repeats, .random = options.random});
-    const auto values = importance.importances_mean.to(pluss::pCPU, ScalarType::Float64)
-                             .reshape({importance.importances_mean.numel()})
-                             .host<double>().array().data;
+    const std::vector<double> values = small_values(importance.importances_mean);  // one number per remaining feature
 
     // Ascending by importance: the front of `order` is least important, in
     // local (sub_batch) column order.

@@ -222,8 +222,7 @@ protected:
     if (clip.mode == GradientClipMode::ByValue) {
       // Elementwise clamp needs a total order over the gradient's own
       // values, which complex numbers don't have -- Series::clamp already
-      // rejects complex with a clear message (matches libtorch's own
-      // clip_grad_value_, verified live to fail identically: "clamp is not
+      // rejects complex with a clear message ("clamp is not
       // supported for complex types"), so this is a correct, deliberate
       // limitation to propagate, not something to work around here.
       return g.clamp(-clip.threshold, clip.threshold);
@@ -231,9 +230,8 @@ protected:
 
     // ByNorm never needs to ORDER the (possibly complex) gradient values
     // themselves -- it reduces to a real, non-negative scalar (the norm)
-    // and scales `g` by a real factor, which is why libtorch's own
-    // clip_grad_norm_ supports complex gradients (verified live) even
-    // though clip_grad_value_ does not. abs2() (|g|^2, real-valued even for
+    // and scales `g` by a real factor, which is why norm clipping
+    // supports complex gradients even though value clipping does not. abs2() (|g|^2, real-valued even for
     // complex g) in place of square() (g^2, itself complex and NOT the
     // magnitude) is the only change needed; for a real g, abs(g)^2 == g^2
     // exactly (abs() is a sign-bit no-op on IEEE floats), so this is a
@@ -427,31 +425,27 @@ protected:
     return x.defined() && pluss::codem::dtype_of(x.scalar_type()).is_complex();
   }
 
-  // Pluss's counterpart to torch's `torch.view_as_real`: reinterpret a
+  // View as real: reinterpret a
   // complex Series as a real one with a NEW trailing dimension of size 2
   // (index 0 = real part, index 1 = imaginary part), so every concrete
   // optimizer's existing (already Float64-verified, dtype-generic) formula
   // runs completely unchanged and applies independently to the real and
-  // imaginary channels -- exactly torch's own approach for complex
-  // parameters (verified by reading tools/optim/adam.py etc. in the local
-  // PyTorch checkout: `_view_as_real` is called on param/grad/exp_avg/
-  // exp_avg_sq/max_exp_avg_sqs before running the ordinary real update,
-  // because a complex gradient's second-moment estimate needs
+  // imaginary channels -- the approach for complex
+  // parameters (the ordinary real update runs on param/grad/exp_avg/
+  // exp_avg_sq/max_exp_avg_sqs, because a complex gradient's second-moment estimate needs
   // real(g)^2 and imag(g)^2 tracked SEPARATELY -- not |g|^2, which mixes
   // them, and not g^2, which is itself complex).
   //
   // Real (non-complex) input passes through unchanged, so call sites don't
   // need to branch.
   //
-  // UNLIKE torch's `view_as_real` (a true zero-copy view -- std::complex<T>
-  // and T[2] share layout, so aliasing is possible in principle), this is a
-  // COPY: CodeM has no reinterpret-cast-dtype view primitive today. Adding
-  // one would be a real, separate CodeM-level engineering project (storage/
-  // stride semantics, autodiff through a reinterpreted dtype boundary, and
-  // per-backend layout for MPS/CUDA) -- deliberately out of scope here.
-  // This still reaches the numerically identical values torch's view
-  // approach does, at the cost of `real()`/`imag()` extraction and a
-  // reconstruction on the way back (see view_as_complex_below) instead of a
+  // This is a COPY, not a zero-copy view (std::complex<T> and T[2] share
+  // layout, so aliasing is possible in principle): CodeM has no
+  // reinterpret-cast-dtype view primitive today. Adding one would be a
+  // separate CodeM-level project (storage/stride semantics, autodiff through
+  // a reinterpreted dtype boundary, and per-backend layout for MPS/CUDA) --
+  // out of scope here. A view would give numerically identical values; the
+  // copy costs `real()`/`imag()` extraction and a reconstruction on the way back (see view_as_complex_below) instead of a
   // free reinterpretation. `assign_parameter_`'s own final write is
   // similarly not the perf-critical path (once per step per parameter);
   // the actual moment-buffer arithmetic still runs entirely in the tracked/
@@ -610,9 +604,8 @@ private:
         ::pluss::throw_error(
             "pluss::ai::nn::optim::Optimizer: expected defined parameter Series for " + label);
       }
-      // Parameters may be floating OR complex (matching real torch: its
-      // Adam/AdamW/RMSprop/NAdam/Adagrad/SGD all accept complex
-      // Parameters, verified live). The LOSS a closure returns is a
+      // Parameters may be floating OR complex (Adam/AdamW/RMSprop/NAdam/Adagrad/SGD
+      // all accept complex Parameters). The LOSS a closure returns is a
       // separate, narrower check (require_training_float_dtype_, real-only
       // -- see Optimizer::step(closure)): a loss has to be real for
       // "minimize" to have a direction, even when the parameters producing

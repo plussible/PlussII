@@ -25,7 +25,7 @@ struct ImageFolderOptions {
 // A picture as a model takes it from a dataset: [channels, height, width] Float32 in 0..1, read with these options.
 ::pluss::Series read_input(const std::string& file, const ImageFolderOptions& options = {});
 
-// A folder with one subfolder per class: root/cat/1.png, root/dog/7.jpg, ... As in torchvision, the classes are the
+// A folder with one subfolder per class: root/cat/1.png, root/dog/7.jpg, ... The classes are the
 // subfolder names in sorted order, and a sample is its image [1, channels, height, width] and class number [1].
 // Files are read when a batch asks for them. JPEG, PNG and WebP files are taken, wherever they sit below the class.
 class ImageFolder final : public ::pluss::loader::Dataset {

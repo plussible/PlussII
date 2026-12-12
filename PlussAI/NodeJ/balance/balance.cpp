@@ -1,4 +1,6 @@
 #include "pluss/ai/nodej/balance.h"
+
+#include "../core/dtype.h"
 #include "pluss/ai/nodej/spatial_index.h"
 #include "pluss/ai/nodej/split.h"
 
@@ -19,15 +21,11 @@ using pluss::Config;
 using pluss::ScalarType;
 
 [[nodiscard]] Config f64_on(Platform platform) {
-  return Config{}.with_dtype(ScalarType::Float64).with_platform(platform);
+  return Config{}.with_dtype(wide_on(platform)).with_platform(platform);
 }
 
 [[nodiscard]] Config i64_on(Platform platform) {
   return Config{}.with_dtype(ScalarType::Int64).with_platform(platform);
-}
-
-[[nodiscard]] bool all_finite(const Series& x) {
-  return x.isfinite().all().item<bool>();
 }
 
 [[nodiscard]] std::uint64_t splitmix64(std::uint64_t x) {
@@ -67,7 +65,7 @@ using pluss::ScalarType;
                                                    const Series& class_weights) {
   const std::int64_t n = labels.numel();
   const std::int64_t k = class_labels.numel();
-  const Series membership = labels.reshape({n, 1}).eq(class_labels.reshape({1, k})).to(ScalarType::Float64);
+  const Series membership = widen(labels.reshape({n, 1}).eq(class_labels.reshape({1, k})));
   return membership.matmul(class_weights.reshape({k, 1})).reshape({n});
 }
 
@@ -76,7 +74,7 @@ using pluss::ScalarType;
                                                      const char* where) {
   const std::int64_t k = mix.class_count;
   const Platform platform = mix.labels.platform();
-  const Series counts = mix.counts.to(platform, ScalarType::Float64).reshape({k});
+  const Series counts = mix.counts.to(platform, wide_on(platform)).reshape({k});
   if (target.kind == BalanceTargetKind::Keep) {
     return StatusOr<Series>(counts);
   }
@@ -88,7 +86,7 @@ using pluss::ScalarType;
     if (!target.counts.defined()) {
       return StatusOr<Series>(Status::invalid_argument(std::string(where) + " BalanceTarget.counts must be defined."));
     }
-    Series target_counts = target.counts.to(platform, ScalarType::Float64).reshape({target.counts.numel()});
+    Series target_counts = target.counts.to(platform, wide_on(platform)).reshape({target.counts.numel()});
     if (target_counts.numel() != k) {
       return StatusOr<Series>(Status::shape_mismatch(
           std::string(where) + " BalanceTarget.counts length must match class count."));
@@ -108,8 +106,8 @@ using pluss::ScalarType;
       return StatusOr<Series>(
           Status::invalid_argument(std::string(where) + " BalanceTarget.ratio must be finite and in (0, 1]."));
     }
-    const double c0 = counts.index_select(0, pluss::series::arange(0, 1, i64_on(platform))).reshape({1}).host<double>().front();
-    const double c1 = counts.index_select(0, pluss::series::arange(1, 2, i64_on(platform))).reshape({1}).host<double>().front();
+    const double c0 = value_of(counts.index_select(0, pluss::series::arange(0, 1, i64_on(platform))));
+    const double c1 = value_of(counts.index_select(0, pluss::series::arange(1, 2, i64_on(platform))));
     const double minority = std::min(c0, c1);
     const double majority = std::max(c0, c1);
     const double desired_minority = std::max(minority, std::ceil(target.ratio * majority));
@@ -164,7 +162,7 @@ using pluss::ScalarType;
     return StatusOr<Series>(
         Status::not_implemented(std::string(where) + " BlendNeighbors currently requires rank-2 feature matrices."));
   }
-  Series x = features.x.to(ScalarType::Float64);
+  Series x = features.x.to(wide_for(features.x));
   if (features.layout == ObservationLayout::Columns) {
     x = x.transpose(0, 1);
   }
@@ -194,10 +192,10 @@ using pluss::ScalarType;
   const std::int64_t n = labels.numel();
   const std::int64_t k = mix.class_count;
   if (!protect_small_classes) return pluss::series::ones({n}, Config{}.with_dtype(ScalarType::Bool).with_platform(labels.platform()));
-  const Series counts = mix.counts.to(labels.platform(), ScalarType::Float64).reshape({k});
+  const Series counts = mix.counts.to(labels.platform(), wide_on(labels.platform())).reshape({k});
   const Series min_count = counts.min().reshape({1});
-  const Series class_targetable = counts.gt(min_count).to(ScalarType::Float64).reshape({k});
-  const Series membership = labels.reshape({n, 1}).eq(mix.labels.reshape({1, k})).to(ScalarType::Float64);
+  const Series class_targetable = widen(counts.gt(min_count)).reshape({k});
+  const Series membership = widen(labels.reshape({n, 1}).eq(mix.labels.reshape({1, k})));
   return membership.matmul(class_targetable.reshape({k, 1})).reshape({n}).gt(0.0);
 }
 
@@ -219,9 +217,9 @@ using pluss::ScalarType;
     return StatusOr<Series>(Status::invalid_argument(std::string(where) + " BalanceTarget.clean_neighbors must be positive."));
   }
 
-  const Series y = labels.to(platform, ScalarType::Float64).reshape({n});
+  const Series y = labels.to(platform, wide_on(platform)).reshape({n});
   const Series removable = targetable_clean_mask(y, mix, target.protect_small_classes).reshape({n});
-  const Series dist2 = self_masked_distance2(feature_rows.to(feature_rows.platform(), ScalarType::Float64));
+  const Series dist2 = self_masked_distance2(feature_rows.to(feature_rows.platform(), wide_on(feature_rows.platform())));
   const Series sort_idx = dist2.argsort(1, false, true);
 
   Series remove_mask = pluss::series::zeros({n}, Config{}.with_dtype(ScalarType::Bool).with_platform(platform));
@@ -243,7 +241,7 @@ using pluss::ScalarType;
     const Series neighbor_idx = sort_idx.index_select(1, neighbor_cols).reshape({n, neighbor_count}).to(platform, ScalarType::Int64);
     const Series y_expand = y.reshape({1, n}).expand(std::vector<std::int64_t>{n, n});
     const Series neighbor_labels = y_expand.gather(1, neighbor_idx).reshape({n, neighbor_count});
-    const Series same = neighbor_labels.eq(y.reshape({n, 1})).to(ScalarType::Float64);
+    const Series same = widen(neighbor_labels.eq(y.reshape({n, 1})));
     Series agrees = pluss::series::undefined();
     if (target.clean_vote == BalanceCleanVote::AnyDisagreement) {
       agrees = same.min(1, false).reshape({n}).gt(0.0);
@@ -281,7 +279,7 @@ StatusOr<ClassMix> class_mix(const Series& labels) {
     return StatusOr<ClassMix>(Status::invalid_argument(std::string(where) + " requires at least one label."));
   }
 
-  Series y = labels.to(ScalarType::Float64).reshape({n});
+  Series y = labels.to(wide_for(labels)).reshape({n});
   if (!all_finite(y)) {
     return StatusOr<ClassMix>(Status::invalid_argument(std::string(where) + " labels must be finite."));
   }
@@ -292,8 +290,8 @@ StatusOr<ClassMix> class_mix(const Series& labels) {
     return StatusOr<ClassMix>(Status::invalid_argument(std::string(where) + " requires at least one class."));
   }
 
-  const Series membership = y.reshape({n, 1}).eq(classes.reshape({1, k})).to(ScalarType::Float64);
-  const Series counts = membership.sum(0, false).reshape({k}).to(y.platform(), ScalarType::Float64);
+  const Series membership = widen(y.reshape({n, 1}).eq(classes.reshape({1, k})));
+  const Series counts = membership.sum(0, false).reshape({k}).to(y.platform(), wide_on(y.platform()));
   if (counts.le(0.0).any().item<bool>()) {
     return StatusOr<ClassMix>(Status::internal(std::string(where) + " produced an empty class bucket."));
   }
@@ -301,14 +299,14 @@ StatusOr<ClassMix> class_mix(const Series& labels) {
   const Series total = counts.sum().reshape({1});
   const Series k_scalar = pluss::series::ones({1}, f64_on(y.platform())).mul(static_cast<double>(k));
   ClassMix out{};
-  out.labels = classes.to(y.platform(), ScalarType::Float64).reshape({k});
+  out.labels = classes.to(y.platform(), wide_on(y.platform())).reshape({k});
   out.counts = counts;
   out.proportions = counts.div(total.clamp_min(1.0)).reshape({k});
   out.inverse_frequency = total.div(k_scalar.mul(counts).clamp_min(1.0)).reshape({k});
   out.sample_count = n;
   out.class_count = k;
-  const double min_count = counts.min().reshape({1}).host<double>().front();
-  const double max_count = counts.max().reshape({1}).host<double>().front();
+  const double min_count = value_of(counts.min());
+  const double max_count = value_of(counts.max());
   out.imbalance_ratio = (min_count > 0.0 && std::isfinite(min_count) && std::isfinite(max_count))
                             ? max_count / min_count
                             : 1.0;
@@ -331,25 +329,25 @@ StatusOr<WeightPlan> resolve_weight_plan(const Series& labels,
   Status sample_status = validate_sample_weights(batch_sample_weights, n, where, "batch.sample_weights");
   if (!sample_status.ok()) return StatusOr<WeightPlan>(std::move(sample_status));
   if (batch_sample_weights.defined()) {
-    weights = weights.mul(batch_sample_weights.to(platform, ScalarType::Float64).reshape({n}));
+    weights = weights.mul(batch_sample_weights.to(platform, wide_on(platform)).reshape({n}));
   }
 
   sample_status = validate_sample_weights(options.sample_weights, n, where, "TrainOptions.sample_weights");
   if (!sample_status.ok()) return StatusOr<WeightPlan>(std::move(sample_status));
   if (options.sample_weights.defined()) {
-    weights = weights.mul(options.sample_weights.to(platform, ScalarType::Float64).reshape({n}));
+    weights = weights.mul(options.sample_weights.to(platform, wide_on(platform)).reshape({n}));
   }
   const Series resolved_sample_weights = weights.reshape({n});
 
   Series class_weights = pluss::series::ones({k}, f64_on(platform));
   if (options.class_weight == ClassWeightMode::Balanced) {
-    class_weights = mix.inverse_frequency.to(platform, ScalarType::Float64).reshape({k});
+    class_weights = mix.inverse_frequency.to(platform, wide_on(platform)).reshape({k});
   } else if (options.class_weight == ClassWeightMode::Custom) {
     if (!options.class_weights.defined()) {
       return StatusOr<WeightPlan>(Status::invalid_argument(
           std::string(where) + " TrainOptions.class_weights must be provided for ClassWeightMode::Custom."));
     }
-    class_weights = options.class_weights.to(platform, ScalarType::Float64).reshape({options.class_weights.numel()});
+    class_weights = options.class_weights.to(platform, wide_on(platform)).reshape({options.class_weights.numel()});
     if (class_weights.numel() != k) {
       return StatusOr<WeightPlan>(Status::shape_mismatch(
           std::string(where) + " TrainOptions.class_weights length must match detected class count."));
@@ -360,7 +358,7 @@ StatusOr<WeightPlan> resolve_weight_plan(const Series& labels,
     }
   }
 
-  weights = weights.mul(per_sample_from_class_weights(labels.to(platform, ScalarType::Float64).reshape({n}),
+  weights = weights.mul(per_sample_from_class_weights(labels.to(platform, wide_on(platform)).reshape({n}),
                                                       mix.labels,
                                                       class_weights));
 
@@ -371,16 +369,16 @@ StatusOr<WeightPlan> resolve_weight_plan(const Series& labels,
     return StatusOr<WeightPlan>(Status::invalid_argument(std::string(where) + " produced zero total training weight."));
   }
 
-  const double mean_weight = weights.mean().reshape({1}).host<double>().front();
+  const double mean_weight = value_of(weights.mean());
   if (!(std::isfinite(mean_weight) && mean_weight > 0.0)) {
     return StatusOr<WeightPlan>(Status::numerical_failure(std::string(where) + " produced invalid mean training weight."));
   }
   weights = weights.div(mean_weight).reshape({n});
 
   WeightPlan out{};
-  out.weights = weights.to(platform, ScalarType::Float64).reshape({n});
-  out.class_weights = class_weights.to(platform, ScalarType::Float64).reshape({k});
-  out.sample_weights = resolved_sample_weights.to(platform, ScalarType::Float64).reshape({n});
+  out.weights = weights.to(platform, wide_on(platform)).reshape({n});
+  out.class_weights = class_weights.to(platform, wide_on(platform)).reshape({k});
+  out.sample_weights = resolved_sample_weights.to(platform, wide_on(platform)).reshape({n});
   out.mix = std::move(mix);
   out.mean_weight = mean_weight;
   return StatusOr<WeightPlan>(std::move(out));
@@ -413,12 +411,12 @@ StatusOr<BalancePlan> plan_balance(const Series& labels, const BalanceTarget& ta
 
   StatusOr<Series> target_counts_or = resolve_target_counts(before, target, where);
   if (!target_counts_or.ok()) return StatusOr<BalancePlan>(target_counts_or.status());
-  const Series target_counts = target_counts_or.move_value().to(platform, ScalarType::Float64).reshape({k});
+  const Series target_counts = target_counts_or.move_value().to(platform, wide_on(platform)).reshape({k});
 
-  const Series y = labels.to(platform, ScalarType::Float64).reshape({n});
+  const Series y = labels.to(platform, wide_on(platform)).reshape({n});
   const Series all_indices = pluss::series::arange(0, n, i64_on(platform));
-  const std::vector<double> current = before.counts.to(pluss::pCPU, ScalarType::Float64).reshape({k}).host<double>().array().data;
-  const std::vector<double> desired = target_counts.to(pluss::pCPU, ScalarType::Float64).reshape({k}).host<double>().array().data;
+  const std::vector<double> current = host_values(before.counts.reshape({k}));
+  const std::vector<double> desired = host_values(target_counts.reshape({k}));
   const std::uint64_t seed = compose_seed(random);
 
   Series planned = pluss::series::undefined();
@@ -495,7 +493,7 @@ StatusOr<BalancePlan> plan_balance(const LabeledBatch& batch, const BalanceTarge
 
   const Platform platform = original_before.labels.platform();
   const std::int64_t n = original_before.sample_count;
-  const Series y = batch.y.to(platform, ScalarType::Float64).reshape({n});
+  const Series y = batch.y.to(platform, wide_on(platform)).reshape({n});
 
   StatusOr<Series> clean_keep_or = cleaned_keep_indices(feature_rows, y, target, original_before, where);
   if (!clean_keep_or.ok()) return StatusOr<BalancePlan>(clean_keep_or.status());
@@ -510,9 +508,9 @@ StatusOr<BalancePlan> plan_balance(const LabeledBatch& batch, const BalanceTarge
 
   StatusOr<Series> target_counts_or = resolve_target_counts(before, target, where);
   if (!target_counts_or.ok()) return StatusOr<BalancePlan>(target_counts_or.status());
-  const Series target_counts = target_counts_or.move_value().to(platform, ScalarType::Float64).reshape({k});
+  const Series target_counts = target_counts_or.move_value().to(platform, wide_on(platform)).reshape({k});
 
-  const std::vector<double> desired = target_counts.to(pluss::pCPU, ScalarType::Float64).reshape({k}).host<double>().array().data;
+  const std::vector<double> desired = host_values(target_counts.reshape({k}));
   const std::uint64_t seed = compose_seed(random);
 
   Series retained = pluss::series::undefined();
@@ -591,7 +589,7 @@ StatusOr<BalancePlan> plan_balance(const LabeledBatch& batch, const BalanceTarge
                                         .reshape({extra});
     const Series steps = pluss::series::rand({extra}, f64_on(platform), splitmix64(class_seed ^ 0x5eededULL)).reshape({extra});
     const Series label_pos = pluss::series::arange(ci, ci + 1, i64_on(platform));
-    const double label_value = before.labels.index_select(0, label_pos).reshape({1}).host<double>().front();
+    const double label_value = value_of(before.labels.index_select(0, label_pos));
     const Series labels_extra = pluss::series::ones({extra}, f64_on(platform)).mul(label_value).reshape({extra});
 
     synth_base = append_indices(std::move(synth_base), base_indices);
@@ -606,7 +604,7 @@ StatusOr<BalancePlan> plan_balance(const LabeledBatch& batch, const BalanceTarge
 
   Series after_labels = y.index_select(0, retained.to(platform, ScalarType::Int64)).reshape({retained.numel()});
   if (synth_labels.defined() && synth_labels.numel() > 0) {
-    after_labels = after_labels.unite({synth_labels.to(platform, ScalarType::Float64).reshape({synth_labels.numel()})}, 0);
+    after_labels = after_labels.unite({synth_labels.to(platform, wide_on(platform)).reshape({synth_labels.numel()})}, 0);
   }
   StatusOr<ClassMix> after_or = class_mix(after_labels);
   if (!after_or.ok()) return StatusOr<BalancePlan>(after_or.status());
@@ -617,8 +615,8 @@ StatusOr<BalancePlan> plan_balance(const LabeledBatch& batch, const BalanceTarge
   out.synthetic_base_indices = synth_base.defined() ? synth_base.to(platform, ScalarType::Int64).reshape({synth_base.numel()}) : pluss::series::undefined();
   out.synthetic_neighbor_indices =
       synth_neighbor.defined() ? synth_neighbor.to(platform, ScalarType::Int64).reshape({synth_neighbor.numel()}) : pluss::series::undefined();
-  out.synthetic_steps = synth_steps.defined() ? synth_steps.to(platform, ScalarType::Float64).reshape({synth_steps.numel()}) : pluss::series::undefined();
-  out.synthetic_labels = synth_labels.defined() ? synth_labels.to(platform, ScalarType::Float64).reshape({synth_labels.numel()}) : pluss::series::undefined();
+  out.synthetic_steps = synth_steps.defined() ? synth_steps.to(platform, wide_on(platform)).reshape({synth_steps.numel()}) : pluss::series::undefined();
+  out.synthetic_labels = synth_labels.defined() ? synth_labels.to(platform, wide_on(platform)).reshape({synth_labels.numel()}) : pluss::series::undefined();
   if (target.clean != BalanceCleanKind::None) {
     const Series all_indices = pluss::series::arange(0, n, i64_on(platform));
     const Series kept_mask = all_indices.reshape({n, 1}).eq(base_indices.reshape({1, base_indices.numel()})).any(1, false);
@@ -658,15 +656,15 @@ StatusOr<LabeledBatch> balance_rows(const LabeledBatch& batch, const BalanceTarg
   const std::int64_t p = batch.features.feature_count();
   const Series base_idx = plan.synthetic_base_indices.to(feature_rows.platform(), ScalarType::Int64).reshape({synth_count});
   const Series neighbor_idx = plan.synthetic_neighbor_indices.to(feature_rows.platform(), ScalarType::Int64).reshape({synth_count});
-  const Series steps = plan.synthetic_steps.to(feature_rows.platform(), ScalarType::Float64).reshape({synth_count, 1});
+  const Series steps = plan.synthetic_steps.to(feature_rows.platform(), wide_on(feature_rows.platform())).reshape({synth_count, 1});
   const Series base_x = feature_rows.index_select(0, base_idx).reshape({synth_count, p});
   const Series neighbor_x = feature_rows.index_select(0, neighbor_idx).reshape({synth_count, p});
   const Series synth_x_rows = base_x.add(neighbor_x.sub(base_x).mul(steps)).reshape({synth_count, p});
 
   if (batch.features.layout == ObservationLayout::Rows) {
-    out.features.x = out.features.x.to(synth_x_rows.platform(), ScalarType::Float64).unite({synth_x_rows}, 0);
+    out.features.x = out.features.x.to(synth_x_rows.platform(), wide_on(synth_x_rows.platform())).unite({synth_x_rows}, 0);
   } else {
-    out.features.x = out.features.x.to(synth_x_rows.platform(), ScalarType::Float64).unite({synth_x_rows.transpose(0, 1)}, 1);
+    out.features.x = out.features.x.to(synth_x_rows.platform(), wide_on(synth_x_rows.platform())).unite({synth_x_rows.transpose(0, 1)}, 1);
   }
   out.y = out.y.to(plan.synthetic_labels.platform(), plan.synthetic_labels.scalar_type())
               .reshape({out.y.numel()})
@@ -674,11 +672,11 @@ StatusOr<LabeledBatch> balance_rows(const LabeledBatch& batch, const BalanceTarg
               .to(batch.y.scalar_type());
 
   if (batch.sample_weights.defined()) {
-    const Series all_w = batch.sample_weights.to(feature_rows.platform(), ScalarType::Float64).reshape({batch.sample_weights.numel()});
+    const Series all_w = batch.sample_weights.to(feature_rows.platform(), wide_on(feature_rows.platform())).reshape({batch.sample_weights.numel()});
     const Series wb = all_w.index_select(0, base_idx).reshape({synth_count});
     const Series wn = all_w.index_select(0, neighbor_idx).reshape({synth_count});
     const Series synth_w = wb.add(wn).mul(0.5).reshape({synth_count});
-    out.sample_weights = out.sample_weights.to(feature_rows.platform(), ScalarType::Float64)
+    out.sample_weights = out.sample_weights.to(feature_rows.platform(), wide_on(feature_rows.platform()))
                              .reshape({out.sample_weights.numel()})
                              .unite({synth_w}, 0);
   }
