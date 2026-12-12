@@ -1,4 +1,5 @@
 #include "style_defaults.h"
+#include "raster.h"
 #include "pluss/pl/plusspl.h"
 #include "plotism/render/export_bridge.h"
 #include "plotism/spatex/spatex.h"
@@ -2335,7 +2336,14 @@ struct FiniteMinMax {
                              : 0.5 * (y_at(row - 1, col) + cy);
   const double y1 = row + 1 >= grid.rows ? cy + 0.5 * (cy - y_at(std::max<std::int64_t>(row - 1, 0), col))
                                          : 0.5 * (cy + y_at(row + 1, col));
-  return {{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}};
+  // A single column or row has no neighbour to measure a cell against: it is one unit across, or it would not be seen.
+  const bool one_column = grid.cols == 1;
+  const bool one_row = grid.rows == 1;
+  const double left = one_column ? cx - 0.5 : x0;
+  const double right = one_column ? cx + 0.5 : x1;
+  const double bottom = one_row ? cy - 0.5 : y0;
+  const double top = one_row ? cy + 0.5 : y1;
+  return {{{left, bottom}, {right, bottom}, {right, top}, {left, top}}};
 }
 
 [[nodiscard]] Rect inset(Rect rect, double left, double top, double right, double bottom) {
@@ -8641,9 +8649,97 @@ void append_placed_chunks(std::vector<PdfPlacedChunk>& placed,
   return pdf.str();
 }
 
+// The draw list as pixels: what emit_svg writes, drawn by the library itself.
+[[nodiscard]] bool paint_png(const DrawList& list, const std::string& path, std::int64_t width, std::int64_t height, std::int64_t dpi) {
+  const auto color = [](const Rgba& c) { return raster::Color{c.red, c.green, c.blue, c.alpha}; };
+  // Text is laid out with the widths of the font the SVG and PDF name; the built-in font is narrowed to fit them.
+  const auto named_width = [](std::string_view text, double size) {
+    double units = 0.0;
+    for (std::size_t i = 0; i < text.size();) {
+      const auto lead = static_cast<unsigned char>(text[i]);
+      units += lead < 0x80U ? pdf_glyph_width_units(PdfFontKind::Helvetica, lead) : look().fallback_glyph_width_units;
+      i += std::min<std::size_t>(utf8_char_length(lead), text.size() - i);
+    }
+    return size * units / 1000.0;
+  };
+  // Where the baseline of a subscript and a superscript sit, as shares of the line's size.
+  constexpr double kSubscriptDrop = 0.2;
+  constexpr double kSuperscriptRise = 0.4;
+
+  raster::Painter painter(width, height, list.extent.width, list.extent.height, color(list.background));
+  for (const DrawCommand& command : list.commands) {
+    std::visit(
+        [&](const auto& item) {
+          using Item = std::decay_t<decltype(item)>;
+          if constexpr (std::is_same_v<Item, ClipCommand>) {
+            if (item.begin) {
+              painter.clip(item.rect.x, item.rect.y, item.rect.width, item.rect.height);
+            } else {
+              painter.unclip();
+            }
+          } else if constexpr (std::is_same_v<Item, PathCommand>) {
+            raster::Rings rings;
+            const auto starts = item.subpath_starts.empty() ? std::vector<std::size_t>{0U} : item.subpath_starts;
+            for (std::size_t s = 0; s < starts.size(); ++s) {
+              const std::size_t end = s + 1 < starts.size() ? std::min(starts[s + 1], item.points.size()) : item.points.size();
+              std::vector<raster::Point> ring;
+              for (std::size_t i = starts[s]; i < end; ++i) ring.push_back({item.points[i].x, item.points[i].y});
+              if (!ring.empty()) rings.push_back(std::move(ring));
+            }
+            if (item.style.has_fill) painter.fill(rings, color(item.style.fill));
+            if (item.style.has_stroke) painter.stroke(rings, item.closed, item.style.stroke_width, color(item.style.stroke));
+          } else if constexpr (std::is_same_v<Item, TextCommand>) {
+            struct Piece {
+              std::string text;
+              double size, drop, x_scale, width;
+            };
+            std::vector<Piece> pieces;
+            double total = 0.0;
+            const auto runs = split_math_runs(item.text);
+            for (std::size_t i = 0; i < runs.size(); ++i) {
+              const auto& run = runs[i];
+              double size = item.size;
+              double drop = 0.0;
+              if (run.kind == MathRunKind::Subscript) {
+                size *= look().math_script_scale;
+                drop = kSubscriptDrop * item.size;
+              } else if (run.kind == MathRunKind::Superscript) {
+                size *= look().math_script_scale;
+                drop = -kSuperscriptRise * item.size;
+              } else if (run.kind == MathRunKind::StretchDelimiter) {
+                const double scale = stretch_delimiter_scale_for_context(runs, i);
+                size *= scale;
+                drop = -(scale - 1.0) * look().math_delimiter_shift_share * size;
+              }
+              const std::string text(run.text);
+              const double natural = raster::Painter::text_width(text, size);
+              const double x_scale = natural > 0.0 ? std::min(1.0, named_width(text, size) / natural) : 1.0;
+              pieces.push_back({text, size, drop, x_scale, natural * x_scale});
+              total += natural * x_scale;
+            }
+            double x = item.anchor.x;
+            if (item.align == TextCommand::Align::Middle) x -= total / 2.0;
+            if (item.align == TextCommand::Align::End) x -= total;
+            for (const Piece& piece : pieces) {
+              painter.text({x, item.anchor.y + piece.drop}, piece.text, piece.size, piece.x_scale, color(item.color),
+                           item.rotation_deg, {item.anchor.x, item.anchor.y});
+              x += piece.width;
+            }
+          }
+        },
+        command);
+  }
+  return painter.write_png(path, dpi);
+}
+
 } // namespace
 
 namespace plotism::render {
+
+bool save_png(const Studio& studio, std::string_view path, std::int64_t width, std::int64_t height, std::int64_t dpi) {
+  style::Scope scope(studio.style_options());
+  return paint_png(build_draw_list(studio), std::string(path), width, height, dpi);
+}
 
 std::string render_svg(const Studio& studio) {
   style::Scope scope(studio.style_options());
