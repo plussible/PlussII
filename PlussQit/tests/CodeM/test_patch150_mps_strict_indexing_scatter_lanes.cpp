@@ -182,7 +182,7 @@ TEST_CASE("MPS strict gather/scatter rejects unsupported non-exact lane", "[mps]
     (void)x_u64.gather(0, idx);
     FAIL("strict gather should fail for unsupported non-exact dtype lane");
   } catch (const std::exception& e) {
-    REQUIRE(std::string(e.what()).find("no native MPS kernel yet") != std::string::npos);
+    REQUIRE(std::string(e.what()).find("has no GPU kernel implementation yet") != std::string::npos);
   }
 
   // Int64 scatter has a native lane (exact 64-bit set); UInt64 still does not.
@@ -197,6 +197,6 @@ TEST_CASE("MPS strict gather/scatter rejects unsupported non-exact lane", "[mps]
     (void)base_u64.scatter(0, idx, src_u64);
     FAIL("strict scatter should fail for unsupported non-exact dtype lane");
   } catch (const std::exception& e) {
-    REQUIRE(std::string(e.what()).find("no native MPS kernel yet") != std::string::npos);
+    REQUIRE(std::string(e.what()).find("has no GPU kernel implementation yet") != std::string::npos);
   }
 }

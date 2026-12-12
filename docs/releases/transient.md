@@ -11,6 +11,7 @@ The latest validated development build. It carries no version number and is repl
 - Linux: a project folder that uses the Excel support links.
 - Linux downloads are built on an older system, so they also run on research clusters and other long-term installations (glibc 2.28 and newer).
 - `pluss` builds CUDA sources itself when asked (`--with cuda`).
+- GPU: an operation with no GPU kernel now raises on both CUDA and MPS, in one wording: `<platform>: '<op>' has no GPU kernel implementation yet. Please move the Series to the CPU with .to(Platform::CPU), or set PLUSS_<platform>_ALLOW_CPU_BRIDGE=1`. CUDA used to run such an operation on the CPU and warn once; with the switch set, both CUDA and MPS now run it on the CPU and warn once, in the same wording. `PLUSS_MPS_ALLOW_CPU_FALLBACK` still works as the older name of the MPS switch.
 - `pluss ask "question"` finds the documented methods and examples that match, and composes a program for the Series and DataFrame requests it knows. It is part of the download, written in C++, and needs no Python; nothing is sent anywhere unless you name a model with `--provider`.
 - Linux: programs build and run without the X11, FreeType, curl or SQLite packages, as on a server or a cluster. The X11 libraries of a desktop are picked up when a window is opened.
 - Plots: a heat map with a single row or column is drawn; it had no height or width before.

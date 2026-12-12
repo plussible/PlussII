@@ -1250,6 +1250,7 @@ sources = [
   "PlussQit/tests/CodeM/test_patch166_cuda_cublas_strict_route.cpp",
   "PlussQit/tests/CodeM/test_patch176_cuda_no_bridge_contract.cpp",
   "PlussQit/tests/CodeM/test_patch97_linalg_backend_info.cpp",
+  "PlussQit/tests/CodeM/test_gpu_fallback_message.cpp",
 ]
 deps = ["plussqit_codem", "catch2"]
 pch = "none"

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "CodeM/core/GpuFallback.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/OpsInternal.h"
 #include "CodeM/core/SeriesTape.h"
@@ -2191,12 +2192,12 @@ inline Series triangular_solve_mps_native_(
 }
 
 inline void require_mps_linalg_bridge_policy_(const char* op) {
+  const std::string name = std::string("linearalg::") + op;
   if (linearalg_mps_cpu_bridge_enabled()) {
+    pluss::codem::gpu_fallback::warn_once("MPS", name, "PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE");
     return;
   }
-  pluss::codem::throw_error(
-      std::string("subsp::linearalg::") + op +
-      ": MPS CPU bridge disabled by PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE policy");
+  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", name, "PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE"));
 }
 
 inline Series bridge_cpu_result_to_mps_(const Series& cpu_result, MpsBridgeOp op, const char* op_name) {

@@ -5,6 +5,7 @@
 #include <pluss/detail/result_read.h>
 
 #include "CodeM/core/Errors.h"
+#include "CodeM/core/GpuFallback.h"
 
 #include <array>
 #include <cctype>
@@ -316,7 +317,7 @@ const char* cudnn_provider_error_cstr() noexcept {
 }
 
 TransferPolicy transfer_policy() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_ALLOW_CPU_BRIDGE", true)
+  return parse_bool_env_("PLUSS_CUDA_ALLOW_CPU_BRIDGE", false)
       ? TransferPolicy::AllowCpuBridge
       : TransferPolicy::Strict;
 }
@@ -341,18 +342,8 @@ HostScope::HostScope() noexcept { ++host_scope_depth; }
 HostScope::~HostScope() { --host_scope_depth; }
 
 void note_cpu_fallback(std::string_view op) {
-  const std::string name(op);
-  PLUSS_CHECK(cpu_bridge_enabled(),
-              "CUDA: '" + name + "' has no GPU kernel yet, and PLUSS_CUDA_ALLOW_CPU_BRIDGE=0 forbids running it on "
-              "the CPU. Move the Series to the CPU yourself, or unset that variable.");
-  static std::mutex mutex;
-  static std::set<std::string> warned;
-  {
-    const std::lock_guard<std::mutex> lock(mutex);
-    if (!warned.insert(name).second) return;
-  }
-  pluss::codem::warn("CUDA: '" + name + "' has no GPU kernel yet, so it runs on the CPU, not the GPU (warned once per "
-                     "operation; PLUSS_CUDA_ALLOW_CPU_BRIDGE=0 makes this an error).");
+  PLUSS_CHECK(cpu_bridge_enabled(), pluss::codem::gpu_fallback::error_message("CUDA", op));
+  pluss::codem::gpu_fallback::warn_once("CUDA", op);
 }
 
 void note_host_access(const char* function) {
