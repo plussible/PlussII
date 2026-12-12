@@ -1,0 +1,157 @@
+# pluss ask
+
+[Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
+
+`pluss ask` composes code for supported PlussII tasks and finds API pages and examples for other questions. It reads the documentation bundled in your download
+without a network connection. When online, it checks the published documentation revision at most once every six hours,
+caches newer indexes and the pages it uses, and prefers those pages. Publishing new documentation makes it available to
+the CLI at its next check; you do not have to download a new binary just to read newer docs. `--refresh` checks now, and
+`--offline` uses cached or bundled material without contacting the website.
+
+This command uses Python 3's standard library; it needs no Python packages. Set `PLUSS_PYTHON` if Python 3 is not the
+default `python3` command on your machine (or `python` on Windows).
+
+By default it first tries a deterministic composer. One supported family accepts a numeric list such as
+`[1, 4, 9]` and combines documented one-dimensional `Series` transforms and reductions. The operations and natural
+language aliases are recorded in `PlussTils/docs/plussist/series_knowledge.json`; the composer checks each linked API
+signature against the current documentation's signature block before using it. Series and DataFrame workflows share
+typed action checks, so an action cannot consume a result of the wrong kind or shape. The composer refuses a request containing an extra task
+it does not understand, rather than silently dropping that task. If it cannot compose the request, it shows relevant
+documentation instead. A second family can load a CSV into a `DataFrame`, assign a scaled numeric feature, plot a line
+chart, save the chart as SVG, and save the updated CSV. Each generated call is checked against the current API reference.
+`--search` always selects the search-only path.
+
+No question or documentation is sent to an AI provider in these free modes, and no provider account is needed. For
+open-ended answers or programs, configure a local Ollama model or your own OpenAI API key. The selected
+pages and your question are then sent to that model. The response always lists its source pages and says that generated
+code has not been compiled. Use `pluss check` or `pluss run` to verify the result.
+
+## Usage
+
+```text
+pluss ask [--search] [--offline | --refresh] [--top 1..8] "question"
+pluss ask --provider ollama --model MODEL "question"
+pluss ask --provider openai --model MODEL "question"
+```
+
+`pluss ask` without a question prompts in a terminal. Use `pluss ask -` to read the question from standard input.
+`--search` explicitly keeps the search-only mode even if a provider was configured. `--top` controls how many pages
+the answer may draw from; the default is five. All modes print the documentation revision and source URLs.
+
+## Compose a Series program without a model
+
+```bash
+pluss ask --offline "Create a Series from [1, 4, 9], take square roots, then compute the sum and mean"
+```
+
+The generated program uses `make_series`, `sqrt`, `sum`, and `mean`. The composer checks the three method signatures
+against their API pages and prints those links under the program. Save it as `main.cpp`, then use `pluss check main.cpp`
+and `pluss run main.cpp` in a working SDK installation. The composer does not claim to have run the program itself.
+Running this example produces:
+
+```text
+sum = 6
+mean = 2
+```
+
+The Series composer understands a numeric list in square brackets and the operations listed in its knowledge file.
+It also composes absolute value, square, exponential, logarithm, sine, cosine, hyperbolic tangent, ReLU, cumulative sum,
+minimum, maximum, median, product, variance, and standard deviation. To extend it,
+add a documented operation and its aliases to that file; the method signature in the API reference must match. New
+documentation prose and signatures are picked up when published, but a **new composer operation requires an updated
+knowledge file in a PlussII download**. Other task families need a planner for their inputs and output types as well.
+
+A second combination transforms the Series and then branches into two reductions:
+
+```bash
+pluss ask --offline "Create a Series from [1, 2, 3], take natural logarithm, then compute mean and standard deviation"
+```
+
+The generated program was compiled and run against the PlussII 0.0.6 macOS SDK. It printed:
+
+```text
+mean = 0.597253
+std = 0.555548
+```
+
+The shared planner also tracks shape. A full `sum()` returns a scalar `Series`, so a shape-preserving unary method can
+follow it:
+
+```bash
+pluss ask --offline "Series [1, 4, 9] sum then square"
+```
+
+It generates `input.sum().square()` and prints `result = 196`. A one-dimensional-only operation such as `cumsum(0)`
+cannot follow that full reduction; Plussist declines the combination rather than emitting invalid code.
+
+## Compose a DataFrame workflow without a model
+
+```bash
+pluss ask --offline "Load monthly_sales.csv, add target as sales * 1.10, plot month against sales and target, save chart to sales_vs_target.svg and save data to monthly_sales_with_target.csv"
+```
+
+This plan names every input feature and output file. Plussist checks the `DataFrame`, plot accessor, and `Studio` API
+signatures, then writes a complete program. The input CSV must contain numeric `sales` and a `month` feature. This
+family deliberately requires those steps to be stated explicitly; a request with extra steps falls back to sourced
+documentation instead of producing incomplete code.
+
+For example, given `monthly_sales.csv` containing:
+
+```csv
+month,sales
+1,100
+2,120
+3,95
+```
+
+The generated program creates `sales_vs_target.svg` and writes:
+
+```csv
+month,sales,target
+1,100,110
+2,120,132
+3,95,104.5
+```
+
+This result was checked by compiling and running the generated program against the PlussII 0.0.6 macOS SDK.
+
+## Search without a model
+
+```bash
+pluss ask --search "How do I load CSV into a DataFrame and plot it?"
+```
+
+The command returns matching pages such as `DataFrame::load_csv` and `DataFrame::plot`, with signatures, a concise
+description, and links. It ranks exact names and titles above body mentions, and weights rarer matching terms more
+strongly. If you mistype a method name, it can suggest a close documented name without silently changing your request.
+It does not synthesize code in this mode. Add `--offline` if you want to use only documentation already on your
+machine.
+
+## Generate with a local model
+
+Install and run [Ollama](https://ollama.com/) yourself, then choose a model that can write C++:
+
+```bash
+pluss ask --provider ollama --model YOUR_INSTALLED_MODEL \
+  "Write a complete Series example that differentiates a function"
+```
+
+The default endpoint is `http://127.0.0.1:11434/api/chat`. Set `PLUSS_ASK_OLLAMA_URL` for another **local** Ollama
+port. The question and relevant docs go to the local server. Ollama's model must already be installed; `pluss ask`
+does not install or download models.
+
+## Generate with your own hosted API account
+
+Set `OPENAI_API_KEY` in your shell environment using your platform's usual secret handling, then run:
+
+```bash
+pluss ask --provider openai --model YOUR_MODEL \
+  "Build a Series example that computes a gradient and prints it"
+```
+
+This uses your API account and its charges. A ChatGPT subscription does not supply an API key. The key is read from
+the environment and is never passed as a command argument. `PLUSS_ASK_PROVIDER` and `PLUSS_ASK_MODEL` can set defaults
+so you can subsequently write `pluss ask "your question"`.
+
+The CLI uses the published docs as evidence, but a language model can still make mistakes. Check method signatures
+in the printed sources and compile generated programs before relying on them.

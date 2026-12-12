@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "description": "Checked Series workflow traces used to generalize operation-family chains. Each call is verified against its API reference when loaded.",
+  "examples": [
+    {"input_type": "Series1D", "steps": ["sqrt", "mean"], "output_type": "SeriesScalar"},
+    {"input_type": "Series1D", "steps": ["log", "sum"], "output_type": "SeriesScalar"},
+    {"input_type": "Series1D", "steps": ["sum", "square"], "output_type": "SeriesScalar"},
+    {"input_type": "Series1D", "steps": ["mean", "abs"], "output_type": "SeriesScalar"}
+  ]
+}

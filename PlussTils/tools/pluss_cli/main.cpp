@@ -381,6 +381,9 @@ void usage() {
             << "      --report[=page.html]    also write one page of everything it printed and showed (tables, plots)\n"
             << "      --parallel              run the programs at the same time (outputs printed whole, in order)\n"
             << "  pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)\n"
+            << "  pluss ask [--search | --provider ollama|openai --model name] question\n"
+            << "                                                     compose supported code, find docs, or ask your model\n"
+            << "      --offline | --refresh    use bundled docs only | check the published docs now\n"
             << "  pluss chronicle [N] [--include-source] [--stdout]  explain the last failure: what, where, and where to begin\n"
             << "  pluss chronicle -                                  the same for text piped in: program 2>&1 | pluss chronicle -\n"
             << "  pluss chronicle --list | --clear                   the failures kept on this machine (only here) | delete them\n"
@@ -2063,6 +2066,30 @@ int command_kernel(const std::vector<std::string>& args) {
   return outcome.code;
 }
 
+int command_ask(const std::vector<std::string>& args) {
+  const fs::path prefix = sdk_prefix();
+  const fs::path script = prefix / "share" / "pluss" / "ask" / "pluss_ask.py";
+  if (prefix.empty() || !fs::is_regular_file(script)) {
+    std::cerr << "pluss ask: this download does not include the Plussist command.\n";
+    return 1;
+  }
+#if defined(_WIN32)
+  const char* default_python = "python";
+#else
+  const char* default_python = "python3";
+#endif
+  const char* chosen = std::getenv("PLUSS_PYTHON");
+  std::vector<std::string> words{chosen != nullptr && *chosen != '\0' ? chosen : default_python,
+                                 script.string(), "--prefix", prefix.string()};
+  words.insert(words.end(), args.begin(), args.end());
+  const Outcome outcome = run_program(words, false);
+  if (outcome.code < 0 || outcome.code == 127) {
+    std::cerr << "pluss ask: Python 3 was not found. Install Python 3 or set PLUSS_PYTHON.\n";
+    return 1;
+  }
+  return outcome.code;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -2100,6 +2127,7 @@ int main(int argc, char** argv) {
     return command_project(prefix, args, false);
   }
   if (command == "check") return command_check(args);
+  if (command == "ask") return command_ask(args);
   if (command == "new") return command_new(args);
   if (command == "init") return command_init(args);
   if (command == "setup") return pluss_cli::setup::command(self_path(), args);

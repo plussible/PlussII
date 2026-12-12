@@ -41,7 +41,12 @@ if(PLUSS_BUNDLE_DOCS AND Python3_Interpreter_FOUND AND EXISTS ${CMAKE_CURRENT_SO
         OUTPUT_QUIET ERROR_QUIET
     )
     if(_pluss_docs_pack_result EQUAL 0 AND EXISTS ${CMAKE_BINARY_DIR}/docs/docs.pack)
-        install(FILES ${CMAKE_BINARY_DIR}/docs/docs.pack DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pluss/docs)
+        install(FILES ${CMAKE_BINARY_DIR}/docs/docs.pack ${CMAKE_BINARY_DIR}/docs/ask-index.json
+                ${CMAKE_CURRENT_SOURCE_DIR}/docs/plussist/series_knowledge.json
+                ${CMAKE_CURRENT_SOURCE_DIR}/docs/plussist/series_cases.json
+                ${CMAKE_CURRENT_SOURCE_DIR}/docs/plussist/dataframe_knowledge.json
+                ${CMAKE_CURRENT_SOURCE_DIR}/docs/plussist/dataframe_cases.json
+                DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pluss/docs)
     else()
         message(WARNING "Could not pack the documentation; doc() will download pages instead")
     endif()
@@ -80,6 +85,8 @@ if(PLUSS_BUILD_CLI)
         target_link_options(pluss_cli PRIVATE -Wl,-S)
     endif()
     install(TARGETS pluss_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES tools/pluss_cli/pluss_ask.py tools/pluss_cli/plussist_planner.py tools/pluss_cli/plussist_cases.py tools/pluss_cli/plussist_render.py
+            DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pluss/ask)
     # The Jupyter kernel that `pluss kernel install` registers.
     install(FILES tools/notebook/pluss_kernel.py tools/notebook/install_kernel.py tools/notebook/kernel_check.py tools/notebook/kernel_manage.py tools/notebook/engine.cpp tools/notebook/cell_check.py tools/notebook/make_library.py
             DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pluss/notebook)
