@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pluss/subsp/stats/distr.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <array>
@@ -76,15 +77,11 @@ inline Series zero_series_like(const Series& x) {
 }
 
 inline void require_all_true(const Series& mask, std::string_view message) {
-  if (!mask.all().item<bool>()) {
-    throw std::domain_error(std::string(message));
-  }
+  PLUSS_CHECK(mask.all().item<bool>(), std::string(message));
 }
 
 inline void require_positive_order(std::int64_t order, std::string_view op) {
-  if (order <= 0) {
-    throw std::invalid_argument(std::string(op) + ": order must be >= 1");
-  }
+  PLUSS_CHECK(order > 0, std::string(op) + ": order must be >= 1");
 }
 
 inline Series scalar_f64(double value) {
@@ -101,9 +98,7 @@ Series map_f64_like(const Series& x, Fn&& fn) {
 }
 
 inline double factorial(std::int64_t n) {
-  if (n < 0) {
-    throw std::invalid_argument("detail::factorial: n must be >= 0");
-  }
+  PLUSS_CHECK(n >= 0, "detail::factorial: n must be >= 0");
   double out = 1.0;
   for (std::int64_t i = 2; i <= n; ++i) {
     out *= static_cast<double>(i);
@@ -193,9 +188,7 @@ inline Series zero_only_cgf(const Series& t, std::string_view name) {
 }
 
 inline long double bernoulli_number(std::int64_t n) {
-  if (n < 0) {
-    throw std::invalid_argument("detail::bernoulli_number: n must be >= 0");
-  }
+  PLUSS_CHECK(n >= 0, "detail::bernoulli_number: n must be >= 0");
   std::vector<long double> a(static_cast<std::size_t>(n) + 1, 0.0L);
   for (std::int64_t m = 0; m <= n; ++m) {
     a[static_cast<std::size_t>(m)] = 1.0L / static_cast<long double>(m + 1);

@@ -207,8 +207,8 @@ int main() {
 
   try {
     (void)fluid::steady(fluid::network(looped(pluss::ScalarType::Float32)));
-  } catch (const std::exception &e) {
-    std::cout << "Float32 with the default tolerances: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "Float32 with the default tolerances: " << e.message() << "\n";
   }
   fluid::Options inspect;
   inspect.fail_on_nonconvergence = false;
@@ -225,7 +225,7 @@ Float64 head [60.000000, 59.002957, 58.118057, 58.146721, 57.917692]
 Float32 head [60.000000, 59.002956, 58.118057, 58.146721, 57.917694] (result is Float32: true)
 Float32 with the default tolerances: eng::fluid::steady: coupled hydraulic Newton solve did not converge
 with fail_on_nonconvergence false: converged 0.000000, iterations 40
-largest energy residual 1.82e-06 m
+largest energy residual 1.83e-06 m
 ```
 
 With tolerances of `1e-4` m and `1e-6` m³/s the `Float32` heads agree with the `Float64` heads to about `2e-6` m. With the defaults the solve spends all `40` iterations and raises, because single precision has a floor near `2e-6` m in the energy residual and the default asks for `1e-9`. Reading the residual with `fail_on_nonconvergence` set to false shows that floor, `1.82e-06` m, which is the number to set the tolerance above.

@@ -56,7 +56,7 @@ int main() {
 Output
 
 ```text
-12  24  36  48
+12  24  36  48  
 ```
 
 ### Example 2: no labels
@@ -149,11 +149,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   report([&] { (void)actuarial::triangle::cumulative(pluss::make_series({1.0, 2.0, 0.0, 0.0}, {2, 2}), pluss::series::undefined(), {}, {"12"}); });

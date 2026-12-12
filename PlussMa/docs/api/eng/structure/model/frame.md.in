@@ -26,7 +26,7 @@ An immutable `structure::Frame`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the coordinates do not have exactly two axes, the frame has fewer than two nodes, a node index is out of range, a member joins a node to itself or has zero length, a section value is not positive and finite, a density present is not positive, a per-member list does not end in the member count, or the batch axes cannot broadcast.
+Throws `pluss::Error` when the coordinates do not have exactly two axes, the frame has fewer than two nodes, a node index is out of range, a member joins a node to itself or has zero length, a section value is not positive and finite, a density present is not positive, a per-member list does not end in the member count, or the batch axes cannot broadcast.
 
 ## Interpretation and Use
 

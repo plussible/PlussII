@@ -59,8 +59,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -143,8 +143,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -230,8 +230,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -286,7 +286,6 @@ head_tolerance 1e-3: iterations 2
 head_tolerance 1e-6: iterations 3
 head_tolerance 1e-12: iterations 4
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="DemandMode.html">

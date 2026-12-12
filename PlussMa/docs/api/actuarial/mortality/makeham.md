@@ -182,11 +182,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   report([&] { (void)actuarial::mortality::makeham(pluss::make_series({60.0, 61.0, 62.0, 63.0}), -0.0005, 0.0001, 1.08); });
@@ -200,7 +197,7 @@ Output
 ```text
 makeham_force: a must be >= 0
 makeham_force: c must be > 1 for Gompertz-style age acceleration
-actuarial Operator is undefined
+actuarial Operator is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 ## See Also

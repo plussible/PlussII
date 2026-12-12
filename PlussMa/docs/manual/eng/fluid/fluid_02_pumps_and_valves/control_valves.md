@@ -258,8 +258,8 @@ static void attempt(const char *label, fluid::ValveKind kind, double setting) {
   try {
     (void)fluid::steady(fluid::network(with_valve(kind, setting)));
     std::cout << label << ": solved\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 

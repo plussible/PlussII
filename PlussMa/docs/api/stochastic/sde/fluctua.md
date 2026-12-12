@@ -21,7 +21,7 @@ The interval is divided into `options.steps` equal steps and advanced by the cho
 ## Parameters
 
 `const sde::DriftFn &mu`
-: `Series (double t, const Series &y, const Series &theta)`, the drift, shaped like `y`.
+: `(double t, const Series &y, const Series &theta) -> Series`, the drift, shaped like `y`.
 
 `const sde::DiffusionFn &sigma`
 : The same signature; the diffusion, shaped like `y`, one independent noise per entry.
@@ -265,14 +265,14 @@ int main() {
   bad.steps = 0;
   try {
     (void)sde::fluctua(drift, vol, y0, 0.0, 1.0, pluss::series::undefined(), bad);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
   try {
     (void)sde::fluctua(sde::DriftFn{}, vol, y0, 0.0, 1.0);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

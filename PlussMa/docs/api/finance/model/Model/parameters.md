@@ -196,8 +196,8 @@ int main() {
   mod::Model m = fin::model::make(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04});
   try {
     (void)(m.parameters(std::vector<double>{1.0, 0.04, 0.3, -0.7}));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

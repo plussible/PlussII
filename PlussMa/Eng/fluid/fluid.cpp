@@ -1,6 +1,7 @@
 #include "pluss/subsp/eng/fluid.h"
 
 #include "pluss/codem/series_factory.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <cmath>
@@ -65,14 +66,11 @@ Series batch_matrix(const Series &matrix, const Shape &batch) {
 }
 
 Series matvec(const Series &matrix, const Series &vector) {
-  if (matrix.scalar_type() != vector.scalar_type())
-    throw std::logic_error(
-        "eng::fluid: internal matrix/vector dtype mismatch for [" +
-        std::to_string(matrix.size(-2)) + ", " +
-        std::to_string(matrix.size(-1)) + "] x [" +
-        std::to_string(vector.size(-1)) +
-        "]: " + std::string(dtype_of(matrix.scalar_type()).name) + " versus " +
-        std::string(dtype_of(vector.scalar_type()).name));
+  PLUSS_CHECK(matrix.scalar_type() == vector.scalar_type(),
+              "eng::fluid: internal matrix/vector dtype mismatch for [" + std::to_string(matrix.size(-2)) + ", " +
+                  std::to_string(matrix.size(-1)) + "] x [" + std::to_string(vector.size(-1)) +
+                  "]: " + std::string(dtype_of(matrix.scalar_type()).name) + " versus " +
+                  std::string(dtype_of(vector.scalar_type()).name));
   return matrix.matmul(vector.unsqueeze(-1)).squeeze(-1);
 }
 
@@ -85,23 +83,18 @@ Series batch_diag(const Series &vector) {
 void inspect(const Series &value, std::int64_t width, const char *role,
              bool positive, ScalarType &dtype, Platform &platform,
              bool &have_config, Shape &batch) {
-  if (!value.defined() || value.dim() < 1 || value.size(-1) != width ||
-      !value.dtype().is_floating())
-    throw std::invalid_argument(std::string("eng::fluid::network: ") + role +
-                                " must be real floating [..., elements]");
-  if (!value.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string("eng::fluid::network: ") + role +
-                                " must be finite");
-  if (positive && !value.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(std::string("eng::fluid::network: ") + role +
-                                " must be positive");
+  PLUSS_CHECK(value.defined() && value.dim() >= 1 && value.size(-1) == width && value.dtype().is_floating(),
+              std::string("eng::fluid::network: ") + role + " must be real floating [..., elements]");
+  PLUSS_CHECK(value.isfinite().all().item<bool>(), std::string("eng::fluid::network: ") + role + " must be finite");
+  PLUSS_CHECK(!positive || value.gt(0.0).all().item<bool>(),
+              std::string("eng::fluid::network: ") + role + " must be positive");
 
   if (!have_config) {
     dtype = value.scalar_type();
     platform = value.platform();
     have_config = true;
   } else if (dtype != value.scalar_type() || platform != value.platform()) {
-    throw std::invalid_argument(
+    PLUSS_FAIL(
         "eng::fluid::network: all physical values must share dtype and "
         "platform");
   }
@@ -111,7 +104,7 @@ void inspect(const Series &value, std::int64_t width, const char *role,
     if (batch.empty())
       batch = current;
     else if (batch != current)
-      throw std::invalid_argument(
+      PLUSS_FAIL(
           "eng::fluid::network: non-scalar batches must have equal leading "
           "shapes");
   }
@@ -134,8 +127,7 @@ Series optional(const Series &value, const Shape &batch, std::int64_t width,
 }
 
 Series join_last(const std::vector<Series> &parts) {
-  if (parts.empty())
-    throw std::logic_error("eng::fluid: cannot join an empty link family");
+  PLUSS_CHECK(!parts.empty(), "eng::fluid: cannot join an empty link family");
   Series out = parts.front();
   for (std::size_t index = 1; index < parts.size(); ++index)
     out = out.unite({parts[index]}, -1);
@@ -146,27 +138,18 @@ void validate_topology(const std::vector<std::int64_t> &from,
                        const std::vector<std::int64_t> &to,
                        const std::vector<NodeKind> &kind, std::int64_t nodes) {
   const auto links = static_cast<std::int64_t>(from.size());
-  if (nodes < 2)
-    throw std::invalid_argument(
-        "eng::fluid::network: at least two nodes are required");
-  if (links < 1)
-    throw std::invalid_argument(
-        "eng::fluid::network: at least one link is required");
-  if (to.size() != from.size())
-    throw std::invalid_argument(
-        "eng::fluid::network: link endpoint arrays must have equal length");
+  PLUSS_CHECK(nodes >= 2, "eng::fluid::network: at least two nodes are required");
+  PLUSS_CHECK(links >= 1, "eng::fluid::network: at least one link is required");
+  PLUSS_CHECK(to.size() == from.size(), "eng::fluid::network: link endpoint arrays must have equal length");
 
   std::vector<std::vector<std::int64_t>> adjacency(
       static_cast<std::size_t>(nodes));
   for (std::int64_t link = 0; link < links; ++link) {
     const auto first = from[static_cast<std::size_t>(link)];
     const auto second = to[static_cast<std::size_t>(link)];
-    if (first < 0 || first >= nodes || second < 0 || second >= nodes)
-      throw std::invalid_argument(
-          "eng::fluid::network: link endpoint is outside the node range");
-    if (first == second)
-      throw std::invalid_argument(
-          "eng::fluid::network: a link cannot join a node to itself");
+    PLUSS_CHECK(first >= 0 && first < nodes && second >= 0 && second < nodes,
+                "eng::fluid::network: link endpoint is outside the node range");
+    PLUSS_CHECK(first != second, "eng::fluid::network: a link cannot join a node to itself");
     adjacency[static_cast<std::size_t>(first)].push_back(second);
     adjacency[static_cast<std::size_t>(second)].push_back(first);
   }
@@ -192,10 +175,8 @@ void validate_topology(const std::vector<std::int64_t> &from,
         }
       }
     }
-    if (!has_fixed_grade)
-      throw std::invalid_argument(
-          "eng::fluid::network: every connected component needs a reservoir "
-          "or tank");
+    PLUSS_CHECK(has_fixed_grade, "eng::fluid::network: every connected component needs a reservoir "
+                                 "or tank");
   }
 }
 
@@ -355,8 +336,7 @@ DemandEval demand(const Series &base, const Series &coefficient,
 }
 
 Series stack0(const std::vector<Series> &values) {
-  if (values.empty())
-    throw std::logic_error("eng::fluid: cannot stack an empty trajectory");
+  PLUSS_CHECK(!values.empty(), "eng::fluid: cannot stack an empty trajectory");
   Series out = values.front().unsqueeze(0);
   for (std::size_t i = 1; i < values.size(); ++i)
     out = out.unite({values[i].unsqueeze(0)}, 0);
@@ -384,16 +364,11 @@ void inspect_pattern(const Series &values, std::int64_t width, const char *role,
                      bool nonnegative) {
   if (!values.defined())
     return;
-  if (values.dim() != 2 || values.size(0) < 1 || values.size(1) != width ||
-      !values.dtype().is_floating())
-    throw std::invalid_argument(std::string("eng::fluid::run: ") + role +
-                                " must be real floating [period, element]");
-  if (!values.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string("eng::fluid::run: ") + role +
-                                " must be finite");
-  if (nonnegative && !values.ge(0.0).all().item<bool>())
-    throw std::invalid_argument(std::string("eng::fluid::run: ") + role +
-                                " must be nonnegative");
+  PLUSS_CHECK(values.dim() == 2 && values.size(0) >= 1 && values.size(1) == width && values.dtype().is_floating(),
+              std::string("eng::fluid::run: ") + role + " must be real floating [period, element]");
+  PLUSS_CHECK(values.isfinite().all().item<bool>(), std::string("eng::fluid::run: ") + role + " must be finite");
+  PLUSS_CHECK(!nonnegative || values.ge(0.0).all().item<bool>(),
+              std::string("eng::fluid::run: ") + role + " must be nonnegative");
 }
 
 } // namespace
@@ -404,24 +379,18 @@ Network network(const Net &net, const Liquid &liquid) {
   const auto pumps = static_cast<std::int64_t>(net.pumps.from.size());
   const auto valves = static_cast<std::int64_t>(net.valves.from.size());
   const auto links = pipes + pumps + valves;
-  if (net.pipes.to.size() != net.pipes.from.size() ||
-      net.pumps.to.size() != net.pumps.from.size() ||
-      net.valves.to.size() != net.valves.from.size() ||
-      net.valves.kind.size() != net.valves.from.size())
-    throw std::invalid_argument(
-        "eng::fluid::network: each link family needs matching metadata");
+  PLUSS_CHECK(net.pipes.to.size() == net.pipes.from.size() && net.pumps.to.size() == net.pumps.from.size() &&
+                  net.valves.to.size() == net.valves.from.size() && net.valves.kind.size() == net.valves.from.size(),
+              "eng::fluid::network: each link family needs matching metadata");
   std::vector<std::int64_t> from = net.pipes.from;
   std::vector<std::int64_t> to = net.pipes.to;
   from.insert(from.end(), net.pumps.from.begin(), net.pumps.from.end());
   from.insert(from.end(), net.valves.from.begin(), net.valves.from.end());
   to.insert(to.end(), net.pumps.to.begin(), net.pumps.to.end());
   to.insert(to.end(), net.valves.to.begin(), net.valves.to.end());
-  if (!std::isfinite(liquid.density) || liquid.density <= 0.0 ||
-      !std::isfinite(liquid.kinematic_viscosity) ||
-      liquid.kinematic_viscosity <= 0.0 || !std::isfinite(liquid.gravity) ||
-      liquid.gravity <= 0.0)
-    throw std::invalid_argument(
-        "eng::fluid::network: liquid properties must be finite and positive");
+  PLUSS_CHECK(std::isfinite(liquid.density) && liquid.density > 0.0 && std::isfinite(liquid.kinematic_viscosity) &&
+                  liquid.kinematic_viscosity > 0.0 && std::isfinite(liquid.gravity) && liquid.gravity > 0.0,
+              "eng::fluid::network: liquid properties must be finite and positive");
   validate_topology(from, to, net.nodes.kind, nodes);
 
   std::int64_t junctions = 0;
@@ -435,16 +404,14 @@ Network network(const Net &net, const Liquid &liquid) {
     else if (kind == NodeKind::Tank)
       ++tanks;
     else
-      throw std::invalid_argument(
+      PLUSS_FAIL(
           "eng::fluid::network: node kind is not recognized");
   }
-  if (junctions == 0 || reservoirs + tanks == 0)
-    throw std::invalid_argument(
-        "eng::fluid::network: at least one junction and one reservoir or "
-        "tank are required");
-  if (tanks != static_cast<std::int64_t>(net.tanks.overflow.size()))
-    throw std::invalid_argument(
-        "eng::fluid::network: tank overflow metadata must match tank nodes");
+  PLUSS_CHECK(junctions != 0 && reservoirs + tanks != 0,
+              "eng::fluid::network: at least one junction and one reservoir or "
+              "tank are required");
+  PLUSS_CHECK(tanks == static_cast<std::int64_t>(net.tanks.overflow.size()),
+              "eng::fluid::network: tank overflow metadata must match tank nodes");
 
   ScalarType dtype = ScalarType::Float64;
   Platform platform = Platform::CPU;
@@ -512,12 +479,9 @@ Network network(const Net &net, const Liquid &liquid) {
   Series tank_max = tanks > 0 ? expand(net.tanks.max_level, batch, tanks)
                               : pluss::series::zeros(vector_shape(batch, 0),
                                                      config(dtype, platform));
-  if (!emitter.ge(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::fluid::network: emitter coefficients must be nonnegative");
-  if (tanks > 0 && !tank_max.gt(tank_min).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::fluid::network: tank maximum level must exceed minimum level");
+  PLUSS_CHECK(emitter.ge(0.0).all().item<bool>(), "eng::fluid::network: emitter coefficients must be nonnegative");
+  PLUSS_CHECK(tanks <= 0 || tank_max.gt(tank_min).all().item<bool>(),
+              "eng::fluid::network: tank maximum level must exceed minimum level");
   const auto fill = [&](std::int64_t count, double value) {
     return pluss::series::full(vector_shape(batch, count), value,
                                config(dtype, platform));
@@ -579,16 +543,10 @@ Network network(const Net &net, const Liquid &liquid) {
   Series valve_diameter = join_last(valve_diameter_parts);
   Series valve_minor = join_last(valve_minor_parts);
   Series valve_setting = join_last(valve_setting_parts);
-  if (!minor.ge(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::fluid::network: minor-loss coefficients must be nonnegative");
-  if (!roughness.ge(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::fluid::network: roughness must be nonnegative");
-  if (!valve_minor.ge(0.0).all().item<bool>() ||
-      !valve_setting.ge(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::fluid::network: valve loss and settings must be nonnegative");
+  PLUSS_CHECK(minor.ge(0.0).all().item<bool>(), "eng::fluid::network: minor-loss coefficients must be nonnegative");
+  PLUSS_CHECK(roughness.ge(0.0).all().item<bool>(), "eng::fluid::network: roughness must be nonnegative");
+  PLUSS_CHECK(valve_minor.ge(0.0).all().item<bool>() && valve_setting.ge(0.0).all().item<bool>(),
+              "eng::fluid::network: valve loss and settings must be nonnegative");
 
   std::vector<double> incidence_values(static_cast<std::size_t>(nodes * links),
                                        0.0);
@@ -618,16 +576,14 @@ Network network(const Net &net, const Liquid &liquid) {
         controlled = true;
       } else if (kind == ValveKind::Reduce || kind == ValveKind::Sustain) {
         const auto node = kind == ValveKind::Reduce ? second : first;
-        if (net.nodes.kind[static_cast<std::size_t>(node)] !=
-            NodeKind::Junction)
-          throw std::invalid_argument(
-              "eng::fluid::network: a pressure-control valve must regulate "
-              "a junction node");
+        PLUSS_CHECK(net.nodes.kind[static_cast<std::size_t>(node)] == NodeKind::Junction,
+                    "eng::fluid::network: a pressure-control valve must regulate "
+                    "a junction node");
         control_values[static_cast<std::size_t>(link * nodes + node)] = 1.0;
         pressure_mask_values[static_cast<std::size_t>(link)] = 1.0;
         controlled = true;
       } else if (kind != ValveKind::Throttle) {
-        throw std::invalid_argument(
+        PLUSS_FAIL(
             "eng::fluid::network: valve kind is not recognized");
       }
     } else if (link >= pipes) {
@@ -685,19 +641,13 @@ Network network(const Net &net, const Liquid &liquid) {
 
   const Series fixed_demand = matvec(fixed_put, demand);
   const Series fixed_emitter = matvec(fixed_put, emitter);
-  if (!fixed_demand.eq(0.0).all().item<bool>() ||
-      !fixed_emitter.eq(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::fluid::network: reservoir and tank demand/emitter lanes must "
-        "be zero");
+  PLUSS_CHECK(fixed_demand.eq(0.0).all().item<bool>() && fixed_emitter.eq(0.0).all().item<bool>(),
+              "eng::fluid::network: reservoir and tank demand/emitter lanes must "
+              "be zero");
   if (tanks > 0) {
     const Series tank_level = matvec(tank_pick, head.sub(elevation));
-    if (!tank_level.ge(tank_min)
-             .logical_and(tank_level.le(tank_max))
-             .all()
-             .item<bool>())
-      throw std::invalid_argument(
-          "eng::fluid::network: initial tank level must be within bounds");
+    PLUSS_CHECK(tank_level.ge(tank_min).logical_and(tank_level.le(tank_max)).all().item<bool>(),
+                "eng::fluid::network: initial tank level must be within bounds");
   }
 
   std::vector<double> tank_overflow_values(static_cast<std::size_t>(tanks),
@@ -731,19 +681,15 @@ Network network(const Net &net, const Liquid &liquid) {
 }
 
 SteadyResult steady(const Network &network, const Options &options) {
-  if (!std::isfinite(options.head_tolerance) || options.head_tolerance <= 0.0 ||
-      !std::isfinite(options.flow_tolerance) || options.flow_tolerance <= 0.0 ||
-      !std::isfinite(options.min_gradient) || options.min_gradient <= 0.0 ||
-      !std::isfinite(options.min_pressure) ||
-      !std::isfinite(options.full_pressure) ||
-      options.full_pressure <= options.min_pressure ||
-      !std::isfinite(options.demand_exponent) ||
-      options.demand_exponent <= 0.0 ||
-      !std::isfinite(options.emitter_exponent) ||
-      options.emitter_exponent <= 0.0 || options.max_iterations <= 0)
-    throw std::invalid_argument(
-        "eng::fluid::steady: pressure bounds, exponents, tolerances, gradient "
-        "floor, and iteration limit are invalid");
+  PLUSS_CHECK(std::isfinite(options.head_tolerance) && options.head_tolerance > 0.0 &&
+                  std::isfinite(options.flow_tolerance) && options.flow_tolerance > 0.0 &&
+                  std::isfinite(options.min_gradient) && options.min_gradient > 0.0 &&
+                  std::isfinite(options.min_pressure) && std::isfinite(options.full_pressure) &&
+                  options.full_pressure > options.min_pressure && std::isfinite(options.demand_exponent) &&
+                  options.demand_exponent > 0.0 && std::isfinite(options.emitter_exponent) &&
+                  options.emitter_exponent > 0.0 && options.max_iterations > 0,
+              "eng::fluid::steady: pressure bounds, exponents, tolerances, gradient "
+              "floor, and iteration limit are invalid");
   const Series one = pluss::series::ones_like(network.pump_mask_);
   const Series pipe_mask = one.sub(network.pump_mask_).sub(network.valve_mask_);
   const Series normal_mask =
@@ -753,13 +699,9 @@ SteadyResult steady(const Network &network, const Options &options) {
   const Series active_normal = normal_mask.mul(open);
   const Series active_flow = network.flow_valve_mask_.mul(open);
   const Series active_pressure = network.pressure_valve_mask_.mul(open);
-  if (options.loss == LossModel::HazenWilliams &&
-      !pipe_mask.eq(0.0)
-           .logical_or(network.roughness_.gt(0.0))
-           .all()
-           .item<bool>())
-    throw std::invalid_argument(
-        "eng::fluid::steady: Hazen-Williams coefficients must be positive");
+  PLUSS_CHECK(options.loss != LossModel::HazenWilliams ||
+                  pipe_mask.eq(0.0).logical_or(network.roughness_.gt(0.0)).all().item<bool>(),
+              "eng::fluid::steady: Hazen-Williams coefficients must be positive");
 
   const Shape &batch = network.batch_shape_;
   const Series junction_incidence =
@@ -893,10 +835,10 @@ SteadyResult steady(const Network &network, const Options &options) {
       delta = jacobian.linearalg.lu_solve(residual.neg().unsqueeze(-1))
                   .squeeze(-1)
                   .to(network.dtype_);
-    } catch (const std::exception &error) {
-      if (std::string(error.what()).find("singular") == std::string::npos)
+    } catch (const pluss::Error &error) {
+      if (error.message().find("singular") == std::string::npos)
         throw;
-      throw std::runtime_error(
+      PLUSS_FAIL(
           "eng::fluid::steady: the hydraulic system is singular: a junction "
           "is cut off from every reservoir and tank by closed links");
     }
@@ -964,37 +906,29 @@ SteadyResult steady(const Network &network, const Options &options) {
                                    .abs()
                                    .amax(-1, false)
                                    .le(options.flow_tolerance));
-  if (options.fail_on_nonconvergence && !converged.all().item<bool>())
-    throw std::runtime_error(
-        "eng::fluid::steady: coupled hydraulic Newton solve did not converge");
-  if (flow.lt(-options.flow_tolerance)
-          .logical_and(network.pump_mask_.gt(0.0))
-          .logical_and(closed.logical_not())
-          .any()
-          .item<bool>())
-    throw std::runtime_error(
-        "eng::fluid::steady: an active pump requires reverse flow");
-  if (flow.lt(-options.flow_tolerance)
-          .logical_and(
-              network.flow_valve_mask_.add(network.pressure_valve_mask_)
-                  .gt(0.0))
-          .logical_and(closed.logical_not())
-          .any()
-          .item<bool>())
-    throw std::runtime_error(
-        "eng::fluid::steady: an active control valve requires reverse flow");
+  PLUSS_CHECK(!options.fail_on_nonconvergence || converged.all().item<bool>(),
+              "eng::fluid::steady: coupled hydraulic Newton solve did not converge");
+  PLUSS_CHECK(!flow.lt(-options.flow_tolerance)
+                   .logical_and(network.pump_mask_.gt(0.0))
+                   .logical_and(closed.logical_not())
+                   .any()
+                   .item<bool>(),
+              "eng::fluid::steady: an active pump requires reverse flow");
+  PLUSS_CHECK(!flow.lt(-options.flow_tolerance)
+                   .logical_and(network.flow_valve_mask_.add(network.pressure_valve_mask_).gt(0.0))
+                   .logical_and(closed.logical_not())
+                   .any()
+                   .item<bool>(),
+              "eng::fluid::steady: an active control valve requires reverse flow");
   // A valve dissipates energy. An active setting that can only be met by raising the head across the valve is
   // infeasible, exactly as a reversed flow is, and is refused rather than returned as a solution.
-  if (matvec(network.energy_, head)
-          .lt(-100.0 * options.head_tolerance)
-          .logical_and(
-              network.flow_valve_mask_.add(network.pressure_valve_mask_)
-                  .gt(0.0))
-          .logical_and(closed.logical_not())
-          .any()
-          .item<bool>())
-    throw std::runtime_error(
-        "eng::fluid::steady: an active control valve cannot add head");
+  PLUSS_CHECK(!matvec(network.energy_, head)
+                   .lt(-100.0 * options.head_tolerance)
+                   .logical_and(network.flow_valve_mask_.add(network.pressure_valve_mask_).gt(0.0))
+                   .logical_and(closed.logical_not())
+                   .any()
+                   .item<bool>(),
+              "eng::fluid::steady: an active control valve cannot add head");
 
   const Series pressure =
       head.sub(network.elevation_)
@@ -1021,12 +955,10 @@ SteadyResult steady(const Network &network, const Options &options) {
 
 RunResult run(const Network &network, const Schedule &schedule,
               const Options &options) {
-  if (!std::isfinite(schedule.duration) || schedule.duration < 0.0 ||
-      !std::isfinite(schedule.step) || schedule.step <= 0.0 ||
-      !std::isfinite(schedule.pattern_step) || schedule.pattern_step <= 0.0)
-    throw std::invalid_argument(
-        "eng::fluid::run: duration must be nonnegative and time steps must "
-        "be finite and positive");
+  PLUSS_CHECK(std::isfinite(schedule.duration) && schedule.duration >= 0.0 && std::isfinite(schedule.step) &&
+                  schedule.step > 0.0 && std::isfinite(schedule.pattern_step) && schedule.pattern_step > 0.0,
+              "eng::fluid::run: duration must be nonnegative and time steps must "
+              "be finite and positive");
   inspect_pattern(schedule.demand, network.nodes_, "demand pattern", true);
   inspect_pattern(schedule.pump, network.pumps_, "pump pattern", true);
   inspect_pattern(schedule.valve, network.valves_, "valve pattern", true);
@@ -1034,27 +966,20 @@ RunResult run(const Network &network, const Schedule &schedule,
   const auto validate_action = [&](const Action &action, const char *role) {
     const auto count =
         action.device == Device::Pump ? network.pumps_ : network.valves_;
-    if (action.index < 0 || action.index >= count)
-      throw std::invalid_argument(std::string("eng::fluid::run: ") + role +
-                                  " device index is outside its family");
-    if (action.act == Act::Set &&
-        (!std::isfinite(action.value) || action.value < 0.0 ||
-         (action.device == Device::Pump && action.value == 0.0)))
-      throw std::invalid_argument(std::string("eng::fluid::run: ") + role +
-                                  " setting is invalid");
+    PLUSS_CHECK(action.index >= 0 && action.index < count,
+                std::string("eng::fluid::run: ") + role + " device index is outside its family");
+    PLUSS_CHECK(action.act != Act::Set || (std::isfinite(action.value) && action.value >= 0.0 &&
+                                           (action.device != Device::Pump || action.value != 0.0)),
+                std::string("eng::fluid::run: ") + role + " setting is invalid");
   };
   for (const auto &control : schedule.time) {
-    if (!std::isfinite(control.at) || control.at < 0.0 ||
-        control.at > schedule.duration)
-      throw std::invalid_argument(
-          "eng::fluid::run: timed control lies outside the run interval");
+    PLUSS_CHECK(std::isfinite(control.at) && control.at >= 0.0 && control.at <= schedule.duration,
+                "eng::fluid::run: timed control lies outside the run interval");
     validate_action(control.action, "timed control");
   }
   for (const auto &control : schedule.state) {
-    if (control.node < 0 || control.node >= network.nodes_ ||
-        !std::isfinite(control.threshold))
-      throw std::invalid_argument(
-          "eng::fluid::run: state control node or threshold is invalid");
+    PLUSS_CHECK(control.node >= 0 && control.node < network.nodes_ && std::isfinite(control.threshold),
+                "eng::fluid::run: state control node or threshold is invalid");
     validate_action(control.action, "state control");
   }
 
@@ -1305,9 +1230,7 @@ RunResult run(const Network &network, const Schedule &schedule,
         break;
       }
     }
-    if (!settled)
-      throw std::runtime_error(
-          "eng::fluid::run: controls did not settle at a hydraulic event");
+    PLUSS_CHECK(settled, "eng::fluid::run: controls did not settle at a hydraulic event");
 
     Series tank_flow = matvec(network.tank_pick_, result.balance);
     const Series at_max = tank_level.ge(network.tank_max_.sub(1e-10));
@@ -1384,16 +1307,14 @@ RunResult run(const Network &network, const Schedule &schedule,
         dt = std::min(dt, state_event);
       }
     }
-    if (!std::isfinite(dt) || dt <= time_tol)
-      throw std::runtime_error(
-          "eng::fluid::run: event clock failed to make forward progress");
+    PLUSS_CHECK(std::isfinite(dt) && dt > time_tol, "eng::fluid::run: event clock failed to make forward progress");
     if (network.tanks_ > 0)
       tank_level = tank_level.add(tank_rate.mul(dt))
                        .clamp_min(network.tank_min_)
                        .clamp_max(network.tank_max_);
     time = std::min(schedule.duration, time + dt);
   }
-  throw std::runtime_error(
+  PLUSS_FAIL(
       "eng::fluid::run: event count exceeded the deterministic safety bound");
 }
 

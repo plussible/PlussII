@@ -262,8 +262,8 @@ int main() {
     e.variance_nodes = v;
     try {
       out.writeln("variance_nodes", v, ": price =", e.price(inst, mdl, mkt, fin::pricer::RiskSpec::PriceOnly).price.items<double>()[0]);
-    } catch (const std::exception &error) {
-      const std::string text(error.what());
+    } catch (const pluss::Error &error) {
+      const std::string text(error.message());
       const std::string rest = text.substr(text.find("::", 20) + 2);
       out.writeln("variance_nodes", v, ": refused:", rest.substr(0, rest.find('\n')));
     }
@@ -299,8 +299,8 @@ int main() {
     e.variance_tolerance = v;
     try {
       out.writeln("variance_tolerance", v, ": price =", e.price(inst, mdl, mkt, fin::pricer::RiskSpec::PriceOnly).price.items<double>()[0]);
-    } catch (const std::exception &error) {
-      const std::string text(error.what());
+    } catch (const pluss::Error &error) {
+      const std::string text(error.message());
       const std::string rest = text.substr(text.find("::", 20) + 2);
       out.writeln("variance_tolerance", v, ": refused:", rest.substr(0, rest.find('\n')));
     }

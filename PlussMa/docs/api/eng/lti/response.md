@@ -118,14 +118,14 @@ int main() {
       pluss::make_series(1.0));
   try {
     static_cast<void>(lti::freqresp(system, pluss::make_series({0, 1})));
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("integer grid rejected =", message.substr(0, message.find('\n')));
   }
   try {
     static_cast<void>(lti::to_sos(system));
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("continuous SOS rejected =", message.substr(0, message.find('\n')));
   }
 }

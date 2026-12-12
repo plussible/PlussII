@@ -180,8 +180,8 @@ int main() {
     try {
       const auto f = reg::ols_fit(y, x, o);
       out.writeln(label, "-> fitted with", f.nobs, "rows");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       const auto start = message.find("ols_fit: ") + 9;
       out.writeln(label, "->", message.substr(start, message.find('\n') - start));
     }

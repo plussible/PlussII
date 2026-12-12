@@ -216,8 +216,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -243,7 +243,6 @@ node index out of range: eng::structure::truss: connectivity contains an invalid
 wrong area count      : eng::structure::truss: area and modulus must end in the bar count
 coordinates not a grid: eng::structure::truss: position must be real floating [..., node, axis]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Mesh.html">

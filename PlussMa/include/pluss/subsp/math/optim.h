@@ -1896,6 +1896,8 @@ inline bool pack_finite_(const ParameterPack<Series>& pack) {
 inline std::string current_exception_message_(std::string_view fallback) {
   try {
     throw;
+  } catch (const pluss::Error& ex) {
+    return ex.message();
   } catch (const std::exception& ex) {
     return ex.what();
   } catch (...) {
@@ -9532,28 +9534,24 @@ inline bool is_complex_(const Series& x) {
   return x.defined() && x.dtype().is_complex();
 }
 
-// Pluss's counterpart to torch's `torch.view_as_real`: reinterpret a
+// View as real: reinterpret a
 // complex Series as a real one with a NEW trailing dimension of size 2
 // (index 0 = real part, index 1 = imaginary part), so `adam_step_inplace`'s
 // existing (already real-dtype-correct) formula runs completely unchanged
-// and applies independently to the real and imaginary channels -- torch's
-// own approach for complex parameters (`_view_as_real` in
-// torch/optim/optimizer.py, applied to param/grad/exp_avg/exp_avg_sq/
-// max_exp_avg_sqs before the ordinary real update in torch/optim/adam.py):
-// a complex gradient's second-moment estimate needs real(g)^2 and imag(g)^2
+// and applies independently to the real and imaginary channels (applied to
+// param/grad/exp_avg/exp_avg_sq/max_exp_avg_sqs before the ordinary real
+// update): a complex gradient's second-moment estimate needs real(g)^2 and imag(g)^2
 // tracked SEPARATELY -- not |g|^2, which mixes them, and not g^2 (what
-// `adam_step_inplace` computed pre-fix), which is itself complex and does
-// not match torch's actual numeric convention. Mirrors
+// `adam_step_inplace` computed pre-fix), which is itself complex. Mirrors
 // `pluss::ai::nn::optim::Optimizer::view_as_real_` in
 // PlussAI/NodeK/NN/optim/optim_base.h exactly (same architecture,
-// oracle-verified there against live torch numbers) -- see that file's own
+// oracle-verified there) -- see that file's own
 // comment for the full derivation, including why no single intermediate
 // fix (e.g. `.square()` -> `.abs2()`) can replicate this: complex DIVISION
 // mixes real/imaginary components, so the whole formula must run twice.
 //
 // Real (non-complex) input passes through unchanged, so call sites don't
-// need to branch. UNLIKE torch's `view_as_real` (a true zero-copy view),
-// this is a COPY -- CodeM has no reinterpret-cast-dtype view primitive
+// need to branch. This is a COPY, not a zero-copy view -- CodeM has no reinterpret-cast-dtype view primitive
 // (same known, deliberately out-of-scope limitation noted in optim_base.h).
 inline Series view_as_real_(const Series& x) {
   if (!is_complex_(x)) return x;
@@ -9972,7 +9970,7 @@ inline void adam_step_inplace(std::vector<Series>& params,
     // the real-valued formula below (unchanged) applies independently to
     // the real and imaginary channels -- see detail::view_as_real_ above
     // for the full rationale (mirrors PlussAI/NodeK/NN/optim/adam.h's
-    // apply_group_loop_ exactly, oracle-verified there against live torch).
+    // apply_group_loop_ exactly, oracle-verified there).
     // No-op for real (non-complex) parameters. Order matches that file too:
     // maximize/weight_decay applied in complex space FIRST (scaling by a
     // real scalar is unambiguous either way), only THEN view-as-real, since

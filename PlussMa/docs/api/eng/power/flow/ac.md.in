@@ -26,7 +26,7 @@ An `AcResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a non-positive tolerance or a budget below one. A network with no solution, or one beyond the loadability limit, does not throw: it returns with `converged` false and the last iterate.
+Throws `pluss::Error` for a non-positive tolerance or a budget below one. A network with no solution, or one beyond the loadability limit, does not throw: it returns with `converged` false and the last iterate.
 
 ## Interpretation and Use
 

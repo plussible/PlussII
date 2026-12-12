@@ -12,13 +12,13 @@ A state-space model for the particle filter: how particles move, how likely an o
 
 `filtering::ParticleTransitionFn`, default `empty`.
 
-`Series (const Series &particles, std::int64_t t)`: `[N, n]` to `[N, n]`. Required.
+`(const Series &particles, std::int64_t t) -> Series`: `[N, n]` to `[N, n]`. Required.
 
 ### `loglik`
 
 `filtering::ParticleLogLikFn`, default `empty`.
 
-`Series (const Series &particles, const Series &observation, std::int64_t t)`: `[N]`. Required.
+`(const Series &particles, const Series &observation, std::int64_t t) -> Series`: `[N]`. Required.
 
 ### `initial_particles`
 
@@ -322,8 +322,8 @@ int main() {
   model.loglik = nullptr;
   try {
     (void)(flt::particle_filter(y, model, cfg));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

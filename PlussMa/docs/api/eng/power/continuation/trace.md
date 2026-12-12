@@ -31,7 +31,7 @@ A `TraceResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for step bounds, tolerance or iteration limits that are not positive and ordered, or arrays of the wrong length. A target beyond the nose does not throw: the trace ends at the nose with `reached` false.
+Throws `pluss::Error` for step bounds, tolerance or iteration limits that are not positive and ordered, or arrays of the wrong length. A target beyond the nose does not throw: the trace ends at the nose with `reached` false.
 
 ## Interpretation and Use
 
@@ -295,7 +295,6 @@ Output
 target 4.0: reached false, the curve ends at the nose, load 3.15975, valid points true
 ordinary power flow at that load: converged false, residual 3.49984 (no voltage exists there, and it does not say where the limit is)
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="TraceResult.html">

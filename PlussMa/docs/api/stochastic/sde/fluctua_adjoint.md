@@ -243,8 +243,8 @@ int main() {
   const double K = 105.0;
   try {
     (void)sde::fluctua_adjoint(drift, vol, y0, 0.0, T, pluss::series::undefined(), [=](const Series &yT) { return (yT > K).to(pluss::ScalarType::Float64).mean(); }, options);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find(';')));
   }
   const auto smooth = sde::fluctua_adjoint(drift, vol, y0, 0.0, T, pluss::series::undefined(), [=](const Series &yT) { return ((yT - K) * 0.5).sigmoid().mean(); }, options);
@@ -286,14 +286,14 @@ int main() {
   bad.steps = 0;
   try {
     (void)sde::fluctua_adjoint(drift, vol, y0, 0.0, 1.0, pluss::series::undefined(), [](const Series &yT) { return yT.sum(); }, bad);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
   try {
     (void)sde::fluctua_adjoint(drift, vol, y0, 0.0, 1.0, pluss::series::undefined(), sde::LossFn{});
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

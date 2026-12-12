@@ -69,8 +69,8 @@ int main() {
   starved.fail_on_nonconvergence = true;
   try {
     (void)structure::motion(frame, load, vec(times), wall, {}, starved);
-  } catch (const std::exception &e) {
-    std::cout << "inner solve limited to 2 iterations, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "inner solve limited to 2 iterations, failure on: " << e.message() << "\n";
   }
 
   // HarmonicOptions.solve: the GMRES controls

@@ -154,7 +154,7 @@ int main() {
     const math::Function bad = vector + math::function(pluss::make_series({1.0, 2.0}));
     (void)bad;
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("[3] + [2]:", text.substr(0, text.find('\n')));
   }
 
@@ -251,7 +251,7 @@ int main() {
   try {
     (void)square.arg("y");
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("arg(\"y\"):", text.substr(0, text.find('\n')));
   }
 }

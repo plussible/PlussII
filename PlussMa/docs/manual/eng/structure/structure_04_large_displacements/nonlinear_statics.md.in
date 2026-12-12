@@ -247,8 +247,8 @@ int main() {
   capped.fail_on_nonconvergence = true;
   try {
     (void)st::solve(frame, load, wall, capped);
-  } catch (const std::exception &e) {
-    std::cout << "one iteration per step, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "one iteration per step, failure on: " << e.message() << "\n";
   }
 }
 ```

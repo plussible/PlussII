@@ -23,7 +23,7 @@ A `Series` of shape `[..., line, bus]`; the column of the slack bus and the row 
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed grid.
+Throws `pluss::Error` for a malformed grid.
 
 ## Interpretation and Use
 

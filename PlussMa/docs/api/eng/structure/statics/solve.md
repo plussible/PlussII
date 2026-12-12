@@ -40,7 +40,7 @@ A `StaticResult` for a truss, a `FrameResult` for the linear frame forms, a `Non
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed or non-finite load, a load that does not share the structure's dtype and platform, an empty or inconsistent `Fix`, a degree of freedom named twice or out of range, or a free degree of freedom with no stiffness. Throws `std::runtime_error` when the iteration cannot finish: the message says whether the structure is a mechanism or the iteration budget ran out, and a nonlinear continuation that stops short reports its load factor. `fail_on_nonconvergence = false` returns the diagnostics instead.
+Throws `pluss::Error` for a malformed or non-finite load, a load that does not share the structure's dtype and platform, an empty or inconsistent `Fix`, a degree of freedom named twice or out of range, or a free degree of freedom with no stiffness. It also throws it when the iteration cannot finish: the message says whether the structure is a mechanism or the iteration budget ran out, and a nonlinear continuation that stops short reports its load factor. `fail_on_nonconvergence = false` returns the diagnostics instead.
 
 ## Interpretation and Use
 
@@ -334,8 +334,8 @@ int main() {
   capped.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(frame, grid(nodal, 3), wall, capped);
-  } catch (const std::exception &e) {
-    std::cout << "one iteration per step, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "one iteration per step, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -435,8 +435,8 @@ int main() {
   short_budget.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(ladder, grid(load, 2), wall, short_budget);
-  } catch (const std::exception &e) {
-    std::cout << "budget of 20 iterations, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "budget of 20 iterations, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -510,8 +510,8 @@ int main() {
   // the same degree of freedom named twice is rejected
   try {
     (void)structure::solve(truss, load, structure::Fix{{0, 0, 0}, {0, 1, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "a degree of freedom named twice: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "a degree of freedom named twice: " << e.message() << "\n";
   }
 }
 ```
@@ -524,7 +524,6 @@ two pins:       right foot slides (mm) 0.0000, tie force (N) 0.0000
 prescribed 1 mm: right foot moves (mm) 1.0000, tie force (N) 33333.3333
 a degree of freedom named twice: eng::structure::solve: constrained degrees of freedom must be unique
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="NonlinearResult.html">

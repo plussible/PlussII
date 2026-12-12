@@ -29,6 +29,7 @@
 #include "pluss/codem/codem.h"
 #include "pluss/codem/series_factory.h"
 #include "pluss/subsp/linearalg/linearalg_fwd.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <cmath>
@@ -138,8 +139,7 @@ struct Standard final {
 
 inline Standard standardize(const Problem &p) {
   using namespace detail;
-  if (!p.c.defined() || p.c.dim() < 1)
-    throw std::invalid_argument("linprog: c must be a [..., n] Series");
+  PLUSS_CHECK(p.c.defined() && p.c.dim() >= 1, "linprog: c must be a [..., n] Series");
   const std::int64_t n = p.c.size(-1);
   const auto dt = p.c.scalar_type();
   const Config cfg = Config{}.with_dtype(dt).with_platform(p.c.platform());
@@ -160,8 +160,8 @@ inline Standard standardize(const Problem &p) {
   // a right-hand side of +-1e20 or beyond (or non-finite) is a vacuous row written with a sentinel: the rows are shared by all lanes, so it cannot be
   // dropped per lane and as a huge finite number it would wreck the scaling -> fail loudly instead of returning a wrong answer
   for (const auto *rhs : {p.b_ub ? &*p.b_ub : nullptr, p.b_eq ? &*p.b_eq : nullptr})
-    if (rhs && !rhs->abs().lt(1e20).all().template item<bool>())
-      throw std::invalid_argument("linprog: a constraint right-hand side is non-finite or beyond 1e20 (a vacuous row): remove the row instead");
+    PLUSS_CHECK(!rhs || rhs->abs().lt(1e20).all().template item<bool>(),
+                "linprog: a constraint right-hand side is non-finite or beyond 1e20 (a vacuous row): remove the row instead");
   const Series zero_n = c.mul(0.0);
   // |bound| >= 1e20 is an infinity (the HiGHS convention): 1e30 / 1e300 "big-M" sentinels used to be treated as huge finite numbers, which turned
   // feasible problems infeasible or NaN. Only the outward-pointing side is canonicalised (an inward 1e20+ bound is genuinely infeasible).
@@ -176,8 +176,8 @@ inline Standard standardize(const Problem &p) {
     const auto mx = f.amax(0, false).host<double>(), mn = f.amin(0, false).host<double>();
     std::vector<bool> out;
     for (std::int64_t j = 0; j < n; ++j) {
-      if (mx[static_cast<std::size_t>(j)] != mn[static_cast<std::size_t>(j)])
-        throw std::invalid_argument("linprog: the finite pattern of the bounds must be the same in every lane");
+      PLUSS_CHECK(mx[static_cast<std::size_t>(j)] == mn[static_cast<std::size_t>(j)],
+                  "linprog: the finite pattern of the bounds must be the same in every lane");
       out.push_back(mx[static_cast<std::size_t>(j)] > 0.5);
     }
     return out;
@@ -218,8 +218,7 @@ inline Standard standardize(const Problem &p) {
 
   const std::int64_t me = p.a_eq ? p.a_eq->size(0) : 0, mu = p.a_ub ? p.a_ub->size(0) : 0;
   const std::int64_t m = me + mu, nn = nz + mu;
-  if (m == 0)
-    throw std::invalid_argument("linprog: at least one equality or inequality constraint is required");
+  PLUSS_CHECK(m != 0, "linprog: at least one equality or inequality constraint is required");
   Series a = pluss::series::undefined(), b = pluss::series::undefined();
   auto push_rows = [&](const Series &rows, const Series &rhs) {
     if (!a.defined()) {

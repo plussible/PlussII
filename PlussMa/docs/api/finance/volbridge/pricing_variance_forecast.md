@@ -169,8 +169,8 @@ int main() {
   const fin::volatility::Garch11Params p{};
   try {
     (void)(fin::pricing::pricing_variance_forecast(0, pluss::make_series({0.1, 0.2}), p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

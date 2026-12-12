@@ -155,8 +155,8 @@ int main() {
   const Series u = pluss::series::ones({8}, pluss::ScalarType::Float64);
   try {
     const mg::Hierarchy h({.axes = {{8, 1.0, mg::Edge::Periodic, mg::Edge::Dirichlet}}}, u);
-  } catch (const std::exception &e) {
-    out.writeln(e.what());
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

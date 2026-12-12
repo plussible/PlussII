@@ -308,8 +308,8 @@ int main() {
   crossed.vm_lower = vec({1.1, 1.1, 1.1});
   try {
     (void)power::opf(grid, costs(), crossed);
-  } catch (const std::exception &e) {
-    std::cout << "lower bound above the upper bound: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "lower bound above the upper bound: " << e.message() << "\n";
   }
 }
 ```
@@ -322,7 +322,6 @@ voltages >= 0.98: converged false, violation 0.0054, cost reported [25.7340] (no
 capacity 1.0 for demand 1.5: converged false, violation 0.5294
 lower bound above the upper bound: eng::power::opf: every lower bound must not exceed its upper bound
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="OpfOptions.html">

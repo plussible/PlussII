@@ -116,8 +116,8 @@ int main() {
   capped.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(frame, grid(nodal, 3), wall, capped);
-  } catch (const std::exception &e) {
-    std::cout << "one iteration per step, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "one iteration per step, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -351,8 +351,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -374,7 +374,6 @@ negative inertia   : eng::structure::frame: area, inertia, and modulus must be p
 wrong inertia count: eng::structure::frame: area, inertia, and modulus must end in the member count
 zero density       : eng::structure::frame: density must be positive
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="MemberLoad.html">

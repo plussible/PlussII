@@ -35,7 +35,7 @@ A `HeatResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for invalid thermal or route options. Throws `std::runtime_error` for the failures of `run`.
+Throws `pluss::Error` for invalid thermal or route options. It also throws it for the failures of `run`.
 
 ## Interpretation and Use
 

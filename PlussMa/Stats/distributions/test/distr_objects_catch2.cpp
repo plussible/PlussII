@@ -681,22 +681,22 @@ TEST_CASE("cgf rejects out-of-domain t values for gamma and exponential", "[dist
   const NormalTrunc invalid_trunc{1.0, -1.0, 0.0, 1.0};
   const Gh invalid_gh{1.0, 1.0, 1.0, 0.0, 1.0};
 
-  REQUIRE_THROWS_AS(gamma.cgf(gamma_bad), std::domain_error);
-  REQUIRE_THROWS_AS(exponential.cgf(exponential_bad), std::domain_error);
-  REQUIRE_THROWS_AS(laplace.cgf(pluss::make_series(1.0, f64)), std::domain_error);
-  REQUIRE_THROWS_AS(logistic.cgf(pluss::make_series(1.0, f64)), std::domain_error);
-  REQUIRE_THROWS_AS(lognormal.cgf(pluss::make_series(0.1, f64)), std::domain_error);
-  REQUIRE_THROWS_AS(student_t.cgf(pluss::make_series(0.1, f64)), std::domain_error);
-  REQUIRE_THROWS_AS(f_dist.cgf(pluss::make_series(0.1, f64)), std::domain_error);
-  REQUIRE_THROWS_AS((StudentT{4.0, 0.0, 1.0}.cumulant(4)), std::domain_error);
-  REQUIRE_THROWS_AS((FDistribution{5.0, 6.0}.cumulant(3)), std::domain_error);
-  REQUIRE_THROWS_AS(geometric.cumulant(1), std::domain_error);
-  REQUIRE_THROWS_AS(negbin.cumulant(1), std::domain_error);
-  REQUIRE_THROWS_AS(nig.cgf(pluss::make_series(0.6, f64)), std::domain_error);
-  REQUIRE_THROWS_AS(Normal{}.cumulant(0), std::invalid_argument);
-  REQUIRE_THROWS_AS(invalid_nig.cumulant(2), std::domain_error);
-  REQUIRE_THROWS_AS(invalid_trunc.cumulant(2), std::domain_error);
-  REQUIRE_THROWS_AS(invalid_gh.cumulant(2), std::domain_error);
+  REQUIRE_THROWS_AS(gamma.cgf(gamma_bad), pluss::Error);
+  REQUIRE_THROWS_AS(exponential.cgf(exponential_bad), pluss::Error);
+  REQUIRE_THROWS_AS(laplace.cgf(pluss::make_series(1.0, f64)), pluss::Error);
+  REQUIRE_THROWS_AS(logistic.cgf(pluss::make_series(1.0, f64)), pluss::Error);
+  REQUIRE_THROWS_AS(lognormal.cgf(pluss::make_series(0.1, f64)), pluss::Error);
+  REQUIRE_THROWS_AS(student_t.cgf(pluss::make_series(0.1, f64)), pluss::Error);
+  REQUIRE_THROWS_AS(f_dist.cgf(pluss::make_series(0.1, f64)), pluss::Error);
+  REQUIRE_THROWS_AS((StudentT{4.0, 0.0, 1.0}.cumulant(4)), pluss::Error);
+  REQUIRE_THROWS_AS((FDistribution{5.0, 6.0}.cumulant(3)), pluss::Error);
+  REQUIRE_THROWS_AS(geometric.cumulant(1), pluss::Error);
+  REQUIRE_THROWS_AS(negbin.cumulant(1), pluss::Error);
+  REQUIRE_THROWS_AS(nig.cgf(pluss::make_series(0.6, f64)), pluss::Error);
+  REQUIRE_THROWS_AS(Normal{}.cumulant(0), pluss::Error);
+  REQUIRE_THROWS_AS(invalid_nig.cumulant(2), pluss::Error);
+  REQUIRE_THROWS_AS(invalid_trunc.cumulant(2), pluss::Error);
+  REQUIRE_THROWS_AS(invalid_gh.cumulant(2), pluss::Error);
 }
 
 TEST_CASE("functional and object normal logcdf stay finite in the far left tail", "[distr][objects][logcdf][tail]") {

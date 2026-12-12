@@ -37,11 +37,7 @@ void expect_error(const std::function<void()> &call,
                   const std::string &message) {
   try {
     call();
-  } catch (const std::invalid_argument &) {
-    return;
-  } catch (const std::out_of_range &) {
-    return;
-  } catch (const std::runtime_error &) {
+  } catch (const pluss::Error &) {
     return;
   }
   throw std::runtime_error(message);

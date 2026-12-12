@@ -28,7 +28,7 @@ An immutable `structure::Frame`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the coordinates do not have exactly two axes, the frame has fewer than two nodes, a node index is out of range, a member joins a node to itself or has zero length, a section value is not positive and finite, a density present is not positive, a per-member list does not end in the member count, or the batch axes cannot broadcast.
+Throws `pluss::Error` when the coordinates do not have exactly two axes, the frame has fewer than two nodes, a node index is out of range, a member joins a node to itself or has zero length, a section value is not positive and finite, a density present is not positive, a per-member list does not end in the member count, or the batch axes cannot broadcast.
 
 ## Interpretation and Use
 
@@ -142,8 +142,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -230,7 +230,6 @@ wall reaction: force 100.00000, moment 200.00000
 end actions of the member at the wall (Ni Vi Mi Nj Vj Mj): [0.00000, 100.00000, 200.00000, -0.00000, -100.00000, -150.00000]
 strain energy (J) 0.80003, converged true, iterations 8
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="truss.html">

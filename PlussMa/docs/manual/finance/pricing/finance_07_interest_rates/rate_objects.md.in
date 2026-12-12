@@ -93,8 +93,8 @@ int main() {
   try {
     mdl::VasicekRate invalid{rt::VasicekParams{.kappa = -1.0}};
     invalid.zcb(1.0, 0.03);
-  } catch (const std::exception &e) {
-    std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    std::string message = e.message();
     out.writeln(message.substr(0, message.find('\n')));
   }
 }

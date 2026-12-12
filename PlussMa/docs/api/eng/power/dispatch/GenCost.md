@@ -291,15 +291,15 @@ int main() {
   concave.quadratic = vec({-1.0, 8.0});
   try {
     (void)power::dispatch(grid, concave, ratings);
-  } catch (const std::exception &e) {
-    std::cout << "negative quadratic coefficient: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "negative quadratic coefficient: " << e.message() << "\n";
   }
 
   // 4. ratings for the wrong number of lines
   try {
     (void)power::dispatch(grid, costs(), vec({10.0, 10.0}));
-  } catch (const std::exception &e) {
-    std::cout << "two ratings for three lines: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "two ratings for three lines: " << e.message() << "\n";
   }
 }
 ```
@@ -312,7 +312,6 @@ demand 1.5, capacity 1.0: converged false, primal residual 1.67e-01
 negative quadratic coefficient: eng::power::dispatch: quadratic costs must be non-negative
 two ratings for three lines: eng::power::dispatch: line limits must be real floating [..., elements]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="DispatchOptions.html">

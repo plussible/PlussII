@@ -32,7 +32,7 @@ An `OpfResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a lower bound above its upper bound or for arrays of the wrong length. An infeasible or unconverged problem does not throw; it returns `converged` false with a message.
+Throws `pluss::Error` for a lower bound above its upper bound or for arrays of the wrong length. An infeasible or unconverged problem does not throw; it returns `converged` false with a message.
 
 ## Interpretation and Use
 

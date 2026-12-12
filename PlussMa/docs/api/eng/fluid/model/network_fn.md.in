@@ -26,7 +26,7 @@ An immutable `Network`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed description: a component with no reservoir or tank, an endpoint outside the range, a self-loop, non-positive dimensions, a demand at a reservoir, non-floating or non-finite values, mixed precision or platform, and leading axes that disagree.
+Throws `pluss::Error` for a malformed description: a component with no reservoir or tank, an endpoint outside the range, a self-loop, non-positive dimensions, a demand at a reservoir, non-floating or non-finite values, mixed precision or platform, and leading axes that disagree.
 
 ## Interpretation and Use
 

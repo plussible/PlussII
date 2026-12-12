@@ -203,8 +203,8 @@ int main() {
   const rt::VasicekParams p{.kappa = -1.0};
   try {
     (void)(rt::vasicek_paths(2, 3, 0.5, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

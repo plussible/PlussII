@@ -165,8 +165,8 @@ int main() {
     reg::QuantileOptions strict;
     strict.drop_missing = false;
     reg::quantile_fit(pluss::make_series(with_gaps, {10}, as_f64()), pluss::make_series(x_gaps, {10}, as_f64()), strict);
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("drop_missing = false ->", message.substr(0, message.find('\n')));
   }
 

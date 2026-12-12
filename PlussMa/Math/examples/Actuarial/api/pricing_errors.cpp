@@ -13,8 +13,8 @@ int main() {
         .variable_expense_ratio = 0.80,
         .profit_ratio = 0.20,
     }));
-  } catch (const std::exception &error) {
-    out.writeln("loads rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("loads rejected =", error.message());
   }
   try {
     const actuarial::Pricing price = actuarial::operators::price();
@@ -23,7 +23,7 @@ int main() {
         .exposure = pluss::make_series({0.0}),
         .current_premium = pluss::make_series({10.0}),
     }));
-  } catch (const std::exception &error) {
-    out.writeln("exposure rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("exposure rejected =", error.message());
   }
 }

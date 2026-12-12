@@ -418,14 +418,14 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   try {
     (void)(hedge(pluss::make_series({100.0}), fin::pricing::Call, 100.0, 0.02, 0.0, 1.0, 0.2));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
   try {
     (void)(hedge(pluss::make_series({100.0, 101.0}), fin::pricing::Call, 100.0, 0.02, 0.0, 0.0, 0.2));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

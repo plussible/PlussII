@@ -203,8 +203,8 @@ int main() {
   try {
     (void)strip(mod::Engine::Cos, {100.0}, {1.0}, params).price();
     out.writeln(label, "-> no error");
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     out.writeln(label, "->", message.substr(0, message.find('\n')));
   }
   };

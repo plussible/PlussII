@@ -28,7 +28,7 @@ An immutable `Network`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed description: a component with no reservoir or tank, an endpoint outside the range, a self-loop, non-positive dimensions, a demand at a reservoir, non-floating or non-finite values, mixed precision or platform, and leading axes that disagree.
+Throws `pluss::Error` for a malformed description: a component with no reservoir or tank, an endpoint outside the range, a self-loop, non-positive dimensions, a demand at a reservoir, non-floating or non-finite values, mixed precision or platform, and leading axes that disagree.
 
 ## Interpretation and Use
 
@@ -60,8 +60,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -127,8 +127,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -199,8 +199,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -259,7 +259,6 @@ a negative roughness: eng::fluid::network: roughness must be nonnegative
 integer lengths: eng::fluid::network: pipe length must be real floating [..., elements]
 mixed precision: eng::fluid::network: all physical values must share dtype and platform
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Network.html">

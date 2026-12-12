@@ -23,7 +23,7 @@ The admittance base in siemens.
 
 ## Errors
 
-Throws `std::invalid_argument` for a base that is not positive and finite.
+Throws `pluss::Error` for a base that is not positive and finite.
 
 ## Interpretation and Use
 

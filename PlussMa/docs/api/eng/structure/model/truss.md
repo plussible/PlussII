@@ -28,7 +28,7 @@ An immutable `structure::Truss`.
 
 ## Errors
 
-Throws `std::invalid_argument` when coordinates are not real floating-point `[..., node, axis]` with two or three axes, a node index is out of range, a bar joins a node to itself, a bar has zero length, an area or modulus is not positive and finite, the per-bar lists do not end in the bar count, or the batch axes cannot broadcast.
+Throws `pluss::Error` when coordinates are not real floating-point `[..., node, axis]` with two or three axes, a node index is out of range, a bar joins a node to itself, a bar has zero length, an area or modulus is not positive and finite, the per-bar lists do not end in the bar count, or the batch axes cannot broadcast.
 
 ## Interpretation and Use
 
@@ -142,8 +142,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -244,7 +244,6 @@ reaction at the middle support (N): 0.0000 4940.7115
 residual 0.0000, converged true, breakdown false, iterations 8
 batched: force shape [2, 4, 3], displacement shape [2, 4, 4, 2]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="FrameModel.html">

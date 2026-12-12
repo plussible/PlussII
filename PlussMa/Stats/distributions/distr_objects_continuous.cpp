@@ -1,6 +1,7 @@
 #include "distr_fit_common.h"
 #include "pluss/tils/kit/scalar_cast.h"
 #include "pluss/subsp/math/integ.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <array>
@@ -109,14 +110,9 @@ Series matrix_2x2_inverse_(const Series& m, const char* op) {
   const Series c = row1.select(0, 0).reshape({1});
   const Series d = row1.select(0, 1).reshape({1});
   const Series det = a.mul(d).sub(b.mul(c));
-  PLUSS_CHECK(pluss::tils::to_scalar<double>(det) > 0.0,
-              std::string(op) + ": expected positive-definite 2x2 matrix");
+  PLUSS_CHECK(pluss::tils::to_scalar<double>(det) > 0.0, std::string(op) + ": expected positive-definite 2x2 matrix");
   const Series inv_det = det.reciprocal();
-  return pack_2x2_(
-      d.mul(inv_det),
-      b.mul(inv_det).mul(-1.0),
-      c.mul(inv_det).mul(-1.0),
-      a.mul(inv_det));
+  return pack_2x2_(d.mul(inv_det), b.mul(inv_det).mul(-1.0), c.mul(inv_det).mul(-1.0), a.mul(inv_det));
 }
 
 Series stderr_from_cov_2x2_(const Series& cov, const char* op) {
@@ -130,10 +126,7 @@ Series stderr_from_cov_2x2_(const Series& cov, const char* op) {
   return se0.unite({se1}, 0).reshape({2}).to(cov64.platform(), ScalarType::Float64);
 }
 
-Series confint_from_params_se_2_(const Series& params,
-                                 const Series& se,
-                                 double level,
-                                 const char* op,
+Series confint_from_params_se_2_(const Series& params, const Series& se, double level, const char* op,
                                  bool clamp_second_lower = false) {
   const Series params64 = params.to(params.platform(), ScalarType::Float64).reshape({2});
   const Series se64 = se.to(params.platform(), ScalarType::Float64).reshape({2});
@@ -142,8 +135,7 @@ Series confint_from_params_se_2_(const Series& params,
   Series lower = params64.sub(delta);
   const Series upper = params64.add(delta);
   if (clamp_second_lower) {
-    const Series idx = pluss::series::arange(0, 2, 1, ScalarType::Int64)
-                           .to(params64.platform(), ScalarType::Int64);
+    const Series idx = pluss::series::arange(0, 2, 1, ScalarType::Int64).to(params64.platform(), ScalarType::Int64);
     const Series second = idx.eq(1);
     lower = pluss::series::where(second, lower.clamp_min(0.0), lower);
   }
@@ -167,28 +159,25 @@ Series stable_log_x_over_sin_x(const Series& x) {
 }
 
 double rayleigh_raw_moment(double sigma, std::int64_t order) {
-  return std::pow(sigma, static_cast<double>(order)) *
-         std::pow(2.0, 0.5 * static_cast<double>(order)) *
+  return std::pow(sigma, static_cast<double>(order)) * std::pow(2.0, 0.5 * static_cast<double>(order)) *
          std::tgamma(1.0 + 0.5 * static_cast<double>(order));
 }
 
-double std_normal_pdf_scalar(double x) {
-  return std::exp(-0.5 * x * x) / std::sqrt(2.0 * std::numbers::pi_v<double>);
-}
+double std_normal_pdf_scalar(double x) { return std::exp(-0.5 * x * x) / std::sqrt(2.0 * std::numbers::pi_v<double>); }
 
 double std_normal_logcdf_scalar(double x) {
-  return pluss::tils::to_scalar<double>(::pluss::subsp::stats::distr::logcdf(dst::Normal, detail::scalar_f64(x), std::initializer_list<double>{}));
+  return pluss::tils::to_scalar<double>(
+      ::pluss::subsp::stats::distr::logcdf(dst::Normal, detail::scalar_f64(x), std::initializer_list<double>{}));
 }
 
 double logsubexp_scalar(double log_hi, double log_lo) {
-  if (log_lo == -std::numeric_limits<double>::infinity()) return log_hi;
+  if (log_lo == -std::numeric_limits<double>::infinity())
+    return log_hi;
   return log_hi + std::log1p(-std::exp(log_lo - log_hi));
 }
 
 std::vector<double> normaltrunc_standard_raw_moments(double alpha, double beta, std::int64_t order) {
-  if (!(beta >= alpha)) {
-    throw std::domain_error("NormalTrunc::cumulant requires upper >= lower");
-  }
+  PLUSS_CHECK(beta >= alpha, "NormalTrunc::cumulant requires upper >= lower");
   const double log_z = logsubexp_scalar(std_normal_logcdf_scalar(beta), std_normal_logcdf_scalar(alpha));
   const double z = std::exp(log_z);
   const double phi_alpha = std_normal_pdf_scalar(alpha);
@@ -243,12 +232,8 @@ double log_mgf_from_moments_series(const std::function<long double(std::int64_t)
 }
 
 double inverse_gaussian_cumulant_scalar(double theta, double chi, std::int64_t order) {
-  if (order <= 0) {
-    throw std::invalid_argument("InverseGaussian::cumulant: order must be >= 1");
-  }
-  if (!(theta > 0.0) || !(chi > 0.0)) {
-    throw std::domain_error("InverseGaussian::cumulant requires theta > 0 and chi > 0");
-  }
+  PLUSS_CHECK(order > 0, "InverseGaussian::cumulant: order must be >= 1");
+  PLUSS_CHECK(theta > 0.0 && chi > 0.0, "InverseGaussian::cumulant requires theta > 0 and chi > 0");
   return detail::odd_double_factorial(2 * order - 3) *
          std::pow(theta, static_cast<double>(2 * order - 1)) /
          std::pow(chi, static_cast<double>(order - 1));
@@ -283,9 +268,8 @@ double student_t_standard_raw_moment(double degrees_of_freedom, std::int64_t ord
   if (order % 2 == 1) {
     return 0.0;
   }
-  if (!(degrees_of_freedom > static_cast<double>(order))) {
-    throw std::domain_error("StudentT::cumulant requires degrees_of_freedom > order");
-  }
+  PLUSS_CHECK(degrees_of_freedom > static_cast<double>(order),
+              "StudentT::cumulant requires degrees_of_freedom > order");
   const double m = 0.5 * static_cast<double>(order);
   return std::pow(degrees_of_freedom, m) *
          std::tgamma(m + 0.5) *
@@ -296,9 +280,8 @@ double student_t_standard_raw_moment(double degrees_of_freedom, std::int64_t ord
 double f_raw_moment(double numerator_degrees_of_freedom,
                     double denominator_degrees_of_freedom,
                     std::int64_t order) {
-  if (!(denominator_degrees_of_freedom > 2.0 * static_cast<double>(order))) {
-    throw std::domain_error("FDistribution::cumulant requires denominator_degrees_of_freedom > 2 * order");
-  }
+  PLUSS_CHECK(denominator_degrees_of_freedom > 2.0 * static_cast<double>(order),
+              "FDistribution::cumulant requires denominator_degrees_of_freedom > 2 * order");
   const double n = static_cast<double>(order);
   return std::pow(denominator_degrees_of_freedom / numerator_degrees_of_freedom, n) *
          std::tgamma(0.5 * numerator_degrees_of_freedom + n) *
@@ -333,13 +316,14 @@ double wald_z_value_(double level, const char* op) {
 }
 
 std::array<double, 2> log_resid_stats_(const std::vector<double>& values, double location, const char* op) {
-  return std::accumulate(values.begin(), values.end(), std::array<double, 2>{0.0, 0.0}, [location, op](std::array<double, 2> acc, double v) {
-    PLUSS_CHECK(v > 0.0, std::string(op) + ": x must be > 0");
-    const double r = std::log(v) - location;
-    acc[0] += r;
-    acc[1] += r * r;
-    return acc;
-  });
+  return std::accumulate(values.begin(), values.end(), std::array<double, 2>{0.0, 0.0},
+                         [location, op](std::array<double, 2> acc, double v) {
+                           PLUSS_CHECK(v > 0.0, std::string(op) + ": x must be > 0");
+                           const double r = std::log(v) - location;
+                           acc[0] += r;
+                           acc[1] += r * r;
+                           return acc;
+                         });
 }
 
 double sumsq_nonnegative_(const std::vector<double>& values, const char* op) {
@@ -352,7 +336,8 @@ double sumsq_nonnegative_(const std::vector<double>& values, const char* op) {
 constexpr double kFitPenalty = -1e300;
 constexpr double kMinInfo = 1e-12;
 
-std::vector<double> info_diag_from_loglik_(const std::vector<double>& params, const std::function<double(const std::vector<double>&)>& loglik_fn) {
+std::vector<double> info_diag_from_loglik_(const std::vector<double>& params,
+                                           const std::function<double(const std::vector<double>&)>& loglik_fn) {
   const auto hdiag = fit_detail::fd_hess_diag(params, loglik_fn);
   std::vector<double> info(hdiag.size(), kMinInfo);
   std::transform(hdiag.begin(), hdiag.end(), info.begin(), [](double h) {
@@ -377,11 +362,8 @@ std::vector<double> stderr_from_info_diag_(const std::vector<double>& info) {
   return se;
 }
 
-Series confint_matrix_series_(const std::vector<double>& params,
-                              const std::vector<double>& se,
-                              const Series& like,
-                              double level,
-                              const char* op) {
+Series confint_matrix_series_(const std::vector<double>& params, const std::vector<double>& se, const Series& like,
+                              double level, const char* op) {
   const double z = wald_z_value_(level, op);
   PLUSS_CHECK(params.size() == se.size(), std::string(op) + ": params/se size mismatch");
   std::vector<double> out(params.size() * 2, 0.0);
@@ -397,9 +379,7 @@ Series confint_matrix_series_(const std::vector<double>& params,
 
 } // namespace
 
-Normal NormalFit::model() const {
-  return Normal{mean, stddev};
-}
+Normal NormalFit::model() const { return Normal{mean, stddev}; }
 
 Series NormalFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -409,9 +389,7 @@ Series NormalFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series NormalFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series NormalFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series NormalFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "NormalFit::score");
@@ -430,8 +408,7 @@ Series NormalFit::score(const Series& x) const {
   const double s_mu = sum_resid * inv_var;
   const double s_std = -static_cast<double>(values.size()) * inv_std + sum_sq * inv_var * inv_std;
   const std::array<double, 2> scores = {s_mu, s_std};
-  return pluss::codem::make_series(std::span<const double>(scores.data(), scores.size()),
-                                   {2},
+  return pluss::codem::make_series(std::span<const double>(scores.data(), scores.size()), {2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -442,8 +419,7 @@ Series NormalFit::fisher_inf(const Series& x) const {
   const double n = static_cast<double>(values.size());
   const double inv_var = 1.0 / (stddev * stddev);
   const std::array<double, 4> fisher = {n * inv_var, 0.0, 0.0, 2.0 * n * inv_var};
-  return pluss::codem::make_series(std::span<const double>(fisher.data(), fisher.size()),
-                                   {2, 2},
+  return pluss::codem::make_series(std::span<const double>(fisher.data(), fisher.size()), {2, 2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -467,8 +443,7 @@ Series NormalFit::observed_inf(const Series& x) const {
   const double i12 = 2.0 * sum_resid * inv_std3;
   const double i22 = -n * inv_var + 3.0 * sum_sq * inv_var * inv_var;
   const std::array<double, 4> observed = {i11, i12, i12, i22};
-  return pluss::codem::make_series(std::span<const double>(observed.data(), observed.size()),
-                                   {2, 2},
+  return pluss::codem::make_series(std::span<const double>(observed.data(), observed.size()), {2, 2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -483,12 +458,7 @@ Series NormalFit::std_err(const Series& x) const {
 
 Series NormalFit::confint(const Series& x, double level) const {
   const Series params = fit_detail::vec_series(std::vector<double>{mean, stddev}, {2}, x);
-  return confint_from_params_se_2_(
-             params,
-             std_err(x),
-             level,
-             "NormalFit::confint",
-             true)
+  return confint_from_params_se_2_(params, std_err(x), level, "NormalFit::confint", true)
       .to(x.platform(), ScalarType::Float64);
 }
 
@@ -524,10 +494,10 @@ Series Normal::sample_like(const Series& like, std::uint64_t seed) const {
     const double mean_value = series_scalar_param_(mean_series, "Normal::sample_like", "mean_series");
     const double stddev_value = series_scalar_param_(stddev_series, "Normal::sample_like", "stddev_series");
     return detail::preserve_like(
-        detail::sample_like_with_params(dst::Normal, normal_params(mean_value, stddev_value), like, seed),
-        like);
+        detail::sample_like_with_params(dst::Normal, normal_params(mean_value, stddev_value), like, seed), like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Normal, normal_params(mean, stddev), like, seed), like);
+  return detail::preserve_like(detail::sample_like_with_params(dst::Normal, normal_params(mean, stddev), like, seed),
+                               like);
 }
 
 Series Normal::pdf(const Series& x) const {
@@ -568,8 +538,10 @@ Series Normal::cumulant(std::int64_t order) const {
   PLUSS_CHECK(!(mean_series.defined() || stddev_series.defined()),
               "Normal::cumulant: Series parameters are unsupported here; use scalar-object parameters");
   detail::require_positive_order(order, "Normal::cumulant");
-  if (order == 1) return detail::scalar_f64(mean);
-  if (order == 2) return detail::scalar_f64(stddev * stddev);
+  if (order == 1)
+    return detail::scalar_f64(mean);
+  if (order == 2)
+    return detail::scalar_f64(stddev * stddev);
   return detail::scalar_f64(0.0);
 }
 
@@ -578,7 +550,8 @@ Series Gamma::sample(std::span<const std::int64_t> sizes, Config cfg, std::uint6
     const double shape_value = series_scalar_param_(shape_series, "Gamma::sample", "shape_series");
     const double scale_value = series_scalar_param_(scale_series, "Gamma::sample", "scale_series");
     const double location_value = series_scalar_param_(location_series, "Gamma::sample", "location_series");
-    return detail::sample_with_params(dst::Gamma, gamma_params(shape_value, scale_value, location_value), sizes, cfg, seed);
+    return detail::sample_with_params(dst::Gamma, gamma_params(shape_value, scale_value, location_value), sizes, cfg,
+                                      seed);
   }
   return detail::sample_with_params(dst::Gamma, gamma_params(shape, scale, location), sizes, cfg, seed);
 }
@@ -596,33 +569,38 @@ Series Gamma::sample_like(const Series& like, std::uint64_t seed) const {
         detail::sample_like_with_params(dst::Gamma, gamma_params(shape_value, scale_value, location_value), like, seed),
         like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Gamma, gamma_params(shape, scale, location), like, seed), like);
+  return detail::preserve_like(
+      detail::sample_like_with_params(dst::Gamma, gamma_params(shape, scale, location), like, seed), like);
 }
 
 Series Gamma::pdf(const Series& x) const {
   if (shape_series.defined() || scale_series.defined() || location_series.defined()) {
-    return ::pluss::subsp::stats::distr::pdf(dst::Gamma, x, pluss::sign_list(location_series, scale_series, shape_series));
+    return ::pluss::subsp::stats::distr::pdf(dst::Gamma, x,
+                                             pluss::sign_list(location_series, scale_series, shape_series));
   }
   return detail::pdf_with_params(dst::Gamma, x, gamma_params(shape, scale, location));
 }
 
 Series Gamma::logpdf(const Series& x) const {
   if (shape_series.defined() || scale_series.defined() || location_series.defined()) {
-    return ::pluss::subsp::stats::distr::logpdf(dst::Gamma, x, pluss::sign_list(location_series, scale_series, shape_series));
+    return ::pluss::subsp::stats::distr::logpdf(dst::Gamma, x,
+                                                pluss::sign_list(location_series, scale_series, shape_series));
   }
   return detail::logpdf_with_params(dst::Gamma, x, gamma_params(shape, scale, location));
 }
 
 Series Gamma::logcdf(const Series& x) const {
   if (shape_series.defined() || scale_series.defined() || location_series.defined()) {
-    return ::pluss::subsp::stats::distr::logcdf(dst::Gamma, x, pluss::sign_list(location_series, scale_series, shape_series));
+    return ::pluss::subsp::stats::distr::logcdf(dst::Gamma, x,
+                                                pluss::sign_list(location_series, scale_series, shape_series));
   }
   return detail::logcdf_with_params(dst::Gamma, x, gamma_params(shape, scale, location));
 }
 
 Series Gamma::cdf(const Series& x) const {
   if (shape_series.defined() || scale_series.defined() || location_series.defined()) {
-    return ::pluss::subsp::stats::distr::cdf(dst::Gamma, x, pluss::sign_list(location_series, scale_series, shape_series));
+    return ::pluss::subsp::stats::distr::cdf(dst::Gamma, x,
+                                             pluss::sign_list(location_series, scale_series, shape_series));
   }
   return detail::cdf_with_params(dst::Gamma, x, gamma_params(shape, scale, location));
 }
@@ -637,16 +615,14 @@ Series Gamma::cgf(const Series& t) const {
 Series Gamma::cumulant(std::int64_t order) const {
   detail::require_positive_order(order, "Gamma::cumulant");
   if (shape_series.defined() || scale_series.defined() || location_series.defined()) {
-    const Series like = shape_series.defined() ? shape_series : (scale_series.defined() ? scale_series : location_series);
-    const Series shape_param = shape_series.defined()
-                                   ? shape_series.to(ScalarType::Float64).contiguous()
-                                   : like.to(ScalarType::Float64).mul(0.0).add(shape);
-    const Series scale_param = scale_series.defined()
-                                   ? scale_series.to(ScalarType::Float64).contiguous()
-                                   : like.to(ScalarType::Float64).mul(0.0).add(scale);
-    const Series location_param = location_series.defined()
-                                      ? location_series.to(ScalarType::Float64).contiguous()
-                                      : like.to(ScalarType::Float64).mul(0.0).add(location);
+    const Series like =
+        shape_series.defined() ? shape_series : (scale_series.defined() ? scale_series : location_series);
+    const Series shape_param = shape_series.defined() ? shape_series.to(ScalarType::Float64).contiguous()
+                                                      : like.to(ScalarType::Float64).mul(0.0).add(shape);
+    const Series scale_param = scale_series.defined() ? scale_series.to(ScalarType::Float64).contiguous()
+                                                      : like.to(ScalarType::Float64).mul(0.0).add(scale);
+    const Series location_param = location_series.defined() ? location_series.to(ScalarType::Float64).contiguous()
+                                                            : like.to(ScalarType::Float64).mul(0.0).add(location);
     detail::require_all_true(shape_param.gt(0.0), "Gamma::cumulant: shape_series must be > 0");
     detail::require_all_true(scale_param.gt(0.0), "Gamma::cumulant: scale_series must be > 0");
     if (order == 1) {
@@ -679,9 +655,11 @@ Series ChiSquare::sample_like(const Series& like, std::uint64_t seed) const {
   if (degrees_of_freedom_series.defined()) {
     const std::int64_t dof_value =
         series_scalar_int_param_(degrees_of_freedom_series, "ChiSquare::sample_like", "degrees_of_freedom_series");
-    return detail::preserve_like(detail::sample_like_with_params(dst::ChiSquare, chisq_params(dof_value), like, seed), like);
+    return detail::preserve_like(detail::sample_like_with_params(dst::ChiSquare, chisq_params(dof_value), like, seed),
+                                 like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::ChiSquare, chisq_params(degrees_of_freedom), like, seed), like);
+  return detail::preserve_like(
+      detail::sample_like_with_params(dst::ChiSquare, chisq_params(degrees_of_freedom), like, seed), like);
 }
 
 Series ChiSquare::pdf(const Series& x) const {
@@ -724,15 +702,16 @@ Series ChiSquare::cumulant(std::int64_t order) const {
   PLUSS_CHECK(!degrees_of_freedom_series.defined(),
               "ChiSquare::cumulant: Series parameter is unsupported here; use scalar-object parameter");
   detail::require_positive_order(order, "ChiSquare::cumulant");
-  return detail::scalar_f64(static_cast<double>(degrees_of_freedom) *
-                            detail::factorial(order - 1) * std::pow(2.0, static_cast<double>(order - 1)));
+  return detail::scalar_f64(static_cast<double>(degrees_of_freedom) * detail::factorial(order - 1) *
+                            std::pow(2.0, static_cast<double>(order - 1)));
 }
 
 Series InverseGaussian::sample(std::span<const std::int64_t> sizes, Config cfg, std::uint64_t seed) const {
   if (theta_series.defined() || chi_series.defined()) {
     const double theta_value = series_scalar_param_(theta_series, "InverseGaussian::sample", "theta_series");
     const double chi_value = series_scalar_param_(chi_series, "InverseGaussian::sample", "chi_series");
-    return detail::sample_with_params(dst::InverseGaussian, inverse_gaussian_params(theta_value, chi_value), sizes, cfg, seed);
+    return detail::sample_with_params(dst::InverseGaussian, inverse_gaussian_params(theta_value, chi_value), sizes, cfg,
+                                      seed);
   }
   return detail::sample_with_params(dst::InverseGaussian, inverse_gaussian_params(theta, chi), sizes, cfg, seed);
 }
@@ -745,11 +724,12 @@ Series InverseGaussian::sample_like(const Series& like, std::uint64_t seed) cons
   if (theta_series.defined() || chi_series.defined()) {
     const double theta_value = series_scalar_param_(theta_series, "InverseGaussian::sample_like", "theta_series");
     const double chi_value = series_scalar_param_(chi_series, "InverseGaussian::sample_like", "chi_series");
-    return detail::preserve_like(
-        detail::sample_like_with_params(dst::InverseGaussian, inverse_gaussian_params(theta_value, chi_value), like, seed),
-        like);
+    return detail::preserve_like(detail::sample_like_with_params(
+                                     dst::InverseGaussian, inverse_gaussian_params(theta_value, chi_value), like, seed),
+                                 like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::InverseGaussian, inverse_gaussian_params(theta, chi), like, seed), like);
+  return detail::preserve_like(
+      detail::sample_like_with_params(dst::InverseGaussian, inverse_gaussian_params(theta, chi), like, seed), like);
 }
 
 Series InverseGaussian::pdf(const Series& x) const {
@@ -798,7 +778,8 @@ Series Lognormal::sample(std::span<const std::int64_t> sizes, Config cfg, std::u
   if (mean_log_series.defined() || stddev_log_series.defined()) {
     const double mean_log_value = series_scalar_param_(mean_log_series, "Lognormal::sample", "mean_log_series");
     const double stddev_log_value = series_scalar_param_(stddev_log_series, "Lognormal::sample", "stddev_log_series");
-    return detail::sample_with_params(dst::Lognormal, lognormal_params(mean_log_value, stddev_log_value), sizes, cfg, seed);
+    return detail::sample_with_params(dst::Lognormal, lognormal_params(mean_log_value, stddev_log_value), sizes, cfg,
+                                      seed);
   }
   return detail::sample_with_params(dst::Lognormal, lognormal_params(mean_log, stddev_log), sizes, cfg, seed);
 }
@@ -810,12 +791,14 @@ Series Lognormal::sample(std::initializer_list<std::int64_t> sizes, Config cfg, 
 Series Lognormal::sample_like(const Series& like, std::uint64_t seed) const {
   if (mean_log_series.defined() || stddev_log_series.defined()) {
     const double mean_log_value = series_scalar_param_(mean_log_series, "Lognormal::sample_like", "mean_log_series");
-    const double stddev_log_value = series_scalar_param_(stddev_log_series, "Lognormal::sample_like", "stddev_log_series");
+    const double stddev_log_value =
+        series_scalar_param_(stddev_log_series, "Lognormal::sample_like", "stddev_log_series");
     return detail::preserve_like(
         detail::sample_like_with_params(dst::Lognormal, lognormal_params(mean_log_value, stddev_log_value), like, seed),
         like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Lognormal, lognormal_params(mean_log, stddev_log), like, seed), like);
+  return detail::preserve_like(
+      detail::sample_like_with_params(dst::Lognormal, lognormal_params(mean_log, stddev_log), like, seed), like);
 }
 
 Series Lognormal::pdf(const Series& x) const {
@@ -827,14 +810,16 @@ Series Lognormal::pdf(const Series& x) const {
 
 Series Lognormal::logpdf(const Series& x) const {
   if (mean_log_series.defined() || stddev_log_series.defined()) {
-    return ::pluss::subsp::stats::distr::logpdf(dst::Lognormal, x, pluss::sign_list(mean_log_series, stddev_log_series));
+    return ::pluss::subsp::stats::distr::logpdf(dst::Lognormal, x,
+                                                pluss::sign_list(mean_log_series, stddev_log_series));
   }
   return detail::logpdf_with_params(dst::Lognormal, x, lognormal_params(mean_log, stddev_log));
 }
 
 Series Lognormal::logcdf(const Series& x) const {
   if (mean_log_series.defined() || stddev_log_series.defined()) {
-    return ::pluss::subsp::stats::distr::logcdf(dst::Lognormal, x, pluss::sign_list(mean_log_series, stddev_log_series));
+    return ::pluss::subsp::stats::distr::logcdf(dst::Lognormal, x,
+                                                pluss::sign_list(mean_log_series, stddev_log_series));
   }
   return detail::logcdf_with_params(dst::Lognormal, x, lognormal_params(mean_log, stddev_log));
 }
@@ -869,12 +854,10 @@ Series Lognormal::cumulant(std::int64_t order) const {
   detail::require_positive_order(order, "Lognormal::cumulant");
   if (mean_log_series.defined() || stddev_log_series.defined()) {
     const Series like = mean_log_series.defined() ? mean_log_series : stddev_log_series;
-    const Series mean_param = mean_log_series.defined()
-                                  ? mean_log_series.to(ScalarType::Float64).contiguous()
-                                  : like.to(ScalarType::Float64).mul(0.0).add(mean_log);
-    const Series std_param = stddev_log_series.defined()
-                                 ? stddev_log_series.to(ScalarType::Float64).contiguous()
-                                 : like.to(ScalarType::Float64).mul(0.0).add(stddev_log);
+    const Series mean_param = mean_log_series.defined() ? mean_log_series.to(ScalarType::Float64).contiguous()
+                                                        : like.to(ScalarType::Float64).mul(0.0).add(mean_log);
+    const Series std_param = stddev_log_series.defined() ? stddev_log_series.to(ScalarType::Float64).contiguous()
+                                                         : like.to(ScalarType::Float64).mul(0.0).add(stddev_log);
     detail::require_all_true(std_param.ge(0.0), "Lognormal::cumulant: stddev_log_series must be >= 0");
     const Series one = mean_param.mul(0.0).add(1.0);
     const Series sigma2 = std_param.square();
@@ -894,9 +877,7 @@ Series Lognormal::cumulant(std::int64_t order) const {
   return detail::scalar_f64(detail::cumulants_from_raw_moments(raw)[static_cast<std::size_t>(order)]);
 }
 
-Lognormal LognormalFit::model() const {
-  return Lognormal{mean_log, stddev_log};
-}
+Lognormal LognormalFit::model() const { return Lognormal{mean_log, stddev_log}; }
 
 Series LognormalFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -906,9 +887,7 @@ Series LognormalFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series LognormalFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series LognormalFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series LognormalFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "LognormalFit::score");
@@ -922,8 +901,7 @@ Series LognormalFit::score(const Series& x) const {
   const double s_mean = sum_resid * inv_var;
   const double s_std = -static_cast<double>(values.size()) * inv_std + sum_sq * inv_var * inv_std;
   const std::array<double, 2> out = {s_mean, s_std};
-  return pluss::codem::make_series(std::span<const double>(out.data(), out.size()),
-                                   {2},
+  return pluss::codem::make_series(std::span<const double>(out.data(), out.size()), {2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -936,8 +914,7 @@ Series LognormalFit::fisher_inf(const Series& x) const {
   const double n = static_cast<double>(values.size());
   const double inv_var = 1.0 / (stddev_log * stddev_log);
   const std::array<double, 4> fisher = {n * inv_var, 0.0, 0.0, 2.0 * n * inv_var};
-  return pluss::codem::make_series(std::span<const double>(fisher.data(), fisher.size()),
-                                   {2, 2},
+  return pluss::codem::make_series(std::span<const double>(fisher.data(), fisher.size()), {2, 2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -956,8 +933,7 @@ Series LognormalFit::observed_inf(const Series& x) const {
   const double i12 = 2.0 * sum_resid * inv_std3;
   const double i22 = -n * inv_var + 3.0 * sum_sq * inv_var * inv_var;
   const std::array<double, 4> observed = {i11, i12, i12, i22};
-  return pluss::codem::make_series(std::span<const double>(observed.data(), observed.size()),
-                                   {2, 2},
+  return pluss::codem::make_series(std::span<const double>(observed.data(), observed.size()), {2, 2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -971,36 +947,25 @@ Series LognormalFit::std_err(const Series& x) const {
 }
 
 Series LognormalFit::confint(const Series& x, double level) const {
-  const Series params = fit_detail::vec_series(
-      std::vector<double>{mean_log, stddev_log},
-      {2},
-      x);
-  return confint_from_params_se_2_(
-             params,
-             std_err(x),
-             level,
-             "LognormalFit::confint",
-             true)
+  const Series params = fit_detail::vec_series(std::vector<double>{mean_log, stddev_log}, {2}, x);
+  return confint_from_params_se_2_(params, std_err(x), level, "LognormalFit::confint", true)
       .to(x.platform(), ScalarType::Float64);
 }
 
 LognormalFit Lognormal::MLE(const Series& x) const {
   const auto values = fit_data_f64_(x, "Lognormal::MLE");
   const double n = static_cast<double>(values.size());
-  const double mean_hat = std::accumulate(values.begin(), values.end(), 0.0, [](double acc, double v) {
-                            PLUSS_CHECK(v > 0.0, "Lognormal::MLE: x must be > 0");
-                            return acc + std::log(v);
-                          }) /
+  const double mean_hat = std::accumulate(values.begin(), values.end(), 0.0,
+                                          [](double acc, double v) {
+                                            PLUSS_CHECK(v > 0.0, "Lognormal::MLE: x must be > 0");
+                                            return acc + std::log(v);
+                                          }) /
                           n;
-  const double sum_sq = std::transform_reduce(values.begin(),
-                                              values.end(),
-                                              0.0,
-                                              std::plus<>{},
-                                              [mean_hat](double v) {
-                                                PLUSS_CHECK(v > 0.0, "Lognormal::MLE: x must be > 0");
-                                                const double r = std::log(v) - mean_hat;
-                                                return r * r;
-                                              });
+  const double sum_sq = std::transform_reduce(values.begin(), values.end(), 0.0, std::plus<>{}, [mean_hat](double v) {
+    PLUSS_CHECK(v > 0.0, "Lognormal::MLE: x must be > 0");
+    const double r = std::log(v) - mean_hat;
+    return r * r;
+  });
   const double std_hat = std::sqrt(sum_sq / n);
   PLUSS_CHECK(std_hat > 0.0, "Lognormal::MLE: sample log-stddev is zero; this degenerate fit is unsupported");
   return LognormalFit{mean_hat, std_hat};
@@ -1024,10 +989,10 @@ Series Uniform::sample_like(const Series& like, std::uint64_t seed) const {
     const double low_value = series_scalar_param_(low_series, "Uniform::sample_like", "low_series");
     const double high_value = series_scalar_param_(high_series, "Uniform::sample_like", "high_series");
     return detail::preserve_like(
-        detail::sample_like_with_params(dst::Uniform, uniform_params(low_value, high_value), like, seed),
-        like);
+        detail::sample_like_with_params(dst::Uniform, uniform_params(low_value, high_value), like, seed), like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Uniform, uniform_params(low, high), like, seed), like);
+  return detail::preserve_like(detail::sample_like_with_params(dst::Uniform, uniform_params(low, high), like, seed),
+                               like);
 }
 
 Series Uniform::pdf(const Series& x) const {
@@ -1081,9 +1046,7 @@ Series Uniform::cumulant(std::int64_t order) const {
   return detail::scalar_f64(detail::cumulants_from_raw_moments(raw)[static_cast<std::size_t>(order)]);
 }
 
-Uniform UniformFit::model() const {
-  return Uniform{low, high};
-}
+Uniform UniformFit::model() const { return Uniform{low, high}; }
 
 Series UniformFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -1093,20 +1056,15 @@ Series UniformFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series UniformFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series UniformFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series UniformFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "UniformFit::score");
   PLUSS_CHECK(high > low, "UniformFit::score: high must be > low");
-  const bool inside = std::all_of(values.begin(),
-                                  values.end(),
-                                  [this](double v) { return v >= low && v <= high; });
+  const bool inside = std::all_of(values.begin(), values.end(), [this](double v) { return v >= low && v <= high; });
   PLUSS_CHECK(inside, "UniformFit::score: x must lie in [low, high]");
   const std::array<double, 2> s = {0.0, 0.0};
-  return pluss::codem::make_series(std::span<const double>(s.data(), s.size()),
-                                   {2},
+  return pluss::codem::make_series(std::span<const double>(s.data(), s.size()), {2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -1115,9 +1073,7 @@ Series UniformFit::fisher_inf(const Series& x) const {
   return matrix_2x2_inverse_(vcov(x), "UniformFit::fisher_inf").to(x.platform(), ScalarType::Float64);
 }
 
-Series UniformFit::observed_inf(const Series& x) const {
-  return fisher_inf(x);
-}
+Series UniformFit::observed_inf(const Series& x) const { return fisher_inf(x); }
 
 Series UniformFit::vcov(const Series& x) const {
   const auto values = fit_data_f64_(x, "UniformFit::vcov");
@@ -1128,8 +1084,7 @@ Series UniformFit::vcov(const Series& x) const {
   const double var = width * width * n / denom;
   const double cov = width * width / denom;
   const std::array<double, 4> out = {var, cov, cov, var};
-  return pluss::codem::make_series(std::span<const double>(out.data(), out.size()),
-                                   {2, 2},
+  return pluss::codem::make_series(std::span<const double>(out.data(), out.size()), {2, 2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -1140,11 +1095,7 @@ Series UniformFit::std_err(const Series& x) const {
 
 Series UniformFit::confint(const Series& x, double level) const {
   const Series params = fit_detail::vec_series(std::vector<double>{low, high}, {2}, x);
-  return confint_from_params_se_2_(
-             params,
-             std_err(x),
-             level,
-             "UniformFit::confint")
+  return confint_from_params_se_2_(params, std_err(x), level, "UniformFit::confint")
       .to(x.platform(), ScalarType::Float64);
 }
 
@@ -1173,10 +1124,10 @@ Series Exponential::sample_like(const Series& like, std::uint64_t seed) const {
   if (rate_series.defined()) {
     const double rate_value = series_scalar_param_(rate_series, "Exponential::sample_like", "rate_series");
     return detail::preserve_like(
-        detail::sample_like_with_params(dst::Exponential, exponential_params(rate_value), like, seed),
-        like);
+        detail::sample_like_with_params(dst::Exponential, exponential_params(rate_value), like, seed), like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Exponential, exponential_params(rate), like, seed), like);
+  return detail::preserve_like(detail::sample_like_with_params(dst::Exponential, exponential_params(rate), like, seed),
+                               like);
 }
 
 Series Exponential::pdf(const Series& x) const {
@@ -1221,9 +1172,7 @@ Series Exponential::cumulant(std::int64_t order) const {
   return detail::scalar_f64(detail::factorial(order - 1) / std::pow(rate, static_cast<double>(order)));
 }
 
-Exponential ExponentialFit::model() const {
-  return Exponential{rate};
-}
+Exponential ExponentialFit::model() const { return Exponential{rate}; }
 
 Series ExponentialFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -1233,9 +1182,7 @@ Series ExponentialFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series ExponentialFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series ExponentialFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series ExponentialFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "ExponentialFit::score");
@@ -1254,9 +1201,7 @@ Series ExponentialFit::fisher_inf(const Series& x) const {
   return detail::scalar_f64(n / (rate * rate)).to(x.platform(), ScalarType::Float64);
 }
 
-Series ExponentialFit::observed_inf(const Series& x) const {
-  return fisher_inf(x);
-}
+Series ExponentialFit::observed_inf(const Series& x) const { return fisher_inf(x); }
 
 Series ExponentialFit::vcov(const Series& x) const {
   const double info = pluss::tils::to_scalar<double>(fisher_inf(x));
@@ -1264,16 +1209,13 @@ Series ExponentialFit::vcov(const Series& x) const {
   return detail::scalar_f64(1.0 / info).to(x.platform(), ScalarType::Float64);
 }
 
-Series ExponentialFit::std_err(const Series& x) const {
-  return vcov(x).sqrt().to(x.platform(), ScalarType::Float64);
-}
+Series ExponentialFit::std_err(const Series& x) const { return vcov(x).sqrt().to(x.platform(), ScalarType::Float64); }
 
 Series ExponentialFit::confint(const Series& x, double level) const {
   const double z = wald_z_value_(level, "ExponentialFit::confint");
   const double se = pluss::tils::to_scalar<double>(std_err(x));
   const std::array<double, 2> ci = {std::max(0.0, rate - z * se), rate + z * se};
-  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()),
-                                   {2},
+  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()), {2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -1306,10 +1248,10 @@ Series Laplace::sample_like(const Series& like, std::uint64_t seed) const {
     const double location_value = series_scalar_param_(location_series, "Laplace::sample_like", "location_series");
     const double scale_value = series_scalar_param_(scale_series, "Laplace::sample_like", "scale_series");
     return detail::preserve_like(
-        detail::sample_like_with_params(dst::Laplace, laplace_params(location_value, scale_value), like, seed),
-        like);
+        detail::sample_like_with_params(dst::Laplace, laplace_params(location_value, scale_value), like, seed), like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Laplace, laplace_params(location, scale), like, seed), like);
+  return detail::preserve_like(
+      detail::sample_like_with_params(dst::Laplace, laplace_params(location, scale), like, seed), like);
 }
 
 Series Laplace::pdf(const Series& x) const {
@@ -1351,8 +1293,10 @@ Series Laplace::cumulant(std::int64_t order) const {
   PLUSS_CHECK(!(location_series.defined() || scale_series.defined()),
               "Laplace::cumulant: Series parameters are unsupported here; use scalar-object parameters");
   detail::require_positive_order(order, "Laplace::cumulant");
-  if (order == 1) return detail::scalar_f64(location);
-  if (order % 2 == 1) return detail::scalar_f64(0.0);
+  if (order == 1)
+    return detail::scalar_f64(location);
+  if (order % 2 == 1)
+    return detail::scalar_f64(0.0);
   const std::int64_t half_order = order / 2;
   return detail::scalar_f64(detail::factorial(order) * std::pow(scale, static_cast<double>(order)) /
                             static_cast<double>(half_order));
@@ -1376,10 +1320,10 @@ Series Logistic::sample_like(const Series& like, std::uint64_t seed) const {
     const double location_value = series_scalar_param_(location_series, "Logistic::sample_like", "location_series");
     const double scale_value = series_scalar_param_(scale_series, "Logistic::sample_like", "scale_series");
     return detail::preserve_like(
-        detail::sample_like_with_params(dst::Logistic, logistic_params(location_value, scale_value), like, seed),
-        like);
+        detail::sample_like_with_params(dst::Logistic, logistic_params(location_value, scale_value), like, seed), like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Logistic, logistic_params(location, scale), like, seed), like);
+  return detail::preserve_like(
+      detail::sample_like_with_params(dst::Logistic, logistic_params(location, scale), like, seed), like);
 }
 
 Series Logistic::pdf(const Series& x) const {
@@ -1413,7 +1357,8 @@ Series Logistic::cdf(const Series& x) const {
 Series Logistic::cgf(const Series& t) const {
   PLUSS_CHECK(!(location_series.defined() || scale_series.defined()),
               "Logistic::cgf: Series parameters are unsupported here; use scalar-object parameters");
-  detail::require_all_true(t.mul(scale).abs().lt(1.0), "Logistic::cgf requires every t element to satisfy |scale * t| < 1");
+  detail::require_all_true(t.mul(scale).abs().lt(1.0),
+                           "Logistic::cgf requires every t element to satisfy |scale * t| < 1");
   const Series scaled = t.mul(std::numbers::pi_v<double> * scale);
   return t.mul(location).add(stable_log_x_over_sin_x(scaled));
 }
@@ -1422,8 +1367,10 @@ Series Logistic::cumulant(std::int64_t order) const {
   PLUSS_CHECK(!(location_series.defined() || scale_series.defined()),
               "Logistic::cumulant: Series parameters are unsupported here; use scalar-object parameters");
   detail::require_positive_order(order, "Logistic::cumulant");
-  if (order == 1) return detail::scalar_f64(location);
-  if (order % 2 == 1) return detail::scalar_f64(0.0);
+  if (order == 1)
+    return detail::scalar_f64(location);
+  if (order % 2 == 1)
+    return detail::scalar_f64(0.0);
   const std::int64_t half_order = order / 2;
   const long double bernoulli = std::abs(detail::bernoulli_number(order));
   const long double factor = std::pow(2.0L, order - 1) * bernoulli / static_cast<long double>(half_order);
@@ -1447,10 +1394,10 @@ Series Rayleigh::sample_like(const Series& like, std::uint64_t seed) const {
   if (sigma_series.defined()) {
     const double sigma_value = series_scalar_param_(sigma_series, "Rayleigh::sample_like", "sigma_series");
     return detail::preserve_like(
-        detail::sample_like_with_params(dst::Rayleigh, rayleigh_params(sigma_value), like, seed),
-        like);
+        detail::sample_like_with_params(dst::Rayleigh, rayleigh_params(sigma_value), like, seed), like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Rayleigh, rayleigh_params(sigma), like, seed), like);
+  return detail::preserve_like(detail::sample_like_with_params(dst::Rayleigh, rayleigh_params(sigma), like, seed),
+                               like);
 }
 
 Series Rayleigh::pdf(const Series& x) const {
@@ -1503,9 +1450,7 @@ Series Rayleigh::cumulant(std::int64_t order) const {
   return detail::scalar_f64(detail::cumulants_from_raw_moments(raw)[static_cast<std::size_t>(order)]);
 }
 
-Rayleigh RayleighFit::model() const {
-  return Rayleigh{sigma};
-}
+Rayleigh RayleighFit::model() const { return Rayleigh{sigma}; }
 
 Series RayleighFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -1515,17 +1460,14 @@ Series RayleighFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series RayleighFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series RayleighFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series RayleighFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "RayleighFit::score");
   PLUSS_CHECK(sigma > 0.0, "RayleighFit::score: sigma must be > 0");
   const double sum_x2 = sumsq_nonnegative_(values, "RayleighFit::score");
   const double n = static_cast<double>(values.size());
-  return detail::scalar_f64(-2.0 * n / sigma + sum_x2 / (sigma * sigma * sigma))
-      .to(x.platform(), ScalarType::Float64);
+  return detail::scalar_f64(-2.0 * n / sigma + sum_x2 / (sigma * sigma * sigma)).to(x.platform(), ScalarType::Float64);
 }
 
 Series RayleighFit::fisher_inf(const Series& x) const {
@@ -1553,16 +1495,13 @@ Series RayleighFit::vcov(const Series& x) const {
   return detail::scalar_f64(1.0 / info).to(x.platform(), ScalarType::Float64);
 }
 
-Series RayleighFit::std_err(const Series& x) const {
-  return vcov(x).sqrt().to(x.platform(), ScalarType::Float64);
-}
+Series RayleighFit::std_err(const Series& x) const { return vcov(x).sqrt().to(x.platform(), ScalarType::Float64); }
 
 Series RayleighFit::confint(const Series& x, double level) const {
   const double z = wald_z_value_(level, "RayleighFit::confint");
   const double se = pluss::tils::to_scalar<double>(std_err(x));
   const std::array<double, 2> ci = {std::max(0.0, sigma - z * se), sigma + z * se};
-  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()),
-                                   {2},
+  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()), {2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -1578,27 +1517,18 @@ RayleighFit Rayleigh::MLE(const Series& x) const {
   return RayleighFit{sigma_hat};
 }
 
-Gamma GammaFit::model() const {
-  return Gamma{shape, scale, location};
-}
+Gamma GammaFit::model() const { return Gamma{shape, scale, location}; }
 
-Series GammaFit::loglik(const Series& x) const {
-  return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
-}
+Series GammaFit::loglik(const Series& x) const { return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64); }
 
 Series GammaFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series GammaFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series GammaFit::nll(const Series& x) const { return loglik(x).neg(); }
 
-PLUSS_DISTR_FIT_STATS(GammaFit,
-                      (std::vector<double>{shape, scale, location}),
-                      (std::vector<bool>{true, true, false}),
+PLUSS_DISTR_FIT_STATS(GammaFit, (std::vector<double>{shape, scale, location}), (std::vector<bool>{true, true, false}),
                       fit_detail::gamma_loglik)
-
 
 GammaFit Gamma::MLE(const Series& x) const {
   PLUSS_CHECK(!(shape_series.defined() || scale_series.defined() || location_series.defined()),
@@ -1611,7 +1541,8 @@ GammaFit Gamma::MLE(const Series& x) const {
     sum += v - location;
     sum_log += std::log(v - location);
   }
-  // The shape solves log a - digamma(a) = log(mean) - mean(log x) (location is held at the object's value); Newton from a closed-form start.
+  // The shape solves log a - digamma(a) = log(mean) - mean(log x) (location is held at the object's value); Newton from
+  // a closed-form start.
   const double mean = sum / n;
   const double s = std::log(mean) - sum_log / n;
   PLUSS_CHECK(s > 0.0, "Gamma::MLE: the data are degenerate (all values equal)");
@@ -1622,14 +1553,13 @@ GammaFit Gamma::MLE(const Series& x) const {
     const double next = std::max(a - f / df, 0.5 * a);
     const bool done = std::abs(next - a) < 1e-14 * a;
     a = next;
-    if (done) break;
+    if (done)
+      break;
   }
   return GammaFit{a, mean / a, location};
 }
 
-InverseGaussian InverseGaussianFit::model() const {
-  return InverseGaussian{theta, chi};
-}
+InverseGaussian InverseGaussianFit::model() const { return InverseGaussian{theta, chi}; }
 
 Series InverseGaussianFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -1639,32 +1569,32 @@ Series InverseGaussianFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series InverseGaussianFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series InverseGaussianFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series InverseGaussianFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "InverseGaussianFit::score");
   const auto fn = [&values](const std::vector<double>& p) -> double {
-    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0)) return kFitPenalty;
+    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0))
+      return kFitPenalty;
     const auto all_pos = std::all_of(values.begin(), values.end(), [](double v) { return v > 0.0; });
-    if (!all_pos) return kFitPenalty;
+    if (!all_pos)
+      return kFitPenalty;
     const Series xs = fit_detail::vec_series_cpu(values, {static_cast<std::int64_t>(values.size())});
     return InverseGaussian{p[0], p[1]}.logpdf(xs).sum().item<double>();
   };
   return fit_detail::vec_series(fit_detail::fd_grad({theta, chi}, fn), {2}, x);
 }
 
-Series InverseGaussianFit::fisher_inf(const Series& x) const {
-  return observed_inf(x);
-}
+Series InverseGaussianFit::fisher_inf(const Series& x) const { return observed_inf(x); }
 
 Series InverseGaussianFit::observed_inf(const Series& x) const {
   const auto values = fit_data_f64_(x, "InverseGaussianFit::observed_inf");
   const auto fn = [&values](const std::vector<double>& p) -> double {
-    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0)) return kFitPenalty;
+    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0))
+      return kFitPenalty;
     const auto all_pos = std::all_of(values.begin(), values.end(), [](double v) { return v > 0.0; });
-    if (!all_pos) return kFitPenalty;
+    if (!all_pos)
+      return kFitPenalty;
     const Series xs = fit_detail::vec_series_cpu(values, {static_cast<std::int64_t>(values.size())});
     return InverseGaussian{p[0], p[1]}.logpdf(xs).sum().item<double>();
   };
@@ -1674,9 +1604,11 @@ Series InverseGaussianFit::observed_inf(const Series& x) const {
 Series InverseGaussianFit::vcov(const Series& x) const {
   const auto values = fit_data_f64_(x, "InverseGaussianFit::vcov");
   const auto fn = [&values](const std::vector<double>& p) -> double {
-    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0)) return kFitPenalty;
+    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0))
+      return kFitPenalty;
     const auto all_pos = std::all_of(values.begin(), values.end(), [](double v) { return v > 0.0; });
-    if (!all_pos) return kFitPenalty;
+    if (!all_pos)
+      return kFitPenalty;
     const Series xs = fit_detail::vec_series_cpu(values, {static_cast<std::int64_t>(values.size())});
     return InverseGaussian{p[0], p[1]}.logpdf(xs).sum().item<double>();
   };
@@ -1686,9 +1618,11 @@ Series InverseGaussianFit::vcov(const Series& x) const {
 Series InverseGaussianFit::std_err(const Series& x) const {
   const auto values = fit_data_f64_(x, "InverseGaussianFit::std_err");
   const auto fn = [&values](const std::vector<double>& p) -> double {
-    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0)) return kFitPenalty;
+    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0))
+      return kFitPenalty;
     const auto all_pos = std::all_of(values.begin(), values.end(), [](double v) { return v > 0.0; });
-    if (!all_pos) return kFitPenalty;
+    if (!all_pos)
+      return kFitPenalty;
     const Series xs = fit_detail::vec_series_cpu(values, {static_cast<std::int64_t>(values.size())});
     return InverseGaussian{p[0], p[1]}.logpdf(xs).sum().item<double>();
   };
@@ -1698,14 +1632,17 @@ Series InverseGaussianFit::std_err(const Series& x) const {
 Series InverseGaussianFit::confint(const Series& x, double level) const {
   const auto values = fit_data_f64_(x, "InverseGaussianFit::confint");
   const auto fn = [&values](const std::vector<double>& p) -> double {
-    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0)) return kFitPenalty;
+    if (p.size() != 2 || !(p[0] > 0.0) || !(p[1] > 0.0))
+      return kFitPenalty;
     const auto all_pos = std::all_of(values.begin(), values.end(), [](double v) { return v > 0.0; });
-    if (!all_pos) return kFitPenalty;
+    if (!all_pos)
+      return kFitPenalty;
     const Series xs = fit_detail::vec_series_cpu(values, {static_cast<std::int64_t>(values.size())});
     return InverseGaussian{p[0], p[1]}.logpdf(xs).sum().item<double>();
   };
   const std::vector<double> p = {theta, chi};
-  return confint_matrix_series_(p, stderr_from_info_diag_(info_diag_from_loglik_(p, fn)), x, level, "InverseGaussianFit::confint");
+  return confint_matrix_series_(p, stderr_from_info_diag_(info_diag_from_loglik_(p, fn)), x, level,
+                                "InverseGaussianFit::confint");
 }
 
 InverseGaussianFit InverseGaussian::MLE(const Series& x) const {
@@ -1726,9 +1663,7 @@ InverseGaussianFit InverseGaussian::MLE(const Series& x) const {
   return InverseGaussianFit{theta_hat, chi_hat};
 }
 
-Laplace LaplaceFit::model() const {
-  return Laplace{location, scale};
-}
+Laplace LaplaceFit::model() const { return Laplace{location, scale}; }
 
 Series LaplaceFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -1738,12 +1673,10 @@ Series LaplaceFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series LaplaceFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series LaplaceFit::nll(const Series& x) const { return loglik(x).neg(); }
 
-// The Laplace log-likelihood has a kink at the location, so its Hessian is not available numerically; the Fisher information is
-// known in closed form: 1/scale^2 per observation for both parameters.
+// The Laplace log-likelihood has a kink at the location, so its Hessian is not available numerically; the Fisher
+// information is known in closed form: 1/scale^2 per observation for both parameters.
 Series LaplaceFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "LaplaceFit::score");
   double sign_sum = 0.0, abs_sum = 0.0;
@@ -1755,9 +1688,7 @@ Series LaplaceFit::score(const Series& x) const {
   return fit_detail::vec_series({sign_sum / scale, -n / scale + abs_sum / (scale * scale)}, {2}, x);
 }
 
-Series LaplaceFit::fisher_inf(const Series& x) const {
-  return observed_inf(x);
-}
+Series LaplaceFit::fisher_inf(const Series& x) const { return observed_inf(x); }
 
 Series LaplaceFit::observed_inf(const Series& x) const {
   const auto values = fit_data_f64_(x, "LaplaceFit::observed_inf");
@@ -1784,7 +1715,6 @@ Series LaplaceFit::confint(const Series& x, double level) const {
   return fit_detail::interval_series({location, scale}, {se, se}, z, x);
 }
 
-
 LaplaceFit Laplace::MLE(const Series& x) const {
   auto values = fit_data_f64_(x, "Laplace::MLE");
   std::vector<double> sorted = values;
@@ -1795,35 +1725,26 @@ LaplaceFit Laplace::MLE(const Series& x) const {
     const auto left = *std::max_element(sorted.begin(), sorted.begin() + n / 2);
     location_hat = 0.5 * (location_hat + left);
   }
-  const double scale_hat = std::accumulate(values.begin(), values.end(), 0.0, [location_hat](double acc, double v) {
-                              return acc + std::abs(v - location_hat);
-                            }) /
-                            static_cast<double>(values.size());
+  const double scale_hat =
+      std::accumulate(values.begin(), values.end(), 0.0,
+                      [location_hat](double acc, double v) { return acc + std::abs(v - location_hat); }) /
+      static_cast<double>(values.size());
   PLUSS_CHECK(scale_hat > 0.0, "Laplace::MLE: fitted scale must be > 0");
   return LaplaceFit{location_hat, scale_hat};
 }
 
-Beta BetaFit::model() const {
-  return Beta{low, high, alpha, beta};
-}
+Beta BetaFit::model() const { return Beta{low, high, alpha, beta}; }
 
-Series BetaFit::loglik(const Series& x) const {
-  return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
-}
+Series BetaFit::loglik(const Series& x) const { return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64); }
 
 Series BetaFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series BetaFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series BetaFit::nll(const Series& x) const { return loglik(x).neg(); }
 
-PLUSS_DISTR_FIT_STATS(BetaFit,
-                      (std::vector<double>{low, high, alpha, beta}),
-                      (std::vector<bool>{false, false, true, true}),
-                      fit_detail::beta_loglik)
-
+PLUSS_DISTR_FIT_STATS(BetaFit, (std::vector<double>{low, high, alpha, beta}),
+                      (std::vector<bool>{false, false, true, true}), fit_detail::beta_loglik)
 
 BetaFit Beta::MLE(const Series& x) const {
   PLUSS_CHECK(!(low_series.defined() || high_series.defined() || alpha_series.defined() || beta_series.defined()),
@@ -1850,7 +1771,8 @@ BetaFit Beta::MLE(const Series& x) const {
   }
   var /= n;
   PLUSS_CHECK(var > 0.0, "Beta::MLE: sample variance must be > 0");
-  // Newton on the score equations digamma(a) - digamma(a + b) = mean(log z), digamma(b) - digamma(a + b) = mean(log(1 - z)), from the moment estimates.
+  // Newton on the score equations digamma(a) - digamma(a + b) = mean(log z), digamma(b) - digamma(a + b) = mean(log(1 -
+  // z)), from the moment estimates.
   const double common = std::max(1e-3, mean * (1.0 - mean) / var - 1.0);
   double a = std::max(1e-3, mean * common), b = std::max(1e-3, (1.0 - mean) * common);
   for (int it = 0; it < 200; ++it) {
@@ -1858,13 +1780,15 @@ BetaFit Beta::MLE(const Series& x) const {
     const double fa = fit_detail::digamma(a) - psi_ab - g1, fb = fit_detail::digamma(b) - psi_ab - g2;
     const double h11 = fit_detail::trigamma(a) - tri_ab, h22 = fit_detail::trigamma(b) - tri_ab, h12 = -tri_ab;
     const double det = h11 * h22 - h12 * h12;
-    if (!(std::abs(det) > 1e-300)) break;
+    if (!(std::abs(det) > 1e-300))
+      break;
     const double da = (h22 * fa - h12 * fb) / det, db = (h11 * fb - h12 * fa) / det;
     const double na = std::max(a - da, 0.5 * a), nb = std::max(b - db, 0.5 * b);
     const bool done = std::abs(na - a) < 1e-14 * a && std::abs(nb - b) < 1e-14 * b;
     a = na;
     b = nb;
-    if (done) break;
+    if (done)
+      break;
   }
   return BetaFit{low, high, a, b};
 }
@@ -1878,10 +1802,14 @@ Series NormalTrunc::sample(std::initializer_list<std::int64_t> sizes, Config cfg
 }
 
 Series NormalTrunc::sample_like(const Series& like, std::uint64_t seed) const {
-  return detail::preserve_like(detail::sample_like_with_params(dst::NormalTrunc, normaltrunc_params(lower, upper, mean, stddev), like, seed), like);
+  return detail::preserve_like(
+      detail::sample_like_with_params(dst::NormalTrunc, normaltrunc_params(lower, upper, mean, stddev), like, seed),
+      like);
 }
 
-Series NormalTrunc::pdf(const Series& x) const { return detail::pdf_with_params(dst::NormalTrunc, x, normaltrunc_params(lower, upper, mean, stddev)); }
+Series NormalTrunc::pdf(const Series& x) const {
+  return detail::pdf_with_params(dst::NormalTrunc, x, normaltrunc_params(lower, upper, mean, stddev));
+}
 
 Series NormalTrunc::logpdf(const Series& x) const {
   return detail::logpdf_with_params(dst::NormalTrunc, x, normaltrunc_params(lower, upper, mean, stddev));
@@ -1891,12 +1819,12 @@ Series NormalTrunc::logcdf(const Series& x) const {
   return detail::logcdf_with_params(dst::NormalTrunc, x, normaltrunc_params(lower, upper, mean, stddev));
 }
 
-Series NormalTrunc::cdf(const Series& x) const { return detail::cdf_with_params(dst::NormalTrunc, x, normaltrunc_params(lower, upper, mean, stddev)); }
+Series NormalTrunc::cdf(const Series& x) const {
+  return detail::cdf_with_params(dst::NormalTrunc, x, normaltrunc_params(lower, upper, mean, stddev));
+}
 
 Series NormalTrunc::cgf(const Series& t) const {
-  if (!(upper >= lower) || !(stddev > 0.0)) {
-    throw std::domain_error("NormalTrunc::cgf requires upper >= lower and stddev > 0");
-  }
+  PLUSS_CHECK(upper >= lower && stddev > 0.0, "NormalTrunc::cgf requires upper >= lower and stddev > 0");
   const double alpha = (lower - mean) / stddev;
   const double beta = (upper - mean) / stddev;
   const double log_denom = logsubexp_scalar(std_normal_logcdf_scalar(beta), std_normal_logcdf_scalar(alpha));
@@ -1921,9 +1849,7 @@ Series NormalTrunc::cgf(const Series& t) const {
 
 Series NormalTrunc::cumulant(std::int64_t order) const {
   detail::require_positive_order(order, "NormalTrunc::cumulant");
-  if (!(upper >= lower) || !(stddev > 0.0)) {
-    throw std::domain_error("NormalTrunc::cumulant requires upper >= lower and stddev > 0");
-  }
+  PLUSS_CHECK(upper >= lower && stddev > 0.0, "NormalTrunc::cumulant requires upper >= lower and stddev > 0");
   const double alpha = (lower - mean) / stddev;
   const double beta = (upper - mean) / stddev;
   std::vector<double> std_raw = normaltrunc_standard_raw_moments(alpha, beta, order);
@@ -2016,9 +1942,8 @@ Series StudentT::cumulant(std::int64_t order) const {
   PLUSS_CHECK(!(degrees_of_freedom_series.defined() || location_series.defined() || scale_series.defined()),
               "StudentT::cumulant: Series parameters are unsupported here; use scalar-object parameters");
   detail::require_positive_order(order, "StudentT::cumulant");
-  if (!(degrees_of_freedom > static_cast<double>(order))) {
-    throw std::domain_error("StudentT::cumulant requires degrees_of_freedom > order");
-  }
+  PLUSS_CHECK(degrees_of_freedom > static_cast<double>(order),
+              "StudentT::cumulant requires degrees_of_freedom > order");
   std::vector<double> centered(static_cast<std::size_t>(order) + 1, 0.0);
   centered[0] = 1.0;
   for (std::int64_t n = 1; n <= order; ++n) {
@@ -2129,9 +2054,7 @@ Series Weibull::cgf(const Series& t) const {
               "Weibull::cgf: Series parameters are unsupported here; use scalar-object parameters");
   const double shape_value = shape;
   const double scale_value = scale;
-  if (!(shape > 0.0) || !(scale > 0.0)) {
-    throw std::domain_error("Weibull::cgf requires shape > 0 and scale > 0");
-  }
+  PLUSS_CHECK(shape > 0.0 && scale > 0.0, "Weibull::cgf requires shape > 0 and scale > 0");
   if (shape == 1.0) {
     detail::require_all_true(t.lt(1.0 / scale), "Weibull::cgf requires every t element to satisfy t < 1 / scale when shape = 1");
     return t.mul(-scale).log1p().neg();

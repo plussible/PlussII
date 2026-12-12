@@ -150,7 +150,8 @@ int main(int argc, char** argv) {
     sink = sink + result.sum().to_dbl();
   }, reps);
   const auto archive_coord_construct = median_ms([&] {
-    for (const auto& key : archive.catalog(0).keys()) {
+    const auto first = archive.catalog(0);
+    for (const auto& key : first.keys()) {
       std::vector<std::pair<std::string, pluss::kindle::Stream>> dated;
       dated.reserve(static_cast<std::size_t>(depth));
       for (int d = 0; d < depth; ++d)

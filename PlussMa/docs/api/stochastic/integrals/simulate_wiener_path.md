@@ -184,8 +184,8 @@ int main() {
 
   try {
     (void)sde::simulate_wiener_path(like, 0.0, 1.0, 0, 1);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

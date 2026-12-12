@@ -51,8 +51,8 @@ int main() {
       try {
         const auto fit = reg::glm_fit(family == reg::GLMFamily::Binomial ? passed : counts, hours, options);
         out.writeln(family_name, link_name, "-> used", name(fit.link), " converged", fit.converged, " iterations", fit.iterations, " coefficients", fit.coefficients.items<double>(), " deviance", fit.deviance);
-      } catch (const std::exception &e) {
-        const std::string message = e.what();
+      } catch (const pluss::Error &e) {
+        const std::string message = e.message();
         out.writeln(family_name, link_name, "->", message.substr(message.find("glm_fit: ") + 9, message.find('\n') - message.find("glm_fit: ") - 9));
       }
     }
@@ -144,8 +144,8 @@ int main() {
     options.link = reg::GLMLink::Logit;
     try {
       reg::glm_fit(counts, hours, options);
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(family == reg::GLMFamily::Normal ? "Normal  family, logit link, counts   ->" : "Poisson family, logit link, counts   ->", message.substr(0, message.find('\n')));
     }
   }

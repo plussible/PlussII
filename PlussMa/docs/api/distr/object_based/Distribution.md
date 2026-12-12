@@ -193,8 +193,8 @@ int main() {
   std::cout << "median of 1001 draws: " << as_f64(d.sample({1001}, f64, 3ULL).median()) << '\n';
   try {
     (void)d.cumulant(1);
-  } catch (const std::exception& e) {
-    const std::string message(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string message(e.message());
     std::cout << "cumulant(1): " << message.substr(0, message.find(',')) << '\n';
   }
 }
@@ -297,10 +297,6 @@ loglik: -2746.8500   converged: true
 - [`distr::Normal` object](Normal.md) -- a hand-written object, with exact cumulants and a fit.
 - [`distr::Gamma` object](Gamma.md)
 
-<!-- apiref:toctree:start -->
-
-<!-- apiref:toctree:end -->
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ChiSquare.html">
@@ -313,3 +309,7 @@ loglik: -2746.8500   converged: true
   </a>
 </div>
 <!-- apiref:nav:end -->
+
+<!-- apiref:toctree:start -->
+
+<!-- apiref:toctree:end -->

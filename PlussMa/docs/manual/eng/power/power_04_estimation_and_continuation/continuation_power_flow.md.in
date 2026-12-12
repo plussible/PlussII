@@ -243,8 +243,8 @@ int main() {
     try {
       const auto r = power::trace(grid, path, options);
       out.writeln(label, ": ", r.points, " points, reached ", r.reached.item<bool>(), ", last factor ", flat(r.factor).back(), ", voltage ", flat(r.magnitude.select(-1, 1)).back());
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
   run("defaults (adaptive)        ", power::TraceOptions{});

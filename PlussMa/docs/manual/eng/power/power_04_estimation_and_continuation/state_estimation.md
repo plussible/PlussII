@@ -262,8 +262,8 @@ int main() {
     try {
       const auto r = power::estimate(grid, data, options);
       out.writeln(label, ": converged ", r.converged.item<bool>(), ", iterations ", r.iterations, ", magnitude at bus 2 ", flat(r.magnitude)[2]);
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
   show("defaults                     ", power::EstimateOptions{});
@@ -360,8 +360,8 @@ int main() {
     try {
       const auto r = power::estimate(grid, m);
       out.writeln(label, ": accepted, J = ", flat(r.objective), ", normalised residuals ", flat(r.normalized_residual));
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
 

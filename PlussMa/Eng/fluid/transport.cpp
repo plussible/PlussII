@@ -1,6 +1,7 @@
 #include "pluss/subsp/eng/fluid.h"
 
 #include "pluss/codem/series_factory.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <cmath>
@@ -52,7 +53,7 @@ Series matvec(const Series &matrix, const Series &vector) {
     for (const auto size : vector.sizes())
       vector_shape_text += std::to_string(size) + ",";
     vector_shape_text += "]";
-    throw std::logic_error(
+    PLUSS_FAIL(
         "eng::fluid route: internal matrix/vector dtype mismatch: " +
         std::string(dtype_of(matrix.scalar_type()).name) + " matrix versus " +
         std::string(dtype_of(vector.scalar_type()).name) + " vector; shapes " +
@@ -62,9 +63,7 @@ Series matvec(const Series &matrix, const Series &vector) {
 }
 
 Series matmul(const Series &left, const Series &right, const char *role) {
-  if (left.scalar_type() != right.scalar_type())
-    throw std::logic_error(std::string("eng::fluid route: ") + role +
-                           " dtype mismatch");
+  PLUSS_CHECK(left.scalar_type() == right.scalar_type(), std::string("eng::fluid route: ") + role + " dtype mismatch");
   return left.matmul(right);
 }
 
@@ -75,8 +74,7 @@ Series batch_diag(const Series &vector) {
 }
 
 Series stack0(const std::vector<Series> &values) {
-  if (values.empty())
-    throw std::logic_error("eng::fluid route: empty trajectory");
+  PLUSS_CHECK(!values.empty(), "eng::fluid route: empty trajectory");
   Series out = values.front().unsqueeze(0);
   for (std::size_t index = 1; index < values.size(); ++index)
     out = out.unite({values[index].unsqueeze(0)}, 0);
@@ -88,32 +86,20 @@ Series expand_field(const Series &value, const Shape &batch,
                     const char *operation, const char *role, bool required,
                     double fallback) {
   if (!value.defined()) {
-    if (required)
-      throw std::invalid_argument(std::string(operation) + ": " +
-                                  role + " is required");
+    PLUSS_CHECK(!required, std::string(operation) + ": " + role + " is required");
     return pluss::series::full(vector_shape(batch, width), fallback,
                                config(dtype, platform));
   }
-  if (value.dim() < 1 || value.size(-1) != width ||
-      !value.dtype().is_floating())
-    throw std::invalid_argument(std::string(operation) + ": " +
-                                role + " must be real floating [..., " +
-                                std::to_string(width) + "]");
-  if (value.scalar_type() != dtype || value.platform() != platform)
-    throw std::invalid_argument(std::string(operation) + ": " +
-                                role +
-                                " must share the network dtype and platform");
-  if (!value.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string(operation) + ": " +
-                                role + " must be finite");
+  PLUSS_CHECK(value.dim() >= 1 && value.size(-1) == width && value.dtype().is_floating(),
+              std::string(operation) + ": " + role + " must be real floating [..., " + std::to_string(width) + "]");
+  PLUSS_CHECK(value.scalar_type() == dtype && value.platform() == platform,
+              std::string(operation) + ": " + role + " must share the network dtype and platform");
+  PLUSS_CHECK(value.isfinite().all().item<bool>(), std::string(operation) + ": " + role + " must be finite");
 
   const Shape leading = leading_shape(value);
   if (leading == batch)
     return value;
-  if (!leading.empty())
-    throw std::invalid_argument(std::string(operation) + ": " +
-                                role +
-                                " must be unbatched or match the network batch");
+  PLUSS_CHECK(leading.empty(), std::string(operation) + ": " + role + " must be unbatched or match the network batch");
   Shape aligned(batch.size(), 1);
   aligned.push_back(width);
   return value.reshape(aligned).expand(vector_shape(batch, width), true);
@@ -168,15 +154,12 @@ struct TransportEngine {
                              const RouteSpec &route,
                              const RouteOptions &route_options,
                              const Options &hydraulic_options) {
-    if (!std::isfinite(route_options.step) || route_options.step <= 0.0 ||
-        !std::isfinite(route_options.courant) ||
-        route_options.courant <= 0.0 || route_options.courant > 1.0 ||
-        !std::isfinite(route_options.flow_tolerance) ||
-        route_options.flow_tolerance < 0.0 || route_options.cells <= 0)
-      throw std::invalid_argument(
-          std::string(route.operation) +
-          ": route step, Courant number, flow tolerance, and cell count are "
-          "invalid");
+    PLUSS_CHECK(std::isfinite(route_options.step) && route_options.step > 0.0 && std::isfinite(route_options.courant) &&
+                    route_options.courant > 0.0 && route_options.courant <= 1.0 &&
+                    std::isfinite(route_options.flow_tolerance) && route_options.flow_tolerance >= 0.0 &&
+                    route_options.cells > 0,
+                std::string(route.operation) + ": route step, Courant number, flow tolerance, and cell count are "
+                                               "invalid");
 
     const auto dtype = network.dtype_;
     const auto platform = network.head_.platform();
@@ -190,20 +173,17 @@ struct TransportEngine {
 
     const bool age = route.kind == RouteKind::Age;
     const bool thermal = route.kind == RouteKind::Heat;
-    if (thermal && (!std::isfinite(route.cp) || route.cp <= 0.0))
-      throw std::invalid_argument(
-          std::string(route.operation) + ": cp must be finite and positive");
+    PLUSS_CHECK(!thermal || (std::isfinite(route.cp) && route.cp > 0.0),
+                std::string(route.operation) + ": cp must be finite and positive");
 
     Series node = expand_field(route.initial, batch, nodes, dtype, platform,
                                route.operation,
                                thermal ? "initial temperature"
                                        : "initial quality",
                                !age, 0.0);
-    if (!node.ge(0.0).all().item<bool>())
-      throw std::invalid_argument(
-          std::string(route.operation) +
-          (thermal ? ": initial temperature must be nonnegative"
-                   : ": initial quality must be nonnegative"));
+    PLUSS_CHECK(node.ge(0.0).all().item<bool>(),
+                std::string(route.operation) +
+                    (thermal ? ": initial temperature must be nonnegative" : ": initial quality must be nonnegative"));
 
     Series source = age
                         ? pluss::series::zeros(vector_shape(batch, nodes), cfg)
@@ -214,17 +194,12 @@ struct TransportEngine {
                                        false, 0.0);
     if (!age && !route.source.defined())
       source = node;
-    if (!source.ge(0.0).all().item<bool>())
-      throw std::invalid_argument(
-          std::string(route.operation) +
-          (thermal ? ": source temperature must be nonnegative"
-                   : ": source quality must be nonnegative"));
-    if (age && (route.source.defined() || route.pipe_rate.defined() ||
-                route.tank_rate.defined()))
-      throw std::invalid_argument(
-          std::string(route.operation) +
-          ": Age supplies its zero boundary and unit growth law; source and "
-          "reaction fields are not accepted");
+    PLUSS_CHECK(source.ge(0.0).all().item<bool>(),
+                std::string(route.operation) +
+                    (thermal ? ": source temperature must be nonnegative" : ": source quality must be nonnegative"));
+    PLUSS_CHECK(!age || (!route.source.defined() && !route.pipe_rate.defined() && !route.tank_rate.defined()),
+                std::string(route.operation) + ": Age supplies its zero boundary and unit growth law; source and "
+                                               "reaction fields are not accepted");
 
     std::vector<double> junction_values(static_cast<std::size_t>(nodes), 0.0);
     std::vector<double> reservoir_values(static_cast<std::size_t>(nodes), 0.0);
@@ -273,15 +248,10 @@ struct TransportEngine {
           route.tank_ambient, batch, tanks, dtype, platform, route.operation,
           "tank ambient temperature",
           tanks > 0 && tank_ua.gt(0.0).any().item<bool>(), 0.0);
-      if (!physical_ua.ge(0.0).all().item<bool>() ||
-          !tank_ua.ge(0.0).all().item<bool>())
-        throw std::invalid_argument(std::string(route.operation) +
-                                    ": ua values must be nonnegative");
-      if (!physical_ambient.ge(0.0).all().item<bool>() ||
-          !tank_equilibrium.ge(0.0).all().item<bool>())
-        throw std::invalid_argument(
-            std::string(route.operation) +
-            ": ambient temperatures must be nonnegative");
+      PLUSS_CHECK(physical_ua.ge(0.0).all().item<bool>() && tank_ua.ge(0.0).all().item<bool>(),
+                  std::string(route.operation) + ": ua values must be nonnegative");
+      PLUSS_CHECK(physical_ambient.ge(0.0).all().item<bool>() && tank_equilibrium.ge(0.0).all().item<bool>(),
+                  std::string(route.operation) + ": ambient temperatures must be nonnegative");
 
       const Series physical_volume = link_volume.slice(-1, 0, pipes);
       pipe_rate = physical_ua.neg().div(
@@ -315,10 +285,7 @@ struct TransportEngine {
 
     RunResult hydraulic = fluid::run(network, schedule, hydraulic_options);
     const auto times = hydraulic.time.items<double>();
-    if (times.empty())
-      throw std::logic_error(
-          std::string(route.operation) +
-          ": hydraulic run returned no samples");
+    PLUSS_CHECK(!times.empty(), std::string(route.operation) + ": hydraulic run returned no samples");
 
     auto put_tanks = [&](const Series &base, const Series &values) {
       if (tanks == 0)
@@ -368,10 +335,8 @@ struct TransportEngine {
                                    .add(injection.mul(source));
       const Series fixed = fixed_nodes(current_node);
       const Series rhs = pluss::series::where(active, mixed_rhs, fixed);
-      if (system.scalar_type() != rhs.scalar_type())
-        throw std::logic_error(
-            std::string(route.operation) +
-            ": junction system dtype mismatch");
+      PLUSS_CHECK(system.scalar_type() == rhs.scalar_type(),
+                  std::string(route.operation) + ": junction system dtype mismatch");
       const Series mixed =
           system.linearalg.lu_solve(rhs.unsqueeze(-1)).squeeze(-1).to(dtype);
       const Series solved_node = fixed_nodes(mixed);
@@ -467,10 +432,7 @@ struct TransportEngine {
         dt = std::min(dt, route_options.courant * tank_limit);
         if (!std::isfinite(dt) || dt <= 0.0)
           dt = std::min(route_options.step, end - time);
-        if (!std::isfinite(dt) || dt <= 0.0)
-          throw std::runtime_error(
-              std::string(route.operation) +
-              ": route clock failed to advance");
+        PLUSS_CHECK(std::isfinite(dt) && dt > 0.0, std::string(route.operation) + ": route clock failed to advance");
 
         const Series before =
             inventory(field, cell_volume, tank_quality, tank_volume);

@@ -91,8 +91,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -148,8 +148,8 @@ int main() {
   const auto beam = st::frame({grid({0, 0, 2, 0}, 2), {0}, {1}}, {vec({area}), vec({strong}), vec({10e9})});
   try {
     (void)st::solve(beam, grid({0, 0, 0, 0, -1000, 0}, 3), {{0, 0}, {0, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "a beam on one pin: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "a beam on one pin: " << e.message() << "\n";
   }
 }
 ```

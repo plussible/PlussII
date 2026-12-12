@@ -487,8 +487,8 @@ int main() {
   single[tip] = 10.0;
   try {
     (void)st::harmonic(frame, grid(single, 3), vec({omega1}), wall);
-  } catch (const std::exception &e) {
-    std::cout << "load without a frequency axis: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "load without a frequency axis: " << e.message() << "\n";
   }
 
   // 2. no damping: the amplitude grows as the frequency approaches omega_1, and at omega_1 the system is singular

@@ -153,8 +153,8 @@ int main() {
     try {
       call();
       out.writeln(std::string(what) + ": accepted");
-    } catch (const std::exception &e) {
-      std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      std::string message = e.message();
       out.writeln(std::string(what) + ": " + message.substr(0, message.find('\n')));
     }
   };
@@ -217,8 +217,8 @@ int main() {
   out.writeln("describe Heston", describe(model), " parameters", model.parameters().numel());
   try {
     model.as<fin::model::Sabr>();
-  } catch (const std::exception &e) {
-    std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    std::string message = e.message();
     out.writeln(message.substr(0, message.find('\n')));
   }
 

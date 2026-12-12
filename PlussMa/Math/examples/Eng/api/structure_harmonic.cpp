@@ -76,7 +76,7 @@ int main() {
   try {
     undamped.fail_on_nonconvergence = true;
     (void)structure::harmonic(frame, load.slice(0, 1, 2), vec({omega1}), wall, undamped);
-  } catch (const std::exception &e) {
-    std::cout << "undamped at omega_1, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "undamped at omega_1, failure on: " << e.message() << "\n";
   }
 }

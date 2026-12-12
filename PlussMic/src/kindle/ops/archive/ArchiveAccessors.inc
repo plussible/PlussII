@@ -547,7 +547,8 @@ pluss::table::FeatureSelection archive_as_selection(const KeySelection& keys) {
 // An Archive carries a key only when every one of its catalogs does.
 std::vector<std::string> archive_available_keys(const Archive& archive) {
   std::vector<std::string> out;
-  for (const auto& key : archive.catalog(0).keys()) {
+  const Catalog first = archive.catalog(0);  // keys() refers into it
+  for (const auto& key : first.keys()) {
     if (archive.has(key)) out.push_back(key);
   }
   return out;
@@ -727,7 +728,8 @@ pluss::table::AtlasPlotAccessor archive_plot_accessor_with_gaps(
   } else {
     std::unordered_set<std::string> seen;
     for (const auto& frame : frames) {
-      for (const auto& key : frame.feataxis().series().features()) {
+      const auto numeric = frame.feataxis().series();  // features() refers into it
+      for (const auto& key : numeric.features()) {
         if (seen.insert(key).second) wanted.push_back(key);
       }
     }

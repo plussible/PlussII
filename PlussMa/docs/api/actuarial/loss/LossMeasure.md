@@ -130,11 +130,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   out.writeln("mean of nothing:", actuarial::operators::mean()(pluss::series::zeros({0})).item<double>());
@@ -146,7 +143,7 @@ Output
 
 ```text
 mean of nothing: 0.000000
-actuarial Operator is undefined
+actuarial Operator is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 ## Changelog

@@ -29,8 +29,8 @@ int main() {
   }
   try {
     (void)interp::linear(x, y, q, interp::EdgeMode::Error);
-  } catch (const std::out_of_range& e) {
-    std::cout << "Error   : out_of_range thrown\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "Error   : " << e.message() << "\n";
   }
   const auto inside = interp::linear(x, y, vec({1.5, 2.5}), interp::EdgeMode::Error).host<double>();
   std::cout << "Error mode inside the table: " << inside[0] << ", " << inside[1] << "\n";
@@ -42,7 +42,7 @@ Output
 ```text
 Clamp   : 2.0, 4.0, 6.0
 Linear  : 0.0, 4.0, 10.0
-Error   : out_of_range thrown
+Error   : math::interp::linear: query lies outside the coordinate domain
 Error mode inside the table: 3.0, 5.0
 ```
 Choose by what an out-of-range query means. `Clamp` is right when the quantity really levels off at the ends and quietly hides a mistake otherwise. `Linear` extrapolates the trend and is only as good as the data's linearity. `Error` finds queries that should not happen; use it while developing and in code where the table must cover every query.

@@ -117,7 +117,7 @@ static void attempt(OutputEngine &out, const char *label, const std::function<vo
     call();
     out.writeln(label, "-> loaded");
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln(label, "->", text.substr(0, text.find('\n')));
   }
 }
@@ -209,7 +209,7 @@ int main() {
     std::ostringstream o(std::ios::binary);
     math::io::save(operators::multiply(quartic.arg("x")), o);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("multiply:", text.substr(0, text.find('\n')));
   }
 }
@@ -268,7 +268,7 @@ int main() {
     std::istringstream input(output.str(), std::ios::binary);
     (void)math::io::load_operator(input);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("before bind:", text.substr(0, text.find('\n')));
   }
 

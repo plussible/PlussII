@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pluss/codem/series_factory.h"
+#include "CodeM/core/Errors.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -14,27 +15,24 @@ namespace pluss::subsp::math {
 // reduce to a host boolean.
 inline void cov_check(const Series &covariance,
                       std::string_view where = "cov_check") {
-  if (!covariance.defined())
-    throw std::invalid_argument(std::string(where) +
-                                ": expected a defined covariance");
-  if (!covariance.dtype().is_floating())
-    throw std::invalid_argument(std::string(where) +
-                                ": covariance must have a real floating dtype");
-  if (covariance.dim() < 2 || covariance.size(-2) != covariance.size(-1))
-    throw std::invalid_argument(std::string(where) +
-                                ": covariance must have shape [..., n, n]");
-  if (!covariance.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string(where) +
-                                ": covariance values must be finite");
+  PLUSS_CHECK(covariance.defined(),
+              std::string(where) + ": expected a defined covariance");
+  PLUSS_CHECK(covariance.dtype().is_floating(),
+              std::string(where) +
+                  ": covariance must have a real floating dtype");
+  PLUSS_CHECK(covariance.dim() >= 2 &&
+                  covariance.size(-2) == covariance.size(-1),
+              std::string(where) + ": covariance must have shape [..., n, n]");
+  PLUSS_CHECK(covariance.isfinite().all().item<bool>(),
+              std::string(where) + ": covariance values must be finite");
 }
 
 [[nodiscard]] inline bool cov_is_sym(const Series &covariance,
                                      double rtol = 1e-6, double atol = 1e-8) {
   cov_check(covariance, "cov_is_sym");
-  if (!(rtol >= 0.0) || !std::isfinite(rtol) || !(atol >= 0.0) ||
-      !std::isfinite(atol))
-    throw std::invalid_argument(
-        "cov_is_sym: tolerances must be finite and non-negative");
+  PLUSS_CHECK(rtol >= 0.0 && std::isfinite(rtol) && atol >= 0.0 &&
+                  std::isfinite(atol),
+              "cov_is_sym: tolerances must be finite and non-negative");
   return covariance.allclose(covariance.transpose(-2, -1), rtol, atol);
 }
 
@@ -54,9 +52,8 @@ inline void cov_check(const Series &covariance,
 
 [[nodiscard]] inline Series cov_jitter(const Series &covariance,
                                        double jitter) {
-  if (!(jitter >= 0.0) || !std::isfinite(jitter))
-    throw std::invalid_argument(
-        "cov_jitter: jitter must be finite and non-negative");
+  PLUSS_CHECK(jitter >= 0.0 && std::isfinite(jitter),
+              "cov_jitter: jitter must be finite and non-negative");
   const Series symmetric = cov_sym(covariance);
   if (jitter == 0.0)
     return symmetric;

@@ -20,10 +20,10 @@ For the integrand `f = W` the Stratonovich integral exceeds the Itô one by exac
 ## Parameters
 
 `const sde::WienerIntegrandFn &f`
-: `Series (double t, const Series &w)`, averaged over both ends of each step.
+: `(double t, const Series &w) -> Series`, averaged over both ends of each step.
 
 `const sde::SampledIntegrandFn &make`
-: `Series (const Series &path)`, checked for adaptedness.
+: `(const Series &path) -> Series`, checked for adaptedness.
 
 `const sde::WienerPath &path`
 : The path to integrate along.
@@ -209,8 +209,8 @@ int main() {
   auto terminal = [](const Series &w) { return w.select(0, w.size(0) - 1).unsqueeze(0).expand({w.size(0), w.size(1)}); };
   try {
     (void)sde::strat_integral(sde::SampledIntegrandFn{terminal}, path);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -245,8 +245,8 @@ int main() {
 
   try {
     (void)sde::strat_integral(sde::WienerIntegrandFn{}, path);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

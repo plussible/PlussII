@@ -161,8 +161,8 @@ int main() {
   try {
     const pluss::Series qx = pluss::make_series({0.02, 1.0});
     (void)life::force_qx(qx);
-  } catch (const pluss::Error& error) {
-    const std::string message(error.what());
+  } catch (const pluss::Error &error) {
+    const std::string message(error.message());
     out.writeln("rejected:", message.substr(0, message.find('\n')));
   }
 }

@@ -166,7 +166,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(6));
   const pluss::Series x = pluss::make_series({80.0, 150.0, 300.0, 700.0, 1200.0, 4000.0});
   const actuarial::LossTransform franchise = actuarial::make_operator<pluss::Series(const pluss::Series &)>(
-      "franchise-250", [](const pluss::Series &losses) { return losses.gt(250.0).where(losses, losses.mul(0.0)); });
+      "franchise-250", [](const pluss::Series &losses) { return losses.where(losses.gt(250.0), losses.mul(0.0)); });
   out.writeln("franchise 250 =", franchise(x).items<double>(), " key", std::string(franchise.key()), " defined", franchise.defined());
   out.writeln("ordinary 250  =", actuarial::operators::deductible(250.0)(x).items<double>(), " key", std::string(actuarial::operators::deductible(250.0).key()));
 }
@@ -199,11 +199,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   const actuarial::LossTransform excess = actuarial::operators::deductible(250.0);
@@ -225,7 +222,7 @@ operators::coinsurance: share must be <= 1
 deductible: losses must be finite
 deductible: losses must be >= 0
 deductible: losses must be 1D
-actuarial Operator is undefined
+actuarial Operator is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 a limit of 0 and a coinsurance of 0 are accepted:  they pay nothing
 ```
 

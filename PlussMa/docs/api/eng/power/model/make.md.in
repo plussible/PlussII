@@ -23,7 +23,7 @@ An immutable `power::Grid`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the base is not positive and finite, there are fewer than two buses or no lines, there is not exactly one slack bus, a line joins a bus to itself or leaves the network, a line has zero impedance, a generator lies outside the network, a status list has the wrong length, a bus is not connected to the slack through lines in service, or the arrays differ in length, dtype, platform or batch axes.
+Throws `pluss::Error` when the base is not positive and finite, there are fewer than two buses or no lines, there is not exactly one slack bus, a line joins a bus to itself or leaves the network, a line has zero impedance, a generator lies outside the network, a status list has the wrong length, a bus is not connected to the slack through lines in service, or the arrays differ in length, dtype, platform or batch axes.
 
 ## Interpretation and Use
 

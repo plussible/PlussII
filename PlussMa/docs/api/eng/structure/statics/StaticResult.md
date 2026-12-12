@@ -204,8 +204,8 @@ int main() {
   short_budget.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(ladder, grid(load, 2), wall, short_budget);
-  } catch (const std::exception &e) {
-    std::cout << "budget of 20 iterations, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "budget of 20 iterations, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -279,8 +279,8 @@ int main() {
   // the same degree of freedom named twice is rejected
   try {
     (void)structure::solve(truss, load, structure::Fix{{0, 0, 0}, {0, 1, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "a degree of freedom named twice: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "a degree of freedom named twice: " << e.message() << "\n";
   }
 }
 ```
@@ -293,7 +293,6 @@ two pins:       right foot slides (mm) 0.0000, tie force (N) 0.0000
 prescribed 1 mm: right foot moves (mm) 1.0000, tie force (N) 33333.3333
 a degree of freedom named twice: eng::structure::solve: constrained degrees of freedom must be unique
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="SolveOptions.html">

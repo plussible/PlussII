@@ -211,8 +211,8 @@ int main() {
     try {
       call();
       out.writeln(label, "-> no error");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };
@@ -233,7 +233,7 @@ degree 0 in poly_expand  -> subsp::stats::regression::poly_expand: degree must b
 degree 8 on 8 rows       -> subsp::stats::regression::ols_fit: requires n >= number of parameters
 two names, one predictor -> subsp::stats::regression::poly_fit: predictor_names size must match input columns
 predict, two columns     -> subsp::stats::regression::poly_predict: expected X with 1 columns, the predictors the fit used
-predict, empty result    -> subsp::stats::regression::poly_predict: fit.ols.coefficients is undefined
+predict, empty result    -> subsp::stats::regression::poly_predict: fit.ols.coefficients is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 A degree below 1 is rejected by both `poly_fit` and `poly_expand`. A degree of 8 on 8 rows needs 9 parameters and is rejected by the underlying fit. The two prediction failures name the number of columns and the empty result.

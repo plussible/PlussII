@@ -235,8 +235,8 @@ int main() {
 
   try {
     (void)(fin::bridge::returns_metrics(pluss::Series{}, garch));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -245,7 +245,7 @@ int main() {
 Output
 
 ```text
-subsp::stats::ts::GarchFit::loglik: expected defined Series
+subsp::stats::ts::GarchFit::loglik: expected defined Series. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
 
 ### Example 6

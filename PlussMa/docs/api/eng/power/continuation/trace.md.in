@@ -29,7 +29,7 @@ A `TraceResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for step bounds, tolerance or iteration limits that are not positive and ordered, or arrays of the wrong length. A target beyond the nose does not throw: the trace ends at the nose with `reached` false.
+Throws `pluss::Error` for step bounds, tolerance or iteration limits that are not positive and ordered, or arrays of the wrong length. A target beyond the nose does not throw: the trace ends at the nose with `reached` false.
 
 ## Interpretation and Use
 

@@ -168,8 +168,8 @@ int main() {
   options.relative_tolerance = 1e-12;
   try {
     (void)ode::fluxa(decay, pluss::make_series({1.0}), 0.0, 10.0, pluss::series::undefined(), options);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -351,8 +351,8 @@ int main() {
   try {
     (void)ode::fluxa(decay, pluss::make_series({1.0}), 0.0, 5.0, pluss::series::undefined(), options);
     out.writeln("completed");
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

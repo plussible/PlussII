@@ -128,8 +128,8 @@ int main() {
   out.writeln("T = 0:", rt::cir_zcb(0.0, 0.03, p));
   try {
     (void)(rt::cir_zcb(1.0, 0.0, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

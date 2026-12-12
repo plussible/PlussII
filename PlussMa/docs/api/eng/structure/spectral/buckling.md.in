@@ -32,7 +32,7 @@ A `BuckResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the reference load puts no member in compression (a zero, tensile or purely transverse load), or the inputs are malformed. Throws `std::runtime_error` when the requested factors cannot be extracted or an inner solve does not converge.
+Throws `pluss::Error` when the reference load puts no member in compression (a zero, tensile or purely transverse load), or the inputs are malformed. It also throws it when the requested factors cannot be extracted or an inner solve does not converge.
 
 ## Interpretation and Use
 

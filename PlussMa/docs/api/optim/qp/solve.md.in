@@ -287,8 +287,8 @@ using pluss::Series;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
-  const auto first_line = [](const std::exception &e) {
-    const std::string text(e.what());
+  const auto first_line = [](const pluss::Error &e) {
+    const std::string text(e.message());
     return text.substr(0, text.find('\n'));
   };
   // minimise x0^2 + x1^2 - 2 x0 - 5 x1 = 0.5 x'Px + q'x   subject to   x0 + x1 = 1,  0 <= x0 <= 0.7,  x1 >= 0
@@ -300,9 +300,9 @@ int main() {
   const Series upper = pluss::series::make({1.0, 0.7, inf});
 
   const Series indefinite = pluss::series::make({{1.0, 2.0}, {2.0, -1.0}});
-  try { (void)qp::solve(indefinite, q, A, lower, upper); } catch (const std::exception &e) { out.writeln("indefinite P :", first_line(e)); }
-  try { (void)qp::solve(P, pluss::series::make({1.0, 2.0, 3.0}), A, lower, upper); } catch (const std::exception &e) { out.writeln("q length     :", first_line(e)); }
-  try { (void)qp::solve(P, q, A, upper, lower); } catch (const std::exception &e) { out.writeln("reversed bounds:", first_line(e)); }
+  try { (void)qp::solve(indefinite, q, A, lower, upper); } catch (const pluss::Error &e) { out.writeln("indefinite P :", first_line(e)); }
+  try { (void)qp::solve(P, pluss::series::make({1.0, 2.0, 3.0}), A, lower, upper); } catch (const pluss::Error &e) { out.writeln("q length     :", first_line(e)); }
+  try { (void)qp::solve(P, q, A, upper, lower); } catch (const pluss::Error &e) { out.writeln("reversed bounds:", first_line(e)); }
 }
 ```
 

@@ -4,7 +4,7 @@
 
 What `interp::linear` does for a query outside the coordinate grid.
 
-`Clamp` (the default) returns the value at the nearest end of the grid: the interpolant is constant beyond the samples. `Linear` extends the first and last segments along their straight lines, which extrapolates a trend. `Error` throws `std::out_of_range` if any query lies outside the grid, for callers who want an out-of-range query to be a mistake rather than a silent answer.
+`Clamp` (the default) returns the value at the nearest end of the grid: the interpolant is constant beyond the samples. `Linear` extends the first and last segments along their straight lines, which extrapolates a trend. `Error` throws `pluss::Error` if any query lies outside the grid, for callers who want an out-of-range query to be a mistake rather than a silent answer.
 
 ## Fields
 
@@ -24,7 +24,7 @@ Beyond the grid, extend the end segments.
 
 `enumerator`, default `2`.
 
-Beyond the grid, throw `std::out_of_range`.
+Beyond the grid, throw `pluss::Error`.
 
 ## Guidance
 
@@ -117,8 +117,8 @@ int main() {
   const Series y = pluss::make_series({0.0, 10.0, 40.0});
   try {
     (void)interp::linear(x, y, pluss::make_series({2.5}), interp::EdgeMode::Error);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

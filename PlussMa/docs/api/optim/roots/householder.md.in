@@ -157,8 +157,8 @@ using pluss::Series;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
-  const auto first_line = [](const std::exception &e) {
-    const std::string text(e.what());
+  const auto first_line = [](const pluss::Error &e) {
+    const std::string text(e.message());
     return text.substr(0, text.find('\n'));
   };
 
@@ -168,10 +168,10 @@ int main() {
   bad_cadence.check_every = 0;
   bad_tolerance.x_tolerance = -1.0;
   const Series start = pluss::make_series(1.0);
-  try { (void)roots::householder({}, start); } catch (const std::exception &e) { out.writeln("empty callback :", first_line(e)); }
-  try { (void)roots::householder(ok, start, bad_iterations); } catch (const std::exception &e) { out.writeln("max_iterations 0:", first_line(e)); }
-  try { (void)roots::householder(ok, start, bad_cadence); } catch (const std::exception &e) { out.writeln("check_every 0   :", first_line(e)); }
-  try { (void)roots::householder(ok, start, bad_tolerance); } catch (const std::exception &e) { out.writeln("negative tol    :", first_line(e)); }
+  try { (void)roots::householder({}, start); } catch (const pluss::Error &e) { out.writeln("empty callback :", first_line(e)); }
+  try { (void)roots::householder(ok, start, bad_iterations); } catch (const pluss::Error &e) { out.writeln("max_iterations 0:", first_line(e)); }
+  try { (void)roots::householder(ok, start, bad_cadence); } catch (const pluss::Error &e) { out.writeln("check_every 0   :", first_line(e)); }
+  try { (void)roots::householder(ok, start, bad_tolerance); } catch (const pluss::Error &e) { out.writeln("negative tol    :", first_line(e)); }
 }
 ```
 

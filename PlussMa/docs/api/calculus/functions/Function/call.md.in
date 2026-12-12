@@ -265,7 +265,7 @@ int main() {
     try {
       call();
     } catch (const pluss::Error &e) {
-      const std::string text(e.what());
+      const std::string text(e.message());
       out.writeln(label, text.substr(0, text.find('\n')));
     }
   };

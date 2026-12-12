@@ -17,6 +17,7 @@
 // and the returned integer coordinates are rounded to exact integers.
 
 #include "pluss/subsp/math/linprog.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <cmath>
@@ -81,13 +82,11 @@ struct Worse final {
 
 inline Result solve(const Problem &p, const Options &opt = {}) {
   const Series &c0 = p.lp.c;
-  if (!c0.defined() || c0.dim() != 1)
-    throw std::invalid_argument("milp: c must be a 1-D Series");
+  PLUSS_CHECK(c0.defined() && c0.dim() == 1, "milp: c must be a 1-D Series");
   const std::int64_t n = c0.size(0);
   const auto dt = c0.scalar_type();
   const double inf = std::numeric_limits<double>::infinity();
-  if (!p.integer.defined() || p.integer.numel() != n)
-    throw std::invalid_argument("milp: `integer` must have one entry per variable");
+  PLUSS_CHECK(p.integer.defined() && p.integer.numel() == n, "milp: `integer` must have one entry per variable");
   const std::vector<double> is_int = linprog::detail::flat_host_(p.integer.to(dt));
   const std::vector<double> c_host = linprog::detail::flat_host_(c0);
   std::vector<double> lo(static_cast<std::size_t>(n), -inf), hi(static_cast<std::size_t>(n), inf);
@@ -99,8 +98,8 @@ inline Result solve(const Problem &p, const Options &opt = {}) {
     if (lo[static_cast<std::size_t>(j)] <= -1e20) lo[static_cast<std::size_t>(j)] = -inf;
     if (hi[static_cast<std::size_t>(j)] >= 1e20) hi[static_cast<std::size_t>(j)] = inf;
     if (is_int[static_cast<std::size_t>(j)] != 0.0) {
-      if (!std::isfinite(lo[static_cast<std::size_t>(j)]) || !std::isfinite(hi[static_cast<std::size_t>(j)]))
-        throw std::invalid_argument("milp: integer variables must have finite lower and upper bounds");
+      PLUSS_CHECK(std::isfinite(lo[static_cast<std::size_t>(j)]) && std::isfinite(hi[static_cast<std::size_t>(j)]),
+                  "milp: integer variables must have finite lower and upper bounds");
       lo[static_cast<std::size_t>(j)] = std::ceil(lo[static_cast<std::size_t>(j)] - 1e-9);
       hi[static_cast<std::size_t>(j)] = std::floor(hi[static_cast<std::size_t>(j)] + 1e-9);
     }

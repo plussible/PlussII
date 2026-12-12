@@ -193,7 +193,7 @@ int main() {
   const math::Function gamma = operators::geometry::levi_civita(metric);
   const auto point = {pluss::make_series(1.0), pluss::make_series(0.3)};   // theta = 1, phi = 0.3
   const auto first_line = [](const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     return text.substr(0, text.find('\n'));
   };
 

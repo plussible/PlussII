@@ -182,8 +182,8 @@ int main() {
     prc::CosOptions o;
     o.cumulant_step = 1e-8;
     prc::option_price_cos(prc::Call, spot, 100.0, rate, dividend, maturity, merton, o);
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     const auto start = message.find("option_price_cos: ") + 18;
     out.writeln("cumulant_step 1e-8 ->", message.substr(start, message.find('\n') - start));
   }

@@ -75,8 +75,8 @@ int main() {
     edit(field.controls.mc);
     try {
       out.writeln(label, "-> price", price1(field));
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };

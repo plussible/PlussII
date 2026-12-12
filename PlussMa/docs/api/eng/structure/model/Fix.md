@@ -98,8 +98,8 @@ int main() {
   // the same degree of freedom named twice is rejected
   try {
     (void)structure::solve(truss, load, structure::Fix{{0, 0, 0}, {0, 1, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "a degree of freedom named twice: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "a degree of freedom named twice: " << e.message() << "\n";
   }
 }
 ```
@@ -252,7 +252,6 @@ reaction at the middle support (N): 0.0000 4940.7115
 residual 0.0000, converged true, breakdown false, iterations 8
 batched: force shape [2, 4, 3], displacement shape [2, 4, 4, 2]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Sections.html">

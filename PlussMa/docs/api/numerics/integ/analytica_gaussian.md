@@ -114,8 +114,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   try {
     (void)analytica::gaussian(0.0, 1.0, 0.0, 0.0);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

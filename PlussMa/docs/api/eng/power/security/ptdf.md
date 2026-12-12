@@ -25,7 +25,7 @@ A `Series` of shape `[..., line, bus]`; the column of the slack bus and the row 
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed grid.
+Throws `pluss::Error` for a malformed grid.
 
 ## Interpretation and Use
 
@@ -214,7 +214,6 @@ change of the flow on line 0 from re-solving:       0.033333
 column of bus 2 alone (wrong):                      -0.050000
 difference of the columns of bus 2 and bus 1:       0.033333
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="OutageResult.html">

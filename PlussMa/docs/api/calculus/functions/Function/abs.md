@@ -101,7 +101,7 @@ int main() {
     try {
       out.writeln(name(policy), d({x}).items<double>());
     } catch (const pluss::Error &e) {
-      const std::string text(e.what());
+      const std::string text(e.message());
       out.writeln(name(policy), "refused:", text.substr(0, text.find('\n')));
     }
   }

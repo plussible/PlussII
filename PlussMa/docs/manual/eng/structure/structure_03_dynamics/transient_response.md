@@ -408,8 +408,8 @@ int main() {
   load[tip] = -100.0;
   try {
     (void)st::motion(frame, grid(load, 3), vec({0.0, 0.001, 0.002}), wall);
-  } catch (const std::exception &e) {
-    std::cout << "load without a time axis: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "load without a time axis: " << e.message() << "\n";
   }
 
   // 2. a 10 ms half-sine pulse of 1 kN: resolved by a 1 ms step, missed by a 100 ms step

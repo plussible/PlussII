@@ -392,8 +392,8 @@ int main() {
   crossed.vm_lower = vec({1.1, 1.1, 1.1});
   try {
     (void)power::opf(grid, costs(), crossed);
-  } catch (const std::exception &e) {
-    std::cout << "lower bound above the upper bound: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "lower bound above the upper bound: " << e.message() << "\n";
   }
 }
 ```

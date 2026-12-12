@@ -125,8 +125,8 @@ int main() {
   std::cout << "cumulant(1): " << as_f64(d.cumulant(1)) << '\n';
   try {
     (void)d.cumulant(2);
-  } catch (const std::exception& e) {
-    const std::string message(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string message(e.message());
     std::cout << "cumulant(2): " << message.substr(0, message.find('\n')) << '\n';
   }
 
@@ -136,8 +136,8 @@ int main() {
   std::cout << '\n';
   try {
     (void)d.cgf(pluss::make_series(0.5, f64));
-  } catch (const std::exception& e) {
-    const std::string message(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string message(e.message());
     std::cout << "cgf at 0.5: " << message.substr(0, message.find('\n')) << '\n';
   }
 }

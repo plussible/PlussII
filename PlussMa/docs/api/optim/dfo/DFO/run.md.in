@@ -118,8 +118,8 @@ int main() {
   problem.constraints_values = [](const Series &x) { dfo::DfoConstraintValues c; c.inequality = x.sum() - 2.0; return c; };
   try {
     (void)dfo::DFO().run(problem);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

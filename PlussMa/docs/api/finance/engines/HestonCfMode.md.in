@@ -82,8 +82,8 @@ int main() {
     e.mode = mode;
     try {
       out.writeln(mode == fin::pricing::HestonCfMode::Original ? "Original  " : "LittleTrap", ":", e.price(inst, mdl, mkt).price.items<double>()[0]);
-    } catch (const std::exception &error) {
-      const std::string text(error.what());
+    } catch (const pluss::Error &error) {
+      const std::string text(error.message());
       out.writeln("Original  : refused:", text.substr(text.find("::", 20) + 2, 95), "...");
     }
   }

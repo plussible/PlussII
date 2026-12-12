@@ -21,7 +21,7 @@
 // `.pile()`-recomposition, which threw `Series::view(): requires
 // contiguous` a few RK4 steps in and was originally misdiagnosed as a
 // genuine CodeM contiguity-tracking bug. It was not: `.pile()` STACKS
-// along a NEW leading dimension (like torch.stack), not concatenate along
+// along a NEW leading dimension (a stack), not concatenate along
 // an existing one (that's `.unite()`) -- piling two already-`[1]`-shaped
 // pieces along dim 0 produces `[2, 1]`, not the intended `[2]`. Adding
 // that extra dimension into the RK4 loop's arithmetic silently broadcasts

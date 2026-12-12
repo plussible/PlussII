@@ -11,13 +11,13 @@ int main() {
   try {
     static_cast<void>(
         actuarial::mortality::from_qx(pluss::make_series({0.10, 1.20})));
-  } catch (const std::exception &error) {
-    out.writeln("invalid qx rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("invalid qx rejected =", error.message());
   }
 
   try {
     static_cast<void>(actuarial::mortality::gompertz(0.001, 0.0));
-  } catch (const std::exception &error) {
-    out.writeln("invalid law rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("invalid law rejected =", error.message());
   }
 }

@@ -25,7 +25,7 @@ An immutable `power::Grid`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the base is not positive and finite, there are fewer than two buses or no lines, there is not exactly one slack bus, a line joins a bus to itself or leaves the network, a line has zero impedance, a generator lies outside the network, a status list has the wrong length, a bus is not connected to the slack through lines in service, or the arrays differ in length, dtype, platform or batch axes.
+Throws `pluss::Error` when the base is not positive and finite, there are fewer than two buses or no lines, there is not exactly one slack bus, a line joins a bus to itself or leaves the network, a line has zero impedance, a generator lies outside the network, a status list has the wrong length, a bus is not connected to the slack through lines in service, or the arrays differ in length, dtype, platform or batch axes.
 
 ## Interpretation and Use
 
@@ -117,8 +117,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -219,7 +219,6 @@ line 0-2 out:         load-bus voltage 0.96833, slack output (p.u.) 0.10646
 batch shape of the grid: [3]; magnitude shape [3, 2]
 load-bus voltage at 0.2, 0.5 and 1.0 per unit of load: [0.98971, 0.97309, 0.94169]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Grid.html">

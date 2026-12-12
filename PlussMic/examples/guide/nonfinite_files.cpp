@@ -24,7 +24,10 @@ int main() {
                                       pluss::make_series(std::vector<bool>{true, true, true}))},
                       {"gap", Shelf(pluss::make_series({1.0, 0.0, 3.0}), pluss::make_series(std::vector<bool>{true, false, true}))}});
   computed.save_csv(path.string());
-  std::ifstream written(path);
-  std::cout << written.rdbuf() << "\n";
+  // The reader is closed before the file is removed: Windows does not remove a file that is open.
+  {
+    std::ifstream written(path);
+    std::cout << written.rdbuf() << "\n";
+  }
   std::filesystem::remove(path);
 }

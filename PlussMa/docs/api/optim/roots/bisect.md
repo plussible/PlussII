@@ -199,15 +199,15 @@ using pluss::Series;
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
-  const auto first_line = [](const std::exception &e) {
-    const std::string text(e.what());
+  const auto first_line = [](const pluss::Error &e) {
+    const std::string text(e.message());
     return text.substr(0, text.find('\n'));
   };
   const roots::Fn f = [](const Series &x) { return x * x - 2.0; };   // root at sqrt(2)
 
   try {
     (void)roots::bisect(f, pluss::make_series({0.0, 0.0, 0.0}), pluss::make_series({1.0, 2.0}));
-  } catch (const std::exception &e) {
+  } catch (const pluss::Error &e) {
     out.writeln("error =", first_line(e));
   }
 }

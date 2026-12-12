@@ -175,14 +175,11 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
-  const auto positive = actuarial::make_operator<double(double)>("positive", [](double x) { if (x <= 0) throw std::invalid_argument("x must be positive"); return std::sqrt(x); });
+  const auto positive = actuarial::make_operator<double(double)>("positive", [](double x) { PLUSS_CHECK(x > 0, "x must be positive"); return std::sqrt(x); });
   out.writeln(positive(4.0));
   report([&] { (void)positive(-1.0); });
 }

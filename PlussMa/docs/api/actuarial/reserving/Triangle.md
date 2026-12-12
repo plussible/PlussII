@@ -141,8 +141,8 @@ int main() {
 Output
 
 ```text
-2021  2022  2023  2024
-12  24  36  48
+2021  2022  2023  2024  
+12  24  36  48  
 ```
 
 ### Example 4: a bad matrix is refused
@@ -166,11 +166,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   const pluss::Series cumulative = pluss::make_series({100.0, 180.0, 220.0, 240.0,
@@ -200,6 +197,15 @@ triangle::cumulative: values must be >= 0
 
 [`cumulative`](cumulative.md) builds a triangle, and [`chain_ladder`](chain_ladder.md) and [`bornhuetter_ferguson`](bornhuetter_ferguson.md) estimate from it.
 
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="next-link" href="ReserveResult.html">
+    <span class="label">Next</span>
+    <span class="title">ReserveResult</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->
+
 <!-- apiref:toctree:start -->
 ```{toctree}
 :maxdepth: 1
@@ -214,12 +220,3 @@ Triangle/origins
 Triangle/values
 ```
 <!-- apiref:toctree:end -->
-
-<!-- apiref:nav:start -->
-<div class="pluss-inline-prev-next">
-  <a class="next-link" href="ReserveResult.html">
-    <span class="label">Next</span>
-    <span class="title">ReserveResult</span>
-  </a>
-</div>
-<!-- apiref:nav:end -->

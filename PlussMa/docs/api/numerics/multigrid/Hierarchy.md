@@ -16,7 +16,7 @@ multigrid::Hierarchy::Hierarchy(multigrid::Problem problem, const pluss::Series 
 multigrid::Hierarchy(multigrid::Problem problem, const pluss::Series &like, multigrid::Options options = {});
 ```
 
-`problem` defines the operator; `like` is a real floating `Series` whose trailing dimensions equal the axis sizes (leading dimensions are batch lanes); `options` tunes the cycle. It throws `std::invalid_argument` for an axis list that is not one to three long, a non-positive cell count or spacing, a half-periodic axis, non-floating or too-small `like`, extents that do not match the axes, or non-positive coefficients.
+`problem` defines the operator; `like` is a real floating `Series` whose trailing dimensions equal the axis sizes (leading dimensions are batch lanes); `options` tunes the cycle. It throws `pluss::Error` for an axis list that is not one to three long, a non-positive cell count or spacing, a half-periodic axis, non-floating or too-small `like`, extents that do not match the axes, or non-positive coefficients.
 
 ## Methods
 

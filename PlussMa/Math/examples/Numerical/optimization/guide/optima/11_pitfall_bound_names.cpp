@@ -18,8 +18,8 @@ int main() {
   try {
     const auto wrong = optim::constraints().lbs(pluss::make_series(std::vector<double>{0.0, 0.0}, {2}).to(f64));
     (void)optim::optima(objective, start, {}, wrong);
-  } catch (const std::exception& e) {
-    std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    std::string message = e.message();
     std::cout << "refused: " << message.substr(0, message.find('\n')) << "\n";
   }
 

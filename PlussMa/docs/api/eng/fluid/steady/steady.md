@@ -28,7 +28,7 @@ A `SteadyResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for invalid options. Throws `std::runtime_error` when the solve does not converge and `fail_on_nonconvergence` is true, when an active pump or an active control valve would need a reverse flow, when an active valve would need to add head, and when closed links leave a junction cut off from every reservoir and tank.
+Throws `pluss::Error` for invalid options. It also throws it when the solve does not converge and `fail_on_nonconvergence` is true, when an active pump or an active control valve would need a reverse flow, when an active valve would need to add head, and when closed links leave a junction cut off from every reservoir and tank.
 
 ## Interpretation and Use
 
@@ -60,8 +60,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -137,8 +137,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -215,8 +215,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -280,7 +280,6 @@ a demand exponent of zero: eng::fluid::steady: pressure bounds, exponents, toler
 a head tolerance of zero: eng::fluid::steady: pressure bounds, exponents, tolerances, gradient floor, and iteration limit are invalid
 an iteration limit of zero: eng::fluid::steady: pressure bounds, exponents, tolerances, gradient floor, and iteration limit are invalid
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="SteadyResult.html">

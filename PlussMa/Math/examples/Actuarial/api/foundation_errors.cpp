@@ -13,7 +13,7 @@ int main() {
   out.writeln("defined =", empty.defined());
   try {
     static_cast<void>(empty(10.0));
-  } catch (const std::exception &error) {
-    out.writeln("rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("rejected =", error.message());
   }
 }

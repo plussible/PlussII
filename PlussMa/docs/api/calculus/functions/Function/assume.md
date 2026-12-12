@@ -135,7 +135,7 @@ int main() {
   try {
     (void)ratio({pluss::make_series({0.0, 1.0})});
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("without a declaration, at 0:", text.substr(0, text.find('\n')));
   }
 }
@@ -226,7 +226,7 @@ int main() {
   try {
     (void)f.assume("x", math::Assumption::Positive).assume("x", math::Assumption::Negative);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("Positive + Negative:       ", text.substr(0, text.find('\n')));
   }
 }

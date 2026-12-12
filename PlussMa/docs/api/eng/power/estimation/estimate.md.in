@@ -29,7 +29,7 @@ An `EstimateResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for fewer measurements than the `2n - 1` unknowns, non-positive standard deviations, an index outside its family, or an unobservable measurement set.
+Throws `pluss::Error` for fewer measurements than the `2n - 1` unknowns, non-positive standard deviations, an index outside its family, or an unobservable measurement set.
 
 ## Interpretation and Use
 

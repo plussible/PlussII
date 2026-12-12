@@ -43,8 +43,8 @@ int main() {
     try {
       call();
       out.writeln(label, "-> no error");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };
@@ -77,7 +77,7 @@ two rows, three parameters -> subsp::stats::regression::ols_fit: requires n >= n
 NaN with drop_missing off -> subsp::stats::regression::ols_fit: non-finite values found and drop_missing=false
 all responses NaN -> subsp::stats::regression::ols_fit: no observations left after filtering missing values
 predict, one column too many -> subsp::stats::regression::ols_predict: expected X with either num_predictors columns or k_params columns
-predict, empty result -> subsp::stats::regression::ols_predict: fit.coefficients is undefined
+predict, empty result -> subsp::stats::regression::ols_predict: fit.coefficients is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 Each of the twelve conditions in the table is rejected with the message quoted there, preceded by the qualified name of the function that raised it.

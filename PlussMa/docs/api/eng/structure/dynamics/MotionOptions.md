@@ -212,8 +212,8 @@ int main() {
   starved.fail_on_nonconvergence = true;
   try {
     (void)structure::motion(frame, load, vec(times), wall, {}, starved);
-  } catch (const std::exception &e) {
-    std::cout << "inner solve limited to 2 iterations, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "inner solve limited to 2 iterations, failure on: " << e.message() << "\n";
   }
 
   // HarmonicOptions.solve: the GMRES controls
@@ -294,8 +294,8 @@ static void report(const char *what, const std::function<void()> &call) {
   try {
     call();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -408,8 +408,8 @@ int main() {
   try {
     undamped.fail_on_nonconvergence = true;
     (void)structure::harmonic(frame, load.slice(0, 1, 2), vec({omega1}), wall, undamped);
-  } catch (const std::exception &e) {
-    std::cout << "undamped at omega_1, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "undamped at omega_1, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -427,7 +427,6 @@ no damping, 1e-3 above omega_1: tip amplitude (mm) 776.1488
 undamped at omega_1, failure off: converged false
 undamped at omega_1, failure on: eng::structure::harmonic: dynamic stiffness solve did not converge; a sampled frequency may be singular or poorly conditioned
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="MotionState.html">

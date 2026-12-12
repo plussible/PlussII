@@ -11,16 +11,16 @@ int main() {
   OutputEngine out;
   try {
     static_cast<void>(sig::hann(-1));
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("negative size rejected =",
                 message.substr(0, message.find('\n')));
   }
   try {
     static_cast<void>(sig::hamming(
         4, {.dtype = pluss::ScalarType::Int64}));
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("integer dtype rejected =",
                 message.substr(0, message.find('\n')));
   }

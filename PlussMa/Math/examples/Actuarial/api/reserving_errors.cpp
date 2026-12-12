@@ -15,15 +15,15 @@ int main() {
     const actuarial::Reserving estimator =
         actuarial::operators::chain_ladder(pluss::make_series({1.50, 1.10}));
     static_cast<void>(estimator(triangle));
-  } catch (const std::exception &error) {
-    out.writeln("cdf rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("cdf rejected =", error.message());
   }
   try {
     const actuarial::Reserving estimator =
         actuarial::operators::bornhuetter_ferguson(pluss::make_series({200.0}),
                                                    pluss::make_series({0.80}));
     static_cast<void>(estimator(triangle));
-  } catch (const std::exception &error) {
-    out.writeln("BF input rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("BF input rejected =", error.message());
   }
 }

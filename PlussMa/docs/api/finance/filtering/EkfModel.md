@@ -12,7 +12,7 @@ A nonlinear state-space model for the extended Kalman filter: the dynamics, the 
 
 `filtering::StateFn`, default `empty`.
 
-`Series (const Series &x, std::int64_t t)`: `f`, state `[n]` to `[n]`. Required.
+`(const Series &x, std::int64_t t) -> Series`: `f`, state `[n]` to `[n]`. Required.
 
 ### `observation`
 
@@ -203,8 +203,8 @@ int main() {
   m.transition_jacobian = nullptr;
   try {
     (void)(flt::ekf_filter(y, m, cfg));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

@@ -78,9 +78,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   try {
     (void)(mod::Model{}.validate());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln(text);
   }
 }
 ```
@@ -113,9 +113,9 @@ int main() {
   mod::Model m = fin::model::Heston{.kappa = pluss::make_series({1.5}), .theta = pluss::make_series({0.04}), .sigma = pluss::make_series({-0.3}), .rho = pluss::make_series({1.5}), .v0 = pluss::make_series({0.04})};
   try {
     (void)(m.validate());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln(text);
   }
 }
 ```
@@ -149,9 +149,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   try {
     (void)(fin::model::make(fin::model::Kind::RoughBergomi, {0.04, 1.5, 0.3, -0.7}));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln(text);
   }
 }
 ```

@@ -179,8 +179,8 @@ int main() {
 
   try {
     (void)fluid::steady(fluid::network(looped(pluss::ScalarType::Float32)));
-  } catch (const std::exception &e) {
-    std::cout << "Float32 with the default tolerances: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "Float32 with the default tolerances: " << e.message() << "\n";
   }
   fluid::Options inspect;
   inspect.fail_on_nonconvergence = false;

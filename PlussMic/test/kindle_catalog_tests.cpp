@@ -3374,9 +3374,11 @@ void test_catalog_rows() {
     same(cc.encode("g", pluss::table::EncodeMode::Ordinal), coded.encode("g", pluss::table::EncodeMode::Ordinal), "encode ordinal");
     {
       std::string seen;
-      for (const auto& k : cc.encode("g").keys()) seen += k + ",";
+      const auto encoded_catalog = cc.encode("g");
+      for (const auto& k : encoded_catalog.keys()) seen += k + ",";
       std::string df_seen;
-      for (const auto& k : coded.encode("g").features()) df_seen += k + ",";
+      const auto encoded_frame = coded.encode("g");
+      for (const auto& k : encoded_frame.features()) df_seen += k + ",";
       expect(seen == df_seen, "the keys come in DataFrame's order: " + seen + " against " + df_seen);
     }
     expect_pluss_error([&] { (void)cc.encode("zzz"); }, "encode refuses an unknown key");

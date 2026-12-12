@@ -188,8 +188,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -276,7 +276,6 @@ injections (p.u.): [0.20000, 0.30000, -0.50000]   the slack supplies 0.5 - 0.3 =
 angles (rad):      [0.00000, 0.00000, -0.06000]
 flows (p.u.):      [-0.00000, 0.30000, 0.20000]   lines 0-1, 1-2, 0-2
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Buses.html">

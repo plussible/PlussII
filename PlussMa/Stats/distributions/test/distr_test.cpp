@@ -524,17 +524,17 @@ int main() {
   try {
     static_cast<void>(laplace_obj.cgf(pluss::make_series(2.0, f64)));
     expect(false, "Laplace object cgf outside domain should throw", &failures);
-  } catch (const std::domain_error&) {
+  } catch (const pluss::Error&) {
   }
   try {
     static_cast<void>(normaltrunc_obj.cumulant(0));
     expect(false, "NormalTrunc object cumulant(0) should throw", &failures);
-  } catch (const std::invalid_argument&) {
+  } catch (const pluss::Error&) {
   }
   try {
     static_cast<void>(logistic_obj.cgf(pluss::make_series(2.0, f64)));
     expect(false, "Logistic object cgf outside domain should throw", &failures);
-  } catch (const std::domain_error&) {
+  } catch (const pluss::Error&) {
   }
 
   const Series x_exp = pluss::make_series(std::vector<double>{0.0, 1.0, 2.0}, {3}, f64);

@@ -107,7 +107,7 @@ int main() {
   try {
     (void)f(-4.0);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("sqrt(-4):       ", text.substr(0, text.find('\n')));
   }
   const std::complex<double> r = f(std::complex<double>{-4.0, 0.0}).item<std::complex<double>>();

@@ -268,8 +268,8 @@ int main() {
   try {
     (void)ode::fluxa_linear(action, pluss::make_series({1.0}), 0.0, 5.0, options);
     out.writeln("completed");
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -307,8 +307,8 @@ int main() {
   try {
     (void)ode::fluxa_linear(action, pluss::make_series({1.0}), 0.0, 5.0, options);
     out.writeln("completed");
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -345,8 +345,8 @@ int main() {
   try {
     (void)ode::fluxa_linear(action, pluss::make_series({1.0}), 0.0, 1.0, options);
     out.writeln("completed");
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -422,8 +422,8 @@ int main() {
   try {
     (void)ode::fluxa_linear(action, y0, 0.0, 1.0, starved);
     out.writeln("starved inner solver : completed");
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln("starved inner solver :", text.substr(0, text.find('\n')));
   }
 }

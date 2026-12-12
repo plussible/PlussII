@@ -142,7 +142,7 @@ int main() {
   try {
     (void)wide.det();
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

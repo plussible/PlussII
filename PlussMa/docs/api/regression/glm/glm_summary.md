@@ -54,7 +54,7 @@ int main() {
 Output
 
 ```text
-                            GLM Regression Results
+                            GLM Regression Results                            
 ==============================================================================
 Dep. Variable:                    events   Family:                          poisson
 Model:                               GLM   Link:                                log
@@ -100,7 +100,7 @@ int main() {
 Output
 
 ```text
-                            GLM Regression Results
+                            GLM Regression Results                            
 ==============================================================================
 Dep. Variable:                    passed   Family:                         binomial
 Model:                               GLM   Link:                              logit
@@ -167,8 +167,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      const std::string text(e.what());
+    } catch (const pluss::Error &e) {
+      const std::string text(e.message());
       out.writeln(text.substr(0, text.find('\n')));
     }
   };
@@ -180,7 +180,7 @@ int main() {
 Output
 
 ```text
-subsp::stats::regression::print_glm_summary: fit.coefficients is undefined
+subsp::stats::regression::print_glm_summary: fit.coefficients is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 ## See Also

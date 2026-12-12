@@ -28,7 +28,7 @@ A `LodfResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a non-positive or non-finite tolerance.
+Throws `pluss::Error` for a non-positive or non-finite tolerance.
 
 ## Interpretation and Use
 
@@ -228,7 +228,6 @@ Output
 losing line 2: DC flows 0.50000 0.50000 0.00000   AC flows 0.50883 0.50589 0.00000
 AC converged true, AC voltage at the load bus 0.93981
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ptdf.html">

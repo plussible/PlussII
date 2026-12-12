@@ -122,9 +122,9 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   try {
     (void)(fin::model::make(fin::model::Kind::Heston, {-1.0, 0.04, 0.3, -1.2, 0.04}));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln(text);
   }
 }
 ```
@@ -187,8 +187,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   try {
     (void)(fin::model::make(fin::model::Kind::Bates, {1.5, 0.04, 0.3, -0.7, 0.04}));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

@@ -26,7 +26,7 @@ The physical values, the same shape as `value`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a base that is not finite and positive.
+Throws `pluss::Error` for a base that is not finite and positive.
 
 ## Interpretation and Use
 

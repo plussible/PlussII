@@ -279,8 +279,8 @@ int main() {
   const Series returns = pluss::series::randn({20}, cfg, 1) * 0.01;
   try {
     (void)(flt::sv_particle_filter(returns, params, 100, 0.0));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

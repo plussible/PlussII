@@ -218,7 +218,7 @@ int main() {
   try {
     (void)operators::differential("x", 1, {.max_nodes = 0});
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("max_nodes = 0 ->", text.substr(0, text.find('\n')));
   }
 }

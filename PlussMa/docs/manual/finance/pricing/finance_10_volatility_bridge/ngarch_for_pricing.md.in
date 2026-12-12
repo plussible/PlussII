@@ -90,8 +90,8 @@ int main() {
   const auto attempt = [&](const char *what, vol::Ngarch11Params q) {
     try {
       out.writeln(std::string(what) + ": " + std::to_string(vol::unconditional_variance(q)));
-    } catch (const std::exception &e) {
-      std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      std::string message = e.message();
       out.writeln(std::string(what) + ": " + message.substr(0, message.find('\n')));
     }
   };

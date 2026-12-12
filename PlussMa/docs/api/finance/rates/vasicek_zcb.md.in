@@ -135,8 +135,8 @@ int main() {
   const rt::VasicekParams p{};
   try {
     (void)(rt::vasicek_zcb(-1.0, 0.03, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

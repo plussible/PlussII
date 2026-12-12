@@ -64,7 +64,7 @@ int main() {
       mi::Problem qi = q;
       qi.integer = v({1, 1}, {2});
       bool threw = false;
-      try { (void)mi::solve(qi, {}); } catch (const std::invalid_argument &) { threw = true; }
+      try { (void)mi::solve(qi, {}); } catch (const pluss::Error &) { threw = true; }
       expect(threw, "dense milp: an integer variable with an infinite/sentinel bound raises" + tag);
       sp::Model mm = sp::to_sparse(q);
       mm.integer.assign(2, 1);
@@ -81,7 +81,7 @@ int main() {
       p.lower = v({0.0}, {1});
       p.upper = v({10.0}, {1});
       bool threw = false;
-      try { (void)lp::solve(p, {}); } catch (const std::invalid_argument &) { threw = true; }
+      try { (void)lp::solve(p, {}); } catch (const pluss::Error &) { threw = true; }
       expect(threw, "dense linprog rejects a right-hand side beyond 1e20");
     }
     // a variable with no `lower` is free in the dense solver and in the bridge alike: minimize x0 - x1 with 2 <= x0 + x1 <= 4

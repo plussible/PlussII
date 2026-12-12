@@ -417,15 +417,15 @@ int main() {
   concave.quadratic = vec({-1.0, 8.0});
   try {
     (void)power::dispatch(grid, concave, ratings);
-  } catch (const std::exception &e) {
-    std::cout << "negative quadratic coefficient: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "negative quadratic coefficient: " << e.message() << "\n";
   }
 
   // 4. ratings for the wrong number of lines
   try {
     (void)power::dispatch(grid, costs(), vec({10.0, 10.0}));
-  } catch (const std::exception &e) {
-    std::cout << "two ratings for three lines: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "two ratings for three lines: " << e.message() << "\n";
   }
 }
 ```

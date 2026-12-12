@@ -79,8 +79,7 @@ namespace math = pluss::math;
 using namespace pluss::tils;
 
 // The first line of an error message (the rest says where it was raised).
-static std::string head(const char *what) {
-  const std::string text(what);
+static std::string head(const std::string &text) {
   return text.substr(0, text.find('\n'));
 }
 
@@ -89,7 +88,7 @@ static void attempt(OutputEngine &out, const char *label, const std::function<vo
     call();
     out.writeln(label, "-> accepted");
   } catch (const pluss::Error &e) {
-    out.writeln(label, "->", head(e.what()));
+    out.writeln(label, "->", head(e.message()));
   }
 }
 

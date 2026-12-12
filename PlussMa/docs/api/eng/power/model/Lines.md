@@ -268,8 +268,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -299,7 +299,6 @@ zero line impedance   : eng::power::make: line series impedance cannot be zero
 generator off the grid: eng::power::make: generator bus lies outside the network
 a load of 50 per unit (meant 0.5): accepted, converged 0, load-bus voltage -4.45537
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Gens.html">

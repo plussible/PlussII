@@ -35,6 +35,7 @@
 #include "CodeM/core/Complex.h"
 #include "CodeM/core/Half.h"
 #include "CodeM/core/ScalarType.h"
+#include "pluss/tils/print_options.h"
 #include "pluss/tils/view/html_window.h"
 #include "pluss/tils/view/table_order.h"
 #include "pluss/tils/view/window/export.h"
@@ -99,42 +100,54 @@ struct EffectiveDisplayOptions {
 std::atomic<DisplayBackend> g_default_backend{DisplayBackend::Auto};
 std::atomic<DisplayTheme> g_default_theme{DisplayTheme::Default};
 
+// How many columns a piece of UTF-8 text takes: its characters, not its bytes ("São" is three wide, in four bytes).
+std::int64_t text_width(std::string_view s) {
+  return static_cast<std::int64_t>(pluss::tils::detail::utf8_width(s));
+}
+
+// The bytes of the first `count` characters, so that a cut never falls inside one.
+std::size_t bytes_of(std::string_view s, std::int64_t count) {
+  std::size_t i = 0;
+  for (; i < s.size(); ++i) {
+    if ((static_cast<unsigned char>(s[i]) & 0xC0u) != 0x80u && count-- == 0) break;
+  }
+  return i;
+}
+
 std::string clip_cell(std::string s, std::int64_t maxw) {
-  if (maxw <= 0) {
+  if (maxw <= 0 || text_width(s) <= maxw) {
     return s;
   }
-  const auto m = static_cast<std::size_t>(maxw);
-  if (s.size() <= m) {
-    return s;
+  if (maxw <= 1) {
+    return s.substr(0, bytes_of(s, maxw));
   }
-  if (m <= 1) {
-    return s.substr(0, m);
-  }
-  return s.substr(0, m - 1) + "~";
+  return s.substr(0, bytes_of(s, maxw - 1)) + "~";
 }
 
 std::string left_pad(const std::string& s, std::int64_t width) {
-  if (static_cast<std::int64_t>(s.size()) >= width) {
+  const auto used = text_width(s);
+  if (used >= width) {
     return s;
   }
-  return std::string(static_cast<std::size_t>(width - static_cast<std::int64_t>(s.size())), ' ') + s;
+  return std::string(static_cast<std::size_t>(width - used), ' ') + s;
 }
 
 std::string right_pad(const std::string& s, std::int64_t width) {
-  if (static_cast<std::int64_t>(s.size()) >= width) {
+  const auto used = text_width(s);
+  if (used >= width) {
     return s;
   }
-  return s + std::string(static_cast<std::size_t>(width - static_cast<std::int64_t>(s.size())), ' ');
+  return s + std::string(static_cast<std::size_t>(width - used), ' ');
 }
 
 std::string fit_line(std::string line, std::int64_t width) {
-  if (width <= 0 || static_cast<std::int64_t>(line.size()) <= width) {
+  if (width <= 0 || text_width(line) <= width) {
     return line;
   }
   if (width <= 1) {
-    return line.substr(0, static_cast<std::size_t>(width));
+    return line.substr(0, bytes_of(line, width));
   }
-  line.resize(static_cast<std::size_t>(width - 1));
+  line.resize(bytes_of(line, width - 1));
   line.push_back('~');
   return line;
 }
@@ -497,12 +510,12 @@ std::vector<std::int64_t> compute_widths(
   for (std::size_t i = 0; i < matrix.headers.size(); ++i) {
     widths[i] = std::max<std::int64_t>(matrix.min_widths[i],
                                        std::min<std::int64_t>(options.max_cell_width,
-                                                              static_cast<std::int64_t>(matrix.headers[i].size())));
+                                                              text_width(matrix.headers[i])));
   }
 
   for (const auto& row : matrix.rows) {
     for (std::size_t i = 0; i < row.size() && i < widths.size(); ++i) {
-      const auto cell_len = static_cast<std::int64_t>(row[i].size());
+      const auto cell_len = text_width(row[i]);
       widths[i] = std::max<std::int64_t>(widths[i], std::min<std::int64_t>(options.max_cell_width, cell_len));
     }
   }
@@ -788,7 +801,7 @@ std::string sequence_text_(const SequenceView& view, const EffectiveDisplayOptio
   }
   std::int64_t label_width = 1;
   for (const auto& row : rows) {
-    label_width = std::max<std::int64_t>(label_width, static_cast<std::int64_t>(row.first.size()));
+    label_width = std::max<std::int64_t>(label_width, text_width(row.first));
   }
   std::string out;
   for (std::size_t i = 0; i < rows.size(); ++i) {
@@ -831,9 +844,9 @@ std::string summary_text_(const SummaryView& view, const EffectiveDisplayOptions
   }
   std::vector<std::int64_t> widths(columns, 1);
   for (std::size_t c = 0; c < columns; ++c) {
-    widths[c] = static_cast<std::int64_t>(view.columns[c].size());
+    widths[c] = text_width(view.columns[c]);
     for (const auto& row : rows) {
-      widths[c] = std::max<std::int64_t>(widths[c], static_cast<std::int64_t>(row[c].size()));
+      widths[c] = std::max<std::int64_t>(widths[c], text_width(row[c]));
     }
   }
   const auto line = [&](const std::vector<std::string>& cells) {
@@ -900,11 +913,11 @@ std::string render_shelf_series_like_(const Shelf& shelf,
 
     std::vector<std::int64_t> widths(structured_headers.size() + 1, 1);
     for (std::size_t col = 0; col < structured_headers.size(); ++col) {
-      widths[col] = std::max<std::int64_t>(1, static_cast<std::int64_t>(structured_headers[col].size()));
+      widths[col] = std::max<std::int64_t>(1, text_width(structured_headers[col]));
     }
     for (const auto& row : rows) {
       for (std::size_t col = 0; col < row.size(); ++col) {
-        widths[col] = std::max<std::int64_t>(widths[col], static_cast<std::int64_t>(row[col].size()));
+        widths[col] = std::max<std::int64_t>(widths[col], text_width(row[col]));
       }
     }
 

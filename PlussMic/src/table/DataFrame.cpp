@@ -286,6 +286,11 @@ bool is_none_token(std::string_view s) {
 Shelf infer_padded_shelf_from_raw(const pluss::loader::CsvRawColumn& column,
                                     const pluss::loader::ReadCsvOptions& options,
                                     std::int64_t target_len) {
+  const auto length = column.note_values.has_value() ? column.note_values->numel()
+                                                     : static_cast<std::int64_t>(column.values.size());
+  if (length >= target_len) {
+    return detail::infer_shelf_from_raw_csv_column(column, options);
+  }
   if (column.note_values.has_value()) {
     std::vector<std::string> values;
     values.reserve(static_cast<std::size_t>(column.note_values->numel()));

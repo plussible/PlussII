@@ -337,8 +337,8 @@ int main() {
   field.controls.engine = mod::Engine::Analytic;
   try {
     field.price();
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     out.writeln(message.substr(0, message.find('\n')));
   }
   field.controls.engine = mod::Engine::Lattice;
@@ -465,8 +465,8 @@ int main() {
   field.instrument = fin::instrument::bermudan(fin::pricing::Put, 100.0, 0.25, dates(40));
   try {
     field.price();
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     out.writeln(message.substr(0, message.find('\n')));
   }
 }

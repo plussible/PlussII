@@ -1,14 +1,13 @@
 // pluss::subsp::math::integ -- Integra/Quadra/Aleatoria/Analytica.
 //
 // Verification strategy, mirroring this program's established discipline:
-//  - trapezoid()/cumulative_trapezoid() (the torch-parity sampled-data
-//    pair) are checked against REAL torch's own live numeric output
-//    (torch.trapezoid/torch.cumulative_trapezoid, computed once via the
-//    cpp_env's torch 2.6.0 and pasted below as oracle values), not
+//  - trapezoid()/cumulative_trapezoid() (the sampled-data pair) are
+//    checked against reference values computed once with an independent
+//    implementation and pasted below as oracle values, not
 //    hand-derived -- same standard as every complex-support oracle test
 //    earlier in this program.
 //  - quadra()/quadra_scalar()/aleatoria() are checked against KNOWN
-//    closed-form integrals (no torch equivalent needed: these are exact
+//    closed-form integrals (no oracle needed: these are exact
 //    mathematical facts -- int_0^pi sin = 2, int_0^1 x^2 = 1/3, etc.).
 //  - analytica::* are checked both against the same closed-form facts AND
 //    cross-checked against quadra()'s own high-precision numeric result,
@@ -93,9 +92,8 @@ int main() {
   int failures = 0;
 
   // ---------------------------------------------------------------
-  // trapezoid() / cumulative_trapezoid() -- oracle values from real
-  // torch 2.6.0 (torch.trapezoid / torch.cumulative_trapezoid), computed
-  // live against this exact y/x data.
+  // trapezoid() / cumulative_trapezoid() -- oracle values computed with an
+  // independent implementation against this exact y/x data.
   // ---------------------------------------------------------------
   const Series y1 = real_series({0.0, 1.0, 4.0, 9.0, 16.0, 25.0}, {6});
   const Series x1 = real_series({0.0, 0.5, 1.0, 2.0, 3.0, 4.0}, {6});
@@ -131,7 +129,7 @@ int main() {
 
   // Descending x: no special-casing anywhere in trapezoid() -- diff(x) is
   // naturally negative, and the formula produces the correctly-signed
-  // (negative) result exactly like torch's own does, with no reversal
+  // (negative) result, with no reversal
   // logic needed (unlike quadra(), whose a > b convenience DOES flip sign
   // -- see below).
   {
@@ -511,8 +509,8 @@ int main() {
   // plausible but unproven... nothing... ever calls .reverse()").
   // Reparameterization-style: the sample locations x = U*(b-a)+a do not
   // depend on the captured parameter, so the gradient flows purely
-  // through fn's own body evaluated at fixed sample points -- exactly how
-  // JAX/torch's own reparameterized Monte Carlo gradient estimators work.
+  // through fn's own body evaluated at fixed sample points (a reparameterized
+  // Monte Carlo gradient estimator).
   // Same closed-form target as the quadra check above (mean=0.5 is the
   // centroid of [0,1], so d/dmean == 0 exactly) -- tolerance widened to
   // account for genuine Monte Carlo sampling noise in the gradient

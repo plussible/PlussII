@@ -173,8 +173,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      const std::string text(e.what());
+    } catch (const pluss::Error &e) {
+      const std::string text(e.message());
       out.writeln(text.substr(0, text.find('\n')));
     }
   };
@@ -187,7 +187,7 @@ int main() {
 Output
 
 ```text
-subsp::stats::regression::ols_predict: fit.coefficients is undefined
+subsp::stats::regression::ols_predict: fit.coefficients is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 subsp::stats::regression::ols_predict: expected X with either num_predictors columns or k_params columns
 ```
 

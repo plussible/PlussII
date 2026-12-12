@@ -25,10 +25,10 @@ Both forms validate the path and report the realised quadratic variation.
 ## Parameters
 
 `const sde::WienerIntegrandFn &f`
-: `Series (double t, const Series &w)`, read at the start of each step; shaped like the batch.
+: `(double t, const Series &w) -> Series`, read at the start of each step; shaped like the batch.
 
 `const sde::SampledIntegrandFn &make`
-: `Series (const Series &path)`: the integrand at every sample; checked for adaptedness.
+: `(const Series &path) -> Series`: the integrand at every sample; checked for adaptedness.
 
 `const sde::WienerPath &path`
 : The path to integrate along.
@@ -211,8 +211,8 @@ int main() {
   };
   try {
     (void)sde::ito_integral(sde::SampledIntegrandFn{centred}, path);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -247,8 +247,8 @@ int main() {
 
   try {
     (void)sde::ito_integral(sde::WienerIntegrandFn{}, path);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

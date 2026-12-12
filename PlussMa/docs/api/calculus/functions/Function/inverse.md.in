@@ -128,7 +128,7 @@ int main() {
   const math::Function singular = math::function({"x"}, [](math::Function x) { return math::function(pluss::make_series({1.0, 2.0, 2.0, 4.0}).reshape({2, 2})) * x; });
   const math::Function wide = math::function({"x"}, [&](math::Function x) { return math::function(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}).reshape({2, 3})) * x; });
   const auto report = [&](const char *label, const std::function<void()> &call) {
-    try { call(); } catch (const pluss::Error &e) { const std::string text(e.what()); out.writeln(label, text.substr(0, text.find('\n'))); }
+    try { call(); } catch (const pluss::Error &e) { const std::string text(e.message()); out.writeln(label, text.substr(0, text.find('\n'))); }
   };
   report("singular:  ", [&] { (void)singular.inverse()(1.0); });
   report("not square:", [&] { (void)wide.inverse(); });

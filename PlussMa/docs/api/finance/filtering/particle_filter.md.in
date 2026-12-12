@@ -233,8 +233,8 @@ int main() {
   model.initial_particles = pluss::series::randn({1, 1}, cfg, 5);
   try {
     (void)(flt::particle_filter(y, model, cfg));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

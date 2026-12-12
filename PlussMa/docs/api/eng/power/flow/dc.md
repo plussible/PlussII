@@ -25,7 +25,7 @@ A `DcResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed grid. The solve itself has no failure state for a connected network.
+Throws `pluss::Error` for a malformed grid. The solve itself has no failure state for a connected network.
 
 ## Interpretation and Use
 
@@ -195,7 +195,6 @@ DC:                      direct-line flow 0.25000, slack output 0.50000
 AC, resistance x 1.00000:    direct-line flow 0.25206, slack output 0.50411, converged true
 AC, resistance x 10.00000:    direct-line flow 0.27421, slack output 0.54842, converged true
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="AcResult.html">

@@ -300,7 +300,8 @@ Nexus load_directory_tables_impl(const std::filesystem::path& root, const LoadOp
 
 std::string dtypes_string(const pluss::table::DataFrame& frame) {
   std::vector<std::string> items;
-  for (const auto& [name, dtype] : frame.dtypes().entries()) {
+  const auto dtypes = frame.dtypes();  // entries() refers into it
+  for (const auto& [name, dtype] : dtypes.entries()) {
     items.push_back(name + std::string(1, kNexusInnerSep) + dtype);
   }
   return join_compact(items, kNexusOuterSep);

@@ -20,7 +20,7 @@ The two signatures differ in how the jump steps are found. With the **mask** for
 ## Parameters
 
 `const sde::WienerIntegrandFn &f`
-: `Series (double t, const Series &x)`; the integrand.
+: `(double t, const Series &x) -> Series`; the integrand.
 
 `const sde::WienerPath &path`
 : The path, typically `JumpPath::path`.
@@ -194,8 +194,8 @@ int main() {
 
   try {
     (void)sde::marcus_integral([](double, const Series &w) { return w; }, path, pluss::series::zeros({5, 1}, pluss::ScalarType::Float64));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

@@ -165,8 +165,8 @@ int main() {
   pull[3 * members] = 1000.0;
   try {
     (void)structure::buckling(column, grid(pull, 3), {{0, 0, members}, {0, 1, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "tensile reference load: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "tensile reference load: " << e.message() << "\n";
   }
 }
 ```
@@ -247,7 +247,6 @@ pinned-pinned         critical load (N) 41121.8   Euler 41121.7
 fixed-pinned          critical load (N) 84125.4   Euler 84122.7
 fixed-fixed (sliding) critical load (N) 164492.2   Euler 164486.8
 ```
-
 <!-- apiref:toctree:start -->
 ```{toctree}
 :maxdepth: 2

@@ -366,8 +366,8 @@ int main() {
   // 2. a frame without a density has no mass
   try {
     (void)st::modes(beam(members, false), {{0, 0, 0}, {0, 1, 2}, {}}, options);
-  } catch (const std::exception &e) {
-    std::cout << "no density: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "no density: " << e.message() << "\n";
   }
 
   // 3. a shape has no size of its own: it is scaled so that phi' M phi = 1, and a mode is only the pattern

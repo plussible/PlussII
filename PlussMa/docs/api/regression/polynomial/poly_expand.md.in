@@ -143,9 +143,9 @@ int main() {
   const auto x = pluss::make_series(std::vector<double>{1, 2, 3}, {3}, as_f64());
   try {
     reg::poly_expand(x, 0);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln(text);
   }
 }
 ```

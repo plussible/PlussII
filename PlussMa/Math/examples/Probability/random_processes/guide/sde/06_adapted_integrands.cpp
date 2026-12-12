@@ -48,8 +48,8 @@ int main() {
     try {
       const auto r = sde::ito_integral(c.make, path);
       std::cout << c.label << ": accepted, Ito integral = " << r.value.items<double>().front() << "\n";
-    } catch (const std::exception& e) {
-      std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      std::string message = e.message();
       message = message.substr(0, message.find('\n'));
       std::cout << c.label << ": rejected\n    " << message << "\n";
     }

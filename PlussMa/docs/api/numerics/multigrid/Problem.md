@@ -184,8 +184,8 @@ int main() {
   const Series u = pluss::series::ones({4}, pluss::ScalarType::Float64);
   try {
     const mg::Hierarchy h({.axes = {{4, 1.0, mg::Edge::Dirichlet, mg::Edge::Dirichlet}}, .face_high = {pluss::make_series({1.0, -1.0, 1.0, 1.0})}}, u);
-  } catch (const std::exception &e) {
-    out.writeln(e.what());
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

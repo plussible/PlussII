@@ -41,7 +41,7 @@ An [`ExpResult`](ExpResult.md).
 
 ## Errors
 
-- A non-finite `time`, or an empty, non-finite or non-floating `input`, or invalid options throws (`std::invalid_argument`).
+- A non-finite `time`, or an empty, non-finite or non-floating `input`, or invalid options throws (`pluss::Error`).
 
 ## Practical Examples
 

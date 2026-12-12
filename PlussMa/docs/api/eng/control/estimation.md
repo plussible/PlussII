@@ -119,8 +119,8 @@ int main() {
         pluss::make_series({0.1}, {1, 1}),
         pluss::make_series({0.2}, {1, 1}), pluss::make_series({0.0}),
         pluss::make_series({1.0}, {1, 1})));
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("continuous model rejected =",
                 message.substr(0, message.find('\n')));
   }
@@ -128,8 +128,8 @@ int main() {
     static_cast<void>(control::lqe(
         continuous, pluss::make_series({1.0}, {1, 1}),
         pluss::make_series({0.0}, {1, 1})));
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("singular noise covariance rejected =",
                 message.substr(0, message.find('\n')));
   }

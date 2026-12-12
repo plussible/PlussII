@@ -37,7 +37,7 @@ int main() {
   try {
     (void)operators::differential("x")(opaque);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("default:", text.substr(0, text.find('\n')));
   }
 

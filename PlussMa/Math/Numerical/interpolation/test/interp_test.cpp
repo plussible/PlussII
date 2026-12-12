@@ -38,7 +38,7 @@ int main() {
   bool threw = false;
   try {
     (void)interp::linear(x, y, vec({5.0}), interp::EdgeMode::Error);
-  } catch (const std::out_of_range &) {
+  } catch (const pluss::Error &) {
     threw = true;
   }
   expect(threw, "Error mode throws outside the table");

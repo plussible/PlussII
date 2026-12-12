@@ -208,8 +208,8 @@ int main() {
   // the same degree of freedom named twice is rejected
   try {
     (void)structure::solve(truss, load, structure::Fix{{0, 0, 0}, {0, 1, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "a degree of freedom named twice: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "a degree of freedom named twice: " << e.message() << "\n";
   }
 }
 ```

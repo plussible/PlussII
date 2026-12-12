@@ -105,7 +105,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const math::Function f = math::function({"x"}, [](math::Function x) { return x.log(); });
   const auto first_line = [](const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     return text.substr(0, text.find('\n'));
   };
   try { (void)f(0.0); } catch (const pluss::Error &e) { out.writeln("log(0):  ", first_line(e)); }

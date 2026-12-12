@@ -211,7 +211,7 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(4));
   const auto first_line = [](const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     return text.substr(0, text.find('\n'));
   };
   const double a = 0.3, b = 0.5, x = 1.4;   // dX = a X dt + b X dW

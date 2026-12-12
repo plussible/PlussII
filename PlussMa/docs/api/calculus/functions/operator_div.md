@@ -133,7 +133,7 @@ int main() {
   try {
     (void)r(1.0);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("r(1): ", text.substr(0, text.find('\n')));
   }
 }

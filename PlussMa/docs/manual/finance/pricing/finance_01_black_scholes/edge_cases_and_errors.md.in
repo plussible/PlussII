@@ -49,8 +49,8 @@ int main() {
     try {
       const double price = bs_price(type, S, K, r, q, T, vol);
       out.writeln(label, "-> no error, price", price);
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };
@@ -95,9 +95,9 @@ int main() {
   OutputEngine out;
   try {
     (void)bs_field(prc::Call, -5.0, 0.0, 0.05, 0.0, -1.0, 0.0).price();
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
-    out.writeln(message.substr(0, message.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
+    out.writeln(message);
   }
 }
 ```

@@ -180,9 +180,9 @@ int main() {
   options.drop_missing = false;
   try {
     reg::quantile_fit(y, holey, options);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln("drop_missing=false:", text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln("drop_missing=false:", text);
   }
 }
 ```
@@ -431,9 +431,9 @@ int main() {
   options.predictor_names = {"size", "extra"};
   try {
     reg::quantile_fit(y, x, options);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln(text);
   }
 }
 ```

@@ -268,8 +268,8 @@ int main() {
     try {
       bs_iv(prc::Call, 9.41, 100.0, 100.0, 0.03, 0.0, 1.0, options);
       out.writeln(label, "-> no error");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       const auto start = message.find("implied_vol: ") + 13;
       out.writeln(label, "->", message.substr(start, message.find('\n') - start));
     }
@@ -281,8 +281,8 @@ int main() {
   attempt("vega_floor = 0        ", [](prc::ImpliedVolOptions &o) { o.vega_floor = 0.0; });
   try {
     bs_iv(prc::OptionType::Auto, 9.41, 100.0, 100.0, 0.03, 0.0, 1.0);
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     const auto start = message.find("implied_vol: ") + 13;
     out.writeln("OptionType::Auto      ->", message.substr(start, message.find('\n') - start));
   }

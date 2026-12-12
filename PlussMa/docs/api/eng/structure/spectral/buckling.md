@@ -34,7 +34,7 @@ A `BuckResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the reference load puts no member in compression (a zero, tensile or purely transverse load), or the inputs are malformed. Throws `std::runtime_error` when the requested factors cannot be extracted or an inner solve does not converge.
+Throws `pluss::Error` when the reference load puts no member in compression (a zero, tensile or purely transverse load), or the inputs are malformed. It also throws it when the requested factors cannot be extracted or an inner solve does not converge.
 
 ## Interpretation and Use
 
@@ -105,8 +105,8 @@ int main() {
   pull[3 * members] = 1000.0;
   try {
     (void)structure::buckling(column, grid(pull, 3), {{0, 0, members}, {0, 1, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "tensile reference load: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "tensile reference load: " << e.message() << "\n";
   }
 }
 ```
@@ -228,8 +228,8 @@ static void report(const char *what, const std::function<void()> &call) {
   try {
     call();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -255,7 +255,6 @@ more modes than free dofs   : eng::structure::modes: count exceeds the free degr
 zero modes requested        : eng::structure::modes: count and max_iterations must both be positive
 buckling, tensile reference : eng::structure::buckling: the reference load puts no member in compression, so there is no buckling factor; apply a compressive axial reference load (a zero, tensile or purely transverse load never buckles a frame in a linearised analysis)
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="modes.html">
