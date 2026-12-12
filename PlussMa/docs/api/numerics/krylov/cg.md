@@ -25,7 +25,7 @@ Each lane stops when its residual falls below `absolute_tolerance + relative_tol
 ## Parameters
 
 `Apply &&apply`
-: `Series (Series)`: the product `A x`, same shape as `x`.
+: `Series -> Series`: the product `A x`, same shape as `x`.
 
 `const pluss::Series &rhs`
 : The right-hand side; leading axes are lanes.
@@ -45,7 +45,7 @@ A [`CgResult`](CgResult.md).
 
 ## Errors
 
-- An undefined, empty, non-floating or non-finite `rhs`, a starting guess of the wrong shape, or invalid options throws (`std::invalid_argument`).
+- An undefined, empty, non-floating or non-finite `rhs`, a starting guess of the wrong shape, or invalid options throws (`pluss::Error`).
 
 ## Practical Examples
 

@@ -214,8 +214,8 @@ int main() {
     try {
       (void)st::buckling(column, load, pinned);
       std::cout << what << ": solved\n";
-    } catch (const std::exception &e) {
-      std::cout << what << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << what << ": " << e.message() << "\n";
     }
   };
   attempt("tensile reference load   ", top(+1000.0, 0.0));

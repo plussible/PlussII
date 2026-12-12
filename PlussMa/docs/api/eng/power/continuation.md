@@ -183,8 +183,8 @@ int main() {
     try {
       const auto r = power::trace(grid, path, options);
       out.writeln(label, ": ", r.points, " points, reached ", r.reached.item<bool>(), ", last factor ", flat(r.factor).back(), ", voltage ", flat(r.magnitude.select(-1, 1)).back());
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
   run("defaults (adaptive)        ", power::TraceOptions{});
@@ -213,7 +213,6 @@ step_max 0.5               : 10 points, reached true, last factor 2.00000, volta
 first step above step_max  : eng::power::trace: step bounds, tolerance, and iteration limits must be positive and ordered
 max_steps 3                : 4 points, reached false, last factor 0.34786, voltage 0.98170
 ```
-
 <!-- apiref:toctree:start -->
 ```{toctree}
 :maxdepth: 2

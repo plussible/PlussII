@@ -190,7 +190,7 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   const double pi = std::acos(-1.0);
   const auto first_line = [](const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     return text.substr(0, text.find('\n'));
   };
 

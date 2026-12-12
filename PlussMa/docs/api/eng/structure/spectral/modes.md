@@ -31,7 +31,7 @@ A `ModeResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the frame has no density, a free degree of freedom has no stiffness or mass, `fix` is malformed or prescribes a motion, the mode count is non-positive or exceeds the free degree count, or the tolerances are invalid. Throws `std::runtime_error` when an inner stiffness solve does not converge.
+Throws `pluss::Error` when the frame has no density, a free degree of freedom has no stiffness or mass, `fix` is malformed or prescribes a motion, the mode count is non-positive or exceeds the free degree count, or the tolerances are invalid. It also throws it when an inner stiffness solve does not converge.
 
 ## Interpretation and Use
 
@@ -174,8 +174,8 @@ static void report(const char *what, const std::function<void()> &call) {
   try {
     call();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -297,7 +297,6 @@ damped free vibration: energy at the start and at 0.2 s (J) 0.08202 0.05882
 mass damping, same ratio at mode 1: energy at 0.2 s (J) 0.05882
 spectral_radius 0.5: peak tip deflection (mm) -31.39484
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="mass.html">

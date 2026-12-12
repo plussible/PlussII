@@ -401,8 +401,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 

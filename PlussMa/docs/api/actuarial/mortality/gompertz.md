@@ -182,11 +182,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   report([&] { (void)actuarial::mortality::gompertz(pluss::make_series({60.0, 61.0, 62.0, 63.0}), -0.1, 1.08); });
@@ -202,7 +199,7 @@ Output
 gompertz_force: b must be >= 0
 gompertz_force: c must be > 1 for Gompertz-style age acceleration
 gompertz_force: attained_ages must be >= 0
-actuarial Operator is undefined
+actuarial Operator is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 ## See Also

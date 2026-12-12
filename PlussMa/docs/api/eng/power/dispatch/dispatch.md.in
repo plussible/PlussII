@@ -32,7 +32,7 @@ A `DispatchResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a negative quadratic coefficient, a lower bound above its upper bound, or ratings and costs of the wrong length. An infeasible problem does not throw; it returns `converged` false.
+Throws `pluss::Error` for a negative quadratic coefficient, a lower bound above its upper bound, or ratings and costs of the wrong length. An infeasible problem does not throw; it returns `converged` false.
 
 ## Interpretation and Use
 

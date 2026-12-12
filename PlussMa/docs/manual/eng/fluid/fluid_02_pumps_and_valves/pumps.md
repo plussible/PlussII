@@ -216,8 +216,8 @@ int main() {
     try {
       const auto r = fluid::steady(fluid::network(transfer(speed)));
       std::cout << "speed " << speed << ": solved, flow " << r.flow.reshape({r.flow.numel()}).items<double>()[0] << "\n";
-    } catch (const std::exception &e) {
-      std::cout << "speed " << speed << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << "speed " << speed << ": " << e.message() << "\n";
     }
   }
 }

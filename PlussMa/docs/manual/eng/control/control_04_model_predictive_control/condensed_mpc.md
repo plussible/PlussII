@@ -319,11 +319,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   const auto f64 = pluss::Config{}.with_dtype(pluss::ScalarType::Float64);
@@ -400,11 +397,8 @@ int main() {
   const auto report = [&](const char *label, const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(std::string(label) + ": " + text);
+    } catch (const pluss::Error &e) {
+      out.writeln(std::string(label) + ": " + e.message());
     }
   };
   const auto plant = lti::state(matrix({1, 0.1, 0, 1}, 2, 2), matrix({0.005, 0.1}, 2, 1), matrix({1, 0}, 1, 2), matrix({0}, 1, 1), 0.1);

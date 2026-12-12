@@ -110,7 +110,7 @@ int main() {
   auto loss = [&](const pluss::Series &coefficients) {
     const auto b = coefficients.items<double>();
     const auto r = with.second.sub(with.first.mul(b[1]).add(b[0]));
-    return r.ge(0.0).where(r.mul(0.5), r.mul(-0.5)).sum().item<double>();
+    return pluss::series::where(r.ge(0.0), r.mul(0.5), r.mul(-0.5)).sum().item<double>();
   };
   out.writeln("check-function loss on all 20 points: line fitted with the outlier", loss(median_with.coefficients), " line fitted without it", loss(median_without.coefficients));
   out.writeln("the outlier's own residual is", with.second.items<double>()[15] - (median_with.coefficients.items<double>()[0] + median_with.coefficients.items<double>()[1] * 15.0), "against the line fitted with it,", with.second.items<double>()[15] - (median_without.coefficients.items<double>()[0] + median_without.coefficients.items<double>()[1] * 15.0), "against the other");

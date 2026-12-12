@@ -28,7 +28,7 @@ An `OutageResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a non-positive or non-finite tolerance.
+Throws `pluss::Error` for a non-positive or non-finite tolerance.
 
 ## Interpretation and Use
 
@@ -246,7 +246,6 @@ Output
 overloads counted by comparing every entry: 4
 outages that were not valid contingencies and were silently skipped: 1 (the spur line: its post-outage row is NaN, and a comparison with NaN is false)
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="lodf.html">

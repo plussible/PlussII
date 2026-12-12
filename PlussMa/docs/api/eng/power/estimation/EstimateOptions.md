@@ -103,8 +103,8 @@ int main() {
     try {
       const auto r = power::estimate(grid, data, options);
       out.writeln(label, ": converged ", r.converged.item<bool>(), ", iterations ", r.iterations, ", magnitude at bus 2 ", flat(r.magnitude)[2]);
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
   show("defaults                     ", power::EstimateOptions{});
@@ -290,7 +290,6 @@ with a 0.3 error on measurement 5 (active power entering line 0): J = [529.8492]
 normalised residuals: [-0.5538, -0.3124, 0.0865, 21.2091, 7.5120, 23.0128, -5.8337, 0.2815, -2.5070, 1.2983]
 a chi-square test with 5 degrees of freedom at 95 percent rejects J above 11.07: clean data accepted, bad data rejected
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Measurements.html">

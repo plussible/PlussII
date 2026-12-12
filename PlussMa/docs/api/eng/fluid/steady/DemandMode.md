@@ -59,8 +59,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -136,8 +136,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -209,8 +209,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -274,7 +274,6 @@ a demand exponent of zero: eng::fluid::steady: pressure bounds, exponents, toler
 a head tolerance of zero: eng::fluid::steady: pressure bounds, exponents, tolerances, gradient floor, and iteration limit are invalid
 an iteration limit of zero: eng::fluid::steady: pressure bounds, exponents, tolerances, gradient floor, and iteration limit are invalid
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="LossModel.html">

@@ -100,8 +100,8 @@ int main() {
     try {
       reg::glm_fit(y, x, o);
       out.writeln(label, "-> fitted");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };
@@ -114,8 +114,8 @@ int main() {
   strict.weights = pluss::make_series(std::vector<double>{1, 1, 1, std::numeric_limits<double>::quiet_NaN(), 1, 1, 1, 1}, {8}, as_f64());
   try {
     reg::glm_fit(y, x, strict);
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     out.writeln("a NaN weight with drop_missing = false ->", message.substr(0, message.find('\n')));
   }
 }

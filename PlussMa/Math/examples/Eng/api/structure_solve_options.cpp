@@ -77,7 +77,7 @@ int main() {
   short_budget.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(ladder, grid(load, 2), wall, short_budget);
-  } catch (const std::exception &e) {
-    std::cout << "budget of 20 iterations, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "budget of 20 iterations, failure on: " << e.message() << "\n";
   }
 }

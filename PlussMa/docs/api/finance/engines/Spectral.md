@@ -65,8 +65,8 @@ int main() {
     e.nodes = v;
     try {
       out.writeln("nodes", v, ": price =", e.price(inst, mdl, mkt, fin::pricer::RiskSpec::PriceOnly).price.items<double>()[0]);
-    } catch (const std::exception &error) {
-      const std::string text(error.what());
+    } catch (const pluss::Error &error) {
+      const std::string text(error.message());
       const std::string rest = text.substr(text.find("::", 20) + 2);
       out.writeln("nodes", v, ": refused:", rest.substr(0, rest.find('\n')));
     }
@@ -111,8 +111,8 @@ int main() {
     e.quadrature = v;
     try {
       out.writeln("quadrature", v, ": price =", e.price(inst, mdl, mkt, fin::pricer::RiskSpec::PriceOnly).price.items<double>()[0]);
-    } catch (const std::exception &error) {
-      const std::string text(error.what());
+    } catch (const pluss::Error &error) {
+      const std::string text(error.message());
       const std::string rest = text.substr(text.find("::", 20) + 2);
       out.writeln("quadrature", v, ": refused:", rest.substr(0, rest.find('\n')));
     }
@@ -156,8 +156,8 @@ int main() {
     e.max_iterations = v;
     try {
       out.writeln("max_iterations", v, ": price =", e.price(inst, mdl, mkt, fin::pricer::RiskSpec::PriceOnly).price.items<double>()[0]);
-    } catch (const std::exception &error) {
-      const std::string text(error.what());
+    } catch (const pluss::Error &error) {
+      const std::string text(error.message());
       const std::string rest = text.substr(text.find("::", 20) + 2);
       out.writeln("max_iterations", v, ": refused:", rest.substr(0, rest.find('\n')));
     }
@@ -201,8 +201,8 @@ int main() {
     e.tolerance = v;
     try {
       out.writeln("tolerance", v, ": price =", e.price(inst, mdl, mkt, fin::pricer::RiskSpec::PriceOnly).price.items<double>()[0]);
-    } catch (const std::exception &error) {
-      const std::string text(error.what());
+    } catch (const pluss::Error &error) {
+      const std::string text(error.message());
       const std::string rest = text.substr(text.find("::", 20) + 2);
       out.writeln("tolerance", v, ": refused:", rest.substr(0, rest.find('\n')));
     }

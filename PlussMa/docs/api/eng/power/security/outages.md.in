@@ -26,7 +26,7 @@ An `OutageResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a non-positive or non-finite tolerance.
+Throws `pluss::Error` for a non-positive or non-finite tolerance.
 
 ## Interpretation and Use
 

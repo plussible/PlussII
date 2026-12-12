@@ -21,8 +21,8 @@ int main() {
         pluss::make_series({1.0}, {1, 1}),
         pluss::make_series({0.0}, {1, 1}));
     static_cast<void>(control::mpc::build(continuous, weights, bounds));
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("continuous plant rejected =",
                 message.substr(0, message.find('\n')));
   }
@@ -34,8 +34,8 @@ int main() {
         pluss::make_series({0.0}, {1, 1}), 1.0);
     static_cast<void>(control::mpc::build(
         discrete, weights, bounds, {.horizon = 0}));
-  } catch (const std::exception &error) {
-    const std::string message = error.what();
+  } catch (const pluss::Error &error) {
+    const std::string message = error.message();
     out.writeln("zero horizon rejected =", message.substr(0, message.find('\n')));
   }
 }

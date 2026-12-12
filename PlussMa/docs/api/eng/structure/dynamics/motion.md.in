@@ -39,7 +39,7 @@ A `MotionResult` or a `NonlinearMotionResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the frame has no density, `time` is not a finite strictly increasing vector with at least two samples, the load does not have the shape `[..., time, node, 3]` and the frame's dtype and platform, the initial state is malformed or non-zero at a supported degree of freedom, or the options are invalid. Throws `std::runtime_error` when a step does not converge and `fail_on_nonconvergence` is true.
+Throws `pluss::Error` when the frame has no density, `time` is not a finite strictly increasing vector with at least two samples, the load does not have the shape `[..., time, node, 3]` and the frame's dtype and platform, the initial state is malformed or non-zero at a supported degree of freedom, or the options are invalid. It also throws it when a step does not converge and `fail_on_nonconvergence` is true.
 
 ## Interpretation and Use
 

@@ -53,7 +53,7 @@ int main() {
 Output
 
 ```text
-                         Quantile Regression Results
+                         Quantile Regression Results                          
 ==============================================================================
 Dep. Variable:                         y   Pseudo R-squared:                 0.4101
 Model:                          Quantile   Tau:                                 0.5
@@ -125,7 +125,7 @@ Output
 
 ```text
 the 0.9 quantile
-                         Quantile Regression Results
+                         Quantile Regression Results                          
 ==============================================================================
 Dep. Variable:                         y   Pseudo R-squared:                 0.7641
 Model:                          Quantile   Tau:                                 0.9
@@ -159,8 +159,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      const std::string text(e.what());
+    } catch (const pluss::Error &e) {
+      const std::string text(e.message());
       out.writeln(text.substr(0, text.find('\n')));
     }
   };
@@ -172,7 +172,7 @@ int main() {
 Output
 
 ```text
-subsp::stats::regression::print_quantile_summary: fit.coefficients is undefined
+subsp::stats::regression::print_quantile_summary: fit.coefficients is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 ## See Also

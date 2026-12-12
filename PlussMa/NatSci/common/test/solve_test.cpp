@@ -108,7 +108,7 @@ void test_linear_interpolation() {
   try {
     (void)solve::interp(coordinate, values, outside,
                         pluss::subsp::math::interp::EdgeMode::Error);
-  } catch (const std::out_of_range &) {   // thrown by math::interp, which is outside NatSci
+  } catch (const pluss::Error &) {   // thrown by math::interp, which is outside NatSci
     rejected = true;
   }
   expect(rejected, "strict interpolation accepted an out-of-domain query");

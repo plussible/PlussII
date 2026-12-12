@@ -90,8 +90,8 @@ int main() {
     try {
       const auto r = power::trace(grid, path, options);
       out.writeln(label, ": ", r.points, " points, reached ", r.reached.item<bool>(), ", last factor ", flat(r.factor).back(), ", voltage ", flat(r.magnitude.select(-1, 1)).back());
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
   run("defaults (adaptive)        ", power::TraceOptions{});
@@ -247,7 +247,6 @@ load (p.u.)  load-bus voltage
 last point: load 3.15975, voltage 0.58482
 closed form: load 3.15975, voltage 0.58482;  largest residual on the curve 0.00000
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="LoadPath.html">

@@ -169,8 +169,8 @@ int main() {
     try {
       (void)strip(prc::Call, spots, maturities, strike, rate, dividend, vol).price();
       out.writeln(label, "-> no error");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };

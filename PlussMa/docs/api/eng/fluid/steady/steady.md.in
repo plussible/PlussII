@@ -26,7 +26,7 @@ A `SteadyResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for invalid options. Throws `std::runtime_error` when the solve does not converge and `fail_on_nonconvergence` is true, when an active pump or an active control valve would need a reverse flow, when an active valve would need to add head, and when closed links leave a junction cut off from every reservoir and tank.
+Throws `pluss::Error` for invalid options. It also throws it when the solve does not converge and `fail_on_nonconvergence` is true, when an active pump or an active control valve would need a reverse flow, when an active valve would need to add head, and when closed links leave a junction cut off from every reservoir and tank.
 
 ## Interpretation and Use
 

@@ -95,7 +95,7 @@ int main() {
   try {
     (void)reciprocal({pluss::make_series({2.0, 0.0})});
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("1/x on {2, 0}:", text.substr(0, text.find('\n')));
   }
 }

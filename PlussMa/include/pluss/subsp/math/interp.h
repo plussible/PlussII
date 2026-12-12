@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pluss/codem/series_factory.h"
+#include "CodeM/core/Errors.h"
 
 #include <cstdint>
 #include <stdexcept>
@@ -18,48 +19,46 @@ enum class EdgeMode { Clamp, Linear, Error };
 [[nodiscard]] inline Series linear(const Series &coordinate,
                                    const Series &values, const Series &query,
                                    EdgeMode edge = EdgeMode::Clamp) {
-  if (!coordinate.defined() || !values.defined() || !query.defined())
-    throw std::invalid_argument(
-        "math::interp::linear: expected defined Series values");
-  if (coordinate.dim() != 1 || coordinate.size(0) < 2)
-    throw std::invalid_argument("math::interp::linear: coordinate must be "
-                                "one-dimensional with at least two points");
-  if (query.dim() > 1)
-    throw std::invalid_argument(
-        "math::interp::linear: query must be scalar or one-dimensional");
-  if (values.dim() < 1 || values.size(-1) != coordinate.size(0))
-    throw std::invalid_argument(
-        "math::interp::linear: values must have shape [..., coordinate.size]");
-  if (!coordinate.dtype().is_floating() || !query.dtype().is_floating())
-    throw std::invalid_argument("math::interp::linear: coordinate and query "
-                                "must be real floating Series");
-  if (!values.dtype().is_floating() && !values.dtype().is_complex())
-    throw std::invalid_argument(
-        "math::interp::linear: values must be floating or complex");
-  if (coordinate.scalar_type() != query.scalar_type())
-    throw std::invalid_argument(
-        "math::interp::linear: coordinate and query dtype mismatch");
-  if (coordinate.platform() != query.platform() ||
-      coordinate.platform() != values.platform())
-    throw std::invalid_argument("math::interp::linear: coordinate, values, and "
-                                "query must share a platform");
-  if (!coordinate.isfinite().all().item<bool>() ||
-      !query.isfinite().all().item<bool>() ||
-      !(values.dtype().is_complex() ? values.abs() : values).isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "math::interp::linear: coordinate, values, and query must be finite");
-  if (!coordinate.diff(1, 0).gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "math::interp::linear: coordinate must be strictly increasing");
+  PLUSS_CHECK(coordinate.defined() && values.defined() && query.defined(),
+              "math::interp::linear: expected defined Series values");
+  PLUSS_CHECK(coordinate.dim() == 1 && coordinate.size(0) >= 2,
+              "math::interp::linear: coordinate must be "
+              "one-dimensional with at least two points");
+  PLUSS_CHECK(query.dim() <= 1,
+              "math::interp::linear: query must be scalar or one-dimensional");
+  PLUSS_CHECK(
+      values.dim() >= 1 && values.size(-1) == coordinate.size(0),
+      "math::interp::linear: values must have shape [..., coordinate.size]");
+  PLUSS_CHECK(coordinate.dtype().is_floating() && query.dtype().is_floating(),
+              "math::interp::linear: coordinate and query "
+              "must be real floating Series");
+  PLUSS_CHECK(values.dtype().is_floating() || values.dtype().is_complex(),
+              "math::interp::linear: values must be floating or complex");
+  PLUSS_CHECK(coordinate.scalar_type() == query.scalar_type(),
+              "math::interp::linear: coordinate and query dtype mismatch");
+  PLUSS_CHECK(coordinate.platform() == query.platform() &&
+                  coordinate.platform() == values.platform(),
+              "math::interp::linear: coordinate, values, and "
+              "query must share a platform");
+  PLUSS_CHECK(
+      coordinate.isfinite().all().item<bool>() &&
+          query.isfinite().all().item<bool>() &&
+          (values.dtype().is_complex() ? values.abs() : values)
+              .isfinite()
+              .all()
+              .item<bool>(),
+      "math::interp::linear: coordinate, values, and query must be finite");
+  PLUSS_CHECK(coordinate.diff(1, 0).gt(0.0).all().item<bool>(),
+              "math::interp::linear: coordinate must be strictly increasing");
 
   const bool scalar_query = query.dim() == 0;
   Series points = query.reshape({query.numel()});
   const Series first = coordinate.select(0, 0);
   const Series last = coordinate.select(0, coordinate.size(0) - 1);
-  if (edge == EdgeMode::Error &&
-      !points.ge(first).logical_and(points.le(last)).all().item<bool>())
-    throw std::out_of_range(
-        "math::interp::linear: query lies outside the coordinate domain");
+  PLUSS_CHECK(
+      edge != EdgeMode::Error ||
+          points.ge(first).logical_and(points.le(last)).all().item<bool>(),
+      "math::interp::linear: query lies outside the coordinate domain");
   if (edge == EdgeMode::Clamp)
     points = points.maximum(first).minimum(last);
 

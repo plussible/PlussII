@@ -29,7 +29,7 @@ A `RunResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed schedule or controls, an initial tank level outside its bounds, and demand or emitters at fixed-grade nodes. Throws `std::runtime_error` when a solve fails as in `steady`, when controls do not settle at an event after sixteen status passes, and when the clock cannot advance.
+Throws `pluss::Error` for a malformed schedule or controls, an initial tank level outside its bounds, and demand or emitters at fixed-grade nodes. It also throws it when a solve fails as in `steady`, when controls do not settle at an event after sixteen status passes, and when the clock cannot advance.
 
 ## Interpretation and Use
 

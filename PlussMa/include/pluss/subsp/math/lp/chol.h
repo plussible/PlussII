@@ -16,6 +16,7 @@
 #include <set>
 #include <stdexcept>
 #include <vector>
+#include "CodeM/core/Errors.h"
 
 namespace pluss::subsp::math::lp {
 
@@ -96,8 +97,7 @@ public:
   // Returns false only if the matrix is badly non-positive-definite even after safeguards.
   bool factor(const std::vector<std::int64_t> &colptr, const std::vector<std::int32_t> &rowidx, const std::vector<double> &values,
               double min_pivot = 1e-13, double rel_pivot = 1e-14) {
-    if (!analysed_)
-      throw std::logic_error("SparseCholesky: analyze() first");
+    PLUSS_CHECK(analysed_, "SparseCholesky: analyze() first");
     const auto n = static_cast<std::size_t>(n_);
     // permuted upper values
     std::vector<std::vector<std::pair<std::int32_t, double>>> up(n);

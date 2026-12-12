@@ -18,6 +18,7 @@
 //  * Anisotropic spacings (h ratios far from 1) keep the preconditioner valid but lose the mesh-independent rate (no semi-coarsening).
 
 #include "pluss/subsp/math/krylov.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <cmath>
@@ -408,21 +409,15 @@ public:
   Hierarchy(Problem problem, const Series &like, Options options = {}) : options_(options) {
     using namespace detail;
     const std::size_t d = problem.axes.size();
-    if (d == 0 || d > 3)
-      throw std::invalid_argument("math::multigrid: expected one to three spatial axes");
+    PLUSS_CHECK(d != 0 && d <= 3, "math::multigrid: expected one to three spatial axes");
     for (const Axis &ax : problem.axes) {
-      if (ax.cells < 1 || !(ax.spacing > 0.0) || !std::isfinite(ax.spacing))
-        throw std::invalid_argument("math::multigrid: cells must be positive and spacing finite and positive");
-      if ((ax.low == Edge::Periodic) != (ax.high == Edge::Periodic))
-        throw std::invalid_argument("math::multigrid: a periodic axis must be periodic at both ends");
+      PLUSS_CHECK(ax.cells >= 1 && ax.spacing > 0.0 && std::isfinite(ax.spacing), "math::multigrid: cells must be positive and spacing finite and positive");
+      PLUSS_CHECK((ax.low == Edge::Periodic) == (ax.high == Edge::Periodic), "math::multigrid: a periodic axis must be periodic at both ends");
     }
-    if (!like.defined() || !like.dtype().is_floating())
-      throw std::invalid_argument("math::multigrid: fields must be real floating Series");
-    if (static_cast<std::size_t>(like.dim()) < d)
-      throw std::invalid_argument("math::multigrid: field rank is smaller than the number of spatial axes");
+    PLUSS_CHECK(like.defined() && like.dtype().is_floating(), "math::multigrid: fields must be real floating Series");
+    PLUSS_CHECK(static_cast<std::size_t>(like.dim()) >= d, "math::multigrid: field rank is smaller than the number of spatial axes");
     for (std::size_t a = 0; a < d; ++a)
-      if (like.size(spatial_axis(like, d, a)) != problem.axes[a].cells)
-        throw std::invalid_argument("math::multigrid: field extents do not match the problem axes");
+      PLUSS_CHECK(like.size(spatial_axis(like, d, a)) == problem.axes[a].cells, "math::multigrid: field extents do not match the problem axes");
     Level fine;
     fine.axes = problem.axes;
     fine.bm.assign(d, pluss::series::undefined());
@@ -435,8 +430,8 @@ public:
       const std::int64_t axis = spatial_axis(like, d, a);
       if (lo.defined() || hi.defined()) {
         for (const Series *c : {&lo, &hi})
-          if (c->defined() && !c->gt(0.0).logical_and(c->isfinite()).all().item<bool>())
-            throw std::invalid_argument("math::multigrid: face coefficients must be finite and positive");
+          PLUSS_CHECK(!c->defined() || c->gt(0.0).logical_and(c->isfinite()).all().item<bool>(),
+                      "math::multigrid: face coefficients must be finite and positive");
         // derive the missing side from the other: b-_i = b+_{i-1}
         fine.bp[a] = hi.defined() ? hi : upper_from_lower(lo, axis, problem.axes[a]);
         fine.bm[a] = lo.defined() ? lo : lower_from_upper(hi, axis, problem.axes[a]);

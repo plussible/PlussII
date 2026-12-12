@@ -117,8 +117,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -180,8 +180,8 @@ int main() {
   try {
     const auto stray = st::truss({grid({0, 0, 6, 0, 3, 4, 9, 9}, 2), {0, 1}, {2, 2}}, {vec({1e-3, 1e-3}), vec({200e9, 200e9})});
     (void)st::solve(stray, grid({0, 0, 0, 0, 0, -10000, 0, 0}, 2), feet);
-  } catch (const std::exception &e) {
-    std::cout << "a node with no bar: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "a node with no bar: " << e.message() << "\n";
   }
 }
 ```

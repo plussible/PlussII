@@ -224,8 +224,8 @@ int main() {
   const fin::volatility::Ngarch11Params p{.omega = 0.02, .alpha = 0.1, .beta = 0.9};
   try {
     (void)(fin::volatility::unconditional_variance(p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

@@ -214,8 +214,8 @@ int main() {
 
   try {
     (void)(fin::bridge::returns_metrics(pluss::Series{}, garch));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

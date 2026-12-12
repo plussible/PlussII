@@ -181,9 +181,9 @@ int main() {
   options.drop_missing = false;
   try {
     reg::glm_fit(y, holey, options);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln("drop_missing=false:", text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln("drop_missing=false:", text);
   }
 }
 ```
@@ -411,7 +411,7 @@ Output
 
 ```text
 response_name events
-                            GLM Regression Results
+                            GLM Regression Results                            
 ==============================================================================
 Dep. Variable:                    events   Family:                          poisson
 Model:                               GLM   Link:                                log

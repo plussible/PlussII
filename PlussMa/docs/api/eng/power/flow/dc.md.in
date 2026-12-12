@@ -23,7 +23,7 @@ A `DcResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed grid. The solve itself has no failure state for a connected network.
+Throws `pluss::Error` for a malformed grid. The solve itself has no failure state for a connected network.
 
 ## Interpretation and Use
 

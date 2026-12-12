@@ -137,8 +137,8 @@ int main() {
   options.max_total_nodes = 10000;
   try {
     (void)integ::quadra([](const std::vector<Series> &c) { return c[0] * c[1]; }, {{0.0, 1.0}, {0.0, 1.0}}, options);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

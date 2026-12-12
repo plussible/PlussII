@@ -81,7 +81,7 @@ int main() {
   // The check-function loss of a line with the given intercept and slope.
   auto loss = [&](double intercept, double slope, double tau) {
     const auto r = y.sub(x.mul(slope).add(intercept));
-    return r.ge(0.0).where(r.mul(tau), r.mul(tau - 1.0)).sum().item<double>();
+    return pluss::series::where(r.ge(0.0), r.mul(tau), r.mul(tau - 1.0)).sum().item<double>();
   };
   out.writeln("objective reported", fit.objective, " by hand", loss(b[0], b[1], 0.5));
 

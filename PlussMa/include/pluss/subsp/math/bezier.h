@@ -14,6 +14,7 @@
 
 #include "pluss/codem/codem.h"
 #include "pluss/codem/series_factory.h"
+#include "CodeM/core/Errors.h"
 
 #include <array>
 #include <cmath>
@@ -30,15 +31,13 @@ struct Segment final {
 
 // control points of a corner between (x0, y0, slope0) and (x1, y1, slope1)
 [[nodiscard]] inline Segment corner(double x0, double y0, double dydx0, double x1, double y1, double dydx1, double curviness) {
-  if (!(curviness >= 0.0 && curviness <= 1.0))
-    throw std::invalid_argument("bezier::corner: curviness must lie in [0, 1]");
+  PLUSS_CHECK(curviness >= 0.0 && curviness <= 1.0, "bezier::corner: curviness must lie in [0, 1]");
   double xc = 0.5 * (x0 + x1);
   if (std::abs(dydx0 - dydx1) > std::sqrt(2.220446049250313e-16))
     xc = (y1 - y0 - x1 * dydx1 + x0 * dydx0) / (dydx0 - dydx1);
   const double yc = (xc - x1) * dydx1 + y1;
   const double a = (xc - x0) * (xc - x0) + (yc - y0) * (yc - y0), b = (xc - x1) * (xc - x1) + (yc - y1) * (yc - y1), c = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);
-  if (!(c > a && c > b))
-    throw std::invalid_argument("bezier::corner: the tangent lines do not form a C-shaped corner");
+  PLUSS_CHECK(c > a && c > b, "bezier::corner: the tangent lines do not form a C-shaped corner");
   const double x0m = x0 + curviness * (xc - x0), y0m = y0 + curviness * (yc - y0), x1m = x1 + curviness * (xc - x1), y1m = y1 + curviness * (yc - y1);
   return {{x0, x0m, x0m, x1m, x1m, x1}, {y0, y0m, y0m, y1m, y1m, y1}};
 }
@@ -130,8 +129,7 @@ struct Result final {
   Series value, slope, curvature;
 };
 [[nodiscard]] inline Result evaluate(const Curve &curve, const Series &x, int iterations = 80) {
-  if (curve.segments.empty())
-    throw std::invalid_argument("bezier::evaluate: empty curve");
+  PLUSS_CHECK(!curve.segments.empty(), "bezier::evaluate: empty curve");
   const Series zero = x.mul(0.0);
   const double x0 = curve.x_first(), x1 = curve.x_last();
   const Series below = x.lt(x0), above = x.gt(x1);

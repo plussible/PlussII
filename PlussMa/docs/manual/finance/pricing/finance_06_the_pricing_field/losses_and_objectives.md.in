@@ -124,8 +124,8 @@ int main() {
   const auto attempt = [&](const char *what, const pluss::Series &target) {
     try {
       out.writeln(std::string(what) + ": loss", field.loss_value(target));
-    } catch (const std::exception &e) {
-      std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      std::string message = e.message();
       out.writeln(std::string(what) + ": " + message.substr(0, message.find('\n')));
     }
   };

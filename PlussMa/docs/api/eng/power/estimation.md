@@ -239,8 +239,8 @@ int main() {
     try {
       const auto r = power::estimate(grid, data, options);
       out.writeln(label, ": converged ", r.converged.item<bool>(), ", iterations ", r.iterations, ", magnitude at bus 2 ", flat(r.magnitude)[2]);
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
   show("defaults                     ", power::EstimateOptions{});
@@ -264,7 +264,6 @@ tolerance 1e-3               : converged true, iterations 2, magnitude at bus 2 
 max_iterations 2             : converged false, iterations 2, magnitude at bus 2 1.0061963
 observability_tolerance 1.0  : eng::power::estimate: measurement Jacobian is not observable
 ```
-
 <!-- apiref:toctree:start -->
 ```{toctree}
 :maxdepth: 2

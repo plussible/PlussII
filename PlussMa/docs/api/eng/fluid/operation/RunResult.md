@@ -73,8 +73,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -152,8 +152,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -235,8 +235,8 @@ static void attempt(const char *label, const std::function<void()> &call) {
   try {
     call();
     std::cout << label << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << label << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << label << ": " << e.message() << "\n";
   }
 }
 
@@ -296,7 +296,6 @@ pump stops at 3605.6130 s, starts at 23605.6130 s: 20000.0000 s of drain; arithm
 stops at [3605.6130, 28980.7755, 54355.9380, 79731.1005] s
 starts at [23605.6130, 48980.7755, 74355.9380] s
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Schedule.html">

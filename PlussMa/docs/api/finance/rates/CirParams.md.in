@@ -183,8 +183,8 @@ int main() {
   p.r0 = 0.001;
   try {
     (void)(rt::cir_paths(5, 5, 0.1, p, options));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

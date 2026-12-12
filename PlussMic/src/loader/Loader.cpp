@@ -2104,6 +2104,8 @@ CsvRawBatch read_parquet_raw_batch_cpp(std::string_view filepath, const Config& 
         table->field(i)->name(),
         source_idx,
         raw_strings_from_arrow_array(array),
+        std::nullopt,
+        shelf_from_arrow_array(array),
     });
   }
 

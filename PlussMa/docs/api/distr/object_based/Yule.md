@@ -135,8 +135,8 @@ int main() {
   std::cout << "cumulant(1): " << as_f64(d.cumulant(1)) << '\n';
   try {
     (void)d.cumulant(2);
-  } catch (const std::exception& e) {
-    const std::string message(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string message(e.message());
     std::cout << "cumulant(2): " << message.substr(0, message.find('\n')) << '\n';
   }
 
@@ -146,8 +146,8 @@ int main() {
   std::cout << '\n';
   try {
     (void)d.cgf(pluss::make_series(0.5, f64));
-  } catch (const std::exception& e) {
-    const std::string message(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string message(e.message());
     std::cout << "cgf at 0.5: " << message.substr(0, message.find('\n')) << '\n';
   }
 }
@@ -204,10 +204,6 @@ loglik: -24200.9667
 - [`distr::Yule`](../discrete/Yule.md) -- the kind-based functions and the parameters
 - [`distr::Distribution`](Distribution.md) -- the object that serves every family, with numerical moments
 
-<!-- apiref:toctree:start -->
-
-<!-- apiref:toctree:end -->
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Weibull.html">
@@ -220,3 +216,7 @@ loglik: -24200.9667
   </a>
 </div>
 <!-- apiref:nav:end -->
+
+<!-- apiref:toctree:start -->
+
+<!-- apiref:toctree:end -->

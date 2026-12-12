@@ -28,7 +28,7 @@ An `AcResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a non-positive tolerance or a budget below one. A network with no solution, or one beyond the loadability limit, does not throw: it returns with `converged` false and the last iterate.
+Throws `pluss::Error` for a non-positive tolerance or a budget below one. A network with no solution, or one beyond the loadability limit, does not throw: it returns with `converged` false and the last iterate.
 
 ## Interpretation and Use
 
@@ -301,7 +301,6 @@ converged: false, residual (p.u.): 0.20591
 load-bus voltage 0.47115, load-bus angle 43.32663
 reported load-bus injection: -2.99409 + -1.21528j   requested: -3.2 - 1.28j
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dc.html">

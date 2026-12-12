@@ -1,6 +1,7 @@
 #include "bessel_k.h"
 #include "pluss/tils/kit/scalar_cast.h"
 #include "distr_fit_common.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <array>
@@ -50,12 +51,8 @@ double bessel_i_series_scalar(double order, double x) {
 }
 
 double nig_cumulant_scalar(double alpha, double beta, double location, double scale, std::int64_t order) {
-  if (order <= 0) {
-    throw std::invalid_argument("Nig::cumulant: order must be >= 1");
-  }
-  if (!(alpha > 0.0) || !(scale > 0.0) || !(std::abs(beta) < alpha)) {
-    throw std::domain_error("Nig::cumulant requires alpha > 0, scale > 0, and |beta| < alpha");
-  }
+  PLUSS_CHECK(order > 0, "Nig::cumulant: order must be >= 1");
+  PLUSS_CHECK(alpha > 0.0 && scale > 0.0 && std::abs(beta) < alpha, "Nig::cumulant requires alpha > 0, scale > 0, and |beta| < alpha");
 
   const long double alpha_ld = static_cast<long double>(alpha);
   const long double beta_ld = static_cast<long double>(beta);
@@ -127,30 +124,19 @@ Series normalized_mixture_weights(const Series& weights) {
   return w.div(total);
 }
 
-Config mixture_cfg_like(const Series& like) {
-  return Config{}
-      .with_dtype(like.scalar_type())
-      .with_platform(like.platform())
-      .with_pinned(like.is_pinned());
-}
+Config mixture_cfg_like(const Series& like) { return Config{}.with_dtype(like.scalar_type()).with_platform(like.platform()).with_pinned(like.is_pinned()); }
 
 void require_mixture_shape_compatibility(const Series& weights, const Series& means, const Series& stddevs) {
-  PLUSS_CHECK(weights.defined() && means.defined() && stddevs.defined(),
-              "GaussianMixture: weights, means, and stddevs must be defined");
-  PLUSS_CHECK(weights.numel() == means.numel() && weights.numel() == stddevs.numel(),
-              "GaussianMixture: weights, means, and stddevs must have the same numel");
+  PLUSS_CHECK(weights.defined() && means.defined() && stddevs.defined(), "GaussianMixture: weights, means, and stddevs must be defined");
+  PLUSS_CHECK(weights.numel() == means.numel() && weights.numel() == stddevs.numel(), "GaussianMixture: weights, means, and stddevs must have the same numel");
 }
 
 constexpr double kFitPenalty = -1e300;
 constexpr double kMinInfo = 1e-12;
 
-std::vector<double> fit_data_f64_(const Series& x, const char* op) {
-  return fit_detail::data_f64(x, op);
-}
+std::vector<double> fit_data_f64_(const Series& x, const char* op) { return fit_detail::data_f64(x, op); }
 
-double wald_z_value_(double level, const char* op) {
-  return fit_detail::wald_z(level, op);
-}
+double wald_z_value_(double level, const char* op) { return fit_detail::wald_z(level, op); }
 
 std::vector<double> info_diag_from_loglik_(const std::vector<double>& params, const std::function<double(const std::vector<double>&)>& loglik_fn) {
   const auto hdiag = fit_detail::fd_hess_diag(params, loglik_fn);
@@ -162,9 +148,7 @@ std::vector<double> info_diag_from_loglik_(const std::vector<double>& params, co
   return info;
 }
 
-Series info_diag_matrix_series_(const std::vector<double>& info, const Series& like) {
-  return fit_detail::diag_matrix_series(info, like);
-}
+Series info_diag_matrix_series_(const std::vector<double>& info, const Series& like) { return fit_detail::diag_matrix_series(info, like); }
 
 Series vcov_diag_matrix_series_(const std::vector<double>& info, const Series& like, const char* op) {
   const auto inv = fit_detail::diag_inverse(info, op);
@@ -177,11 +161,7 @@ std::vector<double> stderr_from_info_diag_(const std::vector<double>& info) {
   return se;
 }
 
-Series confint_matrix_series_(const std::vector<double>& params,
-                              const std::vector<double>& se,
-                              const Series& like,
-                              double level,
-                              const char* op) {
+Series confint_matrix_series_(const std::vector<double>& params, const std::vector<double>& se, const Series& like, double level, const char* op) {
   const double z = wald_z_value_(level, op);
   PLUSS_CHECK(params.size() == se.size(), std::string(op) + ": params/se size mismatch");
   std::vector<double> out(params.size() * 2, 0.0);
@@ -189,8 +169,7 @@ Series confint_matrix_series_(const std::vector<double>& params,
     out[i * 2 + 0] = params[i] - z * se[i];
     out[i * 2 + 1] = params[i] + z * se[i];
   }
-  return pluss::codem::make_series(std::span<const double>(out.data(), out.size()),
-                                   {static_cast<std::int64_t>(params.size()), 2},
+  return pluss::codem::make_series(std::span<const double>(out.data(), out.size()), {static_cast<std::int64_t>(params.size()), 2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(like.platform(), ScalarType::Float64);
 }
@@ -209,12 +188,10 @@ std::vector<double> softmax_logits_(const std::vector<double>& logits) {
   return expv;
 }
 
-std::tuple<std::vector<double>, std::vector<double>, std::vector<double>>
-em_gaussian_mixture_1d_(const std::vector<double>& x,
-                        const std::vector<double>& init_weights,
-                        const std::vector<double>& init_means,
-                        const std::vector<double>& init_stddevs,
-                        int iters = 20000) {
+std::tuple<std::vector<double>, std::vector<double>, std::vector<double>> em_gaussian_mixture_1d_(const std::vector<double>& x,
+                                                                                                  const std::vector<double>& init_weights,
+                                                                                                  const std::vector<double>& init_means,
+                                                                                                  const std::vector<double>& init_stddevs, int iters = 20000) {
   const std::size_t n = x.size();
   const std::size_t k = init_weights.size();
   std::vector<double> w = init_weights;
@@ -262,7 +239,8 @@ em_gaussian_mixture_1d_(const std::vector<double>& x,
     }
     const double ws = std::accumulate(w.begin(), w.end(), 0.0);
     std::transform(w.begin(), w.end(), w.begin(), [ws](double wi) { return wi / ws; });
-    if (std::abs(loglik - previous) < 1e-13 * (1.0 + std::abs(loglik))) break;
+    if (std::abs(loglik - previous) < 1e-13 * (1.0 + std::abs(loglik)))
+      break;
     previous = loglik;
   }
   return {w, m, s};
@@ -284,19 +262,13 @@ Series Skellam::sample_like(const Series& like, std::uint64_t seed) const {
 
 Series Skellam::pdf(const Series& x) const { return detail::pdf_with_params(dst::Skellam, x, skellam_params(lambda1, lambda2)); }
 
-Series Skellam::logpdf(const Series& x) const {
-  return detail::logpdf_with_params(dst::Skellam, x, skellam_params(lambda1, lambda2));
-}
+Series Skellam::logpdf(const Series& x) const { return detail::logpdf_with_params(dst::Skellam, x, skellam_params(lambda1, lambda2)); }
 
-Series Skellam::logcdf(const Series& x) const {
-  return detail::logcdf_with_params(dst::Skellam, x, skellam_params(lambda1, lambda2));
-}
+Series Skellam::logcdf(const Series& x) const { return detail::logcdf_with_params(dst::Skellam, x, skellam_params(lambda1, lambda2)); }
 
 Series Skellam::cdf(const Series& x) const { return detail::cdf_with_params(dst::Skellam, x, skellam_params(lambda1, lambda2)); }
 
-Series Skellam::cgf(const Series& t) const {
-  return t.exp().sub(1.0).mul(lambda1).add(t.neg().exp().sub(1.0).mul(lambda2));
-}
+Series Skellam::cgf(const Series& t) const { return t.exp().sub(1.0).mul(lambda1).add(t.neg().exp().sub(1.0).mul(lambda2)); }
 
 Series Skellam::cumulant(std::int64_t order) const {
   detail::require_positive_order(order, "Skellam::cumulant");
@@ -324,41 +296,35 @@ Series Nig::sample_like(const Series& like, std::uint64_t seed) const {
     const double beta_value = series_scalar_param_(beta_series, "Nig::sample_like", "beta_series");
     const double location_value = series_scalar_param_(location_series, "Nig::sample_like", "location_series");
     const double scale_value = series_scalar_param_(scale_series, "Nig::sample_like", "scale_series");
-    return detail::preserve_like(
-        detail::sample_like_with_params(dst::Nig, nig_params(alpha_value, beta_value, location_value, scale_value), like, seed),
-        like);
+    return detail::preserve_like(detail::sample_like_with_params(dst::Nig, nig_params(alpha_value, beta_value, location_value, scale_value), like, seed), like);
   }
   return detail::preserve_like(detail::sample_like_with_params(dst::Nig, nig_params(alpha, beta, location, scale), like, seed), like);
 }
 
 Series Nig::pdf(const Series& x) const {
   if (alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()) {
-    return ::pluss::subsp::stats::distr::pdf(
-        dst::Nig, x, pluss::sign_list(alpha_series, beta_series, location_series, scale_series));
+    return ::pluss::subsp::stats::distr::pdf(dst::Nig, x, pluss::sign_list(alpha_series, beta_series, location_series, scale_series));
   }
   return detail::pdf_with_params(dst::Nig, x, nig_params(alpha, beta, location, scale));
 }
 
 Series Nig::logpdf(const Series& x) const {
   if (alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()) {
-    return ::pluss::subsp::stats::distr::logpdf(
-        dst::Nig, x, pluss::sign_list(alpha_series, beta_series, location_series, scale_series));
+    return ::pluss::subsp::stats::distr::logpdf(dst::Nig, x, pluss::sign_list(alpha_series, beta_series, location_series, scale_series));
   }
   return detail::logpdf_with_params(dst::Nig, x, nig_params(alpha, beta, location, scale));
 }
 
 Series Nig::logcdf(const Series& x) const {
   if (alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()) {
-    return ::pluss::subsp::stats::distr::logcdf(
-        dst::Nig, x, pluss::sign_list(alpha_series, beta_series, location_series, scale_series));
+    return ::pluss::subsp::stats::distr::logcdf(dst::Nig, x, pluss::sign_list(alpha_series, beta_series, location_series, scale_series));
   }
   return detail::logcdf_with_params(dst::Nig, x, nig_params(alpha, beta, location, scale));
 }
 
 Series Nig::cdf(const Series& x) const {
   if (alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()) {
-    return ::pluss::subsp::stats::distr::cdf(
-        dst::Nig, x, pluss::sign_list(alpha_series, beta_series, location_series, scale_series));
+    return ::pluss::subsp::stats::distr::cdf(dst::Nig, x, pluss::sign_list(alpha_series, beta_series, location_series, scale_series));
   }
   return detail::cdf_with_params(dst::Nig, x, nig_params(alpha, beta, location, scale));
 }
@@ -384,8 +350,7 @@ Series Gh::sample(std::span<const std::int64_t> sizes, Config cfg, std::uint64_t
     const double beta_value = series_scalar_param_(beta_series, "Gh::sample", "beta_series");
     const double location_value = series_scalar_param_(location_series, "Gh::sample", "location_series");
     const double scale_value = series_scalar_param_(scale_series, "Gh::sample", "scale_series");
-    return detail::sample_with_params(
-        dst::Gh, gh_params(lambda_value, alpha_value, beta_value, location_value, scale_value), sizes, cfg, seed);
+    return detail::sample_with_params(dst::Gh, gh_params(lambda_value, alpha_value, beta_value, location_value, scale_value), sizes, cfg, seed);
   }
   return detail::sample_with_params(dst::Gh, gh_params(lambda, alpha, beta, location, scale), sizes, cfg, seed);
 }
@@ -402,44 +367,35 @@ Series Gh::sample_like(const Series& like, std::uint64_t seed) const {
     const double location_value = series_scalar_param_(location_series, "Gh::sample_like", "location_series");
     const double scale_value = series_scalar_param_(scale_series, "Gh::sample_like", "scale_series");
     return detail::preserve_like(
-        detail::sample_like_with_params(
-            dst::Gh,
-            gh_params(lambda_value, alpha_value, beta_value, location_value, scale_value),
-            like,
-            seed),
-        like);
+        detail::sample_like_with_params(dst::Gh, gh_params(lambda_value, alpha_value, beta_value, location_value, scale_value), like, seed), like);
   }
   return detail::preserve_like(detail::sample_like_with_params(dst::Gh, gh_params(lambda, alpha, beta, location, scale), like, seed), like);
 }
 
 Series Gh::pdf(const Series& x) const {
   if (lambda_series.defined() || alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()) {
-    return ::pluss::subsp::stats::distr::pdf(
-        dst::Gh, x, pluss::sign_list(lambda_series, alpha_series, beta_series, location_series, scale_series));
+    return ::pluss::subsp::stats::distr::pdf(dst::Gh, x, pluss::sign_list(lambda_series, alpha_series, beta_series, location_series, scale_series));
   }
   return detail::pdf_with_params(dst::Gh, x, gh_params(lambda, alpha, beta, location, scale));
 }
 
 Series Gh::logpdf(const Series& x) const {
   if (lambda_series.defined() || alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()) {
-    return ::pluss::subsp::stats::distr::logpdf(
-        dst::Gh, x, pluss::sign_list(lambda_series, alpha_series, beta_series, location_series, scale_series));
+    return ::pluss::subsp::stats::distr::logpdf(dst::Gh, x, pluss::sign_list(lambda_series, alpha_series, beta_series, location_series, scale_series));
   }
   return detail::logpdf_with_params(dst::Gh, x, gh_params(lambda, alpha, beta, location, scale));
 }
 
 Series Gh::logcdf(const Series& x) const {
   if (lambda_series.defined() || alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()) {
-    return ::pluss::subsp::stats::distr::logcdf(
-        dst::Gh, x, pluss::sign_list(lambda_series, alpha_series, beta_series, location_series, scale_series));
+    return ::pluss::subsp::stats::distr::logcdf(dst::Gh, x, pluss::sign_list(lambda_series, alpha_series, beta_series, location_series, scale_series));
   }
   return detail::logcdf_with_params(dst::Gh, x, gh_params(lambda, alpha, beta, location, scale));
 }
 
 Series Gh::cdf(const Series& x) const {
   if (lambda_series.defined() || alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()) {
-    return ::pluss::subsp::stats::distr::cdf(
-        dst::Gh, x, pluss::sign_list(lambda_series, alpha_series, beta_series, location_series, scale_series));
+    return ::pluss::subsp::stats::distr::cdf(dst::Gh, x, pluss::sign_list(lambda_series, alpha_series, beta_series, location_series, scale_series));
   }
   return detail::cdf_with_params(dst::Gh, x, gh_params(lambda, alpha, beta, location, scale));
 }
@@ -447,9 +403,7 @@ Series Gh::cdf(const Series& x) const {
 Series Gh::cgf(const Series& t) const {
   PLUSS_CHECK(!(lambda_series.defined() || alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()),
               "Gh::cgf: Series parameters are unsupported here; use scalar-object parameters");
-  if (!(alpha > 0.0) || !(scale > 0.0) || !(std::abs(beta) < alpha)) {
-    throw std::domain_error("Gh::cgf requires alpha > 0, scale > 0, and |beta| < alpha");
-  }
+  PLUSS_CHECK(alpha > 0.0 && scale > 0.0 && std::abs(beta) < alpha, "Gh::cgf requires alpha > 0, scale > 0, and |beta| < alpha");
   const double alpha_value = alpha;
   const double beta_value = beta;
   const double lambda_value = lambda;
@@ -458,9 +412,7 @@ Series Gh::cgf(const Series& t) const {
   const double gamma = std::sqrt(alpha_value * alpha_value - beta_value * beta_value);
   const double log_norm = besselk::log_k(lambda_value, scale_value * gamma);
   return detail::map_f64_like(t, [alpha_value, beta_value, gamma, lambda_value, location_value, scale_value, log_norm](double tv) {
-    if (!(std::abs(beta_value + tv) < alpha_value)) {
-      throw std::domain_error("Gh::cgf requires |beta + t| < alpha");
-    }
+    PLUSS_CHECK(std::abs(beta_value + tv) < alpha_value, "Gh::cgf requires |beta + t| < alpha");
     const double new_gamma = std::sqrt(alpha_value * alpha_value - (beta_value + tv) * (beta_value + tv));
     return location_value * tv +
            lambda_value * (std::log(gamma) - std::log(new_gamma)) +
@@ -472,9 +424,7 @@ Series Gh::cumulant(std::int64_t order) const {
   PLUSS_CHECK(!(lambda_series.defined() || alpha_series.defined() || beta_series.defined() || location_series.defined() || scale_series.defined()),
               "Gh::cumulant: Series parameters are unsupported here; use scalar-object parameters");
   detail::require_positive_order(order, "Gh::cumulant");
-  if (!(alpha > 0.0) || !(scale > 0.0) || !(std::abs(beta) < alpha)) {
-    throw std::domain_error("Gh::cumulant requires alpha > 0, scale > 0, and |beta| < alpha");
-  }
+  PLUSS_CHECK(alpha > 0.0 && scale > 0.0 && std::abs(beta) < alpha, "Gh::cumulant requires alpha > 0, scale > 0, and |beta| < alpha");
   std::vector<double> raw(static_cast<std::size_t>(order) + 1, 0.0);
   raw[0] = 1.0;
   for (std::int64_t n = 1; n <= order; ++n) {

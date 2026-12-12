@@ -214,8 +214,8 @@ int main() {
   try {
     (void)([&] { auto f = surface; f.instrument.maturity = pluss::make_series({0.5, 1.0}); return f.price(); })();
     out.writeln(label, "-> no error");
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     out.writeln(label, "->", message.substr(0, message.find('\n')));
   }
 }
@@ -268,8 +268,8 @@ int main() {
   try {
     (void)field.price();
     out.writeln(label, "-> no error");
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     out.writeln(label, "->", message.substr(0, message.find('\n')));
   }
   };

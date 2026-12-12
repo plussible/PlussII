@@ -130,9 +130,9 @@ int main() {
   options.family = reg::GLMFamily::Poisson;
   try {
     reg::glm_fit(count, x, options);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln(text);
   }
 }
 ```

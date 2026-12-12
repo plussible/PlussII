@@ -173,8 +173,8 @@ int main() {
   std::cout << "median of 1001 draws: " << as_f64(d.sample({1001}, f64, 3ULL).median()) << '\n';
   try {
     (void)d.cumulant(1);
-  } catch (const std::exception& e) {
-    const std::string message(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string message(e.message());
     std::cout << "cumulant(1): " << message.substr(0, message.find(',')) << '\n';
   }
 }

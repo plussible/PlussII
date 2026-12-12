@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "CodeM/core/Errors.h"
 
 namespace pluss::subsp::math::lp {
 
@@ -153,10 +154,10 @@ struct Model final {
     for (double &x : row_hi) if (x >= kInfThreshold) x = kInf;
   }
   void validate() const {
-    if (static_cast<std::int32_t>(cost.size()) != cols || static_cast<std::int32_t>(col_lo.size()) != cols ||
-        static_cast<std::int32_t>(col_hi.size()) != cols || static_cast<std::int32_t>(row_lo.size()) != rows ||
-        static_cast<std::int32_t>(row_hi.size()) != rows || a.rows != rows || a.cols != cols)
-      throw std::invalid_argument("lp::Model: inconsistent dimensions");
+    PLUSS_CHECK(static_cast<std::int32_t>(cost.size()) == cols && static_cast<std::int32_t>(col_lo.size()) == cols &&
+                    static_cast<std::int32_t>(col_hi.size()) == cols && static_cast<std::int32_t>(row_lo.size()) == rows &&
+                    static_cast<std::int32_t>(row_hi.size()) == rows && a.rows == rows && a.cols == cols,
+                "lp::Model: inconsistent dimensions");
   }
 };
 

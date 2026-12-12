@@ -180,8 +180,8 @@ int main() {
   net.pipes.minor = pluss::series::make(std::vector<double>{0.0});
   try {
     (void)fluid::network(net);
-  } catch (const std::exception &e) {
-    std::cout << "three demand scenarios, two head scenarios: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "three demand scenarios, two head scenarios: " << e.message() << "\n";
   }
 }
 ```

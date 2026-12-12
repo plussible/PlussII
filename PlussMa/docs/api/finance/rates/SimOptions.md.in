@@ -176,8 +176,8 @@ int main() {
   options.sobol_scrambling = 7;
   try {
     (void)(rt::vasicek_paths(2, 1024, 0.25, p, options));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -320,8 +320,8 @@ int main() {
   options.randomized_quasi = true;
   try {
     (void)(rt::vasicek_paths(10, 100, 0.1, p, options));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

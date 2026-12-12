@@ -91,8 +91,8 @@ int main() {
   p.tenors = {1.0, 0.5, 3.0};
   try {
     (void)(rt::hjm_paths(10, 4, 0.05, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -224,8 +224,8 @@ int main() {
   p.vol = {0.012};
   try {
     (void)(rt::hjm_paths(10, 4, 0.05, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

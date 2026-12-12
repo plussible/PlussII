@@ -266,8 +266,8 @@ int main() {
   short_budget.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(ladder, grid(load, 2), wall, short_budget);
-  } catch (const std::exception &e) {
-    std::cout << "budget of 20 iterations, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "budget of 20 iterations, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -281,7 +281,6 @@ cg.relative_tolerance 1.00e-03: iterations 176, residual 9.74e-01, tip error 1.0
 budget of 20 iterations, failure off: converged false, residual 3.49e+03
 budget of 20 iterations, failure on: eng::structure::solve: the stiffness solve stopped after 20 iterations without reaching its tolerance; raise cg.max_iterations or loosen cg.relative_tolerance (long or slender structures are poorly conditioned)
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="StaticResult.html">

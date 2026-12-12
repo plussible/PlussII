@@ -103,7 +103,7 @@ template <class F> static void attempt(OutputEngine &out, const char *label, F &
     call();
     out.writeln(label, "-> no error");
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln(label, "->", text.substr(0, text.find('\n')));
   }
 }
@@ -132,7 +132,7 @@ arity of the opaque function: 1
 opaque * structural                 -> math::Function: expressions from different variable traces cannot be combined directly
 derivative without a fallback       -> operators::differential: opaque Function requires explicit DiffOptions{.fallback = math::Fallback::Autodiff}
 save to a stream                    -> math::io::save: opaque Function callables are not serializable
-callable returning an undefined one -> math::Function: opaque callable returned an undefined Series
+callable returning an undefined one -> math::Function: opaque callable returned an undefined Series. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
 
 Each restriction is an error at the point where the request is made, with a message that says what to do. The fix for the derivative error is quoted in the message itself.

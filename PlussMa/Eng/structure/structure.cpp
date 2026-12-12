@@ -1,5 +1,6 @@
 #include <optional>
 #include "pluss/subsp/eng/structure.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <cmath>
@@ -58,9 +59,9 @@ Shape broadcast_shape(const Shape &lhs, const Shape &rhs,
   for (std::size_t offset = 0; offset < rank; ++offset) {
     const auto left = offset < lhs.size() ? lhs[lhs.size() - 1 - offset] : 1;
     const auto right = offset < rhs.size() ? rhs[rhs.size() - 1 - offset] : 1;
-    if (left != right && left != 1 && right != 1)
-      throw std::invalid_argument(std::string(operation) +
-                                  ": scenario axes are not broadcastable");
+    PLUSS_CHECK(left == right || left == 1 || right == 1,
+                std::string(operation) +
+                    ": scenario axes are not broadcastable");
     result[rank - 1 - offset] = std::max(left, right);
   }
   return result;
@@ -71,14 +72,13 @@ Series expand_tail(const Series &value, const Shape &batch,
   const Shape current = leading_shape(value, trailing);
   if (current == batch)
     return value;
-  if (current.size() > batch.size())
-    throw std::invalid_argument(std::string(operation) +
-                                ": scenario rank cannot broadcast");
+  PLUSS_CHECK(current.size() <= batch.size(),
+              std::string(operation) + ": scenario rank cannot broadcast");
   const std::size_t offset = batch.size() - current.size();
   for (std::size_t axis = 0; axis < current.size(); ++axis)
-    if (current[axis] != 1 && current[axis] != batch[offset + axis])
-      throw std::invalid_argument(std::string(operation) +
-                                  ": scenario axes are not broadcastable");
+    PLUSS_CHECK(current[axis] == 1 || current[axis] == batch[offset + axis],
+                std::string(operation) +
+                    ": scenario axes are not broadcastable");
   Shape aligned(offset, 1);
   const Shape full = shape_of(value);
   aligned.insert(aligned.end(), full.begin(), full.end());
@@ -90,17 +90,15 @@ Series expand_tail(const Series &value, const Shape &batch,
 void inspect_values(const Series &value, std::int64_t trailing,
                     const char *operation, const char *role, ScalarType dtype,
                     Platform platform) {
-  if (!value.defined() || value.dim() < trailing ||
-      !value.dtype().is_floating())
-    throw std::invalid_argument(std::string(operation) + ": " + role +
-                                " must be a real floating Series");
-  if (value.scalar_type() != dtype || value.platform() != platform)
-    throw std::invalid_argument(
-        std::string(operation) +
-        ": geometry and section values must share dtype and platform");
-  if (!value.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string(operation) + ": " + role +
-                                " must be finite");
+  PLUSS_CHECK(
+      value.defined() && value.dim() >= trailing && value.dtype().is_floating(),
+      std::string(operation) + ": " + role + " must be a real floating Series");
+  PLUSS_CHECK(
+      value.scalar_type() == dtype && value.platform() == platform,
+      std::string(operation) +
+          ": geometry and section values must share dtype and platform");
+  PLUSS_CHECK(value.isfinite().all().item<bool>(),
+              std::string(operation) + ": " + role + " must be finite");
 }
 
 Series element_index(const Series &index, const Series &element_values) {
@@ -138,38 +136,35 @@ struct MeshData {
 };
 
 MeshData inspect_mesh(const Mesh &mesh, bool planar, const char *operation) {
-  if (!mesh.position.defined() || mesh.position.dim() < 2 ||
-      !mesh.position.dtype().is_floating())
-    throw std::invalid_argument(std::string(operation) +
-                                ": position must be real floating "
-                                "[..., node, axis]");
-  if (!mesh.position.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string(operation) +
-                                ": position must be finite");
+  PLUSS_CHECK(mesh.position.defined() && mesh.position.dim() >= 2 &&
+                  mesh.position.dtype().is_floating(),
+              std::string(operation) + ": position must be real floating "
+                                       "[..., node, axis]");
+  PLUSS_CHECK(mesh.position.isfinite().all().item<bool>(),
+              std::string(operation) + ": position must be finite");
   const std::int64_t nodes = mesh.position.size(-2);
   const std::int64_t dim = mesh.position.size(-1);
-  if (nodes < 2 || (planar ? dim != 2 : (dim != 2 && dim != 3)))
-    throw std::invalid_argument(
-        std::string(operation) +
-        (planar ? ": a frame needs at least two nodes and exactly two spatial "
-                  "axes"
-                : ": position needs at least two nodes and two or three "
-                  "spatial axes"));
-  if (mesh.from.empty() || mesh.from.size() != mesh.to.size())
-    throw std::invalid_argument(std::string(operation) +
-                                ": from and to must be equally sized, "
-                                "non-empty connectivity arrays");
+  PLUSS_CHECK(
+      nodes >= 2 && (planar ? dim == 2 : (dim == 2 || dim == 3)),
+      std::string(operation) +
+          (planar
+               ? ": a frame needs at least two nodes and exactly two spatial "
+                 "axes"
+               : ": position needs at least two nodes and two or three "
+                 "spatial axes"));
+  PLUSS_CHECK(!mesh.from.empty() && mesh.from.size() == mesh.to.size(),
+              std::string(operation) + ": from and to must be equally sized, "
+                                       "non-empty connectivity arrays");
   const auto count = static_cast<std::int64_t>(mesh.from.size());
   for (std::int64_t element = 0; element < count; ++element) {
     const auto from = mesh.from[static_cast<std::size_t>(element)];
     const auto to = mesh.to[static_cast<std::size_t>(element)];
-    if (from < 0 || from >= nodes || to < 0 || to >= nodes)
-      throw std::out_of_range(std::string(operation) +
-                              ": connectivity contains an invalid node");
-    if (from == to)
-      throw std::invalid_argument(std::string(operation) +
-                                  ": an element cannot connect a node to "
-                                  "itself");
+    PLUSS_CHECK(from >= 0 && from < nodes && to >= 0 && to < nodes,
+                std::string(operation) +
+                    ": connectivity contains an invalid node");
+    PLUSS_CHECK(from != to, std::string(operation) +
+                                ": an element cannot connect a node to "
+                                "itself");
   }
   const auto platform = mesh.position.platform();
   return {nodes,
@@ -496,9 +491,9 @@ struct CorotKernel {
         reference_chord.mul(relative).sum(-1, false).mul(2.0)
             .add(relative.square().sum(-1, false))
             .div(length.add(reference_length));
-    if (!length.gt(0.0).all().item<bool>())
-      throw std::runtime_error(
-          "eng::structure: a deformed frame member collapsed to zero length");
+    PLUSS_CHECK(
+        length.gt(0.0).all().item<bool>(),
+        "eng::structure: a deformed frame member collapsed to zero length");
     const Series normal = chord.div(length.unsqueeze(-1));
     const Series tangent =
         lanes({normal.select(-1, 1).neg(), normal.select(-1, 0)});
@@ -534,61 +529,59 @@ SolveLayout prepare_solve(const Series &model, const Series &load,
                           const Fix &fix, std::int64_t nodes,
                           std::int64_t dofs_per_node, const char *operation,
                           bool allow_complex = false) {
-  if (!load.defined() || load.dim() < 2 ||
-      (!load.dtype().is_floating() &&
-       !(allow_complex && load.dtype().is_complex())) ||
-      load.size(-2) != nodes || load.size(-1) != dofs_per_node)
-    throw std::invalid_argument(std::string(operation) +
-                                (allow_complex
-                                     ? ": load must be floating or complex "
-                                     : ": load must be real floating ") +
-                                "[..., node, dof]");
-  if (!matches_precision(model.scalar_type(), load.scalar_type()) ||
-      load.platform() != model.platform())
-    throw std::invalid_argument(std::string(operation) +
-                                ": load must share the structure precision "
-                                "and platform");
-  if (!finite_numeric(load))
-    throw std::invalid_argument(std::string(operation) +
-                                ": load must be finite");
-  if (fix.node.empty() || fix.node.size() != fix.axis.size())
-    throw std::invalid_argument(std::string(operation) +
-                                ": node and axis constraints must be equally "
-                                "sized and non-empty");
+  PLUSS_CHECK(load.defined() && load.dim() >= 2 &&
+                  (load.dtype().is_floating() ||
+                   (allow_complex && load.dtype().is_complex())) &&
+                  load.size(-2) == nodes && load.size(-1) == dofs_per_node,
+              std::string(operation) +
+                  (allow_complex ? ": load must be floating or complex "
+                                 : ": load must be real floating ") +
+                  "[..., node, dof]");
+  PLUSS_CHECK(matches_precision(model.scalar_type(), load.scalar_type()) &&
+                  load.platform() == model.platform(),
+              std::string(operation) +
+                  ": load must share the structure precision "
+                  "and platform");
+  PLUSS_CHECK(finite_numeric(load),
+              std::string(operation) + ": load must be finite");
+  PLUSS_CHECK(!fix.node.empty() && fix.node.size() == fix.axis.size(),
+              std::string(operation) +
+                  ": node and axis constraints must be equally "
+                  "sized and non-empty");
   const auto constrained = static_cast<std::int64_t>(fix.node.size());
   const std::int64_t dofs = nodes * dofs_per_node;
   std::vector<std::int64_t> fixed_dofs;
   fixed_dofs.reserve(fix.node.size());
   for (std::size_t lane = 0; lane < fix.node.size(); ++lane) {
-    if (fix.node[lane] < 0 || fix.node[lane] >= nodes || fix.axis[lane] < 0 ||
-        fix.axis[lane] >= dofs_per_node)
-      throw std::out_of_range(std::string(operation) +
-                              ": a constrained degree of freedom is out of "
-                              "range");
+    PLUSS_CHECK(fix.node[lane] >= 0 && fix.node[lane] < nodes &&
+                    fix.axis[lane] >= 0 && fix.axis[lane] < dofs_per_node,
+                std::string(operation) +
+                    ": a constrained degree of freedom is out of "
+                    "range");
     fixed_dofs.push_back(fix.node[lane] * dofs_per_node + fix.axis[lane]);
   }
   auto sorted = fixed_dofs;
   std::sort(sorted.begin(), sorted.end());
-  if (std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end())
-    throw std::invalid_argument(std::string(operation) +
-                                ": constrained degrees of freedom must be "
-                                "unique");
+  PLUSS_CHECK(std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end(),
+              std::string(operation) +
+                  ": constrained degrees of freedom must be "
+                  "unique");
   Shape batch = broadcast_shape(leading_shape(model, 2), leading_shape(load, 2),
                                 operation);
   if (fix.value.defined()) {
-    if (fix.value.dim() < 1 ||
-        (!fix.value.dtype().is_floating() &&
-         !(allow_complex && fix.value.dtype().is_complex())) ||
-        fix.value.size(-1) != constrained ||
-        fix.value.scalar_type() != load.scalar_type() ||
-        fix.value.platform() != load.platform() ||
-        !finite_numeric(fix.value))
-      throw std::invalid_argument(
-          std::string(operation) +
-          (allow_complex
-               ? ": constraint values must be finite floating or complex "
-               : ": constraint values must be finite real floating ") +
-          "[..., constrained dof] with the structure dtype and platform");
+    PLUSS_CHECK(
+        fix.value.dim() >= 1 &&
+            (fix.value.dtype().is_floating() ||
+             (allow_complex && fix.value.dtype().is_complex())) &&
+            fix.value.size(-1) == constrained &&
+            fix.value.scalar_type() == load.scalar_type() &&
+            fix.value.platform() == load.platform() &&
+            finite_numeric(fix.value),
+        std::string(operation) +
+            (allow_complex
+                 ? ": constraint values must be finite floating or complex "
+                 : ": constraint values must be finite real floating ") +
+            "[..., constrained dof] with the structure dtype and platform");
     batch = broadcast_shape(batch, leading_shape(fix.value, 1), operation);
   }
   const auto dtype = load.scalar_type();
@@ -654,23 +647,23 @@ CoreResult solve_system(const Kernel &kernel, const SolveLayout &layout,
           .reshape(layout.flat_shape)
           .mul(layout.free_mask)
           .add(layout.fixed_mask);
-  if (!diagonal.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(std::string(operation) +
-                                ": a free degree of freedom has no stiffness; "
-                                "add a support or load-bearing element");
+  PLUSS_CHECK(diagonal.gt(0.0).all().item<bool>(),
+              std::string(operation) +
+                  ": a free degree of freedom has no stiffness; "
+                  "add a support or load-bearing element");
   const auto solved = pluss::subsp::math::krylov::pcg(
       apply_flat,
       [&](const Series &residual) { return residual.div(diagonal); }, rhs, {-1},
       options.cg);
   if (options.fail_on_nonconvergence &&
       !solved.converged.all().template item<bool>()) {
-    if (solved.breakdown.any().template item<bool>())
-      throw std::runtime_error(
-          std::string(operation) +
-          ": the structure has a direction with no stiffness under this "
-          "load, so it is a mechanism; check the supports and the bar "
-          "connectivity");
-    throw std::runtime_error(
+    PLUSS_CHECK(
+        !solved.breakdown.any().template item<bool>(),
+        std::string(operation) +
+            ": the structure has a direction with no stiffness under this "
+            "load, so it is a mechanism; check the supports and the bar "
+            "connectivity");
+    PLUSS_FAIL(
         std::string(operation) +
         ": the stiffness solve stopped after " +
         std::to_string(solved.iterations) +
@@ -696,16 +689,15 @@ CoreResult solve_system(const Kernel &kernel, const SolveLayout &layout,
 }
 
 void validate_eig_options(const EigOptions &options, const char *operation) {
-  if (options.count <= 0 || options.max_iterations <= 0)
-    throw std::invalid_argument(
-        std::string(operation) +
-        ": count and max_iterations must both be positive");
-  if (!(options.relative_tolerance >= 0.0) ||
-      !std::isfinite(options.relative_tolerance) ||
-      !(options.absolute_tolerance >= 0.0) ||
-      !std::isfinite(options.absolute_tolerance))
-    throw std::invalid_argument(std::string(operation) +
-                                ": tolerances must be finite and non-negative");
+  PLUSS_CHECK(options.count > 0 && options.max_iterations > 0,
+              std::string(operation) +
+                  ": count and max_iterations must both be positive");
+  PLUSS_CHECK(options.relative_tolerance >= 0.0 &&
+                  std::isfinite(options.relative_tolerance) &&
+                  options.absolute_tolerance >= 0.0 &&
+                  std::isfinite(options.absolute_tolerance),
+              std::string(operation) +
+                  ": tolerances must be finite and non-negative");
 }
 
 Series insert_mode(const Series &value, const Shape &batch,
@@ -727,9 +719,8 @@ Series spectral_seed(const SolveLayout &layout, std::int64_t dofs,
                                            .select(0, 0)
                                            .sum()
                                            .item<double>());
-  if (options.count > free_dofs)
-    throw std::invalid_argument(std::string(operation) +
-                                ": count exceeds the free degree count");
+  PLUSS_CHECK(options.count <= free_dofs,
+              std::string(operation) + ": count exceeds the free degree count");
   const Config cfg = config(layout.load.scalar_type(), layout.load.platform());
   const Series lane =
       pluss::series::arange(1, dofs + 1, cfg).reshape({1, dofs});
@@ -782,15 +773,15 @@ Series inspect_state(const Series &value, const Series &model,
     return pluss::series::zeros(shape,
                                 config(model.scalar_type(), model.platform()));
   }
-  if (value.dim() < 2 || !value.dtype().is_floating() ||
-      value.size(-2) != nodes || value.size(-1) != 3 ||
-      value.scalar_type() != model.scalar_type() ||
-      value.platform() != model.platform() ||
-      !value.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string(operation) + ": initial " + role +
-                                " must be finite real floating "
-                                "[..., node, 3] with the frame dtype and "
-                                "platform");
+  PLUSS_CHECK(value.dim() >= 2 && value.dtype().is_floating() &&
+                  value.size(-2) == nodes && value.size(-1) == 3 &&
+                  value.scalar_type() == model.scalar_type() &&
+                  value.platform() == model.platform() &&
+                  value.isfinite().all().item<bool>(),
+              std::string(operation) + ": initial " + role +
+                  " must be finite real floating "
+                  "[..., node, 3] with the frame dtype and "
+                  "platform");
   return expand_tail(value, batch, 2, operation);
 }
 
@@ -804,22 +795,19 @@ void validate_nonlinear_controls(std::int64_t max_iterations,
                                  double absolute_tolerance,
                                  double line_search_shrink, double armijo,
                                  const char *operation) {
-  if (max_iterations <= 0 || max_line_search <= 0)
-    throw std::invalid_argument(
-        std::string(operation) +
-        ": iteration and line-search limits must be positive");
-  if (!(relative_tolerance >= 0.0) ||
-      !std::isfinite(relative_tolerance) ||
-      !(absolute_tolerance >= 0.0) ||
-      !std::isfinite(absolute_tolerance))
-    throw std::invalid_argument(std::string(operation) +
-                                ": tolerances must be finite and non-negative");
-  if (!(line_search_shrink > 0.0 && line_search_shrink < 1.0) ||
-      !std::isfinite(line_search_shrink) || !(armijo > 0.0 && armijo < 1.0) ||
-      !std::isfinite(armijo))
-    throw std::invalid_argument(
-        std::string(operation) +
-        ": line_search_shrink and armijo must be finite and in (0, 1)");
+  PLUSS_CHECK(max_iterations > 0 && max_line_search > 0,
+              std::string(operation) +
+                  ": iteration and line-search limits must be positive");
+  PLUSS_CHECK(
+      relative_tolerance >= 0.0 && std::isfinite(relative_tolerance) &&
+          absolute_tolerance >= 0.0 && std::isfinite(absolute_tolerance),
+      std::string(operation) + ": tolerances must be finite and non-negative");
+  PLUSS_CHECK(
+      line_search_shrink > 0.0 && line_search_shrink < 1.0 &&
+          std::isfinite(line_search_shrink) && armijo > 0.0 && armijo < 1.0 &&
+          std::isfinite(armijo),
+      std::string(operation) +
+          ": line_search_shrink and armijo must be finite and in (0, 1)");
 }
 
 struct NewtonStep {
@@ -975,14 +963,13 @@ Truss truss(const Mesh &mesh, const Bars &bars) {
   inspect_values(bars.area, 1, operation, "area", info.dtype, info.platform);
   inspect_values(bars.modulus, 1, operation, "modulus", info.dtype,
                  info.platform);
-  if (bars.area.size(-1) != info.elements ||
-      bars.modulus.size(-1) != info.elements)
-    throw std::invalid_argument(
-        "eng::structure::truss: area and modulus must end in the bar count");
-  if (!bars.area.gt(0.0).all().item<bool>() ||
-      !bars.modulus.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::truss: area and modulus must be positive");
+  PLUSS_CHECK(
+      bars.area.size(-1) == info.elements &&
+          bars.modulus.size(-1) == info.elements,
+      "eng::structure::truss: area and modulus must end in the bar count");
+  PLUSS_CHECK(bars.area.gt(0.0).all().item<bool>() &&
+                  bars.modulus.gt(0.0).all().item<bool>(),
+              "eng::structure::truss: area and modulus must be positive");
   Shape batch = leading_shape(mesh.position, 2);
   batch = broadcast_shape(batch, leading_shape(bars.area, 1), operation);
   batch = broadcast_shape(batch, leading_shape(bars.modulus, 1), operation);
@@ -992,9 +979,8 @@ Truss truss(const Mesh &mesh, const Bars &bars) {
   const Series delta = position.index_select(-2, info.to)
                            .sub(position.index_select(-2, info.from));
   const Series length = delta.square().sum(-1, false).sqrt();
-  if (!length.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::truss: every bar must have positive length");
+  PLUSS_CHECK(length.gt(0.0).all().item<bool>(),
+              "eng::structure::truss: every bar must have positive length");
   return Truss(position, delta.div(length.unsqueeze(-1)), length, area, modulus,
                area.mul(modulus).div(length), info.from, info.to, info.nodes,
                info.elements, info.dim);
@@ -1009,17 +995,17 @@ Frame frame(const Mesh &mesh, const Sections &sections) {
                  info.platform);
   inspect_values(sections.modulus, 1, operation, "modulus", info.dtype,
                  info.platform);
-  if (sections.area.size(-1) != info.elements ||
-      sections.inertia.size(-1) != info.elements ||
-      sections.modulus.size(-1) != info.elements)
-    throw std::invalid_argument(
-        "eng::structure::frame: area, inertia, and modulus must end in the "
-        "member count");
-  if (!sections.area.gt(0.0).all().item<bool>() ||
-      !sections.inertia.gt(0.0).all().item<bool>() ||
-      !sections.modulus.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::frame: area, inertia, and modulus must be positive");
+  PLUSS_CHECK(
+      sections.area.size(-1) == info.elements &&
+          sections.inertia.size(-1) == info.elements &&
+          sections.modulus.size(-1) == info.elements,
+      "eng::structure::frame: area, inertia, and modulus must end in the "
+      "member count");
+  PLUSS_CHECK(
+      sections.area.gt(0.0).all().item<bool>() &&
+          sections.inertia.gt(0.0).all().item<bool>() &&
+          sections.modulus.gt(0.0).all().item<bool>(),
+      "eng::structure::frame: area, inertia, and modulus must be positive");
   Shape batch = leading_shape(mesh.position, 2);
   batch = broadcast_shape(batch, leading_shape(sections.area, 1), operation);
   batch = broadcast_shape(batch, leading_shape(sections.inertia, 1), operation);
@@ -1027,12 +1013,10 @@ Frame frame(const Mesh &mesh, const Sections &sections) {
   if (sections.density.defined()) {
     inspect_values(sections.density, 1, operation, "density", info.dtype,
                    info.platform);
-    if (sections.density.size(-1) != info.elements)
-      throw std::invalid_argument(
-          "eng::structure::frame: density must end in the member count");
-    if (!sections.density.gt(0.0).all().item<bool>())
-      throw std::invalid_argument(
-          "eng::structure::frame: density must be positive");
+    PLUSS_CHECK(sections.density.size(-1) == info.elements,
+                "eng::structure::frame: density must end in the member count");
+    PLUSS_CHECK(sections.density.gt(0.0).all().item<bool>(),
+                "eng::structure::frame: density must be positive");
     batch =
         broadcast_shape(batch, leading_shape(sections.density, 1), operation);
   }
@@ -1047,9 +1031,9 @@ Frame frame(const Mesh &mesh, const Sections &sections) {
   const Series delta = position.index_select(-2, info.to)
                            .sub(position.index_select(-2, info.from));
   const Series length = delta.square().sum(-1, false).sqrt();
-  if (!length.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::frame: every frame member must have positive length");
+  PLUSS_CHECK(
+      length.gt(0.0).all().item<bool>(),
+      "eng::structure::frame: every frame member must have positive length");
   return Frame(position, delta.div(length.unsqueeze(-1)), length, area, inertia,
                modulus, density, info.from, info.to, info.nodes, info.elements);
 }
@@ -1137,19 +1121,19 @@ FrameResult solve(const Frame &frame, const Series &load,
     if (has_transverse) {
       inspect_values(member_load.transverse, 1, operation, "transverse load",
                      dtype, platform);
-      if (member_load.transverse.size(-1) != frame.members_)
-        throw std::invalid_argument(
-            "eng::structure::solve: the transverse member load must end in "
-            "the member count");
+      PLUSS_CHECK(
+          member_load.transverse.size(-1) == frame.members_,
+          "eng::structure::solve: the transverse member load must end in "
+          "the member count");
       q = expand_tail(member_load.transverse, layout.batch, 1, operation);
     }
     if (has_axial) {
       inspect_values(member_load.axial, 1, operation, "axial load", dtype,
                      platform);
-      if (member_load.axial.size(-1) != frame.members_)
-        throw std::invalid_argument(
-            "eng::structure::solve: the axial member load must end in the "
-            "member count");
+      PLUSS_CHECK(
+          member_load.axial.size(-1) == frame.members_,
+          "eng::structure::solve: the axial member load must end in the "
+          "member count");
       p = expand_tail(member_load.axial, layout.batch, 1, operation);
     }
     const Series length = kernel.length;
@@ -1180,12 +1164,12 @@ NonlinearResult solve(const Frame &frame, const Series &load, const Fix &fix,
       options.max_iterations, options.max_line_search,
       options.relative_tolerance, options.absolute_tolerance,
       options.line_search_shrink, options.armijo, operation);
-  if (options.load_steps <= 0 || options.max_cutbacks < 0 ||
-      !(options.min_load_step > 0.0 && options.min_load_step <= 1.0) ||
-      !std::isfinite(options.min_load_step))
-    throw std::invalid_argument(
-        "eng::structure::solve: load_steps must be positive, max_cutbacks "
-        "must be non-negative, and min_load_step must be in (0, 1]");
+  PLUSS_CHECK(
+      options.load_steps > 0 && options.max_cutbacks >= 0 &&
+          options.min_load_step > 0.0 && options.min_load_step <= 1.0 &&
+          std::isfinite(options.min_load_step),
+      "eng::structure::solve: load_steps must be positive, max_cutbacks "
+      "must be non-negative, and min_load_step must be in (0, 1]");
 
   const SolveLayout layout =
       prepare_solve(frame.position_, load, fix, frame.nodes_, 3, operation);
@@ -1260,7 +1244,7 @@ NonlinearResult solve(const Frame &frame, const Series &load, const Fix &fix,
   }
 
   if (load_factor < 1.0 && options.fail_on_nonconvergence)
-    throw std::runtime_error(
+    PLUSS_FAIL(
         "eng::structure::solve: nonlinear equilibrium did not converge "
         "before the load-step cutback limit");
   const CorotLinearization state = kernel.linearize(displacement);
@@ -1300,23 +1284,21 @@ NonlinearResult solve(const Frame &frame, const Series &load, const Fix &fix,
 
 Series mass(const Frame &frame, const Series &acceleration) {
   constexpr const char *operation = "eng::structure::mass";
-  if (!frame.density_.defined())
-    throw std::invalid_argument(
-        "eng::structure::mass: frame sections do not define density");
-  if (!acceleration.defined() || acceleration.dim() < 2 ||
-      !acceleration.dtype().is_floating() ||
-      acceleration.size(-2) != frame.nodes_ || acceleration.size(-1) != 3)
-    throw std::invalid_argument(
-        "eng::structure::mass: acceleration must be real floating "
-        "[..., node, 3]");
-  if (acceleration.scalar_type() != frame.position_.scalar_type() ||
-      acceleration.platform() != frame.position_.platform())
-    throw std::invalid_argument(
-        "eng::structure::mass: acceleration must share the frame dtype and "
-        "platform");
-  if (!acceleration.isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::mass: acceleration must be finite");
+  PLUSS_CHECK(frame.density_.defined(),
+              "eng::structure::mass: frame sections do not define density");
+  PLUSS_CHECK(acceleration.defined() && acceleration.dim() >= 2 &&
+                  acceleration.dtype().is_floating() &&
+                  acceleration.size(-2) == frame.nodes_ &&
+                  acceleration.size(-1) == 3,
+              "eng::structure::mass: acceleration must be real floating "
+              "[..., node, 3]");
+  PLUSS_CHECK(
+      acceleration.scalar_type() == frame.position_.scalar_type() &&
+          acceleration.platform() == frame.position_.platform(),
+      "eng::structure::mass: acceleration must share the frame dtype and "
+      "platform");
+  PLUSS_CHECK(acceleration.isfinite().all().item<bool>(),
+              "eng::structure::mass: acceleration must be finite");
   Shape batch = broadcast_shape(leading_shape(frame.position_, 2),
                                 leading_shape(acceleration, 2), operation);
   const Series value = expand_tail(acceleration, batch, 2, operation);
@@ -1335,12 +1317,10 @@ ModeResult modes(const Frame &frame, const Fix &fix,
                  const EigOptions &options) {
   constexpr const char *operation = "eng::structure::modes";
   validate_eig_options(options, operation);
-  if (!frame.density_.defined())
-    throw std::invalid_argument(
-        "eng::structure::modes: frame sections do not define density");
-  if (fix.value.defined() && !fix.value.eq(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::modes: modal supports must be homogeneous");
+  PLUSS_CHECK(frame.density_.defined(),
+              "eng::structure::modes: frame sections do not define density");
+  PLUSS_CHECK(!fix.value.defined() || fix.value.eq(0.0).all().item<bool>(),
+              "eng::structure::modes: modal supports must be homogeneous");
 
   Shape load_shape = shape_of(frame.position_);
   load_shape.back() = 3;
@@ -1396,18 +1376,17 @@ ModeResult modes(const Frame &frame, const Fix &fix,
           .reshape(flat_shape)
           .mul(free)
           .add(fixed);
-  if (!diagonal.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::modes: a free degree of freedom has no stiffness");
+  PLUSS_CHECK(
+      diagonal.gt(0.0).all().item<bool>(),
+      "eng::structure::modes: a free degree of freedom has no stiffness");
   const auto solve_stiffness = [&](const Series &rhs) {
     const auto solved = pluss::subsp::math::krylov::pcg(
         apply_stiffness,
         [&](const Series &residual) { return residual.div(diagonal); }, rhs,
         {-1}, options.solve);
-    if (!solved.converged.all().item<bool>())
-      throw std::runtime_error(
-          "eng::structure::modes: an inverse stiffness solve did not "
-          "converge");
+    PLUSS_CHECK(solved.converged.all().item<bool>(),
+                "eng::structure::modes: an inverse stiffness solve did not "
+                "converge");
     return solved.solution.mul(free);
   };
   const pluss::subsp::linearalg::GenEigOptions eig_options{
@@ -1452,15 +1431,15 @@ BuckResult buckling(const Frame &frame, const Series &reference_load,
       end_force.select(-1, 0).sub(end_force.select(-1, 3)).mul(0.5);
   // Buckling needs a member in compression: a zero, tensile or purely transverse reference load leaves no destabilising axial force, and
   // the eigenproblem would fail with a message about its internals.
-  if (!compression.amax(-1)
-           .gt(end_force.abs().amax(-1).amax(-1).mul(1e-9))
-           .all()
-           .item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::buckling: the reference load puts no member in "
-        "compression, so there is no buckling factor; apply a compressive "
-        "axial reference load (a zero, tensile or purely transverse load "
-        "never buckles a frame in a linearised analysis)");
+  PLUSS_CHECK(
+      compression.amax(-1)
+          .gt(end_force.abs().amax(-1).amax(-1).mul(1e-9))
+          .all()
+          .item<bool>(),
+      "eng::structure::buckling: the reference load puts no member in "
+      "compression, so there is no buckling factor; apply a compressive "
+      "axial reference load (a zero, tensile or purely transverse load "
+      "never buckles a frame in a linearised analysis)");
 
   const std::int64_t dofs = frame.nodes_ * 3;
   Shape node_shape = layout.batch;
@@ -1507,19 +1486,17 @@ BuckResult buckling(const Frame &frame, const Series &reference_load,
           .reshape(flat_shape)
           .mul(free)
           .add(fixed);
-  if (!diagonal.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::buckling: a free degree of freedom has no "
-        "stiffness");
+  PLUSS_CHECK(diagonal.gt(0.0).all().item<bool>(),
+              "eng::structure::buckling: a free degree of freedom has no "
+              "stiffness");
   const auto solve_stiffness = [&](const Series &rhs) {
     const auto solved = pluss::subsp::math::krylov::pcg(
         apply_stiffness,
         [&](const Series &residual) { return residual.div(diagonal); }, rhs,
         {-1}, options.solve);
-    if (!solved.converged.all().item<bool>())
-      throw std::runtime_error(
-          "eng::structure::buckling: an inverse stiffness solve did not "
-          "converge");
+    PLUSS_CHECK(solved.converged.all().item<bool>(),
+                "eng::structure::buckling: an inverse stiffness solve did not "
+                "converge");
     return solved.solution.mul(free);
   };
   const pluss::subsp::linearalg::GenEigOptions eig_options{
@@ -1550,43 +1527,41 @@ MotionResult motion(const Frame &frame, const Series &load, const Series &time,
                     const Fix &fix, const MotionState &initial,
                     const MotionOptions &options) {
   constexpr const char *operation = "eng::structure::motion";
-  if (!frame.density_.defined())
-    throw std::invalid_argument(
-        "eng::structure::motion: frame sections do not define density");
-  if (!time.defined() || time.dim() != 1 || !time.dtype().is_floating() ||
-      time.numel() < 2 || time.scalar_type() != frame.position_.scalar_type() ||
-      time.platform() != frame.position_.platform() ||
-      !time.isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: time must be a finite real floating vector "
-        "with at least two samples and the frame dtype and platform");
+  PLUSS_CHECK(frame.density_.defined(),
+              "eng::structure::motion: frame sections do not define density");
+  PLUSS_CHECK(
+      time.defined() && time.dim() == 1 && time.dtype().is_floating() &&
+          time.numel() >= 2 &&
+          time.scalar_type() == frame.position_.scalar_type() &&
+          time.platform() == frame.position_.platform() &&
+          time.isfinite().all().item<bool>(),
+      "eng::structure::motion: time must be a finite real floating vector "
+      "with at least two samples and the frame dtype and platform");
   const Series step = time.slice(0, 1).sub(time.slice(0, 0, -1));
-  if (!step.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: time samples must be strictly increasing");
-  if (!load.defined() || load.dim() < 3 || !load.dtype().is_floating() ||
-      load.size(-3) != time.numel() || load.size(-2) != frame.nodes_ ||
-      load.size(-1) != 3 ||
-      load.scalar_type() != frame.position_.scalar_type() ||
-      load.platform() != frame.position_.platform() ||
-      !load.isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: load must be finite real floating "
-        "[..., time, node, 3] with the frame dtype and platform");
-  if (fix.value.defined() && !fix.value.eq(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: transient supports must be homogeneous");
-  if (!(options.spectral_radius >= 0.0 && options.spectral_radius <= 1.0) ||
-      !std::isfinite(options.spectral_radius))
-    throw std::invalid_argument(
-        "eng::structure::motion: spectral_radius must be finite and in "
-        "[0, 1]");
-  if (!(options.mass_damping >= 0.0) || !std::isfinite(options.mass_damping) ||
-      !(options.stiffness_damping >= 0.0) ||
-      !std::isfinite(options.stiffness_damping))
-    throw std::invalid_argument(
-        "eng::structure::motion: damping coefficients must be finite and "
-        "non-negative");
+  PLUSS_CHECK(
+      step.gt(0.0).all().item<bool>(),
+      "eng::structure::motion: time samples must be strictly increasing");
+  PLUSS_CHECK(load.defined() && load.dim() >= 3 && load.dtype().is_floating() &&
+                  load.size(-3) == time.numel() &&
+                  load.size(-2) == frame.nodes_ && load.size(-1) == 3 &&
+                  load.scalar_type() == frame.position_.scalar_type() &&
+                  load.platform() == frame.position_.platform() &&
+                  load.isfinite().all().item<bool>(),
+              "eng::structure::motion: load must be finite real floating "
+              "[..., time, node, 3] with the frame dtype and platform");
+  PLUSS_CHECK(!fix.value.defined() || fix.value.eq(0.0).all().item<bool>(),
+              "eng::structure::motion: transient supports must be homogeneous");
+  PLUSS_CHECK(options.spectral_radius >= 0.0 &&
+                  options.spectral_radius <= 1.0 &&
+                  std::isfinite(options.spectral_radius),
+              "eng::structure::motion: spectral_radius must be finite and in "
+              "[0, 1]");
+  PLUSS_CHECK(options.mass_damping >= 0.0 &&
+                  std::isfinite(options.mass_damping) &&
+                  options.stiffness_damping >= 0.0 &&
+                  std::isfinite(options.stiffness_damping),
+              "eng::structure::motion: damping coefficients must be finite and "
+              "non-negative");
 
   Shape batch = broadcast_shape(leading_shape(frame.position_, 2),
                                 leading_shape(load, 3), operation);
@@ -1618,19 +1593,19 @@ MotionResult motion(const Frame &frame, const Series &load, const Series &time,
                     "displacement", operation);
   Series velocity = inspect_state(initial.velocity, frame.position_, batch,
                                   frame.nodes_, "velocity", operation);
-  if (!displacement.reshape(layout.flat_shape)
-           .mul(layout.fixed_mask)
-           .eq(0.0)
-           .all()
-           .item<bool>() ||
-      !velocity.reshape(layout.flat_shape)
-           .mul(layout.fixed_mask)
-           .eq(0.0)
-           .all()
-           .item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: initial support displacement and velocity "
-        "must be zero");
+  PLUSS_CHECK(
+      displacement.reshape(layout.flat_shape)
+              .mul(layout.fixed_mask)
+              .eq(0.0)
+              .all()
+              .item<bool>() &&
+          velocity.reshape(layout.flat_shape)
+              .mul(layout.fixed_mask)
+              .eq(0.0)
+              .all()
+              .item<bool>(),
+      "eng::structure::motion: initial support displacement and velocity "
+      "must be zero");
 
   const auto damp = [&](const Series &value) {
     return kernel.apply_mass(value)
@@ -1645,9 +1620,8 @@ MotionResult motion(const Frame &frame, const Series &load, const Series &time,
           .reshape(layout.flat_shape);
   const Series mass_preconditioner =
       mass_diagonal.mul(layout.free_mask).add(layout.fixed_mask);
-  if (!mass_preconditioner.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: a free degree of freedom has no mass");
+  PLUSS_CHECK(mass_preconditioner.gt(0.0).all().item<bool>(),
+              "eng::structure::motion: a free degree of freedom has no mass");
 
   const auto mass_apply = [&](const Series &flat) {
     return kernel
@@ -1697,10 +1671,10 @@ MotionResult motion(const Frame &frame, const Series &load, const Series &time,
   const Series initial_breakdown =
       initial_primary.breakdown.logical_or(initial_offset.breakdown)
           .squeeze(-1);
-  if (options.fail_on_nonconvergence && !initial_converged.all().item<bool>())
-    throw std::runtime_error(
-        "eng::structure::motion: initial acceleration solve did not "
-        "converge");
+  PLUSS_CHECK(!options.fail_on_nonconvergence ||
+                  initial_converged.all().item<bool>(),
+              "eng::structure::motion: initial acceleration solve did not "
+              "converge");
   Series acceleration =
       initial_solution.mul(layout.free_mask).reshape(layout.node_shape);
 
@@ -1794,10 +1768,10 @@ MotionResult motion(const Frame &frame, const Series &load, const Series &time,
         effective,
         [&](const Series &residual) { return residual.div(diagonal); }, rhs,
         {-1}, options.solve);
-    if (options.fail_on_nonconvergence &&
-        !step_solved.converged.all().item<bool>())
-      throw std::runtime_error(
-          "eng::structure::motion: effective step solve did not converge");
+    PLUSS_CHECK(
+        !options.fail_on_nonconvergence ||
+            step_solved.converged.all().item<bool>(),
+        "eng::structure::motion: effective step solve did not converge");
     const Series alpha_acceleration =
         step_solved.solution.mul(layout.free_mask).reshape(layout.node_shape);
     const Series next_displacement =
@@ -1841,45 +1815,42 @@ motion(const Frame &frame, const Series &load, const Series &time,
        const Fix &fix, const MotionState &initial,
        const NonlinearMotionOptions &options) {
   constexpr const char *operation = "eng::structure::motion";
-  if (!frame.density_.defined())
-    throw std::invalid_argument(
-        "eng::structure::motion: frame sections do not define density");
-  if (!time.defined() || time.dim() != 1 || time.numel() < 2 ||
-      !time.dtype().is_floating() ||
-      time.scalar_type() != frame.position_.scalar_type() ||
-      time.platform() != frame.position_.platform() ||
-      !time.isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: time must be a finite real floating vector "
-        "with at least two samples and the frame dtype and platform");
+  PLUSS_CHECK(frame.density_.defined(),
+              "eng::structure::motion: frame sections do not define density");
+  PLUSS_CHECK(
+      time.defined() && time.dim() == 1 && time.numel() >= 2 &&
+          time.dtype().is_floating() &&
+          time.scalar_type() == frame.position_.scalar_type() &&
+          time.platform() == frame.position_.platform() &&
+          time.isfinite().all().item<bool>(),
+      "eng::structure::motion: time must be a finite real floating vector "
+      "with at least two samples and the frame dtype and platform");
   const Series step = time.slice(0, 1).sub(time.slice(0, 0, -1));
-  if (!step.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: time samples must be strictly increasing");
-  if (!load.defined() || load.dim() < 3 || !load.dtype().is_floating() ||
-      load.size(-3) != time.numel() || load.size(-2) != frame.nodes_ ||
-      load.size(-1) != 3 ||
-      load.scalar_type() != frame.position_.scalar_type() ||
-      load.platform() != frame.position_.platform() ||
-      !load.isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: load must be finite real floating "
-        "[..., time, node, 3] with the frame dtype and platform");
-  if (fix.value.defined() && !fix.value.eq(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: nonlinear transient supports must be "
-        "homogeneous");
-  if (!(options.spectral_radius >= 0.0 && options.spectral_radius <= 1.0) ||
-      !std::isfinite(options.spectral_radius))
-    throw std::invalid_argument(
-        "eng::structure::motion: spectral_radius must be finite and in "
-        "[0, 1]");
-  if (!(options.mass_damping >= 0.0) || !std::isfinite(options.mass_damping) ||
-      !(options.stiffness_damping >= 0.0) ||
-      !std::isfinite(options.stiffness_damping))
-    throw std::invalid_argument(
-        "eng::structure::motion: damping coefficients must be finite and "
-        "non-negative");
+  PLUSS_CHECK(
+      step.gt(0.0).all().item<bool>(),
+      "eng::structure::motion: time samples must be strictly increasing");
+  PLUSS_CHECK(load.defined() && load.dim() >= 3 && load.dtype().is_floating() &&
+                  load.size(-3) == time.numel() &&
+                  load.size(-2) == frame.nodes_ && load.size(-1) == 3 &&
+                  load.scalar_type() == frame.position_.scalar_type() &&
+                  load.platform() == frame.position_.platform() &&
+                  load.isfinite().all().item<bool>(),
+              "eng::structure::motion: load must be finite real floating "
+              "[..., time, node, 3] with the frame dtype and platform");
+  PLUSS_CHECK(!fix.value.defined() || fix.value.eq(0.0).all().item<bool>(),
+              "eng::structure::motion: nonlinear transient supports must be "
+              "homogeneous");
+  PLUSS_CHECK(options.spectral_radius >= 0.0 &&
+                  options.spectral_radius <= 1.0 &&
+                  std::isfinite(options.spectral_radius),
+              "eng::structure::motion: spectral_radius must be finite and in "
+              "[0, 1]");
+  PLUSS_CHECK(options.mass_damping >= 0.0 &&
+                  std::isfinite(options.mass_damping) &&
+                  options.stiffness_damping >= 0.0 &&
+                  std::isfinite(options.stiffness_damping),
+              "eng::structure::motion: damping coefficients must be finite and "
+              "non-negative");
   validate_nonlinear_controls(
       options.max_iterations, options.max_line_search,
       options.relative_tolerance, options.absolute_tolerance,
@@ -1925,19 +1896,19 @@ motion(const Frame &frame, const Series &load, const Series &time,
                     "displacement", operation);
   Series velocity = inspect_state(initial.velocity, frame.position_, batch,
                                   frame.nodes_, "velocity", operation);
-  if (!displacement.reshape(layout.flat_shape)
-           .mul(layout.fixed_mask)
-           .eq(0.0)
-           .all()
-           .item<bool>() ||
-      !velocity.reshape(layout.flat_shape)
-           .mul(layout.fixed_mask)
-           .eq(0.0)
-           .all()
-           .item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: initial support displacement and velocity "
-        "must be zero");
+  PLUSS_CHECK(
+      displacement.reshape(layout.flat_shape)
+              .mul(layout.fixed_mask)
+              .eq(0.0)
+              .all()
+              .item<bool>() &&
+          velocity.reshape(layout.flat_shape)
+              .mul(layout.fixed_mask)
+              .eq(0.0)
+              .all()
+              .item<bool>(),
+      "eng::structure::motion: initial support displacement and velocity "
+      "must be zero");
 
   const auto damp = [&](const Series &value) {
     return linear_kernel.apply_mass(value)
@@ -1947,13 +1918,12 @@ motion(const Frame &frame, const Series &load, const Series &time,
   const Series mass_diagonal =
       linear_kernel.mass_diagonal(pluss::series::zeros_like(displacement))
           .reshape(layout.flat_shape);
-  if (!mass_diagonal.mul(layout.free_mask)
-           .add(layout.fixed_mask)
-           .gt(0.0)
-           .all()
-           .item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::motion: a free degree of freedom has no mass");
+  PLUSS_CHECK(mass_diagonal.mul(layout.free_mask)
+                  .add(layout.fixed_mask)
+                  .gt(0.0)
+                  .all()
+                  .item<bool>(),
+              "eng::structure::motion: a free degree of freedom has no mass");
   const auto mass_apply = [&](const Series &flat) {
     return linear_kernel
         .apply_mass(flat.mul(layout.free_mask).reshape(layout.node_shape))
@@ -2014,11 +1984,10 @@ motion(const Frame &frame, const Series &load, const Series &time,
       initial_primary.solution.sub(initial_offset.solution);
   const Series initial_converged =
       initial_primary.converged.logical_and(initial_offset.converged).squeeze(-1);
-  if (options.fail_on_nonconvergence &&
-      !initial_converged.all().item<bool>())
-    throw std::runtime_error(
-        "eng::structure::motion: initial acceleration solve did not "
-        "converge");
+  PLUSS_CHECK(!options.fail_on_nonconvergence ||
+                  initial_converged.all().item<bool>(),
+              "eng::structure::motion: initial acceleration solve did not "
+              "converge");
   Series acceleration =
       initial_solution.mul(layout.free_mask).reshape(layout.node_shape);
   Series initial_residual =
@@ -2195,11 +2164,10 @@ motion(const Frame &frame, const Series &load, const Series &time,
             .mul(layout.free_mask);
     residual_norm = state_norm(final_residual);
     step_converged = residual_norm.le(tolerance);
-    if (options.fail_on_nonconvergence &&
-        !step_converged.all().item<bool>())
-      throw std::runtime_error(
-          "eng::structure::motion: nonlinear effective step did not "
-          "converge");
+    PLUSS_CHECK(!options.fail_on_nonconvergence ||
+                    step_converged.all().item<bool>(),
+                "eng::structure::motion: nonlinear effective step did not "
+                "converge");
     const Series next_displacement =
         alpha_u.sub(current_displacement.mul(1.0 - alpha_f)).div(alpha_f);
     const Series next_velocity =
@@ -2235,52 +2203,50 @@ HarmonicResult harmonic(const Frame &frame, const Series &load,
                         const Series &omega, const Fix &fix,
                         const HarmonicOptions &options) {
   constexpr const char *operation = "eng::structure::harmonic";
-  if (!frame.density_.defined())
-    throw std::invalid_argument(
-        "eng::structure::harmonic: frame sections do not define density");
-  if (!omega.defined() || omega.dim() != 1 || omega.numel() == 0 ||
-      !omega.dtype().is_floating() ||
-      omega.scalar_type() != frame.position_.scalar_type() ||
-      omega.platform() != frame.position_.platform() ||
-      !omega.isfinite().all().item<bool>() || !omega.ge(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::harmonic: omega must be a non-empty, finite, "
-        "non-negative real vector with the frame dtype and platform");
-  if (!load.defined() || load.dim() < 3 ||
-      (!load.dtype().is_floating() && !load.dtype().is_complex()) ||
-      load.size(-3) != omega.numel() || load.size(-2) != frame.nodes_ ||
-      load.size(-1) != 3 ||
-      !matches_precision(frame.position_.scalar_type(), load.scalar_type()) ||
-      load.platform() != frame.position_.platform() || !finite_numeric(load))
-    throw std::invalid_argument(
-        "eng::structure::harmonic: load must be finite [..., frequency, "
-        "node, 3] with the frame precision and platform");
-  if (!(options.mass_damping >= 0.0) ||
-      !std::isfinite(options.mass_damping) ||
-      !(options.stiffness_damping >= 0.0) ||
-      !std::isfinite(options.stiffness_damping))
-    throw std::invalid_argument(
-        "eng::structure::harmonic: damping coefficients must be finite and "
-        "non-negative");
+  PLUSS_CHECK(frame.density_.defined(),
+              "eng::structure::harmonic: frame sections do not define density");
+  PLUSS_CHECK(omega.defined() && omega.dim() == 1 && omega.numel() != 0 &&
+                  omega.dtype().is_floating() &&
+                  omega.scalar_type() == frame.position_.scalar_type() &&
+                  omega.platform() == frame.position_.platform() &&
+                  omega.isfinite().all().item<bool>() &&
+                  omega.ge(0.0).all().item<bool>(),
+              "eng::structure::harmonic: omega must be a non-empty, finite, "
+              "non-negative real vector with the frame dtype and platform");
+  PLUSS_CHECK(load.defined() && load.dim() >= 3 &&
+                  (load.dtype().is_floating() || load.dtype().is_complex()) &&
+                  load.size(-3) == omega.numel() &&
+                  load.size(-2) == frame.nodes_ && load.size(-1) == 3 &&
+                  matches_precision(frame.position_.scalar_type(),
+                                    load.scalar_type()) &&
+                  load.platform() == frame.position_.platform() &&
+                  finite_numeric(load),
+              "eng::structure::harmonic: load must be finite [..., frequency, "
+              "node, 3] with the frame precision and platform");
+  PLUSS_CHECK(
+      options.mass_damping >= 0.0 && std::isfinite(options.mass_damping) &&
+          options.stiffness_damping >= 0.0 &&
+          std::isfinite(options.stiffness_damping),
+      "eng::structure::harmonic: damping coefficients must be finite and "
+      "non-negative");
 
   const ScalarType dtype = complex_dtype(frame.position_.scalar_type());
   const Series force = phasor(load, dtype);
   Fix harmonic_fix{fix.node, fix.axis, {}};
   if (fix.value.defined()) {
-    if (fix.value.dim() < 1 ||
-        (!fix.value.dtype().is_floating() &&
-         !fix.value.dtype().is_complex()) ||
-        fix.value.size(-1) != static_cast<std::int64_t>(fix.node.size()) ||
-        !matches_precision(frame.position_.scalar_type(),
-                           fix.value.scalar_type()) ||
-        fix.value.platform() != frame.position_.platform() ||
-        !finite_numeric(fix.value))
-      throw std::invalid_argument(
-          "eng::structure::harmonic: support amplitudes must be finite "
-          "[..., constrained dof] with the frame precision and platform");
-    if (!fix.value.abs().eq(0.0).all().item<bool>())
-      throw std::invalid_argument(
-          "eng::structure::harmonic: support amplitudes must be zero");
+    PLUSS_CHECK(fix.value.dim() >= 1 &&
+                    (fix.value.dtype().is_floating() ||
+                     fix.value.dtype().is_complex()) &&
+                    fix.value.size(-1) ==
+                        static_cast<std::int64_t>(fix.node.size()) &&
+                    matches_precision(frame.position_.scalar_type(),
+                                      fix.value.scalar_type()) &&
+                    fix.value.platform() == frame.position_.platform() &&
+                    finite_numeric(fix.value),
+                "eng::structure::harmonic: support amplitudes must be finite "
+                "[..., constrained dof] with the frame precision and platform");
+    PLUSS_CHECK(fix.value.abs().eq(0.0).all().item<bool>(),
+                "eng::structure::harmonic: support amplitudes must be zero");
     harmonic_fix.value = phasor(fix.value.unsqueeze(-2), dtype);
   }
 
@@ -2330,20 +2296,19 @@ HarmonicResult harmonic(const Frame &frame, const Series &load,
           .reshape(layout.flat_shape);
   const Series free = layout.free_mask.real();
   const Series fixed = layout.fixed_mask.real();
-  if (!stiffness_diagonal.mul(free).add(fixed).gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::structure::harmonic: a free degree of freedom has no "
-        "stiffness; add a support or load-bearing element");
+  PLUSS_CHECK(
+      stiffness_diagonal.mul(free).add(fixed).gt(0.0).all().item<bool>(),
+      "eng::structure::harmonic: a free degree of freedom has no "
+      "stiffness; add a support or load-bearing element");
 
   const Series rhs = layout.load.reshape(layout.flat_shape).mul(layout.free_mask);
   const auto solved = pluss::subsp::math::krylov::gmres(
       apply_flat, rhs, {-1}, options.solve);
-  if (options.fail_on_nonconvergence &&
-      !solved.converged.all().item<bool>())
-    throw std::runtime_error(
-        "eng::structure::harmonic: dynamic stiffness solve did not "
-        "converge; a sampled frequency may be singular or poorly "
-        "conditioned");
+  PLUSS_CHECK(!options.fail_on_nonconvergence ||
+                  solved.converged.all().item<bool>(),
+              "eng::structure::harmonic: dynamic stiffness solve did not "
+              "converge; a sampled frequency may be singular or poorly "
+              "conditioned");
 
   const Series displacement =
       solved.solution.mul(layout.free_mask).reshape(layout.node_shape);

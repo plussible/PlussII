@@ -134,7 +134,7 @@ int main() {
     try {
       (void)f(v);
     } catch (const pluss::Error &e) {
-      const std::string text(e.what());
+      const std::string text(e.message());
       out.writeln("log1p(", v, "):", text.substr(0, text.find('\n')));
     }
   }

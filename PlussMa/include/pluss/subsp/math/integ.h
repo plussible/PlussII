@@ -15,7 +15,7 @@
 //   Quadra     -- "a square/quarter" (Latin), root of "quadrature". The
 //                 deterministic engine: composite Trapezoidal, Simpson, and
 //                 panelled Gauss-Legendre rules, plus the sampled-data
-//                 trapezoid()/cumulative_trapezoid() pair (torch parity).
+//                 trapezoid()/cumulative_trapezoid() pair.
 //   Aleatoria  -- "of chance/dice" (Latin, root of "aleatory"). The Monte
 //                 Carlo engine: vectorized uniform (optionally stratified)
 //                 sampling, 1-D and N-D.
@@ -188,7 +188,7 @@ inline double scalar_magnitude_(const Series& x) {
 }  // namespace detail
 
 // ---------------------------------------------------------------------
-// Sampled-data integration (torch parity): trapezoid()/cumulative_
+// Sampled-data integration: trapezoid()/cumulative_
 // trapezoid(). The canonical implementation lives as a genuine `Series`
 // method (PlussQit -- see Series::trapezoid/Series::cumulative_trapezoid
 // in CodeM/core/Series.h + OpsInternal.cpp), not here: PlussMa depends on
@@ -220,12 +220,7 @@ inline double scalar_magnitude_(const Series& x) {
 // for complex y with no extra work (these formulas are pure linear
 // combination -- no ordering/isfinite-style operation appears anywhere in
 // them, unlike the optimizer-layer complex fixes elsewhere in this
-// codebase). Matches torch.trapezoid/torch.cumulative_trapezoid's own
-// calling convention too: real torch's native_functions.yaml declares
-// these with no `variants:` line (defaults to function-only, no Tensor
-// method in real torch) and no `dispatch:` entry either, meaning torch
-// itself implements them compositionally from other primitives rather
-// than a dedicated kernel -- the same approach taken here.
+// codebase).
 // ---------------------------------------------------------------------
 
 inline Series trapezoid(const Series& y, const Series& x, std::int64_t dim = -1) {
@@ -400,8 +395,7 @@ inline Series quadra_gauss_legendre_(const IntegrandFn& fn, double a, double b, 
 
 // ---------------------------------------------------------------------
 // Semi-infinite/infinite domain support, via the standard change-of-
-// variables substitutions (the same technique real torch/JAX quadrature
-// libraries use, and the concrete thing needed for Fourier/characteristic-
+// variables substitutions (the standard technique, and the concrete thing needed for Fourier/characteristic-
 // function-style integrands over [0, infinity) or (-infinity, infinity) --
 // PlussMa/Finance's Heston/Bates characteristic-function inversion
 // integrals currently sidestep this need entirely by manually truncating

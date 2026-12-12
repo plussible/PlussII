@@ -222,8 +222,8 @@ int main() {
   capped.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(frame, grid(nodal, 3), wall, capped);
-  } catch (const std::exception &e) {
-    std::cout << "one iteration per step, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "one iteration per step, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -239,7 +239,6 @@ tolerance 1e-12, 5 steps: tip down / L 0.3491, iterations 84, cutbacks 0
 one iteration per step, failure off: load factor reached 0.0000, converged false
 one iteration per step, failure on: eng::structure::solve: nonlinear equilibrium did not converge before the load-step cutback limit
 ```
-
 <!-- apiref:toctree:start -->
 ```{toctree}
 :maxdepth: 2

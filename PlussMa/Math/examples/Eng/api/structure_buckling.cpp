@@ -54,7 +54,7 @@ int main() {
   pull[3 * members] = 1000.0;
   try {
     (void)structure::buckling(column, grid(pull, 3), {{0, 0, members}, {0, 1, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "tensile reference load: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "tensile reference load: " << e.message() << "\n";
   }
 }

@@ -294,10 +294,8 @@ int main() {
   const auto growing = lti::state(scalar(1.0), scalar(1.0), scalar(1.0), scalar(0.0));
   try {
     (void)lti::gram(growing, lti::Gram::Reach);
-  } catch (const std::exception &e) {
-    std::string text(e.what());
-    if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-    out.writeln(text);
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

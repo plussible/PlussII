@@ -6,6 +6,7 @@
 // minimisation with `negated_objective = true` so the caller can flip the reported value back.
 
 #include "pluss/subsp/math/lp/sparse.h"
+#include "CodeM/core/Errors.h"
 
 #include <fstream>
 #include <map>
@@ -122,8 +123,7 @@ inline MpsModel read_mps(std::istream &in, bool fixed = false) {
           m.cost[static_cast<std::size_t>(j)] = v;
         } else {
           auto it = row_id.find(tok[k]);
-          if (it == row_id.end())
-            throw std::runtime_error("mps: unknown row " + tok[k]);
+          PLUSS_CHECK(it != row_id.end(), "mps: unknown row " + tok[k]);
           if (it->second >= 0) {
             tr.push_back(it->second);
             tc.push_back(j);
@@ -162,7 +162,7 @@ inline MpsModel read_mps(std::istream &in, bool fixed = false) {
         cname = tok[1];
         v = std::stod(tok[2]);
       } else {
-        throw std::runtime_error("mps: malformed BOUNDS line: " + line);
+        PLUSS_FAIL("mps: malformed BOUNDS line: " + line);
       }
       auto it = col_id.find(cname);
       if (it == col_id.end())
@@ -229,8 +229,7 @@ inline MpsModel read_mps(std::istream &in, bool fixed = false) {
 // Reads a file; fixed format (names with spaces) is detected from the ROWS section (free format has exactly two fields per row line).
 inline MpsModel read_mps_file(const std::string &path) {
   std::ifstream f(path);
-  if (!f)
-    throw std::runtime_error("mps: cannot open " + path);
+  PLUSS_CHECK(f, "mps: cannot open " + path);
   bool fixed = false, in_rows = false;
   std::string line;
   while (std::getline(f, line)) {

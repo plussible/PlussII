@@ -178,11 +178,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   report([&] { (void)actuarial::models::credibility_blend(pluss::make_series({0.9, 0.6}), pluss::make_series({0.65}), pluss::make_series({50.0, 400.0}), 100.0); });

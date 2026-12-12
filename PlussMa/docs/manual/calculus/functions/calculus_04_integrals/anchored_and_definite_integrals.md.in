@@ -126,7 +126,7 @@ static void attempt(OutputEngine &out, const char *label, const std::function<vo
     call();
     out.writeln(label, "-> no error");
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln(label, "->", text.substr(0, text.find('\n')));
   }
 }

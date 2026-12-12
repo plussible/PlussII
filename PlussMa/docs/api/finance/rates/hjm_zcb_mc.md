@@ -178,14 +178,14 @@ int main() {
   const rt::HjmParams p;
   try {
     (void)(rt::hjm_zcb_mc(0.0, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
   try {
     (void)(rt::hjm_zcb_mc(10.0, p, 100, 10));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

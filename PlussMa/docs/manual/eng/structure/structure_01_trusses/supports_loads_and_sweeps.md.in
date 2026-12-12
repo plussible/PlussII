@@ -77,8 +77,8 @@ static void report(const char *what, const std::function<void()> &solve) {
   try {
     solve();
     std::cout << what << ": solved\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -284,8 +284,8 @@ int main() {
   out.writeln("right foot pinned: apex drop (mm) ", -1000.0 * flat(st::solve(triangle, load, {{0, 0, 1, 1}, {0, 1, 0, 1}, {}}).displacement)[5]);
   try {
     (void)st::solve(triangle, load, {{0, 0, 1}, {0, 1, 1}, {}});
-  } catch (const std::exception &e) {
-    std::cout << "right foot on a roller: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "right foot on a roller: " << e.message() << "\n";
   }
 }
 ```

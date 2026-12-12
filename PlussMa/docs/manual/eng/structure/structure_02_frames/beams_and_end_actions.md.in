@@ -284,8 +284,8 @@ int main() {
   // 3. a member load must have one entry per member
   try {
     (void)st::solve(frame, no_nodal_load, st::MemberLoad{vec({-100.0, -100.0}), {}}, wall);
-  } catch (const std::exception &e) {
-    std::cout << "two entries for one member: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "two entries for one member: " << e.message() << "\n";
   }
 }
 ```

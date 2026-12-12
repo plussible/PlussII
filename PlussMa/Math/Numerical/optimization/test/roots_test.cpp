@@ -78,7 +78,7 @@ void test_rates_and_tolerances() {
   const auto bad = roots::bisect([](const Series &x) { return x.square().add(1.0); }, vec({-1.0}), vec({1.0}));
   expect(!bad.bracketed, "missing sign change is flagged");
   bool threw = false;
-  try { (void)roots::bisect([](const Series &x) { return x; }, vec({0.0, 1.0}), vec({1.0})); } catch (const std::invalid_argument &) { threw = true; }
+  try { (void)roots::bisect([](const Series &x) { return x; }, vec({0.0, 1.0}), vec({1.0})); } catch (const pluss::Error &) { threw = true; }
   expect(threw, "shape mismatch rejected");
 }
 

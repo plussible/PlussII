@@ -265,8 +265,8 @@ int main() {
   try {
     const auto wrong = optim::constraints().lbs(pluss::make_series(std::vector<double>{0.0, 0.0}, {2}).to(f64));
     (void)optim::optima(objective, start, {}, wrong);
-  } catch (const std::exception& e) {
-    std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    std::string message = e.message();
     std::cout << "refused: " << message.substr(0, message.find('\n')) << "\n";
   }
 
@@ -314,7 +314,7 @@ Output
 ```text
 exit flag: -5
 converged: false
-message: objective autodiff callback failed: optim: the objective must return a single number, but it returned 2 values; reduce it with sum() or mean()
+message: objective autodiff callback failed: optim: the objective must return a single number, but it returned 2 values; reduce it with sum() or mean() diagnostic=invalid-callback-contract measure=0.000e+00 reference=0.000e+00.
 ```
 `optima` does not throw here: it returns a result with exit flag `-5` and an explanation, so a calling program can inspect it. `converged` is false because the exit flag is not `Converged`.
 

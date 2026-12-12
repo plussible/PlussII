@@ -196,8 +196,8 @@ int main() {
     try {
       call();
       out.writeln(std::string(what) + ": accepted");
-    } catch (const std::exception &e) {
-      std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      std::string message = e.message();
       out.writeln(std::string(what) + ": " + message.substr(0, message.find('\n')));
     }
   };

@@ -228,8 +228,8 @@ int main() {
   const double S = 100.0, K = 100.0, r = 0.05, q = 0.02, T = 1.0, v = 0.2;
   try {
     (void)(bs(prc::OptionType::Auto, S, K, r, q, T, v));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

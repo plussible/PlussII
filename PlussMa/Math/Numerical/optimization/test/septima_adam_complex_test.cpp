@@ -8,7 +8,7 @@
 //
 //   1. `adam_step_inplace`'s second-moment accumulator used `g.mul(g)`
 //      (= g^2, itself complex) instead of tracking the real and imaginary
-//      channels independently -- NOT the same quantity as torch's own
+//      channels independently -- NOT the same quantity as the standard
 //      complex-Adam convention (real division mixes real/imaginary parts,
 //      so no single intermediate fix works; the whole formula has to run
 //      twice, once per channel -- see optim.h's detail::view_as_real_ for
@@ -201,8 +201,8 @@ int main() {
     }
   }
 
-  // 3) Same oracle values already verified live against real torch for
-  // PlussAI/NodeK's Adam (project_plussai_optim_float64_support memory) --
+  // 3) Same oracle values already verified for
+  // PlussAI/NodeK's Adam --
   // Septima's adam_step_inplace implements the identical non-capturable,
   // non-clipped formula shape, so the same single-step numbers must hold
   // here too.

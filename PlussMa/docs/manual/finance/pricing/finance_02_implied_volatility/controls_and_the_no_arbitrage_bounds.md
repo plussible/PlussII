@@ -310,8 +310,8 @@ int main() {
     try {
       bs_iv(prc::Call, 9.41, 100.0, 100.0, 0.03, 0.0, 1.0, options);
       out.writeln(label, "-> no error");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       const auto start = message.find("implied_vol: ") + 13;
       out.writeln(label, "->", message.substr(start, message.find('\n') - start));
     }
@@ -323,8 +323,8 @@ int main() {
   attempt("vega_floor = 0        ", [](prc::ImpliedVolOptions &o) { o.vega_floor = 0.0; });
   try {
     bs_iv(prc::OptionType::Auto, 9.41, 100.0, 100.0, 0.03, 0.0, 1.0);
-  } catch (const std::exception &e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     const auto start = message.find("implied_vol: ") + 13;
     out.writeln("OptionType::Auto      ->", message.substr(start, message.find('\n') - start));
   }
@@ -343,7 +343,7 @@ upper_vol below lower  -> upper_vol must be finite and > lower_vol
 tolerance = 0          -> tolerance must be finite and > 0
 max_iterations = 0     -> max_iterations must be > 0
 vega_floor = 0         -> vega_floor must be finite and > 0
-is_call must be defined OptionType::Auto
+OptionType::Auto      -> is_call must be defined
 ```
 
 A call 120% out of the money five weeks from expiry is worth 9 × 10⁻¹⁷, and its vega is 2 × 10⁻¹⁴, nearly nothing. Newton still recovers the volatility to 6 × 10⁻⁹ for every `vega_floor`, because where its step is unusable it falls back to a bisection step. Every invalid setting is rejected with the message shown, and so is `OptionType::Auto` with no `is_call` flag to say which options are calls.

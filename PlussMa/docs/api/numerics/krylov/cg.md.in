@@ -43,7 +43,7 @@ A [`CgResult`](CgResult.md).
 
 ## Errors
 
-- An undefined, empty, non-floating or non-finite `rhs`, a starting guess of the wrong shape, or invalid options throws (`std::invalid_argument`).
+- An undefined, empty, non-floating or non-finite `rhs`, a starting guess of the wrong shape, or invalid options throws (`pluss::Error`).
 
 ## Practical Examples
 

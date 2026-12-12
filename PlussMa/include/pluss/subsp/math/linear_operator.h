@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pluss/codem/series_factory.h"
+#include "CodeM/core/Errors.h"
 
 #include <cstdint>
 #include <stdexcept>
@@ -20,41 +21,37 @@ public:
       : rows_(rows), columns_(columns), row_index_(std::move(row_index)),
         column_index_(std::move(column_index)), values_(std::move(values)) {
     constexpr const char *operation = "math::linear_operator::CooMap";
-    if (rows_ <= 0 || columns_ <= 0)
-      throw std::invalid_argument(std::string(operation) +
-                                  ": dimensions must be positive");
-    if (!row_index_.defined() || !column_index_.defined() ||
-        !values_.defined() || row_index_.dim() != 1 ||
-        column_index_.dim() != 1 || values_.dim() != 1 ||
-        row_index_.scalar_type() != ScalarType::Int64 ||
-        column_index_.scalar_type() != ScalarType::Int64 ||
-        row_index_.numel() != column_index_.numel() ||
-        row_index_.numel() != values_.numel())
-      throw std::invalid_argument(
-          std::string(operation) +
-          ": row, column, and value arrays must be equally sized vectors; "
-          "indices must be Int64");
-    if (!values_.dtype().is_floating() && !values_.dtype().is_complex())
-      throw std::invalid_argument(std::string(operation) +
-                                  ": values must be floating or complex");
-    if (values_.numel() == 0)
-      throw std::invalid_argument(std::string(operation) +
-                                  ": at least one nonzero is required");
+    PLUSS_CHECK(rows_ > 0 && columns_ > 0,
+                std::string(operation) + ": dimensions must be positive");
+    PLUSS_CHECK(
+        row_index_.defined() && column_index_.defined() && values_.defined() &&
+            row_index_.dim() == 1 && column_index_.dim() == 1 &&
+            values_.dim() == 1 &&
+            row_index_.scalar_type() == ScalarType::Int64 &&
+            column_index_.scalar_type() == ScalarType::Int64 &&
+            row_index_.numel() == column_index_.numel() &&
+            row_index_.numel() == values_.numel(),
+        std::string(operation) +
+            ": row, column, and value arrays must be equally sized vectors; "
+            "indices must be Int64");
+    PLUSS_CHECK(values_.dtype().is_floating() || values_.dtype().is_complex(),
+                std::string(operation) +
+                    ": values must be floating or complex");
+    PLUSS_CHECK(values_.numel() != 0,
+                std::string(operation) + ": at least one nonzero is required");
     const bool finite = values_.dtype().is_complex()
                             ? values_.real().isfinite().all().item<bool>() &&
                                   values_.imag().isfinite().all().item<bool>()
                             : values_.isfinite().all().item<bool>();
-    if (!finite)
-      throw std::invalid_argument(std::string(operation) +
-                                  ": values must be finite");
+    PLUSS_CHECK(finite, std::string(operation) + ": values must be finite");
     const Series cpu_rows = row_index_.to(Platform::CPU);
     const Series cpu_columns = column_index_.to(Platform::CPU);
-    if (cpu_rows.min().item<std::int64_t>() < 0 ||
-        cpu_rows.max().item<std::int64_t>() >= rows_ ||
-        cpu_columns.min().item<std::int64_t>() < 0 ||
-        cpu_columns.max().item<std::int64_t>() >= columns_)
-      throw std::out_of_range(std::string(operation) +
-                              ": an index lies outside the map dimensions");
+    PLUSS_CHECK(cpu_rows.min().item<std::int64_t>() >= 0 &&
+                    cpu_rows.max().item<std::int64_t>() < rows_ &&
+                    cpu_columns.min().item<std::int64_t>() >= 0 &&
+                    cpu_columns.max().item<std::int64_t>() < columns_,
+                std::string(operation) +
+                    ": an index lies outside the map dimensions");
     row_index_ = row_index_.to(values_.platform());
     column_index_ = column_index_.to(values_.platform());
   }
@@ -70,14 +67,13 @@ public:
 
   [[nodiscard]] Series apply(const Series &input) const {
     constexpr const char *operation = "math::linear_operator::CooMap::apply";
-    if (!input.defined() || input.dim() < 1 || input.size(-1) != columns_)
-      throw std::invalid_argument(std::string(operation) +
-                                  ": input must have shape [..., columns]");
-    if ((!input.dtype().is_floating() && !input.dtype().is_complex()) ||
-        input.platform() != values_.platform())
-      throw std::invalid_argument(
-          std::string(operation) +
-          ": input and values must be numeric and share a platform");
+    PLUSS_CHECK(
+        input.defined() && input.dim() >= 1 && input.size(-1) == columns_,
+        std::string(operation) + ": input must have shape [..., columns]");
+    PLUSS_CHECK((input.dtype().is_floating() || input.dtype().is_complex()) &&
+                    input.platform() == values_.platform(),
+                std::string(operation) +
+                    ": input and values must be numeric and share a platform");
 
     std::vector<std::int64_t> index_shape(static_cast<std::size_t>(input.dim()),
                                           1);
@@ -101,10 +97,10 @@ public:
   }
 
   [[nodiscard]] Series apply_columns(const Series &input) const {
-    if (!input.defined() || input.dim() < 2 || input.size(-2) != columns_)
-      throw std::invalid_argument(
-          "math::linear_operator::CooMap::apply_columns: input must have "
-          "shape [..., columns, lanes]");
+    PLUSS_CHECK(input.defined() && input.dim() >= 2 &&
+                    input.size(-2) == columns_,
+                "math::linear_operator::CooMap::apply_columns: input must have "
+                "shape [..., columns, lanes]");
     return apply(input.transpose(-2, -1)).transpose(-2, -1);
   }
 

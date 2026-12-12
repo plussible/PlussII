@@ -944,6 +944,15 @@ pluss::table::Shelf infer_shelf_from_raw_csv_column(std::string_view col_name,
 pluss::table::Shelf infer_shelf_from_raw_csv_column(const pluss::loader::CsvRawColumn& column,
                                                        const pluss::loader::ReadCsvOptions& options,
                                                        bool prefer_numeric_over_bool) {
+  // A stored type stands unless the caller says otherwise. A column whose cells were cut or padded after reading no
+  // longer matches what was stored, and is worked out from its text.
+  if (column.stored.has_value() && static_cast<std::size_t>(column.stored->size()) == column.values.size() &&
+      !options.dtype.contains(column.name) && options.na_values.empty() &&
+      std::find(options.parse_dates.begin(), options.parse_dates.end(), column.name) == options.parse_dates.end() &&
+      std::find(options.parse_dates_idx.begin(), options.parse_dates_idx.end(), column.source_index) ==
+          options.parse_dates_idx.end()) {
+    return *column.stored;
+  }
   auto dtype_lower = dtype_lower_from_options(options);
   if (column.note_values.has_value()) {
     return infer_column_note_shelf(column.name,

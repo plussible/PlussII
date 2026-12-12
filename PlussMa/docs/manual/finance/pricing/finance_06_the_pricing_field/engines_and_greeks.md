@@ -240,8 +240,8 @@ int main() {
   field.controls.fft.mode = fin::pricing::HestonCfMode::Original;
   try {
     out.writeln("          fft, original form   ", field.price().price.items<double>());
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln("          fft, original form    refused:", text.substr(text.find("the transform"), 56), "...");
   }
 }
@@ -524,8 +524,8 @@ int main() {
   field.controls.risk = mod::Risk::All;
   try {
     field.price();
-  } catch (const std::exception &e) {
-    std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    std::string message = e.message();
     out.writeln(message.substr(0, message.find('\n')));
   }
 }

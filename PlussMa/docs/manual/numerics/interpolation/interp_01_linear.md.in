@@ -18,7 +18,7 @@ Series interp::linear(const Series& coordinate, const Series& values, const Seri
 | `query` | a scalar or a one-dimensional vector of `m` points; the same floating dtype as `coordinate` |
 | result | the shape of `values` with its last axis replaced by `m` (or removed for a scalar query) |
 
-All inputs must be finite and on the same platform; violations throw `std::invalid_argument`.
+All inputs must be finite and on the same platform; violations throw `pluss::Error`.
 
 `EdgeMode` decides what a query outside `[coordinate[0], coordinate[n-1]]` returns:
 
@@ -26,7 +26,7 @@ All inputs must be finite and on the same platform; violations throw `std::inval
 |---|---|
 | `Clamp` (default) | the nearest end value |
 | `Linear` | the line through the first (or last) two points, continued |
-| `Error` | throws `std::out_of_range` |
+| `Error` | throws `pluss::Error` |
 
 ## Programs
 

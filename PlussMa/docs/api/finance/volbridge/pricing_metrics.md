@@ -165,8 +165,8 @@ int main() {
   const fin::volatility::Ngarch11Params p{.omega = 0.02, .alpha = 0.3, .beta = 0.8, .gamma = 0.5};
   try {
     (void)(fin::pricing::pricing_metrics(pluss::make_series({0.1, 0.2, -0.1}), p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

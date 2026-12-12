@@ -38,7 +38,7 @@ A `StaticResult` for a truss, a `FrameResult` for the linear frame forms, a `Non
 
 ## Errors
 
-Throws `std::invalid_argument` for a malformed or non-finite load, a load that does not share the structure's dtype and platform, an empty or inconsistent `Fix`, a degree of freedom named twice or out of range, or a free degree of freedom with no stiffness. Throws `std::runtime_error` when the iteration cannot finish: the message says whether the structure is a mechanism or the iteration budget ran out, and a nonlinear continuation that stops short reports its load factor. `fail_on_nonconvergence = false` returns the diagnostics instead.
+Throws `pluss::Error` for a malformed or non-finite load, a load that does not share the structure's dtype and platform, an empty or inconsistent `Fix`, a degree of freedom named twice or out of range, or a free degree of freedom with no stiffness. It also throws it when the iteration cannot finish: the message says whether the structure is a mechanism or the iteration budget ran out, and a nonlinear continuation that stops short reports its load factor. `fail_on_nonconvergence = false` returns the diagnostics instead.
 
 ## Interpretation and Use
 

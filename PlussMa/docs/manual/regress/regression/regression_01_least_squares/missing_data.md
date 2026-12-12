@@ -82,8 +82,8 @@ int main() {
   auto attempt = [&](const char *label, auto &&fit) {
     try {
       fit();
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };

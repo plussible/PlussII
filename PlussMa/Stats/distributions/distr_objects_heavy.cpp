@@ -8,6 +8,7 @@
 #include "distr_object_detail.h"
 
 #include "pluss/tils/kit/scalar_cast.h"
+#include "CodeM/core/Errors.h"
 
 #include <cmath>
 #include <limits>
@@ -30,8 +31,8 @@ double zeta_(double s) {
 }
 
 [[noreturn]] void no_moment_(const char* who, const char* condition, std::int64_t order) {
-  throw std::invalid_argument(std::string(who) + "::cumulant: the moment of order " + std::to_string(order) +
-                              " does not exist; it needs " + condition);
+  PLUSS_FAIL(std::string(who) + "::cumulant: the moment of order " + std::to_string(order) +
+             " does not exist; it needs " + condition);
 }
 
 // ---- the five families: kind, parameters, exact raw moments --------------------------------------------------
@@ -125,7 +126,7 @@ template <class Info, class Obj>
 Series cgf_(const Obj& o, const Series& t) {
   const auto tv = t.to(pluss::pCPU, ScalarType::Float64).contiguous().reshape({t.numel()}).host<double>().array().data;
   for (double v : tv)
-    if (v > 0.0) throw std::invalid_argument(std::string(Info::name) + "::cgf: the moment generating function does not exist for t > 0");
+    if (v > 0.0) PLUSS_FAIL(std::string(Info::name) + "::cgf: the moment generating function does not exist for t > 0");
   const auto p = params_of_(o);
   std::vector<double> out;
   out.reserve(tv.size());
@@ -156,7 +157,7 @@ Series loglik_(dst::Kind kind, const std::vector<double>& p, const Series& x) {
 
 std::vector<double> vcov_checked_(dst::Kind kind, const std::vector<double>& p, const Series& x, const char* who) {
   auto v = detail::generic_vcov_(kind, p, x);
-  if (v.empty()) throw std::runtime_error(std::string(who) + ": the observed information is not positive definite at the estimate");
+  PLUSS_CHECK(!v.empty(), std::string(who) + ": the observed information is not positive definite at the estimate");
   return v;
 }
 
@@ -180,7 +181,7 @@ double normal_quantile_(double p) {
 }
 
 Series confint_series_(const std::vector<double>& est, const std::vector<double>& v, double level, const char* who) {
-  if (!(level > 0.0 && level < 1.0)) throw std::invalid_argument(std::string(who) + ": level must be in (0, 1)");
+  PLUSS_CHECK(level > 0.0 && level < 1.0, std::string(who) + ": level must be in (0, 1)");
   const double z = normal_quantile_(0.5 + 0.5 * level);
   const std::size_t n = est.size();
   std::vector<double> out;
@@ -215,13 +216,13 @@ Series Pareto::cgf(const Series& t) const { return cgf_<ParetoInfo>(*this, t); }
 Series Pareto::cumulant(std::int64_t order) const { return cumulant_<ParetoInfo>(*this, order); }
 ParetoFit Pareto::MLE(const Series& x) const {
   const auto v = x.to(pluss::pCPU, ScalarType::Float64).contiguous().reshape({x.numel()}).host<double>().array().data;
-  if (v.empty()) throw std::invalid_argument("Pareto::MLE: no observations");
+  PLUSS_CHECK(!v.empty(), "Pareto::MLE: no observations");
   double xm = v.front();
   for (double e : v) xm = std::min(xm, e);
-  if (!(xm > 0.0)) throw std::invalid_argument("Pareto::MLE: the observations must be positive");
+  PLUSS_CHECK(xm > 0.0, "Pareto::MLE: the observations must be positive");
   double s = 0.0;
   for (double e : v) s += std::log(e / xm);
-  if (!(s > 0.0)) throw std::runtime_error("Pareto::MLE: the observations are all equal");
+  PLUSS_CHECK(s > 0.0, "Pareto::MLE: the observations are all equal");
   return ParetoFit{xm, static_cast<double>(v.size()) / s, true, 0};
 }
 Pareto ParetoFit::model() const { return Pareto{xm, alpha}; }

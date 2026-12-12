@@ -115,8 +115,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      const std::string text(e.what());
+    } catch (const pluss::Error &e) {
+      const std::string text(e.message());
       out.writeln(text.substr(0, text.find('\n')));
     }
   };

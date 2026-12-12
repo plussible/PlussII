@@ -143,11 +143,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   const actuarial::Mortality certain = actuarial::mortality::from_qx(pluss::make_series({0.5, 1.0}));
@@ -162,7 +159,7 @@ Output
 ```text
 survival is fine: [1.000000, 0.500000, 0.000000]
 force_qx: qx must lie in [0,1)
-Mortality is undefined
+Mortality is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 ## See Also

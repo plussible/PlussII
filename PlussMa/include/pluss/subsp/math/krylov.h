@@ -2,6 +2,7 @@
 
 #include "pluss/codem/series_factory.h"
 #include "pluss/subsp/linearalg/linearalg.h"
+#include "CodeM/core/Errors.h"
 
 #include <cmath>
 #include <cstdint>
@@ -68,21 +69,18 @@ namespace detail {
 inline std::vector<std::int64_t>
 normalized_dims(const Series &value, const std::vector<std::int64_t> &dims,
                 const char *operation) {
-  if (dims.empty())
-    throw std::invalid_argument(std::string(operation) +
-                                ": reduction axes must not be empty");
+  PLUSS_CHECK(!dims.empty(),
+              std::string(operation) + ": reduction axes must not be empty");
   std::vector<std::int64_t> normalized;
   normalized.reserve(dims.size());
   for (std::int64_t axis : dims) {
     if (axis < 0)
       axis += value.dim();
-    if (axis < 0 || axis >= value.dim())
-      throw std::out_of_range(std::string(operation) +
-                              ": reduction axis is out of range");
+    PLUSS_CHECK(axis >= 0 && axis < value.dim(),
+                std::string(operation) + ": reduction axis is out of range");
     for (const std::int64_t existing : normalized)
-      if (existing == axis)
-        throw std::invalid_argument(std::string(operation) +
-                                    ": reduction axes must be unique");
+      PLUSS_CHECK(existing != axis,
+                  std::string(operation) + ": reduction axes must be unique");
     normalized.push_back(axis);
   }
   return normalized;
@@ -99,20 +97,17 @@ inline bool same_layout(const Series &lhs, const Series &rhs) noexcept {
 }
 
 inline void validate_options(const CgOptions &options) {
-  if (options.max_iterations < 0)
-    throw std::invalid_argument(
-        "math::krylov::cg: max_iterations must be non-negative");
-  if (options.check_interval < 0)
-    throw std::invalid_argument(
-        "math::krylov::cg: check_interval must be non-negative");
-  if (!(options.relative_tolerance >= 0.0) ||
-      !std::isfinite(options.relative_tolerance) ||
-      !(options.absolute_tolerance >= 0.0) ||
-      !std::isfinite(options.absolute_tolerance) ||
-      !(options.curvature_tolerance >= 0.0) ||
-      !std::isfinite(options.curvature_tolerance))
-    throw std::invalid_argument(
-        "math::krylov::cg: tolerances must be finite and non-negative");
+  PLUSS_CHECK(options.max_iterations >= 0,
+              "math::krylov::cg: max_iterations must be non-negative");
+  PLUSS_CHECK(options.check_interval >= 0,
+              "math::krylov::cg: check_interval must be non-negative");
+  PLUSS_CHECK(options.relative_tolerance >= 0.0 &&
+                  std::isfinite(options.relative_tolerance) &&
+                  options.absolute_tolerance >= 0.0 &&
+                  std::isfinite(options.absolute_tolerance) &&
+                  options.curvature_tolerance >= 0.0 &&
+                  std::isfinite(options.curvature_tolerance),
+              "math::krylov::cg: tolerances must be finite and non-negative");
 }
 
 inline Series inner(const Series &lhs, const Series &rhs,
@@ -121,28 +116,26 @@ inline Series inner(const Series &lhs, const Series &rhs,
 }
 
 inline void validate_options(const GmresOptions &options) {
-  if (options.max_iterations < 0 || options.restart <= 0)
-    throw std::invalid_argument(
-        "math::krylov::gmres: iteration limits must be non-negative and "
-        "restart must be positive");
-  if (!(options.relative_tolerance >= 0.0) ||
-      !std::isfinite(options.relative_tolerance) ||
-      !(options.absolute_tolerance >= 0.0) ||
-      !std::isfinite(options.absolute_tolerance) ||
-      !(options.rank_tolerance >= 0.0) ||
-      !std::isfinite(options.rank_tolerance))
-    throw std::invalid_argument(
-        "math::krylov::gmres: tolerances must be finite and non-negative");
+  PLUSS_CHECK(options.max_iterations >= 0 && options.restart > 0,
+              "math::krylov::gmres: iteration limits must be non-negative and "
+              "restart must be positive");
+  PLUSS_CHECK(
+      options.relative_tolerance >= 0.0 &&
+          std::isfinite(options.relative_tolerance) &&
+          options.absolute_tolerance >= 0.0 &&
+          std::isfinite(options.absolute_tolerance) &&
+          options.rank_tolerance >= 0.0 &&
+          std::isfinite(options.rank_tolerance),
+      "math::krylov::gmres: tolerances must be finite and non-negative");
 }
 
 inline void validate_options(const ExpOptions &options) {
-  if (options.max_iterations <= 0 || !(options.relative_tolerance >= 0.0) ||
-      !std::isfinite(options.relative_tolerance) ||
-      !(options.absolute_tolerance >= 0.0) ||
-      !std::isfinite(options.absolute_tolerance))
-    throw std::invalid_argument(
-        "math::krylov::exp_action: iteration limit must be positive and "
-        "tolerances must be finite and non-negative");
+  PLUSS_CHECK(options.max_iterations > 0 && options.relative_tolerance >= 0.0 &&
+                  std::isfinite(options.relative_tolerance) &&
+                  options.absolute_tolerance >= 0.0 &&
+                  std::isfinite(options.absolute_tolerance),
+              "math::krylov::exp_action: iteration limit must be positive and "
+              "tolerances must be finite and non-negative");
 }
 
 inline bool finite(const Series &value) {
@@ -158,9 +151,9 @@ inline void require_trailing_dims(const Series &value,
   const auto rank = value.dim();
   const auto count = static_cast<std::int64_t>(dims.size());
   for (std::int64_t index = 0; index < count; ++index)
-    if (dims[static_cast<std::size_t>(index)] != rank - count + index)
-      throw std::invalid_argument(std::string(operation) +
-                                  ": solve axes must be the trailing axes");
+    PLUSS_CHECK(dims[static_cast<std::size_t>(index)] == rank - count + index,
+                std::string(operation) +
+                    ": solve axes must be the trailing axes");
 }
 
 inline Series hermitian_inner(const Series &lhs, const Series &rhs,
@@ -216,40 +209,35 @@ pcg(Apply &&apply, Precondition &&precondition, const Series &rhs,
     const Series &initial = pluss::series::undefined()) {
   constexpr const char *operation = "math::krylov::pcg";
   detail::validate_options(options);
-  if (!rhs.defined() || !rhs.dtype().is_floating() || rhs.numel() == 0)
-    throw std::invalid_argument(
-        "math::krylov::cg: rhs must be a non-empty real floating Series");
-  if (!rhs.isfinite().all().item<bool>())
-    throw std::invalid_argument("math::krylov::cg: rhs must be finite");
+  PLUSS_CHECK(rhs.defined() && rhs.dtype().is_floating() && rhs.numel() != 0,
+              "math::krylov::cg: rhs must be a non-empty real floating Series");
+  PLUSS_CHECK(rhs.isfinite().all().item<bool>(),
+              "math::krylov::cg: rhs must be finite");
   const auto dims = detail::normalized_dims(rhs, solve_dims, operation);
 
   Series x = initial.defined() ? initial : pluss::series::zeros_like(rhs);
-  if (!detail::same_layout(x, rhs))
-    throw std::invalid_argument(
-        "math::krylov::cg: initial guess must match rhs shape, dtype, and "
-        "platform");
-  if (!x.isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "math::krylov::cg: initial guess must be finite");
+  PLUSS_CHECK(
+      detail::same_layout(x, rhs),
+      "math::krylov::cg: initial guess must match rhs shape, dtype, and "
+      "platform");
+  PLUSS_CHECK(x.isfinite().all().item<bool>(),
+              "math::krylov::cg: initial guess must be finite");
 
   Series applied = apply(x);
-  if (!detail::same_layout(applied, rhs))
-    throw std::invalid_argument(
-        "math::krylov::cg: operator output must match rhs shape, dtype, and "
-        "platform");
-  if (!applied.isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "math::krylov::cg: operator output must be finite");
+  PLUSS_CHECK(
+      detail::same_layout(applied, rhs),
+      "math::krylov::cg: operator output must match rhs shape, dtype, and "
+      "platform");
+  PLUSS_CHECK(applied.isfinite().all().item<bool>(),
+              "math::krylov::cg: operator output must be finite");
 
   Series residual = rhs.sub(applied);
   Series scaled = precondition(residual);
-  if (!detail::same_layout(scaled, rhs))
-    throw std::invalid_argument(
-        "math::krylov::pcg: preconditioner output must match rhs shape, "
-        "dtype, and platform");
-  if (!scaled.isfinite().all().item<bool>())
-    throw std::invalid_argument(
-        "math::krylov::pcg: preconditioner output must be finite");
+  PLUSS_CHECK(detail::same_layout(scaled, rhs),
+              "math::krylov::pcg: preconditioner output must match rhs shape, "
+              "dtype, and platform");
+  PLUSS_CHECK(scaled.isfinite().all().item<bool>(),
+              "math::krylov::pcg: preconditioner output must be finite");
   Series direction = scaled;
   Series residual2 = detail::inner(residual, residual, dims);
   Series scaled_residual = detail::inner(residual, scaled, dims);
@@ -272,9 +260,9 @@ pcg(Apply &&apply, Precondition &&precondition, const Series &rhs,
     if (!continue_solve)
       break;
     const Series image = apply(direction);
-    if (!detail::same_layout(image, rhs))
-      throw std::invalid_argument(
-          "math::krylov::cg: operator output layout changed during solve");
+    PLUSS_CHECK(
+        detail::same_layout(image, rhs),
+        "math::krylov::cg: operator output layout changed during solve");
     const Series curvature = detail::inner(direction, image, dims);
     const Series invalid =
         active.logical_and(curvature.le(options.curvature_tolerance)
@@ -291,13 +279,12 @@ pcg(Apply &&apply, Precondition &&precondition, const Series &rhs,
     const Series next_residual2 = detail::inner(residual, residual, dims);
     Series next_active = usable.logical_and(next_residual2.gt(tolerance2));
     scaled = precondition(residual);
-    if (!detail::same_layout(scaled, rhs))
-      throw std::invalid_argument(
-          "math::krylov::pcg: preconditioner output layout changed during "
-          "solve");
-    if (!scaled.isfinite().all().item<bool>())
-      throw std::invalid_argument(
-          "math::krylov::pcg: preconditioner output became non-finite");
+    PLUSS_CHECK(
+        detail::same_layout(scaled, rhs),
+        "math::krylov::pcg: preconditioner output layout changed during "
+        "solve");
+    PLUSS_CHECK(scaled.isfinite().all().item<bool>(),
+                "math::krylov::pcg: preconditioner output became non-finite");
     const Series next_scaled_residual = detail::inner(residual, scaled, dims);
     const Series preconditioner_breakdown = next_active.logical_and(
         next_scaled_residual.le(options.curvature_tolerance)
@@ -352,35 +339,32 @@ gmres(Apply &&apply, const Series &rhs,
       const Series &initial = pluss::series::undefined()) {
   constexpr const char *operation = "math::krylov::gmres";
   detail::validate_options(options);
-  if (!rhs.defined() ||
-      (!rhs.dtype().is_floating() && !rhs.dtype().is_complex()) ||
-      rhs.numel() == 0)
-    throw std::invalid_argument(
-        "math::krylov::gmres: rhs must be a non-empty floating or complex "
-        "Series");
-  if (!detail::finite(rhs))
-    throw std::invalid_argument("math::krylov::gmres: rhs must be finite");
+  PLUSS_CHECK(
+      rhs.defined() &&
+          (rhs.dtype().is_floating() || rhs.dtype().is_complex()) &&
+          rhs.numel() != 0,
+      "math::krylov::gmres: rhs must be a non-empty floating or complex "
+      "Series");
+  PLUSS_CHECK(detail::finite(rhs), "math::krylov::gmres: rhs must be finite");
   const auto dims = detail::normalized_dims(rhs, solve_dims, operation);
   detail::require_trailing_dims(rhs, dims, operation);
 
   Series x = initial.defined() ? initial : pluss::series::zeros_like(rhs);
-  if (!detail::same_layout(x, rhs))
-    throw std::invalid_argument(
-        "math::krylov::gmres: initial guess must match rhs shape, dtype, and "
-        "platform");
-  if (!detail::finite(x))
-    throw std::invalid_argument(
-        "math::krylov::gmres: initial guess must be finite");
+  PLUSS_CHECK(
+      detail::same_layout(x, rhs),
+      "math::krylov::gmres: initial guess must match rhs shape, dtype, and "
+      "platform");
+  PLUSS_CHECK(detail::finite(x),
+              "math::krylov::gmres: initial guess must be finite");
 
   auto checked_apply = [&](const Series &value) {
     Series image = apply(value);
-    if (!detail::same_layout(image, rhs))
-      throw std::invalid_argument(
-          "math::krylov::gmres: operator output must match rhs shape, dtype, "
-          "and platform");
-    if (!detail::finite(image))
-      throw std::invalid_argument(
-          "math::krylov::gmres: operator output must be finite");
+    PLUSS_CHECK(
+        detail::same_layout(image, rhs),
+        "math::krylov::gmres: operator output must match rhs shape, dtype, "
+        "and platform");
+    PLUSS_CHECK(detail::finite(image),
+                "math::krylov::gmres: operator output must be finite");
     return image;
   };
 
@@ -498,23 +482,20 @@ template <class Apply>
                                    const ExpOptions &options = {}) {
   constexpr const char *operation = "math::krylov::exp_action";
   detail::validate_options(options);
-  if (!std::isfinite(time))
-    throw std::invalid_argument(
-        "math::krylov::exp_action: time must be finite");
-  if (!input.defined() ||
-      (!input.dtype().is_floating() && !input.dtype().is_complex()) ||
-      input.numel() == 0 || !detail::finite(input))
-    throw std::invalid_argument(
-        "math::krylov::exp_action: input must be non-empty, finite, and "
-        "floating or complex");
+  PLUSS_CHECK(std::isfinite(time),
+              "math::krylov::exp_action: time must be finite");
+  PLUSS_CHECK(input.defined() &&
+                  (input.dtype().is_floating() || input.dtype().is_complex()) &&
+                  input.numel() != 0 && detail::finite(input),
+              "math::krylov::exp_action: input must be non-empty, finite, and "
+              "floating or complex");
   const auto dims = detail::normalized_dims(input, solve_dims, operation);
   detail::require_trailing_dims(input, dims, operation);
   std::int64_t state_size = 1;
   for (const std::int64_t axis : dims) {
-    if (state_size >
-        std::numeric_limits<std::int64_t>::max() / input.size(axis))
-      throw std::overflow_error(
-          "math::krylov::exp_action: state size overflows int64");
+    PLUSS_CHECK(state_size <=
+                    std::numeric_limits<std::int64_t>::max() / input.size(axis),
+                "math::krylov::exp_action: state size overflows int64");
     state_size *= input.size(axis);
   }
   const std::int64_t width = std::min(options.max_iterations, state_size);
@@ -524,10 +505,9 @@ template <class Apply>
 
   auto checked_apply = [&](const Series &value) {
     Series image = apply(value);
-    if (!detail::same_layout(image, input) || !detail::finite(image))
-      throw std::invalid_argument(
-          "math::krylov::exp_action: operator output must be finite and "
-          "match the input layout");
+    PLUSS_CHECK(detail::same_layout(image, input) && detail::finite(image),
+                "math::krylov::exp_action: operator output must be finite and "
+                "match the input layout");
     return image;
   };
 

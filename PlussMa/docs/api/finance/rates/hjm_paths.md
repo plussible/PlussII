@@ -138,8 +138,8 @@ int main() {
   const rt::HjmParams p;
   try {
     (void)(rt::hjm_paths(4, 4, 0.5, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

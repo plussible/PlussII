@@ -119,14 +119,14 @@ int main() {
     try {
       out.writeln(name(first), "then", name(second), "->", name(f.assume("x", first).assume("x", second).assumption("x")));
     } catch (const pluss::Error &e) {
-      const std::string text(e.what());
+      const std::string text(e.message());
       out.writeln(name(first), "then", name(second), "->", text.substr(0, text.find('\n')));
     }
   }
   try {
     (void)f.assume("y", A::Positive);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("unknown variable ->", text.substr(0, text.find('\n')));
   }
 }
@@ -166,7 +166,7 @@ int main() {
   try {
     (void)ratio({mixed});
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("x / x on -2,0,3 without assumption: ", text.substr(0, text.find('\n')));
   }
 

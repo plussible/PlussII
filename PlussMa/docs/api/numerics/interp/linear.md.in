@@ -34,9 +34,9 @@ A `Series` of shape `[...]` for a scalar query and `[..., m]` for `m` queries.
 
 ## Errors
 
-- A coordinate that is not 1-D, strictly increasing and finite, with at least two points, throws (`std::invalid_argument`).
+- A coordinate that is not 1-D, strictly increasing and finite, with at least two points, throws (`pluss::Error`).
 - `values` whose last axis is not the grid length, a query of rank above 1, mismatched dtypes or platforms, or non-finite data throws.
-- With `EdgeMode::Error`, a query outside the grid throws (`std::out_of_range`).
+- With `EdgeMode::Error`, a query outside the grid throws (`pluss::Error`).
 
 ## Practical Examples
 
@@ -185,8 +185,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   try {
     (void)interp::linear(pluss::make_series({0.0, 2.0, 1.0}), pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({0.5}));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

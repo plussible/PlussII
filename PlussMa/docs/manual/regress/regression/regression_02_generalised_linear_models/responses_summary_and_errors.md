@@ -41,8 +41,8 @@ int main() {
     try {
       reg::glm_fit(pluss::make_series(values, {8}, as_f64()), temperature, o);
       out.writeln(label, "-> fitted");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };
@@ -212,8 +212,8 @@ int main() {
     try {
       call();
       out.writeln(label, "-> no error");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };
@@ -248,7 +248,7 @@ nothing to fit -> subsp::stats::regression::glm_fit: a model needs at least one 
 one name too many -> subsp::stats::regression::glm_fit: predictor_names size must equal number of design columns before intercept handling
 predict, wrong columns -> subsp::stats::regression::glm_predict: expected X with either num_predictors columns or k_params columns
 predict, offset of length 1 -> subsp::stats::regression::glm_predict: offset must have one value per row of X
-predict, empty result -> subsp::stats::regression::glm_predict: fit.coefficients is undefined
+predict, empty result -> subsp::stats::regression::glm_predict: fit.coefficients is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 Each of the thirteen conditions is rejected with the message shown, preceded by the qualified name of the function that raised it.

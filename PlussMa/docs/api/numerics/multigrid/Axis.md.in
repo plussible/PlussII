@@ -133,8 +133,8 @@ int main() {
   out.print_defaults(PrintOptions{}.fixed(4));
   try {
     const mg::Hierarchy h({.axes = {{8, 1.0, mg::Edge::Dirichlet, mg::Edge::Dirichlet}}}, pluss::series::ones({6}, pluss::ScalarType::Float64));
-  } catch (const std::exception &e) {
-    out.writeln(e.what());
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
   }
 }
 ```

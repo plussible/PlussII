@@ -242,8 +242,8 @@ int main() {
     net.pipes.roughness = vec({1.0e-4, 1.0e-4});
     net.pipes.minor = vec({0.0, 0.0});
     (void)fluid::network(net);
-  } catch (const std::exception &e) {
-    std::cout << "a pipe pair with no reservoir: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "a pipe pair with no reservoir: " << e.message() << "\n";
   }
 
   // 2. a demand written at the reservoir
@@ -251,8 +251,8 @@ int main() {
     auto net = one_pipe(0.02);
     net.nodes.demand = vec({0.02, 0.0});
     (void)fluid::network(net);
-  } catch (const std::exception &e) {
-    std::cout << "a demand at the reservoir: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "a demand at the reservoir: " << e.message() << "\n";
   }
 
   // 3. a demand that the pipe cannot deliver at a positive pressure

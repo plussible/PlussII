@@ -188,8 +188,8 @@ int main() {
   };
   try {
     (void)sde::ito_integral(sde::SampledIntegrandFn{centred}, path);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }
@@ -219,8 +219,8 @@ int main() {
 
   try {
     (void)sde::ito_integral(sde::WienerIntegrandFn{}, path);
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

@@ -115,8 +115,8 @@ int main() {
   capped.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(frame, grid(nodal, 3), wall, capped);
-  } catch (const std::exception &e) {
-    std::cout << "one iteration per step, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "one iteration per step, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -271,7 +271,6 @@ load on the first member only: reactions (N) 1500.0000 500.0000   formula 1500.0
 hanging bar: tip drop (mm) 0.0450   formula 0.0450;  ceiling reaction (N) 6000.0000
 batch of three intensities: mid-span deflection (mm) [-83.3333, -166.6667, -333.3333]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="NonlinearOptions.html">

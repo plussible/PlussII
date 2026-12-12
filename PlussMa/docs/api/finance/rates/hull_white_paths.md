@@ -168,14 +168,14 @@ int main() {
   const rt::HullWhiteParams p{};
   try {
     (void)(rt::hull_white_paths(0, 10, 0.1, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
   try {
     (void)(rt::hull_white_paths(10, 10, -0.1, p));
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
     out.writeln(text.substr(0, text.find('\n')));
   }
 }

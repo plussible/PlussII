@@ -26,7 +26,7 @@ An immutable `structure::Truss`.
 
 ## Errors
 
-Throws `std::invalid_argument` when coordinates are not real floating-point `[..., node, axis]` with two or three axes, a node index is out of range, a bar joins a node to itself, a bar has zero length, an area or modulus is not positive and finite, the per-bar lists do not end in the bar count, or the batch axes cannot broadcast.
+Throws `pluss::Error` when coordinates are not real floating-point `[..., node, axis]` with two or three axes, a node index is out of range, a bar joins a node to itself, a bar has zero length, an area or modulus is not positive and finite, the per-bar lists do not end in the bar count, or the batch axes cannot broadcast.
 
 ## Interpretation and Use
 

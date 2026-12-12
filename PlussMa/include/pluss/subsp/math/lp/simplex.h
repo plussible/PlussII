@@ -17,6 +17,7 @@
 
 #include "pluss/subsp/math/lp/lu.h"
 #include "pluss/subsp/math/lp/sparse.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <atomic>
@@ -415,7 +416,7 @@ private:
       }
       place_nonbasic();
     }
-    throw std::runtime_error("lp::Simplex: could not repair a singular basis");
+    PLUSS_FAIL("lp::Simplex: could not repair a singular basis");
   }
 
   // ------------------------------------------------------------------ primal / dual values

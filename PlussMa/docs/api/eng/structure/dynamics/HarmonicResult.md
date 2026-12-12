@@ -129,8 +129,8 @@ int main() {
   try {
     undamped.fail_on_nonconvergence = true;
     (void)structure::harmonic(frame, load.slice(0, 1, 2), vec({omega1}), wall, undamped);
-  } catch (const std::exception &e) {
-    std::cout << "undamped at omega_1, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "undamped at omega_1, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -314,8 +314,8 @@ int main() {
   try {
     undamped.fail_on_nonconvergence = true;
     (void)structure::harmonic(frame, load.slice(0, 1, 2), vec({omega1}), wall, undamped);
-  } catch (const std::exception &e) {
-    std::cout << "undamped at omega_1, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "undamped at omega_1, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -333,7 +333,6 @@ no damping, 1e-3 above omega_1: tip amplitude (mm) 776.1488
 undamped at omega_1, failure off: converged false
 undamped at omega_1, failure on: eng::structure::harmonic: dynamic stiffness solve did not converge; a sampled frequency may be singular or poorly conditioned
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="NonlinearMotionResult.html">

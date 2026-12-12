@@ -254,11 +254,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      std::string text(e.what());
-      if (const auto cut = text.find("Triggered"); cut != std::string::npos) text.erase(cut);
-      while (!text.empty() && text.back() == '\n') text.pop_back();
-      out.writeln(text);
+    } catch (const pluss::Error &e) {
+      out.writeln(e.message());
     }
   };
   const pluss::Series x = pluss::series::make(std::vector<double>{1, 2, 3, 4});
@@ -279,7 +276,7 @@ Output
 eng::signal::conv: input must have a floating or complex dtype
 eng::signal::conv: sample axes must be non-empty
 eng::signal::conv: input must have at least one dimension
-eng::signal::conv: dim out of range
+eng::signal::conv: dim out of range. A dimension counts from 0 up to the rank minus 1; dim() gives the rank.
 eng::signal::conv: non-sample axes are not broadcastable
 ```
 

@@ -162,6 +162,9 @@ struct CsvRawColumn {
   std::size_t source_index{0};
   std::vector<std::string> values{};
   std::optional<pluss::coden::Note> note_values{};
+  // The column in its own type, from a source that records types (Parquet). It is used as it is, instead of working a type
+  // out from the text, unless the options ask for something else of this column.
+  std::optional<pluss::table::Shelf> stored{};
 };
 
 struct CsvRawBatch {

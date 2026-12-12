@@ -419,8 +419,8 @@ int main() {
   short_budget.fail_on_nonconvergence = true;
   try {
     (void)st::solve(ladder, grid(load, 2), wall, short_budget);
-  } catch (const std::exception &e) {
-    std::cout << "with the failure switched on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "with the failure switched on: " << e.message() << "\n";
   }
 }
 ```

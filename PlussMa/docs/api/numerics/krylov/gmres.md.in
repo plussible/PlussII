@@ -41,7 +41,7 @@ A [`GmresResult`](GmresResult.md).
 
 ## Errors
 
-- An undefined, empty or non-finite `rhs`, an `initial` of the wrong shape, or invalid options throws (`std::invalid_argument`).
+- An undefined, empty or non-finite `rhs`, an `initial` of the wrong shape, or invalid options throws (`pluss::Error`).
 
 ## Practical Examples
 

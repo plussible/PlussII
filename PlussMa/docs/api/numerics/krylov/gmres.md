@@ -23,7 +23,7 @@ The method stores one basis vector per iteration, so it is **restarted** every `
 ## Parameters
 
 `Apply &&apply`
-: `Series (Series)`: the product `A x`.
+: `Series -> Series`: the product `A x`.
 
 `const pluss::Series &rhs`
 : Real or complex right-hand side; leading axes are lanes.
@@ -43,7 +43,7 @@ A [`GmresResult`](GmresResult.md).
 
 ## Errors
 
-- An undefined, empty or non-finite `rhs`, an `initial` of the wrong shape, or invalid options throws (`std::invalid_argument`).
+- An undefined, empty or non-finite `rhs`, an `initial` of the wrong shape, or invalid options throws (`pluss::Error`).
 
 ## Practical Examples
 

@@ -54,7 +54,7 @@ Output
 
 ```text
 Polynomial Regression (degree=2, cross=false)
-                            OLS Regression Results
+                            OLS Regression Results                            
 ==============================================================================
 Dep. Variable:                         y   R-squared:                             1
 Model:                               OLS   Adj. R-squared:                        1
@@ -130,7 +130,7 @@ Output
 ```text
 a cubic
 Polynomial Regression (degree=3, cross=false)
-                            OLS Regression Results
+                            OLS Regression Results                            
 ==============================================================================
 Dep. Variable:                         y   R-squared:                             1
 Model:                               OLS   Adj. R-squared:                        1
@@ -174,8 +174,8 @@ int main() {
   const auto report = [&](const auto &call) {
     try {
       call();
-    } catch (const std::exception &e) {
-      const std::string text(e.what());
+    } catch (const pluss::Error &e) {
+      const std::string text(e.message());
       out.writeln(text.substr(0, text.find('\n')));
     }
   };
@@ -187,7 +187,7 @@ int main() {
 Output
 
 ```text
-subsp::stats::regression::print_poly_summary: fit.ols.coefficients is undefined
+subsp::stats::regression::print_poly_summary: fit.ols.coefficients is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
 ```
 
 ## See Also

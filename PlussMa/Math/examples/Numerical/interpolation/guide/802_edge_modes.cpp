@@ -25,8 +25,8 @@ int main() {
   }
   try {
     (void)interp::linear(x, y, q, interp::EdgeMode::Error);
-  } catch (const std::out_of_range& e) {
-    std::cout << "Error   : out_of_range thrown\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "Error   : " << e.message() << "\n";
   }
   const auto inside = interp::linear(x, y, vec({1.5, 2.5}), interp::EdgeMode::Error).host<double>();
   std::cout << "Error mode inside the table: " << inside[0] << ", " << inside[1] << "\n";

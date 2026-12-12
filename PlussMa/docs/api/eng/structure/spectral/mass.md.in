@@ -26,7 +26,7 @@ Inertial forces and moments, `[..., node, 3]`, the same shape as `acceleration`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the frame's sections have no density or the acceleration has the wrong shape, dtype or platform.
+Throws `pluss::Error` when the frame's sections have no density or the acceleration has the wrong shape, dtype or platform.
 
 ## Interpretation and Use
 

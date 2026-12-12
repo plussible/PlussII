@@ -122,8 +122,8 @@ int main() {
   try {
     undamped.fail_on_nonconvergence = true;
     (void)structure::harmonic(frame, load.slice(0, 1, 2), vec({omega1}), wall, undamped);
-  } catch (const std::exception &e) {
-    std::cout << "undamped at omega_1, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "undamped at omega_1, failure on: " << e.message() << "\n";
   }
 }
 ```
@@ -217,8 +217,8 @@ int main() {
   starved.fail_on_nonconvergence = true;
   try {
     (void)structure::motion(frame, load, vec(times), wall, {}, starved);
-  } catch (const std::exception &e) {
-    std::cout << "inner solve limited to 2 iterations, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "inner solve limited to 2 iterations, failure on: " << e.message() << "\n";
   }
 
   // HarmonicOptions.solve: the GMRES controls
@@ -382,8 +382,8 @@ static void report(const char *what, const std::function<void()> &call) {
   try {
     call();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -413,7 +413,6 @@ motion, spectral radius above 1 : eng::structure::motion: spectral_radius must b
 harmonic, load without frequency axis: eng::structure::harmonic: load must be finite [..., frequency, node, 3] with the frame precision and platform
 harmonic, frame without density : eng::structure::harmonic: frame sections do not define density
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="NonlinearMotionOptions.html">

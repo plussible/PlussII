@@ -10,8 +10,8 @@ int main() {
   OutputEngine out;
   try {
     static_cast<void>(actuarial::discount::flat(-1.0));
-  } catch (const std::exception &error) {
-    out.writeln("invalid rate rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("invalid rate rejected =", error.message());
   }
 
   try {
@@ -20,7 +20,7 @@ int main() {
         actuarial::discount::flat(0.03),
     });
     static_cast<void>(value(actuarial::cashflow::death(3, 1000.0)));
-  } catch (const std::exception &error) {
-    out.writeln("horizon rejected =", error.what());
+  } catch (const pluss::Error &error) {
+    out.writeln("horizon rejected =", error.message());
   }
 }

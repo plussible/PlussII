@@ -43,7 +43,7 @@ int main() {
       try {
         out.writeln(name, "derivative of order", order, derivative({points}).items<double>());
       } catch (const pluss::Error &e) {
-        const std::string text(e.what());
+        const std::string text(e.message());
         out.writeln(name, "derivative of order", order, "->", text.substr(text.find(' ') + 1, text.find('\n') - text.find(' ') - 1));
       }
     }
@@ -82,7 +82,7 @@ int main() {
   try {
     (void)operators::differential("x")(relu)({points});
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln("Strict      ", text.substr(text.find(' ') + 1, text.find('\n') - text.find(' ') - 1));
   }
 }
@@ -110,7 +110,7 @@ static void evaluate(OutputEngine &out, const char *label, const math::Function 
     const auto values = f({pluss::make_series(at, {static_cast<std::int64_t>(at.size())}, as_f64())}).items<double>();
     out.writeln(label, values);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln(label, "->", text.substr(text.find(' ') + 1, text.find('\n') - text.find(' ') - 1));
   }
 }
@@ -130,7 +130,7 @@ int main() {
       const auto v = dy({pluss::make_series(base, as_f64()), pluss::make_series(3.0, as_f64())}).item<double>();
       out.writeln("d/dy x^y at x =", static_cast<int>(base), ", y = 3   ", v);
     } catch (const pluss::Error &e) {
-      const std::string text(e.what());
+      const std::string text(e.message());
       out.writeln("d/dy x^y at x =", static_cast<int>(base), ", y = 3   ->", text.substr(text.find(' ') + 1, text.find('\n') - text.find(' ') - 1));
     }
   }

@@ -40,8 +40,8 @@ int main() {
     try {
       reg::glm_fit(pluss::make_series(values, {8}, as_f64()), temperature, o);
       out.writeln(label, "-> fitted");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };
@@ -150,8 +150,8 @@ int main() {
     try {
       call();
       out.writeln(label, "-> no error");
-    } catch (const std::exception &e) {
-      const std::string message = e.what();
+    } catch (const pluss::Error &e) {
+      const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };

@@ -1,5 +1,6 @@
 #include "distr_fit_common.h"
 #include "pluss/tils/kit/scalar_cast.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <array>
@@ -40,13 +41,9 @@ double series_scalar_param_(const Series& param, const char* op, const char* nam
   return pluss::tils::to_scalar<double>(param.to(ScalarType::Float64));
 }
 
-Series bernoulli_log_mgf_kernel(const Series& t, double p) {
-  return t.expm1().mul(p).log1p();
-}
+Series bernoulli_log_mgf_kernel(const Series& t, double p) { return t.expm1().mul(p).log1p(); }
 
-Series cumulant_from_raw_moments_series_(const std::vector<Series>& raw,
-                                         std::int64_t order,
-                                         std::string_view op) {
+Series cumulant_from_raw_moments_series_(const std::vector<Series>& raw, std::int64_t order, std::string_view op) {
   detail::require_positive_order(order, op);
   PLUSS_CHECK(!raw.empty(), std::string(op) + ": raw moments must be non-empty");
   PLUSS_CHECK(static_cast<std::size_t>(order) < raw.size(),
@@ -65,15 +62,15 @@ Series cumulant_from_raw_moments_series_(const std::vector<Series>& raw,
 }
 
 double stirling_second_kind(std::int64_t n, std::int64_t k) {
-  if (n < 0 || k < 0 || k > n) return 0.0;
+  if (n < 0 || k < 0 || k > n)
+    return 0.0;
   std::vector<long double> row(static_cast<std::size_t>(k) + 1, 0.0L);
   row[0] = 1.0L;
   for (std::int64_t i = 1; i <= n; ++i) {
     const std::int64_t upper = std::min(i, k);
     for (std::int64_t j = upper; j >= 1; --j) {
       row[static_cast<std::size_t>(j)] =
-          static_cast<long double>(j) * row[static_cast<std::size_t>(j)] +
-          row[static_cast<std::size_t>(j - 1)];
+          static_cast<long double>(j) * row[static_cast<std::size_t>(j)] + row[static_cast<std::size_t>(j - 1)];
     }
     row[0] = 0.0L;
   }
@@ -82,14 +79,13 @@ double stirling_second_kind(std::int64_t n, std::int64_t k) {
 
 double factorial_int(std::int64_t n) {
   double out = 1.0;
-  for (std::int64_t i = 2; i <= n; ++i) out *= static_cast<double>(i);
+  for (std::int64_t i = 2; i <= n; ++i)
+    out *= static_cast<double>(i);
   return out;
 }
 
 double polylog_negative_integer_sum(double q, std::int64_t power) {
-  if (power < 0) {
-    throw std::invalid_argument("polylog_negative_integer_sum: power must be >= 0");
-  }
+  PLUSS_CHECK(power >= 0, "polylog_negative_integer_sum: power must be >= 0");
   if (q == 0.0) return 0.0;
   if (power == 0) return q / (1.0 - q);
   const double one_minus_q = 1.0 - q;
@@ -103,12 +99,8 @@ double polylog_negative_integer_sum(double q, std::int64_t power) {
 }
 
 double negbinom_cumulant_scalar(double r, double p, std::int64_t order) {
-  if (order <= 0) {
-    throw std::invalid_argument("NegativeBinomial::cumulant: order must be >= 1");
-  }
-  if (!(r > 0.0) || !(p > 0.0 && p < 1.0)) {
-    throw std::domain_error("NegativeBinomial::cumulant requires r > 0 and 0 < p < 1");
-  }
+  PLUSS_CHECK(order > 0, "NegativeBinomial::cumulant: order must be >= 1");
+  PLUSS_CHECK(r > 0.0 && p > 0.0 && p < 1.0, "NegativeBinomial::cumulant requires r > 0 and 0 < p < 1");
   return r * polylog_negative_integer_sum(1.0 - p, order - 1);
 }
 
@@ -194,7 +186,8 @@ double poisson_count_sum_(const std::vector<double>& values, const char* op) {
 constexpr double kFitPenalty = -1e300;
 constexpr double kMinInfo = 1e-12;
 
-std::vector<double> info_diag_from_loglik_(const std::vector<double>& params, const std::function<double(const std::vector<double>&)>& loglik_fn) {
+std::vector<double> info_diag_from_loglik_(const std::vector<double>& params,
+                                           const std::function<double(const std::vector<double>&)>& loglik_fn) {
   const auto hdiag = fit_detail::fd_hess_diag(params, loglik_fn);
   std::vector<double> info(hdiag.size(), kMinInfo);
   std::transform(hdiag.begin(), hdiag.end(), info.begin(), [](double h) {
@@ -219,11 +212,8 @@ std::vector<double> stderr_from_info_diag_(const std::vector<double>& info) {
   return se;
 }
 
-Series confint_matrix_series_(const std::vector<double>& params,
-                              const std::vector<double>& se,
-                              const Series& like,
-                              double level,
-                              const char* op) {
+Series confint_matrix_series_(const std::vector<double>& params, const std::vector<double>& se, const Series& like,
+                              double level, const char* op) {
   const double z = wald_z_value_(level, op);
   PLUSS_CHECK(params.size() == se.size(), std::string(op) + ": params/se size mismatch");
   std::vector<double> out(params.size() * 2, 0.0);
@@ -254,7 +244,8 @@ Series Bernoulli::sample(std::initializer_list<std::int64_t> sizes, Config cfg, 
 Series Bernoulli::sample_like(const Series& like, std::uint64_t seed) const {
   if (p_series.defined()) {
     const double p_value = series_scalar_param_(p_series, "Bernoulli::sample_like", "p_series");
-    return detail::preserve_like(detail::sample_like_with_params(dst::Bernoulli, bernoulli_params(p_value), like, seed), like);
+    return detail::preserve_like(detail::sample_like_with_params(dst::Bernoulli, bernoulli_params(p_value), like, seed),
+                                 like);
   }
   return detail::preserve_like(detail::sample_like_with_params(dst::Bernoulli, bernoulli_params(p), like, seed), like);
 }
@@ -288,8 +279,7 @@ Series Bernoulli::cdf(const Series& x) const {
 }
 
 Series Bernoulli::cgf(const Series& t) const {
-  PLUSS_CHECK(!p_series.defined(),
-              "Bernoulli::cgf: Series parameter is unsupported here; use scalar-object parameter");
+  PLUSS_CHECK(!p_series.defined(), "Bernoulli::cgf: Series parameter is unsupported here; use scalar-object parameter");
   return bernoulli_log_mgf_kernel(t, p);
 }
 
@@ -297,8 +287,7 @@ Series Bernoulli::cumulant(std::int64_t order) const {
   detail::require_positive_order(order, "Bernoulli::cumulant");
   if (p_series.defined()) {
     const Series ps = p_series.to(ScalarType::Float64).contiguous();
-    detail::require_all_true(ps.ge(0.0).logical_and(ps.le(1.0)),
-                             "Bernoulli::cumulant: p_series must lie in [0, 1]");
+    detail::require_all_true(ps.ge(0.0).logical_and(ps.le(1.0)), "Bernoulli::cumulant: p_series must lie in [0, 1]");
     std::vector<Series> raw(static_cast<std::size_t>(order) + 1, pluss::series::undefined());
     raw[0] = ps.mul(0.0).add(1.0);
     for (std::int64_t n = 1; n <= order; ++n) {
@@ -314,9 +303,7 @@ Series Bernoulli::cumulant(std::int64_t order) const {
   return detail::scalar_f64(detail::cumulants_from_raw_moments(raw)[static_cast<std::size_t>(order)]);
 }
 
-Bernoulli BernoulliFit::model() const {
-  return Bernoulli{p};
-}
+Bernoulli BernoulliFit::model() const { return Bernoulli{p}; }
 
 Series BernoulliFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -326,9 +313,7 @@ Series BernoulliFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series BernoulliFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series BernoulliFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series BernoulliFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "BernoulliFit::score");
@@ -361,16 +346,13 @@ Series BernoulliFit::vcov(const Series& x) const {
   return detail::scalar_f64(1.0 / info).to(x.platform(), ScalarType::Float64);
 }
 
-Series BernoulliFit::std_err(const Series& x) const {
-  return vcov(x).sqrt().to(x.platform(), ScalarType::Float64);
-}
+Series BernoulliFit::std_err(const Series& x) const { return vcov(x).sqrt().to(x.platform(), ScalarType::Float64); }
 
 Series BernoulliFit::confint(const Series& x, double level) const {
   const double z = wald_z_value_(level, "BernoulliFit::confint");
   const double se = pluss::tils::to_scalar<double>(std_err(x));
   const std::array<double, 2> ci = {std::clamp(p - z * se, 0.0, 1.0), std::clamp(p + z * se, 0.0, 1.0)};
-  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()),
-                                   {2},
+  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()), {2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -390,9 +372,7 @@ Series Binomial::sample(std::span<const std::int64_t> sizes, Config cfg, std::ui
     const double p_value = series_scalar_param_(p_series, "Binomial::sample", "p_series");
     return detail::sample_with_params(dst::Binomial,
                                       binomial_params(static_cast<std::int64_t>(std::llround(count_value)), p_value),
-                                      sizes,
-                                      cfg,
-                                      seed);
+                                      sizes, cfg, seed);
   }
   return detail::sample_with_params(dst::Binomial, binomial_params(count, p), sizes, cfg, seed);
 }
@@ -406,13 +386,12 @@ Series Binomial::sample_like(const Series& like, std::uint64_t seed) const {
     const double count_value = series_scalar_param_(count_series, "Binomial::sample_like", "count_series");
     const double p_value = series_scalar_param_(p_series, "Binomial::sample_like", "p_series");
     return detail::preserve_like(
-        detail::sample_like_with_params(dst::Binomial,
-                                        binomial_params(static_cast<std::int64_t>(std::llround(count_value)), p_value),
-                                        like,
-                                        seed),
+        detail::sample_like_with_params(
+            dst::Binomial, binomial_params(static_cast<std::int64_t>(std::llround(count_value)), p_value), like, seed),
         like);
   }
-  return detail::preserve_like(detail::sample_like_with_params(dst::Binomial, binomial_params(count, p), like, seed), like);
+  return detail::preserve_like(detail::sample_like_with_params(dst::Binomial, binomial_params(count, p), like, seed),
+                               like);
 }
 
 Series Binomial::pdf(const Series& x) const {
@@ -456,9 +435,8 @@ Series Binomial::cumulant(std::int64_t order) const {
     const Series n_series = count_series.defined()
                                 ? count_series.to(ScalarType::Float64).contiguous()
                                 : like.to(ScalarType::Float64).mul(0.0).add(static_cast<double>(count));
-    const Series p_param = p_series.defined()
-                               ? p_series.to(ScalarType::Float64).contiguous()
-                               : like.to(ScalarType::Float64).mul(0.0).add(p);
+    const Series p_param = p_series.defined() ? p_series.to(ScalarType::Float64).contiguous()
+                                              : like.to(ScalarType::Float64).mul(0.0).add(p);
     detail::require_all_true(n_series.ge(0.0), "Binomial::cumulant: count_series must be >= 0");
     detail::require_all_true(p_param.ge(0.0).logical_and(p_param.le(1.0)),
                              "Binomial::cumulant: p_series must lie in [0, 1]");
@@ -467,9 +445,7 @@ Series Binomial::cumulant(std::int64_t order) const {
   return Bernoulli{p}.cumulant(order).mul(static_cast<double>(count));
 }
 
-Binomial BinomialFit::model() const {
-  return Binomial{count, p};
-}
+Binomial BinomialFit::model() const { return Binomial{count, p}; }
 
 Series BinomialFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -479,9 +455,7 @@ Series BinomialFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series BinomialFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series BinomialFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series BinomialFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "BinomialFit::score");
@@ -497,8 +471,7 @@ Series BinomialFit::fisher_inf(const Series& x) const {
   PLUSS_CHECK(p > 0.0 && p < 1.0, "BinomialFit::fisher_inf: p must be in (0, 1)");
   static_cast<void>(bounded_count_sum_(values, count, "BinomialFit::fisher_inf"));
   const double n_obs = static_cast<double>(values.size());
-  return detail::scalar_f64(n_obs * static_cast<double>(count) / (p * (1.0 - p)))
-      .to(x.platform(), ScalarType::Float64);
+  return detail::scalar_f64(n_obs * static_cast<double>(count) / (p * (1.0 - p))).to(x.platform(), ScalarType::Float64);
 }
 
 Series BinomialFit::observed_inf(const Series& x) const {
@@ -517,16 +490,13 @@ Series BinomialFit::vcov(const Series& x) const {
   return detail::scalar_f64(1.0 / info).to(x.platform(), ScalarType::Float64);
 }
 
-Series BinomialFit::std_err(const Series& x) const {
-  return vcov(x).sqrt().to(x.platform(), ScalarType::Float64);
-}
+Series BinomialFit::std_err(const Series& x) const { return vcov(x).sqrt().to(x.platform(), ScalarType::Float64); }
 
 Series BinomialFit::confint(const Series& x, double level) const {
   const double z = wald_z_value_(level, "BinomialFit::confint");
   const double se = pluss::tils::to_scalar<double>(std_err(x));
   const std::array<double, 2> ci = {std::clamp(p - z * se, 0.0, 1.0), std::clamp(p + z * se, 0.0, 1.0)};
-  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()),
-                                   {2},
+  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()), {2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -555,7 +525,8 @@ Series Poisson::sample(std::initializer_list<std::int64_t> sizes, Config cfg, st
 Series Poisson::sample_like(const Series& like, std::uint64_t seed) const {
   if (lambda_series.defined()) {
     const double lambda_value = series_scalar_param_(lambda_series, "Poisson::sample_like", "lambda_series");
-    return detail::preserve_like(detail::sample_like_with_params(dst::Poisson, poisson_params(lambda_value), like, seed), like);
+    return detail::preserve_like(
+        detail::sample_like_with_params(dst::Poisson, poisson_params(lambda_value), like, seed), like);
   }
   return detail::preserve_like(detail::sample_like_with_params(dst::Poisson, poisson_params(lambda), like, seed), like);
 }
@@ -598,16 +569,13 @@ Series Poisson::cumulant(std::int64_t order) const {
   detail::require_positive_order(order, "Poisson::cumulant");
   if (lambda_series.defined()) {
     const Series lambda_param = lambda_series.to(ScalarType::Float64).contiguous();
-    detail::require_all_true(lambda_param.ge(0.0),
-                             "Poisson::cumulant: lambda_series must be >= 0");
+    detail::require_all_true(lambda_param.ge(0.0), "Poisson::cumulant: lambda_series must be >= 0");
     return lambda_param;
   }
   return detail::scalar_f64(lambda);
 }
 
-Poisson PoissonFit::model() const {
-  return Poisson{lambda};
-}
+Poisson PoissonFit::model() const { return Poisson{lambda}; }
 
 Series PoissonFit::loglik(const Series& x) const {
   return model().logpdf(x).sum().to(x.platform(), ScalarType::Float64);
@@ -617,9 +585,7 @@ Series PoissonFit::loglik_per_obs(const Series& x) const {
   return model().logpdf(x).to(x.platform(), ScalarType::Float64);
 }
 
-Series PoissonFit::nll(const Series& x) const {
-  return loglik(x).neg();
-}
+Series PoissonFit::nll(const Series& x) const { return loglik(x).neg(); }
 
 Series PoissonFit::score(const Series& x) const {
   const auto values = fit_data_f64_(x, "PoissonFit::score");
@@ -649,16 +615,13 @@ Series PoissonFit::vcov(const Series& x) const {
   return detail::scalar_f64(1.0 / info).to(x.platform(), ScalarType::Float64);
 }
 
-Series PoissonFit::std_err(const Series& x) const {
-  return vcov(x).sqrt().to(x.platform(), ScalarType::Float64);
-}
+Series PoissonFit::std_err(const Series& x) const { return vcov(x).sqrt().to(x.platform(), ScalarType::Float64); }
 
 Series PoissonFit::confint(const Series& x, double level) const {
   const double z = wald_z_value_(level, "PoissonFit::confint");
   const double se = pluss::tils::to_scalar<double>(std_err(x));
   const std::array<double, 2> ci = {std::max(0.0, lambda - z * se), lambda + z * se};
-  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()),
-                                   {2},
+  return pluss::codem::make_series(std::span<const double>(ci.data(), ci.size()), {2},
                                    Config{}.with_dtype(ScalarType::Float64))
       .to(x.platform(), ScalarType::Float64);
 }
@@ -686,7 +649,8 @@ Series Geometric::sample(std::initializer_list<std::int64_t> sizes, Config cfg, 
 Series Geometric::sample_like(const Series& like, std::uint64_t seed) const {
   if (p_series.defined()) {
     const double p_value = series_scalar_param_(p_series, "Geometric::sample_like", "p_series");
-    return detail::preserve_like(detail::sample_like_with_params(dst::Geometric, geometric_params(p_value), like, seed), like);
+    return detail::preserve_like(detail::sample_like_with_params(dst::Geometric, geometric_params(p_value), like, seed),
+                                 like);
   }
   return detail::preserve_like(detail::sample_like_with_params(dst::Geometric, geometric_params(p), like, seed), like);
 }
@@ -720,8 +684,7 @@ Series Geometric::cdf(const Series& x) const {
 }
 
 Series Geometric::cgf(const Series& t) const {
-  PLUSS_CHECK(!p_series.defined(),
-              "Geometric::cgf: Series parameter is unsupported here; use scalar-object parameter");
+  PLUSS_CHECK(!p_series.defined(), "Geometric::cgf: Series parameter is unsupported here; use scalar-object parameter");
   detail::require_all_true(t.lt(-std::log1p(-p)), "Geometric::cgf requires every t element to satisfy t < -log(1 - p)");
   return t.add(std::log(p)).sub(t.exp().mul(1.0 - p).mul(-1.0).add(1.0).log());
 }
@@ -738,9 +701,7 @@ Series Geometric::cumulant(std::int64_t order) const {
     const Series one = p_param.mul(0.0).add(1.0);
     return negbinom_cumulant_series_(one, p_param, order, /*allow_p_one=*/true, "Geometric::cumulant");
   }
-  if (!(p > 0.0 && p <= 1.0)) {
-    throw std::domain_error("Geometric::cumulant requires 0 < p <= 1");
-  }
+  PLUSS_CHECK(p > 0.0 && p <= 1.0, "Geometric::cumulant requires 0 < p <= 1");
   if (p == 1.0) {
     return detail::scalar_f64(order == 1 ? 1.0 : 0.0);
   }

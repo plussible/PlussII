@@ -35,7 +35,7 @@ static void probe(OutputEngine &out, const char *label, const math::Function &f,
     const auto value = f({pluss::make_series(at, as_f64())}).item<double>();
     out.writeln(label, "->", value);
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln(label, "-> error:", text.substr(text.find(' ') + 1, text.find('\n') - text.find(' ') - 1));
   }
 }
@@ -71,22 +71,22 @@ Output
 
 ```text
 -- checked --
-0.000000 log(1)
-error: log domain excludes zero and requires positive real values log(0)
-error: log domain excludes zero and requires positive real values log(-1)
-error: log domain excludes zero and requires positive real values log(nan)
+log(1)            -> 0.000000
+log(0)            -> error: log domain excludes zero and requires positive real values
+log(-1)           -> error: log domain excludes zero and requires positive real values
+log(nan)          -> error: log domain excludes zero and requires positive real values
 log1p(-0.5)       -> -0.693147
 log1p(-1)         -> error: log1p domain excludes -1 and requires real values greater than -1
-2.000000 sqrt(4)
-error: sqrt domain requires nonnegative values sqrt(-1)
+sqrt(4)           -> 2.000000
+sqrt(-1)          -> error: sqrt domain requires nonnegative values
 1 / x at x = 2    -> 0.500000
 1 / x at x = 0    -> error: division domain excludes zero denominators
 -- not checked: ordinary floating-point arithmetic --
-inf exp(1000)
+exp(1000)         -> inf
 (-1)^0.5          -> error: pow domain requires a nonnegative base unless the exponent is an integer
 (-2)^3            -> -8.000000
 0^(-1)            -> inf
-16331239353195370.000000 tan(pi/2)
+tan(pi/2)         -> 16331239353195370.000000
 x + 1 at nan      -> nan
 ```
 
@@ -121,7 +121,7 @@ static void attempt(OutputEngine &out, const char *label, const std::function<vo
     call();
     out.writeln(label, "-> no error");
   } catch (const pluss::Error &e) {
-    const std::string text(e.what());
+    const std::string text(e.message());
     out.writeln(label, "->", text.substr(0, text.find('\n')));
   }
 }
@@ -155,8 +155,8 @@ building, two variables but one parameter  -> math::function: variable count 2 d
 building, shapes [2] and [3]                -> math::Function: output shapes are not broadcast-compatible
 building, log of the constant 0             -> no error
 calling with a name that does not exist     -> math::Function: unknown variable binding 'y'
-evaluating log(1)
-evaluating log(-1)
+evaluating log(1)                           -> no error
+evaluating log(-1)                          -> math::Function: log domain excludes zero and requires positive real values
 evaluating log of the constant 0            -> math::Function: log domain excludes zero and requires positive real values
 an undefined Function                       -> math::Function: operation requires a defined function
 ```

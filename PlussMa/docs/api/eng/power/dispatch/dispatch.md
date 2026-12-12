@@ -34,7 +34,7 @@ A `DispatchResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for a negative quadratic coefficient, a lower bound above its upper bound, or ratings and costs of the wrong length. An infeasible problem does not throw; it returns `converged` false.
+Throws `pluss::Error` for a negative quadratic coefficient, a lower bound above its upper bound, or ratings and costs of the wrong length. An infeasible problem does not throw; it returns `converged` false.
 
 ## Interpretation and Use
 
@@ -363,7 +363,6 @@ rating 1.30000: plain [1.50000, 0.50000] cost 20.87500   secure [1.30000, 0.7000
 rating 1.20000: plain [1.50000, 0.50000] cost 20.87500   secure [1.20000, 0.80000] cost 20.92000 (converged true)
           by hand: g_A = rating: 1.20000 0.80000 cost 20.92000
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="DispatchResult.html">

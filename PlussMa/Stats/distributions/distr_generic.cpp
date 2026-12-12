@@ -3,6 +3,7 @@
 #include "distr_generic_detail.h"
 
 #include "pluss/tils/kit/scalar_cast.h"
+#include "CodeM/core/Errors.h"
 
 #include <algorithm>
 #include <cmath>
@@ -54,9 +55,7 @@ Series dispatch_(const Distribution& d, const Series& x, int which) {
 }
 
 void require_scalar_params_(const Distribution& d, const char* op) {
-  if (!d.series_params.empty())
-    throw std::invalid_argument(std::string("distr::Distribution::") + op +
-                                ": not available for an object whose parameters are Series");
+  PLUSS_CHECK(d.series_params.empty(), std::string("distr::Distribution::") + op + ": not available for an object whose parameters are Series");
 }
 
 std::vector<double> cdf_at_(const Distribution& d, const std::vector<double>& x) {
@@ -76,7 +75,7 @@ std::vector<double> quantiles_(const Distribution& d, const std::vector<double>&
     for (std::size_t i = 0; i < n; ++i) if (!bad[i] && c[i] >= ps[i]) {
       if (std::abs(lo[i]) > 1e30) bad[i] = 1; else { lo[i] *= 2.0; again = true; }
     }
-    if (disc) for (double v : lo) if (v < -4.0e6) throw std::runtime_error("distr::Distribution: the tails are too heavy to sum over");
+    if (disc) for (double v : lo) if (v < -4.0e6) PLUSS_FAIL("distr::Distribution: the tails are too heavy to sum over");
     if (!again) break;
   }
   for (int guard = 0; guard < 1100; ++guard) {
@@ -85,7 +84,7 @@ std::vector<double> quantiles_(const Distribution& d, const std::vector<double>&
     for (std::size_t i = 0; i < n; ++i) if (!bad[i] && c[i] < ps[i]) {
       if (std::abs(hi[i]) > 1e30) bad[i] = 1; else { hi[i] *= 2.0; again = true; }
     }
-    if (disc) for (double v : hi) if (v > 4.0e6) throw std::runtime_error("distr::Distribution: the tails are too heavy to sum over");
+    if (disc) for (double v : hi) if (v > 4.0e6) PLUSS_FAIL("distr::Distribution: the tails are too heavy to sum over");
     if (!again) break;
   }
   if (disc) for (std::size_t i = 0; i < n; ++i) { lo[i] = std::floor(lo[i]); hi[i] = std::ceil(hi[i]); }
@@ -159,7 +158,7 @@ Quad quadrature_(const Distribution& d, double tail) {
   {
     std::vector<double> ps2, cuts2;
     for (std::size_t i = 0; i < ps.size(); ++i) if (std::isfinite(cuts[i])) { ps2.push_back(ps[i]); cuts2.push_back(cuts[i]); }
-    if (cuts2.size() < 4) throw std::runtime_error("distr::Distribution: the distribution function is too coarse to locate the tails");
+    PLUSS_CHECK(cuts2.size() >= 4, "distr::Distribution: the distribution function is too coarse to locate the tails");
     ps = ps2; cuts = cuts2;
   }
   std::sort(cuts.begin(), cuts.end());
@@ -175,7 +174,7 @@ Quad quadrature_(const Distribution& d, double tail) {
   }
   if (d.is_discrete()) {
     const double lo = std::floor(cuts.front()), hi = std::ceil(cuts.back());
-    if (hi - lo > 4.0e6) throw std::runtime_error("distr::Distribution: the tails are too heavy to sum over");
+    if (hi - lo > 4.0e6) PLUSS_FAIL("distr::Distribution: the tails are too heavy to sum over");
     std::vector<double> xs;
     for (double k = lo; k <= hi; k += 1.0) xs.push_back(k);
     const Series pm = pdf(d.kind, f64_series_(xs), std::span<const double>(d.params));
@@ -211,7 +210,7 @@ Quad shallow_of_(const Quad& q) {
 std::vector<double> central_moments_(const Quad& q, int order) {
   double total = 0.0, mean = 0.0;
   for (std::size_t i = 0; i < q.x.size(); ++i) { total += q.w[i]; mean += q.w[i] * q.x[i]; }
-  if (!(total > 0.0) || !std::isfinite(total)) throw std::runtime_error("distr::Distribution: the density integrates to a non-finite value");
+  PLUSS_CHECK(total > 0.0 && std::isfinite(total), "distr::Distribution: the density integrates to a non-finite value");
   mean /= total;
   std::vector<double> mu(static_cast<std::size_t>(order) + 1, 0.0);
   mu[1] = mean;
@@ -261,10 +260,7 @@ Series Distribution::icdf(const Series& probability) const {
                           .reshape({probability.numel()});
   const std::vector<double> values = to_doubles_(flat);
   for (double value : values) {
-    if (!std::isfinite(value) || value <= 0.0 || value >= 1.0) {
-      throw std::invalid_argument(
-          "distr::Distribution::icdf: probabilities must be strictly between 0 and 1");
-    }
+    PLUSS_CHECK(std::isfinite(value) && value > 0.0 && value < 1.0, "distr::Distribution::icdf: probabilities must be strictly between 0 and 1");
   }
 
   std::vector<double> result(values.size());
@@ -316,13 +312,13 @@ Series Distribution::sample_like(const Series& like, std::uint64_t seed) const {
 
 Series Distribution::cumulant(std::int64_t order) const {
   require_scalar_params_(*this, "cumulant");
-  if (order < 1 || order > 6) throw std::invalid_argument("distr::Distribution::cumulant: the order must be between 1 and 6");
+  PLUSS_CHECK(order >= 1 && order <= 6, "distr::Distribution::cumulant: the order must be between 1 and 6");
   const int k = static_cast<int>(order);
   const Quad full = quadrature_(*this, 1e-14);
   const double deep = cumulant_from_central_(central_moments_(full, k), k);
   const double shallow = cumulant_from_central_(central_moments_(shallow_of_(full), k), k);
   if (!std::isfinite(deep) || std::abs(deep - shallow) > 1e-3 * std::max(1.0, std::abs(deep)))
-    throw std::runtime_error("distr::Distribution::cumulant: the moment of this order does not exist, or the tails are too heavy to integrate");
+    PLUSS_FAIL("distr::Distribution::cumulant: the moment of this order does not exist, or the tails are too heavy to integrate");
   return pluss::make_series(deep).to(ScalarType::Float64);
 }
 
@@ -347,7 +343,7 @@ Series Distribution::cgf(const Series& t) const {
   for (double tt : tv) {
     const double a = lse(deep, tt), b = lse(shallow, tt);
     if (!std::isfinite(a) || std::abs(a - b) > 1e-3 * std::max(1.0, std::abs(a)))
-      throw std::runtime_error("distr::Distribution::cgf: the moment generating function does not exist at this t, or the tails are too heavy to integrate");
+      PLUSS_FAIL("distr::Distribution::cgf: the moment generating function does not exist at this t, or the tails are too heavy to integrate");
     out.push_back(a - lse(deep, 0.0));
   }
   Series r = f64_series_(out);
@@ -481,10 +477,10 @@ std::vector<double> generic_vcov_(dst::Kind kind, const std::vector<double>& par
 DistributionFit Distribution::MLE(const Series& x, std::vector<double> start) const {
   require_scalar_params_(*this, "MLE");
   if (start.empty()) start = params;
-  if (start.empty()) throw std::invalid_argument("distr::Distribution::MLE: a starting parameter list is required");
+  PLUSS_CHECK(!start.empty(), "distr::Distribution::MLE: a starting parameter list is required");
   const Series xs = x.to(pluss::pCPU, ScalarType::Float64).contiguous().reshape({x.numel()});
   const auto f = [&](const std::vector<double>& p) { return neg_loglik_(*this, xs, p); };
-  if (!std::isfinite(f(start))) throw std::invalid_argument("distr::Distribution::MLE: the starting parameters give a non-finite likelihood");
+  PLUSS_CHECK(std::isfinite(f(start)), "distr::Distribution::MLE: the starting parameters give a non-finite likelihood");
   DistributionFit fit;
   fit.kind = kind;
   std::int64_t iters = 0; bool conv = false;
@@ -514,7 +510,7 @@ std::vector<double> DistributionFit::std_err() const {
 }
 
 std::vector<std::pair<double, double>> DistributionFit::confint(double level) const {
-  if (!(level > 0.0 && level < 1.0)) throw std::invalid_argument("distr::DistributionFit::confint: level must be in (0, 1)");
+  PLUSS_CHECK(level > 0.0 && level < 1.0, "distr::DistributionFit::confint: level must be in (0, 1)");
   const double z = normal_quantile_(0.5 + 0.5 * level);
   const auto se = std_err();
   std::vector<std::pair<double, double>> out;

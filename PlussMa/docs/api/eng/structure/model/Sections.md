@@ -143,8 +143,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -258,7 +258,6 @@ largest deviation of phi_i' M phi_j from the identity: 0.000
 relative_tolerance 1e-3: omega [40.502, 253.839, 711.133], iterations 6
 max_iterations 2: converged [0.000, 0.000, 0.000]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="Bars.html">

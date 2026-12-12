@@ -100,7 +100,7 @@ int main() {
   const double f0 = a.residual_density0;
 
   const auto iid_cov = bread.mul(tau * (1.0 - tau) / (f0 * f0));
-  const auto weight = a.residuals.gt(0.0).where(pluss::series::full({60}, tau * tau / (f0 * f0), as_f64()), pluss::series::full({60}, (1.0 - tau) * (1.0 - tau) / (f0 * f0), as_f64()));
+  const auto weight = pluss::series::where(a.residuals.gt(0.0), pluss::series::full({60}, tau * tau / (f0 * f0), as_f64()), pluss::series::full({60}, (1.0 - tau) * (1.0 - tau) / (f0 * f0), as_f64()));
   const auto robust_cov = bread.matmul(design.transpose(0, 1).matmul(design.mul(weight.reshape({60, 1})))).matmul(bread);
   out.writeln("Iid:    largest |covariance - tau(1-tau)(X'X)^-1/f0^2|", b.covariance.sub(iid_cov).abs().max().item<double>());
   out.writeln("Robust: largest |covariance - sandwich|              ", a.covariance.sub(robust_cov).abs().max().item<double>());

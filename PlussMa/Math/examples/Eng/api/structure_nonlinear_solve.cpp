@@ -63,7 +63,7 @@ int main() {
   capped.fail_on_nonconvergence = true;
   try {
     (void)structure::solve(frame, grid(nodal, 3), wall, capped);
-  } catch (const std::exception &e) {
-    std::cout << "one iteration per step, failure on: " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << "one iteration per step, failure on: " << e.message() << "\n";
   }
 }

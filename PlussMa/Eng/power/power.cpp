@@ -2,6 +2,7 @@
 
 #include "pluss/codem/series_factory.h"
 #include "pluss/subsp/math/optim.h"
+#include "CodeM/core/Errors.h"
 
 #include <cmath>
 #include <complex>
@@ -51,32 +52,29 @@ Series batch_matrix(const Series &matrix, const Shape &batch) {
 }
 
 void validate_base(const Base &base) {
-  if (!std::isfinite(base.power) || base.power <= 0.0 ||
-      !std::isfinite(base.voltage) || base.voltage <= 0.0)
-    throw std::invalid_argument(
-        "eng::power: base power and voltage must be finite and positive");
+  PLUSS_CHECK(std::isfinite(base.power) && base.power > 0.0 &&
+                  std::isfinite(base.voltage) && base.voltage > 0.0,
+              "eng::power: base power and voltage must be finite and positive");
 }
 
 void inspect(const Series &value, std::int64_t count, const char *role,
              bool positive, ScalarType &dtype, Platform &platform,
              bool &have_config, Shape &batch) {
-  if (!value.defined() || value.dim() < 1 || value.size(-1) != count ||
-      !value.dtype().is_floating())
-    throw std::invalid_argument(std::string("eng::power::make: ") + role +
-                                " must be real floating [..., elements]");
-  if (!value.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string("eng::power::make: ") + role +
-                                " must be finite");
-  if (positive && !value.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(std::string("eng::power::make: ") + role +
-                                " must be positive");
+  PLUSS_CHECK(value.defined() && value.dim() >= 1 && value.size(-1) == count &&
+                  value.dtype().is_floating(),
+              std::string("eng::power::make: ") + role +
+                  " must be real floating [..., elements]");
+  PLUSS_CHECK(value.isfinite().all().item<bool>(),
+              std::string("eng::power::make: ") + role + " must be finite");
+  PLUSS_CHECK(!positive || value.gt(0.0).all().item<bool>(),
+              std::string("eng::power::make: ") + role + " must be positive");
 
   if (!have_config) {
     dtype = value.scalar_type();
     platform = value.platform();
     have_config = true;
   } else if (dtype != value.scalar_type() || platform != value.platform()) {
-    throw std::invalid_argument(
+    PLUSS_FAIL(
         "eng::power::make: all values must share dtype and platform");
   }
 
@@ -85,8 +83,8 @@ void inspect(const Series &value, std::int64_t count, const char *role,
     if (batch.empty())
       batch = current;
     else if (batch != current)
-      throw std::invalid_argument("eng::power::make: non-scalar batches must "
-                                  "have equal leading shapes");
+      PLUSS_FAIL("eng::power::make: non-scalar batches must "
+                 "have equal leading shapes");
   }
 }
 
@@ -103,22 +101,20 @@ Series expand(const Series &value, const Shape &batch, std::int64_t count) {
 Series grid_value(const Series &value, const Shape &batch, std::int64_t count,
                   ScalarType dtype, Platform platform, const char *operation,
                   const char *role, bool finite = true) {
-  if (!value.defined() || value.dim() < 1 || value.size(-1) != count ||
-      !value.dtype().is_floating())
-    throw std::invalid_argument(std::string("eng::power::") + operation + ": " +
-                                role +
-                                " must be real floating [..., elements]");
-  if (value.scalar_type() != dtype || value.platform() != platform)
-    throw std::invalid_argument(
-        std::string("eng::power::") + operation +
-        ": all values must share Grid dtype and platform");
+  PLUSS_CHECK(value.defined() && value.dim() >= 1 && value.size(-1) == count &&
+                  value.dtype().is_floating(),
+              std::string("eng::power::") + operation + ": " + role +
+                  " must be real floating [..., elements]");
+  PLUSS_CHECK(value.scalar_type() == dtype && value.platform() == platform,
+              std::string("eng::power::") + operation +
+                  ": all values must share Grid dtype and platform");
   const Shape leading = leading_shape(value);
-  if (!leading.empty() && leading != batch)
-    throw std::invalid_argument(std::string("eng::power::") + operation + ": " +
-                                role + " has incompatible scenario axes");
-  if (finite && !value.isfinite().all().item<bool>())
-    throw std::invalid_argument(std::string("eng::power::") + operation + ": " +
-                                role + " must be finite");
+  PLUSS_CHECK(leading.empty() || leading == batch,
+              std::string("eng::power::") + operation + ": " + role +
+                  " has incompatible scenario axes");
+  PLUSS_CHECK(!finite || value.isfinite().all().item<bool>(),
+              std::string("eng::power::") + operation + ": " + role +
+                  " must be finite");
   return expand(value, batch, count);
 }
 
@@ -176,9 +172,8 @@ Series batch_diag(const Series &vector) {
 }
 
 Series batch_diagonal(const Series &matrix) {
-  if (matrix.dim() < 2 || matrix.size(-2) != matrix.size(-1))
-    throw std::invalid_argument(
-        "eng::power: diagonal extraction requires square trailing axes");
+  PLUSS_CHECK(matrix.dim() >= 2 && matrix.size(-2) == matrix.size(-1),
+              "eng::power: diagonal extraction requires square trailing axes");
   ScalarType eye_dtype = matrix.scalar_type();
   if (eye_dtype == ScalarType::Complex64)
     eye_dtype = ScalarType::Float32;
@@ -419,16 +414,14 @@ double ibase(const Base &base) {
 }
 
 Series pu(const Series &value, double base) {
-  if (!std::isfinite(base) || base <= 0.0)
-    throw std::invalid_argument(
-        "eng::power::pu: base must be finite and positive");
+  PLUSS_CHECK(std::isfinite(base) && base > 0.0,
+              "eng::power::pu: base must be finite and positive");
   return value.div(base);
 }
 
 Series si(const Series &value, double base) {
-  if (!std::isfinite(base) || base <= 0.0)
-    throw std::invalid_argument(
-        "eng::power::si: base must be finite and positive");
+  PLUSS_CHECK(std::isfinite(base) && base > 0.0,
+              "eng::power::si: base must be finite and positive");
   return value.mul(base);
 }
 
@@ -454,23 +447,21 @@ Grid make(const Net &net) {
   const auto buses = static_cast<std::int64_t>(net.buses.kind.size());
   const auto gens = static_cast<std::int64_t>(net.gens.bus.size());
   const auto lines = static_cast<std::int64_t>(net.lines.from.size());
-  if (buses < 2)
-    throw std::invalid_argument(
-        "eng::power::make: at least two buses are required");
-  if (lines < 1 || net.lines.to.size() != net.lines.from.size())
-    throw std::invalid_argument("eng::power::make: line endpoint arrays must "
-                                "have equal non-zero length");
-  if (!net.lines.active.empty() &&
-      net.lines.active.size() != net.lines.from.size())
-    throw std::invalid_argument(
-        "eng::power::make: line status must be empty or match the line count");
-  if (!net.gens.active.empty() && net.gens.active.size() != net.gens.bus.size())
-    throw std::invalid_argument("eng::power::make: generator status must be "
-                                "empty or match the generator count");
+  PLUSS_CHECK(buses >= 2, "eng::power::make: at least two buses are required");
+  PLUSS_CHECK(lines >= 1 && net.lines.to.size() == net.lines.from.size(),
+              "eng::power::make: line endpoint arrays must "
+              "have equal non-zero length");
+  PLUSS_CHECK(
+      net.lines.active.empty() ||
+          net.lines.active.size() == net.lines.from.size(),
+      "eng::power::make: line status must be empty or match the line count");
+  PLUSS_CHECK(net.gens.active.empty() ||
+                  net.gens.active.size() == net.gens.bus.size(),
+              "eng::power::make: generator status must be "
+              "empty or match the generator count");
   for (const auto bus : net.gens.bus) {
-    if (bus < 0 || bus >= buses)
-      throw std::invalid_argument(
-          "eng::power::make: generator bus lies outside the network");
+    PLUSS_CHECK(bus >= 0 && bus < buses,
+                "eng::power::make: generator bus lies outside the network");
   }
 
   std::int64_t slack = 0;
@@ -487,15 +478,14 @@ Grid make(const Net &net) {
     if (kind == BusKind::PQ)
       pq_nodes.push_back(bus);
   }
-  if (slack != 1)
-    throw std::invalid_argument(
-        "eng::power::make: exactly one slack bus is required");
+  PLUSS_CHECK(slack == 1,
+              "eng::power::make: exactly one slack bus is required");
   for (std::int64_t line = 0; line < lines; ++line) {
     const auto from = net.lines.from[static_cast<std::size_t>(line)];
     const auto to = net.lines.to[static_cast<std::size_t>(line)];
-    if (from < 0 || from >= buses || to < 0 || to >= buses || from == to)
-      throw std::invalid_argument(
-          "eng::power::make: every line must join two distinct valid buses");
+    PLUSS_CHECK(
+        from >= 0 && from < buses && to >= 0 && to < buses && from != to,
+        "eng::power::make: every line must join two distinct valid buses");
   }
   std::vector<std::vector<std::int64_t>> adjacency(
       static_cast<std::size_t>(buses));
@@ -523,9 +513,8 @@ Grid make(const Net &net) {
     }
   }
   for (const bool connected : reached) {
-    if (!connected)
-      throw std::invalid_argument(
-          "eng::power::make: every bus must connect to the slack island");
+    PLUSS_CHECK(connected,
+                "eng::power::make: every bus must connect to the slack island");
   }
 
   ScalarType dtype = ScalarType::Float64;
@@ -547,7 +536,7 @@ Grid make(const Net &net) {
             have_config, batch);
   } else if ((net.gens.p.defined() && net.gens.p.numel() != 0) ||
              (net.gens.q.defined() && net.gens.q.numel() != 0)) {
-    throw std::invalid_argument(
+    PLUSS_FAIL(
         "eng::power::make: generator values require generator buses");
   }
   inspect(net.lines.r, lines, "line r", false, dtype, platform, have_config,
@@ -576,9 +565,8 @@ Grid make(const Net &net) {
   const Series b = optional(net.buses.b, batch, buses, 0.0, dtype, platform);
   const Series r = expand(net.lines.r, batch, lines);
   const Series x = expand(net.lines.x, batch, lines);
-  if (!r.square().add(x.square()).gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::make: line series impedance cannot be zero");
+  PLUSS_CHECK(r.square().add(x.square()).gt(0.0).all().item<bool>(),
+              "eng::power::make: line series impedance cannot be zero");
   const Series charge =
       optional(net.lines.charge, batch, lines, 0.0, dtype, platform);
   const Series tap =
@@ -665,10 +653,10 @@ Grid make(const Net &net) {
 DcResult dc(const Grid &grid) { return grid.solve_dc(grid.p_); }
 
 AcResult ac(const Grid &grid, const Options &options) {
-  if (!std::isfinite(options.tolerance) || options.tolerance <= 0.0 ||
-      options.max_iterations < 1)
-    throw std::invalid_argument(
-        "eng::power::ac: tolerance and maximum iterations must be positive");
+  PLUSS_CHECK(
+      std::isfinite(options.tolerance) && options.tolerance > 0.0 &&
+          options.max_iterations >= 1,
+      "eng::power::ac: tolerance and maximum iterations must be positive");
 
   const detail::AcKernel kernel(grid);
   Series state = kernel.initial_state();
@@ -700,9 +688,8 @@ Series ptdf(const Grid &grid) {
 }
 
 LodfResult lodf(const Grid &grid, double tolerance) {
-  if (!std::isfinite(tolerance) || tolerance <= 0.0)
-    throw std::invalid_argument(
-        "eng::power::lodf: tolerance must be finite and positive");
+  PLUSS_CHECK(std::isfinite(tolerance) && tolerance > 0.0,
+              "eng::power::lodf: tolerance must be finite and positive");
 
   const Series transfer = grid.from_map_.sub(grid.to_map_).mT();
   const Series response = ptdf(grid).matmul(transfer);
@@ -736,13 +723,11 @@ DispatchResult dispatch(const Grid &grid, const GenCost &cost,
                         const Series &line_limit,
                         const DispatchOptions &options) {
   namespace qp = pluss::subsp::math::qp;
-  if (grid.gens_ < 1)
-    throw std::invalid_argument(
-        "eng::power::dispatch: at least one generator is required");
-  if (!std::isfinite(options.outage_tolerance) ||
-      options.outage_tolerance <= 0.0)
-    throw std::invalid_argument(
-        "eng::power::dispatch: outage tolerance must be finite and positive");
+  PLUSS_CHECK(grid.gens_ >= 1,
+              "eng::power::dispatch: at least one generator is required");
+  PLUSS_CHECK(
+      std::isfinite(options.outage_tolerance) && options.outage_tolerance > 0.0,
+      "eng::power::dispatch: outage tolerance must be finite and positive");
 
   const Series lower =
       grid_value(cost.lower, grid.batch_shape_, grid.gens_, grid.dtype_,
@@ -759,21 +744,19 @@ DispatchResult dispatch(const Grid &grid, const GenCost &cost,
   const Series limit =
       grid_value(line_limit, grid.batch_shape_, grid.lines_, grid.dtype_,
                  grid.platform(), "dispatch", "line limits", false);
-  if (lower.isnan().any().item<bool>() || upper.isnan().any().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::dispatch: generator bounds must not be NaN");
-  if (!lower.le(upper).all().item<bool>())
-    throw std::invalid_argument("eng::power::dispatch: generator lower bounds "
-                                "must not exceed upper bounds");
-  if (!quadratic.ge(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::dispatch: quadratic costs must be non-negative");
-  if (limit.isnan().any().item<bool>() || !limit.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::dispatch: line limits must be positive and not NaN");
-  if (!grid.gen_active_.gt(0.0).any().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::dispatch: at least one generator must be active");
+  PLUSS_CHECK(!lower.isnan().any().item<bool>() &&
+                  !upper.isnan().any().item<bool>(),
+              "eng::power::dispatch: generator bounds must not be NaN");
+  PLUSS_CHECK(lower.le(upper).all().item<bool>(),
+              "eng::power::dispatch: generator lower bounds "
+              "must not exceed upper bounds");
+  PLUSS_CHECK(quadratic.ge(0.0).all().item<bool>(),
+              "eng::power::dispatch: quadratic costs must be non-negative");
+  PLUSS_CHECK(!limit.isnan().any().item<bool>() &&
+                  limit.gt(0.0).all().item<bool>(),
+              "eng::power::dispatch: line limits must be positive and not NaN");
+  PLUSS_CHECK(grid.gen_active_.gt(0.0).any().item<bool>(),
+              "eng::power::dispatch: at least one generator must be active");
 
   const Series zero = pluss::series::zeros_like(lower);
   const Series active = grid.gen_active_.gt(0.0);
@@ -857,16 +840,15 @@ DispatchResult dispatch(const Grid &grid, const GenCost &cost,
 OpfResult opf(const Grid &grid, const GenCost &cost, const Limits &limits,
               const OpfOptions &options) {
   namespace optim = pluss::subsp::math::optim;
-  if (grid.gens_ < 1 || !grid.gen_active_.gt(0.0).any().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::opf: at least one generator must be active");
-  if (options.max_iterations < 1 ||
-      !std::isfinite(options.constraint_tolerance) ||
-      options.constraint_tolerance <= 0.0 ||
-      !std::isfinite(options.optimality_tolerance) ||
-      options.optimality_tolerance <= 0.0)
-    throw std::invalid_argument(
-        "eng::power::opf: iteration limit and tolerances must be positive");
+  PLUSS_CHECK(grid.gens_ >= 1 && grid.gen_active_.gt(0.0).any().item<bool>(),
+              "eng::power::opf: at least one generator must be active");
+  PLUSS_CHECK(
+      options.max_iterations >= 1 &&
+          std::isfinite(options.constraint_tolerance) &&
+          options.constraint_tolerance > 0.0 &&
+          std::isfinite(options.optimality_tolerance) &&
+          options.optimality_tolerance > 0.0,
+      "eng::power::opf: iteration limit and tolerances must be positive");
 
   const auto gen_value = [&](const Series &value, const char *role,
                              bool finite = true) {
@@ -911,23 +893,22 @@ OpfResult opf(const Grid &grid, const GenCost &cost, const Limits &limits,
   const auto has_nan = [](const Series &value) {
     return value.isnan().any().item<bool>();
   };
-  if (has_nan(p_lower) || has_nan(p_upper) || has_nan(q_lower) ||
-      has_nan(q_upper) || has_nan(vm_lower) || has_nan(vm_upper) ||
-      has_nan(flow_limit))
-    throw std::invalid_argument("eng::power::opf: bounds must not be NaN");
-  if (!p_lower.le(p_upper).all().item<bool>() ||
-      !q_lower.le(q_upper).all().item<bool>() ||
-      !vm_lower.le(vm_upper).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::opf: every lower bound must not exceed its upper bound");
-  if (!vm_lower.gt(0.0).all().item<bool>() ||
-      !flow_limit.gt(0.0).all().item<bool>())
-    throw std::invalid_argument("eng::power::opf: voltage lower bounds and "
-                                "branch ratings must be positive");
-  if (!quadratic.ge(0.0).all().item<bool>() ||
-      !q_quadratic.ge(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::opf: quadratic costs must be non-negative");
+  PLUSS_CHECK(!has_nan(p_lower) && !has_nan(p_upper) && !has_nan(q_lower) &&
+                  !has_nan(q_upper) && !has_nan(vm_lower) &&
+                  !has_nan(vm_upper) && !has_nan(flow_limit),
+              "eng::power::opf: bounds must not be NaN");
+  PLUSS_CHECK(
+      p_lower.le(p_upper).all().item<bool>() &&
+          q_lower.le(q_upper).all().item<bool>() &&
+          vm_lower.le(vm_upper).all().item<bool>(),
+      "eng::power::opf: every lower bound must not exceed its upper bound");
+  PLUSS_CHECK(vm_lower.gt(0.0).all().item<bool>() &&
+                  flow_limit.gt(0.0).all().item<bool>(),
+              "eng::power::opf: voltage lower bounds and "
+              "branch ratings must be positive");
+  PLUSS_CHECK(quadratic.ge(0.0).all().item<bool>() &&
+                  q_quadratic.ge(0.0).all().item<bool>(),
+              "eng::power::opf: quadratic costs must be non-negative");
 
   const detail::AcKernel kernel(grid);
   const std::int64_t batches = batch_count(grid.batch_shape_);
@@ -1174,20 +1155,21 @@ OpfResult opf(const Grid &grid, const GenCost &cost, const Limits &limits,
 
 EstimateResult estimate(const Grid &grid, const Measurements &measurements,
                         const EstimateOptions &options) {
-  if (!std::isfinite(options.tolerance) || options.tolerance <= 0.0 ||
-      !std::isfinite(options.observability_tolerance) ||
-      options.observability_tolerance <= 0.0 || options.max_iterations < 1)
-    throw std::invalid_argument("eng::power::estimate: tolerances and maximum "
-                                "iterations must be positive");
+  PLUSS_CHECK(std::isfinite(options.tolerance) && options.tolerance > 0.0 &&
+                  std::isfinite(options.observability_tolerance) &&
+                  options.observability_tolerance > 0.0 &&
+                  options.max_iterations >= 1,
+              "eng::power::estimate: tolerances and maximum "
+              "iterations must be positive");
   const auto count = static_cast<std::int64_t>(measurements.kind.size());
-  if (count < 1 || measurements.index.size() != measurements.kind.size())
-    throw std::invalid_argument(
-        "eng::power::estimate: kind and index must have equal non-zero length");
+  PLUSS_CHECK(
+      count >= 1 && measurements.index.size() == measurements.kind.size(),
+      "eng::power::estimate: kind and index must have equal non-zero length");
   const auto angle_count = grid.buses_ - 1;
   const auto state_count = angle_count + grid.buses_;
-  if (count < state_count)
-    throw std::invalid_argument("eng::power::estimate: measurement count is "
-                                "smaller than the state dimension");
+  PLUSS_CHECK(count >= state_count,
+              "eng::power::estimate: measurement count is "
+              "smaller than the state dimension");
 
   const Series observed =
       grid_value(measurements.value, grid.batch_shape_, count, grid.dtype_,
@@ -1195,9 +1177,8 @@ EstimateResult estimate(const Grid &grid, const Measurements &measurements,
   const Series stddev = grid_value(
       measurements.stddev, grid.batch_shape_, count, grid.dtype_,
       grid.platform(), "estimate", "measurement standard deviations");
-  if (!stddev.gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::estimate: standard deviations must be positive");
+  PLUSS_CHECK(stddev.gt(0.0).all().item<bool>(),
+              "eng::power::estimate: standard deviations must be positive");
 
   std::vector<std::int64_t> rows;
   std::vector<double> angle_flags;
@@ -1213,9 +1194,9 @@ EstimateResult estimate(const Grid &grid, const Measurements &measurements,
         kind == MeasureKind::BusP || kind == MeasureKind::Angle ||
         kind == MeasureKind::BusQ || kind == MeasureKind::Magnitude;
     const auto width = bus_measure ? bus : line;
-    if (index < 0 || index >= width)
-      throw std::invalid_argument("eng::power::estimate: measurement index "
-                                  "lies outside its element family");
+    PLUSS_CHECK(index >= 0 && index < width,
+                "eng::power::estimate: measurement index "
+                "lies outside its element family");
     std::int64_t offset = 0;
     switch (kind) {
     case MeasureKind::FromP:
@@ -1324,7 +1305,7 @@ EstimateResult estimate(const Grid &grid, const Measurements &measurements,
     const double eigen_scale = std::max(1.0, spectrum.amax().item<double>());
     if (!std::isfinite(eigen_floor) ||
         eigen_floor <= options.observability_tolerance * eigen_scale)
-      throw std::invalid_argument(
+      PLUSS_FAIL(
           "eng::power::estimate: measurement Jacobian is not observable");
     const Series rhs =
         scaled_jacobian.mT().matmul(scaled_residual.unsqueeze(-1));
@@ -1374,22 +1355,23 @@ EstimateResult estimate(const Grid &grid, const Measurements &measurements,
 
 TraceResult trace(const Grid &grid, const LoadPath &path,
                   const TraceOptions &options) {
-  if (!std::isfinite(options.step) || options.step <= 0.0 ||
-      !std::isfinite(options.step_min) || options.step_min <= 0.0 ||
-      !std::isfinite(options.step_max) || options.step_max < options.step ||
-      options.step_min > options.step ||
-      !std::isfinite(options.adapt_tolerance) ||
-      options.adapt_tolerance <= 0.0 || !std::isfinite(options.adapt_damping) ||
-      options.adapt_damping < 0.0 || options.adapt_damping > 1.0 ||
-      !std::isfinite(options.tolerance) || options.tolerance <= 0.0 ||
-      options.max_steps < 1 || options.max_iterations < 1)
-    throw std::invalid_argument(
-        "eng::power::trace: step bounds, tolerance, and iteration limits "
-        "must be positive and ordered");
-  if (options.stop == TraceStop::Target &&
-      (!std::isfinite(options.target) || options.target == 0.0))
-    throw std::invalid_argument(
-        "eng::power::trace: target loading factor must be finite and non-zero");
+  PLUSS_CHECK(
+      std::isfinite(options.step) && options.step > 0.0 &&
+          std::isfinite(options.step_min) && options.step_min > 0.0 &&
+          std::isfinite(options.step_max) && options.step_max >= options.step &&
+          options.step_min <= options.step &&
+          std::isfinite(options.adapt_tolerance) &&
+          options.adapt_tolerance > 0.0 &&
+          std::isfinite(options.adapt_damping) &&
+          options.adapt_damping >= 0.0 && options.adapt_damping <= 1.0 &&
+          std::isfinite(options.tolerance) && options.tolerance > 0.0 &&
+          options.max_steps >= 1 && options.max_iterations >= 1,
+      "eng::power::trace: step bounds, tolerance, and iteration limits "
+      "must be positive and ordered");
+  PLUSS_CHECK(
+      options.stop != TraceStop::Target ||
+          (std::isfinite(options.target) && options.target != 0.0),
+      "eng::power::trace: target loading factor must be finite and non-zero");
 
   const Series target_p =
       grid_value(path.p, grid.batch_shape_, grid.buses_, grid.dtype_,
@@ -1405,17 +1387,16 @@ TraceResult trace(const Grid &grid, const LoadPath &path,
     lambda_derivative =
         lambda_derivative.unite({matvec(kernel.pq_selector, delta_q)}, -1);
   lambda_derivative = lambda_derivative.neg();
-  if (!lambda_derivative.abs().amax(-1, false).gt(0.0).all().item<bool>())
-    throw std::invalid_argument(
-        "eng::power::trace: every scenario needs a non-zero controllable "
-        "transfer direction");
+  PLUSS_CHECK(
+      lambda_derivative.abs().amax(-1, false).gt(0.0).all().item<bool>(),
+      "eng::power::trace: every scenario needs a non-zero controllable "
+      "transfer direction");
 
   const Options base_options{.tolerance = options.tolerance,
                              .max_iterations = options.max_iterations};
   const AcResult base = ac(grid, base_options);
-  if (!base.converged.all().item<bool>())
-    throw std::runtime_error(
-        "eng::power::trace: base power flow did not converge");
+  PLUSS_CHECK(base.converged.all().item<bool>(),
+              "eng::power::trace: base power flow did not converge");
 
   const std::int64_t state_count = kernel.angle_count + kernel.pq_count;
   const std::int64_t bordered_count = state_count + 1;
@@ -1640,9 +1621,8 @@ TraceResult trace(const Grid &grid, const LoadPath &path,
           pluss::series::ones_like(zero_lane).mul(options.target);
       const auto fixed = fix_factor(next.z.slice(-1, 0, state_count),
                                     target_factor, target_hit);
-      if (!fixed.second.all().item<bool>())
-        throw std::runtime_error(
-            "eng::power::trace: target correction did not converge");
+      PLUSS_CHECK(fixed.second.all().item<bool>(),
+                  "eng::power::trace: target correction did not converge");
       const Series target_z =
           fixed.first.unite({target_factor.unsqueeze(-1)}, -1);
       final_z = pluss::series::where(target_hit.unsqueeze(-1), target_z, final_z);

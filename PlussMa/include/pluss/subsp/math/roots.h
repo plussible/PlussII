@@ -16,6 +16,7 @@
 
 #include "pluss/codem/codem.h"
 #include "pluss/codem/series_factory.h"
+#include "CodeM/core/Errors.h"
 
 #include <cmath>
 #include <cstdint>
@@ -52,11 +53,9 @@ struct Result final {
 
 namespace detail {
 inline void require_same_shape(const Series &a, const Series &b, const char *who) {
-  if (a.dim() != b.dim())
-    throw std::invalid_argument(std::string("roots::") + who + ": lo and hi must have the same shape");
+  PLUSS_CHECK(a.dim() == b.dim(), std::string("roots::") + who + ": lo and hi must have the same shape");
   for (std::int64_t i = 0; i < a.dim(); ++i)
-    if (a.size(i) != b.size(i))
-      throw std::invalid_argument(std::string("roots::") + who + ": lo and hi must have the same shape");
+    PLUSS_CHECK(a.size(i) == b.size(i), std::string("roots::") + who + ": lo and hi must have the same shape");
 }
 inline bool all_below(const Series &v, double tol) { return v.abs().max().item<double>() <= tol; }
 } // namespace detail
@@ -149,16 +148,11 @@ inline Result newton(const Fn &f, Series x, const Fn &df = {}, const Options &op
 // three derivatives together so domain-specific callers can share intermediates.
 inline Result householder(const DerivativeFn &evaluate, Series x,
                           const Options &opt = {}) {
-  if (!evaluate)
-    throw std::invalid_argument("roots::householder: evaluator is required");
-  if (opt.max_iterations <= 0)
-    throw std::invalid_argument(
-        "roots::householder: max_iterations must be positive");
-  if (opt.check_every <= 0)
-    throw std::invalid_argument(
-        "roots::householder: check_every must be positive");
+  PLUSS_CHECK(evaluate, "roots::householder: evaluator is required");
+  PLUSS_CHECK(opt.max_iterations > 0, "roots::householder: max_iterations must be positive");
+  PLUSS_CHECK(opt.check_every > 0, "roots::householder: check_every must be positive");
   if (opt.x_tolerance < 0.0 || opt.f_tolerance < 0.0)
-    throw std::invalid_argument(
+    PLUSS_FAIL(
         "roots::householder: tolerances must be non-negative");
 
   Result out;

@@ -126,8 +126,8 @@ static void report(const char *what, const std::function<void()> &build) {
   try {
     build();
     std::cout << what << ": accepted\n";
-  } catch (const std::exception &e) {
-    std::cout << what << ": " << e.what() << "\n";
+  } catch (const pluss::Error &e) {
+    std::cout << what << ": " << e.message() << "\n";
   }
 }
 
@@ -207,7 +207,6 @@ net active injections: [0.10314, 0.40000, -0.50000]   (bus 1: -0.2 load + 0.6 ge
 net reactive injections: [0.32097, -0.19852, -0.20000]
 converged true in 3 iterations
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="Base.html">

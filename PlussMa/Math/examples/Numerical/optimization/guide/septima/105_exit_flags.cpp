@@ -56,16 +56,16 @@ int main() {
     optim::SeptimaSolveOptions o;
     o.step.adam.learning_rate = -1.0;
     optim::septima(quadratic, vec({0.0}), o);
-  } catch (const std::exception& e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     std::cout << "  " << message.substr(0, message.find('\n')) << "\n";
   }
   try {
     optim::SeptimaSolveOptions o;
     o.max_iterations = 0;
     optim::septima(quadratic, vec({0.0}), o);
-  } catch (const std::exception& e) {
-    const std::string message = e.what();
+  } catch (const pluss::Error &e) {
+    const std::string message = e.message();
     std::cout << "  " << message.substr(0, message.find('\n')) << "\n";
   }
   return 0;

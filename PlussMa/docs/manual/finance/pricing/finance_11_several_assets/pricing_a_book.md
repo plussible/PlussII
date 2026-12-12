@@ -190,9 +190,9 @@ int main() {
   mod::Chord chord{{"fine", option(100.0, 100.0, 0.2)}, {"negative spot", option(-1.0, 100.0, 0.2)}, {"zero strike and vol", option(100.0, 0.0, 0.0)}};
   try {
     (void)chord.price();
-  } catch (const std::exception &e) {
-    const std::string text(e.what());
-    out.writeln(text.substr(0, text.find("Triggered")));
+  } catch (const pluss::Error &e) {
+    const std::string text(e.message());
+    out.writeln(text);
   }
 }
 ```
@@ -202,7 +202,6 @@ Output
 ```text
 subsp::math::finance::module::Chord:
 asset 'negative spot': subsp::math::finance::module::Field: market.spot must be > 0
-
 asset 'zero strike and vol': subsp::math::finance::module::Field (2 problems):
   - instrument.strike must be > 0
   - model.BlackScholes.volatility must be > 0

@@ -35,7 +35,7 @@ A `HarmonicResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` when the frame has no density, the load lacks the frequency axis or has the wrong dtype or platform, `omega` is malformed, a free degree of freedom has no stiffness, or the options are invalid. Throws `std::runtime_error` when the solve at a frequency does not converge (typically an undamped structure at a natural frequency) and `fail_on_nonconvergence` is true.
+Throws `pluss::Error` when the frame has no density, the load lacks the frequency axis or has the wrong dtype or platform, `omega` is malformed, a free degree of freedom has no stiffness, or the options are invalid. It also throws it when the solve at a frequency does not converge (typically an undamped structure at a natural frequency) and `fail_on_nonconvergence` is true.
 
 ## Interpretation and Use
 

@@ -31,7 +31,7 @@ An `EstimateResult`.
 
 ## Errors
 
-Throws `std::invalid_argument` for fewer measurements than the `2n - 1` unknowns, non-positive standard deviations, an index outside its family, or an unobservable measurement set.
+Throws `pluss::Error` for fewer measurements than the `2n - 1` unknowns, non-positive standard deviations, an index outside its family, or an unobservable measurement set.
 
 ## Interpretation and Use
 
@@ -268,8 +268,8 @@ int main() {
     try {
       const auto r = power::estimate(grid, data, options);
       out.writeln(label, ": converged ", r.converged.item<bool>(), ", iterations ", r.iterations, ", magnitude at bus 2 ", flat(r.magnitude)[2]);
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
   show("defaults                     ", power::EstimateOptions{});
@@ -357,8 +357,8 @@ int main() {
     try {
       const auto r = power::estimate(grid, m);
       out.writeln(label, ": accepted, J = ", flat(r.objective), ", normalised residuals ", flat(r.normalized_residual));
-    } catch (const std::exception &e) {
-      std::cout << label << ": " << e.what() << "\n";
+    } catch (const pluss::Error &e) {
+      std::cout << label << ": " << e.message() << "\n";
     }
   };
 
@@ -396,7 +396,6 @@ a standard deviation of zero         : eng::power::estimate: standard deviations
 a measurement of bus 9               : eng::power::estimate: measurement index lies outside its element family
 generator output 0.6 for the net 0.4 : accepted, J = [166.715], normalised residuals [-2.324, 0.033, 0.372, 12.902, 4.141, 11.872, 0.405, 4.120, -0.033, -0.087]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="EstimateResult.html">
