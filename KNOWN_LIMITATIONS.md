@@ -17,6 +17,17 @@ meet something that is not listed here, please open an issue.
   equal in exact arithmetic (tied tree splits, k-means restarts that reach the
   same clusters) are treated as tied within rounding, but a choice that is
   tied up to rounding can still fall differently.
+- **`audible::time_stretch` can differ in phase between machines.** The
+  magnitudes agree to Float32 rounding (about 5e-6 on values near 30), but the
+  real and imaginary parts can differ where an input bin falls to a null (about
+  1e-6 beside a peak near 30): the phase of such a bin is set by the last bits
+  of the FFT, and a different FFT library or device rounds them differently.
+  The effect is the size of the output magnitude there times that phase error.
+  It is the conditioning of a phase vocoder, not a fault in one platform.
+- **Float32 spectrograms are accurate to Float32 rounding.** On values up to
+  about 1.7e3 the CPU and an NVIDIA GPU each lie within a few 1e-4 of the
+  Float64 answer, a relative error near 2e-7, and differ from each other by
+  about the same.
 - **Apple GPUs (MPS) have no Float64.** Models follow the data's type, so data
   in Float32 trains in Float32 there and agrees with the CPU to Float32
   rounding, not exactly. `HashingEncoder` needs 64-bit integers; on MPS it

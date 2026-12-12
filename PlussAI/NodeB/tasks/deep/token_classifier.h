@@ -66,6 +66,19 @@ void train_token_classifier(TokenClassifierState& state,
     const char* prefix,
     const TokenClassifierState& state);
 
+// Where a token classifier read from lines is placed: the CPU, unless a LoadPlatform is alive on this thread.
+class LoadPlatform {
+public:
+  explicit LoadPlatform(pluss::Platform platform) noexcept;
+  ~LoadPlatform();
+  LoadPlatform(const LoadPlatform&) = delete;
+  LoadPlatform& operator=(const LoadPlatform&) = delete;
+  [[nodiscard]] static pluss::Platform current() noexcept;
+
+private:
+  pluss::Platform previous_;
+};
+
 void load_token_classifier_state_lines(const char* prefix,
                                        pluss::msharp::RangeView::Of<std::string_view> lines,
                                        TokenClassifierState& state);
