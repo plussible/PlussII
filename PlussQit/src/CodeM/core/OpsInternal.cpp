@@ -24,6 +24,7 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 }
 
 }  // namespace pluss::msharp
+#include "CodeM/core/GpuFallback.h"
 #include "CodeM/core/OpsInternal.h"
 
 // OpsInternal.cpp defines Series member functions; it requires the full Series type.
@@ -165,8 +166,9 @@ bool parse_bool_env_(const char* name, bool default_value) noexcept {
   return default_value;
 }
 
+// PLUSS_MPS_ALLOW_CPU_BRIDGE is the name every message gives; PLUSS_MPS_ALLOW_CPU_FALLBACK is the older name and still works.
 bool mps_cpu_fallback_enabled_() noexcept {
-  return parse_bool_env_("PLUSS_MPS_ALLOW_CPU_FALLBACK", false);
+  return parse_bool_env_("PLUSS_MPS_ALLOW_CPU_BRIDGE", parse_bool_env_("PLUSS_MPS_ALLOW_CPU_FALLBACK", false));
 }
 
 bool mps_native_take_put_enabled_() noexcept {
@@ -329,20 +331,17 @@ Series stable_erf_noncpu_(const Series& input) {
 }
 
 void require_mps_native_dispatch_supported_(std::string_view op) {
-  if (mps_cpu_fallback_enabled_()) {
-    return;
-  }
   // Explicit platform transfers remain available with fallback disabled; dtype
   // casts without a native MPS kernel must fail loud like other data-plane ops,
   // so "Series::to(dtype)" is deliberately not exempt.
   if (op.rfind("Series::to(", 0) == 0 && op != "Series::to(dtype)") {
     return;
   }
-  PLUSS_FAIL(
-      std::string(op) +
-      ": no native MPS kernel yet for this dtype/op. "
-      "CPU fallback is disabled by policy. "
-      "Set PLUSS_MPS_ALLOW_CPU_FALLBACK=1 to allow bridge fallback.");
+  if (mps_cpu_fallback_enabled_()) {
+    pluss::codem::gpu_fallback::warn_once("MPS", op);
+    return;
+  }
+  PLUSS_FAIL(pluss::codem::gpu_fallback::error_message("MPS", op));
 }
 
 void require_backend_dispatch_supported_(Platform platform, std::string_view op) {

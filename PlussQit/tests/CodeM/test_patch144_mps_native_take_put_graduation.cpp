@@ -130,7 +130,7 @@ TEST_CASE("MPS strict take rejects unsupported dtype when native lane is unavail
     (void)x_u64.take(idx);
     FAIL("strict native take should fail for unsupported dtype");
   } catch (const std::exception& e) {
-    REQUIRE(std::string(e.what()).find("no native MPS kernel yet") != std::string::npos);
+    REQUIRE(std::string(e.what()).find("has no GPU kernel implementation yet") != std::string::npos);
   }
 }
 
@@ -191,6 +191,6 @@ TEST_CASE("MPS strict put rejects unsupported accumulate lane when fallback is d
     (void)(base.*put_fn)(idx, src, /*accumulate=*/true);
     FAIL("strict native put should fail for unsupported accumulate lane");
   } catch (const std::exception& e) {
-    REQUIRE(std::string(e.what()).find("no native MPS kernel yet") != std::string::npos);
+    REQUIRE(std::string(e.what()).find("has no GPU kernel implementation yet") != std::string::npos);
   }
 }
