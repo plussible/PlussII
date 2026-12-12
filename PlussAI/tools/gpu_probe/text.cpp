@@ -2,7 +2,9 @@
 // Not part of the CMake build; compile with the flags of any PlussAI test.
 #include <pluss/nlp.h>
 
+#include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -48,7 +50,9 @@ int main(int argc, char** argv) {
     } catch (const std::exception& e) {
       ++failures;
       std::string message = e.what();
-      std::cout << name << " | FAIL " << message.substr(0, 300) << std::endl;
+      // The reason is on the last line of the trace.
+      const auto last = message.find_last_of('\n', message.size() > 1 ? message.size() - 2 : 0);
+      std::cout << name << " | FAIL " << message.substr(last == std::string::npos ? 0 : last + 1, 400) << std::endl;
     }
   };
   nb::Workflow tokenizer{.lang = nb::Language::English, .stages = {nb::stage::tokenize()}};
@@ -81,7 +85,19 @@ int main(int argc, char** argv) {
     if (!words.ok()) return "FAIL generate " + words.status().message;
     const auto sampled = e.generate(docs.front(), nb::embed::GenerateOptions{.max_new_tokens = 3, .greedy = false, .temperature = 0.8, .top_k = 3});
     if (!sampled.ok()) return "FAIL sample " + sampled.status().message;
-    return "OK tokens=" + std::to_string(encoded.value().size()) + " generated=" + std::to_string(words.value().size());
+    // Saved, then loaded back onto the same platform: the loaded model must give the same encoding.
+    const std::string path = (std::filesystem::temp_directory_path() / "pluss_probe_contextual.bin").string();
+    e.save(path);
+    const auto loaded = nb::embed::ContextualEmbedder::load(path, platform);
+    std::filesystem::remove(path);
+    const auto again = loaded.encode(docs.front());
+    if (!again.ok()) return "FAIL loaded encode " + again.status().message;
+    double drift = 0.0;
+    for (std::size_t i = 0; i < encoded.value().size(); ++i)
+      for (std::size_t j = 0; j < encoded.value()[i].size(); ++j)
+        drift = std::max(drift, std::abs(encoded.value()[i][j] - again.value()[i][j]));
+    return std::string(drift < 1e-4 ? "OK" : "FAIL") + " tokens=" + std::to_string(encoded.value().size()) +
+        " generated=" + std::to_string(words.value().size()) + " loaded_drift=" + std::to_string(drift);
   });
   const std::vector<std::string> cat_docs = {"Compiler warnings break builds", "Unit tests guard regressions",
                                               "Beaches make quiet holidays", "Flights land near coastal towns"};

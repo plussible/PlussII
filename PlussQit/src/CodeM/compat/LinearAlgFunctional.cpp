@@ -2548,8 +2548,6 @@ Series det(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::MPS) {
-    PLUSS_CHECK(!is_complex_scalar_(a.scalar_type()),
-                "subsp::linearalg::det: complex MPS det currently supports only 1x1 and 2x2 matrices");
     if (mps_native_det_supported_(a)) {
       const auto stats = det_stats_mps_native_(a);
       const double value = stats.singular ? 0.0 : static_cast<double>(stats.sign) * std::exp(stats.logabs);
@@ -2620,8 +2618,6 @@ Series inverse(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::MPS) {
-    PLUSS_CHECK(!is_complex_scalar_(a.scalar_type()),
-                "subsp::linearalg::inverse: complex MPS inverse currently supports only 1x1 and 2x2 matrices");
     if (mps_native_inverse_supported_(a)) {
       Series out = inverse_mps_native_(a);
       bind_inverse_backward_(out, a, out);
@@ -2741,8 +2737,6 @@ Series logdet(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::MPS) {
-    PLUSS_CHECK(!is_complex_scalar_(a.scalar_type()),
-                "subsp::linearalg::logdet: complex MPS logdet is not implemented yet");
     if (mps_native_det_supported_(a)) {
       const auto stats = det_stats_mps_native_(a);
       const double value = stats.singular
@@ -2761,7 +2755,7 @@ Series logdet(const Series& a) {
   if (a.platform() == Platform::CUDA) {
     Series out = cuda_linalg_(
         "logdet", pluss::codem::native::cuda::solvers::take(a),
-        [&]() { return pluss::codem::native::cuda::solvers::det(a).log(); },
+        [&]() { return pluss::codem::native::cuda::solvers::logdet(a); },
         [&]() { return pluss::subsp::math::linalg::logdet(a.to(Platform::CPU)); });
     bind_logdet_backward_(out, a);
     return out;
@@ -2811,8 +2805,6 @@ Series slogdet(const Series& a) {
     return out;
   }
   if (a.platform() == Platform::MPS) {
-    PLUSS_CHECK(!is_complex_scalar_(a.scalar_type()),
-                "subsp::linearalg::slogdet: complex MPS slogdet is not implemented yet");
     if (mps_native_det_supported_(a)) {
       const auto stats = det_stats_mps_native_(a);
       std::vector<float> values = {
@@ -3561,6 +3553,22 @@ Series triangular_solve(const Series& a, const Series& b, bool upper, bool unitr
     return out;
   }
 
+  if ((is_complex_scalar_(a.scalar_type()) || is_complex_scalar_(b.scalar_type())) &&
+      !complex_small_triangular_supported_(a, b)) {
+    // Larger complex systems: the triangle (with a unit diagonal if asked) goes to the general solver.
+    const ScalarType wide = (a.scalar_type() == ScalarType::Complex128 || b.scalar_type() == ScalarType::Complex128 ||
+                             a.scalar_type() == ScalarType::Float64 || b.scalar_type() == ScalarType::Float64)
+        ? ScalarType::Complex128 : ScalarType::Complex64;
+    const Series ac = a.to(wide);
+    Series tri = upper ? ac.triu() : ac.tril();
+    if (unitriangular) {
+      const Series eye = pluss::codem::factory::eye(ac.sizes()[0], ac.sizes()[0],
+                                                    wide == ScalarType::Complex128 ? ScalarType::Float64 : ScalarType::Float32)
+                             .to(a.platform()).to(wide);
+      tri = tri.mul(eye.neg().add(1.0)).add(eye);
+    }
+    return lu_solve(tri, b.to(wide));
+  }
   if (a.platform() == Platform::CPU) {
     if (complex_small_triangular_supported_(a, b)) {
       Series out = triangular_solve_small_complex_(a, b, upper, unitriangular);
