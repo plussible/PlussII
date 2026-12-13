@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 
 inline std::vector<std::int64_t> shape_of(const ::pluss::Series& x) {
   const auto sizes = x.sizes();
@@ -21,7 +21,7 @@ inline std::vector<std::int64_t> shape_of(const ::pluss::Series& x) {
 // [..., channels, height, width], or [height, width] where `planes` is allowed.
 inline void check_image(const ::pluss::Series& image, const char* op, bool planes = false) {
   PLUSS_CHECK(image.defined() && image.dim() >= (planes ? 2 : 3),
-              std::string("vision::") + op + ": expected an image shaped [..., channels, height, width]");
+              std::string("insight::") + op + ": expected an image shaped [..., channels, height, width]");
 }
 
 inline std::int64_t channels_of(const ::pluss::Series& image) { return image.size(image.dim() - 3); }
@@ -32,4 +32,4 @@ inline ::pluss::Series blank(const std::vector<std::int64_t>& shape, ::pluss::Sc
   return ::pluss::codem::factory::empty(shape, dtype);
 }
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

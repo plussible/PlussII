@@ -13,7 +13,7 @@
 
 #include <jpeglib.h>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 namespace {
 
 using ::pluss::Series;
@@ -69,7 +69,7 @@ void cmyk_line(const std::uint8_t* from, std::uint8_t* to, std::int64_t width, s
 
 Series decode_jpeg(const std::uint8_t* data, std::size_t size, ImageReadMode mode) {
   PLUSS_CHECK(mode == ImageReadMode::Unchanged || mode == ImageReadMode::Gray || mode == ImageReadMode::Rgb,
-              "vision::decode: a JPEG file can be read Unchanged, Gray or Rgb");
+              "insight::decode: a JPEG file can be read Unchanged, Gray or Rgb");
   // Everything with a destructor is declared before setjmp, so that the jump back skips none of them.
   jpeg_decompress_struct codec{};
   Failure failure{};
@@ -82,7 +82,7 @@ Series decode_jpeg(const std::uint8_t* data, std::size_t size, ImageReadMode mod
   failure.base.output_message = ignore_message;
   if (setjmp(failure.back)) {
     jpeg_destroy_decompress(&codec);
-    PLUSS_FAIL(std::string("vision::decode: ") + failure.message);
+    PLUSS_FAIL(std::string("insight::decode: ") + failure.message);
   }
   jpeg_create_decompress(&codec);
   jpeg_mem_src(&codec, data, static_cast<unsigned long>(size));
@@ -136,7 +136,7 @@ Series write_jpeg(const Series& image, int quality) {
   if (setjmp(failure.back)) {
     jpeg_destroy_compress(&codec);
     std::free(buffer);
-    PLUSS_FAIL(std::string("vision::encode_jpeg: ") + failure.message);
+    PLUSS_FAIL(std::string("insight::encode_jpeg: ") + failure.message);
   }
   jpeg_create_compress(&codec);
   codec.image_width = static_cast<JDIMENSION>(width);
@@ -161,4 +161,4 @@ Series write_jpeg(const Series& image, int quality) {
   return file_bytes(owned.get(), length);
 }
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

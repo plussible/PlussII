@@ -2,7 +2,7 @@
 // pictures with noise holding one to three objects, none overlapping, each a filled square or a hollow one.
 #pragma once
 
-#include <pluss/ai/vision.h>
+#include <pluss/ai/insight.h>
 #include <pluss/pluss.h>
 
 #include <cstdint>
@@ -51,7 +51,7 @@ inline void write(const std::filesystem::path& folder, std::int64_t count, unsig
       labels << kind << ' ' << share(2 * left + size) << ' ' << share(2 * top + size) << ' ' << share(2 * size) << ' '
              << share(2 * size) << '\n';
     }
-    pluss::ai::vision::save((folder / "images" / (std::to_string(i) + ".png")).string(),
+    pluss::ai::insight::save((folder / "images" / (std::to_string(i) + ".png")).string(),
                             pluss::make_series(pixels, {1, side, side}).to(pluss::ScalarType::UInt8));
   }
 }

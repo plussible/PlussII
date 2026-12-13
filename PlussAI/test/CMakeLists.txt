@@ -16,9 +16,9 @@ if(NOT Catch2_FOUND)
         ".*/nn_mps_(gru_native_route|rng_platform_parity)_test\\.cpp$")
 endif()
 
-# These read and write image files, so they need pluss_vision.
-if(NOT TARGET pluss_vision)
-    list(FILTER AI_TEST_SOURCES EXCLUDE REGEX ".*/(vision_training|ice_vision)_test\\.cpp$")
+# These read and write image files, so they need pluss_insight.
+if(NOT TARGET pluss_insight)
+    list(FILTER AI_TEST_SOURCES EXCLUDE REGEX ".*/(insight_training|ice_insight)_test\\.cpp$")
 endif()
 
 foreach(test_src ${AI_TEST_SOURCES})
@@ -33,8 +33,8 @@ foreach(test_src ${AI_TEST_SOURCES})
         target_compile_definitions(${test_name} PRIVATE PLUSS_AI_HAS_CATCH2=1)
     endif()
     target_compile_features(${test_name} PRIVATE cxx_std_20)
-    if(test_name STREQUAL "vision_training_test" OR test_name STREQUAL "ice_vision_test")
-        target_link_libraries(${test_name} PRIVATE pluss_vision)
+    if(test_name STREQUAL "insight_training_test" OR test_name STREQUAL "ice_insight_test")
+        target_link_libraries(${test_name} PRIVATE pluss_insight)
     endif()
 
     target_include_directories(${test_name} PRIVATE

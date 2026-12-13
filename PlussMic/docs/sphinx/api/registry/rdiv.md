@@ -70,8 +70,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">rank</span>
   </a>
-  <a class="next-link" href="rename.html">
+  <a class="next-link" href="reduce.html">
     <span class="label">Next</span>
-    <span class="title">rename</span>
+    <span class="title">reduce</span>
   </a>
 </div>

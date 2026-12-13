@@ -74,8 +74,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">to_string</span>
   </a>
-  <a class="next-link" href="transpose.html">
+  <a class="next-link" href="transform.html">
     <span class="label">Next</span>
-    <span class="title">transpose</span>
+    <span class="title">transform</span>
   </a>
 </div>

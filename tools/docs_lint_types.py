@@ -36,7 +36,6 @@ INTERNAL_NAMES = {
     "API_Doc_Authoring_Standard.md", "CodeM_MethodRoutingPlan.md", "derivative_coverage.md",
     "PATCHES.md", "USER_GUIDE_STANDARD.md", "dl_torch_maturity_blueprint.md",
     "autodiff_architecture.md", "optimization_diff_contract.md", "plusspl_blueprint.md",
-    "dataframe_benchmarks.md",
 }
 FENCE = re.compile(r"^\s*(?::\s*)?```")  # also matches definition-list fences: ": ```cpp"
 DIRECTIVE = re.compile(r"^\s*(?::\s*)?```+\s*\{(?!code-block|code|sourcecode)")  # MyST directive: body is prose
@@ -142,7 +141,14 @@ def main(argv):
     entries = load_allowlist()
     bad = 0
     for d in dirs or DEFAULT:
-        for path in sorted((ROOT / d).rglob("*.md")) + sorted((ROOT / d).rglob("*.md.in")):
+        target = ROOT / d
+        if not target.exists():
+            print(f"ERROR: documentation path does not exist: {d}", file=sys.stderr)
+            return 2
+        paths = [target] if target.is_file() else sorted(target.rglob("*.md")) + sorted(target.rglob("*.md.in"))
+        for path in paths:
+            if not (path.name.endswith(".md") or path.name.endswith(".md.in")):
+                continue
             parts = set(path.relative_to(ROOT).parts)
             if SKIP_PARTS & parts or path.name in INTERNAL_NAMES or path.is_symlink():
                 continue
@@ -153,6 +159,9 @@ def main(argv):
                 bad += 1
                 print(f"{rel}:{n}: {kind}: {text}")
     print(f"{bad} type-leak hit(s)")
+    if bad and mode == "check":
+        print("Use a signature or value table instead of publishing a library type definition; "
+              "allowlist only justified user-defined example helpers in tools/docs_lint_types_allowlist.txt.", file=sys.stderr)
     return 1 if (bad and mode == "check") else 0
 
 

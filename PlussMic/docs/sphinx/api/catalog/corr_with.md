@@ -2,9 +2,11 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signature
+## Signatures
 
 ```cpp
+Catalog Catalog::corr_with(pluss::RangeView<Catalog> others, pluss::table::ShelfCorrMethod method = pluss::table::ShelfCorrMethod::Pearson, std::int64_t min_count = 1)
+
 Stream Catalog::corr_with(const Catalog& other, pluss::table::ShelfCorrMethod method = pluss::table::ShelfCorrMethod::Pearson, std::int64_t min_count = 1)
 ```
 
@@ -14,9 +16,9 @@ Uses the public contract shown above to inspect, transform, summarize, or combin
 
 ## Parameters
 
-**other**
+**others**
 
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
+Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
 
 **method**
 
@@ -26,7 +28,14 @@ Parameter used by this overload. The examples below show the supported call shap
 
 Minimum non-null observations required before a grouped or rolling summary is considered valid.
 
+**other**
+
+Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
+
 ## Returns
+
+`Catalog`
+    Value produced by this call.
 
 `Stream`
     Value produced by this call.
@@ -34,6 +43,23 @@ Minimum non-null observations required before a grouped or rolling summary is co
 ## Examples
 
 Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+
+```cpp
+using namespace pluss::kindle::literals;
+auto ct = pluss::kindle::Catalog({
+    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
+    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
+});
+
+auto out = ct.corr_with();
+```
+
+### Output
+
+```text
+The call completes and returns the contract described under Output.
+```
+Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
 
 ```cpp
 using namespace pluss::kindle::literals;

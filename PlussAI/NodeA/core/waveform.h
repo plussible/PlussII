@@ -8,7 +8,7 @@
 
 #include <string>
 
-namespace pluss::ai::audible::detail {
+namespace pluss::ai::sonic::detail {
 
 // The floating type to compute in; refuses a waveform that is not floating. `who` names the operation.
 [[nodiscard]] inline ScalarType working_type(const Series& waveform, const char* who) {
@@ -23,7 +23,7 @@ namespace pluss::ai::audible::detail {
 
 // Windows, filters and bases are small: they are computed on the CPU in Float64 and then placed.
 [[nodiscard]] inline Series placed(const Series& values, ScalarType type, Platform platform) {
-  ::pluss::ai::detail::require_dtype_on(platform, type, "audible");
+  ::pluss::ai::detail::require_dtype_on(platform, type, "sonic");
   return values.to(type).to(platform);
 }
 
@@ -32,4 +32,4 @@ namespace pluss::ai::audible::detail {
   return pluss::series::arange(0.0, static_cast<double>(count), 1.0, ScalarType::Float64);
 }
 
-}  // namespace pluss::ai::audible::detail
+}  // namespace pluss::ai::sonic::detail

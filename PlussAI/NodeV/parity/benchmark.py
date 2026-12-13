@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Time NodeV against torchvision on the same inputs.
 
-    python benchmark.py <build directory>/PlussAI/NodeV/parity/vision_parity_runner
+    python benchmark.py <build directory>/PlussAI/NodeV/parity/insight_parity_runner
 """
 
 import io

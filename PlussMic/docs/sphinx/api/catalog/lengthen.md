@@ -61,9 +61,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="length.html">
+  <a class="prev-link" href="le.html">
     <span class="label">Previous</span>
-    <span class="title">length</span>
+    <span class="title">le</span>
   </a>
   <a class="next-link" href="load.html">
     <span class="label">Next</span>

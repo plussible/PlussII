@@ -2,12 +2,12 @@
 
 // One decoder and encoder per file format, working on bytes in memory. image_io.cpp picks among them.
 
-#include <pluss/ai/vision/io.h>
+#include <pluss/ai/insight/io.h>
 
 #include <cstddef>
 #include <cstdint>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 
 ::pluss::Series decode_jpeg(const std::uint8_t* data, std::size_t size, ImageReadMode mode);
 ::pluss::Series decode_png(const std::uint8_t* data, std::size_t size, ImageReadMode mode);
@@ -32,4 +32,4 @@ inline constexpr std::int64_t kMostPixelBytes = std::int64_t{1} << 31;
 // Finished file bytes as the one-dimensional UInt8 Series the encoders return.
 ::pluss::Series file_bytes(const std::uint8_t* data, std::size_t size);
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

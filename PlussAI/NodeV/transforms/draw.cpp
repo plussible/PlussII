@@ -1,6 +1,6 @@
 // Shapes are turned into masks on the CPU; the mask is then blended into the image on the image's own device.
 
-#include <pluss/ai/vision/draw.h>
+#include <pluss/ai/insight/draw.h>
 
 #include "../core/image.h"
 #include "font.h"
@@ -11,7 +11,7 @@
 #include <functional>
 #include <limits>
 
-namespace pluss::ai::vision::draw {
+namespace pluss::ai::insight::draw {
 namespace {
 
 using ::pluss::Series;
@@ -30,7 +30,7 @@ double full_scale(ScalarType dtype) {
 
 void check_canvas(const Series& image, const char* op) {
   PLUSS_CHECK(image.defined() && image.dim() == 3,
-              std::string("vision::draw::") + op + ": expected an image shaped [channels, height, width]");
+              std::string("insight::draw::") + op + ": expected an image shaped [channels, height, width]");
 }
 
 // A mask of the pixels whose centre (x, y) `inside` accepts, looking only between `low` and `high`.
@@ -63,7 +63,7 @@ std::pair<Point, Point> bounds(const std::vector<Point>& points, double margin) 
   Point low = points.front();
   Point high = points.front();
   for (const Point& p : points) {
-    PLUSS_CHECK(std::isfinite(p.x) && std::isfinite(p.y), "vision::draw: a point is not a finite number");
+    PLUSS_CHECK(std::isfinite(p.x) && std::isfinite(p.y), "insight::draw: a point is not a finite number");
     low = {std::min(low.x, p.x), std::min(low.y, p.y)};
     high = {std::max(high.x, p.x), std::max(high.y, p.y)};
   }
@@ -134,13 +134,13 @@ Series stroke(const Series& image, const std::vector<Point>& points, double widt
 Series paint(const Series& image, const Series& mask, const Style& style) {
   check_canvas(image, "paint");
   PLUSS_CHECK(mask.defined() && mask.dim() == 2 && mask.size(0) == image.size(1) && mask.size(1) == image.size(2),
-              "vision::draw::paint: the mask must be [height, width] of the image");
-  PLUSS_CHECK(mask.scalar_type() == ScalarType::Bool, "vision::draw::paint: expected a Bool mask");
-  PLUSS_CHECK(style.opacity >= 0 && style.opacity <= 1, "vision::draw::paint: opacity must be between 0 and 1");
+              "insight::draw::paint: the mask must be [height, width] of the image");
+  PLUSS_CHECK(mask.scalar_type() == ScalarType::Bool, "insight::draw::paint: expected a Bool mask");
+  PLUSS_CHECK(style.opacity >= 0 && style.opacity <= 1, "insight::draw::paint: opacity must be between 0 and 1");
   const std::int64_t channels = image.size(0);
   const auto given = static_cast<std::int64_t>(style.color.size());
   PLUSS_CHECK(given == 0 || given == 1 || given == channels,
-              "vision::draw::paint: give one colour value or one per channel");
+              "insight::draw::paint: give one colour value or one per channel");
 
   const ScalarType dtype = image.scalar_type();
   const bool floating = dtype == ScalarType::Float32 || dtype == ScalarType::Float64;
@@ -156,7 +156,7 @@ Series paint(const Series& image, const Series& mask, const Style& style) {
 
 Series polygon(const Series& image, const std::vector<Point>& points, const Style& style) {
   check_canvas(image, "polygon");
-  PLUSS_CHECK(points.size() >= 3, "vision::draw::polygon: a polygon has at least three points");
+  PLUSS_CHECK(points.size() >= 3, "insight::draw::polygon: a polygon has at least three points");
   if (style.width > 0) return paint(image, stroke(image, points, style.width, true), style);
   const auto [low, high] = bounds(points, 0);
   const Series mask = rasterize(image, low, high, [&](double x, double y) {
@@ -173,13 +173,13 @@ Series polygon(const Series& image, const std::vector<Point>& points, const Styl
 
 Series line(const Series& image, const std::vector<Point>& points, const Style& style) {
   check_canvas(image, "line");
-  PLUSS_CHECK(!points.empty(), "vision::draw::line: no points");
+  PLUSS_CHECK(!points.empty(), "insight::draw::line: no points");
   return paint(image, stroke(image, points, style.width > 0 ? style.width : 1.0, false), style);
 }
 
 Series ellipse(const Series& image, Point centre, double radius_x, double radius_y, const Style& style) {
   check_canvas(image, "ellipse");
-  PLUSS_CHECK(radius_x > 0 && radius_y > 0, "vision::draw::ellipse: the radii must be positive");
+  PLUSS_CHECK(radius_x > 0 && radius_y > 0, "insight::draw::ellipse: the radii must be positive");
   const auto within = [&](double x, double y, double rx, double ry) {
     const double u = (x - centre.x) / rx;
     const double v = (y - centre.y) / ry;
@@ -198,7 +198,7 @@ Series ellipse(const Series& image, Point centre, double radius_x, double radius
 Series boxes(const Series& image, const Series& boxes, const Style& style) {
   check_canvas(image, "boxes");
   PLUSS_CHECK(boxes.defined() && boxes.dim() == 2 && boxes.size(1) == 4,
-              "vision::draw::boxes: expected boxes shaped [N, 4] as left, top, right, bottom");
+              "insight::draw::boxes: expected boxes shaped [N, 4] as left, top, right, bottom");
   if (boxes.size(0) == 0) return image.clone();
   const std::vector<double> corners =
       boxes.to(::pluss::pCPU).to(ScalarType::Float64).contiguous().reshape({boxes.numel()}).items<double>();
@@ -210,7 +210,7 @@ Series boxes(const Series& image, const Series& boxes, const Style& style) {
     const double right = corners[i + 2];
     const double bottom = corners[i + 3];
     PLUSS_CHECK(std::isfinite(left + top + right + bottom) && right >= left && bottom >= top,
-                "vision::draw::boxes: each box needs right >= left and bottom >= top");
+                "insight::draw::boxes: each box needs right >= left and bottom >= top");
     const double w = style.width > 0 ? style.width : std::numeric_limits<double>::infinity();
     const Series one = rasterize(image, {left, top}, {right, bottom}, [&](double x, double y) {
       const bool inside = x >= left && x < right && y >= top && y < bottom;
@@ -223,7 +223,7 @@ Series boxes(const Series& image, const Series& boxes, const Style& style) {
 }
 
 Point text_size(const std::string& words, std::int64_t scale) {
-  PLUSS_CHECK(scale > 0, "vision::draw::text_size: scale must be positive");
+  PLUSS_CHECK(scale > 0, "insight::draw::text_size: scale must be positive");
   const std::vector<std::string> lines = lines_of(words);
   std::size_t longest = 0;
   for (const std::string& line : lines) longest = std::max(longest, line.size());
@@ -235,8 +235,8 @@ Point text_size(const std::string& words, std::int64_t scale) {
 
 Series text(const Series& image, const std::string& words, Point at, const Style& style, std::int64_t scale) {
   check_canvas(image, "text");
-  PLUSS_CHECK(scale > 0, "vision::draw::text: scale must be positive");
-  PLUSS_CHECK(std::isfinite(at.x) && std::isfinite(at.y), "vision::draw::text: the place is not a finite number");
+  PLUSS_CHECK(scale > 0, "insight::draw::text: scale must be positive");
+  PLUSS_CHECK(std::isfinite(at.x) && std::isfinite(at.y), "insight::draw::text: the place is not a finite number");
   Series mask = nothing_marked(image);
   write(reinterpret_cast<bool*>(mask.raw_data()), image.size(1), image.size(2), words, std::llround(at.x),
         std::llround(at.y), scale);
@@ -248,8 +248,8 @@ Series labelled_boxes(const Series& image, const Series& boxes, const std::vecto
   check_canvas(image, "labelled_boxes");
   PLUSS_CHECK(boxes.defined() && boxes.dim() == 2 && boxes.size(1) == 4 &&
                   static_cast<std::int64_t>(names.size()) == boxes.size(0),
-              "vision::draw::labelled_boxes: expected boxes shaped [N, 4] and a name for each");
-  PLUSS_CHECK(scale > 0, "vision::draw::labelled_boxes: scale must be positive");
+              "insight::draw::labelled_boxes: expected boxes shaped [N, 4] and a name for each");
+  PLUSS_CHECK(scale > 0, "insight::draw::labelled_boxes: scale must be positive");
   Series out = draw::boxes(image, boxes, style);
   if (names.empty()) return out;
   const std::vector<double> corners =
@@ -291,9 +291,9 @@ Series labelled_boxes(const Series& image, const Series& boxes, const std::vecto
 
 Series masks(const Series& image, const Series& masks, double opacity, const std::vector<std::vector<double>>& colors) {
   check_canvas(image, "masks");
-  PLUSS_CHECK(masks.defined() && masks.dim() == 3, "vision::draw::masks: expected masks shaped [N, height, width]");
+  PLUSS_CHECK(masks.defined() && masks.dim() == 3, "insight::draw::masks: expected masks shaped [N, height, width]");
   PLUSS_CHECK(colors.empty() || static_cast<std::int64_t>(colors.size()) >= masks.size(0),
-              "vision::draw::masks: give a colour for every mask, or none");
+              "insight::draw::masks: give a colour for every mask, or none");
   Series out = image.clone();
   const double scale = full_scale(image.scalar_type()) / 255.0;
   for (std::int64_t i = 0; i < masks.size(0); ++i) {
@@ -312,8 +312,8 @@ Series masks(const Series& image, const Series& masks, double opacity, const std
 
 Series grid(const Series& images, std::int64_t columns, std::int64_t padding, double fill) {
   PLUSS_CHECK(images.defined() && images.dim() == 4 && images.size(0) > 0,
-              "vision::draw::grid: expected pictures shaped [N, channels, height, width]");
-  PLUSS_CHECK(columns > 0 && padding >= 0, "vision::draw::grid: columns must be positive and padding not negative");
+              "insight::draw::grid: expected pictures shaped [N, channels, height, width]");
+  PLUSS_CHECK(columns > 0 && padding >= 0, "insight::draw::grid: columns must be positive and padding not negative");
   const std::int64_t count = images.size(0);
   const std::int64_t channels = images.size(1);
   const std::int64_t height = images.size(2);
@@ -349,4 +349,4 @@ Series grid(const Series& images, std::int64_t columns, std::int64_t padding, do
   return joined(std::move(rows), padding > 0 ? block(padding, row_width) : Series(), 1).contiguous();
 }
 
-}  // namespace pluss::ai::vision::draw
+}  // namespace pluss::ai::insight::draw

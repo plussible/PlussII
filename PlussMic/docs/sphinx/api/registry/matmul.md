@@ -44,9 +44,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="mask.html">
+  <a class="prev-link" href="match_keys.html">
     <span class="label">Previous</span>
-    <span class="title">mask</span>
+    <span class="title">match_keys</span>
   </a>
   <a class="next-link" href="max.html">
     <span class="label">Next</span>

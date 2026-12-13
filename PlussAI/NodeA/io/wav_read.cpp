@@ -1,11 +1,11 @@
-#include "pluss/ai/audible/io/wav.h"
+#include "pluss/ai/sonic/io/wav.h"
 
 #include "riff.h"
 
 #include <algorithm>
 #include <utility>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 AudioInfo info(const std::string& path) {
   std::ifstream file(path, std::ios::binary);
@@ -16,7 +16,7 @@ Audio load(const std::string& path, bool normalize, std::int64_t start, std::int
   std::ifstream file(path, std::ios::binary);
   const detail::Layout layout = detail::layout_of(file, path);
   const AudioInfo& in = layout.info;
-  PLUSS_CHECK(start >= 0 && count >= -1, "audible::load: start must be >= 0 and count >= -1.");
+  PLUSS_CHECK(start >= 0 && count >= -1, "sonic::load: start must be >= 0 and count >= -1.");
   const std::int64_t first = std::min(start, in.samples);
   const std::int64_t frames = count < 0 ? in.samples - first : std::min(count, in.samples - first);
   const std::int64_t width = detail::bytes_of(in.encoding);
@@ -24,7 +24,7 @@ Audio load(const std::string& path, bool normalize, std::int64_t start, std::int
   if (!raw.empty()) {
     file.seekg(layout.data_at + first * in.channels * width);
     file.read(raw.data(), static_cast<std::streamsize>(raw.size()));
-    PLUSS_CHECK(file.good(), "audible::load: '" + path + "' ends early.");
+    PLUSS_CHECK(file.good(), "sonic::load: '" + path + "' ends early.");
   }
 
   const ScalarType stored = in.encoding == Encoding::Pcm8    ? ScalarType::UInt8
@@ -55,4 +55,4 @@ Audio load(const std::string& path, bool normalize, std::int64_t start, std::int
   return Audio{std::move(waveform), in.sample_rate};
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

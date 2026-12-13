@@ -97,9 +97,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="truediv.html">
+  <a class="prev-link" href="ts.html">
     <span class="label">Previous</span>
-    <span class="title">truediv</span>
+    <span class="title">ts</span>
   </a>
   <a class="next-link" href="unique.html">
     <span class="label">Next</span>

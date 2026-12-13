@@ -1,13 +1,402 @@
 [
-  {"query": "Series::sensitivity", "expected": "qit/api/series/sensitivity"},
-  {"query": "Series::mean", "expected": "qit/api/series/mean"},
-  {"query": "DataFrame::assign", "expected": "mic/api/dataframe/assign"},
-  {"query": "Catalog::fillabsent", "expected": "mic/api/catalog/fillabsent"},
-  {"query": "Studio::save_svg", "expected": "pl/api/studio/save_svg"},
-  {"query": "pluss run", "expected": "tils/api/cli-run"},
-  {"query": "pluss ask", "expected": "tils/api/cli-ask"},
-  {"query": "pluss::ai::ice::Model", "expected": "ai/api/ice/model"},
-  {"query": "actuarial::annuity_due", "expected": "ma/api/actuarial/core/annuity_due"},
-  {"query": "DataFrame plot line chart", "expected": "mic/api/dataframe-plot/line"},
-  {"query": "Series gradient", "expected": "qit/manual/series/learning_by_gradient"}
+  {
+    "query": "Series::sensitivity",
+    "expected": "qit/api/series/sensitivity"
+  },
+  {
+    "query": "Series::mean",
+    "expected": "qit/api/series/mean"
+  },
+  {
+    "query": "DataFrame::assign",
+    "expected": "mic/api/dataframe/assign"
+  },
+  {
+    "query": "Catalog::fillabsent",
+    "expected": "mic/api/catalog/fillabsent"
+  },
+  {
+    "query": "Studio::save_svg",
+    "expected": "pl/api/studio/save_svg"
+  },
+  {
+    "query": "pluss run",
+    "expected": "tils/api/cli-run"
+  },
+  {
+    "query": "pluss ask",
+    "expected": "tils/api/cli-ask"
+  },
+  {
+    "query": "pluss::ai::ice::Model",
+    "expected": "ai/api/ice/model"
+  },
+  {
+    "query": "actuarial::annuity_due",
+    "expected": "ma/api/actuarial/core/annuity_due"
+  },
+  {
+    "query": "DataFrame plot line chart",
+    "expected": "mic/api/dataframe-plot/line"
+  },
+  {
+    "query": "Series gradient",
+    "expected": "qit/manual/series/learning_by_gradient"
+  },
+  {
+    "query": "How can I reshape a Series without changing its data?",
+    "expected": "qit/api/series/reshape"
+  },
+  {
+    "query": "Average a Series while skipping NaN values",
+    "expected": "qit/api/series/nanmean"
+  },
+  {
+    "query": "Use Einstein summation notation on Series tensors",
+    "expected": "qit/api/series_factory/einsum"
+  },
+  {
+    "query": "Compute grouped averages from a Series and group IDs",
+    "expected": "qit/api/series/grouped_mean"
+  },
+  {
+    "query": "Limit Series values to a lower and upper bound",
+    "expected": "qit/api/series/clamp"
+  },
+  {
+    "query": "Find which entries of a Series are NaN",
+    "expected": "qit/api/series/isnan"
+  },
+  {
+    "query": "Turn on slope tracking for an existing Series",
+    "expected": "qit/api/series/tracks_slope_"
+  },
+  {
+    "query": "Case fold the text in a Note",
+    "expected": "qit/api/note/casefold"
+  },
+  {
+    "query": "Extract email addresses from a Note",
+    "expected": "qit/api/note-nlp/emails"
+  },
+  {
+    "query": "Add a number of days to a Timeline",
+    "expected": "qit/api/timeline/add_days"
+  },
+  {
+    "query": "Create a Duration measured in milliseconds",
+    "expected": "qit/api/duration_factory/milliseconds"
+  },
+  {
+    "query": "Take the absolute value of a Duration",
+    "expected": "qit/api/duration/abs"
+  },
+  {
+    "query": "Find the first Series element greater than or equal to a value",
+    "expected": "qit/api/series-traverse/find_ge"
+  },
+  {
+    "query": "Round the elements of a Series",
+    "expected": "qit/api/series/round"
+  },
+  {
+    "query": "Reduce an Atlas across its depth dimension",
+    "expected": "mic/api/atlas/aggregate_depth"
+  },
+  {
+    "query": "Accumulate the running sum in a Stream",
+    "expected": "mic/api/stream/cumsum"
+  },
+  {
+    "query": "Which cells of a Slot contain nulls?",
+    "expected": "mic/api/slot/isnull"
+  },
+  {
+    "query": "Export a Registry as JSON",
+    "expected": "mic/api/registry/to_json"
+  },
+  {
+    "query": "Sum Archive slices across depth",
+    "expected": "mic/api/archive/sum_depth"
+  },
+  {
+    "query": "Aggregate an Axel across depth",
+    "expected": "mic/api/axel/aggregate_depth"
+  },
+  {
+    "query": "Remove positive infinity from a Shelf",
+    "expected": "mic/api/shelf/dropposinf"
+  },
+  {
+    "query": "Audit the keys in a Catalog",
+    "expected": "mic/api/catalog/audit_keys"
+  },
+  {
+    "query": "Get the bottom entries of a Stream",
+    "expected": "mic/api/stream/bottom"
+  },
+  {
+    "query": "Get a Catalog standard deviation",
+    "expected": "mic/api/catalog/std"
+  },
+  {
+    "query": "Find distinct counts in a grouped DataFrame",
+    "expected": "mic/api/dataframe-group/ndistinct"
+  },
+  {
+    "query": "Fill gaps in a Shelf time series",
+    "expected": "mic/api/shelf-ts/fill_gaps"
+  },
+  {
+    "query": "Lag a Catalog time series",
+    "expected": "mic/api/catalog-ts/lag"
+  },
+  {
+    "query": "Locate a feature in a DataFrame",
+    "expected": "mic/api/dataframe/features"
+  },
+  {
+    "query": "Compute actuarial credibility weight",
+    "expected": "ma/api/actuarial/models/credibility_weight"
+  },
+  {
+    "query": "Value an actuarial contract with an operator",
+    "expected": "ma/api/actuarial/valuation/value"
+  },
+  {
+    "query": "Calculate the Laplacian in vector calculus",
+    "expected": "ma/api/calculus/vector_calculus/laplacian"
+  },
+  {
+    "query": "Use an F distribution object",
+    "expected": "ma/api/distr/object_based/FDistribution"
+  },
+  {
+    "query": "Solve a Riccati control problem and inspect its result",
+    "expected": "ma/api/eng/control/optimal/RiccatiResult"
+  },
+  {
+    "query": "Simulate a linear time invariant system",
+    "expected": "ma/api/eng/lti/simulation/sim"
+  },
+  {
+    "query": "Run an optimal power flow calculation",
+    "expected": "ma/api/eng/power/opf/opf"
+  },
+  {
+    "query": "Choose a window function for signal processing",
+    "expected": "ma/api/eng/signal/windows"
+  },
+  {
+    "query": "Configure GARCH 1 1 volatility parameters",
+    "expected": "ma/api/finance/volbridge/Garch11Params"
+  },
+  {
+    "query": "Fit a generalized linear regression model",
+    "expected": "ma/api/regression/glm/glm_fit"
+  },
+  {
+    "query": "Summarize a fitted GLM regression",
+    "expected": "ma/api/regression/glm/glm_summary"
+  },
+  {
+    "query": "Create a direct step time series forecasting model",
+    "expected": "ma/api/ts/forecasting/DirectStepModel"
+  },
+  {
+    "query": "Set a DFO solver evaluation budget",
+    "expected": "ma/api/optim/dfo/DfoBuilder/with_max_total_evaluations"
+  },
+  {
+    "query": "Make a compact optimization report summary",
+    "expected": "ma/api/optim/optima/reports_compact_summary"
+  },
+  {
+    "query": "Build a GRU recurrent neural network",
+    "expected": "ai/api/nn/rnn/GRU"
+  },
+  {
+    "query": "Inspect a classification confusion table",
+    "expected": "ai/api/classic/metrics/ConfusionTable"
+  },
+  {
+    "query": "Configure min max feature scaling",
+    "expected": "ai/api/classic/prep/scaling/MinMaxScalerOptions"
+  },
+  {
+    "query": "Create an Ice optimizer for model training",
+    "expected": "ai/api/ice/optim/make_optimizer"
+  },
+  {
+    "query": "Produce sparse TF IDF features with Mapper",
+    "expected": "ai/api/nlp/vectorize/Mapper/tfidf_sparse"
+  },
+  {
+    "query": "Run a transformer text encoder forward pass",
+    "expected": "ai/api/nlp/runtime/TransformerTextEncoder/forward"
+  },
+  {
+    "query": "Search Lymph feature selection choices",
+    "expected": "ai/api/lymph/selection/search"
+  },
+  {
+    "query": "Call multihead attention as a neural network function",
+    "expected": "ai/api/nn/functional/multihead_attention"
+  },
+  {
+    "query": "Count the steps of an AI Procedure",
+    "expected": "ai/api/procedure/core/Procedure/step_count"
+  },
+  {
+    "query": "Represent a categorical variable in Ice data",
+    "expected": "ai/api/ice/data/CategoricalVariable"
+  },
+  {
+    "query": "Tune a classic machine learning estimator",
+    "expected": "ai/api/classic/tune/tune"
+  },
+  {
+    "query": "Count samples in a neural network DataLoader",
+    "expected": "ai/api/nn/data/DataLoader/sample_count"
+  },
+  {
+    "query": "Write an NLP workflow to disk",
+    "expected": "ai/api/nlp/io/write_workflow"
+  },
+  {
+    "query": "Read a Lymph class report",
+    "expected": "ai/api/lymph/metrics/ClassReport"
+  },
+  {
+    "query": "Set the headline of a plotting Studio",
+    "expected": "pl/api/studio/headline"
+  },
+  {
+    "query": "Configure a Studio legend",
+    "expected": "pl/api/studio/legend"
+  },
+  {
+    "query": "Lay out Studio panes as a mosaic",
+    "expected": "pl/api/studio/mosaic_layout"
+  },
+  {
+    "query": "Rotate x tick labels on a Pane",
+    "expected": "pl/api/pane/x_tick_rotation"
+  },
+  {
+    "query": "Automatically choose a Pane y scale",
+    "expected": "pl/api/pane/auto_y"
+  },
+  {
+    "query": "Change the width of a plot Trace",
+    "expected": "pl/api/trace/width"
+  },
+  {
+    "query": "Choose a palette for a Trace",
+    "expected": "pl/api/trace/palette"
+  },
+  {
+    "query": "Create a scatter plot with flash",
+    "expected": "pl/api/flash/scatterplot"
+  },
+  {
+    "query": "Draw a boxen plot with flash",
+    "expected": "pl/api/flash/boxenplot"
+  },
+  {
+    "query": "Make a quantile quantile plot with flash",
+    "expected": "pl/api/flash/qqplot"
+  },
+  {
+    "query": "Plot a three dimensional surface",
+    "expected": "pl/api/flash/plot_surface"
+  },
+  {
+    "query": "Draw a rug plot",
+    "expected": "pl/api/flash/rugplot"
+  },
+  {
+    "query": "Use FacetGrid for several related plots",
+    "expected": "pl/api/flash/FacetGrid"
+  },
+  {
+    "query": "Get a light color palette",
+    "expected": "pl/api/flash/light_palette"
+  },
+  {
+    "query": "Build all my project targets with pluss",
+    "expected": "tils/api/cli-build"
+  },
+  {
+    "query": "Package a PlussII project for distribution",
+    "expected": "tils/api/cli-package"
+  },
+  {
+    "query": "Run a parallel for loop with parfor",
+    "expected": "tils/api/parallel-parfor"
+  },
+  {
+    "query": "Map a function over work in parallel with parmap",
+    "expected": "tils/api/parallel-parmap"
+  },
+  {
+    "query": "Get the result of a parallel future",
+    "expected": "tils/api/parallel-future-get"
+  },
+  {
+    "query": "Set the parallel worker count",
+    "expected": "tils/api/parallel-workers"
+  },
+  {
+    "query": "Read a boolean environment setting",
+    "expected": "tils/api/core-env/get_bool"
+  },
+  {
+    "query": "Write a line with OutputEngine",
+    "expected": "tils/api/core-output-engine/writeln"
+  },
+  {
+    "query": "Calculate correlation in a BI dashboard",
+    "expected": "tils/api/bi-corr"
+  },
+  {
+    "query": "Pivot columns in a BI View",
+    "expected": "tils/api/bi-view/pivot_columns"
+  },
+  {
+    "query": "Serve a BI Studio dashboard",
+    "expected": "tils/api/bi-studio/serve"
+  },
+  {
+    "query": "Align text with PlussTils",
+    "expected": "tils/api/core-align"
+  },
+  {
+    "query": "Diagnose a PlussII installation with pluss doctor",
+    "expected": "tils/api/cli-doctor"
+  },
+  {
+    "query": "Inspect project history with pluss chronicle",
+    "expected": "tils/api/cli-chronicle"
+  },
+  {
+    "query": "What is the weather forecast in Toronto tomorrow?",
+    "expected": null
+  },
+  {
+    "query": "Write a poem about a blue whale",
+    "expected": null
+  },
+  {
+    "query": "Who won the hockey game last night?",
+    "expected": null
+  },
+  {
+    "query": "Book a flight to Vancouver for me",
+    "expected": null
+  },
+  {
+    "query": "What is the best restaurant near my house?",
+    "expected": null
+  }
 ]

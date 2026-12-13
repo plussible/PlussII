@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Compare NodeV with torchvision, value for value.
 
-    python run_parity.py <build directory>/PlussAI/NodeV/parity/vision_parity_runner [--device mps|cuda]
+    python run_parity.py <build directory>/PlussAI/NodeV/parity/insight_parity_runner [--device mps|cuda]
 
 Run it with an interpreter that has torch, torchvision, numpy and Pillow. Exit code 0 means every case agreed.
 """
@@ -66,7 +66,7 @@ def codec_cases(cases):
                 continue
             if name == "png one bit" and mode in ("GRAY_ALPHA", "RGB_ALPHA"):
                 continue
-            # torchvision ignores a grey request for WebP and returns colour; vision::decode returns grey.
+            # torchvision ignores a grey request for WebP and returns colour; insight::decode returns grey.
             if name.startswith("webp") and mode in ("GRAY", "GRAY_ALPHA"):
                 continue
             try:
@@ -326,7 +326,7 @@ def transform_cases(cases):
                     continue  # out of range without scaling
                 expected = TF.to_dtype(x, target, scale=scale)
                 if source == torch.float32 and target == torch.uint16 and scale:
-                    # torchvision's factor rounds to 65536 in float32 and 1.0 wraps to 0; vision::to_dtype gives 65535.
+                    # torchvision's factor rounds to 65536 in float32 and 1.0 wraps to 0; insight::to_dtype gives 65535.
                     expected = torch.from_numpy(np.where(x.numpy() == 1.0, 65535, expected.numpy()).astype(np.uint16))
                 cases.add(f"{source_name}->{target_name} scale={scale}", "to_dtype", x, expected, dtype=target_name,
                           scale=int(scale))

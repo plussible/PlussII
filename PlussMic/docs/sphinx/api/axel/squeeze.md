@@ -45,9 +45,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="slice.html">
+  <a class="prev-link" href="sort_depth.html">
     <span class="label">Previous</span>
-    <span class="title">slice</span>
+    <span class="title">sort_depth</span>
   </a>
   <a class="next-link" href="std_depth.html">
     <span class="label">Next</span>

@@ -4,14 +4,14 @@
 
 #include "../core/image.h"
 
-#include <pluss/ai/vision/transforms/color.h>
+#include <pluss/ai/insight/transforms/color.h>
 
 #include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <fstream>
 
-namespace pluss::ai::vision {
+namespace pluss::ai::insight {
 namespace {
 
 using ::pluss::Series;
@@ -23,9 +23,9 @@ bool starts_with(const std::uint8_t* data, std::size_t size, std::size_t at, con
 
 Series ready_to_encode(const Series& image, const char* op) {
   PLUSS_CHECK(image.defined() && image.dim() == 3 && (image.size(0) == 1 || image.size(0) == 3),
-              std::string("vision::") + op + ": expected an image shaped [1 or 3, height, width]");
+              std::string("insight::") + op + ": expected an image shaped [1 or 3, height, width]");
   PLUSS_CHECK(image.scalar_type() == ScalarType::UInt8,
-              std::string("vision::") + op + ": expected a UInt8 image; convert it with to_dtype");
+              std::string("insight::") + op + ": expected a UInt8 image; convert it with to_dtype");
   return (image.is_cpu() ? image : image.to(::pluss::pCPU, ScalarType::UInt8)).contiguous();
 }
 
@@ -87,7 +87,7 @@ Series as_mode(const Series& color, const Series& alpha, ImageReadMode mode) {
 
 Series decode(const Series& bytes, ImageReadMode mode) {
   PLUSS_CHECK(bytes.defined() && bytes.dim() == 1 && bytes.numel() > 0 && bytes.scalar_type() == ScalarType::UInt8,
-              "vision::decode: expected the bytes of a file as a one-dimensional UInt8 Series");
+              "insight::decode: expected the bytes of a file as a one-dimensional UInt8 Series");
   const Series held = (bytes.is_cpu() ? bytes : bytes.to(::pluss::pCPU, ScalarType::UInt8)).contiguous();
   const std::uint8_t* data = reinterpret_cast<const std::uint8_t*>(held.raw_data());
   const std::size_t size = static_cast<std::size_t>(held.numel());
@@ -102,49 +102,49 @@ Series decode(const Series& bytes, ImageReadMode mode) {
   if (starts_with(data, size, 0, "II*\0", 4) || starts_with(data, size, 0, "MM\0*", 4)) {
     return detail::decode_tiff(data, size, mode);
   }
-  PLUSS_FAIL("vision::decode: unsupported image encoding; JPEG, PNG, WebP, GIF and TIFF are supported");
+  PLUSS_FAIL("insight::decode: unsupported image encoding; JPEG, PNG, WebP, GIF and TIFF are supported");
 }
 
 Series load(const std::string& path, ImageReadMode mode) {
   std::ifstream file(path, std::ios::binary | std::ios::ate);
-  PLUSS_CHECK(file, "vision::load: cannot open '" + path + "'");
+  PLUSS_CHECK(file, "insight::load: cannot open '" + path + "'");
   const std::streamoff length = file.tellg();
-  PLUSS_CHECK(length > 0, "vision::load: '" + path + "' is empty");
+  PLUSS_CHECK(length > 0, "insight::load: '" + path + "' is empty");
   Series bytes = detail::blank({static_cast<std::int64_t>(length)}, ScalarType::UInt8);
   file.seekg(0);
   file.read(reinterpret_cast<char*>(bytes.raw_data()), length);
-  PLUSS_CHECK(file, "vision::load: could not read '" + path + "'");
+  PLUSS_CHECK(file, "insight::load: could not read '" + path + "'");
   return decode(bytes, mode);
 }
 
 Series encode_jpeg(const Series& image, int quality) {
-  PLUSS_CHECK(quality >= 1 && quality <= 100, "vision::encode_jpeg: quality must be between 1 and 100");
+  PLUSS_CHECK(quality >= 1 && quality <= 100, "insight::encode_jpeg: quality must be between 1 and 100");
   return detail::write_jpeg(ready_to_encode(image, "encode_jpeg"), quality);
 }
 
 Series encode_png(const Series& image, int compression) {
-  PLUSS_CHECK(compression >= 0 && compression <= 9, "vision::encode_png: compression must be between 0 and 9");
+  PLUSS_CHECK(compression >= 0 && compression <= 9, "insight::encode_png: compression must be between 0 and 9");
   return detail::write_png(ready_to_encode(image, "encode_png"), compression);
 }
 
 Series encode_webp(const Series& image, int quality, bool lossless) {
-  PLUSS_CHECK(quality >= 1 && quality <= 100, "vision::encode_webp: quality must be between 1 and 100");
+  PLUSS_CHECK(quality >= 1 && quality <= 100, "insight::encode_webp: quality must be between 1 and 100");
   return detail::write_webp(ready_to_encode(image, "encode_webp"), quality, lossless);
 }
 
 Series encode_gif(const Series& image, int delay) {
-  PLUSS_CHECK(delay >= 0, "vision::encode_gif: the delay cannot be negative");
+  PLUSS_CHECK(delay >= 0, "insight::encode_gif: the delay cannot be negative");
   PLUSS_CHECK(image.defined() && (image.dim() == 3 || image.dim() == 4),
-              "vision::encode_gif: expected [1 or 3, height, width] or [frames, 1 or 3, height, width]");
+              "insight::encode_gif: expected [1 or 3, height, width] or [frames, 1 or 3, height, width]");
   const Series frames = image.dim() == 3 ? image.unsqueeze(0) : image;
-  PLUSS_CHECK(frames.size(0) > 0, "vision::encode_gif: no frames");
+  PLUSS_CHECK(frames.size(0) > 0, "insight::encode_gif: no frames");
   PLUSS_CHECK((frames.size(1) == 1 || frames.size(1) == 3) && frames.scalar_type() == ScalarType::UInt8,
-              "vision::encode_gif: expected UInt8 pictures with 1 or 3 channels");
+              "insight::encode_gif: expected UInt8 pictures with 1 or 3 channels");
   return detail::write_gif((frames.is_cpu() ? frames : frames.to(::pluss::pCPU, ScalarType::UInt8)).contiguous(), delay);
 }
 
 Series encode_tiff(const Series& image, int compression) {
-  PLUSS_CHECK(compression >= 0 && compression <= 9, "vision::encode_tiff: compression must be between 0 and 9");
+  PLUSS_CHECK(compression >= 0 && compression <= 9, "insight::encode_tiff: compression must be between 0 and 9");
   return detail::write_tiff(ready_to_encode(image, "encode_tiff"), compression);
 }
 
@@ -160,11 +160,11 @@ void save(const std::string& path, const Series& image, int quality) {
   if (extension == "gif") bytes = encode_gif(image);
   if (extension == "tif" || extension == "tiff") bytes = encode_tiff(image);
   PLUSS_CHECK(bytes.defined(),
-              "vision::save: the path must end in .jpg, .jpeg, .png, .webp, .gif, .tif or .tiff, got '" + path + "'");
+              "insight::save: the path must end in .jpg, .jpeg, .png, .webp, .gif, .tif or .tiff, got '" + path + "'");
   std::ofstream file(path, std::ios::binary);
-  PLUSS_CHECK(file, "vision::save: cannot write '" + path + "'");
+  PLUSS_CHECK(file, "insight::save: cannot write '" + path + "'");
   file.write(reinterpret_cast<const char*>(bytes.raw_data()), bytes.numel());
-  PLUSS_CHECK(file, "vision::save: could not write '" + path + "'");
+  PLUSS_CHECK(file, "insight::save: could not write '" + path + "'");
 }
 
-}  // namespace pluss::ai::vision
+}  // namespace pluss::ai::insight

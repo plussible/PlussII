@@ -94,11 +94,14 @@ These spellings from 0.0.6 were removed with no alias left behind.
 
 Free functions now live in the lowercase namespaces, and the types hold only methods:
 
+- The warning macro and function `PLUSS_ASK` and `pluss::validate::ask` are now `PLUSS_ALERT` and `pluss::validate::alert`.
 - `pluss::Series::empty`, `zeros`, `ones`, `full`, `arange`, `linspace`, `eye`, `rand`, `randn` are now `pluss::series::empty`, `zeros`, `ones`, `full`, `arange`, `linspace`, `eye`, `rand`, `randn`, with the same arguments. `pluss::series::arange` now takes `double` for `start`, `end` and `step`, and every function that took a `Platform` has a `pluss::series::` form that takes one. `Series::from_storage` is gone; it was only used inside the library.
 - `pluss::Series::einsum(equation, operands)` is now `pluss::series::einsum(equation, operands)`.
 - `pluss::Timeline::from_ymd`, `from_ymdhms`, `from_epoch_seconds`, `from_epoch_millis`, `from_epoch_micros`, `from_buffer`, `now`, `today`, `yesterday` and `tomorrow` are now `pluss::timeline::` functions of the same names. `Timeline::date_range` (which returned a `std::vector`) is gone: use `pluss::timeline::date_range`, which returns a `Timeline`.
 - `pluss::Duration::range` is now `pluss::duration::range`.
 - `pluss::Note::undefined()` is now `pluss::note::undefined()`.
+- The sound APIs `pluss::ai::audible` and `pluss::ai::ice::audible` are now `pluss::ai::sonic` and `pluss::ai::ice::sonic`. Include `<pluss/ai/sonic.h>` or `<pluss/ai/ice/sonic.h>`; the CMake and `pluss` library target is `pluss_sonic`.
+- The image APIs `pluss::ai::vision` and `pluss::ai::ice::vision` are now `pluss::ai::insight` and `pluss::ai::ice::insight`. Include `<pluss/ai/insight.h>` or `<pluss/ai/ice/insight.h>`; the CMake and `pluss` library target is `pluss_insight`.
 
 Tables:
 

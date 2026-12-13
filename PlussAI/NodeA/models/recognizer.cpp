@@ -1,4 +1,4 @@
-#include "pluss/ai/ice/models/audible/recognizer.h"
+#include "pluss/ai/ice/models/sonic/recognizer.h"
 
 #include <algorithm>
 
@@ -6,7 +6,7 @@ namespace pluss::ai::ice::models {
 namespace {
 
 namespace nn = ::pluss::nn;
-namespace audible = ::pluss::ai::audible;
+namespace sonic = ::pluss::ai::sonic;
 
 // The convolutions look this many spectrogram frames at once; the first one halves the frame rate.
 constexpr std::int64_t kKernel = 11;
@@ -64,7 +64,7 @@ Series SpeechRecognizer::compute_loss(const Series& predictions, const Batch& ba
   PLUSS_CALL_GUARD();
   PLUSS_CHECK(batch.has_targets() && batch.has(batch_field_names::extra(2)) && batch.has(batch_field_names::extra(3)),
               "pluss::ai::ice::models::SpeechRecognizer: a batch needs clips, letters, clip lengths and letter "
-              "counts, as an audible::SpeechFolder gives them");
+              "counts, as an sonic::SpeechFolder gives them");
   const auto platform = predictions.platform();
   const Series heard = frames_of_(batch.field(batch_field_names::extra(2))).to(platform);
   const Series loss = nn::losses::CTC(predictions.log_softmax(2).transpose(0, 1), batch.targets().to(platform), heard,
@@ -83,11 +83,11 @@ std::vector<std::string> SpeechRecognizer::transcribe(const Series& clips, const
   const Series scores = infer(clips);
   const Series counted = lengths.defined() ? frames_of_(lengths) : Series{};
   std::vector<std::string> out;
-  for (const auto& classes : audible::ctc_decode(scores, counted)) out.push_back(options_.alphabet.decode(classes));
+  for (const auto& classes : sonic::ctc_decode(scores, counted)) out.push_back(options_.alphabet.decode(classes));
   return out;
 }
 
-SpeechRecognizer::Result SpeechRecognizer::evaluate(const audible::SpeechFolder& data, std::int64_t batch_size) const {
+SpeechRecognizer::Result SpeechRecognizer::evaluate(const sonic::SpeechFolder& data, std::int64_t batch_size) const {
   PLUSS_CALL_GUARD();
   PLUSS_CHECK(batch_size > 0, "pluss::ai::ice::models::SpeechRecognizer::evaluate: batch_size must be positive");
   std::vector<std::string> heard, truth;
@@ -102,7 +102,7 @@ SpeechRecognizer::Result SpeechRecognizer::evaluate(const audible::SpeechFolder&
     const auto said = transcribe(pluss::series::unite(clips, 0), pluss::series::unite(lengths, 0));
     heard.insert(heard.end(), said.begin(), said.end());
   }
-  return {audible::char_errors(heard, truth), audible::word_errors(heard, truth)};
+  return {sonic::char_errors(heard, truth), sonic::word_errors(heard, truth)};
 }
 
 }  // namespace pluss::ai::ice::models

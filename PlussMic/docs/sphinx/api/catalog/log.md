@@ -43,9 +43,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="loc.html">
+  <a class="prev-link" href="load_txt.html">
     <span class="label">Previous</span>
-    <span class="title">loc</span>
+    <span class="title">load_txt</span>
   </a>
   <a class="next-link" href="lor.html">
     <span class="label">Next</span>

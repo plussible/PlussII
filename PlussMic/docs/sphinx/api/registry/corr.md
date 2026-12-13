@@ -66,12 +66,12 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="contingency.html">
+  <a class="prev-link" href="copy.html">
     <span class="label">Previous</span>
-    <span class="title">contingency</span>
+    <span class="title">copy</span>
   </a>
-  <a class="next-link" href="count.html">
+  <a class="next-link" href="corr_with.html">
     <span class="label">Next</span>
-    <span class="title">count</span>
+    <span class="title">corr_with</span>
   </a>
 </div>

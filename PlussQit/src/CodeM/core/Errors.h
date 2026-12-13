@@ -632,8 +632,8 @@ inline void warn(
 // Like PLUSS_CHECK, but when the condition is false it warns and the program goes on. For a situation the caller can
 // carry on from, such as a setting that will be ignored or a value that was changed to one that works. It takes the
 // same optional (given, options) pair, so the warning can say "Did you mean 'thermal'?".
-//   PLUSS_ASK(n_mels <= n_fft / 2 + 1, "n_mels is larger than the spectrum has bins; some filters will be empty.");
-#define PLUSS_ASK(cond, msg, ...) \
+//   PLUSS_ALERT(n_mels <= n_fft / 2 + 1, "n_mels is larger than the spectrum has bins; some filters will be empty.");
+#define PLUSS_ALERT(cond, msg, ...) \
   do { \
     if (!(cond)) { \
       PLUSS_WARN(::pluss::exception::with_suggestion(std::string(msg), ::pluss::exception::make_hint(__VA_ARGS__))); \

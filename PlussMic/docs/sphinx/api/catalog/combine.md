@@ -2,10 +2,12 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signature
+## Signatures
 
 ```cpp
-Catalog Catalog::combine(std::string_view lhs, std::string_view rhs, std::string_view op, std::string_view out_key = {}, const RaggedPolicy& policy = RaggedPolicy::defaults(OpClass::Elementwise))
+Catalog Catalog::combine(const Catalog& other)
+
+Catalog Catalog::combine(const Catalog& other, const pluss::table::DataFrame::CombineSpec& spec)
 ```
 
 ## What It Does
@@ -14,25 +16,13 @@ Use this when you need to merge compatible objects or extend the current one wit
 
 ## Parameters
 
-**lhs**
+**other**
 
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
 
-**rhs**
+**spec**
 
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**op**
-
-Operation key or value that chooses the aggregation, comparison, or fill behavior for the call.
-
-**out_key**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**policy**
-
-Policy object that changes the structural behavior of this overload.
+Structured reorder description. It lets you move a subset of features to the front, back, or relative to one anchor feature without listing the entire schema.
 
 ## Returns
 
@@ -42,6 +32,23 @@ Policy object that changes the structural behavior of this overload.
 ## Examples
 
 Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+
+```cpp
+using namespace pluss::kindle::literals;
+auto ct = pluss::kindle::Catalog({
+    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
+    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
+});
+
+auto out = ct.combine();
+```
+
+### Output
+
+```text
+The call completes and returns the contract described under Output.
+```
+Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
 
 ```cpp
 using namespace pluss::kindle::literals;

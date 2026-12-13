@@ -84,9 +84,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="median.html">
+  <a class="prev-link" href="merge.html">
     <span class="label">Previous</span>
-    <span class="title">median</span>
+    <span class="title">merge</span>
   </a>
   <a class="next-link" href="minstate.html">
     <span class="label">Next</span>

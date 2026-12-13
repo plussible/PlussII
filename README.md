@@ -136,12 +136,12 @@ These are the checks, and the places where they are still thin:
   libraries, and uses them as benchmarks to test the correctness of its own
   code (see `NOTICE.md` for trademarks).
 - [`PROJECT_STATUS.md`](PROJECT_STATUS.md) says what has been verified and what
-  has not, and [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) lists what is known
+  has not, and [`KNOWN_LIMITATIONS.md`](LIMITATIONS.md) lists what is known
   to differ between machines or is not finished.
 
 If you find a mistake, please open an issue. Review from people who know the
 field is the most useful contribution there is; see
-[`HELP_WANTED.md`](HELP_WANTED.md).
+[`HELP_WANTED.md`](HELPING.md).
 
 ## Build PlussII from source
 

@@ -91,6 +91,21 @@ TEST_CASE("validate warn supports batched condition-message checks", "[validate]
   REQUIRE(output.find("second batch warning emitted") != std::string::npos);
 }
 
+TEST_CASE("alert macro and validation helper warn only on failed conditions", "[validate][alert]") {
+  const auto path = std::filesystem::temp_directory_path() / "pluss_validate_alert_test.stderr";
+  ScopedStderrRedirect redirect(path);
+
+  PLUSS_ALERT(true, "macro alert must not be emitted");
+  pluss::validate::alert(true, "helper alert must not be emitted");
+  REQUIRE(redirect.read().empty());
+
+  PLUSS_ALERT(false, "macro alert emitted");
+  pluss::validate::alert(false, "helper alert emitted");
+  const auto output = redirect.read();
+  REQUIRE(output.find("macro alert emitted") != std::string::npos);
+  REQUIRE(output.find("helper alert emitted") != std::string::npos);
+}
+
 TEST_CASE("validate check still throws when condition is violated", "[validate][check]") {
   REQUIRE_NOTHROW(pluss::validate::check(true, "ok"));
   REQUIRE_THROWS_AS(pluss::validate::check(false, "must throw"), pluss::Error);

@@ -1,6 +1,6 @@
 // Adopted in part from torchvision.
-#include <pluss/ai/vision/transforms/color.h>
-#include <pluss/ai/vision/transforms/convert.h>
+#include <pluss/ai/insight/transforms/color.h>
+#include <pluss/ai/insight/transforms/convert.h>
 
 #include "../core/image.h"
 
@@ -8,7 +8,7 @@
 
 #include <array>
 
-namespace pluss::ai::vision {
+namespace pluss::ai::insight {
 namespace {
 
 using ::pluss::Series;
@@ -54,10 +54,10 @@ ScalarType working(const Series& image) { return floating(image.scalar_type()) ?
 std::int64_t check_colour(const Series& image, const char* op) {
   detail::check_image(image, op);
   const std::int64_t channels = detail::channels_of(image);
-  PLUSS_CHECK(channels == 1 || channels == 3, std::string("vision::") + op + ": expected 1 or 3 channels");
+  PLUSS_CHECK(channels == 1 || channels == 3, std::string("insight::") + op + ": expected 1 or 3 channels");
   const ScalarType dtype = image.scalar_type();
   PLUSS_CHECK(floating(dtype) || dtype == ScalarType::UInt8 || dtype == ScalarType::UInt16,
-              std::string("vision::") + op + ": supported dtypes are UInt8, UInt16, Float32 and Float64");
+              std::string("insight::") + op + ": supported dtypes are UInt8, UInt16, Float32 and Float64");
   return channels;
 }
 
@@ -75,13 +75,13 @@ Series blend(const Series& image, const Series& other, double ratio) {
 
 Series adjust_brightness(const Series& image, double factor) {
   check_colour(image, "adjust_brightness");
-  PLUSS_CHECK(factor >= 0.0, "vision::adjust_brightness: the factor must not be negative");
+  PLUSS_CHECK(factor >= 0.0, "insight::adjust_brightness: the factor must not be negative");
   return in_range(image.to(working(image)).mul(factor), image.scalar_type());
 }
 
 Series adjust_contrast(const Series& image, double factor) {
   const std::int64_t channels = check_colour(image, "adjust_contrast");
-  PLUSS_CHECK(factor >= 0.0, "vision::adjust_contrast: the factor must not be negative");
+  PLUSS_CHECK(factor >= 0.0, "insight::adjust_contrast: the factor must not be negative");
   const Series grey = (channels == 3 ? grayscale(image) : image).to(working(image));
   const std::int64_t first = image.dim() - 3;
   const Series mean = grey.mean(std::vector<std::int64_t>{first, first + 1, first + 2}, true);
@@ -90,7 +90,7 @@ Series adjust_contrast(const Series& image, double factor) {
 
 Series adjust_saturation(const Series& image, double factor) {
   const std::int64_t channels = check_colour(image, "adjust_saturation");
-  PLUSS_CHECK(factor >= 0.0, "vision::adjust_saturation: the factor must not be negative");
+  PLUSS_CHECK(factor >= 0.0, "insight::adjust_saturation: the factor must not be negative");
   if (channels == 1) return image;
   return blend(image, grayscale(image).to(working(image)), factor);
 }
@@ -98,7 +98,7 @@ Series adjust_saturation(const Series& image, double factor) {
 // To hue, saturation and value, the hue turned, and back.
 Series adjust_hue(const Series& image, double shift) {
   const std::int64_t channels = check_colour(image, "adjust_hue");
-  PLUSS_CHECK(shift >= -0.5 && shift <= 0.5, "vision::adjust_hue: the shift must lie in -0.5..0.5");
+  PLUSS_CHECK(shift >= -0.5 && shift <= 0.5, "insight::adjust_hue: the shift must lie in -0.5..0.5");
   if (channels == 1 || image.numel() == 0) return image;
   const std::int64_t dim = image.dim() - 3;
   const ScalarType dtype = working(image);
@@ -143,14 +143,14 @@ Series adjust_hue(const Series& image, double shift) {
 
 Series grayscale(const Series& image, std::int64_t channels) {
   detail::check_image(image, "grayscale");
-  PLUSS_CHECK(channels == 1 || channels == 3, "vision::grayscale: channels must be 1 or 3");
+  PLUSS_CHECK(channels == 1 || channels == 3, "insight::grayscale: channels must be 1 or 3");
   const std::int64_t dim = image.dim() - 3;
   const std::int64_t have = detail::channels_of(image);
-  PLUSS_CHECK(have == 1 || have == 3, "vision::grayscale: expected an image with 1 or 3 channels");
+  PLUSS_CHECK(have == 1 || have == 3, "insight::grayscale: expected an image with 1 or 3 channels");
   const ScalarType dtype = image.scalar_type();
   const bool bytes = dtype == ScalarType::UInt8 || dtype == ScalarType::UInt16;
   PLUSS_CHECK(bytes || dtype == ScalarType::Float32 || dtype == ScalarType::Float64,
-              "vision::grayscale: supported dtypes are UInt8, UInt16, Float32 and Float64");
+              "insight::grayscale: supported dtypes are UInt8, UInt16, Float32 and Float64");
   const auto weighted = [&](const Series& x) {
     return x.slice(dim, 0, 1) * kRed + x.slice(dim, 1, 2) * kGreen + x.slice(dim, 2, 3) * kBlue;
   };
@@ -171,4 +171,4 @@ Series grayscale(const Series& image, std::int64_t channels) {
   return luma.unite({luma, luma}, dim);
 }
 
-}  // namespace pluss::ai::vision
+}  // namespace pluss::ai::insight

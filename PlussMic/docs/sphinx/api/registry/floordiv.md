@@ -124,9 +124,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="filter.html">
+  <a class="prev-link" href="fingerprint.html">
     <span class="label">Previous</span>
-    <span class="title">filter</span>
+    <span class="title">fingerprint</span>
   </a>
   <a class="next-link" href="flow.html">
     <span class="label">Next</span>

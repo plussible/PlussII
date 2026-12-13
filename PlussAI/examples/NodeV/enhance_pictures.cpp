@@ -1,7 +1,7 @@
 // Enhancement: from a small noisy picture, make the clean picture twice its size. That is denoising and
 // super-resolution at once. The pairs are made from clean pictures as they are read, Ice trains the model, the last
 // layer rearranges channels into pixels, and PSNR and SSIM say how close the result is to the truth.
-#include <pluss/ai/ice/vision.h>
+#include <pluss/ai/ice/insight.h>
 #include <pluss/nn.h>
 #include <pluss/pluss.h>
 
@@ -12,8 +12,8 @@
 
 namespace ice = pluss::ai::ice;
 namespace nn = pluss::nn;
-namespace vision = pluss::ai::vision;
-namespace draw = pluss::ai::vision::draw;
+namespace insight = pluss::ai::insight;
+namespace draw = pluss::ai::insight::draw;
 using pluss::Series;
 
 namespace {
@@ -32,20 +32,20 @@ void write_pictures(const std::string& folder, int count, unsigned seed) {
                             {.color = {shade(random)}});
     picture = draw::line(picture, {{place(random), place(random)}, {place(random), place(random)}},
                          {.color = {shade(random)}, .width = 3});
-    vision::save(folder + "/" + std::to_string(i) + ".png",
-                 vision::to_dtype(picture, pluss::ScalarType::UInt8, true));
+    insight::save(folder + "/" + std::to_string(i) + ".png",
+                 insight::to_dtype(picture, pluss::ScalarType::UInt8, true));
   }
 }
 
 // What the model is given: the picture at half its size, with noise on it.
 Series spoil(const Series& clean) {
-  const Series small = vision::resize(clean, {kSide / 2, kSide / 2});
+  const Series small = insight::resize(clean, {kSide / 2, kSide / 2});
   return (small + pluss::series::randn(small.sizes(), small.scalar_type()) * kNoise).clamp(0.0, 1.0);
 }
 
 void report(const std::string& what, const Series& pictures, const Series& truth) {
-  std::cout << what << ": PSNR " << vision::psnr(pictures, truth).mean().item<float>() << " dB, SSIM "
-            << vision::ssim(pictures, truth).mean().item<float>() << "\n";
+  std::cout << what << ": PSNR " << insight::psnr(pictures, truth).mean().item<float>() << " dB, SSIM "
+            << insight::ssim(pictures, truth).mean().item<float>() << "\n";
 }
 
 }  // namespace
@@ -55,9 +55,9 @@ int main() {
   write_pictures("enhance_data/train", 600, 1);
   write_pictures("enhance_data/valid", 100, 2);
 
-  const vision::PairedOptions options{.mode = vision::ImageReadMode::Gray};
-  const auto train = vision::PairedFolder::spoiled("enhance_data/train", spoil, options);
-  const auto valid = vision::PairedFolder::spoiled("enhance_data/valid", spoil, options);
+  const insight::PairedOptions options{.mode = insight::ImageReadMode::Gray};
+  const auto train = insight::PairedFolder::spoiled("enhance_data/train", spoil, options);
+  const auto valid = insight::PairedFolder::spoiled("enhance_data/valid", spoil, options);
 
   // Convolutions at the small size, then four channels per pixel become two by two pixels.
   ice::Outline model(nn::Conv2d(1, 32, 5, {.padding = 2}), nn::ReLU(), nn::Conv2d(32, 32, 3, {.padding = 1}),
@@ -79,7 +79,7 @@ int main() {
   }
   const Series input = pluss::series::unite(inputs, 0);
   const Series truth = pluss::series::unite(truths, 0);
-  const Series enlarged = vision::resize(input, {kSide, kSide});
+  const Series enlarged = insight::resize(input, {kSide, kSide});
   const Series restored = model.infer(input).to(pluss::pCPU).clamp(0.0, 1.0);
   report("enlarged only", enlarged, truth);
   report("restored     ", restored, truth);
@@ -87,5 +87,5 @@ int main() {
   // The first four, one row each of: input enlarged, result, truth.
   const Series rows = pluss::series::unite(
       std::vector<Series>{enlarged.slice(0, 0, 4), restored.slice(0, 0, 4), truth.slice(0, 0, 4)}, 0);
-  vision::save("enhanced.png", vision::to_dtype(draw::grid(rows, 4, 2, 1.0), pluss::ScalarType::UInt8, true));
+  insight::save("enhanced.png", insight::to_dtype(draw::grid(rows, 4, 2, 1.0), pluss::ScalarType::UInt8, true));
 }

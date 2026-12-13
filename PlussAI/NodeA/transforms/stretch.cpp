@@ -1,19 +1,19 @@
 // Adopted from torchaudio.
-#include "pluss/ai/audible/transforms/stretch.h"
+#include "pluss/ai/sonic/transforms/stretch.h"
 
 #include "../core/waveform.h"
 
 #include <cmath>
 #include <numbers>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 Series time_stretch(const Series& spectrum, double rate, std::int64_t hop_length) {
   PLUSS_CHECK(spectrum.defined() && spectrum.dim() >= 2 &&
                   (spectrum.scalar_type() == ScalarType::Complex64 || spectrum.scalar_type() == ScalarType::Complex128),
-              "audible::time_stretch: expected the complex spectrum [..., frequencies, frames]; make it with "
+              "sonic::time_stretch: expected the complex spectrum [..., frequencies, frames]; make it with "
               "spectrogram() and options.power set to none.");
-  PLUSS_CHECK(rate > 0 && hop_length > 0, "audible::time_stretch: rate and hop_length must be positive.");
+  PLUSS_CHECK(rate > 0 && hop_length > 0, "sonic::time_stretch: rate and hop_length must be positive.");
   if (rate == 1.0) return spectrum;
   const ScalarType type = spectrum.scalar_type() == ScalarType::Complex64 ? ScalarType::Float32 : ScalarType::Float64;
   const auto where = spectrum.platform();
@@ -49,4 +49,4 @@ Series time_stretch(const Series& spectrum, double rate, std::int64_t hop_length
   return pluss::series::polar(magnitude, accumulated);
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

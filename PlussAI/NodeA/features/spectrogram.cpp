@@ -1,18 +1,18 @@
-#include "pluss/ai/audible/features/spectrogram.h"
+#include "pluss/ai/sonic/features/spectrogram.h"
 
 #include "../core/framing.h"
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 Series spectrogram(const Series& waveform, const SpectrogramOptions& o) {
-  const ScalarType type = detail::working_type(waveform, "audible::spectrogram");
+  const ScalarType type = detail::working_type(waveform, "sonic::spectrogram");
   const std::int64_t samples = waveform.size(-1);
   Series x = waveform.to(type).reshape({-1, samples});
   if (o.pad > 0) {
     const Series quiet = pluss::series::zeros({x.size(0), o.pad}, Config{}.with_dtype(type).with_platform(x.platform()));
     x = quiet.unite({x, quiet}, 1);
   }
-  const auto [window_length, hop, window] = detail::framing_of(o, type, x.platform(), "audible::spectrogram");
+  const auto [window_length, hop, window] = detail::framing_of(o, type, x.platform(), "sonic::spectrogram");
   Series spec = x.stft(o.n_fft, hop, window_length, window, o.center,
                        o.edges == EdgeMode::Reflect ? "reflect" : "constant", o.normalize == Normalize::Frame,
                        /*onesided=*/true, /*return_complex=*/true);
@@ -25,4 +25,4 @@ Series spectrogram(const Series& waveform, const SpectrogramOptions& o) {
   return out.to(result_type(waveform.scalar_type(), type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

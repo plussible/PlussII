@@ -1,10 +1,10 @@
-#include "pluss/ai/audible/filters/lfilter.h"
+#include "pluss/ai/sonic/filters/lfilter.h"
 
 #include "../core/waveform.h"
 
 #include <vector>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // x delayed by `by` samples, silence coming in.
@@ -47,9 +47,9 @@ namespace {
 }  // namespace
 
 Series lfilter(const Series& waveform, ::pluss::RangeView<double> a, ::pluss::RangeView<double> b, bool clip) {
-  const ScalarType type = detail::working_type(waveform, "audible::lfilter");
+  const ScalarType type = detail::working_type(waveform, "sonic::lfilter");
   PLUSS_CHECK(a.size() == b.size() && a.size() > 0 && a[0] != 0.0,
-              "audible::lfilter: a and b must have the same, non-zero length, and a[0] must not be 0.");
+              "sonic::lfilter: a and b must have the same, non-zero length, and a[0] must not be 0.");
   std::vector<double> below(a.begin(), a.end()), above(b.begin(), b.end());
   const double lead = below.front();
   for (double& v : below) v /= lead;
@@ -59,4 +59,4 @@ Series lfilter(const Series& waveform, ::pluss::RangeView<double> a, ::pluss::Ra
   return out.to(result_type(waveform.scalar_type(), type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

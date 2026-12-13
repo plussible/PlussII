@@ -2239,7 +2239,7 @@ int command_ask(const std::vector<std::string>& args) {
     std::cerr << "pluss ask: --provider must be ollama or openai.\n"; return 2;
   }
   const auto terms = pluss_cli::ask::words(question);
-  static const std::set<std::string> outside = {"weather", "restaurant", "recipe", "football", "basketball", "president", "capital", "movie", "song", "joke", "hotel", "flight", "vacation", "horoscope"};
+  static const std::set<std::string> outside = {"weather", "restaurant", "recipe", "football", "basketball", "baseball", "hockey", "soccer", "president", "capital", "movie", "song", "poem", "fiction", "joke", "hotel", "flight", "vacation", "horoscope"};
   static const std::set<std::string> project = {"pluss", "plussii", "series", "dataframe", "catalog", "registry", "slot", "stream", "atlas", "archive", "axel", "cpp", "code", "data", "dataset", "analysis", "model", "plot", "plotting", "compute", "computing"};
   bool other = false, related = question.find("C++") != std::string::npos;
   for (const auto& term : terms) { other |= outside.count(term) != 0; related |= project.count(term) != 0; }

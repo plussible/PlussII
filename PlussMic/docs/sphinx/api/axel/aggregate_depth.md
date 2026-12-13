@@ -47,8 +47,8 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="next-link" href="cast.html">
+  <a class="next-link" href="align_depth.html">
     <span class="label">Next</span>
-    <span class="title">cast</span>
+    <span class="title">align_depth</span>
   </a>
 </div>

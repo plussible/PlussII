@@ -53,8 +53,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">dtypes</span>
   </a>
-  <a class="next-link" href="eloc.html">
+  <a class="next-link" href="empty.html">
     <span class="label">Next</span>
-    <span class="title">eloc</span>
+    <span class="title">empty</span>
   </a>
 </div>

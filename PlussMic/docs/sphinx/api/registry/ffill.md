@@ -42,9 +42,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="factor.html">
+  <a class="prev-link" href="featurize.html">
     <span class="label">Previous</span>
-    <span class="title">factor</span>
+    <span class="title">featurize</span>
   </a>
   <a class="next-link" href="fieldaxis.html">
     <span class="label">Next</span>

@@ -164,9 +164,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="get.html">
+  <a class="prev-link" href="group.html">
     <span class="label">Previous</span>
-    <span class="title">get</span>
+    <span class="title">group</span>
   </a>
   <a class="next-link" href="has.html">
     <span class="label">Next</span>

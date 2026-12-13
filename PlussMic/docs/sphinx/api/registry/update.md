@@ -48,9 +48,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="unsqueeze.html">
+  <a class="prev-link" href="unstack.html">
     <span class="label">Previous</span>
-    <span class="title">unsqueeze</span>
+    <span class="title">unstack</span>
   </a>
   <a class="next-link" href="var.html">
     <span class="label">Next</span>

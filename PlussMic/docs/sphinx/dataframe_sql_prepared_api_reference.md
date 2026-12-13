@@ -1,4 +1,4 @@
-# sql().prepare(...)
+# prepare
 
 This page documents the public prepared-statement helper returned by `DataFrameSqlAccessor::prepare()`.
 

@@ -1,7 +1,7 @@
 #include "pluss/detail/portable_random.h"
-#include <pluss/ai/vision/transforms/random.h>
+#include <pluss/ai/insight/transforms/random.h>
 
-#include <pluss/ai/vision/transforms/color.h>
+#include <pluss/ai/insight/transforms/color.h>
 
 #include "../core/image.h"
 
@@ -11,7 +11,7 @@
 #include <cmath>
 #include <random>
 
-namespace pluss::ai::vision::random {
+namespace pluss::ai::insight::random {
 namespace {
 
 using ::pluss::Series;
@@ -28,7 +28,7 @@ std::int64_t whole(std::mt19937_64& generator, std::int64_t low, std::int64_t hi
 }
 
 bool happens(std::mt19937_64& generator, double probability, const char* op) {
-  PLUSS_CHECK(probability >= 0.0 && probability <= 1.0, std::string("vision::random::") + op + ": not a probability");
+  PLUSS_CHECK(probability >= 0.0 && probability <= 1.0, std::string("insight::random::") + op + ": not a probability");
   return std::bernoulli_distribution(probability)(generator);
 }
 
@@ -45,22 +45,22 @@ Moved crop_(const Moved& image, std::array<std::int64_t, 2> size, std::uint64_t 
   auto generator = draws(seed);
   const auto [height, width] = extent(image, "random::crop");
   PLUSS_CHECK(size[0] > 0 && size[1] > 0 && size[0] <= height && size[1] <= width,
-              "vision::random::crop: the window must be positive and fit in the image");
+              "insight::random::crop: the window must be positive and fit in the image");
   const std::int64_t top = whole(generator, 0, height - size[0]);
   const std::int64_t left = whole(generator, 0, width - size[1]);
-  return ::pluss::ai::vision::crop(image, top, left, size[0], size[1]);
+  return ::pluss::ai::insight::crop(image, top, left, size[0], size[1]);
 }
 
 template <class Moved>
 Moved hflip_(const Moved& image, double probability, std::uint64_t seed) {
   auto generator = draws(seed);
-  return happens(generator, probability, "hflip") ? ::pluss::ai::vision::hflip(image) : image;
+  return happens(generator, probability, "hflip") ? ::pluss::ai::insight::hflip(image) : image;
 }
 
 template <class Moved>
 Moved vflip_(const Moved& image, double probability, std::uint64_t seed) {
   auto generator = draws(seed);
-  return happens(generator, probability, "vflip") ? ::pluss::ai::vision::vflip(image) : image;
+  return happens(generator, probability, "vflip") ? ::pluss::ai::insight::vflip(image) : image;
 }
 
 template <class Moved>
@@ -69,7 +69,7 @@ Moved resized_crop_(const Moved& image, std::array<std::int64_t, 2> size, const 
   auto generator = draws(seed);
   PLUSS_CHECK(range.scale[0] > 0 && range.scale[0] <= range.scale[1] && range.ratio[0] > 0 &&
                   range.ratio[0] <= range.ratio[1],
-              "vision::random::resized_crop: scale and ratio are positive ranges");
+              "insight::random::resized_crop: scale and ratio are positive ranges");
   const auto [height, width] = extent(image, "random::resized_crop");
   const double area = static_cast<double>(height * width);
   constexpr int kTries = 10;  // before it falls back to the centre
@@ -81,7 +81,7 @@ Moved resized_crop_(const Moved& image, std::array<std::int64_t, 2> size, const 
     if (w > 0 && w <= width && h > 0 && h <= height) {
       const std::int64_t top = whole(generator, 0, height - h);
       const std::int64_t left = whole(generator, 0, width - w);
-      return ::pluss::ai::vision::resized_crop(image, top, left, h, w, size, options);
+      return ::pluss::ai::insight::resized_crop(image, top, left, h, w, size, options);
     }
   }
   // The largest central window whose shape lies in the range.
@@ -92,14 +92,14 @@ Moved resized_crop_(const Moved& image, std::array<std::int64_t, 2> size, const 
   } else if (shape > range.ratio[1]) {
     w = static_cast<std::int64_t>(std::nearbyint(static_cast<double>(h) * range.ratio[1]));
   }
-  return ::pluss::ai::vision::resized_crop(image, (height - h) / 2, (width - w) / 2, h, w, size, options);
+  return ::pluss::ai::insight::resized_crop(image, (height - h) / 2, (width - w) / 2, h, w, size, options);
 }
 
 template <class Moved>
 Moved rotate_(const Moved& image, double degrees, const WarpOptions& options, std::uint64_t seed) {
   auto generator = draws(seed);
-  PLUSS_CHECK(degrees >= 0.0, "vision::random::rotate: degrees must not be negative");
-  return ::pluss::ai::vision::rotate(image, between(generator, -degrees, degrees), options);
+  PLUSS_CHECK(degrees >= 0.0, "insight::random::rotate: degrees must not be negative");
+  return ::pluss::ai::insight::rotate(image, between(generator, -degrees, degrees), options);
 }
 
 template <class Moved>
@@ -107,7 +107,7 @@ Moved affine_(const Moved& image, const AffineRange& range, const WarpOptions& o
   auto generator = draws(seed);
   PLUSS_CHECK(range.degrees >= 0 && range.shear >= 0 && range.translate[0] >= 0 && range.translate[1] >= 0 &&
                   range.scale[0] > 0 && range.scale[0] <= range.scale[1],
-              "vision::random::affine: amounts must not be negative, and scale is a positive range");
+              "insight::random::affine: amounts must not be negative, and scale is a positive range");
   const double angle = between(generator, -range.degrees, range.degrees);
   const auto [height, width] = extent(image, "random::affine");
   const double across = range.translate[0] * static_cast<double>(width);
@@ -116,7 +116,7 @@ Moved affine_(const Moved& image, const AffineRange& range, const WarpOptions& o
                                    std::nearbyint(between(generator, -down, down))};
   const double scale = between(generator, range.scale[0], range.scale[1]);
   const double shear = between(generator, -range.shear, range.shear);
-  return ::pluss::ai::vision::affine(image, angle, move, scale, {shear, 0.0}, options);
+  return ::pluss::ai::insight::affine(image, angle, move, scale, {shear, 0.0}, options);
 }
 
 }  // namespace
@@ -154,7 +154,7 @@ Series color_jitter(const Series& image, const Jitter& jitter, std::uint64_t see
   auto generator = draws(seed);
   PLUSS_CHECK(jitter.brightness >= 0 && jitter.contrast >= 0 && jitter.saturation >= 0 && jitter.hue >= 0 &&
                   jitter.hue <= 0.5,
-              "vision::random::color_jitter: amounts must not be negative, and hue at most 0.5");
+              "insight::random::color_jitter: amounts must not be negative, and hue at most 0.5");
   const auto factor = [&](double amount) { return between(generator, std::max(0.0, 1.0 - amount), 1.0 + amount); };
   std::array<int, 4> order{0, 1, 2, 3};
   ::pluss::detail::portable_shuffle(order.begin(), order.end(), generator);
@@ -168,4 +168,4 @@ Series color_jitter(const Series& image, const Jitter& jitter, std::uint64_t see
   return out;
 }
 
-}  // namespace pluss::ai::vision::random
+}  // namespace pluss::ai::insight::random

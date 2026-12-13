@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Reject local build output and machine-specific paths from tracked files."""
+"""Reject generated output and machine-specific paths before publication.
+
+Use --changed for the current contribution or --all for the complete tracked tree.
+"""
 
 from __future__ import annotations
 
@@ -26,18 +29,31 @@ def generated_path(path: pathlib.PurePosixPath) -> bool:
         or "_build" in parts
         or any(part.endswith(".dSYM") for part in parts)
         or path.name in MANIFESTS
+        or "Temporary" in parts and "Testing" in parts
         or str(path) in {"Makefile", "_probe.txt", ".claude/launch.json"}
     )
 
 
-def main() -> int:
+def candidate_paths(changed: bool) -> list[str]:
+    if changed:
+        tracked = subprocess.check_output(["git", "diff", "--name-only", "--diff-filter=ACMR", "-z", "HEAD"], cwd=ROOT)
+        untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "-z"], cwd=ROOT)
+        return sorted({raw.decode("utf-8", "surrogateescape") for raw in (tracked + untracked).split(b"\0") if raw})
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "-z"], cwd=ROOT)
+    return sorted({raw.decode("utf-8", "surrogateescape") for raw in (tracked + untracked).split(b"\0") if raw})
+
+
+def main() -> int:
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] not in ("--changed", "--all")):
+        print("usage: python3 tools/check_public_tree.py [--changed | --all]", file=sys.stderr)
+        return 2
+    changed = len(sys.argv) == 2 and sys.argv[1] == "--changed"
     violations = []
-    for raw in filter(None, tracked.split(b"\0")):
-        name = raw.decode("utf-8", "surrogateescape")
+    for name in candidate_paths(changed):
         path = pathlib.PurePosixPath(name)
         if generated_path(path):
-            violations.append(f"generated artifact: {name}")
+            violations.append(f"{name}: generated artifact; remove it from the commit and add or check an ignore rule")
             continue
         if name == "tools/check_public_tree.py":
             continue  # This file contains the patterns used to detect paths.
@@ -52,10 +68,16 @@ def main() -> int:
             continue
         if b"\0" in data:
             continue
-        if LOCAL_PATH.search(data):
-            violations.append(f"machine-specific path: {name}")
+        match = LOCAL_PATH.search(data)
+        if match:
+            line = data.count(b"\n", 0, match.start()) + 1
+            violations.append(f"{name}:{line}: machine-specific path; replace it with a repo-relative path or a generic placeholder")
     for violation in violations:
-        print(violation, file=sys.stderr)
+        print(f"ERROR: {violation}", file=sys.stderr)
+    if violations:
+        print(f"Public-tree check failed: {len(violations)} issue(s). Re-run after fixing them.", file=sys.stderr)
+    else:
+        print(f"Public-tree check passed ({'changed files' if changed else 'tracked tree'}).")
     return 1 if violations else 0
 
 

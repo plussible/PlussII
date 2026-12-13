@@ -1,4 +1,4 @@
-#include "pluss/ai/audible/features/pitch.h"
+#include "pluss/ai/sonic/features/pitch.h"
 
 #include "../core/framing.h"
 
@@ -6,7 +6,7 @@
 #include <cmath>
 #include <vector>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // Keeps silence from dividing by zero.
@@ -37,16 +37,16 @@ constexpr double kHalfPreference = 0.99;
 }  // namespace
 
 Series detect_pitch(const Series& waveform, std::int64_t sample_rate, const PitchSearch& search) {
-  const ScalarType type = detail::working_type(waveform, "audible::detect_pitch");
+  const ScalarType type = detail::working_type(waveform, "sonic::detect_pitch");
   PLUSS_CHECK(sample_rate > 0 && search.frame_seconds > 0 && search.smoothing > 0 && search.low_hz > 0 &&
                   search.high_hz > search.low_hz,
-              "audible::detect_pitch: needs positive settings with low_hz < high_hz.");
+              "sonic::detect_pitch: needs positive settings with low_hz < high_hz.");
   const auto lags = static_cast<std::int64_t>(std::ceil(static_cast<double>(sample_rate) / search.low_hz));
   const auto frame = static_cast<std::int64_t>(std::ceil(static_cast<double>(sample_rate) * search.frame_seconds));
   const std::int64_t length = waveform.size(-1);
   const std::int64_t frames = (length + frame - 1) / frame;
   const auto shortest = static_cast<std::int64_t>(std::ceil(static_cast<double>(sample_rate) / search.high_hz));
-  PLUSS_CHECK(shortest < lags / 2, "audible::detect_pitch: high_hz is too low for this sample rate and low_hz.");
+  PLUSS_CHECK(shortest < lags / 2, "sonic::detect_pitch: high_hz is too low for this sample rate and low_hz.");
 
   Series x = waveform.to(type).reshape({-1, length});
   const auto where = x.platform();
@@ -67,16 +67,16 @@ Series detect_pitch(const Series& waveform, std::int64_t sample_rate, const Pitc
   // running median of the periods; the start is padded with the first value past the pad
   const std::int64_t pad = (search.smoothing - 1) / 2;
   if (pad > 0) {
-    PLUSS_CHECK(pad < period.size(-1), "audible::detect_pitch: too few frames for this `smoothing`; lower it.");
+    PLUSS_CHECK(pad < period.size(-1), "sonic::detect_pitch: too few frames for this `smoothing`; lower it.");
     const Series head = period.slice(-1, 0, 1).expand({period.size(0), pad});
     period = head.unite({period}, 1, true);
   }
   PLUSS_CHECK(period.size(-1) >= search.smoothing,
-              "audible::detect_pitch: the signal is shorter than the smoothing window; use a smaller `smoothing`.");
+              "sonic::detect_pitch: the signal is shorter than the smoothing window; use a smaller `smoothing`.");
   const Series windows = period.unfold(-1, search.smoothing, 1);
   const Series median = windows.sort(-1).select(-1, (search.smoothing - 1) / 2);
   const Series hertz = (median.to(type) + kEnergyFloor).reciprocal() * static_cast<double>(sample_rate);
   return hertz.reshape(detail::shaped_like(waveform, 1, {hertz.size(-1)})).to(result_type(waveform.scalar_type(), type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

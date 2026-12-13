@@ -160,9 +160,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="freq.html">
+  <a class="prev-link" href="from_json.html">
     <span class="label">Previous</span>
-    <span class="title">freq</span>
+    <span class="title">from_json</span>
   </a>
   <a class="next-link" href="get.html">
     <span class="label">Next</span>

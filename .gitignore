@@ -174,3 +174,4 @@ PlussAI/examples/NodeJ/trained_models/*.bin
 PlussAI/docs/sphinx/_build/
 PlussMa/docs/_build/
 PlussMic/docs/sphinx/_build/
+**/Testing/Temporary/

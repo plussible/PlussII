@@ -1,6 +1,6 @@
 // PSNR and SSIM, written with Series operations so that they run wherever the pictures are and can be differentiated.
 
-#include <pluss/ai/vision/metrics.h>
+#include <pluss/ai/insight/metrics.h>
 
 #include <pluss/ai/conv.h>
 #include <pluss/exception.h>
@@ -11,14 +11,14 @@
 #include <string>
 #include <vector>
 
-namespace pluss::ai::vision {
+namespace pluss::ai::insight {
 namespace {
 
 using ::pluss::ScalarType;
 using ::pluss::Series;
 
 void check_pair(const Series& pictures, const Series& truth, double peak, const char* what) {
-  const std::string name = std::string("vision::") + what + ": ";
+  const std::string name = std::string("insight::") + what + ": ";
   PLUSS_CHECK(pictures.defined() && truth.defined() && (pictures.dim() == 3 || pictures.dim() == 4),
               name + "expected pictures [channels, height, width] or [N, channels, height, width]");
   PLUSS_CHECK(std::vector<std::int64_t>(pictures.sizes().begin(), pictures.sizes().end()) ==
@@ -44,9 +44,9 @@ Series psnr(const Series& pictures, const Series& truth, double peak) {
 Series ssim(const Series& pictures, const Series& truth, const SsimOptions& options) {
   check_pair(pictures, truth, options.peak, "ssim");
   const std::int64_t window = options.window;
-  PLUSS_CHECK(window >= 1 && options.sigma > 0, "vision::ssim: the window and sigma must be positive");
+  PLUSS_CHECK(window >= 1 && options.sigma > 0, "insight::ssim: the window and sigma must be positive");
   PLUSS_CHECK(pictures.size(-1) >= window && pictures.size(-2) >= window,
-              "vision::ssim: the pictures are smaller than the window");
+              "insight::ssim: the pictures are smaller than the window");
 
   std::vector<double> weights(static_cast<std::size_t>(window));
   double total = 0.0;
@@ -85,4 +85,4 @@ Series ssim(const Series& pictures, const Series& truth, const SsimOptions& opti
   return per_picture(map.reshape(back));
 }
 
-}  // namespace pluss::ai::vision
+}  // namespace pluss::ai::insight

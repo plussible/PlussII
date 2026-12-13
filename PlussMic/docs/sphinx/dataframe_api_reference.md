@@ -26,6 +26,7 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 - `plot()` -> [`plot`](dataframe_plot_api_reference.md)
 - `plot3d()` -> [`plot3d`](dataframe_plot3d_accessor_api_reference.md)
 - `sql()` -> [`sql`](dataframe_sql_accessor_api_reference.md)
+- `sql().prepare(...)` -> [`prepare`](dataframe_sql_prepared_api_reference.md)
 - `ts()` -> [`ts`](dataframe_ts_accessor_api_reference.md)
 - `sort()` -> [`sort`](dataframe_sort_accessor_api_reference.md)
 - `contingency(...)` -> [`contingency`](dataframe_contingency_accessor_api_reference.md)

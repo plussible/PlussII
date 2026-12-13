@@ -51,8 +51,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">mean_depth</span>
   </a>
-  <a class="next-link" href="ndistinct.html">
+  <a class="next-link" href="minfields.html">
     <span class="label">Next</span>
-    <span class="title">ndistinct</span>
+    <span class="title">minfields</span>
   </a>
 </div>

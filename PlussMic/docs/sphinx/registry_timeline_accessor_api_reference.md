@@ -37,6 +37,7 @@ api/registry-timeline/quarter
 api/registry-timeline/round
 api/registry-timeline/second
 api/registry-timeline/shift
+api/registry-timeline/span
 api/registry-timeline/time
 api/registry-timeline/tz
 api/registry-timeline/utc

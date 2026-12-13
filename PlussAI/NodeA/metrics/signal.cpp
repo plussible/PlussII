@@ -1,10 +1,10 @@
-#include "pluss/ai/audible/metrics.h"
+#include "pluss/ai/sonic/metrics.h"
 
 #include "../core/waveform.h"
 
 #include <cmath>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // The estimate and truth in one working type, checked to be comparable.
@@ -23,15 +23,15 @@ namespace {
 }  // namespace
 
 Series snr(const Series& estimate, const Series& truth) {
-  const auto [e, t] = pair_(estimate, truth, "audible::snr");
+  const auto [e, t] = pair_(estimate, truth, "sonic::snr");
   return decibels_(t, t - e);
 }
 
 Series si_sdr(const Series& estimate, const Series& truth) {
-  const auto [e, t] = pair_(estimate, truth, "audible::si_sdr");
+  const auto [e, t] = pair_(estimate, truth, "sonic::si_sdr");
   // the part of the estimate that lies along the truth
   const Series along = t * ((e * t).sum(-1) / t.square().sum(-1)).unsqueeze(-1);
   return decibels_(along, e - along);
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

@@ -9,7 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 
 struct LzwStyle {
   bool high_bit_first;  // TIFF packs codes from the high bit, GIF from the low bit
@@ -125,4 +125,4 @@ inline std::vector<std::uint8_t> lzw_encode(const std::uint8_t* from, std::size_
   return out;
 }
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

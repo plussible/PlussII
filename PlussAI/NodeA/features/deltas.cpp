@@ -1,14 +1,14 @@
-#include "pluss/ai/audible/features/deltas.h"
+#include "pluss/ai/sonic/features/deltas.h"
 
 #include "../core/waveform.h"
 
 #include <vector>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 Series deltas(const Series& features, std::int64_t window) {
-  const ScalarType type = detail::working_type(features, "audible::deltas");
-  PLUSS_CHECK(window >= 3, "audible::deltas: window must be at least 3.");
+  const ScalarType type = detail::working_type(features, "sonic::deltas");
+  PLUSS_CHECK(window >= 3, "sonic::deltas: window must be at least 3.");
   const std::int64_t half = (window - 1) / 2;
   const std::int64_t frames = features.size(-1);
   const Series x = features.to(type);
@@ -23,4 +23,4 @@ Series deltas(const Series& features, std::int64_t window) {
   return ((windows * weights).sum(-1) / scale).to(result_type(features.scalar_type(), type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

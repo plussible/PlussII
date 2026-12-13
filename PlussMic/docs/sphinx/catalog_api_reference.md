@@ -48,6 +48,7 @@ api/catalog/audit_keys
 api/catalog/begin
 api/catalog/bfill
 api/catalog/bottom
+api/catalog/bucketize
 api/catalog/cache_stats
 api/catalog/cast
 api/catalog/clean
@@ -71,6 +72,7 @@ api/catalog/cummin
 api/catalog/cumprod
 api/catalog/cumsum
 api/catalog/defined
+api/catalog/derive
 api/catalog/describe
 api/catalog/display
 api/catalog/distinct
@@ -85,8 +87,8 @@ api/catalog/dropnull
 api/catalog/dropposinf
 api/catalog/dtypes
 api/catalog/duplicated
-api/catalog/eloc
 api/catalog/empty
+api/catalog/encode
 api/catalog/end
 api/catalog/eq
 api/catalog/equals
@@ -117,7 +119,6 @@ api/catalog/group
 api/catalog/gt
 api/catalog/has
 api/catalog/head
-api/catalog/height
 api/catalog/identity
 api/catalog/info
 api/catalog/info_string
@@ -140,7 +141,6 @@ api/catalog/kurtosis
 api/catalog/labels
 api/catalog/land
 api/catalog/le
-api/catalog/length
 api/catalog/lengthen
 api/catalog/load
 api/catalog/load_csv
@@ -150,7 +150,6 @@ api/catalog/load_labeled
 api/catalog/load_parquet
 api/catalog/load_streams
 api/catalog/load_txt
-api/catalog/loc
 api/catalog/log
 api/catalog/lor
 api/catalog/lt
@@ -158,6 +157,7 @@ api/catalog/lxor
 api/catalog/map
 api/catalog/map_
 api/catalog/mask
+api/catalog/match
 api/catalog/match_keys
 api/catalog/matmul
 api/catalog/max
@@ -224,6 +224,7 @@ api/catalog/save_txt
 api/catalog/scan
 api/catalog/scribbelize
 api/catalog/se
+api/catalog/search
 api/catalog/select
 api/catalog/set
 api/catalog/shape
@@ -262,6 +263,7 @@ api/catalog/ts
 api/catalog/unify
 api/catalog/unique
 api/catalog/unsqueeze
+api/catalog/unstack
 api/catalog/update
 api/catalog/var
 api/catalog/view

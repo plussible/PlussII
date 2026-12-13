@@ -96,8 +96,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">arrange</span>
   </a>
-  <a class="next-link" href="begin.html">
+  <a class="next-link" href="astype.html">
     <span class="label">Next</span>
-    <span class="title">begin</span>
+    <span class="title">astype</span>
   </a>
 </div>

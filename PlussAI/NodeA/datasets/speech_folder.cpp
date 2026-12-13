@@ -1,27 +1,27 @@
-#include "pluss/ai/audible/datasets.h"
+#include "pluss/ai/sonic/datasets.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 namespace fs = std::filesystem;
 
 SpeechFolder::SpeechFolder(const std::string& root, SpeechFolderOptions options) : options_(std::move(options)) {
-  PLUSS_CHECK(fs::is_directory(root), "audible::SpeechFolder: no folder " + root);
-  PLUSS_CHECK(options_.sample_rate > 0, "audible::SpeechFolder: sample_rate must be positive.");
+  PLUSS_CHECK(fs::is_directory(root), "sonic::SpeechFolder: no folder " + root);
+  PLUSS_CHECK(options_.sample_rate > 0, "sonic::SpeechFolder: sample_rate must be positive.");
   for (const auto& entry : fs::directory_iterator(root)) {
     if (entry.is_regular_file() && entry.path().extension() == ".wav") files_.push_back(entry.path().string());
   }
-  PLUSS_CHECK(!files_.empty(), "audible::SpeechFolder: no WAV files in " + root);
+  PLUSS_CHECK(!files_.empty(), "sonic::SpeechFolder: no WAV files in " + root);
   std::sort(files_.begin(), files_.end());
 
   std::int64_t samples = 0;
   for (const auto& file : files_) {
     const fs::path transcript = fs::path(file).replace_extension(".txt");
     std::ifstream text(transcript);
-    PLUSS_CHECK(text.good(), "audible::SpeechFolder: " + file + " has no transcript " + transcript.string());
+    PLUSS_CHECK(text.good(), "sonic::SpeechFolder: " + file + " has no transcript " + transcript.string());
     std::string line;
     std::getline(text, line);
     while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
@@ -35,11 +35,11 @@ SpeechFolder::SpeechFolder(const std::string& root, SpeechFolderOptions options)
     }
   }
   if (options_.samples == 0) options_.samples = samples;
-  PLUSS_CHECK(longest_ > 0, "audible::SpeechFolder: every transcript is empty.");
+  PLUSS_CHECK(longest_ > 0, "sonic::SpeechFolder: every transcript is empty.");
 }
 
 ::pluss::loader::DataBatch SpeechFolder::get(std::int64_t index) const {
-  PLUSS_CHECK(index >= 0 && index < size(), "audible::SpeechFolder::get: index out of range");
+  PLUSS_CHECK(index >= 0 && index < size(), "sonic::SpeechFolder::get: index out of range");
   const auto at = static_cast<std::size_t>(index);
   const Series own = read_input(files_[at], {.sample_rate = options_.sample_rate});
   const std::int64_t heard = std::min(own.size(-1), options_.samples);
@@ -57,4 +57,4 @@ SpeechFolder::SpeechFolder(const std::string& root, SpeechFolderOptions options)
   return sample;
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

@@ -2,14 +2,14 @@
 // each round it takes the smallest name among its neighbours, then the name that pixel has, which carries a name along a
 // whole stretch at once. When nothing changes, each component is named after its first pixel.
 
-#include <pluss/ai/vision/ops.h>
+#include <pluss/ai/insight/ops.h>
 
 #include <pluss/ai/pooling.h>
 #include <pluss/exception.h>
 
 #include "CodeM/core/Series.h"
 
-namespace pluss::ai::vision::ops {
+namespace pluss::ai::insight::ops {
 namespace {
 
 using ::pluss::ScalarType;
@@ -28,9 +28,9 @@ Series smallest(const Series& plane, std::int64_t rows, std::int64_t columns) {
 }  // namespace
 
 Series connected_components(const Series& mask, bool diagonal) {
-  PLUSS_CHECK(mask.defined() && mask.dim() == 2, "vision::ops::connected_components: expected a mask [height, width]");
+  PLUSS_CHECK(mask.defined() && mask.dim() == 2, "insight::ops::connected_components: expected a mask [height, width]");
   const std::int64_t height = mask.size(0), width = mask.size(1), pixels = height * width;
-  PLUSS_CHECK(pixels < kMostPixels, "vision::ops::connected_components: more than 16 million pixels");
+  PLUSS_CHECK(pixels < kMostPixels, "insight::ops::connected_components: more than 16 million pixels");
   const auto count = [&] {
     return ::pluss::series::arange(0, static_cast<double>(pixels), 1).to(ScalarType::Int64).to(mask.platform());
   };
@@ -57,4 +57,4 @@ Series connected_components(const Series& mask, bool diagonal) {
   return (number.index_select(0, at) * set.to(ScalarType::Int64)).reshape({height, width});
 }
 
-}  // namespace pluss::ai::vision::ops
+}  // namespace pluss::ai::insight::ops

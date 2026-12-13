@@ -68,8 +68,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">slice</span>
   </a>
-  <a class="next-link" href="std.html">
+  <a class="next-link" href="stamp.html">
     <span class="label">Next</span>
-    <span class="title">std</span>
+    <span class="title">stamp</span>
   </a>
 </div>

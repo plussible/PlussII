@@ -74,8 +74,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">take</span>
   </a>
-  <a class="next-link" href="title.html">
+  <a class="next-link" href="tfidf.html">
     <span class="label">Next</span>
-    <span class="title">title</span>
+    <span class="title">tfidf</span>
   </a>
 </div>

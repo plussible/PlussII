@@ -1,7 +1,7 @@
 // Box geometry, anchors and matching. All of it is written with Series operations, so one code serves every device and
 // gradients follow.
 
-#include <pluss/ai/vision/ops.h>
+#include <pluss/ai/insight/ops.h>
 
 #include <pluss/exception.h>
 
@@ -12,7 +12,7 @@
 #include <numbers>
 #include <string>
 
-namespace pluss::ai::vision::ops {
+namespace pluss::ai::insight::ops {
 namespace {
 
 using ::pluss::ScalarType;
@@ -25,7 +25,7 @@ const double kMostLogGrowth = std::log(1000.0 / 16.0);
 
 void check_boxes(const Series& boxes, const char* op) {
   PLUSS_CHECK(boxes.defined() && boxes.dim() == 2 && boxes.size(1) == 4,
-              std::string("vision::ops::") + op + ": expected boxes shaped [N, 4]");
+              std::string("insight::ops::") + op + ": expected boxes shaped [N, 4]");
 }
 
 struct Corners {
@@ -80,7 +80,7 @@ Series overlap(const Series& a, const Series& b, Overlap kind, double union_guar
 
 Series box_convert(const Series& boxes, BoxFormat from, BoxFormat to) {
   PLUSS_CHECK(boxes.defined() && boxes.dim() >= 1 && boxes.size(boxes.dim() - 1) == 4,
-              "vision::ops::box_convert: the last dimension holds four values");
+              "insight::ops::box_convert: the last dimension holds four values");
   if (from == to) return boxes;
   const Corners in = corners(boxes);
   Corners xyxy = in;
@@ -109,7 +109,7 @@ Series box_iou(const Series& a, const Series& b, Overlap kind) {
 Series box_loss(const Series& predicted, const Series& target, Overlap kind) {
   check_boxes(predicted, "box_loss");
   check_boxes(target, "box_loss");
-  PLUSS_CHECK(predicted.size(0) == target.size(0), "vision::ops::box_loss: one target for each predicted box");
+  PLUSS_CHECK(predicted.size(0) == target.size(0), "insight::ops::box_loss: one target for each predicted box");
   return overlap(floating(predicted), floating(target), kind, kTiny, kTiny) * -1.0 + 1.0;
 }
 
@@ -127,7 +127,7 @@ Series keep_large(const Series& boxes, double min_size) {
 }
 
 Series mask_boxes(const Series& masks) {
-  PLUSS_CHECK(masks.defined() && masks.dim() == 3, "vision::ops::mask_boxes: expected masks [N, height, width]");
+  PLUSS_CHECK(masks.defined() && masks.dim() == 3, "insight::ops::mask_boxes: expected masks [N, height, width]");
   const std::int64_t height = masks.size(1), width = masks.size(2);
   if (masks.size(0) == 0) {
     return ::pluss::codem::factory::zeros({0, 4}, ScalarType::Float32).to(masks.platform());
@@ -150,7 +150,7 @@ Series mask_boxes(const Series& masks) {
 }
 
 Series grid_points(std::int64_t rows, std::int64_t columns, double stride, ::pluss::Platform platform) {
-  PLUSS_CHECK(rows > 0 && columns > 0 && stride > 0, "vision::ops::grid_points: sizes and stride must be positive");
+  PLUSS_CHECK(rows > 0 && columns > 0 && stride > 0, "insight::ops::grid_points: sizes and stride must be positive");
   const Series cell = ::pluss::series::arange(0, static_cast<double>(rows * columns), 1)
                           .to(ScalarType::Int64)
                           .to(platform);
@@ -161,10 +161,10 @@ Series grid_points(std::int64_t rows, std::int64_t columns, double stride, ::plu
 
 Series grid_anchors(std::int64_t rows, std::int64_t columns, double stride, const std::vector<double>& sizes,
                     const std::vector<double>& ratios, ::pluss::Platform platform) {
-  PLUSS_CHECK(!sizes.empty() && !ratios.empty(), "vision::ops::grid_anchors: give at least one size and one ratio");
+  PLUSS_CHECK(!sizes.empty() && !ratios.empty(), "insight::ops::grid_anchors: give at least one size and one ratio");
   std::vector<float> shapes;
   for (const double ratio : ratios) {
-    PLUSS_CHECK(ratio > 0, "vision::ops::grid_anchors: ratios must be positive");
+    PLUSS_CHECK(ratio > 0, "insight::ops::grid_anchors: ratios must be positive");
     for (const double size : sizes) {
       const auto half_w = static_cast<float>(std::nearbyint(size / std::sqrt(ratio) / 2.0));
       const auto half_h = static_cast<float>(std::nearbyint(size * std::sqrt(ratio) / 2.0));
@@ -202,8 +202,8 @@ Series decode_boxes(const Series& offsets, const Series& anchors, std::array<dou
 }
 
 Series match_boxes(const Series& overlaps, double high, double low, bool keep_best) {
-  PLUSS_CHECK(overlaps.defined() && overlaps.dim() == 2, "vision::ops::match_boxes: expected [targets, anchors]");
-  PLUSS_CHECK(low <= high, "vision::ops::match_boxes: low must not exceed high");
+  PLUSS_CHECK(overlaps.defined() && overlaps.dim() == 2, "insight::ops::match_boxes: expected [targets, anchors]");
+  PLUSS_CHECK(low <= high, "insight::ops::match_boxes: low must not exceed high");
   const std::int64_t anchors = overlaps.size(1);
   const auto filled = [&](std::int64_t value) {
     return ::pluss::codem::factory::zeros({anchors}, ScalarType::Int64).to(overlaps.platform()) + value;
@@ -221,4 +221,4 @@ Series match_boxes(const Series& overlaps, double high, double low, bool keep_be
   return out;
 }
 
-}  // namespace pluss::ai::vision::ops
+}  // namespace pluss::ai::insight::ops

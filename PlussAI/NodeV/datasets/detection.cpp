@@ -1,6 +1,6 @@
-#include <pluss/ai/vision/datasets.h>
+#include <pluss/ai/insight/datasets.h>
 
-#include <pluss/ai/vision/transforms/convert.h>
+#include <pluss/ai/insight/transforms/convert.h>
 #include <pluss/tils/kit/json.h>
 
 #include "files.h"
@@ -12,7 +12,7 @@
 #include <map>
 #include <sstream>
 
-namespace pluss::ai::vision {
+namespace pluss::ai::insight {
 namespace {
 
 namespace fs = std::filesystem;
@@ -39,7 +39,7 @@ Series rows(const std::vector<float>& values, std::int64_t columns) {
 }  // namespace
 
 ops::Objects DetectionSet::objects(std::int64_t index) const {
-  PLUSS_CHECK(index >= 0 && index < size(), "vision::DetectionSet: index out of range");
+  PLUSS_CHECK(index >= 0 && index < size(), "insight::DetectionSet: index out of range");
   float across = 1.0f, down = 1.0f;
   if (relative_) {
     const Series picture = detail::load_still(files_[index], options_.mode);
@@ -59,7 +59,7 @@ ops::Objects DetectionSet::objects(std::int64_t index) const {
 }
 
 ::pluss::loader::DataBatch DetectionSet::get(std::int64_t index) const {
-  PLUSS_CHECK(index >= 0 && index < size(), "vision::DetectionSet::get: index out of range");
+  PLUSS_CHECK(index >= 0 && index < size(), "insight::DetectionSet::get: index out of range");
   Series picture = to_dtype(detail::load_still(files_[index], options_.mode), ScalarType::Float32, true);
   const float across = relative_ ? static_cast<float>(picture.size(-1)) : 1.0f;
   const float down = relative_ ? static_cast<float>(picture.size(-2)) : 1.0f;
@@ -72,7 +72,7 @@ ops::Objects DetectionSet::objects(std::int64_t index) const {
   if (options_.transform) {
     std::tie(picture, boxes) = options_.transform(picture, boxes);
     PLUSS_CHECK(boxes.xyxy.size(0) == static_cast<std::int64_t>(marks_[index].size()),
-                "vision::DetectionSet: a transform must move the boxes, not add or remove them");
+                "insight::DetectionSet: a transform must move the boxes, not add or remove them");
   }
 
   const std::vector<float> moved = boxes.xyxy.to(::pluss::pCPU).to(ScalarType::Float32).contiguous().reshape({-1})
@@ -94,12 +94,12 @@ ops::Objects DetectionSet::objects(std::int64_t index) const {
 DetectionFolder::DetectionFolder(const std::string& root, DetectionOptions options)
     : DetectionSet(std::move(options), /*relative=*/true) {
   const fs::path images = fs::path(root) / "images";
-  PLUSS_CHECK(fs::is_directory(images), "vision::DetectionFolder: " + root + " needs an images/ subfolder");
+  PLUSS_CHECK(fs::is_directory(images), "insight::DetectionFolder: " + root + " needs an images/ subfolder");
   for (const auto& entry : fs::directory_iterator(images)) {
     if (entry.is_regular_file() && detail::is_image(entry.path())) files_.push_back(entry.path().string());
   }
   std::sort(files_.begin(), files_.end());
-  PLUSS_CHECK(!files_.empty(), "vision::DetectionFolder: no images in " + images.string());
+  PLUSS_CHECK(!files_.empty(), "insight::DetectionFolder: no images in " + images.string());
 
   std::int64_t largest = -1;
   for (const std::string& file : files_) {
@@ -113,7 +113,7 @@ DetectionFolder::DetectionFolder(const std::string& root, DetectionOptions optio
       float x = 0, y = 0, w = 0, h = 0;
       words >> label >> x >> y >> w >> h;
       PLUSS_CHECK(!words.fail() && label >= 0 && w >= 0 && h >= 0,
-                  "vision::DetectionFolder: bad line in " + labels.string() + ": " + line);
+                  "insight::DetectionFolder: bad line in " + labels.string() + ": " + line);
       marks.push_back({label, {x - w / 2, y - h / 2, x + w / 2, y + h / 2}});
       largest = std::max(largest, label);
     }
@@ -129,13 +129,13 @@ DetectionFolder::DetectionFolder(const std::string& root, DetectionOptions optio
     for (std::int64_t c = 0; c <= largest; ++c) classes_.push_back(std::to_string(c));
   }
   PLUSS_CHECK(largest < static_cast<std::int64_t>(classes_.size()),
-              "vision::DetectionFolder: a label file names class " + std::to_string(largest) +
+              "insight::DetectionFolder: a label file names class " + std::to_string(largest) +
                   ", beyond classes.txt");
 }
 
 CocoDetection::CocoDetection(const std::string& images, const std::string& annotations, DetectionOptions options)
     : DetectionSet(std::move(options), /*relative=*/false) {
-  const ::pluss::json::Value file = ::pluss::json::read(whole_file(annotations, "vision::CocoDetection"));
+  const ::pluss::json::Value file = ::pluss::json::read(whole_file(annotations, "insight::CocoDetection"));
 
   std::map<std::int64_t, std::string> categories;
   for (const auto& category : file.at("categories").array()) {
@@ -151,7 +151,7 @@ CocoDetection::CocoDetection(const std::string& images, const std::string& annot
   for (const auto& image : file.at("images").array()) {
     place_of.emplace(image.at("id").integer(), files_.size());
     files_.push_back((fs::path(images) / image.at("file_name").text()).string());
-    PLUSS_CHECK(fs::is_regular_file(files_.back()), "vision::CocoDetection: no picture " + files_.back());
+    PLUSS_CHECK(fs::is_regular_file(files_.back()), "insight::CocoDetection: no picture " + files_.back());
   }
   marks_.resize(files_.size());
 
@@ -161,9 +161,9 @@ CocoDetection::CocoDetection(const std::string& images, const std::string& annot
     const auto image = place_of.find(annotation.at("image_id").integer());
     const auto label = label_of.find(annotation.at("category_id").integer());
     PLUSS_CHECK(image != place_of.end() && label != label_of.end(),
-                "vision::CocoDetection: an annotation names a missing picture or category");
+                "insight::CocoDetection: an annotation names a missing picture or category");
     const auto& box = annotation.at("bbox").array();  // x, y, width, height
-    PLUSS_CHECK(box.size() == 4, "vision::CocoDetection: a bbox has four numbers");
+    PLUSS_CHECK(box.size() == 4, "insight::CocoDetection: a bbox has four numbers");
     const auto x = static_cast<float>(box[0].number()), y = static_cast<float>(box[1].number());
     marks_[image->second].push_back(
         {label->second,
@@ -173,19 +173,19 @@ CocoDetection::CocoDetection(const std::string& images, const std::string& annot
 
 std::vector<ops::Objects> split_objects(const Series& objects, const Series& counts) {
   PLUSS_CHECK(objects.defined() && objects.dim() == 2 && objects.size(1) == 5 && counts.defined() && counts.dim() == 1,
-              "vision::split_objects: expected objects [M, 5] and one count per picture");
+              "insight::split_objects: expected objects [M, 5] and one count per picture");
   const std::vector<std::int64_t> each = counts.to(::pluss::pCPU).to(ScalarType::Int64).contiguous()
                                              .items<std::int64_t>();
   std::vector<ops::Objects> out;
   std::int64_t start = 0;
   for (const std::int64_t count : each) {
-    PLUSS_CHECK(count >= 0 && start + count <= objects.size(0), "vision::split_objects: the counts exceed the objects");
+    PLUSS_CHECK(count >= 0 && start + count <= objects.size(0), "insight::split_objects: the counts exceed the objects");
     const Series mine = objects.slice(0, start, start + count);
     out.push_back({mine.slice(1, 1, 5), mine.select(1, 0).to(ScalarType::Int64), Series()});
     start += count;
   }
-  PLUSS_CHECK(start == objects.size(0), "vision::split_objects: the counts do not account for every object");
+  PLUSS_CHECK(start == objects.size(0), "insight::split_objects: the counts do not account for every object");
   return out;
 }
 
-}  // namespace pluss::ai::vision
+}  // namespace pluss::ai::insight

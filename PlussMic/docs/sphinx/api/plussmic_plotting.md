@@ -14,7 +14,6 @@ This branch holds plotting and display-oriented surfaces attached to the table m
 ../dataframe_plot3d_accessor_api_reference
 ../shelf_plot_api_reference
 ../dataframe_display
-../dataframe_benchmarks
 ../api/dataframe-plot/act
 ../api/dataframe-plot/andrews_curves
 ../api/dataframe-plot/area

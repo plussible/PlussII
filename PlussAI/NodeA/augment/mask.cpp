@@ -1,5 +1,5 @@
 #include "pluss/detail/portable_random.h"
-#include "pluss/ai/audible/augment/mask.h"
+#include "pluss/ai/sonic/augment/mask.h"
 
 #include "../core/waveform.h"
 
@@ -8,7 +8,7 @@
 #include <random>
 #include <vector>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // Blanks one random band along `axis` (-2: frequency, -1: time).
@@ -48,11 +48,11 @@ namespace {
 }  // namespace
 
 Series mask_frequency(const Series& spectrogram, const MaskOptions& options) {
-  return mask_(spectrogram, options, -2, "audible::mask_frequency");
+  return mask_(spectrogram, options, -2, "sonic::mask_frequency");
 }
 
 Series mask_time(const Series& spectrogram, const MaskOptions& options) {
-  return mask_(spectrogram, options, -1, "audible::mask_time");
+  return mask_(spectrogram, options, -1, "sonic::mask_time");
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

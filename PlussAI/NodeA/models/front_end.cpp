@@ -1,6 +1,6 @@
-#include "pluss/ai/ice/models/audible/front_end.h"
+#include "pluss/ai/ice/models/sonic/front_end.h"
 
-#include "pluss/ai/audible/features/mel.h"
+#include "pluss/ai/sonic/features/mel.h"
 
 namespace pluss::ai::ice::models {
 namespace {
@@ -15,7 +15,7 @@ constexpr double kFloor = 1e-6;
               "pluss::ai::ice::models::front_end: expected clips [N, samples] or [N, 1, samples] (one channel)");
   const ::pluss::Series flat = waveforms.reshape({waveforms.size(0), waveforms.size(-1)});
   const ::pluss::Series energies =
-      ::pluss::ai::audible::mel_spectrogram(flat, options.sample_rate,
+      ::pluss::ai::sonic::mel_spectrogram(flat, options.sample_rate,
                                             {.n_fft = options.n_fft, .hop_length = options.hop_length},
                                             {.n_mels = options.n_mels});
   const ::pluss::Series logged = (energies + kFloor).log().reshape({flat.size(0), -1});

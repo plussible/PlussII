@@ -47,9 +47,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="max_depth.html">
+  <a class="prev-link" href="maxstates.html">
     <span class="label">Previous</span>
-    <span class="title">max_depth</span>
+    <span class="title">maxstates</span>
   </a>
   <a class="next-link" href="min_depth.html">
     <span class="label">Next</span>

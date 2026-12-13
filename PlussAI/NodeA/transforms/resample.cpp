@@ -1,5 +1,5 @@
 // Adopted from torchaudio.
-#include "pluss/ai/audible/transforms/resample.h"
+#include "pluss/ai/sonic/transforms/resample.h"
 
 #include "../core/waveform.h"
 
@@ -8,16 +8,16 @@
 #include <numeric>
 #include <vector>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 // Polyphase filtering: after dividing both rates by their common factor, every `from` input
 // samples give `to` output samples, each through its own windowed-sinc filter.
 Series resample(const Series& waveform, std::int64_t from, std::int64_t to, const ResampleOptions& options) {
-  PLUSS_CHECK(from > 0 && to > 0, "audible::resample: sample rates must be positive.");
+  PLUSS_CHECK(from > 0 && to > 0, "sonic::resample: sample rates must be positive.");
   PLUSS_CHECK(options.filter_width > 0 && options.rolloff > 0.0 && options.rolloff <= 1.0,
-              "audible::resample: needs filter_width > 0 and 0 < rolloff <= 1.");
+              "sonic::resample: needs filter_width > 0 and 0 < rolloff <= 1.");
   const ScalarType given = waveform.scalar_type();
-  const ScalarType type = detail::working_type(waveform, "audible::resample");
+  const ScalarType type = detail::working_type(waveform, "sonic::resample");
   if (from == to) return waveform;
 
   const std::int64_t common = std::gcd(from, to);
@@ -56,4 +56,4 @@ Series resample(const Series& waveform, std::int64_t from, std::int64_t to, cons
   return out.slice(1, 0, length).reshape(shape).to(result_type(given, type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

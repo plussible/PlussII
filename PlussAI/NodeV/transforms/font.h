@@ -6,7 +6,7 @@
 #include <array>
 #include <cstdint>
 
-namespace pluss::ai::vision::draw::font {
+namespace pluss::ai::insight::draw::font {
 
 inline constexpr int kWidth = 5;
 inline constexpr int kHeight = 8;
@@ -111,4 +111,4 @@ inline constexpr std::array<std::array<std::uint8_t, kWidth>, kLast - kFirst + 1
     {0x02, 0x01, 0x02, 0x04, 0x02},  // ~
 }};
 
-}  // namespace pluss::ai::vision::draw::font
+}  // namespace pluss::ai::insight::draw::font

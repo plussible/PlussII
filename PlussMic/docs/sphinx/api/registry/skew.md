@@ -70,9 +70,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="sizes.html">
+  <a class="prev-link" href="similarity.html">
     <span class="label">Previous</span>
-    <span class="title">sizes</span>
+    <span class="title">similarity</span>
   </a>
   <a class="next-link" href="slice.html">
     <span class="label">Next</span>

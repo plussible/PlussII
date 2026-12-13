@@ -4,12 +4,12 @@
 
 #include "waveform.h"
 
-#include "pluss/ai/audible/features/decibels.h"
+#include "pluss/ai/sonic/features/decibels.h"
 
 #include <cmath>
 #include <numbers>
 
-namespace pluss::ai::audible::detail {
+namespace pluss::ai::sonic::detail {
 
 // Keeps the logarithm of silence finite.
 inline constexpr double kLogOffset = 1e-6;
@@ -37,4 +37,4 @@ inline constexpr double kCepstrumTopDb = 80.0;
   return logged.transpose(-1, -2).matmul(basis).transpose(-1, -2);
 }
 
-}  // namespace pluss::ai::audible::detail
+}  // namespace pluss::ai::sonic::detail

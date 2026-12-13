@@ -65,9 +65,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="tally.html">
+  <a class="prev-link" href="tfidf.html">
     <span class="label">Previous</span>
-    <span class="title">tally</span>
+    <span class="title">tfidf</span>
   </a>
   <a class="next-link" href="title_.html">
     <span class="label">Next</span>

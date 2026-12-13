@@ -1,10 +1,10 @@
-#include "pluss/ai/audible/augment/fade.h"
+#include "pluss/ai/sonic/augment/fade.h"
 
 #include "../core/waveform.h"
 
 #include <numbers>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // The envelope over `count` samples, rising from 0 to 1 (or falling from 1 to 0).
@@ -27,11 +27,11 @@ namespace {
 }  // namespace
 
 Series fade(const Series& waveform, const FadeOptions& options) {
-  const ScalarType type = detail::working_type(waveform, "audible::fade");
+  const ScalarType type = detail::working_type(waveform, "sonic::fade");
   const std::int64_t samples = waveform.size(-1);
   PLUSS_CHECK(options.in_samples >= 0 && options.in_samples <= samples && options.out_samples >= 0 &&
                   options.out_samples <= samples,
-              "audible::fade: the fades must be between 0 and the number of samples (" + std::to_string(samples) + ").");
+              "sonic::fade: the fades must be between 0 and the number of samples (" + std::to_string(samples) + ").");
   Series out = waveform.to(type);
   const auto times = [&](std::int64_t count, bool rising) {
     if (count == 0) return;
@@ -45,4 +45,4 @@ Series fade(const Series& waveform, const FadeOptions& options) {
   return out.to(result_type(waveform.scalar_type(), type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

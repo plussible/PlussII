@@ -2,9 +2,11 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signature
+## Signatures
 
 ```cpp
+Catalog Catalog::arrange(pluss::RangeView<pluss::table::DataFrame::ArrangeSpec> specs)
+
 Catalog Catalog::arrange(pluss::RangeView<std::string_view> keys, bool ascending = true, bool nulls_last = true)
 ```
 
@@ -13,6 +15,10 @@ Catalog Catalog::arrange(pluss::RangeView<std::string_view> keys, bool ascending
 Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
 
 ## Parameters
+
+**specs**
+
+Collection of structured operation specs. Each element describes one requested summary, derive, transform, group, or placement rule depending on the method.
 
 **keys**
 
@@ -34,6 +40,23 @@ Boolean switch that changes how this overload behaves. Read the method notes and
 ## Examples
 
 Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+
+```cpp
+using namespace pluss::kindle::literals;
+auto ct = pluss::kindle::Catalog({
+    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
+    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
+});
+
+auto out = ct.arrange();
+```
+
+### Output
+
+```text
+The call completes and returns the contract described under Output.
+```
+Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
 
 ```cpp
 using namespace pluss::kindle::literals;

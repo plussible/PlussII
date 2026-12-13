@@ -129,8 +129,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">land</span>
   </a>
-  <a class="next-link" href="length.html">
+  <a class="next-link" href="lengthen.html">
     <span class="label">Next</span>
-    <span class="title">length</span>
+    <span class="title">lengthen</span>
   </a>
 </div>

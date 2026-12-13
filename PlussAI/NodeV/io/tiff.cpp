@@ -14,7 +14,7 @@
 
 #include <zlib.h>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 namespace {
 
 using ::pluss::Series;
@@ -41,7 +41,7 @@ struct Directory {
   std::map<int, std::vector<std::int64_t>> entries;
 
   std::uint32_t number(std::size_t at, int bytes) const {
-    PLUSS_CHECK(at <= size && static_cast<std::size_t>(bytes) <= size - at, "vision::decode: the TIFF file is truncated");
+    PLUSS_CHECK(at <= size && static_cast<std::size_t>(bytes) <= size - at, "insight::decode: the TIFF file is truncated");
     std::uint32_t value = 0;
     for (int i = 0; i < bytes; ++i) value |= static_cast<std::uint32_t>(data[at + (big ? bytes - 1 - i : i)]) << (8 * i);
     return value;
@@ -56,7 +56,7 @@ struct Directory {
       const std::size_t each = kind == type::kByte ? 1 : kind == type::kShort ? 2 : kind == type::kLong ? 4 : 0;
       if (each == 0) continue;  // text, fractions and such, which decoding does not need
       const std::size_t values = number(at + 4, 4);
-      PLUSS_CHECK(values <= size / each, "vision::decode: the TIFF file is damaged");
+      PLUSS_CHECK(values <= size / each, "insight::decode: the TIFF file is damaged");
       // Up to four bytes are held in the entry itself, more are somewhere else in the file.
       const std::size_t from = values * each <= 4 ? at + 8 : number(at + 8, 4);
       std::vector<std::int64_t>& list = entries[static_cast<int>(number(at, 2))];
@@ -71,7 +71,7 @@ struct Directory {
   }
   const std::vector<std::int64_t>& list(int which) const {
     const auto found = entries.find(which);
-    PLUSS_CHECK(found != entries.end(), "vision::decode: the TIFF file lacks tag " + std::to_string(which));
+    PLUSS_CHECK(found != entries.end(), "insight::decode: the TIFF file lacks tag " + std::to_string(which));
     return found->second;
   }
 };
@@ -85,33 +85,33 @@ void unpack_bits(const std::uint8_t* from, std::size_t size, std::uint8_t* to, s
     const std::size_t run = static_cast<std::size_t>(head >= 0 ? head + 1 : 1 - head);
     const std::size_t kept = std::min(run, room - written);
     if (head >= 0) {
-      PLUSS_CHECK(run <= size - at, "vision::decode: the TIFF file has damaged PackBits data");
+      PLUSS_CHECK(run <= size - at, "insight::decode: the TIFF file has damaged PackBits data");
       std::memcpy(to + written, from + at, kept);
       at += run;
     } else {
-      PLUSS_CHECK(at < size, "vision::decode: the TIFF file has damaged PackBits data");
+      PLUSS_CHECK(at < size, "insight::decode: the TIFF file has damaged PackBits data");
       std::memset(to + written, from[at++], kept);
     }
     written += kept;
   }
-  PLUSS_CHECK(written == room, "vision::decode: the TIFF file has too little PackBits data");
+  PLUSS_CHECK(written == room, "insight::decode: the TIFF file has too little PackBits data");
 }
 
 // Fills `to` with exactly `room` bytes from one strip or tile.
 void expand(int method, const std::uint8_t* from, std::size_t size, std::uint8_t* to, std::size_t room) {
   if (method == compression::kNone) {
-    PLUSS_CHECK(size >= room, "vision::decode: the TIFF file has too little data");
+    PLUSS_CHECK(size >= room, "insight::decode: the TIFF file has too little data");
     std::memcpy(to, from, room);
   } else if (method == compression::kLzw) {
     PLUSS_CHECK(lzw_decode(from, size, 8, {true, 1}, to, room) == static_cast<std::ptrdiff_t>(room),
-                "vision::decode: the TIFF file has damaged LZW data");
+                "insight::decode: the TIFF file has damaged LZW data");
   } else if (method == compression::kPackBits) {
     unpack_bits(from, size, to, room);
   } else {
     uLongf length = static_cast<uLongf>(room);
     const int status = uncompress(to, &length, from, static_cast<uLong>(size));
     PLUSS_CHECK((status == Z_OK || status == Z_BUF_ERROR) && length == room,
-                "vision::decode: the TIFF file has damaged Deflate data");
+                "insight::decode: the TIFF file has damaged Deflate data");
   }
 }
 
@@ -161,20 +161,20 @@ Series decode_tiff(const std::uint8_t* data, std::size_t size, ImageReadMode mod
 
   const bool integers = format == 1 && (bits == 8 || bits == 16);
   const bool floats = format == 3 && bits == 32;
-  PLUSS_CHECK(integers || floats, "vision::decode: TIFF samples of " + std::to_string(bits) +
+  PLUSS_CHECK(integers || floats, "insight::decode: TIFF samples of " + std::to_string(bits) +
                                       " bits in format " + std::to_string(format) +
                                       " are not supported; 8 and 16-bit unsigned and 32-bit float are");
   PLUSS_CHECK(method == compression::kNone || method == compression::kLzw || method == compression::kDeflate ||
                   method == compression::kPackBits || method == compression::kOldDeflate,
-              "vision::decode: TIFF compression " + std::to_string(method) +
+              "insight::decode: TIFF compression " + std::to_string(method) +
                   " is not supported; none, LZW, Deflate and PackBits are");
   PLUSS_CHECK(predictor == 1 || (predictor == 2 && integers),
-              "vision::decode: TIFF predictor " + std::to_string(predictor) + " is not supported for these samples");
-  PLUSS_CHECK(photometric >= 0 && photometric <= 3, "vision::decode: only grey, RGB and palette TIFF files are read");
+              "insight::decode: TIFF predictor " + std::to_string(predictor) + " is not supported for these samples");
+  PLUSS_CHECK(photometric >= 0 && photometric <= 3, "insight::decode: only grey, RGB and palette TIFF files are read");
   const std::int64_t bytes = bits / 8;
   PLUSS_CHECK(width > 0 && height > 0 && spp > 0 && spp <= kMostPixelBytes / bytes &&
                   width <= kMostPixelBytes / (spp * bytes) && height <= kMostPixelBytes / (width * spp * bytes),
-              "vision::decode: the TIFF file is empty or too large to decode");
+              "insight::decode: the TIFF file is empty or too large to decode");
 
   // The file is cut into strips (as wide as the picture) or tiles; planes stored apart have their own set each.
   const bool tiled = page.entries.count(tag::kTileWidth) != 0;
@@ -183,7 +183,7 @@ Series decode_tiff(const std::uint8_t* data, std::size_t size, ImageReadMode mod
       tiled ? page.one(tag::kTileHeight, 0) : std::min(height, page.one(tag::kRowsPerStrip, height));
   PLUSS_CHECK(piece_width > 0 && piece_height > 0 && piece_width <= kMostPixelBytes / (spp * bytes) &&
                   piece_height <= kMostPixelBytes / (piece_width * spp * bytes),
-              "vision::decode: the TIFF file has impossible strips or tiles");
+              "insight::decode: the TIFF file has impossible strips or tiles");
   const std::int64_t across = (width + piece_width - 1) / piece_width;
   const std::int64_t down = (height + piece_height - 1) / piece_height;
   const std::int64_t planes = apart ? spp : 1;
@@ -191,7 +191,7 @@ Series decode_tiff(const std::uint8_t* data, std::size_t size, ImageReadMode mod
   const auto& offsets = page.list(tiled ? tag::kTileOffsets : tag::kStripOffsets);
   const auto& lengths = page.list(tiled ? tag::kTileBytes : tag::kStripBytes);
   PLUSS_CHECK(static_cast<std::int64_t>(offsets.size()) >= planes * across * down && lengths.size() >= offsets.size(),
-              "vision::decode: the TIFF file is missing strips or tiles");
+              "insight::decode: the TIFF file is missing strips or tiles");
 
   std::vector<std::uint8_t> samples(static_cast<std::size_t>(width * height * spp * bytes));
   std::vector<std::uint8_t> piece;
@@ -204,7 +204,7 @@ Series decode_tiff(const std::uint8_t* data, std::size_t size, ImageReadMode mod
     piece.resize(static_cast<std::size_t>(rows * row_bytes));
     PLUSS_CHECK(offsets[n] <= static_cast<std::int64_t>(size) &&
                     lengths[n] <= static_cast<std::int64_t>(size) - offsets[n],
-                "vision::decode: the TIFF file is truncated");
+                "insight::decode: the TIFF file is truncated");
     expand(method, data + offsets[n], static_cast<std::size_t>(lengths[n]), piece.data(), piece.size());
 
     for (std::int64_t y = 0; y < rows; ++y) {
@@ -227,9 +227,9 @@ Series decode_tiff(const std::uint8_t* data, std::size_t size, ImageReadMode mod
   }
 
   if (photometric == 3) {
-    PLUSS_CHECK(bits == 8 && spp == 1, "vision::decode: only 8-bit palette TIFF files are read");
+    PLUSS_CHECK(bits == 8 && spp == 1, "insight::decode: only 8-bit palette TIFF files are read");
     const auto& colors = page.list(tag::kColors);  // all reds, then all greens, then all blues, 16 bits each
-    PLUSS_CHECK(colors.size() >= 3 * 256, "vision::decode: the TIFF palette is incomplete");
+    PLUSS_CHECK(colors.size() >= 3 * 256, "insight::decode: the TIFF palette is incomplete");
     Series image = blank({3, height, width}, ScalarType::UInt8);
     std::uint8_t* to = reinterpret_cast<std::uint8_t*>(image.raw_data());
     for (std::int64_t c = 0; c < 3; ++c) {
@@ -241,7 +241,7 @@ Series decode_tiff(const std::uint8_t* data, std::size_t size, ImageReadMode mod
   }
 
   if (photometric == 0) {  // zero means white
-    PLUSS_CHECK(integers && spp == 1, "vision::decode: only plain white-is-zero TIFF files are read");
+    PLUSS_CHECK(integers && spp == 1, "insight::decode: only plain white-is-zero TIFF files are read");
     for (std::uint8_t& value : samples) value = static_cast<std::uint8_t>(~value);
   }
 
@@ -252,7 +252,7 @@ Series decode_tiff(const std::uint8_t* data, std::size_t size, ImageReadMode mod
     return channels_of<std::uint8_t>(samples, dtype, spp, first, count, height, width);
   };
   const std::int64_t colors = photometric == 2 ? 3 : 1;
-  PLUSS_CHECK(spp >= colors, "vision::decode: the TIFF file has too few samples for its colours");
+  PLUSS_CHECK(spp >= colors, "insight::decode: the TIFF file has too few samples for its colours");
   const bool has_alpha = spp == colors + 1 && page.one(tag::kExtraSamples, 0) != 0;
   // Files with other extra bands (satellite and microscope pictures) keep them all when nothing else is asked for.
   if (spp > colors && !has_alpha && mode == ImageReadMode::Unchanged) return part(0, spp);
@@ -263,7 +263,7 @@ Series write_tiff(const Series& image, int level) {
   const std::int64_t channels = image.size(0);
   const std::int64_t height = image.size(1);
   const std::int64_t width = image.size(2);
-  PLUSS_CHECK(height * width * channels <= kMostPixelBytes, "vision::encode_tiff: the image is too large");
+  PLUSS_CHECK(height * width * channels <= kMostPixelBytes, "insight::encode_tiff: the image is too large");
 
   std::vector<std::uint8_t> pixels(static_cast<std::size_t>(height * width * channels));
   const std::uint8_t* planes = reinterpret_cast<const std::uint8_t*>(image.raw_data());
@@ -274,7 +274,7 @@ Series write_tiff(const Series& image, int level) {
     uLongf length = compressBound(static_cast<uLong>(pixels.size()));
     std::vector<std::uint8_t> packed(length);
     PLUSS_CHECK(compress2(packed.data(), &length, pixels.data(), static_cast<uLong>(pixels.size()), level) == Z_OK,
-                "vision::encode_tiff: the image could not be compressed");
+                "insight::encode_tiff: the image could not be compressed");
     packed.resize(length);
     pixels.swap(packed);
   }
@@ -310,4 +310,4 @@ Series write_tiff(const Series& image, int level) {
   return file_bytes(out.data(), out.size());
 }
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

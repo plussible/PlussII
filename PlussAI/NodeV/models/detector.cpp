@@ -1,12 +1,12 @@
 // The detector of Ice. It lives in the vision library, since it is built from the box operations there.
 
-#include <pluss/ai/ice/models/vision/detector.h>
+#include <pluss/ai/ice/models/insight/detector.h>
 
 #include "pluss/ai/interpolate.h"
 #include "pluss/tils.h"
 
 #include "CodeM/core/Series.h"
-#include "Ice/models/vision/layers.h"
+#include "Ice/models/insight/layers.h"
 
 #include <algorithm>
 #include <array>
@@ -19,7 +19,7 @@ namespace pluss::ai::ice::models {
 namespace {
 
 namespace nn = ::pluss::nn;
-namespace ops = ::pluss::ai::vision::ops;
+namespace ops = ::pluss::ai::insight::ops;
 using ::pluss::Series;
 
 // The maps of the pyramid: how many pixels apart their points are, and the largest distance to a side (in pixels) a
@@ -255,7 +255,7 @@ Series Detector::compute_loss(const Series& predictions, const Batch& batch, con
   PLUSS_CALL_GUARD();
   PLUSS_CHECK(batch.has_targets() && batch.has(batch_field_names::extra(2)),
               "pluss::ai::ice::models::Detector: a batch needs pictures, objects and their numbers, as a "
-              "vision::DetectionSet gives them");
+              "insight::DetectionSet gives them");
   const std::int64_t pictures = batch.inputs().size(0);
   const std::int64_t kinds = options_.classes;
   const Points points = points_of(batch.inputs().size(2), batch.inputs().size(3), predictions.platform());
@@ -263,7 +263,7 @@ Series Detector::compute_loss(const Series& predictions, const Batch& batch, con
 
   std::vector<Series> classes, taken, boxes;
   for (const ops::Objects& own :
-       ::pluss::ai::vision::split_objects(batch.targets(), batch.field(batch_field_names::extra(2)))) {
+       ::pluss::ai::insight::split_objects(batch.targets(), batch.field(batch_field_names::extra(2)))) {
     if (own.labels.size(0) > 0) {
       PLUSS_CHECK(own.labels.max().to(::pluss::pCPU).item<std::int64_t>() < kinds,
                   "pluss::ai::ice::models::Detector: the data has more classes than the detector was built for");
@@ -367,14 +367,14 @@ std::vector<ops::Objects> Detector::detect(const Series& pictures, const DetectO
   return out;
 }
 
-::pluss::ai::vision::DetectionMetric::Result Detector::evaluate(const ::pluss::ai::vision::DetectionSet& data,
+::pluss::ai::insight::DetectionMetric::Result Detector::evaluate(const ::pluss::ai::insight::DetectionSet& data,
                                                                std::int64_t batch_size) const {
   PLUSS_CALL_GUARD();
-  ::pluss::ai::vision::DetectionMetric metric;
+  ::pluss::ai::insight::DetectionMetric metric;
   ::pluss::loader::DataLoader batches(data, {.batch_size = batch_size});
   for (const auto& batch : batches) {
     const auto found = detect(batch.x(), {.score = kEvaluationScore});
-    const auto truth = ::pluss::ai::vision::split_objects(batch[1], batch[2]);
+    const auto truth = ::pluss::ai::insight::split_objects(batch[1], batch[2]);
     for (std::size_t i = 0; i < found.size(); ++i) metric.add(found[i], truth[i]);
   }
   return metric.compute();

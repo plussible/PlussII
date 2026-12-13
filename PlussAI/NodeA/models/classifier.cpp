@@ -1,6 +1,6 @@
-#include "pluss/ai/ice/models/audible/classifier.h"
+#include "pluss/ai/ice/models/sonic/classifier.h"
 
-#include "pluss/ai/audible/augment/mask.h"
+#include "pluss/ai/sonic/augment/mask.h"
 
 namespace pluss::ai::ice::models {
 
@@ -13,11 +13,11 @@ AudioClassifier::AudioClassifier(AudioClassifierOptions options)
 
 Series AudioClassifier::forward(const Series& x) const {
   PLUSS_CALL_GUARD();
-  namespace audible = ::pluss::ai::audible;
+  namespace sonic = ::pluss::ai::sonic;
   Series seen = front_end(x, options_.front);
   if (is_training()) {
-    if (options_.freq_mask > 0) seen = audible::mask_frequency(seen, {.max_width = options_.freq_mask, .each = true});
-    if (options_.time_mask > 0) seen = audible::mask_time(seen, {.max_width = options_.time_mask, .each = true});
+    if (options_.freq_mask > 0) seen = sonic::mask_frequency(seen, {.max_width = options_.freq_mask, .each = true});
+    if (options_.time_mask > 0) seen = sonic::mask_time(seen, {.max_width = options_.time_mask, .each = true});
   }
   return backbone_.forward(seen.unsqueeze(1));
 }

@@ -1,22 +1,22 @@
-#include "pluss/ai/audible/io/wav.h"
+#include "pluss/ai/sonic/io/wav.h"
 
 #include "riff.h"
 
 #include <limits>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 void save(const std::string& path, const Series& waveform, std::int64_t sample_rate, Encoding encoding) {
   PLUSS_CHECK(waveform.defined() && (waveform.dim() == 1 || waveform.dim() == 2),
-              "audible::save: expected [channels, samples] or [samples].");
+              "sonic::save: expected [channels, samples] or [samples].");
   PLUSS_CHECK(sample_rate > 0 && sample_rate <= std::numeric_limits<std::int32_t>::max(),
-              "audible::save: the sample rate must be positive.");
+              "sonic::save: the sample rate must be positive.");
   const ScalarType given = waveform.scalar_type();
   const bool floating = given == ScalarType::Float16 || given == ScalarType::BFloat16 ||
                         given == ScalarType::Float32 || given == ScalarType::Float64;
   if (encoding == Encoding::Same) {
     PLUSS_CHECK(floating || given == ScalarType::UInt8 || given == ScalarType::Int16 || given == ScalarType::Int32,
-                "audible::save: " + std::string(pluss::codem::dtype_of(given).name) + " samples have no WAV form; "
+                "sonic::save: " + std::string(pluss::codem::dtype_of(given).name) + " samples have no WAV form; "
                 "convert them to a floating type, UInt8, Int16 or Int32, or name an encoding.");
     encoding = given == ScalarType::UInt8     ? Encoding::Pcm8
                : given == ScalarType::Int16   ? Encoding::Pcm16
@@ -29,7 +29,7 @@ void save(const std::string& path, const Series& waveform, std::int64_t sample_r
   const bool as_is = (given == ScalarType::UInt8 && encoding == Encoding::Pcm8) ||
                      (given == ScalarType::Int16 && encoding == Encoding::Pcm16) ||
                      (given == ScalarType::Int32 && (encoding == Encoding::Pcm32 || encoding == Encoding::Pcm24));
-  PLUSS_CHECK(floating || as_is, "audible::save: integer samples are written in their own encoding; convert them to "
+  PLUSS_CHECK(floating || as_is, "sonic::save: integer samples are written in their own encoding; convert them to "
                                  "floating -1..1 to store another.");
 
   const std::int64_t channels = waveform.dim() == 1 ? 1 : waveform.size(0);
@@ -51,7 +51,7 @@ void save(const std::string& path, const Series& waveform, std::int64_t sample_r
 
   const std::int64_t data_bytes = frames * channels * width;
   PLUSS_CHECK(data_bytes <= std::numeric_limits<std::uint32_t>::max() - 64,
-              "audible::save: a WAV file holds less than 4 GB.");
+              "sonic::save: a WAV file holds less than 4 GB.");
   std::vector<char> out;
   const auto tag = [&](const char* id) { out.insert(out.end(), id, id + 4); };
   tag("RIFF");
@@ -80,7 +80,7 @@ void save(const std::string& path, const Series& waveform, std::int64_t sample_r
 
   std::ofstream file(path, std::ios::binary);
   file.write(out.data(), static_cast<std::streamsize>(out.size()));
-  PLUSS_CHECK(file.good(), "audible::save: cannot write '" + path + "'.");
+  PLUSS_CHECK(file.good(), "sonic::save: cannot write '" + path + "'.");
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

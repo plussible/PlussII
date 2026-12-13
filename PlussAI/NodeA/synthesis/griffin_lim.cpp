@@ -1,10 +1,10 @@
-#include "pluss/ai/audible/synthesis/griffin_lim.h"
+#include "pluss/ai/sonic/synthesis/griffin_lim.h"
 
 #include "../core/framing.h"
 
 #include "pluss/tils/kit/rng_seed.h"
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // Keeps a silent bin from dividing by zero when its phase is taken.
@@ -13,17 +13,17 @@ constexpr double kPhaseFloor = 1e-16;
 }  // namespace
 
 Series griffin_lim(const Series& spectrogram, const SpectrogramOptions& o, const GriffinLimOptions& search) {
-  const ScalarType type = detail::working_type(spectrogram, "audible::griffin_lim");
-  PLUSS_CHECK(spectrogram.dim() >= 2, "audible::griffin_lim: expected [..., n_fft / 2 + 1, frames].");
-  PLUSS_CHECK(o.power && *o.power > 0, "audible::griffin_lim: options.power must say what the values are (2 for "
+  const ScalarType type = detail::working_type(spectrogram, "sonic::griffin_lim");
+  PLUSS_CHECK(spectrogram.dim() >= 2, "sonic::griffin_lim: expected [..., n_fft / 2 + 1, frames].");
+  PLUSS_CHECK(o.power && *o.power > 0, "sonic::griffin_lim: options.power must say what the values are (2 for "
                                        "energy, 1 for magnitude); a complex spectrum goes to inverse_spectrogram().");
   PLUSS_CHECK(o.pad == 0 && o.normalize == Normalize::None && o.center,
-              "audible::griffin_lim: the spectrogram must be made without padding or normalisation, with centred "
+              "sonic::griffin_lim: the spectrogram must be made without padding or normalisation, with centred "
               "frames.");
   PLUSS_CHECK(search.momentum >= 0 && search.momentum < 1 && search.iterations >= 0,
-              "audible::griffin_lim: needs momentum in [0, 1) and iterations >= 0.");
+              "sonic::griffin_lim: needs momentum in [0, 1) and iterations >= 0.");
   const auto [window_length, hop, window] =
-      detail::framing_of(o, type, spectrogram.platform(), "audible::griffin_lim");
+      detail::framing_of(o, type, spectrogram.platform(), "sonic::griffin_lim");
 
   const Series magnitude =
       spectrogram.to(type).reshape({-1, spectrogram.size(-2), spectrogram.size(-1)}).pow(1.0 / *o.power);
@@ -54,4 +54,4 @@ Series griffin_lim(const Series& spectrogram, const SpectrogramOptions& o, const
   return wave.reshape(detail::shaped_like(spectrogram, 2, {wave.size(-1)})).to(result_type(spectrogram.scalar_type(), type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

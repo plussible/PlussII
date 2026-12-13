@@ -5,6 +5,10 @@
 ## Signatures
 
 ```cpp
+Registry Registry::arrange(pluss::RangeView<pluss::table::DataFrame::ArrangeSpec> specs)
+
+Registry Registry::arrange(pluss::RangeView<pluss::table::DataFrame::ArrangeSpec> specs, const Policy::Kinds& kinds)
+
 Registry Registry::arrange(pluss::RangeView<std::string_view> fields, bool ascending = true, bool nulls_last = true)
 
 Registry Registry::arrange(pluss::RangeView<std::string_view> fields, bool ascending, bool nulls_last, const Policy::Kinds& kinds)
@@ -15,6 +19,14 @@ Registry Registry::arrange(pluss::RangeView<std::string_view> fields, bool ascen
 Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
 
 ## Parameters
+
+**specs**
+
+Collection of structured operation specs. Each element describes one requested summary, derive, transform, group, or placement rule depending on the method.
+
+**kinds**
+
+Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
 
 **fields**
 
@@ -27,10 +39,6 @@ Boolean switch that changes how this overload behaves. Read the method notes and
 **nulls_last**
 
 Boolean switch that changes how this overload behaves. Read the method notes and examples to see the effect of `true` versus `false`.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
 
 ## Returns
 
@@ -56,6 +64,38 @@ auto out = rg.arrange();
 The call completes and returns the contract described under Output.
 ```
 Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+
+```cpp
+auto rg = pluss::scribble::Registry({
+    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
+    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
+});
+
+auto out = rg.arrange();
+```
+
+### Output
+
+```text
+The call completes and returns the contract described under Output.
+```
+Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+
+```cpp
+auto rg = pluss::scribble::Registry({
+    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
+    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
+});
+
+auto out = rg.arrange();
+```
+
+### Output
+
+```text
+The call completes and returns the contract described under Output.
+```
+Example 4. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
 
 ```cpp
 auto rg = pluss::scribble::Registry({

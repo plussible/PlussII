@@ -4,11 +4,11 @@
 
 #include "waveform.h"
 
-#include "pluss/ai/audible/features/spectrogram.h"
+#include "pluss/ai/sonic/features/spectrogram.h"
 
 #include <numbers>
 
-namespace pluss::ai::audible::detail {
+namespace pluss::ai::sonic::detail {
 
 struct Framing {
   std::int64_t win_length;
@@ -36,4 +36,4 @@ struct Framing {
   return shape;
 }
 
-}  // namespace pluss::ai::audible::detail
+}  // namespace pluss::ai::sonic::detail

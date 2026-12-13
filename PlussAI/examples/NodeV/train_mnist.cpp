@@ -1,5 +1,5 @@
 // A digit classifier on MNIST (or Fashion-MNIST) with Ice. Run it with the folder that holds the unpacked files.
-#include <pluss/ai/ice/vision.h>
+#include <pluss/ai/ice/insight.h>
 #include <pluss/pluss.h>
 #include <pluss/tils/datasets.h>
 

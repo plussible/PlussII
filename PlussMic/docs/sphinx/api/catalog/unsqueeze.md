@@ -68,8 +68,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">unique</span>
   </a>
-  <a class="next-link" href="update.html">
+  <a class="next-link" href="unstack.html">
     <span class="label">Next</span>
-    <span class="title">update</span>
+    <span class="title">unstack</span>
   </a>
 </div>

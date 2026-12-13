@@ -1,14 +1,14 @@
-#include "pluss/ai/audible/text.h"
+#include "pluss/ai/sonic/text.h"
 
 #include <pluss/detail/result_read.h>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 std::vector<std::vector<std::int64_t>> ctc_decode(const Series& scores, const Series& lengths, std::int64_t blank) {
-  PLUSS_CHECK(scores.defined() && scores.dim() == 3, "audible::ctc_decode: expected [N, frames, classes].");
+  PLUSS_CHECK(scores.defined() && scores.dim() == 3, "sonic::ctc_decode: expected [N, frames, classes].");
   const std::int64_t rows = scores.size(0), frames = scores.size(1);
   PLUSS_CHECK(!lengths.defined() || (lengths.dim() == 1 && lengths.size(0) == rows),
-              "audible::ctc_decode: one length per row.");
+              "sonic::ctc_decode: one length per row.");
   // the output is text, so the winners are read back once
   const ::pluss::detail::ResultRead reading;
   const auto best = scores.argmax(2).reshape({-1}).to(Platform::CPU).items<std::int64_t>();
@@ -27,4 +27,4 @@ std::vector<std::vector<std::int64_t>> ctc_decode(const Series& scores, const Se
   return out;
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

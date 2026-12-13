@@ -12,7 +12,7 @@
 
 #include <png.h>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 namespace {
 
 using ::pluss::Series;
@@ -76,11 +76,11 @@ Series decode_png(const std::uint8_t* data, std::size_t size, ImageReadMode mode
   std::vector<png_bytep> rows;
 
   png_structp codec = png_create_read_struct(PNG_LIBPNG_VER_STRING, &failure, on_error, on_warning);
-  PLUSS_CHECK(codec, "vision::decode: could not start the PNG reader");
+  PLUSS_CHECK(codec, "insight::decode: could not start the PNG reader");
   png_infop info = png_create_info_struct(codec);
   if (setjmp(png_jmpbuf(codec))) {
     png_destroy_read_struct(&codec, &info, nullptr);
-    PLUSS_FAIL(std::string("vision::decode: ") + failure.message);
+    PLUSS_FAIL(std::string("insight::decode: ") + failure.message);
   }
   png_set_read_fn(codec, &source, read_bytes);
   png_read_info(codec, info);
@@ -139,11 +139,11 @@ Series write_png(const Series& image, int compression) {
   std::vector<std::uint8_t> line(static_cast<std::size_t>(width * channels));
 
   png_structp codec = png_create_write_struct(PNG_LIBPNG_VER_STRING, &failure, on_error, on_warning);
-  PLUSS_CHECK(codec, "vision::encode_png: could not start the PNG writer");
+  PLUSS_CHECK(codec, "insight::encode_png: could not start the PNG writer");
   png_infop info = png_create_info_struct(codec);
   if (setjmp(png_jmpbuf(codec))) {
     png_destroy_write_struct(&codec, &info);
-    PLUSS_FAIL(std::string("vision::encode_png: ") + failure.message);
+    PLUSS_FAIL(std::string("insight::encode_png: ") + failure.message);
   }
   png_set_write_fn(codec, &encoded, write_bytes, nullptr);
   png_set_IHDR(codec, info, static_cast<png_uint_32>(width), static_cast<png_uint_32>(height), 8,
@@ -162,4 +162,4 @@ Series write_png(const Series& image, int compression) {
   return file_bytes(encoded.data(), encoded.size());
 }
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

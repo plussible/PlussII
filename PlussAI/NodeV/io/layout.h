@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 
 // One interleaved row into row `row` of the planes.
 template <class T>
@@ -27,4 +27,4 @@ void merge_row(const T* planes, T* line, std::int64_t row, std::int64_t channels
   }
 }
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

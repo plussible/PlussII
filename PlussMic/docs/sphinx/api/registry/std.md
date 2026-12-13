@@ -84,9 +84,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="stack.html">
+  <a class="prev-link" href="stats.html">
     <span class="label">Previous</span>
-    <span class="title">stack</span>
+    <span class="title">stats</span>
   </a>
   <a class="next-link" href="sub.html">
     <span class="label">Next</span>

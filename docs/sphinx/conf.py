@@ -39,9 +39,6 @@ _internal_pages = (
     'Codegen.md', 'Codegen_MethodSurface.md',
     'NOTE_CLOSED_TYPE_CONTRACT.md', 'ROADMAP.md',
     'TEMPORAL_CORE_MIGRATION.md',
-    'optima_clone_parity_benchmarks.md',
-    'optima_structured_clone_parity_benchmarks.md',
-    'optima_pathology_clone_parity_benchmarks.md',
     'optima_parity_matrix.md',
 )
 for _page in _internal_pages:

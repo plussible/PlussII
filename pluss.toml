@@ -362,7 +362,7 @@ sources = [
   "PlussAI/Ice/models/nlp/*.cpp",
   "PlussAI/Ice/models/rl/*.cpp",
   "PlussAI/Ice/models/ts/*.cpp",
-  "PlussAI/Ice/models/vision/*.cpp",
+  "PlussAI/Ice/models/insight/*.cpp",
   "PlussAI/Lymph/src/*.cpp",
   "PlussAI/NodeB/core/*.cpp",
   "PlussAI/NodeB/embed/*.cpp",
@@ -793,27 +793,27 @@ public-link = [
   "-ladvapi32",
 ]
 
-# Computer vision (pluss::ai::vision): a library of its own, so the base libraries do not depend on image codecs.
-[target.pluss_vision]
+# Computer vision (pluss::ai::insight): a library of its own, so the base libraries do not depend on image codecs.
+[target.pluss_insight]
 type = "static"
 standard = "c++20"
 deps = ["pluss"]
 sources = ["PlussAI/NodeV/datasets/*.cpp", "PlussAI/NodeV/io/*.cpp", "PlussAI/NodeV/models/*.cpp", "PlussAI/NodeV/ops/*.cpp", "PlussAI/NodeV/transforms/*.cpp"]
 
-[target.pluss_vision.macos]
+[target.pluss_insight.macos]
 public-link = ["${pack}/lib/libjpeg.a", "${pack}/lib/libpng16.a", "${pack}/lib/libz.a", "${pack}/lib/libwebp.a", "${pack}/lib/libsharpyuv.a"]
 
-[target.pluss_vision.linux]
+[target.pluss_insight.linux]
 public-link = ["${pack}/lib/libjpeg.a", "${pack}/lib/libpng16.a", "${pack}/lib/libz.a", "${pack}/lib/libwebp.a", "${pack}/lib/libsharpyuv.a"]
 
-[target.pluss_vision.windows]
+[target.pluss_insight.windows]
 public-link = ["${pack}/lib/jpeg.lib", "${pack}/lib/libpng16.lib", "${pack}/lib/libzs.lib", "${pack}/lib/libwebp.lib", "${pack}/lib/libsharpyuv.lib"]
 
-# Audio (pluss::ai::audible): a library of its own. It reads WAV itself, so it needs no codec.
-[target.pluss_audible]
+# Audio (pluss::ai::sonic): a library of its own. It reads WAV itself, so it needs no codec.
+[target.pluss_sonic]
 type = "static"
 standard = "c++20"
-deps = ["pluss"]
+deps = ["pluss", "PlussMic"]
 sources = ["PlussAI/NodeA/augment/*.cpp", "PlussAI/NodeA/datasets/*.cpp", "PlussAI/NodeA/features/*.cpp", "PlussAI/NodeA/filters/*.cpp", "PlussAI/NodeA/io/*.cpp", "PlussAI/NodeA/metrics/*.cpp", "PlussAI/NodeA/models/*.cpp", "PlussAI/NodeA/text/*.cpp", "PlussAI/NodeA/synthesis/*.cpp", "PlussAI/NodeA/transforms/*.cpp"]
 
 [dependency.catch2]
@@ -832,7 +832,7 @@ link = ["${pack}/lib/manual-link/Catch2Main.lib", "${pack}/lib/Catch2.lib"]
 [package]
 name = "plussii-cpp"
 version = "0.0.6"
-targets = ["pluss_cli", "PlussMic", "PlussPl", "PlussBI", "PlussTilsView", "PlussTilsCore", "pluss_vision", "pluss", "plussqit_codeh", "plussqit_coden", "plussqit_codem"]
+targets = ["pluss_cli", "PlussMic", "PlussPl", "PlussBI", "PlussTilsView", "PlussTilsCore", "pluss_insight", "pluss", "plussqit_codeh", "plussqit_coden", "plussqit_codem"]
 rename = { pluss_cli = "pluss" }
 include = ["include", "include/PlussMa/Math/Numerical/optimization"]
 templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md", "lib/cmake/Pluss/PlussConfig.cmake" = "cmake/PlussPrebuilt.cmake.in", "lib/cmake/Pluss/PlussConfigVersion.cmake" = "cmake/PlussPrebuiltVersion.cmake.in" }
@@ -978,25 +978,25 @@ templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md
 
 # ---- the pluss command and the programs with a name or sources of their own
 
-[target.vision_test]
+[target.insight_test]
 type = "test"
-sources = ["PlussAI/NodeV/test/vision_test.cpp"]
-deps = ["pluss_vision", "PlussMic", "catch2"]
+sources = ["PlussAI/NodeV/test/insight_test.cpp"]
+deps = ["pluss_insight", "PlussMic", "catch2"]
 
-[target.vision_training_test]
+[target.insight_training_test]
 type = "test"
-sources = ["PlussAI/test/vision_training_test.cpp"]
-deps = ["pluss_vision"]
+sources = ["PlussAI/test/insight_training_test.cpp"]
+deps = ["pluss_insight"]
 
-[target.ice_vision_test]
+[target.ice_insight_test]
 type = "test"
-sources = ["PlussAI/test/ice_vision_test.cpp"]
-deps = ["pluss_vision", "PlussMic"]
+sources = ["PlussAI/test/ice_insight_test.cpp"]
+deps = ["pluss_insight", "PlussMic"]
 
-[target.audible_test]
+[target.sonic_test]
 type = "test"
-sources = ["PlussAI/NodeA/test/audible_test.cpp"]
-deps = ["pluss_audible", "catch2"]
+sources = ["PlussAI/NodeA/test/sonic_test.cpp"]
+deps = ["pluss_sonic", "catch2"]
 
 # Driven by the run_parity.py beside each, which compares with torch, torchvision and torchaudio.
 [target.nodek_parity_runner]
@@ -1004,15 +1004,15 @@ default = false
 sources = ["PlussAI/NodeK/parity/runner.cpp"]
 deps = ["pluss"]
 
-[target.vision_parity_runner]
+[target.insight_parity_runner]
 default = false
 sources = ["PlussAI/NodeV/parity/runner.cpp"]
-deps = ["pluss_vision"]
+deps = ["pluss_insight"]
 
-[target.audible_parity_runner]
+[target.sonic_parity_runner]
 default = false
 sources = ["PlussAI/NodeA/parity/runner.cpp"]
-deps = ["pluss_audible"]
+deps = ["pluss_sonic"]
 
 [target.eng_control_lqr_test]
 type = "test"
@@ -1655,7 +1655,7 @@ define = ["PLUSSAI_SOURCE_DIR=\"${project}/PlussAI\"", "PLUSSMIC_SOURCE_DIR=\"${
 default = false
 each = ["PlussAI/examples/NodeV/*.cpp"]
 name = "plussai_{file}"
-deps = ["pluss_vision", "PlussMic"]
+deps = ["pluss_insight", "PlussMic"]
 
 [programs.plussai_nodek_executables]
 default = false
@@ -1693,7 +1693,7 @@ deps = ["PlussMic"]
 [programs.plussai_tests]
 type = "test"
 each = ["PlussAI/test/*.cpp"]
-exclude = ["PlussAI/test/vision_training_test.cpp", "PlussAI/test/ice_vision_test.cpp"]  # targets of their own: they need pluss_vision
+exclude = ["PlussAI/test/insight_training_test.cpp", "PlussAI/test/ice_insight_test.cpp"]  # targets of their own: they need pluss_insight
 deps = ["PlussMic", "catch2"]
 define = ["PLUSS_AI_HAS_CATCH2=1"]
 pch = "none"

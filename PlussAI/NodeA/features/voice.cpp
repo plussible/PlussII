@@ -1,4 +1,4 @@
-#include "pluss/ai/audible/features/voice.h"
+#include "pluss/ai/sonic/features/voice.h"
 
 #include "../core/waveform.h"
 
@@ -10,7 +10,7 @@
 #include <numbers>
 #include <vector>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // SoX adds this to the log of a band's power so that an ordinary noise floor lands near zero.
@@ -29,7 +29,7 @@ struct Plan {
   PLUSS_CHECK(sample_rate > 0 && o.measure_rate > 0 && o.search_time > 0 && o.trigger_time > 0 &&
                   o.noise_up_time > 0 && o.noise_down_time > 0 && o.smooth_time > 0 && o.highpass_hz >= 0 &&
                   o.lowpass_hz > o.highpass_hz && o.low_pitch_hz > 0 && o.high_pitch_hz > o.low_pitch_hz,
-              "audible::trim_silence: needs positive times and rates, with each low frequency below its high one.");
+              "sonic::trim_silence: needs positive times and rates, with each low frequency below its high one.");
   const auto rate = static_cast<double>(sample_rate);
   Plan p{};
   p.length = rounded_(rate * 2.0 / o.measure_rate);
@@ -45,7 +45,7 @@ struct Plan {
   p.high_quefrency = std::min(static_cast<std::int64_t>(std::floor(rate * 0.5 / o.low_pitch_hz)), p.transform / 4);
   p.boot = static_cast<std::int64_t>(o.boot_time * o.measure_rate - 0.5);
   PLUSS_CHECK(p.low_bin < p.high_bin && p.low_quefrency < p.high_quefrency,
-              "audible::trim_silence: the frequency limits leave nothing to measure at this sample rate.");
+              "sonic::trim_silence: the frequency limits leave nothing to measure at this sample rate.");
   return p;
 }
 
@@ -117,8 +117,8 @@ struct Plan {
 }  // namespace
 
 Series trim_silence(const Series& waveform, std::int64_t sample_rate, const VoiceOptions& options) {
-  const ScalarType type = detail::working_type(waveform, "audible::trim_silence");
-  PLUSS_CHECK(waveform.dim() <= 2, "audible::trim_silence: expected [samples] or [channels, samples].");
+  const ScalarType type = detail::working_type(waveform, "sonic::trim_silence");
+  PLUSS_CHECK(waveform.dim() <= 2, "sonic::trim_silence: expected [samples] or [channels, samples].");
   const Plan p = plan_(sample_rate, options);
   const std::int64_t samples = waveform.size(-1);
   const auto from = [&](std::int64_t start) { return waveform.slice(-1, start, samples); };
@@ -168,4 +168,4 @@ Series trim_silence(const Series& waveform, std::int64_t sample_rate, const Voic
   return from(samples);
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

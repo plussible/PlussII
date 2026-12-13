@@ -1,7 +1,7 @@
 // Writes audio answers to a folder so that two machines, or a CPU and a GPU, can be compared afterwards:
 //   audio_dump <cpu|mps|cuda> <folder>
 // The signal is a formula, not random numbers, so every machine starts from the same samples.
-#include <pluss/ai/ice/audible.h>
+#include <pluss/ai/ice/sonic.h>
 #include <pluss/pluss.h>
 
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace audible = pluss::ai::audible;
+namespace sonic = pluss::ai::sonic;
 using pluss::ScalarType;
 using pluss::Series;
 
@@ -41,15 +41,15 @@ int main(int argc, char** argv) {
   const std::string target = argc > 1 ? argv[1] : "cpu";
   const std::string folder = argc > 2 ? argv[2] : ".";
   const pluss::Platform where = target == "cuda" ? pluss::Platform::CUDA : target == "mps" ? pluss::Platform::MPS : pluss::pCPU;
-  const audible::SpectrogramOptions power{.n_fft = 256};
-  const audible::SpectrogramOptions complex_options{.n_fft = 256, .power = std::nullopt};
+  const sonic::SpectrogramOptions power{.n_fft = 256};
+  const sonic::SpectrogramOptions complex_options{.n_fft = 256, .power = std::nullopt};
   for (const auto [tag, type] : {std::pair{"f32", ScalarType::Float32}, std::pair{"f64", ScalarType::Float64}}) {
     if (where == pluss::Platform::MPS && type == ScalarType::Float64) continue;
     const Series x = signal(type).to(where);
-    dump(folder, std::string("spectrogram_") + tag, audible::spectrogram(x, power));
-    const Series c = audible::spectrogram(x, complex_options);
-    dump(folder, std::string("stretch_abs_") + tag, audible::time_stretch(c, 1.2, 128).abs());
-    const Series st = audible::time_stretch(c, 1.2, 128);
+    dump(folder, std::string("spectrogram_") + tag, sonic::spectrogram(x, power));
+    const Series c = sonic::spectrogram(x, complex_options);
+    dump(folder, std::string("stretch_abs_") + tag, sonic::time_stretch(c, 1.2, 128).abs());
+    const Series st = sonic::time_stretch(c, 1.2, 128);
     dump(folder, std::string("stretch_re_") + tag, st.real());
     dump(folder, std::string("stretch_im_") + tag, st.imag());
     dump(folder, std::string("spectrum_abs_") + tag, c.abs());

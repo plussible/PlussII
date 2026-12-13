@@ -288,7 +288,9 @@ class SearchIndex {
       command = phrase.substr(start, end == std::string::npos ? end : end - start);
     }
     std::string owner;
-    for (const char* candidate : {"series", "dataframe", "catalog", "registry", "slot", "stream"})
+    for (const char* candidate : {"series", "note", "timeline", "duration", "shelf", "dataframe", "atlas",
+                                  "stream", "catalog", "archive", "slot", "registry", "axel", "studio",
+                                  "pane", "trace", "flash"})
       if (std::find(query.begin(), query.end(), candidate) != query.end()) { owner = candidate; break; }
     const auto owned = [&](std::string_view slug) {
       return !owner.empty() && (slug.find("/" + owner + "/") != std::string::npos ||
@@ -365,10 +367,6 @@ class SearchIndex {
     std::unordered_set<std::uint32_t> seen;
     auto add = [&](std::uint32_t id) { if (selected.size() < limit && seen.insert(id).second) selected.push_back(&pages_[id]); };
     for (auto id : candidates) if (pages_[id].title_lower == phrase || pages_[id].slug_lower == phrase) { add(id); break; }
-    for (const auto& word : query) {
-      if (word == owner || word == command) continue;
-      for (auto id : candidates) if (pages_[id].slug_lower.ends_with("/" + word)) { add(id); break; }
-    }
     for (auto id : candidates) add(id);
     return selected;
   }

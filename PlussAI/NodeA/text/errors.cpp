@@ -1,10 +1,10 @@
-#include "pluss/ai/audible/text.h"
+#include "pluss/ai/sonic/text.h"
 
 #include <algorithm>
 #include <numeric>
 #include <sstream>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // Levenshtein distance, one row of the table at a time.
@@ -48,11 +48,11 @@ template <class Split>
 }  // namespace
 
 double char_errors(const std::vector<std::string>& heard, const std::vector<std::string>& truth) {
-  return rate_(heard, truth, [](const std::string& text) { return text; }, "audible::char_errors");
+  return rate_(heard, truth, [](const std::string& text) { return text; }, "sonic::char_errors");
 }
 
 double word_errors(const std::vector<std::string>& heard, const std::vector<std::string>& truth) {
-  return rate_(heard, truth, words_, "audible::word_errors");
+  return rate_(heard, truth, words_, "sonic::word_errors");
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

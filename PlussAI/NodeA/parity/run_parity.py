@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Compare NodeA with torchaudio, value for value (and WAV files with scipy.io.wavfile).
 
-    python run_parity.py <build directory>/PlussAI/NodeA/parity/audible_parity_runner [--device mps|cuda]
+    python run_parity.py <build directory>/PlussAI/NodeA/parity/sonic_parity_runner [--device mps|cuda]
 
 Run it with an interpreter that has torch, torchaudio, numpy and scipy. Exit code 0 means every case agreed.
 """

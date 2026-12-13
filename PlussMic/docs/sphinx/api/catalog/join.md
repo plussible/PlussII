@@ -2,10 +2,12 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signature
+## Signatures
 
 ```cpp
 Catalog Catalog::join(const Catalog& other, const CatalogJoinSpec& spec, const CatalogJoinOptions& options = {})
+
+Catalog Catalog::join(const Catalog& other, std::string collision_suffix = "_right")
 ```
 
 ## What It Does
@@ -26,6 +28,10 @@ Structured reorder description. It lets you move a subset of features to the fro
 
 Typed loader, renderer, SQL, plotting, or policy options for this overload.
 
+**collision_suffix**
+
+Suffix added when a second frame contributes a feature name that already exists on the left-hand side.
+
 ## Returns
 
 `Catalog`
@@ -34,6 +40,23 @@ Typed loader, renderer, SQL, plotting, or policy options for this overload.
 ## Examples
 
 Example 1. Pass an explicit options object to control the operation.
+
+```cpp
+using namespace pluss::kindle::literals;
+auto ct = pluss::kindle::Catalog({
+    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
+    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
+});
+
+auto out = ct.join();
+```
+
+### Output
+
+```text
+The call completes and returns the contract described under Output.
+```
+Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
 
 ```cpp
 using namespace pluss::kindle::literals;

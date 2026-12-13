@@ -2,14 +2,14 @@
 
 // The pieces of the WAV (RIFF) format that reading and writing share.
 
-#include "pluss/ai/audible/io/audio.h"
+#include "pluss/ai/sonic/io/audio.h"
 
 #include <cstring>
 #include <fstream>
 #include <string>
 #include <vector>
 
-namespace pluss::ai::audible::detail {
+namespace pluss::ai::sonic::detail {
 
 // The format codes of a WAV "fmt " chunk. Extensible files name the real one in their sub-format.
 inline constexpr std::uint16_t kPcm = 1;
@@ -53,4 +53,4 @@ struct Layout {
 // Walks the chunks of an open file up to the samples.
 [[nodiscard]] Layout layout_of(std::ifstream& file, const std::string& path);
 
-}  // namespace pluss::ai::audible::detail
+}  // namespace pluss::ai::sonic::detail

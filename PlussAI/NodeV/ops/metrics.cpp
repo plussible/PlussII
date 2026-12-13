@@ -1,6 +1,6 @@
 // COCO's average precision, following pycocotools' evaluate and accumulate (without its crowd and area-size splits).
 
-#include <pluss/ai/vision/metrics.h>
+#include <pluss/ai/insight/metrics.h>
 
 #include <pluss/exception.h>
 
@@ -10,7 +10,7 @@
 #include <array>
 #include <numeric>
 
-namespace pluss::ai::vision {
+namespace pluss::ai::insight {
 namespace {
 
 using ::pluss::ScalarType;
@@ -42,12 +42,12 @@ double iou_of(const float* a, const float* b) {
 void DetectionMetric::add(const ops::Objects& found, const ops::Objects& truth) {
   PLUSS_CHECK(found.boxes.defined() && found.labels.defined() && found.scores.defined() && truth.boxes.defined() &&
                   truth.labels.defined(),
-              "vision::DetectionMetric::add: found objects need boxes, labels and scores; true ones boxes and labels");
+              "insight::DetectionMetric::add: found objects need boxes, labels and scores; true ones boxes and labels");
   Picture picture{flat(found.boxes), flat(truth.boxes), flat(found.scores), whole(found.labels), whole(truth.labels)};
   PLUSS_CHECK(picture.found.size() == 4 * picture.scores.size() &&
                   picture.found_labels.size() == picture.scores.size() &&
                   picture.truth.size() == 4 * picture.truth_labels.size(),
-              "vision::DetectionMetric::add: boxes, labels and scores differ in number");
+              "insight::DetectionMetric::add: boxes, labels and scores differ in number");
   pictures_.push_back(std::move(picture));
 }
 
@@ -140,4 +140,4 @@ DetectionMetric::Result DetectionMetric::compute() const {
   return out;
 }
 
-}  // namespace pluss::ai::vision
+}  // namespace pluss::ai::insight

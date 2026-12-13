@@ -1,13 +1,13 @@
-#include "pluss/ai/audible/features/loudness.h"
+#include "pluss/ai/sonic/features/loudness.h"
 
 #include "../core/waveform.h"
 
-#include "pluss/ai/audible/filters/biquad.h"
+#include "pluss/ai/sonic/filters/biquad.h"
 
 #include <cmath>
 #include <vector>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 namespace {
 
 // ITU-R BS.1770: the weighting filters, the measurement blocks and the two gates.
@@ -28,12 +28,12 @@ constexpr std::int64_t kFrontChannels = 3;
 }  // namespace
 
 Series loudness(const Series& waveform, std::int64_t sample_rate) {
-  const ScalarType type = detail::working_type(waveform, "audible::loudness");
+  const ScalarType type = detail::working_type(waveform, "sonic::loudness");
   PLUSS_CHECK(waveform.dim() >= 2 && waveform.size(-2) <= kChannels,
-              "audible::loudness: expected [..., channels, samples] with at most 5 channels.");
+              "sonic::loudness: expected [..., channels, samples] with at most 5 channels.");
   const auto block = static_cast<std::int64_t>(std::llround(kBlockSeconds * static_cast<double>(sample_rate)));
   const auto step = static_cast<std::int64_t>(std::llround(static_cast<double>(block) * (1 - kOverlap)));
-  PLUSS_CHECK(block > 0 && waveform.size(-1) >= block, "audible::loudness: needs at least 0.4 seconds of signal.");
+  PLUSS_CHECK(block > 0 && waveform.size(-1) >= block, "sonic::loudness: needs at least 0.4 seconds of signal.");
 
   const Series heard =
       highpass(treble(waveform.to(type), sample_rate, kShelfDb, kShelfHz, kShelfQ), sample_rate, kRumbleHz, kRumbleQ);
@@ -58,4 +58,4 @@ Series loudness(const Series& waveform, std::int64_t sample_rate) {
   return level(gated(counted)).to(result_type(waveform.scalar_type(), type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

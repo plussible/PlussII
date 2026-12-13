@@ -5,7 +5,7 @@
 
 #include "waveform.h"
 
-namespace pluss::ai::audible::detail {
+namespace pluss::ai::sonic::detail {
 
 // [n_freqs, filters] from filters + 2 corner frequencies: filter i rises from corner i to i + 1 and falls to i + 2.
 [[nodiscard]] inline Series triangles(const Series& corners, std::int64_t n_freqs, double nyquist) {
@@ -18,4 +18,4 @@ namespace pluss::ai::audible::detail {
   return pluss::series::where(down.lt(up), down, up).clamp_min(0.0);
 }
 
-}  // namespace pluss::ai::audible::detail
+}  // namespace pluss::ai::sonic::detail

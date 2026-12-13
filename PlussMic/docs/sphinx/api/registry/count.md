@@ -66,9 +66,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="corr.html">
+  <a class="prev-link" href="corr_with.html">
     <span class="label">Previous</span>
-    <span class="title">corr</span>
+    <span class="title">corr_with</span>
   </a>
   <a class="next-link" href="count_kinds.html">
     <span class="label">Next</span>

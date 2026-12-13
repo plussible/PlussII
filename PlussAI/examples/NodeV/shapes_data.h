@@ -2,7 +2,7 @@
 // with noise, holding a bar lying across, a bar standing up or a square, anywhere.
 #pragma once
 
-#include <pluss/ai/vision.h>
+#include <pluss/ai/insight.h>
 #include <pluss/pluss.h>
 
 #include <cstdint>
@@ -33,7 +33,7 @@ inline void write(const std::filesystem::path& folder, std::int64_t count, unsig
         pixels[y * side + x] = noise(random) + (inside ? 180 : 0);
       }
     }
-    pluss::ai::vision::save((folder / names[kind] / (std::to_string(i) + ".png")).string(),
+    pluss::ai::insight::save((folder / names[kind] / (std::to_string(i) + ".png")).string(),
                             pluss::make_series(pixels, {1, side, side}).to(pluss::ScalarType::UInt8));
   }
 }

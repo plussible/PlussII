@@ -1,5 +1,5 @@
 // A sound classifier from folders of recordings, with Ice: train, save, reload and name a file.
-#include <pluss/ai/ice/audible.h>
+#include <pluss/ai/ice/sonic.h>
 #include <pluss/pluss.h>
 
 #include <iostream>
@@ -7,15 +7,15 @@
 #include "sound_data.h"
 
 namespace ice = pluss::ai::ice;
-namespace audible = pluss::ai::audible;
+namespace sonic = pluss::ai::sonic;
 
 int main() {
   pluss::rng_seed(7);
   sounds::write_kinds("sound_kinds/train", 40, 1);  // your own recordings go here, one subfolder per class
   sounds::write_kinds("sound_kinds/valid", 10, 2);
 
-  const audible::AudioFolder train("sound_kinds/train");
-  const audible::AudioFolder valid("sound_kinds/valid");
+  const sonic::AudioFolder train("sound_kinds/train");
+  const sonic::AudioFolder valid("sound_kinds/valid");
   const ice::models::AudioClassifierOptions shape{
       .classes = static_cast<std::int64_t>(train.classes().size()),
       .front = {.sample_rate = sounds::kRate, .n_fft = 256, .hop_length = 128, .n_mels = 32},
@@ -37,5 +37,5 @@ int main() {
   ice::models::AudioClassifier restored(shape);
   restored.load("sounds.model");
   const std::string file = valid.files().front();
-  std::cout << file << " is: " << ice::audible::classify(restored, file, train.classes()) << "\n";
+  std::cout << file << " is: " << ice::sonic::classify(restored, file, train.classes()) << "\n";
 }

@@ -1,7 +1,7 @@
 // Adopted in part from torchvision.
-#include <pluss/ai/vision/transforms/geometry.h>
+#include <pluss/ai/insight/transforms/geometry.h>
 #include <pluss/ai/grid.h>
-#include <pluss/ai/vision/transforms/convert.h>
+#include <pluss/ai/insight/transforms/convert.h>
 
 #include "../core/image.h"
 
@@ -9,14 +9,14 @@
 #include <cmath>
 #include <numbers>
 
-namespace pluss::ai::vision {
+namespace pluss::ai::insight {
 
 using ::pluss::Series;
 using ::pluss::ScalarType;
 
 Series resize(const Series& image, std::array<std::int64_t, 2> size, ResizeOptions options) {
   detail::check_image(image, "resize");
-  PLUSS_CHECK(size[0] > 0 && size[1] > 0, "vision::resize: the output size must be positive");
+  PLUSS_CHECK(size[0] > 0 && size[1] > 0, "insight::resize: the output size must be positive");
   const std::int64_t height = detail::height_of(image);
   const std::int64_t width = detail::width_of(image);
   if (height == size[0] && width == size[1]) return image;
@@ -50,13 +50,13 @@ namespace {
 // The {height, width} that gives the shorter edge `size`, with the longer one held to max_size.
 std::array<std::int64_t, 2> edge_size(std::int64_t height, std::int64_t width, std::int64_t size,
                                       std::optional<std::int64_t> max_size) {
-  PLUSS_CHECK(size > 0, "vision::resize: the output size must be positive");
+  PLUSS_CHECK(size > 0, "insight::resize: the output size must be positive");
   const std::int64_t shorter = std::min(height, width);
   const std::int64_t longer = std::max(height, width);
   std::int64_t new_shorter = size;
   std::int64_t new_longer = static_cast<std::int64_t>(static_cast<double>(size * longer) / static_cast<double>(shorter));
   if (max_size) {
-    PLUSS_CHECK(*max_size > size, "vision::resize: max_size must be greater than the size of the shorter edge");
+    PLUSS_CHECK(*max_size > size, "insight::resize: max_size must be greater than the size of the shorter edge");
     if (new_longer > *max_size) {
       new_shorter = static_cast<std::int64_t>(static_cast<double>(*max_size * new_shorter) / static_cast<double>(new_longer));
       new_longer = *max_size;
@@ -86,7 +86,7 @@ Series resize(const Series& image, std::int64_t size, ResizeOptions options, std
 
 Series crop(const Series& image, std::int64_t top, std::int64_t left, std::int64_t height, std::int64_t width) {
   detail::check_image(image, "crop", /*planes=*/true);
-  PLUSS_CHECK(height > 0 && width > 0, "vision::crop: the window must be positive");
+  PLUSS_CHECK(height > 0 && width > 0, "insight::crop: the window must be positive");
   // A crop is a padding by negative amounts, which also supplies the zeros where the window leaves the image.
   const std::int64_t rows = detail::height_of(image);
   const std::int64_t columns = detail::width_of(image);
@@ -141,9 +141,9 @@ std::array<double, 2> from_middle(std::int64_t height, std::int64_t width,
 void check_warp(const Series& image, const WarpOptions& options, const char* op) {
   detail::check_image(image, op);
   PLUSS_CHECK(options.mode == InterpolationMode::Nearest || options.mode == InterpolationMode::Bilinear,
-              std::string("vision::") + op + ": the mode is Nearest or Bilinear");
+              std::string("insight::") + op + ": the mode is Nearest or Bilinear");
   PLUSS_CHECK(options.fill.size() <= 1 || static_cast<std::int64_t>(options.fill.size()) == detail::channels_of(image),
-              std::string("vision::") + op + ": fill is one value, or one per channel");
+              std::string("insight::") + op + ": fill is one value, or one per channel");
 }
 
 // The image read through `matrix` into an output of rows x columns.
@@ -260,8 +260,8 @@ Series rotate(const Series& image, double angle, const WarpOptions& options) {
 Series affine(const Series& image, double angle, std::array<double, 2> translate, double scale,
               std::array<double, 2> shear, const WarpOptions& options) {
   check_warp(image, options, "affine");
-  PLUSS_CHECK(scale > 0.0, "vision::affine: the scale must be positive");
-  PLUSS_CHECK(!options.expand, "vision::affine: expand applies to rotate only");
+  PLUSS_CHECK(scale > 0.0, "insight::affine: the scale must be positive");
+  PLUSS_CHECK(!options.expand, "insight::affine: expand applies to rotate only");
   const std::array<double, 6> matrix =
       inverse_matrix(from_middle(detail::height_of(image), detail::width_of(image), options.center), angle, translate, scale, shear);
   return warp(image, matrix, detail::height_of(image), detail::width_of(image), options);
@@ -272,7 +272,7 @@ namespace {
 void check_boxes(const Boxes& boxes, const char* op) {
   PLUSS_CHECK(boxes.xyxy.defined() && boxes.xyxy.dim() == 2 && boxes.xyxy.size(1) == 4 && boxes.height > 0 &&
                   boxes.width > 0,
-              std::string("vision::") + op + ": expected boxes [N, 4] and the size of their picture");
+              std::string("insight::") + op + ": expected boxes [N, 4] and the size of their picture");
 }
 
 // Boxes from the two ends of each axis, cut to a picture of {height, width}.
@@ -307,7 +307,7 @@ Boxes warped(const Boxes& boxes, const std::array<double, 6>& m, std::int64_t he
 
 Boxes resize(const Boxes& boxes, std::array<std::int64_t, 2> size, ResizeOptions) {
   check_boxes(boxes, "resize");
-  PLUSS_CHECK(size[0] > 0 && size[1] > 0, "vision::resize: the output size must be positive");
+  PLUSS_CHECK(size[0] > 0 && size[1] > 0, "insight::resize: the output size must be positive");
   const double across = static_cast<double>(size[1]) / static_cast<double>(boxes.width);
   const double down = static_cast<double>(size[0]) / static_cast<double>(boxes.height);
   const Series& b = boxes.xyxy;
@@ -322,7 +322,7 @@ Boxes resize(const Boxes& boxes, std::int64_t size, ResizeOptions options, std::
 
 Boxes crop(const Boxes& boxes, std::int64_t top, std::int64_t left, std::int64_t height, std::int64_t width) {
   check_boxes(boxes, "crop");
-  PLUSS_CHECK(height > 0 && width > 0, "vision::crop: the window must be positive");
+  PLUSS_CHECK(height > 0 && width > 0, "insight::crop: the window must be positive");
   const Series& b = boxes.xyxy;
   const auto x = static_cast<double>(left), y = static_cast<double>(top);
   return boxed(b.select(1, 0) - x, b.select(1, 1) - y, b.select(1, 2) - x, b.select(1, 3) - y, height, width);
@@ -368,10 +368,10 @@ Boxes rotate(const Boxes& boxes, double angle, const WarpOptions& options) {
 Boxes affine(const Boxes& boxes, double angle, std::array<double, 2> translate, double scale,
              std::array<double, 2> shear, const WarpOptions& options) {
   check_boxes(boxes, "affine");
-  PLUSS_CHECK(scale > 0.0, "vision::affine: the scale must be positive");
+  PLUSS_CHECK(scale > 0.0, "insight::affine: the scale must be positive");
   const std::array<double, 6> matrix =
       inverse_matrix(from_middle(boxes.height, boxes.width, options.center), angle, translate, scale, shear);
   return warped(boxes, matrix, boxes.height, boxes.width);
 }
 
-}  // namespace pluss::ai::vision
+}  // namespace pluss::ai::insight

@@ -2,14 +2,14 @@
 
 // Shared by the datasets: which files are pictures, and reading one picture from a file.
 
-#include <pluss/ai/vision/io.h>
+#include <pluss/ai/insight/io.h>
 
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <string>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 
 inline bool is_image(const std::filesystem::path& path) {
   std::string extension = path.extension().string();
@@ -24,4 +24,4 @@ inline ::pluss::Series load_still(const std::string& file, ImageReadMode mode) {
   return image.dim() == 4 ? image.slice(0, 0, 1).squeeze(0).contiguous() : image;
 }
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

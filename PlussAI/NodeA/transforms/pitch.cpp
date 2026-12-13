@@ -1,18 +1,18 @@
-#include "pluss/ai/audible/transforms/pitch.h"
+#include "pluss/ai/sonic/transforms/pitch.h"
 
-#include "pluss/ai/audible/synthesis/inverse_spectrogram.h"
-#include "pluss/ai/audible/transforms/resample.h"
-#include "pluss/ai/audible/transforms/stretch.h"
+#include "pluss/ai/sonic/synthesis/inverse_spectrogram.h"
+#include "pluss/ai/sonic/transforms/resample.h"
+#include "pluss/ai/sonic/transforms/stretch.h"
 
 #include "../core/waveform.h"
 
 #include <cmath>
 
-namespace pluss::ai::audible {
+namespace pluss::ai::sonic {
 
 Series pitch_shift(const Series& waveform, std::int64_t sample_rate, std::int64_t steps, const PitchOptions& o) {
-  const ScalarType type = detail::working_type(waveform, "audible::pitch_shift");
-  PLUSS_CHECK(sample_rate > 0 && o.bins_per_octave > 0, "audible::pitch_shift: sample_rate and bins_per_octave must be "
+  const ScalarType type = detail::working_type(waveform, "sonic::pitch_shift");
+  PLUSS_CHECK(sample_rate > 0 && o.bins_per_octave > 0, "sonic::pitch_shift: sample_rate and bins_per_octave must be "
                                                         "positive.");
   const double rate = std::pow(2.0, -static_cast<double>(steps) / static_cast<double>(o.bins_per_octave));
   SpectrogramOptions frames{.n_fft = o.n_fft, .win_length = o.win_length};
@@ -37,4 +37,4 @@ Series pitch_shift(const Series& waveform, std::int64_t sample_rate, std::int64_
   return out.to(result_type(waveform.scalar_type(), type));
 }
 
-}  // namespace pluss::ai::audible
+}  // namespace pluss::ai::sonic

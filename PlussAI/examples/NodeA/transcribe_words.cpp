@@ -1,6 +1,6 @@
 // A speech recogniser from recordings and their transcripts, with Ice. The made-up language here has four letters, each
 // a tone, so that it trains in minutes; with real speech you need far more recordings and a larger model.
-#include <pluss/ai/ice/audible.h>
+#include <pluss/ai/ice/sonic.h>
 #include <pluss/pluss.h>
 
 #include <iostream>
@@ -8,16 +8,16 @@
 #include "sound_data.h"
 
 namespace ice = pluss::ai::ice;
-namespace audible = pluss::ai::audible;
+namespace sonic = pluss::ai::sonic;
 
 int main() {
   pluss::rng_seed(7);
   sounds::write_words("sound_words/train", 200, 1);  // your own: 7.wav goes with 7.txt
   sounds::write_words("sound_words/valid", 40, 2);
 
-  const audible::SpeechFolderOptions reading{.sample_rate = sounds::kRate, .alphabet = audible::Alphabet("abcd")};
-  const audible::SpeechFolder train("sound_words/train", reading);
-  const audible::SpeechFolder valid("sound_words/valid", reading);
+  const sonic::SpeechFolderOptions reading{.sample_rate = sounds::kRate, .alphabet = sonic::Alphabet("abcd")};
+  const sonic::SpeechFolder train("sound_words/train", reading);
+  const sonic::SpeechFolder valid("sound_words/valid", reading);
 
   ice::models::SpeechRecognizer model(
       {.alphabet = reading.alphabet,
@@ -33,6 +33,6 @@ int main() {
   const auto result = model.evaluate(valid);
   std::cout << "letters wrong " << result.char_errors << ", words wrong " << result.word_errors << "\n";
   const std::string file = valid.files().front();
-  std::cout << file << " says \"" << ice::audible::transcribe(model, file) << "\", truth \"" << valid.texts().front()
+  std::cout << file << " says \"" << ice::sonic::transcribe(model, file) << "\", truth \"" << valid.texts().front()
             << "\"\n";
 }

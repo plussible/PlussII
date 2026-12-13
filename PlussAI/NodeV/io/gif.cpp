@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace pluss::ai::vision::detail {
+namespace pluss::ai::insight::detail {
 namespace {
 
 using ::pluss::Series;
@@ -24,7 +24,7 @@ struct Reader {
   std::size_t at = 0;
 
   const std::uint8_t* take(std::size_t count) {
-    PLUSS_CHECK(count <= size - at, "vision::decode: the GIF file is truncated");
+    PLUSS_CHECK(count <= size - at, "insight::decode: the GIF file is truncated");
     at += count;
     return data + at - count;
   }
@@ -165,7 +165,7 @@ Series write_gif(const Series& image, int delay) {
   const std::int64_t height = image.size(2);
   const std::int64_t width = image.size(3);
   PLUSS_CHECK(width > 0 && height > 0 && width <= 0xFFFF && height <= 0xFFFF,
-              "vision::encode_gif: a GIF is 1 to 65535 pixels a side");
+              "insight::encode_gif: a GIF is 1 to 65535 pixels a side");
   const std::int64_t area = width * height;
   const std::uint8_t* values = reinterpret_cast<const std::uint8_t*>(image.raw_data());
   const auto colour_at = [&](std::int64_t frame, std::int64_t pixel) {
@@ -274,7 +274,7 @@ Series decode_gif(const std::uint8_t* data, std::size_t size, ImageReadMode mode
       if (file.byte() == 0xF9) {
         std::vector<std::uint8_t> body;
         file.pieces(&body);
-        PLUSS_CHECK(body.size() >= 4, "vision::decode: the GIF file has a damaged control block");
+        PLUSS_CHECK(body.size() >= 4, "insight::decode: the GIF file has a damaged control block");
         const int method = (body[0] >> 2) & 7;
         control.disposal = method == 2 ? Disposal::Clear : method == 3 ? Disposal::Restore : Disposal::Keep;
         control.transparent = (body[0] & 1) != 0 ? body[3] : -1;
@@ -283,7 +283,7 @@ Series decode_gif(const std::uint8_t* data, std::size_t size, ImageReadMode mode
       }
       continue;
     }
-    PLUSS_CHECK(block == 0x2C, "vision::decode: the GIF file has an unknown block");
+    PLUSS_CHECK(block == 0x2C, "insight::decode: the GIF file has an unknown block");
 
     const std::int64_t left = file.word();
     const std::int64_t top = file.word();
@@ -291,13 +291,13 @@ Series decode_gif(const std::uint8_t* data, std::size_t size, ImageReadMode mode
     const std::int64_t height = file.word();
     const int flags = file.byte();
     const bool local = (flags & 0x80) != 0;
-    PLUSS_CHECK(local || shared, "vision::decode: the GIF file has a frame without colours");
+    PLUSS_CHECK(local || shared, "insight::decode: the GIF file has a frame without colours");
     const Palette palette = local ? read_palette(file, flags) : global;
     const int literal_bits = file.byte();
-    PLUSS_CHECK(literal_bits >= 2 && literal_bits <= 8, "vision::decode: the GIF file has an impossible code size");
+    PLUSS_CHECK(literal_bits >= 2 && literal_bits <= 8, "insight::decode: the GIF file has an impossible code size");
     std::vector<std::uint8_t> packed;
     file.pieces(&packed);
-    PLUSS_CHECK(width > 0 && height > 0, "vision::decode: the GIF file has an empty frame");
+    PLUSS_CHECK(width > 0 && height > 0, "insight::decode: the GIF file has an empty frame");
 
     if (count == 0) {
       canvas.width = std::max<std::int64_t>(screen_width, left + width);
@@ -305,7 +305,7 @@ Series decode_gif(const std::uint8_t* data, std::size_t size, ImageReadMode mode
     }
     const std::int64_t frame_bytes = 4 * canvas.width * canvas.height;
     PLUSS_CHECK(width * height <= kMostPixelBytes && (count + 1) <= kMostPixelBytes / frame_bytes,
-                "vision::decode: the GIF file is too large to decode");
+                "insight::decode: the GIF file is too large to decode");
     if (count == 0) {
       canvas.planes.resize(static_cast<std::size_t>(frame_bytes));
       canvas.clear(0, 0, canvas.width, canvas.height);
@@ -314,7 +314,7 @@ Series decode_gif(const std::uint8_t* data, std::size_t size, ImageReadMode mode
     std::vector<std::uint8_t> indices(static_cast<std::size_t>(width * height));
     const std::ptrdiff_t got = lzw_decode(packed.data(), packed.size(), literal_bits, {false, 0}, indices.data(),
                                           indices.size());
-    PLUSS_CHECK(got == static_cast<std::ptrdiff_t>(indices.size()), "vision::decode: the GIF file has damaged pixels");
+    PLUSS_CHECK(got == static_cast<std::ptrdiff_t>(indices.size()), "insight::decode: the GIF file has damaged pixels");
 
     const std::vector<std::uint8_t> under =
         control.disposal == Disposal::Restore ? canvas.planes : std::vector<std::uint8_t>();
@@ -343,7 +343,7 @@ Series decode_gif(const std::uint8_t* data, std::size_t size, ImageReadMode mode
     if (control.disposal == Disposal::Restore) canvas.planes = under;
     control = Control{};
   }
-  PLUSS_CHECK(count > 0, "vision::decode: the GIF file holds no picture");
+  PLUSS_CHECK(count > 0, "insight::decode: the GIF file holds no picture");
 
   Series all = blank({count, 4, canvas.height, canvas.width}, ScalarType::UInt8);
   std::memcpy(all.raw_data(), frames.data(), frames.size());
@@ -354,4 +354,4 @@ Series decode_gif(const std::uint8_t* data, std::size_t size, ImageReadMode mode
   return as_mode(all.slice(axis, 0, 3), alpha ? all.slice(axis, 3, 4) : Series(), mode);
 }
 
-}  // namespace pluss::ai::vision::detail
+}  // namespace pluss::ai::insight::detail

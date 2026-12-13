@@ -78,8 +78,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">scribbelize</span>
   </a>
-  <a class="next-link" href="set.html">
+  <a class="next-link" href="search.html">
     <span class="label">Next</span>
-    <span class="title">set</span>
+    <span class="title">search</span>
   </a>
 </div>

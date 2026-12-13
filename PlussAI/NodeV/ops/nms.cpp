@@ -2,7 +2,7 @@
 // computed with whole-array steps: a block of boxes at a time, each block settled by repeating "kept unless a kept,
 // better box overlaps it" until nothing changes, which ends at exactly the loop's answer.
 
-#include <pluss/ai/vision/ops.h>
+#include <pluss/ai/insight/ops.h>
 
 #include <pluss/exception.h>
 
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace pluss::ai::vision::ops {
+namespace pluss::ai::insight::ops {
 namespace {
 
 using ::pluss::ScalarType;
@@ -27,9 +27,9 @@ constexpr std::int64_t kMostShifted = 1000;
 
 void check(const Series& boxes, const Series& scores, const char* op) {
   PLUSS_CHECK(boxes.defined() && boxes.dim() == 2 && boxes.size(1) == 4,
-              std::string("vision::ops::") + op + ": expected boxes shaped [N, 4]");
+              std::string("insight::ops::") + op + ": expected boxes shaped [N, 4]");
   PLUSS_CHECK(scores.defined() && scores.dim() == 1 && scores.size(0) == boxes.size(0),
-              std::string("vision::ops::") + op + ": expected one score per box");
+              std::string("insight::ops::") + op + ": expected one score per box");
 }
 
 Series positions(const std::vector<std::int64_t>& values) {
@@ -120,7 +120,7 @@ Series nms(const Series& boxes, const Series& scores, double iou_threshold) {
 Series batched_nms(const Series& boxes, const Series& scores, const Series& groups, double iou_threshold) {
   check(boxes, scores, "batched_nms");
   PLUSS_CHECK(groups.defined() && groups.dim() == 1 && groups.size(0) == boxes.size(0),
-              "vision::ops::batched_nms: expected one group per box");
+              "insight::ops::batched_nms: expected one group per box");
   if (boxes.size(0) == 0) return positions({}).to(boxes.platform());
   if (boxes.size(0) <= kMostShifted) {
     // Each group's boxes are moved far from the others', so that they never overlap.
@@ -146,4 +146,4 @@ Series batched_nms(const Series& boxes, const Series& scores, const Series& grou
   return all.index_select(0, scores.index_select(0, all).argsort(0, /*descending=*/true));
 }
 
-}  // namespace pluss::ai::vision::ops
+}  // namespace pluss::ai::insight::ops

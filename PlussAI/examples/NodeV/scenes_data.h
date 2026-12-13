@@ -3,7 +3,7 @@
 // so shape tells them apart.
 #pragma once
 
-#include <pluss/ai/vision.h>
+#include <pluss/ai/insight.h>
 #include <pluss/pluss.h>
 
 #include <algorithm>
@@ -54,7 +54,7 @@ inline void write(const std::filesystem::path& folder, std::int64_t count, unsig
     paint(3, 15, 2);
     const auto file = std::to_string(i) + ".png";
     const auto save = [&](const char* sub, const std::vector<std::int64_t>& values) {
-      pluss::ai::vision::save((folder / sub / file).string(),
+      pluss::ai::insight::save((folder / sub / file).string(),
                               pluss::make_series(values, {1, side, side}).to(pluss::ScalarType::UInt8));
     };
     save("images", pixels);

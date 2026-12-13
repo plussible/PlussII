@@ -66,8 +66,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">fillposinf</span>
   </a>
-  <a class="next-link" href="floordiv.html">
+  <a class="next-link" href="fingerprint.html">
     <span class="label">Next</span>
-    <span class="title">floordiv</span>
+    <span class="title">fingerprint</span>
   </a>
 </div>

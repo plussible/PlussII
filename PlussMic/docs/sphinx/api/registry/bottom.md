@@ -74,8 +74,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">bfill</span>
   </a>
-  <a class="next-link" href="cast.html">
+  <a class="next-link" href="bucketize.html">
     <span class="label">Next</span>
-    <span class="title">cast</span>
+    <span class="title">bucketize</span>
   </a>
 </div>

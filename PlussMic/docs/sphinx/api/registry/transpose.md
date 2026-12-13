@@ -42,9 +42,9 @@ The call completes and returns the contract described under Output.
 
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="top.html">
+  <a class="prev-link" href="transform.html">
     <span class="label">Previous</span>
-    <span class="title">top</span>
+    <span class="title">transform</span>
   </a>
   <a class="next-link" href="truediv.html">
     <span class="label">Next</span>

@@ -48,8 +48,8 @@ The call completes and returns the contract described under Output.
     <span class="label">Previous</span>
     <span class="title">shownull</span>
   </a>
-  <a class="next-link" href="sizes.html">
+  <a class="next-link" href="similarity.html">
     <span class="label">Next</span>
-    <span class="title">sizes</span>
+    <span class="title">similarity</span>
   </a>
 </div>

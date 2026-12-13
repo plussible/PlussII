@@ -169,6 +169,7 @@ api/slot/size
 api/slot/skew
 api/slot/slice
 api/slot/sort
+api/slot/stamp
 api/slot/std
 api/slot/sub
 api/slot/sum

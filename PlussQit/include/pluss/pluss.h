@@ -30,7 +30,7 @@
 // - pluss::save(...) / pluss::load<...>(...) aliases
 //
 // Validation facade (function-style checks):
-// - pluss::validate::check(...) / warn(...) / fail(...) / inspect(...) / check_eq(...)
+// - pluss::validate::check(...) / warn(...) / alert(...) / fail(...) / inspect(...) / check_eq(...)
 //
 // Dynamic union holder:
 // - pluss::Type (Series/Note/Timeline/Duration)

@@ -1,6 +1,6 @@
-# NodeA: audio (pluss::ai::audible). A target of its own, like NodeV, so that codecs added later do not become
+# NodeA: audio (pluss::ai::sonic). A target of its own, like NodeV, so that codecs added later do not become
 # dependencies of the base libraries.
-add_library(pluss_audible STATIC
+add_library(pluss_sonic STATIC
     augment/convolve.cpp
     augment/fade.cpp
     augment/gain.cpp
@@ -40,20 +40,20 @@ add_library(pluss_audible STATIC
     transforms/stretch.cpp
 )
 # Ice's training code, which the audio models build on, uses DataFrame.
-target_link_libraries(pluss_audible PUBLIC pluss $<TARGET_NAME_IF_EXISTS:PlussMic>)
+target_link_libraries(pluss_sonic PUBLIC pluss $<TARGET_NAME_IF_EXISTS:PlussMic>)
 
 add_subdirectory(parity)
 
 foreach(example audio_tour classify_sounds transcribe_words)
     add_executable(plussai_${example} ${CMAKE_CURRENT_SOURCE_DIR}/../examples/NodeA/${example}.cpp)
-    target_link_libraries(plussai_${example} PRIVATE pluss_audible)
+    target_link_libraries(plussai_${example} PRIVATE pluss_sonic)
 endforeach()
 
 if(BUILD_TESTING)
     find_package(Catch2 3 QUIET)
     if(Catch2_FOUND)
-        add_executable(audible_test test/audible_test.cpp)
-        target_link_libraries(audible_test PRIVATE pluss_audible Catch2::Catch2WithMain)
-        add_test(NAME audible_test COMMAND audible_test)
+        add_executable(sonic_test test/sonic_test.cpp)
+        target_link_libraries(sonic_test PRIVATE pluss_sonic Catch2::Catch2WithMain)
+        add_test(NAME sonic_test COMMAND sonic_test)
     endif()
 endif()
