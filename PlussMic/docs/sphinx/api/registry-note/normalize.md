@@ -55,8 +55,8 @@ auto rg = pluss::scribble::Registry({
     {"txt", pluss::scribble::Slot({pluss::make_note("cafe")})},
 });
 
-auto out = rg.fields({"txt"}).nt().normalize();
-std::cout << std::get<pluss::Note>(out.fields("txt").at(0)).at(0);
+auto out = rg.tracks({"txt"}).nt().normalize();
+std::cout << std::get<pluss::Note>(out.tracks("txt").at(0)).at(0);
 ```
 
 ### Output
@@ -72,8 +72,8 @@ auto rg = pluss::scribble::Registry({
     {"txt", pluss::scribble::Slot({pluss::make_note("cafe")})},
 });
 
-auto out = rg.fields({"txt"}).nt().normalize(pluss::table::UnicodeForm::NFD);
-std::cout << std::get<pluss::Note>(out.fields("txt").at(0)).at(0);
+auto out = rg.tracks({"txt"}).nt().normalize(pluss::table::UnicodeForm::NFD);
+std::cout << std::get<pluss::Note>(out.tracks("txt").at(0)).at(0);
 ```
 
 ### Output
@@ -93,7 +93,7 @@ text containing combining marks or compatibility characters.
   `"Slot::nt: slot kind must be Note"`.
 - Bound via [`Registry::nt()`](../registry/nt.md), which binds every field of
   the registry unless you project first with
-  [`fields(keys)`](../registry/fields.md).
+  [`tracks(keys)`](../registry/tracks.md).
 
 ## See Also
 

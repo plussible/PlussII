@@ -19,7 +19,7 @@ Returns a new registry with the named field(s) set to the given `Slot` — this 
 **upsert** semantics: a key that already exists gets its `Slot` replaced, and a
 key that doesn't exist yet gets added as a new field. This is the primary way to
 reinsert a field-scoped transform's result back into a full registry, e.g. after
-fetching a field via [`fields(key)`](fields.md) and transforming it directly.
+fetching a field via [`tracks(key)`](tracks.md) and transforming it directly.
 
 ## Parameters
 
@@ -52,7 +52,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.set("id", pluss::scribble::Slot({pluss::make_series(99)}));
-auto ids = out.fields("id");
+auto ids = out.tracks("id");
 std::cout << "[" << std::get<pluss::Series>(ids.at(0)).host<std::int64_t>()[0] << "] nfields=" << out.nfields();
 ```
 
@@ -71,7 +71,7 @@ auto rg = pluss::scribble::Registry({
 
 auto out = rg.set("population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200), pluss::make_series(300)}));
 std::cout << "nfields=" << out.nfields() << " fields: ";
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -88,11 +88,11 @@ auto rg = pluss::scribble::Registry({
     {"population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200), pluss::make_series(300)})},
 });
 
-auto doubled = rg.fields("population").transform([](const pluss::scribble::Slot::Value& v) -> pluss::scribble::Slot::Value {
+auto doubled = rg.tracks("population").transform([](const pluss::scribble::Slot::Value& v) -> pluss::scribble::Slot::Value {
   return pluss::make_series(std::get<pluss::Series>(v).host<std::int64_t>()[0] * 2);
 });
 auto out = rg.set("population", doubled);
-auto pop = out.fields("population");
+auto pop = out.tracks("population");
 std::cout << std::get<pluss::Series>(pop.at(0)).host<std::int64_t>()[0];
 ```
 
@@ -116,7 +116,7 @@ std::cout << std::get<pluss::Series>(pop.at(0)).host<std::int64_t>()[0];
 ## See Also
 
 - [`Registry::set_`](set_.md): the in-place counterpart.
-- [`Registry::fields`](fields.md): the typical source of the `Slot` you pass in.
+- [`Registry::tracks`](tracks.md): the typical source of the `Slot` you pass in.
 - [`Registry::push`](push.md): append one value to an *existing* field's `Slot`,
   rather than replacing the whole field.
 - [`Catalog::set`](../catalog/set.md): the equivalent operation on the kindle

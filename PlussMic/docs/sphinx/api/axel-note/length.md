@@ -38,8 +38,8 @@ Example 1. Measure city name lengths.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Kumasi")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().length();
-auto city = out.registry(0).fields("city");
+auto out = axel.tracks({"city"}).nt().length();
+auto city = out.registry(0).tracks("city");
 std::cout << std::get<pluss::Series>(city.at(0)).host<std::int64_t>()[0] << " "
           << std::get<pluss::Series>(city.at(1)).host<std::int64_t>()[0];
 ```
@@ -57,7 +57,7 @@ std::cout << std::get<pluss::Series>(city.at(0)).host<std::int64_t>()[0] << " "
   non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
 - Bound via [`Axel::nt()`](../axel/nt.md), which binds every field of
   every frame unless you project first with
-  [`fields(keys)`](../axel/fields.md).
+  [`tracks(keys)`](../axel/tracks.md).
 
 ## See Also
 

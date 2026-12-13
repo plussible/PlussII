@@ -454,10 +454,10 @@ void test_2d_numeric_delegation() {
       {"label", Slot({as_note("a"), as_note("b")})},
   });
   const auto registry_abs = registry.abs();
-  expect(slot_cell(registry_abs.fields("measure"), 0).to_dbl() == 2.0 &&
-             registry_abs.fields("label").size() == 2,
+  expect(slot_cell(registry_abs.tracks("measure"), 0).to_dbl() == 2.0 &&
+             registry_abs.tracks("label").size() == 2,
          "Registry abs should delegate numeric fields and retain ragged text fields");
-  expect(slot_cell(registry.clip(0.0, 5.0).fields("measure"), 2).to_dbl() == 5.0,
+  expect(slot_cell(registry.clip(0.0, 5.0).tracks("measure"), 2).to_dbl() == 5.0,
          "Registry clip should delegate to Slot");
 }
 
@@ -925,8 +925,8 @@ void test_registry_methods() {
   expect(reg.nstate() == 5, "Registry::nstate mismatch");
   expect(reg.minstate() == 5, "Registry::minstate mismatch");
   expect(reg.maxstate() == 5, "Registry::maxstate mismatch");
-  expect(reg.fields() == std::vector<std::string>({"ids", "city", "score"}),
-         "Registry::fields should return field names in storage order");
+  expect(reg.tracks() == std::vector<std::string>({"ids", "city", "score"}),
+         "Registry::tracks should return field names in storage order");
   expect(reg.shape() == std::make_pair<std::int64_t, std::int64_t>(5, 3),
          "Registry::shape should be (max field length, number of fields)");
   expect(reg.contains("ids"), "registry should have ids");
@@ -950,28 +950,28 @@ void test_registry_methods() {
   const auto head = reg.head(2);
   const auto tail = reg.tail(2);
   const auto slice = reg.slice(1, 4);
-  const auto select = reg.fields({"ids", "city"});
+  const auto select = reg.tracks({"ids", "city"});
   const auto drop = reg.drop({"score"});
   const auto rename = reg.rename({{"city", "location"}});
-  expect(head.fields("ids").size() == 2, "Registry::head field size mismatch");
-  expect(tail.fields("ids").size() == 2, "Registry::tail field size mismatch");
-  expect(slice.fields("ids").size() == 3, "Registry::slice field size mismatch");
-  expect(select.nfields() == 2, "Registry::fields field count mismatch");
+  expect(head.tracks("ids").size() == 2, "Registry::head field size mismatch");
+  expect(tail.tracks("ids").size() == 2, "Registry::tail field size mismatch");
+  expect(slice.tracks("ids").size() == 3, "Registry::slice field size mismatch");
+  expect(select.nfields() == 2, "Registry::tracks field count mismatch");
   expect(drop.nfields() == 2, "Registry::drop field count mismatch");
   expect(rename.contains("location"), "Registry::rename should rename key");
-  expect_throw([&]() { (void)reg.fields({"unknown"}); }, "Registry::fields unknown key should throw");
+  expect_throw([&]() { (void)reg.tracks({"unknown"}); }, "Registry::tracks unknown key should throw");
 
-  const auto applied = reg.assign("ids", reg.fields("ids").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
+  const auto applied = reg.assign("ids", reg.tracks("ids").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
     if (is_series(v)) return as_series_i64(to_i64(v) + 10);
     return v;
   }));
-  expect(to_i64(slot_cell(applied.fields("ids"), 0)) == 11, "Registry::set(transform) mismatch");
+  expect(to_i64(slot_cell(applied.tracks("ids"), 0)) == 11, "Registry::set(transform) mismatch");
 
-  reg.set("score") = reg.fields("score").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
+  reg.set("score") = reg.tracks("score").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
     if (is_series(v)) return as_series_f64(to_f64(v) * 2.0);
     return v;
   });
-  expect(to_f64(slot_cell(reg.fields("score"), 0)) == 3.0, "Registry::set_ transform mismatch");
+  expect(to_f64(slot_cell(reg.tracks("score"), 0)) == 3.0, "Registry::set_ transform mismatch");
 
   const auto upper = reg.map([](const Slot& s) {
     return s.transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
@@ -983,59 +983,59 @@ void test_registry_methods() {
       return v;
     });
   });
-  expect(to_string_value(slot_cell(upper.fields("city"), 0)) == "ACCRA", "Registry::map mismatch");
+  expect(to_string_value(slot_cell(upper.tracks("city"), 0)) == "ACCRA", "Registry::map mismatch");
 
-  expect(reg.fields("ids").size() == 5, "Registry field size mismatch");
+  expect(reg.tracks("ids").size() == 5, "Registry field size mismatch");
 
   const auto nullable = Registry({
       {"score", Slot({as_series_f64(1.0), pluss::series::null, as_series_f64(3.0)})},
       {"city", Slot({as_note("Accra"), as_note("Kumasi"), pluss::series::null})},
   });
-  const auto score_nulls = nullable.fields({"score"}).isnull();
-  expect(score_nulls.nfields() == 1, "Registry::fields should project selected fields");
-  expect(to_bool(slot_cell(score_nulls.fields("score"), 1)), "Registry::fields(...).isnull should delegate to selected Slot");
+  const auto score_nulls = nullable.tracks({"score"}).isnull();
+  expect(score_nulls.nfields() == 1, "Registry::tracks should project selected fields");
+  expect(to_bool(slot_cell(score_nulls.tracks("score"), 1)), "Registry::tracks(...).isnull should delegate to selected Slot");
   const auto all_nulls = nullable.isnull();
-  expect(to_bool(slot_cell(all_nulls.fields("city"), 2)), "Registry::isnull() should apply to all fields");
-  const auto filled_scores = nullable.fields({"score"}).fillnull(0.0);
-  expect(to_f64(slot_cell(filled_scores.fields("score"), 1)) == 0.0, "Registry::fields(...).fillnull(double) mismatch");
-  const auto filled_city = nullable.fields({"city"}).fillnull("missing");
-  expect(to_string_value(slot_cell(filled_city.fields("city"), 2)) == "missing", "Registry::fields(...).fillnull(string) mismatch");
-  const auto filled_scores_accessor = nullable.fields("score").fillnull(0.0);
+  expect(to_bool(slot_cell(all_nulls.tracks("city"), 2)), "Registry::isnull() should apply to all fields");
+  const auto filled_scores = nullable.tracks({"score"}).fillnull(0.0);
+  expect(to_f64(slot_cell(filled_scores.tracks("score"), 1)) == 0.0, "Registry::tracks(...).fillnull(double) mismatch");
+  const auto filled_city = nullable.tracks({"city"}).fillnull("missing");
+  expect(to_string_value(slot_cell(filled_city.tracks("city"), 2)) == "missing", "Registry::tracks(...).fillnull(string) mismatch");
+  const auto filled_scores_accessor = nullable.tracks("score").fillnull(0.0);
   expect(to_f64(slot_cell(filled_scores_accessor, 1)) == 0.0,
-         "Registry::fields(key).fillnull should delegate to Slot");
-  const auto lowered_city = nullable.fields({"city"}).nt().lower();
-  expect(to_string_value(slot_cell(lowered_city.fields("city"), 0)) == "accra",
-         "Registry::fields(...).nt().lower should delegate to Slot");
-  const auto dropped = nullable.fields({"score"}).dropnull();
-  expect(dropped.fields("score").size() == 2, "Registry::fields(...).dropnull should delegate to selected Slot");
+         "Registry::tracks(key).fillnull should delegate to Slot");
+  const auto lowered_city = nullable.tracks({"city"}).nt().lower();
+  expect(to_string_value(slot_cell(lowered_city.tracks("city"), 0)) == "accra",
+         "Registry::tracks(...).nt().lower should delegate to Slot");
+  const auto dropped = nullable.tracks({"score"}).dropnull();
+  expect(dropped.tracks("score").size() == 2, "Registry::tracks(...).dropnull should delegate to selected Slot");
 
   const auto temporal_reg = Registry({
       {"when", Slot({as_note("2024-01-01"), pluss::series::null, as_note("2024-01-03")})},
   });
-  const auto tl_reg = temporal_reg.fields({"when"}).cast({.format = "%Y-%m-%d"}).timeline();
-  expect(is_timeline(slot_cell(tl_reg.fields("when"), 0)),
-         "Registry::fields(...).cast(options).timeline should delegate to Slot");
-  const auto years = tl_reg.fields({"when"}).tl().year();
-  expect(to_i64(slot_cell(years.fields("when"), 0)) == 2024 && is_null_value(slot_cell(years.fields("when"), 1)),
-         "Registry::fields(...).tl().year should preserve nullable timeline slots");
+  const auto tl_reg = temporal_reg.tracks({"when"}).cast({.format = "%Y-%m-%d"}).timeline();
+  expect(is_timeline(slot_cell(tl_reg.tracks("when"), 0)),
+         "Registry::tracks(...).cast(options).timeline should delegate to Slot");
+  const auto years = tl_reg.tracks({"when"}).tl().year();
+  expect(to_i64(slot_cell(years.tracks("when"), 0)) == 2024 && is_null_value(slot_cell(years.tracks("when"), 1)),
+         "Registry::tracks(...).tl().year should preserve nullable timeline slots");
 
   const auto duplicate_reg = Registry({
       {"ids", Slot({as_series_i64(1), as_series_i64(1), as_series_i64(2)})},
       {"city", Slot({as_note("Accra"), as_note("Accra"), as_note("Kumasi")})},
   });
-  expect(duplicate_reg.fields({"ids"}).distinct().fields("ids").size() == 2,
+  expect(duplicate_reg.tracks({"ids"}).distinct().tracks("ids").size() == 2,
          "Registry::distinct(fields) should delegate to selected Slot");
-  expect(duplicate_reg.fields({"city"}).freq().fields("city").size() >= 2,
+  expect(duplicate_reg.tracks({"city"}).freq().tracks("city").size() >= 2,
          "Registry::freq(fields) should delegate to selected Slot");
-  expect(to_i64(slot_cell(duplicate_reg.fields({"ids"}).ndistinct().fields("ids"), 0)) == 2,
+  expect(to_i64(slot_cell(duplicate_reg.tracks({"ids"}).ndistinct().tracks("ids"), 0)) == 2,
          "Registry::ndistinct(fields) should delegate to selected Slot");
-  expect(to_f64(duplicate_reg.fields("ids").sum()) == 4.0, "Slot::sum through Registry::fields mismatch");
-  expect(to_f64(duplicate_reg.fields("ids").mean()) == 4.0 / 3.0, "Slot::mean through Registry::fields mismatch");
-  const auto ids_as_note = duplicate_reg.fields({"ids"}).cast().note();
-  expect(is_note(slot_cell(ids_as_note.fields("ids"), 0)), "Registry::cast(fields) should delegate to Slot");
-  const auto ids_as_note_accessor = duplicate_reg.fields({"ids"}).cast().note();
-  expect(is_note(slot_cell(ids_as_note_accessor.fields("ids"), 0)),
-         "Registry::fields(...).cast().note should delegate to Slot");
+  expect(to_f64(duplicate_reg.tracks("ids").sum()) == 4.0, "Slot::sum through Registry::tracks mismatch");
+  expect(to_f64(duplicate_reg.tracks("ids").mean()) == 4.0 / 3.0, "Slot::mean through Registry::tracks mismatch");
+  const auto ids_as_note = duplicate_reg.tracks({"ids"}).cast().note();
+  expect(is_note(slot_cell(ids_as_note.tracks("ids"), 0)), "Registry::cast(fields) should delegate to Slot");
+  const auto ids_as_note_accessor = duplicate_reg.tracks({"ids"}).cast().note();
+  expect(is_note(slot_cell(ids_as_note_accessor.tracks("ids"), 0)),
+         "Registry::tracks(...).cast().note should delegate to Slot");
 
   const auto axis_reg = Registry({
       {"score", Slot({as_series_f64(1.0), pluss::series::null, as_series_f64(3.0)})},
@@ -1097,16 +1097,16 @@ void test_scribble_lvalue_name_ranges() {
       {"score", Slot({as_series_f64(1.5), pluss::series::null, as_series_f64(3.5)})},
   });
   const std::vector<std::string> keys{"ids", "city"};
-  const auto selected = reg.fields(keys);
+  const auto selected = reg.tracks(keys);
   expect(selected.nfields() == 2, "Registry lvalue fields should accept reusable key vectors");
   expect(reg.contains_all(keys), "Registry lvalue has_all should accept reusable key vectors");
 
   const std::vector<std::string> score{"score"};
-  const auto filled = reg.fields(score).fillnull(0.0);
-  expect(to_f64(slot_cell(filled.fields("score"), 1)) == 0.0, "Registry lvalue fillnull should delegate to Slot");
+  const auto filled = reg.tracks(score).fillnull(0.0);
+  expect(to_f64(slot_cell(filled.tracks("score"), 1)) == 0.0, "Registry lvalue fillnull should delegate to Slot");
 
-  const auto casted = reg.fields(std::vector<std::string>{"ids"}).cast().note();
-  expect(is_note(slot_cell(casted.fields("ids"), 0)), "Registry lvalue cast should delegate to Slot");
+  const auto casted = reg.tracks(std::vector<std::string>{"ids"}).cast().note();
+  expect(is_note(slot_cell(casted.tracks("ids"), 0)), "Registry lvalue cast should delegate to Slot");
 
   const auto axel = Axel({
       reg,
@@ -1116,11 +1116,11 @@ void test_scribble_lvalue_name_ranges() {
           {"score", Slot({as_series_f64(9.0), pluss::series::null, as_series_f64(7.0)})},
       }),
   });
-  const auto axel_selected = axel.fields(keys);
+  const auto axel_selected = axel.tracks(keys);
   expect(axel_selected.registry(0).nfields() == 2, "Axel lvalue fields should delegate to Registry");
 
-  const auto axel_dropnull = axel.fields(score).dropnull();
-  expect(axel_dropnull.registry(0).fields("score").size() == 2,
+  const auto axel_dropnull = axel.tracks(score).dropnull();
+  expect(axel_dropnull.registry(0).tracks("score").size() == 2,
          "Axel lvalue dropnull should delegate to Registry");
 }
 
@@ -1137,18 +1137,18 @@ void test_registry_loaders() {
   expect(reg_csv.contains("mixed"), "Registry::load_csv should load mixed");
   expect(reg_csv.contains("when"), "Registry::load_csv should load when");
   expect(reg_csv.contains("text"), "Registry::load_csv should load text");
-  expect(reg_csv.fields("mixed").size() == 3, "Registry::load_csv should preserve field length");
+  expect(reg_csv.tracks("mixed").size() == 3, "Registry::load_csv should preserve field length");
 
-  const auto& mixed0 = slot_cell(reg_csv.fields("mixed"), 0);
-  const auto& mixed1 = slot_cell(reg_csv.fields("mixed"), 1);
-  const auto& mixed2 = slot_cell(reg_csv.fields("mixed"), 2);
+  const auto& mixed0 = slot_cell(reg_csv.tracks("mixed"), 0);
+  const auto& mixed1 = slot_cell(reg_csv.tracks("mixed"), 1);
+  const auto& mixed2 = slot_cell(reg_csv.tracks("mixed"), 2);
   expect(is_series(mixed0), "mixed[0] should infer as numeric Series scalar");
   expect(is_note(mixed1), "mixed[1] should infer as Note scalar");
   expect(is_series(mixed2), "mixed[2] should infer as numeric Series scalar");
 
-  const auto& when1 = slot_cell(reg_csv.fields("when"), 1);
+  const auto& when1 = slot_cell(reg_csv.tracks("when"), 1);
   expect(is_null_value(when1), "when[1] should infer as null/monostate");
-  expect(is_timeline(slot_cell(reg_csv.fields("when"), 0)), "when[0] should infer as Timeline scalar");
+  expect(is_timeline(slot_cell(reg_csv.tracks("when"), 0)), "when[0] should infer as Timeline scalar");
 
   const auto reg_via_load = Registry::load("csv", csv_path.string());
   expect(reg_via_load.nfields() == reg_csv.nfields(), "Registry::load(csv) should match Registry::load_csv");
@@ -1156,7 +1156,7 @@ void test_registry_loaders() {
   pluss::loader::Config csv_cfg;
   csv_cfg.emplace("ncases", 2);
   const auto reg_cfg = Registry::load_csv(csv_path.string(), csv_cfg);
-  expect(reg_cfg.fields("id").size() == 2, "Registry::load_csv(config) should honor nrows");
+  expect(reg_cfg.tracks("id").size() == 2, "Registry::load_csv(config) should honor nrows");
 
   const auto txt_path = write_temp_text_file(
       "registry_loader_txt",
@@ -1172,7 +1172,7 @@ void test_registry_loaders() {
           {"header", true},
       }));
   expect(reg_txt.contains("id"), "Registry::load_txt should load id");
-  expect(reg_txt.fields("id").size() == 3, "Registry::load_txt row count mismatch");
+  expect(reg_txt.tracks("id").size() == 3, "Registry::load_txt row count mismatch");
 
   const auto json_path = write_temp_text_file(
       "registry_loader_json",
@@ -1180,10 +1180,10 @@ void test_registry_loaders() {
       R"({"id":[1,2,3], "mixed":[10,"hello",3.5], "when":["2024-01-01T00:00:00Z",null,"2024-01-03T00:00:00Z"]})");
   const auto reg_json = Registry::load_json(json_path.string());
   expect(reg_json.contains("mixed"), "Registry::load_json should load mixed");
-  expect(reg_json.fields("mixed").size() == 3, "Registry::load_json row count mismatch");
-  expect(is_series(slot_cell(reg_json.fields("mixed"), 0)), "Registry::load_json mixed[0] kind mismatch");
-  expect(is_note(slot_cell(reg_json.fields("mixed"), 1)), "Registry::load_json mixed[1] kind mismatch");
-  expect(is_series(slot_cell(reg_json.fields("mixed"), 2)), "Registry::load_json mixed[2] kind mismatch");
+  expect(reg_json.tracks("mixed").size() == 3, "Registry::load_json row count mismatch");
+  expect(is_series(slot_cell(reg_json.tracks("mixed"), 0)), "Registry::load_json mixed[0] kind mismatch");
+  expect(is_note(slot_cell(reg_json.tracks("mixed"), 1)), "Registry::load_json mixed[1] kind mismatch");
+  expect(is_series(slot_cell(reg_json.tracks("mixed"), 2)), "Registry::load_json mixed[2] kind mismatch");
 
   auto reg_save_json = write_temp_text_file("registry_save_json", "json", "");
   reg_csv.save_json(reg_save_json.string());
@@ -1209,13 +1209,13 @@ void test_registry_loaders() {
   const auto reg_txt_roundtrip = Registry::load_txt(
       reg_save_txt.string(),
       pluss::loader::config_from({{"header", true}, {"txt_mode", "delimited"}}));
-  expect(reg_txt_roundtrip.fields("id").size() == stream_compatible.fields("id").size(),
+  expect(reg_txt_roundtrip.tracks("id").size() == stream_compatible.tracks("id").size(),
          "Registry::save_txt roundtrip row count mismatch");
 
   auto reg_save_as_json = write_temp_text_file("registry_save_as_json", "json", "");
   stream_compatible.save_as("json", reg_save_as_json.string(), pluss::loader::config_from({{"orient", "split"}}));
   const auto reg_save_as_roundtrip = Registry::load_json(reg_save_as_json.string());
-  expect(reg_save_as_roundtrip.fields("id").size() == stream_compatible.fields("id").size(),
+  expect(reg_save_as_roundtrip.tracks("id").size() == stream_compatible.tracks("id").size(),
          "Registry::save_as(json) roundtrip row count mismatch");
 
   const auto hetero = Registry({
@@ -1244,7 +1244,7 @@ void test_axel_methods() {
 
   expect(axel.depth() == 2, "Axel depth mismatch");
   expect(axel.size() == axel.depth(), "Axel::size should match depth");
-  expect(to_i64(slot_cell(axel.dloc(-1).fields("ids"), 0)) == 10,
+  expect(to_i64(slot_cell(axel.dloc(-1).tracks("ids"), 0)) == 10,
          "Axel::dloc(-1) should select the last registry");
   expect_pluss_error([&] { (void)axel.dloc(-3); },
                      "Axel::dloc should reject out-of-range negative indices");
@@ -1261,14 +1261,14 @@ void test_axel_methods() {
   expect(axel.labels().has_value(), "Axel labels should be present");
   expect(axel.label().has(), "Axel::label should report explicit labels");
   expect(axel.label().values().size() == 2, "Axel::label().values size mismatch");
-  expect(to_i64(slot_cell(axel.loc("test").fields("ids"), 0)) == 10,
+  expect(to_i64(slot_cell(axel.loc("test").tracks("ids"), 0)) == 10,
          "Axel::loc(string) should select its labeled registry");
   const auto by_label = axel.align_depth(Slot({as_note("test"), as_note("train")}));
-  expect(to_i64(slot_cell(by_label.registry(0).fields("ids"), 0)) == 10,
+  expect(to_i64(slot_cell(by_label.registry(0).tracks("ids"), 0)) == 10,
          "Axel::align_depth should reorder registries with their labels");
-  expect(to_i64(slot_cell(axel.label().sort().registry(0).fields("ids"), 0)) == 10,
+  expect(to_i64(slot_cell(axel.label().sort().registry(0).tracks("ids"), 0)) == 10,
          "Axel::label().sort should order registries by label");
-  expect(to_i64(slot_cell(axel.sort_depth(false).registry(0).fields("ids"), 0)) == 1,
+  expect(to_i64(slot_cell(axel.sort_depth(false).registry(0).tracks("ids"), 0)) == 1,
          "Axel::sort_depth(descending) should order registries by label");
   expect(!axel.label().reset().label().has(), "Axel::label().reset should remove depth labels");
   expect(to_i64(slot_cell(axel.label().range().label().values(), 1)) == 1,
@@ -1278,16 +1278,16 @@ void test_axel_methods() {
   expect_pluss_error([&] { (void)axel.align_depth(Slot({as_note("missing")})); },
                      "Axel::align_depth must report an unknown label as pluss::Error");
   const auto mixed_labels = axel.relabel_depth(Slot({as_note("train"), as_series_i64(7)}));
-  expect(to_i64(slot_cell(mixed_labels.loc(std::int64_t{7}).fields("ids"), 0)) == 10,
+  expect(to_i64(slot_cell(mixed_labels.loc(std::int64_t{7}).tracks("ids"), 0)) == 10,
          "Axel::loc(int64) should select a numeric label in a mixed label slot");
   expect(to_i64(slot_cell(mixed_labels.align_depth(Slot({as_series_i64(7), as_note("train")}))
-                              .registry(0).fields("ids"), 0)) == 10,
+                              .registry(0).tracks("ids"), 0)) == 10,
          "Axel::align_depth should match mixed depth labels by kind and value");
   const auto day_labels = Slot({pluss::make_timeline({"2024-01-01T00:00:00Z"}),
                                 pluss::make_timeline({"2024-01-02T00:00:00Z"})});
   expect(to_i64(slot_cell(axel.relabel_depth(day_labels)
                               .loc(pluss::make_timeline({"2024-01-02T00:00:00Z"}))
-                              .fields("ids"), 0)) == 10,
+                              .tracks("ids"), 0)) == 10,
          "Axel::loc(Timeline) should select its labeled registry");
   expect_pluss_error([&] { (void)mixed_labels.sort_depth(); },
                      "Axel::sort_depth must reject mixed labels without an ordering policy");
@@ -1306,8 +1306,8 @@ void test_axel_methods() {
   expect(axel.has("ids"), "Axel::has should scan registries");
   expect(!axel.has("missing"), "Axel::has should return false for absent fields");
 
-  const auto selected = axel.fields({"ids"});
-  expect(selected.registry(0).nfields() == 1, "Axel::fields should project keys");
+  const auto selected = axel.tracks({"ids"});
+  expect(selected.registry(0).nfields() == 1, "Axel::tracks should project keys");
   const auto dropped = axel.drop({"city"});
   expect(!dropped.registry(0).contains("city"), "Axel::drop should delegate to Registry");
   const auto renamed = axel.rename("city", "town");
@@ -1315,17 +1315,17 @@ void test_axel_methods() {
 
   const auto applied = axel.map_registries([](const Registry& reg) {
     if (!reg.contains("ids")) return reg;
-    return reg.assign("ids", reg.fields("ids").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
+    return reg.assign("ids", reg.tracks("ids").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
       if (is_series(v)) return as_series_i64(to_i64(v) * 2);
       return v;
     }));
   });
-  expect(to_i64(slot_cell(applied.registry(0).fields("ids"), 0)) == 2, "Axel::map_registries(set) mismatch");
+  expect(to_i64(slot_cell(applied.registry(0).tracks("ids"), 0)) == 2, "Axel::map_registries(set) mismatch");
   const auto value_mapped = axel.map([](const pluss::scribble::SlotValue& value) {
     if (is_series(value)) return as_series_i64(to_i64(value) * 2);
     return value;
   });
-  expect(to_i64(slot_cell(value_mapped.registry(0).fields("ids"), 0)) == 2,
+  expect(to_i64(slot_cell(value_mapped.registry(0).tracks("ids"), 0)) == 2,
          "Axel::map did not apply the callback to values");
 
   const auto nullable_axel = Axel({
@@ -1338,35 +1338,35 @@ void test_axel_methods() {
           {"city", Slot({as_note("Tema"), pluss::series::null, as_note("Tamale")})},
       }),
   });
-  const auto ax_nulls = nullable_axel.fields({"score"}).isnull();
-  expect(to_bool(slot_cell(ax_nulls.registry(0).fields("score"), 1)), "Axel::fields(...).isnull should delegate to Registry");
-  const auto ax_filled = nullable_axel.fields({"score"}).fillnull(0.0);
-  expect(to_f64(slot_cell(ax_filled.registry(1).fields("score"), 2)) == 0.0,
-         "Axel::fields(...).fillnull(double) should delegate to Registry");
-  const auto ax_filled_accessor = nullable_axel.fields({"score"}).fillnull(0.0);
-  expect(to_f64(slot_cell(ax_filled_accessor.registry(1).fields("score"), 2)) == 0.0,
-         "Axel::fields(...).fillnull should delegate to Registry");
-  const auto ax_dropnull = nullable_axel.fields({"score"}).dropnull();
-  expect(ax_dropnull.registry(0).fields("score").size() == 2,
-         "Axel::fields(...).dropnull should delegate to Registry");
-  expect(to_f64(slot_cell(nullable_axel.fields({"score"}).ffill().registry(0).fields("score"), 1)) == 1.0,
+  const auto ax_nulls = nullable_axel.tracks({"score"}).isnull();
+  expect(to_bool(slot_cell(ax_nulls.registry(0).tracks("score"), 1)), "Axel::tracks(...).isnull should delegate to Registry");
+  const auto ax_filled = nullable_axel.tracks({"score"}).fillnull(0.0);
+  expect(to_f64(slot_cell(ax_filled.registry(1).tracks("score"), 2)) == 0.0,
+         "Axel::tracks(...).fillnull(double) should delegate to Registry");
+  const auto ax_filled_accessor = nullable_axel.tracks({"score"}).fillnull(0.0);
+  expect(to_f64(slot_cell(ax_filled_accessor.registry(1).tracks("score"), 2)) == 0.0,
+         "Axel::tracks(...).fillnull should delegate to Registry");
+  const auto ax_dropnull = nullable_axel.tracks({"score"}).dropnull();
+  expect(ax_dropnull.registry(0).tracks("score").size() == 2,
+         "Axel::tracks(...).dropnull should delegate to Registry");
+  expect(to_f64(slot_cell(nullable_axel.tracks({"score"}).ffill().registry(0).tracks("score"), 1)) == 1.0,
          "Axel::ffill should fill within each registry");
-  expect(to_f64(slot_cell(nullable_axel.fields({"score"}).bfill().registry(0).fields("score"), 1)) == 3.0,
+  expect(to_f64(slot_cell(nullable_axel.tracks({"score"}).bfill().registry(0).tracks("score"), 1)) == 3.0,
          "Axel::bfill should fill within each registry");
-  const auto ax_upper = nullable_axel.fields({"city"}).nt().upper();
-  expect(to_string_value(slot_cell(ax_upper.registry(0).fields("city"), 0)) == "ACCRA",
-         "Axel::fields(...).nt().upper should delegate to Registry");
+  const auto ax_upper = nullable_axel.tracks({"city"}).nt().upper();
+  expect(to_string_value(slot_cell(ax_upper.registry(0).tracks("city"), 0)) == "ACCRA",
+         "Axel::tracks(...).nt().upper should delegate to Registry");
 
-  const auto ax_distinct = axel.fields({"city"}).distinct();
-  expect(ax_distinct.registry(0).fields("city").size() == 3, "Axel::distinct(fields) should delegate to Registry");
-  const auto ax_ndistinct = axel.fields({"city"}).ndistinct();
-  expect(to_i64(slot_cell(ax_ndistinct.registry(0).fields("city"), 0)) == 3,
+  const auto ax_distinct = axel.tracks({"city"}).distinct();
+  expect(ax_distinct.registry(0).tracks("city").size() == 3, "Axel::distinct(fields) should delegate to Registry");
+  const auto ax_ndistinct = axel.tracks({"city"}).ndistinct();
+  expect(to_i64(slot_cell(ax_ndistinct.registry(0).tracks("city"), 0)) == 3,
          "Axel::ndistinct(fields) should delegate to Registry");
-  const auto ax_cast = axel.fields({"ids"}).cast().note();
-  expect(is_note(slot_cell(ax_cast.registry(0).fields("ids"), 0)), "Axel::cast(fields) should delegate to Registry");
-  const auto ax_cast_accessor = axel.fields({"ids"}).cast().note();
-  expect(is_note(slot_cell(ax_cast_accessor.registry(0).fields("ids"), 0)),
-         "Axel::fields(...).cast().note should delegate to Registry");
+  const auto ax_cast = axel.tracks({"ids"}).cast().note();
+  expect(is_note(slot_cell(ax_cast.registry(0).tracks("ids"), 0)), "Axel::cast(fields) should delegate to Registry");
+  const auto ax_cast_accessor = axel.tracks({"ids"}).cast().note();
+  expect(is_note(slot_cell(ax_cast_accessor.registry(0).tracks("ids"), 0)),
+         "Axel::tracks(...).cast().note should delegate to Registry");
   const auto ax_fieldaxis = nullable_axel.fieldaxis().note();
   expect(ax_fieldaxis.registry(0).contains("city") && !ax_fieldaxis.registry(0).contains("score"),
          "Axel::fieldaxis().note should project per-registry note fields");
@@ -1407,13 +1407,13 @@ void test_axel_persistence() {
   const auto restored = Axel::load(path.string());
   expect(restored.depth() == 2 && restored.minfields() == 1 && restored.maxfields() == 2,
          "Axel snapshot should preserve ragged depth and field counts");
-  expect(restored.registry(0).fields("mixed").size() == 5 && restored.registry(0).fields("short").size() == 2,
+  expect(restored.registry(0).tracks("mixed").size() == 5 && restored.registry(0).tracks("short").size() == 2,
          "Axel snapshot should preserve ragged field lengths");
-  expect(to_i64(slot_cell(restored.registry(0).fields("mixed"), 0)) == 7 &&
-             to_string_value(slot_cell(restored.registry(0).fields("mixed"), 1)) == "café" &&
-             is_null_value(slot_cell(restored.registry(0).fields("mixed"), 2)) &&
-             slot_cell(restored.registry(0).fields("mixed"), 3).kind() == SlotKind::Timeline &&
-             slot_cell(restored.registry(0).fields("mixed"), 4).kind() == SlotKind::Duration,
+  expect(to_i64(slot_cell(restored.registry(0).tracks("mixed"), 0)) == 7 &&
+             to_string_value(slot_cell(restored.registry(0).tracks("mixed"), 1)) == "café" &&
+             is_null_value(slot_cell(restored.registry(0).tracks("mixed"), 2)) &&
+             slot_cell(restored.registry(0).tracks("mixed"), 3).kind() == SlotKind::Timeline &&
+             slot_cell(restored.registry(0).tracks("mixed"), 4).kind() == SlotKind::Duration,
          "Axel snapshot should preserve mixed cells and nulls");
   expect(restored.registry(0).title() == "first slice" && restored.registry(0).ragged().has_value() &&
              restored.registry(0).kinds().has_value(),
@@ -1437,9 +1437,9 @@ void test_axel_persistence() {
   const auto packed_path = write_temp_text_file("axel_packed_roundtrip", "plax", "");
   Axel({labeled}).save(packed_path.string());
   const auto packed_back = Axel::load(packed_path.string()).registry(0);
-  expect(packed_back.fields("measure").kind() == SlotKind::Series && packed_back.fields("measure").size() == 128 &&
-             is_null_value(slot_cell(packed_back.fields("measure"), 37)) &&
-             to_f64(slot_cell(packed_back.fields("measure"), 38)) == 38.0 &&
+  expect(packed_back.tracks("measure").kind() == SlotKind::Series && packed_back.tracks("measure").size() == 128 &&
+             is_null_value(slot_cell(packed_back.tracks("measure"), 37)) &&
+             to_f64(slot_cell(packed_back.tracks("measure"), 38)) == 38.0 &&
              packed_back.labels().has(),
          "Axel snapshot should round-trip a packed column, its validity mask, and state labels");
 
@@ -1455,7 +1455,7 @@ void test_axel_persistence() {
          "large mixed Slot should retain grouped storage before persistence");
   const auto grouped_path = write_temp_text_file("axel_grouped_roundtrip", "plax", "");
   Axel({Registry({{"mixed", grouped}})}).save(grouped_path.string());
-  const auto grouped_back = Axel::load(grouped_path.string()).registry(0).fields("mixed");
+  const auto grouped_back = Axel::load(grouped_path.string()).registry(0).tracks("mixed");
   expect(pluss::scribble::detail::slot_packed_view(grouped_back).has_value() && grouped_back.size() == 96 &&
              to_i64(slot_cell(grouped_back, 3)) == 3 &&
              to_string_value(slot_cell(grouped_back, 4)) == "entry4" &&
@@ -1651,7 +1651,7 @@ void test_slot_value_cells() {
 
   // Registry and Catalog take Pluss columns directly, as DataFrame does.
   const pluss::scribble::Registry rg({{"ages", pluss::make_series({23, 45, 24})}, {"names", pluss::make_note({"Ama", "Kofi"})}});
-  expect(rg.fields("ages").size() == 3 && rg.fields("names").size() == 2, "Registry from Pluss columns");
+  expect(rg.tracks("ages").size() == 3 && rg.tracks("names").size() == 2, "Registry from Pluss columns");
   const pluss::kindle::Catalog ct({{"ages", pluss::make_series({23, 45, 24})}, {"names", pluss::make_note({"Ama", "Kofi"})}});
   expect(ct.keys("ages").size() == 3 && ct.keys("names").size() == 2, "Catalog from Pluss columns");
 }
@@ -1680,7 +1680,7 @@ void test_slot_mix() {
   // A one-kind mix is that kind's Slot; it goes straight into a Registry.
   expect(Slot::mix({1, 2, 3}).ptype() == "Series", "mix: one kind is that kind");
   const pluss::scribble::Registry rg({{"items", Slot::mix({"kofi", "2025-11-11", 2.34, "Claude"})}});
-  expect(rg.fields("items").size() == 4, "mix: a Registry field");
+  expect(rg.tracks("items").size() == 4, "mix: a Registry field");
   expect_pluss_error([&] { (void)Slot::mix({"2025-13-45"}); }, "mix: an ISO-shaped but invalid date raises");
 }
 
@@ -1701,8 +1701,8 @@ void test_slot_kind_policy_accessors() {
          "nt(note_only).length gives number cells null");
   expect_pluss_error([&] { (void)mixed.nt(P::series_only); }, "nt() needs a choice naming Note cells");
   const auto parts = mixed.nt(P::note_only).split(",");
-  expect(!parts.fields().empty(), "nt(note_only).split gives fields");
-  const auto first = parts.fields(parts.fields().front());
+  expect(!parts.tracks().empty(), "nt(note_only).split gives fields");
+  const auto first = parts.tracks(parts.tracks().front());
   expect(first.size() == mixed.size() && is_null_value(slot_cell(first, 1)), "split rows of number cells are null");
 
   // tl(): time cells only.
@@ -1733,7 +1733,7 @@ void test_slot_kind_policy_accessors() {
   // describe, group, mode by kind.
   expect(mixed.describe(false, P::series_only).size() > 0, "describe(series_only)");
   const auto totals = mixed.group({}, P::series_only).by(Slot({nt("a"), nt("a"), nt("b"), nt("a"), nt("a")})).sum();
-  expect(!totals.fields().empty(), "group(series_only) takes the key at the same cells");
+  expect(!totals.tracks().empty(), "group(series_only) takes the key at the same cells");
   const auto modes = Slot({f(2.0), nt("x"), f(2.0), nt("x"), nt("y")}).mode(true, P::by_kind);
   expect(modes.size() == 2 && to_f64(slot_cell(modes, 0)) == 2.0 && to_string_value(slot_cell(modes, 1)) == "x", "mode(by_kind)");
   expect_pluss_error([&] { (void)modes.mode(false, P::by_kind); }, "mode by_kind needs drop_nulls");

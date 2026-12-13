@@ -251,25 +251,25 @@ int main() {
   // 1. combine keeps both versions of a clashing field (the second under a suffix); it does not override.
   auto both = defaults.combine(site, "_site");
   std::cout << "combine keeps both:";
-  for (const auto &name : both.fields()) std::cout << " " << name;
+  for (const auto &name : both.tracks()) std::cout << " " << name;
   std::cout << "\n";
 
   // 2. Layering is overriding: set each field of a higher layer over the layer below, lowest priority first.
   const auto overlay = [](Registry base, const Registry &top) {
-    for (const auto &name : top.fields()) base = base.assign(name, *top.get(name));
+    for (const auto &name : top.tracks()) base = base.assign(name, *top.get(name));
     return base;
   };
   auto merged = overlay(overlay(defaults, site), user);
   std::map<std::string, std::string> source;
-  for (const auto &name : defaults.fields()) source[name] = "defaults";
-  for (const auto &name : site.fields()) source[name] = "site";
-  for (const auto &name : user.fields()) source[name] = "user";
+  for (const auto &name : defaults.tracks()) source[name] = "defaults";
+  for (const auto &name : site.tracks()) source[name] = "site";
+  for (const auto &name : user.tracks()) source[name] = "user";
   const auto value_of = [&](const Registry &r, const std::string &key) -> std::string {
     const auto cell = r.get(key)->values().front();
     if (std::holds_alternative<pluss::Note>(cell)) return std::string(std::get<pluss::Note>(cell).at(0));
     return std::to_string(static_cast<int>(std::get<pluss::Series>(cell).items<double>()[0]));
   };
-  for (const auto &name : std::set<std::string>(merged.fields().begin(), merged.fields().end()))
+  for (const auto &name : std::set<std::string>(merged.tracks().begin(), merged.tracks().end()))
     std::cout << "  " << name << " = " << value_of(merged, name) << "   (from " << source.at(name) << ")\n";
 
   // 3. Validate: required settings must be present.

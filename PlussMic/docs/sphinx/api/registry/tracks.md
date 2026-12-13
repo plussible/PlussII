@@ -1,28 +1,28 @@
 <!-- pluss-hand-authored -->
 <!-- pluss-signature-hash: e5c01407d3d4 -->
 
-# Registry::fields
+# Registry::tracks
 
 [Back to Registry API Reference](../../registry_api_reference)
 
 ## Signatures
 
 ```cpp
-const std::vector<std::string>& Registry::fields() const
-Slot Registry::fields(std::string_view key) const
-Registry Registry::fields(std::span<const std::string_view> keys) const
-Registry Registry::fields(std::initializer_list<std::string_view> keys) const
+const std::vector<std::string>& Registry::tracks() const
+Slot Registry::tracks(std::string_view key) const
+Registry Registry::tracks(std::span<const std::string_view> keys) const
+Registry Registry::tracks(std::initializer_list<std::string_view> keys) const
 template <class NameRange>
-Registry Registry::fields(const NameRange& keys) const
+Registry Registry::tracks(const NameRange& keys) const
 ```
 
 ## What It Does
 
-`fields()` has two roles:
+`tracks()` has two roles:
 
-- `fields()` with no argument returns the registry's field names.
-- `fields("name")` returns one `Slot`.
-- `fields(keys)` with a multi-name list returns a projected `Registry` containing only those fields, in the requested order.
+- `tracks()` with no argument returns the registry's field names.
+- `tracks("name")` returns one `Slot`.
+- `tracks(keys)` with a multi-name list returns a projected `Registry` containing only those fields, in the requested order.
 
 This keeps `Registry` aligned with the table and kindle stacks:
 
@@ -33,11 +33,11 @@ This keeps `Registry` aligned with the table and kindle stacks:
 That gives you both direct slot work and projection-first registry work:
 
 ```cpp
-auto slot = rg.fields("city").nt().upper();
+auto slot = rg.tracks("city").nt().upper();
 ```
 
 ```cpp
-auto out = rg.fields({"city"}).nt().upper();
+auto out = rg.tracks({"city"}).nt().upper();
 ```
 
 The first example returns a `Slot`. The second returns a one-field `Registry`.
@@ -75,7 +75,7 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
 });
 
-for (const auto& name : rg.fields()) std::cout << name << " ";
+for (const auto& name : rg.tracks()) std::cout << name << " ";
 ```
 
 ### Output
@@ -92,7 +92,7 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
 });
 
-auto out = rg.fields("city").nt().upper();
+auto out = rg.tracks("city").nt().upper();
 std::cout << std::get<pluss::Note>(out.at(0)).at(0);
 ```
 
@@ -110,8 +110,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
 });
 
-auto out = rg.fields({"city"}).nt().upper();
-std::cout << out.nfields() << " " << std::get<pluss::Note>(out.fields("city").at(0)).at(0);
+auto out = rg.tracks({"city"}).nt().upper();
+std::cout << out.nfields() << " " << std::get<pluss::Note>(out.tracks("city").at(0)).at(0);
 ```
 
 ### Output
@@ -123,7 +123,7 @@ std::cout << out.nfields() << " " << std::get<pluss::Note>(out.fields("city").at
 ## Notes
 
 - Unknown field names throw.
-- `fields(keys)` is projection, not a hidden accessor binder.
+- `tracks(keys)` is projection, not a hidden accessor binder.
 
 ## See Also
 

@@ -178,22 +178,22 @@ const std::vector<std::string>& Registry::field_names() const {
   return keys();
 }
 
-const std::vector<std::string>& Registry::fields() const {
+const std::vector<std::string>& Registry::tracks() const {
   return keys();
 }
 
 // The field's slot, labelled with the field's name, as DataFrame::features(name) labels its column: it prints
 // "Name: field_0, ptype: ...".
-Slot Registry::fields(std::string_view key) const {
+Slot Registry::tracks(std::string_view key) const {
   return slot(key).name(std::string(key));
 }
 
-Registry Registry::fields(std::span<const std::string_view> keys_sel) const {
+Registry Registry::tracks(std::span<const std::string_view> keys_sel) const {
   return project(keys_sel);
 }
 
-Registry Registry::fields(std::initializer_list<std::string_view> keys_sel) const {
-  return fields(std::span<const std::string_view>(keys_sel.begin(), keys_sel.size()));
+Registry Registry::tracks(std::initializer_list<std::string_view> keys_sel) const {
+  return tracks(std::span<const std::string_view>(keys_sel.begin(), keys_sel.size()));
 }
 
 RegistryFieldAxisAccessor Registry::fieldaxis() const {
@@ -201,19 +201,19 @@ RegistryFieldAxisAccessor Registry::fieldaxis() const {
 }
 
 RegistryCastAccessor Registry::cast() const {
-  return RegistryCastAccessor(*this, fields(), {});
+  return RegistryCastAccessor(*this, tracks(), {});
 }
 
 RegistryCastAccessor Registry::cast(const pluss::table::ShelfCastOptions& options) const {
-  return RegistryCastAccessor(*this, fields(), options);
+  return RegistryCastAccessor(*this, tracks(), options);
 }
 
 RegistryNoteAccessor Registry::nt() const {
-  return RegistryNoteAccessor(*this, fields());
+  return RegistryNoteAccessor(*this, tracks());
 }
 
 RegistryTimelineAccessor Registry::tl() const {
-  return RegistryTimelineAccessor(*this, fields());
+  return RegistryTimelineAccessor(*this, tracks());
 }
 
 bool Registry::contains(std::string_view key) const {
@@ -252,7 +252,7 @@ bool Registry::contains_any(std::initializer_list<std::string_view> keys_probe) 
 Slot Registry::slot(std::string_view key) const {
   PLUSS_CHECK(defined(), "Registry: undefined handle");
   auto it = impl_ref_().name_to_pos_.find(key);
-  PLUSS_CHECK(it != impl_ref_().name_to_pos_.end(), "Registry: field '" + std::string(key) + "' not found", key, fields());
+  PLUSS_CHECK(it != impl_ref_().name_to_pos_.end(), "Registry: field '" + std::string(key) + "' not found", key, tracks());
   return impl_ref_().slots_[static_cast<std::size_t>(it->second)];
 }
 
@@ -273,24 +273,24 @@ std::vector<Slot> Registry::slots() const {
 }
 
 Registry Registry::project(std::span<const std::string_view> fields_sel) const {
-  return project_registry_fields(*this, normalize_names(fields_sel), "Registry::fields");
+  return project_registry_fields(*this, normalize_names(fields_sel), "Registry::tracks");
 }
 
 Registry Registry::project(const std::vector<std::string>& fields_sel) const {
-  return project_registry_fields(*this, normalize_names(fields_sel), "Registry::fields");
+  return project_registry_fields(*this, normalize_names(fields_sel), "Registry::tracks");
 }
 
 Registry Registry::transform_fields(std::span<const std::string_view> fields_sel,
                                     const std::function<Slot(const Slot&)>& fn) const {
   PLUSS_CHECK(defined(), "Registry: undefined handle");
-  PLUSS_CHECK(static_cast<bool>(fn), "Registry::fields().map: fn is empty");
+  PLUSS_CHECK(static_cast<bool>(fn), "Registry::tracks().map: fn is empty");
   const auto names = normalize_names(fields_sel);
-  PLUSS_CHECK(!names.empty(), "Registry::fields: at least one field is required");
+  PLUSS_CHECK(!names.empty(), "Registry::tracks: at least one field is required");
   Registry out = *this;
   for (const auto& name : names) {
-    PLUSS_CHECK(contains(name), "Registry::fields: unknown field '" + name + "'", name, fields());
+    PLUSS_CHECK(contains(name), "Registry::tracks: unknown field '" + name + "'", name, tracks());
     auto transformed = fn(slot(name));
-    PLUSS_CHECK(transformed.defined(), "Registry::fields().map: function returned undefined Slot");
+    PLUSS_CHECK(transformed.defined(), "Registry::tracks().map: function returned undefined Slot");
     out.set_slot_(name, transformed);
   }
   return out;
@@ -344,7 +344,7 @@ Registry Registry::drop(std::span<const std::string_view> keys_drop) const {
   const auto names = normalize_names(keys_drop);
   std::unordered_set<std::string> drop_set(names.begin(), names.end());
   for (const auto& n : names) {
-    PLUSS_CHECK(contains(n), "Registry::drop: unknown key '" + n + "'", n, fields());
+    PLUSS_CHECK(contains(n), "Registry::drop: unknown key '" + n + "'", n, tracks());
   }
   return detail::RegistryAccess::each(*this, [&](detail::RegistryField f) -> std::optional<detail::RegistryField> {
     if (drop_set.contains(f.name)) return std::nullopt;
@@ -361,7 +361,7 @@ Registry Registry::drop(const std::vector<std::string>& keys_drop) const {
   const auto names = normalize_names(keys_drop);
   std::unordered_set<std::string> drop_set(names.begin(), names.end());
   for (const auto& n : names) {
-    PLUSS_CHECK(contains(n), "Registry::drop: unknown key '" + n + "'", n, fields());
+    PLUSS_CHECK(contains(n), "Registry::drop: unknown key '" + n + "'", n, tracks());
   }
   return detail::RegistryAccess::each(*this, [&](detail::RegistryField f) -> std::optional<detail::RegistryField> {
     if (drop_set.contains(f.name)) return std::nullopt;
@@ -596,7 +596,7 @@ Registry::LetSlot& Registry::LetSlot::operator=(const Slot& value) {
 Registry::LetSlot& Registry::LetSlot::operator=(const Registry& single_field) {
   PLUSS_CHECK(single_field.defined() && single_field.nfields() == 1,
               "Registry::set(\"" + field_ + "\"): assigning a registry needs exactly one field");
-  owner_->set_slot_(field_, single_field.fields(single_field.fields().front()));
+  owner_->set_slot_(field_, single_field.tracks(single_field.tracks().front()));
   return *this;
 }
 
@@ -617,7 +617,7 @@ Registry::LetSlots& Registry::LetSlots::operator=(const Registry& other) {
   PLUSS_CHECK(other.defined() && static_cast<std::size_t>(other.nfields()) == fields_.size(),
               "Registry::set(fields): the registry needs one field per name");
   std::vector<Slot> values;
-  for (const auto& name : other.fields()) values.push_back(other.fields(name));
+  for (const auto& name : other.tracks()) values.push_back(other.tracks(name));
   return *this = values;
 }
 

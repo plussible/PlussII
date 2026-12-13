@@ -33,7 +33,7 @@ auto r1 = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
 });
 auto axel = pluss::scribble::Axel({r0, r1});
-auto cast = axel.fields({"ids"}).cast();
+auto cast = axel.tracks({"ids"}).cast();
 
 auto out = cast.duration();
 std::cout << out;

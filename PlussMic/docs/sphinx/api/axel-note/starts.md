@@ -41,8 +41,8 @@ Example 1. Check which city names start with `"Ac"`.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().starts("Ac");
-auto city = out.registry(0).fields("city");
+auto out = axel.tracks({"city"}).nt().starts("Ac");
+auto city = out.registry(0).tracks("city");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(city.at(1)).host<bool>()[0];

@@ -27,7 +27,7 @@ Unlike the field-scoped mutation methods (`push(key, ...)`, `keep(key, ...)`,
 `morph(key, ...)`, `concat(key, ...)`), `cast()` takes no `key` argument — it
 always operates on **every** field of the registry it's called on. To cast only
 some fields, call `cast()` on a narrower, projected registry instead:
-`rg.fields({"id"}).cast().note()`.
+`rg.tracks({"id"}).cast().note()`.
 ```
 
 ## Parameters
@@ -53,7 +53,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.cast().note();
-std::cout << out.fields("id").to_json();
+std::cout << out.tracks("id").to_json();
 ```
 
 ### Output
@@ -78,8 +78,8 @@ auto rg = pluss::scribble::Registry({
     {"population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200)})},
 });
 
-auto id_as_note = rg.fields({"id"}).cast().note();
-std::cout << id_as_note.fields("id").to_json();
+auto id_as_note = rg.tracks({"id"}).cast().note();
+std::cout << id_as_note.tracks("id").to_json();
 ```
 
 ### Output
@@ -106,7 +106,7 @@ std::cout << id_as_note.fields("id").to_json();
 
 ## See Also
 
-- [`Registry::fields`](fields.md): project down to specific fields before
+- [`Registry::tracks`](tracks.md): project down to specific fields before
   casting, per the important callout above.
 - [`Registry::nt`](nt.md) / [`Registry::tl`](tl.md): the sibling entry points
   for text and datetime operations, following the same every-field binding

@@ -45,8 +45,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra City"), pluss::make_note("TEMA town")})},
 });
 
-auto out = rg.fields({"city"}).nt().casefold();
-auto city = out.fields("city");
+auto out = rg.tracks({"city"}).nt().casefold();
+auto city = out.tracks("city");
 std::cout << std::get<pluss::Note>(city.at(0)).at(0) << " | "
           << std::get<pluss::Note>(city.at(1)).at(0);
 ```
@@ -58,7 +58,7 @@ accra city | tema town
 ```
 
 Example 2. `nt()` with no projection binds *every* field of the registry —
-scope it with [`fields(keys)`](../registry/fields.md) first if only some
+scope it with [`tracks(keys)`](../registry/tracks.md) first if only some
 fields should be affected.
 
 ```cpp
@@ -68,8 +68,8 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.nt().casefold();
-std::cout << std::get<pluss::Note>(out.fields("city").at(0)).at(0) << " "
-          << std::get<pluss::Note>(out.fields("country").at(0)).at(0);
+std::cout << std::get<pluss::Note>(out.tracks("city").at(0)).at(0) << " "
+          << std::get<pluss::Note>(out.tracks("country").at(0)).at(0);
 ```
 
 ### Output

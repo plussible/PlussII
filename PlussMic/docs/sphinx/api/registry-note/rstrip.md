@@ -44,8 +44,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("  Accra  ")})},
 });
 
-auto out = rg.fields({"city"}).nt().rstrip();
-std::cout << "'" << std::get<pluss::Note>(out.fields("city").at(0)).at(0) << "'";
+auto out = rg.tracks({"city"}).nt().rstrip();
+std::cout << "'" << std::get<pluss::Note>(out.tracks("city").at(0)).at(0) << "'";
 ```
 
 ### Output
@@ -65,8 +65,8 @@ auto rg = pluss::scribble::Registry({
     {"code", pluss::scribble::Slot({pluss::make_note("xxAccraxx")})},
 });
 
-auto out = rg.fields({"code"}).nt().rstrip("x");
-std::cout << std::get<pluss::Note>(out.fields("code").at(0)).at(0);
+auto out = rg.tracks({"code"}).nt().rstrip("x");
+std::cout << std::get<pluss::Note>(out.tracks("code").at(0)).at(0);
 ```
 
 ### Output

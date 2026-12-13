@@ -970,7 +970,7 @@ void test_bundelize_and_tabelize_interop() {
          "Registry::tabelize() should preserve numeric values");
 
   const auto from_catalog_scribble = catalog.scribbelize();
-  expect(from_catalog_scribble.fields() == std::vector<std::string>({"id", "city", "sales"}),
+  expect(from_catalog_scribble.tracks() == std::vector<std::string>({"id", "city", "sales"}),
          "Catalog::scribbelize() should preserve key names");
 
   const auto atlas = Atlas({orders, orders.title("copy")});

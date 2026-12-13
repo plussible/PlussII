@@ -60,8 +60,8 @@ replacement.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("banana")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().replace("a", "o");
-std::cout << std::get<pluss::Note>(out.registry(0).fields("city").at(0)).at(0);
+auto out = axel.tracks({"city"}).nt().replace("a", "o");
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("city").at(0)).at(0);
 ```
 
 ### Output
@@ -82,8 +82,8 @@ auto axel = pluss::scribble::Axel({r0});
 
 pluss::table::TextOptions opts;
 opts.case_sensitive = false;
-auto out = axel.fields({"city"}).nt().replace("A", "o", opts);
-std::cout << std::get<pluss::Note>(out.registry(0).fields("city").at(0)).at(0);
+auto out = axel.tracks({"city"}).nt().replace("A", "o", opts);
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("city").at(0)).at(0);
 ```
 
 ### Output

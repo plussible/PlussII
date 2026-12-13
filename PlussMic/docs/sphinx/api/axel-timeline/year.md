@@ -38,8 +38,8 @@ Example 1. Extract the year from two timestamps in the same year.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().year();
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().year();
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::get<pluss::Series>(ts.at(0)).host<std::int64_t>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<std::int64_t>()[0];
 ```
@@ -59,7 +59,7 @@ std::cout << std::get<pluss::Series>(ts.at(0)).host<std::int64_t>()[0] << " "
   non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
 - Bound via [`Axel::tl()`](../axel/tl.md), which binds every field of
   every frame unless you project first with
-  [`fields(keys)`](../axel/fields.md).
+  [`tracks(keys)`](../axel/tracks.md).
 
 ## See Also
 

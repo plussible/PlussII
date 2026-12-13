@@ -19,10 +19,10 @@ bound to this `Axel`, for reinterpreting every field's `Slot` values as
 a specific target kind (`Series`, `Note`, `Timeline`, or `TimeIndex`)
 across the whole depth stack.
 
-```{important} Scope with `fields()` first, not with `cast()`'s own parameters
+```{important} Scope with `tracks()` first, not with `cast()`'s own parameters
 `cast()` itself takes no field names — it always acts on *every* field
 of every frame. To cast only one field, chain
-`axel.fields({"..."}).cast()` instead, exactly like
+`axel.tracks({"..."}).cast()` instead, exactly like
 [`Axel::nt`](nt.md) and [`Axel::tl`](tl.md).
 ```
 
@@ -50,8 +50,8 @@ auto r0 = pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_
 auto r1 = pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})}});
 auto axel = pluss::scribble::Axel({r0, r1});
 
-auto out = axel.fields({"ids"}).cast().note();
-std::cout << std::get<pluss::Note>(out.registry(0).fields("ids").at(0)).at(0);
+auto out = axel.tracks({"ids"}).cast().note();
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("ids").at(0)).at(0);
 ```
 
 ### Output
@@ -63,7 +63,7 @@ std::cout << std::get<pluss::Note>(out.registry(0).fields("ids").at(0)).at(0);
 ## Notes
 
 - `cast()` with no field scope applies to every field of every frame —
-  scope it first with [`fields()`](fields.md) to affect only specific
+  scope it first with [`tracks()`](tracks.md) to affect only specific
   fields, the same idiom used for [`nt()`](nt.md) and [`tl()`](tl.md).
 - Requires `defined()` — an undefined handle throws
   `"Axel: undefined handle"`.
@@ -72,7 +72,7 @@ std::cout << std::get<pluss::Note>(out.registry(0).fields("ids").at(0)).at(0);
 
 - [`AxelCastAccessor` API Reference](../../axel_cast_accessor_api_reference):
   every method available on the returned accessor.
-- [`Axel::fields`](fields.md): narrow to a specific field before
+- [`Axel::tracks`](tracks.md): narrow to a specific field before
   casting it.
 
 <div class="pluss-inline-prev-next">

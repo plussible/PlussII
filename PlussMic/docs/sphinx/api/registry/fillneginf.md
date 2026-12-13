@@ -59,7 +59,7 @@ auto x_b = Slot({
 auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.fillneginf(-1000.0);
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 ```
 
 ### Output
@@ -102,9 +102,9 @@ auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.fillneginf(-1000.0);
 auto still_null = out.isnull();
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 std::cout << "isnull\n";
-std::cout << still_null.fields("a") << "\n" << still_null.fields("b") << "\n";
+std::cout << still_null.tracks("a") << "\n" << still_null.tracks("b") << "\n";
 ```
 
 ### Output
@@ -163,7 +163,7 @@ auto x_b = Slot({
 auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 ```
 
 ### Output

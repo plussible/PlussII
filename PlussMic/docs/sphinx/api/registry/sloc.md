@@ -53,7 +53,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.sloc(1);
-auto ids = out.fields("id");
+auto ids = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";
@@ -76,7 +76,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.sloc(0, 2);
-auto ids = out.fields("id");
+auto ids = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";

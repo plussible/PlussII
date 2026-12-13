@@ -42,7 +42,7 @@ Verified from one-line bodies.
 | Registry | `slice` / `sloc` | `sloc(i)` is `slice(i, i + 1)` |
 | Registry | `maxstate` / `height` | |
 | Registry | `slot_sizes` / `sizes` | |
-| Registry | `keys` / `field_names` / `fields()` | same vector; `keys`, `field_names`, `slot`, `get_slot`, `slots`, `set_slot(s)` are private |
+| Registry | `keys` / `field_names` / `tracks()` | same vector; `keys`, `field_names`, `slot`, `get_slot`, `slots`, `set_slot(s)` are private |
 | Shelf | `fillnull` / `replace(null, v)`; `eq` / `has(v)`; `ncases` / `size`; `clear_labels` / `clear_caselbl`; `with_labels` / `caselbl`; `has_labels` / `has_caselbl` | |
 | Stream | `arrange` / `sort`; `slice` / `view`; `size` / `ncases` / `nrecords`; `has_meta("name")` / `named`; `to_shelf` / `extract`... | |
 | Slot | `concat` / `append`; `arrange` / `sort`; `slice` / `view`; `size` / `ncases`; `tabelize` / `as_series` / `as_note` / `as_timeline` / `as_duration` (typed views of one call) | |
@@ -53,9 +53,9 @@ Verified from one-line bodies.
 |---|---|---|---|---|
 | number of columns | `nfeatures`, `width` | `nkeys`, `nstreams`, `size`, `width` | `nfields`, `size`, `width` | n/a |
 | number of rows | `ncases`, `height` | `nentries` (raises if ragged), `maxentries`, `height` | `nstate` (raises if ragged), `maxstate`, `height` | `size`, `ncases`, `nrecords` |
-| column names | `features()`, `names()` | `keys()` | `fields()` | n/a |
-| one column | `features(name)` | `keys(name)`, `at(name)` | `fields(name)` | n/a |
-| a list of columns | `pick`, `select_like`, `match_features` | `keys({...})` | `fields({...})` | n/a |
+| column names | `features()`, `names()` | `keys()` | `tracks()` | n/a |
+| one column | `features(name)` | `keys(name)`, `at(name)` | `tracks(name)` | n/a |
+| a list of columns | `pick`, `select_like`, `match_features` | `keys({...})` | `tracks({...})` | n/a |
 | row labels | `caselbl`, `caselbls`, `labels()` | `labels()` | `labels()` | `labels`, `caselbl` (Shelf) |
 | row selection by position | `slice`, `iloc`-less | `slice`, `eloc` | `slice`, `sloc` | `slice`, `view` |
 | row selection by label | `loc`-less (`filter`) | `loc` | not yet (R11) | n/a |
@@ -72,7 +72,7 @@ That is the family naming and is not a defect. The defects are the rows where on
 | Name | Behavior in each tier | Verdict |
 |---|---|---|
 | `dropnull`, `dropnan`, `dropinf`... | DataFrame: drops *cases* with a null in the listed features (or all features), with `all`. Catalog: drops *rows* with a null in any key. **Registry: drops each field's own null states** (R2). | Behavior differs. Decision DR7 (below). |
-| `has` | Slot: a Slot of per-cell flags ("is this value"). Catalog/Registry/DataFrame: `bool`, is this field/feature present. Registry also has `fields().has(...)`-style accessors. | Three meanings of `has`; Slot's is the odd one. |
+| `has` | Slot: a Slot of per-cell flags ("is this value"). Catalog/Registry/DataFrame: `bool`, is this field/feature present. Registry also has `tracks().has(...)`-style accessors. | Three meanings of `has`; Slot's is the odd one. |
 | `size()` | Shelf/Stream/Slot: number of cells. Catalog: number of **keys**. Registry: number of **fields**. DataFrame: no `size()` (it has `ncases`, `nfeatures`, `length`). | Same word, two units. Decision DR8. |
 | `sample` | DataFrame: `n` or `frac`, with `replace` and `axis`, seeded. Catalog and Registry: `n` and an optional seed only. | A real capability gap by behavior, listed in E. |
 | `take(indices)` | Row selection in every tier. Registry also has `take(field, indices)`, which selects states of **one field only** (the others unchanged): a different operation under the same name. | Decision DR9. |
@@ -161,7 +161,7 @@ they are outside this rule's reach (not Catalog or Registry) and are left as the
 5. **DR10 (applied to Catalog and Registry).** `height()`, `length()` (and `size()`/`width()` before them) are gone from both
    types, as are `eloc` (Catalog), `sloc` and `sizes` (Registry). Use `slice(start, stop)` for a position range, `slice(i,
    i + 1)` for one position, `shape()`, `nentries`/`maxentries`/`minentries`/`nkeys` and `nstate`/`maxstate`/`minstate`/
-   `nfields` for the counts, and `fields(name).size()` for one field's length. Aliases that are DataFrame's own names
+   `nfields` for the counts, and `tracks(name).size()` for one field's length. Aliases that are DataFrame's own names
    (`where`, `compare`, `view`, `sort` on the 1D types) stay.
 
 ## Accessors: DataFrame against Catalog and Registry (2026-12-03)

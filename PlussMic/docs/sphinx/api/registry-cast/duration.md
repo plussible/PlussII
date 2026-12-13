@@ -30,7 +30,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
 });
-auto cast = rg.fields({"ids"}).cast();
+auto cast = rg.tracks({"ids"}).cast();
 
 auto out = cast.duration();
 std::cout << out;

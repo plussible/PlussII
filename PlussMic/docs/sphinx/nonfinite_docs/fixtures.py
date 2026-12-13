@@ -170,9 +170,9 @@ def show(t: T, expr: str, label: str | None = None) -> list[str]:
     elif n == "Slot":
         body = f'std::cout << column({expr}) << "\\n";'
     elif n == "Registry":
-        body = f'std::cout << column({expr}.fields("a")) << "\\n" << column({expr}.fields("b")) << "\\n";'
+        body = f'std::cout << column({expr}.tracks("a")) << "\\n" << column({expr}.tracks("b")) << "\\n";'
     elif n == "Axel":
-        body = f'std::cout << column({expr}.registry(0).fields("a")) << "\\n" << column({expr}.registry(1).fields("a")) << "\\n";'
+        body = f'std::cout << column({expr}.registry(0).tracks("a")) << "\\n" << column({expr}.registry(1).tracks("a")) << "\\n";'
     elif n == "Nexus":
         body = f'std::cout << {expr}.frame("a") << "\\n" << {expr}.frame("b") << "\\n";'
     elif n == "Locus":

@@ -50,7 +50,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
 });
-auto notes = rg.fields({"city"}).nt();
+auto notes = rg.tracks({"city"}).nt();
 
 auto out = notes.split("units", 1, {});
 std::cout << out;
@@ -68,7 +68,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
 });
-auto notes = rg.fields({"city"}).nt();
+auto notes = rg.tracks({"city"}).nt();
 
 auto out = notes.split("units", {});
 std::cout << out;

@@ -55,8 +55,8 @@ somewhere in the value.
 auto r0 = pluss::scribble::Registry({{"code", pluss::scribble::Slot({pluss::make_note("AB-123"), pluss::make_note("99XY")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"code"}).nt().matches("[0-9]+");
-auto code = out.registry(0).fields("code");
+auto out = axel.tracks({"code"}).nt().matches("[0-9]+");
+auto code = out.registry(0).tracks("code");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(code.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(code.at(1)).host<bool>()[0];
@@ -79,8 +79,8 @@ a dash) and `"99XY"` (which has letters).
 auto r0 = pluss::scribble::Registry({{"code", pluss::scribble::Slot({pluss::make_note("AB-123"), pluss::make_note("99XY")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"code"}).nt().matches("^[0-9]+$", true);
-auto code = out.registry(0).fields("code");
+auto out = axel.tracks({"code"}).nt().matches("^[0-9]+$", true);
+auto code = out.registry(0).tracks("code");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(code.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(code.at(1)).host<bool>()[0];

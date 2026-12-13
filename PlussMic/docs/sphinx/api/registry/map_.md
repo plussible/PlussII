@@ -19,8 +19,8 @@ The in-place counterpart to [`map()`](map.md) — runs `fn` over every field's
 ```{important} Whole-registry transform
 `fn` runs on every field regardless of value kind, so a callback written only for
 one kind can throw on a field of a different kind. To scope a `Slot -> Slot`
-transform to one field, fetch it via [`fields(key)`](fields.md), call `fn` on it,
-and reinsert with [`set_()`](set_.md): `rg.set_("population", fn(rg.fields("population")))`.
+transform to one field, fetch it via [`tracks(key)`](tracks.md), call `fn` on it,
+and reinsert with [`set_()`](set_.md): `rg.set_("population", fn(rg.tracks("population")))`.
 ```
 
 ## Parameters
@@ -50,7 +50,7 @@ rg.map_([](const pluss::scribble::Slot& s) {
   });
 });
 
-auto ids = rg.fields("id");
+auto ids = rg.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";
@@ -74,7 +74,7 @@ std::cout << "]";
 ## See Also
 
 - [`Registry::map`](map.md): the non-mutating counterpart this method wraps.
-- [`Registry::fields`](fields.md) / [`Registry::set_`](set_.md): fetch-transform-reinsert
+- [`Registry::tracks`](tracks.md) / [`Registry::set_`](set_.md): fetch-transform-reinsert
   for scoping a `Slot -> Slot` transform to one named field in place.
 - [`Registry::morph_`](morph_.md): a value-level (not whole-`Slot`) in-place
   transform, scoped to one field.

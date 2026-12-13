@@ -258,32 +258,32 @@ int main() {
     });
 
     std::cout << "\n=== Registry Fields ===\n";
-    std::cout << "fields(...).cast().series()\n"
-              << registry.fields({"numeric_text"}).cast({.series_dtype = ScalarType::Float64}).series() << "\n";
-    std::cout << "fields(...).cast().note()\n"
-              << registry.fields({"amount", "quantity"}).cast().note() << "\n";
-    std::cout << "fields(...).cast().timeline()\n"
-              << registry.fields({"date_text"}).cast({.format = "%Y-%m-%d", .invalid = ParseInvalid::Null}).timeline() << "\n";
-    std::cout << "fields(...).cast().duration()\n"
-              << registry.fields({"nanos_text"}).cast().duration() << "\n";
-    std::cout << "fields(...).nt()\n"
-              << registry.fields({"code", "tag"}).nt().strip().fields({"code", "tag"}).nt().upper() << "\n";
-    std::cout << "fields(...).tl()\n" << registry.fields({"opened_at"}).tl().year() << "\n";
-    std::cout << "fields(...).fillnull(0.0)\n" << registry.fields({"amount"}).fillnull(0.0) << "\n";
-    std::cout << "fields(...).fillnull(\"missing\")\n" << registry.fields({"code"}).fillnull("missing") << "\n";
-    std::cout << "fields(...).fillnull(Timeline)\n"
-              << registry.fields({"opened_at"}).fillnull(pluss::make_timeline({"2024-12-31T00:00:00Z"})) << "\n";
-    std::cout << "fields(...).fillnull(Duration)\n"
-              << registry.fields({"stamp"}).fillnull(pluss::duration::nanos(0)) << "\n";
-    std::cout << "fields(...).dropnull()\n" << registry.fields({"amount", "code"}).dropnull() << "\n";
-    std::cout << "fields(...).isnull()\n" << registry.fields({"amount"}).isnull() << "\n";
-    std::cout << "fields(...).notnull()\n" << registry.fields({"amount"}).notnull() << "\n";
-    std::cout << "fields(...).invalid()\n" << registry.fields({"date_text"}).invalid() << "\n";
-    std::cout << "fields(...).distinct()\n" << registry.fields({"quantity"}).distinct({.dropnull = false}) << "\n";
-    std::cout << "fields(...).freq()\n" << registry.fields({"quantity"}).freq({.top = 3, .dropnull = false}) << "\n";
-    std::cout << "fields(...).ndistinct()\n" << registry.fields({"quantity"}).ndistinct({.dropnull = false}) << "\n";
-    std::cout << "fields(...).cast(Float64).series()\n"
-              << registry.fields({"numeric_text"}).cast({.series_dtype = ScalarType::Float64}).series() << "\n";
+    std::cout << "tracks(...).cast().series()\n"
+              << registry.tracks({"numeric_text"}).cast({.series_dtype = ScalarType::Float64}).series() << "\n";
+    std::cout << "tracks(...).cast().note()\n"
+              << registry.tracks({"amount", "quantity"}).cast().note() << "\n";
+    std::cout << "tracks(...).cast().timeline()\n"
+              << registry.tracks({"date_text"}).cast({.format = "%Y-%m-%d", .invalid = ParseInvalid::Null}).timeline() << "\n";
+    std::cout << "tracks(...).cast().duration()\n"
+              << registry.tracks({"nanos_text"}).cast().duration() << "\n";
+    std::cout << "tracks(...).nt()\n"
+              << registry.tracks({"code", "tag"}).nt().strip().tracks({"code", "tag"}).nt().upper() << "\n";
+    std::cout << "tracks(...).tl()\n" << registry.tracks({"opened_at"}).tl().year() << "\n";
+    std::cout << "tracks(...).fillnull(0.0)\n" << registry.tracks({"amount"}).fillnull(0.0) << "\n";
+    std::cout << "tracks(...).fillnull(\"missing\")\n" << registry.tracks({"code"}).fillnull("missing") << "\n";
+    std::cout << "tracks(...).fillnull(Timeline)\n"
+              << registry.tracks({"opened_at"}).fillnull(pluss::make_timeline({"2024-12-31T00:00:00Z"})) << "\n";
+    std::cout << "tracks(...).fillnull(Duration)\n"
+              << registry.tracks({"stamp"}).fillnull(pluss::duration::nanos(0)) << "\n";
+    std::cout << "tracks(...).dropnull()\n" << registry.tracks({"amount", "code"}).dropnull() << "\n";
+    std::cout << "tracks(...).isnull()\n" << registry.tracks({"amount"}).isnull() << "\n";
+    std::cout << "tracks(...).notnull()\n" << registry.tracks({"amount"}).notnull() << "\n";
+    std::cout << "tracks(...).invalid()\n" << registry.tracks({"date_text"}).invalid() << "\n";
+    std::cout << "tracks(...).distinct()\n" << registry.tracks({"quantity"}).distinct({.dropnull = false}) << "\n";
+    std::cout << "tracks(...).freq()\n" << registry.tracks({"quantity"}).freq({.top = 3, .dropnull = false}) << "\n";
+    std::cout << "tracks(...).ndistinct()\n" << registry.tracks({"quantity"}).ndistinct({.dropnull = false}) << "\n";
+    std::cout << "tracks(...).cast(Float64).series()\n"
+              << registry.tracks({"numeric_text"}).cast({.series_dtype = ScalarType::Float64}).series() << "\n";
 
     std::cout << "\n=== Registry Field-Axis Accessor ===\n";
     std::cout << "fieldaxis().like(\"date\")\n" << registry.fieldaxis().like("date") << "\n";
@@ -300,71 +300,71 @@ int main() {
     std::cout << "fieldaxis().empty()\n" << registry.fieldaxis().empty() << "\n";
 
     std::cout << "\n=== Registry Note Accessor ===\n";
-    std::cout << "nt().strip()\n" << registry.fields({"code"}).nt().strip() << "\n";
-    std::cout << "nt().strip(\" -\")\n" << registry.fields({"code"}).nt().strip(" -") << "\n";
-    std::cout << "nt().lstrip()\n" << registry.fields({"code"}).nt().lstrip() << "\n";
-    std::cout << "nt().lstrip(\" O\")\n" << registry.fields({"code"}).nt().lstrip(" O") << "\n";
-    std::cout << "nt().rstrip()\n" << registry.fields({"code"}).nt().rstrip() << "\n";
-    std::cout << "nt().rstrip(\" 34\")\n" << registry.fields({"code"}).nt().rstrip(" 34") << "\n";
-    std::cout << "nt().lower()\n" << registry.fields({"code"}).nt().lower() << "\n";
-    std::cout << "nt().upper()\n" << registry.fields({"code"}).nt().upper() << "\n";
-    std::cout << "nt().casefold()\n" << registry.fields({"code"}).nt().casefold() << "\n";
-    std::cout << "nt().titlecase()\n" << registry.fields({"code"}).nt().titlecase() << "\n";
-    std::cout << "nt().length()\n" << registry.fields({"code"}).nt().length() << "\n";
-    std::cout << "nt().starts(\"  \")\n" << registry.fields({"code"}).nt().starts("  ") << "\n";
-    std::cout << "nt().ends(\"55\")\n" << registry_b.fields({"code"}).nt().ends("55") << "\n";
+    std::cout << "nt().strip()\n" << registry.tracks({"code"}).nt().strip() << "\n";
+    std::cout << "nt().strip(\" -\")\n" << registry.tracks({"code"}).nt().strip(" -") << "\n";
+    std::cout << "nt().lstrip()\n" << registry.tracks({"code"}).nt().lstrip() << "\n";
+    std::cout << "nt().lstrip(\" O\")\n" << registry.tracks({"code"}).nt().lstrip(" O") << "\n";
+    std::cout << "nt().rstrip()\n" << registry.tracks({"code"}).nt().rstrip() << "\n";
+    std::cout << "nt().rstrip(\" 34\")\n" << registry.tracks({"code"}).nt().rstrip(" 34") << "\n";
+    std::cout << "nt().lower()\n" << registry.tracks({"code"}).nt().lower() << "\n";
+    std::cout << "nt().upper()\n" << registry.tracks({"code"}).nt().upper() << "\n";
+    std::cout << "nt().casefold()\n" << registry.tracks({"code"}).nt().casefold() << "\n";
+    std::cout << "nt().titlecase()\n" << registry.tracks({"code"}).nt().titlecase() << "\n";
+    std::cout << "nt().length()\n" << registry.tracks({"code"}).nt().length() << "\n";
+    std::cout << "nt().starts(\"  \")\n" << registry.tracks({"code"}).nt().starts("  ") << "\n";
+    std::cout << "nt().ends(\"55\")\n" << registry_b.tracks({"code"}).nt().ends("55") << "\n";
     std::cout << "nt().has(\"theta\", {.case_sensitive = false})\n"
-              << registry_b.fields({"code"}).nt().has("theta", {.case_sensitive = false}) << "\n";
+              << registry_b.tracks({"code"}).nt().has("theta", {.case_sensitive = false}) << "\n";
     std::cout << "nt().count(\"[0-9]\", {.regex = true})\n"
-              << registry.fields({"code"}).nt().count("[0-9]", {.regex = true}) << "\n";
+              << registry.tracks({"code"}).nt().count("[0-9]", {.regex = true}) << "\n";
     std::cout << "nt().matches(\"[A-Za-z -]+\")\n"
-              << registry.fields({"code"}).nt().matches("[A-Za-z -]+") << "\n";
+              << registry.tracks({"code"}).nt().matches("[A-Za-z -]+") << "\n";
     std::cout << "nt().fullmatch(\"[A-Za-z| -]+\")\n"
-              << registry.fields({"code"}).nt().fullmatch("[A-Za-z| -]+") << "\n";
+              << registry.tracks({"code"}).nt().fullmatch("[A-Za-z| -]+") << "\n";
     std::cout << "nt().pad(16, TextAlign::Center, '.')\n"
-              << registry.fields({"code"}).nt().pad(16, TextAlign::Center, '.') << "\n";
-    std::cout << "nt().chars(0, 5)\n" << registry.fields({"code"}).nt().chars(0, 5) << "\n";
-    std::cout << "nt().normalize()\n" << registry.fields({"code"}).nt().normalize() << "\n";
-    std::cout << "nt().encode(\"url\")\n" << registry.fields({"code"}).nt().encode("url") << "\n";
-    std::cout << "nt().replace(\"-\", \"_\")\n" << registry.fields({"code"}).nt().replace("-", "_") << "\n";
+              << registry.tracks({"code"}).nt().pad(16, TextAlign::Center, '.') << "\n";
+    std::cout << "nt().chars(0, 5)\n" << registry.tracks({"code"}).nt().chars(0, 5) << "\n";
+    std::cout << "nt().normalize()\n" << registry.tracks({"code"}).nt().normalize() << "\n";
+    std::cout << "nt().encode(\"url\")\n" << registry.tracks({"code"}).nt().encode("url") << "\n";
+    std::cout << "nt().replace(\"-\", \"_\")\n" << registry.tracks({"code"}).nt().replace("-", "_") << "\n";
     std::cout << "nt().replace(\"[0-9]+\", \"NUM\", {.regex = true})\n"
-              << registry.fields({"code"}).nt().replace("[0-9]+", "NUM", {.regex = true}) << "\n";
+              << registry.tracks({"code"}).nt().replace("[0-9]+", "NUM", {.regex = true}) << "\n";
 
     std::cout << "\n=== Registry Timeline Accessor ===\n";
-    std::cout << "tl().isnat()\n" << registry.fields({"opened_at"}).tl().isnat() << "\n";
-    std::cout << "tl().valid()\n" << registry.fields({"opened_at"}).tl().valid() << "\n";
-    std::cout << "tl().year()\n" << registry.fields({"opened_at"}).tl().year() << "\n";
-    std::cout << "tl().month()\n" << registry.fields({"opened_at"}).tl().month() << "\n";
-    std::cout << "tl().day()\n" << registry.fields({"opened_at"}).tl().day() << "\n";
-    std::cout << "tl().hour()\n" << registry.fields({"opened_at"}).tl().hour() << "\n";
-    std::cout << "tl().minute()\n" << registry.fields({"opened_at"}).tl().minute() << "\n";
-    std::cout << "tl().second()\n" << registry.fields({"opened_at"}).tl().second() << "\n";
-    std::cout << "tl().weekday()\n" << registry.fields({"opened_at"}).tl().weekday() << "\n";
-    std::cout << "tl().yearday()\n" << registry.fields({"opened_at"}).tl().yearday() << "\n";
-    std::cout << "tl().quarter()\n" << registry.fields({"opened_at"}).tl().quarter() << "\n";
-    std::cout << "tl().week()\n" << registry.fields({"opened_at"}).tl().week() << "\n";
-    std::cout << "tl().weekend()\n" << registry.fields({"opened_at"}).tl().weekend() << "\n";
-    std::cout << "tl().month_start()\n" << registry.fields({"opened_at"}).tl().month_start() << "\n";
-    std::cout << "tl().month_end()\n" << registry.fields({"opened_at"}).tl().month_end() << "\n";
-    std::cout << "tl().leap()\n" << registry.fields({"opened_at"}).tl().leap() << "\n";
-    std::cout << "tl().weekday_name()\n" << registry.fields({"opened_at"}).tl().weekday_name() << "\n";
-    std::cout << "tl().month_name()\n" << registry.fields({"opened_at"}).tl().month_name() << "\n";
-    std::cout << "tl().fmt(\"%d %b %Y\")\n" << registry.fields({"opened_at"}).tl().fmt("%d %b %Y") << "\n";
-    std::cout << "tl().iso()\n" << registry.fields({"opened_at"}).tl().iso() << "\n";
-    std::cout << "tl().epoch(TimeUnit::Days)\n" << registry.fields({"opened_at"}).tl().epoch(TimeUnit::Days) << "\n";
-    std::cout << "tl().floor(\"D\")\n" << registry.fields({"opened_at"}).tl().floor("D") << "\n";
-    std::cout << "tl().ceil(\"H\")\n" << registry.fields({"opened_at"}).tl().ceil("H") << "\n";
-    std::cout << "tl().round(\"H\")\n" << registry.fields({"opened_at"}).tl().round("H") << "\n";
-    std::cout << "tl().date()\n" << registry.fields({"opened_at"}).tl().date() << "\n";
-    std::cout << "tl().time()\n" << registry.fields({"opened_at"}).tl().time() << "\n";
-    std::cout << "tl().shift(1, \"months\")\n" << registry.fields({"opened_at"}).tl().shift(1, "months") << "\n";
-    std::cout << "tl().period(\"days\")\n" << registry.fields({"opened_at"}).tl().period("days") << "\n";
-    std::cout << "tl().tz(\"America/Edmonton\")\n" << registry.fields({"opened_at"}).tl().tz("America/Edmonton") << "\n";
+    std::cout << "tl().isnat()\n" << registry.tracks({"opened_at"}).tl().isnat() << "\n";
+    std::cout << "tl().valid()\n" << registry.tracks({"opened_at"}).tl().valid() << "\n";
+    std::cout << "tl().year()\n" << registry.tracks({"opened_at"}).tl().year() << "\n";
+    std::cout << "tl().month()\n" << registry.tracks({"opened_at"}).tl().month() << "\n";
+    std::cout << "tl().day()\n" << registry.tracks({"opened_at"}).tl().day() << "\n";
+    std::cout << "tl().hour()\n" << registry.tracks({"opened_at"}).tl().hour() << "\n";
+    std::cout << "tl().minute()\n" << registry.tracks({"opened_at"}).tl().minute() << "\n";
+    std::cout << "tl().second()\n" << registry.tracks({"opened_at"}).tl().second() << "\n";
+    std::cout << "tl().weekday()\n" << registry.tracks({"opened_at"}).tl().weekday() << "\n";
+    std::cout << "tl().yearday()\n" << registry.tracks({"opened_at"}).tl().yearday() << "\n";
+    std::cout << "tl().quarter()\n" << registry.tracks({"opened_at"}).tl().quarter() << "\n";
+    std::cout << "tl().week()\n" << registry.tracks({"opened_at"}).tl().week() << "\n";
+    std::cout << "tl().weekend()\n" << registry.tracks({"opened_at"}).tl().weekend() << "\n";
+    std::cout << "tl().month_start()\n" << registry.tracks({"opened_at"}).tl().month_start() << "\n";
+    std::cout << "tl().month_end()\n" << registry.tracks({"opened_at"}).tl().month_end() << "\n";
+    std::cout << "tl().leap()\n" << registry.tracks({"opened_at"}).tl().leap() << "\n";
+    std::cout << "tl().weekday_name()\n" << registry.tracks({"opened_at"}).tl().weekday_name() << "\n";
+    std::cout << "tl().month_name()\n" << registry.tracks({"opened_at"}).tl().month_name() << "\n";
+    std::cout << "tl().fmt(\"%d %b %Y\")\n" << registry.tracks({"opened_at"}).tl().fmt("%d %b %Y") << "\n";
+    std::cout << "tl().iso()\n" << registry.tracks({"opened_at"}).tl().iso() << "\n";
+    std::cout << "tl().epoch(TimeUnit::Days)\n" << registry.tracks({"opened_at"}).tl().epoch(TimeUnit::Days) << "\n";
+    std::cout << "tl().floor(\"D\")\n" << registry.tracks({"opened_at"}).tl().floor("D") << "\n";
+    std::cout << "tl().ceil(\"H\")\n" << registry.tracks({"opened_at"}).tl().ceil("H") << "\n";
+    std::cout << "tl().round(\"H\")\n" << registry.tracks({"opened_at"}).tl().round("H") << "\n";
+    std::cout << "tl().date()\n" << registry.tracks({"opened_at"}).tl().date() << "\n";
+    std::cout << "tl().time()\n" << registry.tracks({"opened_at"}).tl().time() << "\n";
+    std::cout << "tl().shift(1, \"months\")\n" << registry.tracks({"opened_at"}).tl().shift(1, "months") << "\n";
+    std::cout << "tl().period(\"days\")\n" << registry.tracks({"opened_at"}).tl().period("days") << "\n";
+    std::cout << "tl().tz(\"America/Edmonton\")\n" << registry.tracks({"opened_at"}).tl().tz("America/Edmonton") << "\n";
     std::cout << "tl().localize({.tz = \"UTC\"})\n"
-              << registry.fields({"date_text"}).cast({.format = "%Y-%m-%d", .invalid = ParseInvalid::Null}).timeline()
-                     .fields({"date_text"}).tl().localize(TimelineLocalizeOptions{.tz = "UTC"}) << "\n";
+              << registry.tracks({"date_text"}).cast({.format = "%Y-%m-%d", .invalid = ParseInvalid::Null}).timeline()
+                     .tracks({"date_text"}).tl().localize(TimelineLocalizeOptions{.tz = "UTC"}) << "\n";
     std::cout << "tl().utc()\n"
-              << registry.fields({"opened_at"}).tl().tz("America/New_York").fields({"opened_at"}).tl().utc() << "\n";
+              << registry.tracks({"opened_at"}).tl().tz("America/New_York").tracks({"opened_at"}).tl().utc() << "\n";
 
     const Axel axel({
         registry,
@@ -375,30 +375,30 @@ int main() {
     }));
 
     std::cout << "\n=== Axel Fields ===\n";
-    std::cout << "fields(...).cast().series()\n"
-              << axel.fields({"numeric_text"}).cast({.series_dtype = ScalarType::Float64}).series().registry(0).fields("numeric_text") << "\n";
-    std::cout << "fields(...).cast().note()\n"
-              << axel.fields({"amount"}).cast().note().registry(0).fields("amount") << "\n";
-    std::cout << "fields(...).cast().timeline()\n"
-              << axel.fields({"date_text"}).cast({.format = "%Y-%m-%d", .invalid = ParseInvalid::Null}).timeline().registry(0).fields("date_text") << "\n";
-    std::cout << "fields(...).cast().duration()\n"
-              << axel.fields({"nanos_text"}).cast().duration().registry(0).fields("nanos_text") << "\n";
-    std::cout << "fields(...).nt()\n"
-              << axel.fields({"code"}).nt().strip().fields({"code"}).nt().upper().registry(0).fields("code") << "\n";
-    std::cout << "fields(...).tl()\n" << axel.fields({"opened_at"}).tl().year().registry(0).fields("opened_at") << "\n";
-    std::cout << "fields(...).fillnull(0.0)\n" << axel.fields({"amount"}).fillnull(0.0).registry(0).fields("amount") << "\n";
-    std::cout << "fields(...).fillnull(\"missing\")\n" << axel.fields({"code"}).fillnull("missing").registry(0).fields("code") << "\n";
-    std::cout << "fields(...).fillnull(Timeline)\n"
-              << axel.fields({"opened_at"}).fillnull(pluss::make_timeline({"2026-01-01T00:00:00Z"})).registry(0).fields("opened_at") << "\n";
-    std::cout << "fields(...).dropnull()\n" << axel.fields({"amount"}).dropnull().registry(0).fields("amount") << "\n";
-    std::cout << "fields(...).isnull()\n" << axel.fields({"amount"}).isnull().registry(0).fields("amount") << "\n";
-    std::cout << "fields(...).notnull()\n" << axel.fields({"amount"}).notnull().registry(0).fields("amount") << "\n";
-    std::cout << "fields(...).invalid()\n" << axel.fields({"amount"}).invalid().registry(0).fields("amount") << "\n";
-    std::cout << "fields(...).distinct()\n" << axel.fields({"quantity"}).distinct({.dropnull = false}).registry(0).fields("quantity") << "\n";
-    std::cout << "fields(...).freq()\n" << axel.fields({"quantity"}).freq({.top = 2, .dropnull = false}).registry(0).fields("quantity") << "\n";
-    std::cout << "fields(...).ndistinct()\n" << axel.fields({"quantity"}).ndistinct({.dropnull = false}).registry(0).fields("quantity") << "\n";
-    std::cout << "fields(...).cast(Float64).series()\n"
-              << axel.fields({"numeric_text"}).cast({.series_dtype = ScalarType::Float64}).series().registry(0).fields("numeric_text")
+    std::cout << "tracks(...).cast().series()\n"
+              << axel.tracks({"numeric_text"}).cast({.series_dtype = ScalarType::Float64}).series().registry(0).tracks("numeric_text") << "\n";
+    std::cout << "tracks(...).cast().note()\n"
+              << axel.tracks({"amount"}).cast().note().registry(0).tracks("amount") << "\n";
+    std::cout << "tracks(...).cast().timeline()\n"
+              << axel.tracks({"date_text"}).cast({.format = "%Y-%m-%d", .invalid = ParseInvalid::Null}).timeline().registry(0).tracks("date_text") << "\n";
+    std::cout << "tracks(...).cast().duration()\n"
+              << axel.tracks({"nanos_text"}).cast().duration().registry(0).tracks("nanos_text") << "\n";
+    std::cout << "tracks(...).nt()\n"
+              << axel.tracks({"code"}).nt().strip().tracks({"code"}).nt().upper().registry(0).tracks("code") << "\n";
+    std::cout << "tracks(...).tl()\n" << axel.tracks({"opened_at"}).tl().year().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tracks(...).fillnull(0.0)\n" << axel.tracks({"amount"}).fillnull(0.0).registry(0).tracks("amount") << "\n";
+    std::cout << "tracks(...).fillnull(\"missing\")\n" << axel.tracks({"code"}).fillnull("missing").registry(0).tracks("code") << "\n";
+    std::cout << "tracks(...).fillnull(Timeline)\n"
+              << axel.tracks({"opened_at"}).fillnull(pluss::make_timeline({"2026-01-01T00:00:00Z"})).registry(0).tracks("opened_at") << "\n";
+    std::cout << "tracks(...).dropnull()\n" << axel.tracks({"amount"}).dropnull().registry(0).tracks("amount") << "\n";
+    std::cout << "tracks(...).isnull()\n" << axel.tracks({"amount"}).isnull().registry(0).tracks("amount") << "\n";
+    std::cout << "tracks(...).notnull()\n" << axel.tracks({"amount"}).notnull().registry(0).tracks("amount") << "\n";
+    std::cout << "tracks(...).invalid()\n" << axel.tracks({"amount"}).invalid().registry(0).tracks("amount") << "\n";
+    std::cout << "tracks(...).distinct()\n" << axel.tracks({"quantity"}).distinct({.dropnull = false}).registry(0).tracks("quantity") << "\n";
+    std::cout << "tracks(...).freq()\n" << axel.tracks({"quantity"}).freq({.top = 2, .dropnull = false}).registry(0).tracks("quantity") << "\n";
+    std::cout << "tracks(...).ndistinct()\n" << axel.tracks({"quantity"}).ndistinct({.dropnull = false}).registry(0).tracks("quantity") << "\n";
+    std::cout << "tracks(...).cast(Float64).series()\n"
+              << axel.tracks({"numeric_text"}).cast({.series_dtype = ScalarType::Float64}).series().registry(0).tracks("numeric_text")
               << "\n";
 
     std::cout << "\n=== Axel Field-Axis Accessor ===\n";
@@ -416,69 +416,69 @@ int main() {
     std::cout << "fieldaxis().empty() => " << axel.fieldaxis().empty().registry(0).nfields() << "\n";
 
     std::cout << "\n=== Axel Note Accessor ===\n";
-    std::cout << "nt().strip()\n" << axel.fields({"code"}).nt().strip().registry(0).fields("code") << "\n";
-    std::cout << "nt().strip(\" -\")\n" << axel.fields({"code"}).nt().strip(" -").registry(0).fields("code") << "\n";
-    std::cout << "nt().lstrip()\n" << axel.fields({"code"}).nt().lstrip().registry(0).fields("code") << "\n";
-    std::cout << "nt().lstrip(\" O\")\n" << axel.fields({"code"}).nt().lstrip(" O").registry(0).fields("code") << "\n";
-    std::cout << "nt().rstrip()\n" << axel.fields({"code"}).nt().rstrip().registry(0).fields("code") << "\n";
-    std::cout << "nt().rstrip(\" 34\")\n" << axel.fields({"code"}).nt().rstrip(" 34").registry(0).fields("code") << "\n";
-    std::cout << "nt().lower()\n" << axel.fields({"code"}).nt().lower().registry(0).fields("code") << "\n";
-    std::cout << "nt().upper()\n" << axel.fields({"code"}).nt().upper().registry(0).fields("code") << "\n";
-    std::cout << "nt().casefold()\n" << axel.fields({"code"}).nt().casefold().registry(0).fields("code") << "\n";
-    std::cout << "nt().titlecase()\n" << axel.fields({"code"}).nt().titlecase().registry(0).fields("code") << "\n";
-    std::cout << "nt().length()\n" << axel.fields({"code"}).nt().length().registry(0).fields("code") << "\n";
-    std::cout << "nt().starts(\"  \")\n" << axel.fields({"code"}).nt().starts("  ").registry(0).fields("code") << "\n";
-    std::cout << "nt().ends(\"55\")\n" << axel.fields({"code"}).nt().ends("55").registry(0).fields("code") << "\n";
+    std::cout << "nt().strip()\n" << axel.tracks({"code"}).nt().strip().registry(0).tracks("code") << "\n";
+    std::cout << "nt().strip(\" -\")\n" << axel.tracks({"code"}).nt().strip(" -").registry(0).tracks("code") << "\n";
+    std::cout << "nt().lstrip()\n" << axel.tracks({"code"}).nt().lstrip().registry(0).tracks("code") << "\n";
+    std::cout << "nt().lstrip(\" O\")\n" << axel.tracks({"code"}).nt().lstrip(" O").registry(0).tracks("code") << "\n";
+    std::cout << "nt().rstrip()\n" << axel.tracks({"code"}).nt().rstrip().registry(0).tracks("code") << "\n";
+    std::cout << "nt().rstrip(\" 34\")\n" << axel.tracks({"code"}).nt().rstrip(" 34").registry(0).tracks("code") << "\n";
+    std::cout << "nt().lower()\n" << axel.tracks({"code"}).nt().lower().registry(0).tracks("code") << "\n";
+    std::cout << "nt().upper()\n" << axel.tracks({"code"}).nt().upper().registry(0).tracks("code") << "\n";
+    std::cout << "nt().casefold()\n" << axel.tracks({"code"}).nt().casefold().registry(0).tracks("code") << "\n";
+    std::cout << "nt().titlecase()\n" << axel.tracks({"code"}).nt().titlecase().registry(0).tracks("code") << "\n";
+    std::cout << "nt().length()\n" << axel.tracks({"code"}).nt().length().registry(0).tracks("code") << "\n";
+    std::cout << "nt().starts(\"  \")\n" << axel.tracks({"code"}).nt().starts("  ").registry(0).tracks("code") << "\n";
+    std::cout << "nt().ends(\"55\")\n" << axel.tracks({"code"}).nt().ends("55").registry(0).tracks("code") << "\n";
     std::cout << "nt().has(\"theta\", {.case_sensitive = false})\n"
-              << axel.fields({"code"}).nt().has("theta", {.case_sensitive = false}).registry(0).fields("code") << "\n";
+              << axel.tracks({"code"}).nt().has("theta", {.case_sensitive = false}).registry(0).tracks("code") << "\n";
     std::cout << "nt().count(\"[0-9]\", {.regex = true})\n"
-              << axel.fields({"code"}).nt().count("[0-9]", {.regex = true}).registry(0).fields("code") << "\n";
-    std::cout << "nt().matches(\"[A-Za-z -]+\")\n" << axel.fields({"code"}).nt().matches("[A-Za-z -]+").registry(0).fields("code") << "\n";
-    std::cout << "nt().fullmatch(\"[A-Za-z| -]+\")\n" << axel.fields({"code"}).nt().fullmatch("[A-Za-z| -]+").registry(0).fields("code") << "\n";
+              << axel.tracks({"code"}).nt().count("[0-9]", {.regex = true}).registry(0).tracks("code") << "\n";
+    std::cout << "nt().matches(\"[A-Za-z -]+\")\n" << axel.tracks({"code"}).nt().matches("[A-Za-z -]+").registry(0).tracks("code") << "\n";
+    std::cout << "nt().fullmatch(\"[A-Za-z| -]+\")\n" << axel.tracks({"code"}).nt().fullmatch("[A-Za-z| -]+").registry(0).tracks("code") << "\n";
     std::cout << "nt().pad(16, TextAlign::Center, '.')\n"
-              << axel.fields({"code"}).nt().pad(16, TextAlign::Center, '.').registry(0).fields("code") << "\n";
-    std::cout << "nt().chars(0, 5)\n" << axel.fields({"code"}).nt().chars(0, 5).registry(0).fields("code") << "\n";
-    std::cout << "nt().normalize()\n" << axel.fields({"code"}).nt().normalize().registry(0).fields("code") << "\n";
-    std::cout << "nt().encode(\"base64\")\n" << axel.fields({"code"}).nt().encode("base64").registry(0).fields("code") << "\n";
-    std::cout << "nt().replace(\"-\", \"_\")\n" << axel.fields({"code"}).nt().replace("-", "_").registry(0).fields("code") << "\n";
+              << axel.tracks({"code"}).nt().pad(16, TextAlign::Center, '.').registry(0).tracks("code") << "\n";
+    std::cout << "nt().chars(0, 5)\n" << axel.tracks({"code"}).nt().chars(0, 5).registry(0).tracks("code") << "\n";
+    std::cout << "nt().normalize()\n" << axel.tracks({"code"}).nt().normalize().registry(0).tracks("code") << "\n";
+    std::cout << "nt().encode(\"base64\")\n" << axel.tracks({"code"}).nt().encode("base64").registry(0).tracks("code") << "\n";
+    std::cout << "nt().replace(\"-\", \"_\")\n" << axel.tracks({"code"}).nt().replace("-", "_").registry(0).tracks("code") << "\n";
     std::cout << "nt().replace(\"[0-9]+\", \"NUM\", {.regex = true})\n"
-              << axel.fields({"code"}).nt().replace("[0-9]+", "NUM", {.regex = true}).registry(0).fields("code") << "\n";
+              << axel.tracks({"code"}).nt().replace("[0-9]+", "NUM", {.regex = true}).registry(0).tracks("code") << "\n";
 
     std::cout << "\n=== Axel Timeline Accessor ===\n";
-    std::cout << "tl().isnat()\n" << axel.fields({"opened_at"}).tl().isnat().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().valid()\n" << axel.fields({"opened_at"}).tl().valid().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().year()\n" << axel.fields({"opened_at"}).tl().year().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().month()\n" << axel.fields({"opened_at"}).tl().month().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().day()\n" << axel.fields({"opened_at"}).tl().day().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().hour()\n" << axel.fields({"opened_at"}).tl().hour().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().minute()\n" << axel.fields({"opened_at"}).tl().minute().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().second()\n" << axel.fields({"opened_at"}).tl().second().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().weekday()\n" << axel.fields({"opened_at"}).tl().weekday().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().yearday()\n" << axel.fields({"opened_at"}).tl().yearday().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().quarter()\n" << axel.fields({"opened_at"}).tl().quarter().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().week()\n" << axel.fields({"opened_at"}).tl().week().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().weekend()\n" << axel.fields({"opened_at"}).tl().weekend().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().month_start()\n" << axel.fields({"opened_at"}).tl().month_start().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().month_end()\n" << axel.fields({"opened_at"}).tl().month_end().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().leap()\n" << axel.fields({"opened_at"}).tl().leap().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().weekday_name()\n" << axel.fields({"opened_at"}).tl().weekday_name().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().month_name()\n" << axel.fields({"opened_at"}).tl().month_name().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().fmt(\"%Y-%m-%d\")\n" << axel.fields({"opened_at"}).tl().fmt("%Y-%m-%d").registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().iso()\n" << axel.fields({"opened_at"}).tl().iso().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().epoch(TimeUnit::Millis)\n" << axel.fields({"opened_at"}).tl().epoch(TimeUnit::Millis).registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().floor(\"D\")\n" << axel.fields({"opened_at"}).tl().floor("D").registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().ceil(\"H\")\n" << axel.fields({"opened_at"}).tl().ceil("H").registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().round(\"H\")\n" << axel.fields({"opened_at"}).tl().round("H").registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().date()\n" << axel.fields({"opened_at"}).tl().date().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().time()\n" << axel.fields({"opened_at"}).tl().time().registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().shift(-90, \"minutes\")\n" << axel.fields({"opened_at"}).tl().shift(-90, "minutes").registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().period(\"months\")\n" << axel.fields({"opened_at"}).tl().period("months").registry(0).fields("opened_at") << "\n";
-    std::cout << "tl().tz(\"America/New_York\")\n" << axel.fields({"opened_at"}).tl().tz("America/New_York").registry(0).fields("opened_at") << "\n";
+    std::cout << "tl().isnat()\n" << axel.tracks({"opened_at"}).tl().isnat().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().valid()\n" << axel.tracks({"opened_at"}).tl().valid().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().year()\n" << axel.tracks({"opened_at"}).tl().year().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().month()\n" << axel.tracks({"opened_at"}).tl().month().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().day()\n" << axel.tracks({"opened_at"}).tl().day().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().hour()\n" << axel.tracks({"opened_at"}).tl().hour().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().minute()\n" << axel.tracks({"opened_at"}).tl().minute().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().second()\n" << axel.tracks({"opened_at"}).tl().second().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().weekday()\n" << axel.tracks({"opened_at"}).tl().weekday().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().yearday()\n" << axel.tracks({"opened_at"}).tl().yearday().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().quarter()\n" << axel.tracks({"opened_at"}).tl().quarter().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().week()\n" << axel.tracks({"opened_at"}).tl().week().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().weekend()\n" << axel.tracks({"opened_at"}).tl().weekend().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().month_start()\n" << axel.tracks({"opened_at"}).tl().month_start().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().month_end()\n" << axel.tracks({"opened_at"}).tl().month_end().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().leap()\n" << axel.tracks({"opened_at"}).tl().leap().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().weekday_name()\n" << axel.tracks({"opened_at"}).tl().weekday_name().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().month_name()\n" << axel.tracks({"opened_at"}).tl().month_name().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().fmt(\"%Y-%m-%d\")\n" << axel.tracks({"opened_at"}).tl().fmt("%Y-%m-%d").registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().iso()\n" << axel.tracks({"opened_at"}).tl().iso().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().epoch(TimeUnit::Millis)\n" << axel.tracks({"opened_at"}).tl().epoch(TimeUnit::Millis).registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().floor(\"D\")\n" << axel.tracks({"opened_at"}).tl().floor("D").registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().ceil(\"H\")\n" << axel.tracks({"opened_at"}).tl().ceil("H").registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().round(\"H\")\n" << axel.tracks({"opened_at"}).tl().round("H").registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().date()\n" << axel.tracks({"opened_at"}).tl().date().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().time()\n" << axel.tracks({"opened_at"}).tl().time().registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().shift(-90, \"minutes\")\n" << axel.tracks({"opened_at"}).tl().shift(-90, "minutes").registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().period(\"months\")\n" << axel.tracks({"opened_at"}).tl().period("months").registry(0).tracks("opened_at") << "\n";
+    std::cout << "tl().tz(\"America/New_York\")\n" << axel.tracks({"opened_at"}).tl().tz("America/New_York").registry(0).tracks("opened_at") << "\n";
     std::cout << "tl().localize({.tz = \"UTC\"})\n"
-              << axel.fields({"date_text"}).cast({.format = "%Y-%m-%d", .invalid = ParseInvalid::Null}).timeline()
-                     .fields({"date_text"}).tl().localize(TimelineLocalizeOptions{.tz = "UTC"}).registry(0).fields("date_text") << "\n";
+              << axel.tracks({"date_text"}).cast({.format = "%Y-%m-%d", .invalid = ParseInvalid::Null}).timeline()
+                     .tracks({"date_text"}).tl().localize(TimelineLocalizeOptions{.tz = "UTC"}).registry(0).tracks("date_text") << "\n";
     std::cout << "tl().utc()\n"
-              << axel.fields({"opened_at"}).tl().tz("America/New_York").fields({"opened_at"}).tl().utc().registry(0).fields("opened_at") << "\n";
+              << axel.tracks({"opened_at"}).tl().tz("America/New_York").tracks({"opened_at"}).tl().utc().registry(0).tracks("opened_at") << "\n";
 
     return 0;
   } catch (const std::exception& e) {

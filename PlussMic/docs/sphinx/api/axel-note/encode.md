@@ -40,8 +40,8 @@ Example 1. Default call: base64-encode a text field.
 auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("hi")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"txt"}).nt().encode();
-std::cout << std::get<pluss::Note>(out.registry(0).fields("txt").at(0)).at(0);
+auto out = axel.tracks({"txt"}).nt().encode();
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("txt").at(0)).at(0);
 ```
 
 ### Output
@@ -57,8 +57,8 @@ instead.
 auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("hi")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"txt"}).nt().encode("hex");
-std::cout << std::get<pluss::Note>(out.registry(0).fields("txt").at(0)).at(0);
+auto out = axel.tracks({"txt"}).nt().encode("hex");
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("txt").at(0)).at(0);
 ```
 
 ### Output
@@ -75,7 +75,7 @@ std::cout << std::get<pluss::Note>(out.registry(0).fields("txt").at(0)).at(0);
   non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
 - Bound via [`Axel::nt()`](../axel/nt.md), which binds every field of
   every frame unless you project first with
-  [`fields(keys)`](../axel/fields.md).
+  [`tracks(keys)`](../axel/tracks.md).
 
 ## See Also
 

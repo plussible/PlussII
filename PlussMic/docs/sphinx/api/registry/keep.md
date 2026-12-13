@@ -48,7 +48,7 @@ auto out = rg.keep("id", [](const pluss::scribble::Slot::Value& v) {
   return std::get<pluss::Series>(v).host<std::int64_t>()[0] % 2 == 1;
 });
 
-auto ids = out.fields("id");
+auto ids = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";

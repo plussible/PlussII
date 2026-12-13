@@ -17,10 +17,10 @@ Returns an [`AxelNoteAccessor`](../../axel_note_accessor_api_reference)
 bound to this `Axel`, for applying text (`Note`-kind) operations across
 every field of every registry frame in the depth stack.
 
-```{important} Scope with `fields()` first
+```{important} Scope with `tracks()` first
 Like [`cast()`](cast.md) and [`tl()`](tl.md), `nt()` itself takes no
 field names — it applies to every field of every frame. Chain
-`axel.fields({"..."}).nt()` to scope the effect to one field.
+`axel.tracks({"..."}).nt()` to scope the effect to one field.
 ```
 
 ## Parameters
@@ -43,8 +43,8 @@ auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make
 auto r1 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Kumasi"), pluss::make_note("Takoradi")})}});
 auto axel = pluss::scribble::Axel({r0, r1});
 
-auto out = axel.fields({"city"}).nt().upper();
-std::cout << std::get<pluss::Note>(out.registry(0).fields("city").at(0)).at(0);
+auto out = axel.tracks({"city"}).nt().upper();
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("city").at(0)).at(0);
 ```
 
 ### Output
@@ -65,7 +65,7 @@ ACCRA
 
 - [`AxelNoteAccessor` API Reference](../../axel_note_accessor_api_reference):
   every method available on the returned accessor.
-- [`Axel::fields`](fields.md): narrow to a specific field before
+- [`Axel::tracks`](tracks.md): narrow to a specific field before
   applying text operations.
 - [`Axel::tl`](tl.md): the equivalent entry point for `Timeline`-kind
   fields.

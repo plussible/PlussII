@@ -46,7 +46,7 @@ auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_s
 auto axel = pluss::scribble::Axel({r0});
 
 auto out = axel.dropnull();
-std::cout << out.registry(0).fields("id").size();
+std::cout << out.registry(0).tracks("id").size();
 ```
 
 ### Output

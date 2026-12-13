@@ -43,7 +43,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto series_only = rg.fieldaxis().series();
-for (const auto& key : series_only.fields()) std::cout << key << " ";
+for (const auto& key : series_only.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -56,15 +56,15 @@ id
 
 - `fieldaxis()` alone does no work — it only binds the registry; call one of its
   methods to actually filter fields.
-- Distinct from [`fields(keys)`](fields.md), which selects fields you already know
+- Distinct from [`tracks(keys)`](tracks.md), which selects fields you already know
   the names of — `fieldaxis()` selects fields by pattern or by value kind instead.
 - The full accessor surface is documented separately — see
   [`RegistryFieldAxisAccessor` API Reference](../../registry_fieldaxis_accessor_api_reference).
 
 ## See Also
 
-- [`Registry::fields`](fields.md): field access when you already know the exact
-  field names, rather than a pattern or kind — `fields(keys)` is the lower-level
+- [`Registry::tracks`](tracks.md): field access when you already know the exact
+  field names, rather than a pattern or kind — `tracks(keys)` is the lower-level
   explicit-list projection this accessor's filters are built on top of.
 - [`AtlasLabelAccessor`](../../atlas_label_accessor_api_reference): a similarly-shaped
   filtering accessor on the table model, for depth labels rather than field names.

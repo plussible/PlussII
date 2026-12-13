@@ -1,31 +1,31 @@
 <!-- pluss-hand-authored -->
 <!-- pluss-signature-hash: b6af95492a76 -->
 
-# Axel::fields
+# Axel::tracks
 
 [Back to Axel API Reference](../../axel_api_reference)
 
 ## Signature
 
 ```cpp
-Axel Axel::fields(std::span<const std::string_view> keys) const
-Axel Axel::fields(std::initializer_list<std::string_view> keys) const
+Axel Axel::tracks(std::span<const std::string_view> keys) const
+Axel Axel::tracks(std::initializer_list<std::string_view> keys) const
 template <class NameRange>
-Axel Axel::fields(const NameRange& keys) const
+Axel Axel::tracks(const NameRange& keys) const
 ```
 
 ## What It Does
 
 Narrows every registry frame in the depth stack down to only the named
 field(s), returning a new `Axel`. Internally, this calls
-[`map()`](map.md) with `Registry::fields(keys)` applied to each frame —
-the same narrowing `Registry::fields()` performs, just broadcast across
+[`map()`](map.md) with `Registry::tracks(keys)` applied to each frame —
+the same narrowing `Registry::tracks()` performs, just broadcast across
 every depth index at once.
 
 This is the idiom used to scope every accessor entry point
 ([`cast()`](cast.md), [`nt()`](nt.md), [`tl()`](tl.md)) to a specific
 field before calling one of its methods — see those pages' examples,
-which all start with `axel.fields({"..."}).accessor().method()`.
+which all start with `axel.tracks({"..."}).accessor().method()`.
 
 ## Parameters
 
@@ -56,7 +56,7 @@ auto r1 = pluss::scribble::Registry({
 });
 auto axel = pluss::scribble::Axel({r0, r1});
 
-auto narrowed = axel.fields({"ids"});
+auto narrowed = axel.tracks({"ids"});
 std::cout << narrowed.registry(0).nfields();
 ```
 
@@ -66,7 +66,7 @@ std::cout << narrowed.registry(0).nfields();
 1
 ```
 
-Example 2. Calling `fields()` with no names throws.
+Example 2. Calling `tracks()` with no names throws.
 
 ```cpp
 auto axel = pluss::scribble::Axel({
@@ -74,7 +74,7 @@ auto axel = pluss::scribble::Axel({
 });
 try {
   std::vector<std::string_view> empty_keys;
-  axel.fields(std::span<const std::string_view>(empty_keys));
+  axel.tracks(std::span<const std::string_view>(empty_keys));
 } catch (const pluss::Error& e) {
   std::string msg(e.message());
   std::cout << msg.substr(0, msg.find('\n'));
@@ -84,19 +84,19 @@ try {
 ### Output
 
 ```text
-Axel::fields: at least one field is required
+Axel::tracks: at least one field is required
 ```
 
 ## Notes
 
-- `keys` cannot be empty (`"Axel::fields: at least one field is
+- `keys` cannot be empty (`"Axel::tracks: at least one field is
   required"`), each name must be non-empty (`"Axel: field cannot be
   empty"`), and names cannot repeat within one call
   (`"Axel: duplicate field 'x'"`).
-- Because this delegates to `Registry::fields(keys)` per frame, a field
+- Because this delegates to `Registry::tracks(keys)` per frame, a field
   missing from any individual frame throws whatever
-  `Registry::fields()` throws for that frame — every frame does not
-  need an identical schema for other `Axel` methods, but `fields()`
+  `Registry::tracks()` throws for that frame — every frame does not
+  need an identical schema for other `Axel` methods, but `tracks()`
   requires the selected names to exist in *every* frame it's applied
   to.
 - Requires `defined()` — an undefined handle throws
@@ -107,7 +107,7 @@ Axel::fields: at least one field is required
 - [`Axel::fieldaxis`](fieldaxis.md): select fields by pattern or `Slot`
   kind instead of by exact name.
 - [`Axel::cast`](cast.md), [`Axel::nt`](nt.md), [`Axel::tl`](tl.md):
-  the three accessor entry points typically chained after `fields()` to
+  the three accessor entry points typically chained after `tracks()` to
   scope their effect to one field.
 - [`Axel::drop`](drop.md): the complementary operation, removing named
   fields instead of keeping only them.

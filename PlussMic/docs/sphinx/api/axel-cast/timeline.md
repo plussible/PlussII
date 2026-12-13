@@ -36,8 +36,8 @@ Example 1. Cast an ISO-8601 `Note` field to `Timeline`.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_note("2024-01-31T09:15:30Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).cast().timeline();
-std::cout << out.registry(0).fields("ts").to_json();
+auto out = axel.tracks({"ts"}).cast().timeline();
+std::cout << out.registry(0).tracks("ts").to_json();
 ```
 
 ### Output
@@ -57,7 +57,7 @@ std::cout << out.registry(0).fields("ts").to_json();
 
 - Bound via [`Axel::cast()`](../axel/cast.md) — remember that entry
   point binds *every* field of every frame it's called on, so scope it
-  with [`fields(keys)`](../axel/fields.md) first if you only want to
+  with [`tracks(keys)`](../axel/tracks.md) first if you only want to
   cast some fields.
 - Whatever `Slot::cast()` throws for unparseable source text propagates
   the same way here.

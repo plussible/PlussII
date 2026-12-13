@@ -50,7 +50,7 @@ auto out = rg.morph("id", [](const pluss::scribble::Slot::Value& v) -> pluss::sc
   return pluss::make_series(std::get<pluss::Series>(v).host<std::int64_t>()[0] * 10);
 });
 
-auto ids = out.fields("id");
+auto ids = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";

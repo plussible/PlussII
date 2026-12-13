@@ -54,7 +54,7 @@ Stream labelled(std::vector<double> values, std::vector<std::string> labels) {
 
 std::vector<std::string> labels_of(const Registry& rg, const std::string& field) {
   // A one-field registry's state labels are that field's labels.
-  const auto one = rg.fields(std::vector<std::string>{field});
+  const auto one = rg.tracks(std::vector<std::string>{field});
   expect(one.labels().has(), "field '" + field + "' should carry state labels");
   const auto values = one.labels().values();
   std::vector<std::string> out;
@@ -89,7 +89,7 @@ void test_bookkeeping() {
   auto copy = rg;
   copy.set("a") = Slot({num(7), num(8), num(9)});
   expect(labels_of(copy, "a") == std::vector<std::string>({"x", "y", "z"}), "same-length set keeps labels");
-  expect(numbers(rg.fields("a")) == std::vector<double>({1, 2, 3}), "the original is untouched");
+  expect(numbers(rg.tracks("a")) == std::vector<double>({1, 2, 3}), "the original is untouched");
   copy.set("a") = Slot({num(7)});
   expect(!copy.kindelize().keys("a").has_label(), "a set of another length drops the labels of the old states");
   expect(labels_of(rg, "a").size() == 3, "the original keeps its labels");
@@ -121,50 +121,50 @@ void test_router_rows() {
   });
   const auto typed = ct.scribbelize().head(2);
   const auto expected = ct.head(2);
-  expect(numbers(typed.fields("a")) == expected.keys("a").as_series().items<double>(), "typed head equals Catalog head (a)");
-  expect(numbers(typed.fields("b")) == expected.keys("b").as_series().items<double>(), "typed head equals Catalog head (b)");
+  expect(numbers(typed.tracks("a")) == expected.keys("a").as_series().items<double>(), "typed head equals Catalog head (a)");
+  expect(numbers(typed.tracks("b")) == expected.keys("b").as_series().items<double>(), "typed head equals Catalog head (b)");
 
   // The same registry with a mixed field: the rows chosen are the same, the mixed cells come along whole.
   auto mixed = ct.scribbelize();
   mixed.set("b") = Slot({txt("twenty"), num(30)});
   const auto mixed_head = mixed.head(2);
-  expect(numbers(mixed_head.fields("a")) == numbers(typed.fields("a")), "mixed head chooses the same rows for a");
-  expect(mixed_head.fields("b").size() == typed.fields("b").size(), "mixed head chooses the same rows for b");
+  expect(numbers(mixed_head.tracks("a")) == numbers(typed.tracks("a")), "mixed head chooses the same rows for a");
+  expect(mixed_head.tracks("b").size() == typed.tracks("b").size(), "mixed head chooses the same rows for b");
   expect(labels_of(mixed_head, "b") == labels_of(typed, "b"), "mixed head keeps b's labels");
-  expect(text_at(mixed_head.fields("b"), 0) == "twenty", "the mixed text cell comes along");
+  expect(text_at(mixed_head.tracks("b"), 0) == "twenty", "the mixed text cell comes along");
 
   // Unlabelled ragged: tail lines fields up from the head (D2), as Catalog does.
   const Registry unl({{"a", Slot({num(1), num(2), num(3)})}, {"b", Slot({txt("p"), num(5)})}});
   const auto t = unl.tail(1);
-  expect(numbers(t.fields("a")) == std::vector<double>({3}), "tail(1) keeps the last row of a");
-  expect(t.fields("b").size() == 0, "b has no entry in the last row: absent, not padded");
+  expect(numbers(t.tracks("a")) == std::vector<double>({3}), "tail(1) keeps the last row of a");
+  expect(t.tracks("b").size() == 0, "b has no entry in the last row: absent, not padded");
 
   // take and sample follow rows; sample no longer refuses ragged fields.
   const auto taken = unl.take(std::vector<std::int64_t>{1});
-  expect(numbers(taken.fields("a")) == std::vector<double>({2}) && number_at(taken.fields("b"), 0) == 5,
+  expect(numbers(taken.tracks("a")) == std::vector<double>({2}) && number_at(taken.tracks("b"), 0) == 5,
          "take(1) takes row 1 of every field");
-  expect(unl.sample(2, 7).fields("a").size() == 2, "sample works on ragged fields");
+  expect(unl.sample(2, 7).tracks("a").size() == 2, "sample works on ragged fields");
 
   // Opt-in padding through a carried policy: absent Null gives null cells, Fill any value of any kind.
   Ragged pad = Ragged::defaults(mp::Operation::Rows);
   pad.absent = mp::Absent::Null;
   pad.materialize = mp::Materialize::Pad;
   const auto padded = unl.ragged(pad).tail(1);
-  expect(padded.fields("b").size() == 1 && is_null(padded.fields("b"), 0), "absent Null pads with a null cell");
+  expect(padded.tracks("b").size() == 1 && is_null(padded.tracks("b"), 0), "absent Null pads with a null cell");
 
   Ragged fill = pad;
   fill.absent = mp::Absent::Fill;
   fill.fills = {{"b", pluss::mic::FillValue("n/a")}};
   fill.fill = pluss::mic::FillValue(0);
   const auto filled = unl.ragged(fill).tail(1);
-  expect(text_at(filled.fields("b"), 0) == "n/a", "a per-field fill of any kind enters the mixed field");
+  expect(text_at(filled.tracks("b"), 0) == "n/a", "a per-field fill of any kind enters the mixed field");
 
   // A numeric fill keeps an Int64 field's dtype.
   const auto ints = pluss::make_series(std::vector<std::int64_t>{1, 2, 3}, {3});
   const Registry int_reg({{"i", Slot::from_shelf(pluss::table::Shelf(ints))}, {"m", Slot({txt("x"), num(1)})},
                           {"j", Slot::from_shelf(pluss::table::Shelf(pluss::make_series(std::vector<std::int64_t>{4}, {1})))}});
   const auto int_filled = int_reg.ragged(fill).tail(1);
-  expect(int_filled.fields("j").kindelize().as_series().scalar_type() == pluss::codem::ScalarType::Int64,
+  expect(int_filled.tracks("j").kindelize().as_series().scalar_type() == pluss::codem::ScalarType::Int64,
          "a number fill takes the Int64 field's dtype");
 
   Ragged interp = pad;
@@ -192,7 +192,7 @@ void test_metadata_and_labels() {
   // ptypes follow Slot: a null is a missing value within a field's one kind; only differing kinds are Mixed.
   Registry kinds({{"n", Slot({num(1), num(2)})}, {"nn", Slot({num(1), pluss::series::null})}, {"m", Slot({num(1), txt("a")})}});
   const auto pt = texts(kinds.ptypes());
-  expect(pt[0] == kinds.fields("n").ptype() && pt[1] == kinds.fields("nn").ptype() && pt[2] == kinds.fields("m").ptype(),
+  expect(pt[0] == kinds.tracks("n").ptype() && pt[1] == kinds.tracks("nn").ptype() && pt[2] == kinds.tracks("m").ptype(),
          "ptypes is each field's Slot ptype");
   expect(pt[0] == "Series" && pt[1] == "Series" && pt[2] == "Mixed", "nulls stay in the kind; differing kinds are Mixed");
   const auto dt = texts(kinds.dtypes());
@@ -203,12 +203,12 @@ void test_metadata_and_labels() {
                             {"m", Slot({txt("x"), num(std::numeric_limits<double>::infinity())})}});
   const auto counts = nonfinite.count_kinds();
   expect(labels_of(counts, "null") == std::vector<std::string>({"a", "m"}), "count_kinds states are the fields");
-  expect(numbers(counts.fields("null")) == std::vector<double>({1, 0}) &&
-             numbers(counts.fields("nan")) == std::vector<double>({1, 0}) &&
-             numbers(counts.fields("posinf")) == std::vector<double>({0, 1}) &&
-             numbers(counts.fields("total")) == std::vector<double>({3, 2}),
+  expect(numbers(counts.tracks("null")) == std::vector<double>({1, 0}) &&
+             numbers(counts.tracks("nan")) == std::vector<double>({1, 0}) &&
+             numbers(counts.tracks("posinf")) == std::vector<double>({0, 1}) &&
+             numbers(counts.tracks("total")) == std::vector<double>({3, 2}),
          "count_kinds counts each field's cells");
-  expect(rg.scribbelize().fields() == rg.fields(), "scribbelize is the identity");
+  expect(rg.scribbelize().tracks() == rg.tracks(), "scribbelize is the identity");
 
   // labels(): queries match Catalog's.
   expect(rg.labels().has() && !Registry({{"p", Slot({num(1)})}}).labels().has(), "labels().has");
@@ -221,9 +221,9 @@ void test_metadata_and_labels() {
   mixed.set("b") = Slot({txt("twenty"), num(30)});
   const auto sorted_typed = rg.labels().sort(false);
   const auto sorted_mixed = mixed.labels().sort(false);
-  expect(numbers(sorted_typed.fields("a")) == ct.labels().sort(false).keys("a").as_series().items<double>(),
+  expect(numbers(sorted_typed.tracks("a")) == ct.labels().sort(false).keys("a").as_series().items<double>(),
          "labels().sort matches Catalog");
-  expect(labels_of(sorted_mixed, "b") == labels_of(sorted_typed, "b") && text_at(sorted_mixed.fields("b"), 1) == "twenty",
+  expect(labels_of(sorted_mixed, "b") == labels_of(sorted_typed, "b") && text_at(sorted_mixed.tracks("b"), 1) == "twenty",
          "a mixed field moves with its labels");
 
   // set(field): a field's values become the labels (Catalog's rule), on typed and mixed registries alike.
@@ -239,10 +239,10 @@ void test_metadata_and_labels() {
 
   // align with a fill of any kind: a new label is a new state holding the fill in every field.
   const auto aligned = mixed.labels().align(Slot({txt("z"), txt("w")}), pluss::mic::FillValue("none"));
-  expect(labels_of(aligned, "a") == std::vector<std::string>({"z", "w"}) && text_at(aligned.fields("a"), 1) == "none",
+  expect(labels_of(aligned, "a") == std::vector<std::string>({"z", "w"}) && text_at(aligned.tracks("a"), 1) == "none",
          "labels().align(labels, fill) adds the new state with the fill");
   const auto aligned_plain = rg.labels().align(Slot({txt("z"), txt("w")}));
-  expect(numbers(aligned_plain.fields("a")) == std::vector<double>({3}), "align without a fill keeps only known labels");
+  expect(numbers(aligned_plain.tracks("a")) == std::vector<double>({3}), "align without a fill keeps only known labels");
 
   // A mixed label source needs a kinds policy.
   const Registry mixed_id({{"id", Slot({txt("p"), num(2)})}, {"v", Slot({num(1), num(2)})}});
@@ -298,15 +298,15 @@ void test_fieldwise_operations() {
   same(rg.replace(1.0, pluss::series::null, {"y"}), ct.replace(1.0, pluss::series::null, {"y"}), "replace in one field");
   same(rg.replace(pluss::series::null, 0.0), ct.replace(pluss::series::null, 0.0), "replace null");
   // Lengths and labels are untouched: nothing is aligned, nothing padded.
-  expect(rg.add(1.0).fields("x").size() == 5 && rg.add(1.0).fields("y").size() == 3, "each field keeps its states");
+  expect(rg.add(1.0).tracks("x").size() == 5 && rg.add(1.0).tracks("y").size() == 3, "each field keeps its states");
   expect(labels_of(rg.add(1.0), "y") == std::vector<std::string>({"a", "b", "c"}), "state labels stay");
-  expect(rg.add(1.0).fields("t").kindelize().fingerprint() == ct.keys("t").fingerprint(), "a Note field passes through");
+  expect(rg.add(1.0).tracks("t").kindelize().fingerprint() == ct.keys("t").fingerprint(), "a Note field passes through");
   expect(texts(rg.add(1.0).ptypes()) == std::vector<std::string>({"Series", "Series", "Note"}), "kinds are kept");
 
   // A field of mixed kinds: Strict raises naming it; series_only works on its numbers and keeps the rest.
   auto mixed = rg;
   mixed.set("m") = Slot::mix({1.5, "two", 3.0, pluss::series::null});
-  expect(mixed.fields("m").ptype() == "Mixed", "the test field is mixed");
+  expect(mixed.tracks("m").ptype() == "Mixed", "the test field is mixed");
   try {
     (void)mixed.add(1.0);
     fail("a mixed field under Strict must raise");
@@ -314,29 +314,29 @@ void test_fieldwise_operations() {
     expect(std::string(e.what()).find("'m'") != std::string::npos, "the error names the field");
   }
   const auto added = mixed.add(1.0, K::series_only);
-  expect(number_at(added.fields("m"), 0) == 2.5 && text_at(added.fields("m"), 1) == "two" && number_at(added.fields("m"), 2) == 4.0 &&
-             is_null(added.fields("m"), 3),
+  expect(number_at(added.tracks("m"), 0) == 2.5 && text_at(added.tracks("m"), 1) == "two" && number_at(added.tracks("m"), 2) == 4.0 &&
+             is_null(added.tracks("m"), 3),
          "series_only adds to the numbers, keeps the text and the null");
-  expect(numbers(added.fields("x")).size() == 5 && number_at(added.fields("x"), 0) == 5.0, "typed fields still run");
+  expect(numbers(added.tracks("x")).size() == 5 && number_at(added.tracks("x"), 0) == 5.0, "typed fields still run");
   const auto carried = mixed.kinds(K::series_only).add(1.0);
-  expect(number_at(carried.fields("m"), 0) == 2.5 && carried.kinds().has_value(), "a carried kinds policy applies and is kept");
+  expect(number_at(carried.tracks("m"), 0) == 2.5 && carried.kinds().has_value(), "a carried kinds policy applies and is kept");
   expect_pluss_error([&] { (void)mixed.abs(); }, "abs on a mixed field raises under Strict");
-  expect(number_at(mixed.abs(K::series_only).fields("m"), 0) == 1.5, "abs with series_only works");
+  expect(number_at(mixed.abs(K::series_only).tracks("m"), 0) == 1.5, "abs with series_only works");
   expect_pluss_error([&] { (void)mixed.interp({"m"}); }, "interp on a mixed field raises under Strict");
   expect_pluss_error([&] { (void)mixed.cumsum(); }, "cumsum on a mixed field raises under Strict");
 
   // Whole-cell operations need no policy on a mixed field.
   const auto shifted = mixed.shift(1);
-  expect(is_null(shifted.fields("m"), 0) && number_at(shifted.fields("m"), 1) == 1.5 && text_at(shifted.fields("m"), 2) == "two",
+  expect(is_null(shifted.tracks("m"), 0) && number_at(shifted.tracks("m"), 1) == 1.5 && text_at(shifted.tracks("m"), 2) == "two",
          "shift moves whole cells of a mixed field");
-  expect(number_at(mixed.eq("two").fields("m"), 1) == 1.0 && number_at(mixed.eq("two").fields("m"), 0) == 0.0,
+  expect(number_at(mixed.eq("two").tracks("m"), 1) == 1.0 && number_at(mixed.eq("two").tracks("m"), 0) == 0.0,
          "eq compares text with text; another kind is not equal");
   const auto filled = mixed.ffill();
-  expect(number_at(filled.fields("m"), 3) == 3.0, "ffill carries a cell over a null, whatever its kind");
+  expect(number_at(filled.tracks("m"), 3) == 3.0, "ffill carries a cell over a null, whatever its kind");
 
   // interp and replace take the fields they apply to.
   const auto subset = rg.interp({"x"});
-  expect(subset.fields("y").size() == 3 && numbers(subset.fields("y")) == std::vector<double>({1.0, 3.0, 2.0}),
+  expect(subset.tracks("y").size() == 3 && numbers(subset.tracks("y")) == std::vector<double>({1.0, 3.0, 2.0}),
          "fields not named pass through");
   expect_pluss_error([&] { (void)rg.interp({"nope"}); }, "an unknown field raises");
 
@@ -344,15 +344,15 @@ void test_fieldwise_operations() {
   // field it fills every missing cell, whatever the other cells hold.
   auto gaps = mixed;
   const auto zero_filled = gaps.fillnull(0.0);
-  expect(number_at(zero_filled.fields("m"), 3) == 0.0 && text_at(zero_filled.fields("m"), 1) == "two",
+  expect(number_at(zero_filled.tracks("m"), 3) == 0.0 && text_at(zero_filled.tracks("m"), 1) == "two",
          "fillnull fills a mixed field's nulls and keeps its other cells");
-  expect(text_at(gaps.fillnull("n/a").fields("m"), 3) == "n/a", "fillnull with text fills a mixed field's null");
-  expect(zero_filled.fields("t").kindelize().fingerprint() == ct.keys("t").fingerprint(), "fillnull leaves a Note field as it is");
+  expect(text_at(gaps.fillnull("n/a").tracks("m"), 3) == "n/a", "fillnull with text fills a mixed field's null");
+  expect(zero_filled.tracks("t").kindelize().fingerprint() == ct.keys("t").fingerprint(), "fillnull leaves a Note field as it is");
 
   // In place.
   auto edit = rg;
   edit.fillnull_(0.0);
-  expect(number_at(edit.fields("x"), 3) == 0.0 && rg.fields("x").nnull() == 1, "fillnull_ edits this registry only");
+  expect(number_at(edit.tracks("x"), 3) == 0.0 && rg.tracks("x").nnull() == 1, "fillnull_ edits this registry only");
 }
 
 std::vector<double> doubles_of(const Slot& slot) {
@@ -457,12 +457,12 @@ void test_reductions() {
 
   // Per-field shapes.
   const auto pct = rg.percentiles({0.5}, 1);
-  expect(pct.fields("x").size() == 1 && pct.fields("y").size() == 1, "percentiles: a state per point");
-  expect(rg.describe().fields("x").size() == rg.describe().fields("y").size(), "describe: a state per statistic");
+  expect(pct.tracks("x").size() == 1 && pct.tracks("y").size() == 1, "percentiles: a state per point");
+  expect(rg.describe().tracks("x").size() == rg.describe().tracks("y").size(), "describe: a state per statistic");
   const auto modes = mixed_kinds.mode();
-  expect(modes.fields("t").size() >= 1 && modes.fields("n").size() >= 1, "mode keeps every kind of field");
+  expect(modes.tracks("t").size() >= 1 && modes.tracks("n").size() >= 1, "mode keeps every kind of field");
   const auto correlation = rg.corr();
-  expect(correlation.nfields() == 2 && correlation.fields("x").size() == 2, "corr: a square table over the numeric fields");
+  expect(correlation.nfields() == 2 && correlation.tracks("x").size() == 2, "corr: a square table over the numeric fields");
   expect(correlation.labels().has(), "its states are labelled by field name");
   expect(rg.covar().nfields() == 2, "covar: the same shape");
   expect(mixed_kinds.corr().nfields() == 1, "corr leaves out a field that is not numeric");
@@ -478,7 +478,7 @@ void test_reductions() {
   const Registry wide(many);
   const auto wide_sum = wide.sum();
   bool agrees = wide_sum.size() == kFields;
-  for (std::int64_t f = 0; f < kFields && agrees; ++f) agrees = cell(wide_sum, f).to_dbl() == wide.fields("f" + std::to_string(f)).sum().to_dbl();
+  for (std::int64_t f = 0; f < kFields && agrees; ++f) agrees = cell(wide_sum, f).to_dbl() == wide.tracks("f" + std::to_string(f)).sum().to_dbl();
   expect(agrees, "side by side or not, each field's value is its own Slot's");
   expect(doubles_of(wide.sum()) == doubles_of(wide_sum), "and the same on every run");
   // Two fields sharing one Slot run one after another, with the same answers.
@@ -562,22 +562,22 @@ void test_binary_operations() {
     wide.domain = mp::Domain::Longest;
     wide.absent = mp::Absent::Null;
     wide.materialize = mp::Materialize::Pad;
-    const auto lb = l.fields({"a", "b"}), rb = r.fields({"a", "b"});
+    const auto lb = l.tracks({"a", "b"}), rb = r.tracks({"a", "b"});
     const auto leftb = lb.kindelize(), rightb = rb.kindelize();
     same(lb.ge(lb).land(rb.ge(rb)), leftb.ge(leftb).land(rightb.ge(rightb)), "land");
     same(lb.ge(lb).land(rb.ge(rb), wide), leftb.ge(leftb).land(rightb.ge(rightb), wide), "land with a policy");
     same(lb.ge(lb).lxor(rb.ge(rb), wide), leftb.ge(leftb).lxor(rightb.ge(rightb), wide), "lxor with a policy");
     same(lb.ge(lb).ragged(wide).lor(rb.ge(rb)), leftb.ge(leftb).lor(rightb.ge(rightb), wide), "lor with a carried policy");
-    expect(lb.ge(lb).land(rb.ge(rb), wide).fields("a").size() == 5, "the policy pads the logic result too");
+    expect(lb.ge(lb).land(rb.ge(rb), wide).tracks("a").size() == 5, "the policy pads the logic result too");
   }
   // The order of the fields: left fields, then fields only the right has; one-sided fields are kept unchanged.
   const auto sum = l.add(r);
-  expect(sum.fields() == std::vector<std::string>({"a", "b", "only_left", "only_right"}), "left fields, then right-only");
-  expect(numbers(sum.fields("only_left")) == std::vector<double>({7.0, 8.0}), "a field on one side only is unchanged");
+  expect(sum.tracks() == std::vector<std::string>({"a", "b", "only_left", "only_right"}), "left fields, then right-only");
+  expect(numbers(sum.tracks("only_left")) == std::vector<double>({7.0, 8.0}), "a field on one side only is unchanged");
   // By default only the states both sides have exist: nothing is padded, absence stays absence.
-  expect(numbers(sum.fields("a")) == std::vector<double>({11.0, 22.0, 33.0}), "positions from the head, the shorter's states");
-  expect(sum.fields("b").size() == 2 && labels_of(sum, "b") == std::vector<std::string>({"y", "z"}) &&
-             numbers(sum.fields("b")) == std::vector<double>({21.0, 32.0}),
+  expect(numbers(sum.tracks("a")) == std::vector<double>({11.0, 22.0, 33.0}), "positions from the head, the shorter's states");
+  expect(sum.tracks("b").size() == 2 && labels_of(sum, "b") == std::vector<std::string>({"y", "z"}) &&
+             numbers(sum.tracks("b")) == std::vector<double>({21.0, 32.0}),
          "labelled fields match by label");
 
   // A policy chooses: Null pads (opt-in), Fill pads with a value, Tail lines the ends up, Exact refuses unequal lengths.
@@ -586,23 +586,23 @@ void test_binary_operations() {
   outer.absent = mp::Absent::Null;
   outer.materialize = mp::Materialize::Pad;
   const auto padded = l.add(r, outer);
-  expect(padded.fields("a").size() == 5 && is_null(padded.fields("a"), 3), "absent Null pads with nulls, on request");
+  expect(padded.tracks("a").size() == 5 && is_null(padded.tracks("a"), 3), "absent Null pads with nulls, on request");
   auto filled = outer;
   filled.absent = mp::Absent::Fill;
   filled.fill = pluss::mic::FillValue(0.0);
-  expect(numbers(l.add(r, filled).fields("a")) == std::vector<double>({11.0, 22.0, 33.0, 4.0, 5.0}), "absent Fill pads with a value");
+  expect(numbers(l.add(r, filled).tracks("a")) == std::vector<double>({11.0, 22.0, 33.0, 4.0, 5.0}), "absent Fill pads with a value");
   auto tail = Ragged::defaults(mp::Operation::Elementwise);
   tail.alignment = mp::Matching::Tail;
   tail.absent = mp::Absent::Skip;
-  expect(numbers(l.sub(r, tail).fields("a")) == std::vector<double>({-7.0, -16.0, -25.0}), "Tail lines the ends up");
+  expect(numbers(l.sub(r, tail).tracks("a")) == std::vector<double>({-7.0, -16.0, -25.0}), "Tail lines the ends up");
   auto exact = Ragged::defaults(mp::Operation::Elementwise);
   exact.domain = mp::Domain::Exact;
   expect_pluss_error([&] { (void)l.add(r, exact); }, "Exact refuses fields of different lengths");
-  expect(l.ragged(outer).add(r).fields("a").size() == 5, "the left registry's carried policy applies");
-  expect(l.ragged(outer).add(r, tail).fields("a").size() == 3, "a policy passed wins over a carried one");
+  expect(l.ragged(outer).add(r).tracks("a").size() == 5, "the left registry's carried policy applies");
+  expect(l.ragged(outer).add(r, tail).tracks("a").size() == 3, "a policy passed wins over a carried one");
 
   // A pair with a field of mixed kinds: aligned the same way, needs a kinds policy, whole-cell eq/ne need none.
-  auto lm = l.fields({"a"}), rm = r.fields({"a"});
+  auto lm = l.tracks({"a"}), rm = r.tracks({"a"});
   lm.set("a") = Slot::mix({1.5, "two", 3.0, pluss::series::null});
   rm.set("a") = Slot::mix({10.0, "two", 30.0});
   try {
@@ -612,19 +612,19 @@ void test_binary_operations() {
     expect(std::string(e.what()).find("field 'a'") != std::string::npos, "the error names the field");
   }
   const auto added = lm.add(rm, Ragged::defaults(mp::Operation::Elementwise), K::series_only);
-  expect(added.fields("a").size() == 3 && number_at(added.fields("a"), 0) == 11.5 && number_at(added.fields("a"), 2) == 33.0,
+  expect(added.tracks("a").size() == 3 && number_at(added.tracks("a"), 0) == 11.5 && number_at(added.tracks("a"), 2) == 33.0,
          "series_only adds the numbers of a mixed pair, on the states both have");
-  expect(number_at(lm.kinds(K::series_only).add(rm).fields("a"), 0) == 11.5, "a carried kinds policy applies");
+  expect(number_at(lm.kinds(K::series_only).add(rm).tracks("a"), 0) == 11.5, "a carried kinds policy applies");
   const auto equal_cells = lm.eq(rm);
-  expect(number_at(equal_cells.fields("a"), 1) == 1.0 && number_at(equal_cells.fields("a"), 0) == 0.0,
+  expect(number_at(equal_cells.tracks("a"), 1) == 1.0 && number_at(equal_cells.tracks("a"), 0) == 0.0,
          "eq compares whole cells of a mixed pair: text with text, another kind is not equal");
   const auto padded_mixed = lm.add(rm, outer, K::series_only);
-  expect(padded_mixed.fields("a").size() == 4 && is_null(padded_mixed.fields("a"), 3),
+  expect(padded_mixed.tracks("a").size() == 4 && is_null(padded_mixed.tracks("a"), 3),
          "a padded mixed pair has every state of the longer field; the one only it has is null");
   auto fill_text = outer;
   fill_text.absent = mp::Absent::Fill;
   fill_text.fills = {{"a", pluss::mic::FillValue("none")}};
-  expect(lm.eq(rm, fill_text).fields("a").size() == 4, "a fill of any kind pads a mixed pair");
+  expect(lm.eq(rm, fill_text).tracks("a").size() == 4, "a fill of any kind pads a mixed pair");
 
   // equals.
   expect(l.equals(l) && !l.equals(r) && l.equals(left.scribbelize()), "equals: same fields and cells");
@@ -662,18 +662,18 @@ void test_row_operations() {
     // set(name) is DataFrame's assignment proxy (in place); assign is the copying form.
     auto edited = rg;
     edited.set("n") = Slot(pluss::make_series(std::vector<double>{9, 8, 7}));
-    expect(edited.contains("n") && edited.fields("n").size() == 3 && !rg.contains("n"), "set(name) = slot adds a field in place");
+    expect(edited.contains("n") && edited.tracks("n").size() == 3 && !rg.contains("n"), "set(name) = slot adds a field in place");
     edited.set("a") = Slot(pluss::make_series(std::vector<double>{0}));
-    expect(edited.fields("a").size() == 1 && edited.fields()[0] == "a", "set(name) replaces a field where it stands");
+    expect(edited.tracks("a").size() == 1 && edited.tracks()[0] == "a", "set(name) replaces a field where it stands");
     edited.set({"p", "q"}) = {Slot(pluss::make_series(std::vector<double>{1})), Slot(pluss::make_series(std::vector<double>{2, 3}))};
-    expect(edited.fields("p").size() == 1 && edited.fields("q").size() == 2, "set(names) = slots assigns each name its own slot");
-    edited.set("one") = rg.fields({"b"});
-    expect(edited.contains("one") && edited.fields("one").size() == rg.fields("b").size(), "set(name) = a one-field registry");
+    expect(edited.tracks("p").size() == 1 && edited.tracks("q").size() == 2, "set(names) = slots assigns each name its own slot");
+    edited.set("one") = rg.tracks({"b"});
+    expect(edited.contains("one") && edited.tracks("one").size() == rg.tracks("b").size(), "set(name) = a one-field registry");
     expect_pluss_error([&] { edited.set("two") = rg; }, "assigning a registry with several fields to one name raises");
     const auto copied = rg.assign("z", Slot(pluss::make_series(std::vector<double>{4})));
     expect(copied.contains("z") && !rg.contains("z"), "assign leaves the receiver as it was");
-    const auto computed = rg.assign("double_a", [](const Registry& r) { return r.add(r).fields("a"); });
-    expect(computed.contains("double_a") && numbers(computed.fields("double_a"))[0] == 6.0, "assign takes an expression of the registry");
+    const auto computed = rg.assign("double_a", [](const Registry& r) { return r.add(r).tracks("a"); });
+    expect(computed.contains("double_a") && numbers(computed.tracks("double_a"))[0] == 6.0, "assign takes an expression of the registry");
   }
   const auto cond = pluss::make_series(std::vector<bool>{true, false, true, true, false});
   same(rg.filter(cond), ct.filter(cond), "filter");
@@ -691,7 +691,7 @@ void test_row_operations() {
   same(rg.view(1, 3), ct.view(1, 3), "view");
   same(rg.zoom(1, 3, 0, 2), ct.zoom(1, 3, 0, 2), "zoom");
   same(rg.observe(1), ct.observe(1), "observe");
-  expect(text_at(rg.observe(3).fields("value"), 2) == "<absent>" && text_at(rg.observe(3).fields("value"), 1) == "10",
+  expect(text_at(rg.observe(3).tracks("value"), 2) == "<absent>" && text_at(rg.observe(3).tracks("value"), 1) == "10",
          "observe shows a state a field does not reach as absent");
   const auto [train, test] = rg.split(0.6);
   const auto [ctrain, ctest] = ct.split(0.6);
@@ -707,13 +707,13 @@ void test_row_operations() {
   same(rg.put(mask_flags, 0.0), ct.put(mask_stream, 0.0), "put");
   auto written = rg;
   written.put_("a", mask_flags, 9.0);
-  expect(numbers(written.fields("a")) == std::vector<double>({3.0, 9.0, 2.0, 1.0, 5.0}) && numbers(written.fields("b")) == numbers(rg.fields("b")),
+  expect(numbers(written.tracks("a")) == std::vector<double>({3.0, 9.0, 2.0, 1.0, 5.0}) && numbers(written.tracks("b")) == numbers(rg.tracks("b")),
          "put_ writes into one field");
   const auto q = rg.query([&](const Registry&) { return flags({true, false, false, true, false}); });
   same(q, ct.query([&](const Catalog&) { return pluss::make_series(std::vector<bool>{true, false, false, true, false}); }), "query");
 
   // Fields with nulls: shownull.
-  Registry holes = rg.fields({"a", "c"});
+  Registry holes = rg.tracks({"a", "c"});
   holes.set("c") = Slot(pluss::make_series(std::vector<double>{1.0, 2.0, 3.0})).fillnull(0.0);
   expect(holes.shownull(pluss::scribble::Axis::Field).nfields() == 0, "no field has a null");
 
@@ -750,17 +750,17 @@ void test_row_operations() {
     same(fr.dropnull(by_field), flawed.dropnull(by_field), "dropnull along the fields");
     // Each field's own compaction is a per-field map.
     const auto compact = fr.map([](const Slot& s) { return s.dropnan(); });
-    expect(compact.fields("a").size() == 5 && compact.fields("c").size() == 2 && compact.fields("b").size() == 5,
+    expect(compact.tracks("a").size() == 5 && compact.tracks("c").size() == 2 && compact.tracks("b").size() == 5,
            "map(dropnan) compacts each field on its own");
   }
   // A registry with a mixed field: the rows stay whole.
-  auto mixed = rg.fields({"a"});
+  auto mixed = rg.tracks({"a"});
   mixed.set("m") = Slot::mix({1.5, "two", 3.0, "two", 7.0});
-  expect(mixed.fields("m").ptype() == "Mixed", "the test field is mixed");
+  expect(mixed.tracks("m").ptype() == "Mixed", "the test field is mixed");
   const auto pairs = [&](const Registry& r) {
     std::vector<std::string> out;
-    for (std::int64_t i = 0; i < r.fields("a").size(); ++i) {
-      out.push_back(std::to_string(number_at(r.fields("a"), i)) + "/" + cell(r.fields("m"), i).to_str());
+    for (std::int64_t i = 0; i < r.tracks("a").size(); ++i) {
+      out.push_back(std::to_string(number_at(r.tracks("a"), i)) + "/" + cell(r.tracks("m"), i).to_str());
     }
     return out;
   };
@@ -782,7 +782,7 @@ void test_row_operations() {
   expect(sorted_shuffled == sorted_whole, "shuffle moves the rows whole");
   expect(pairs(mixed.shuffle(5)) == shuffled, "and the same seed gives the same order");
   const auto [m_train, m_test] = mixed.split(0.6, std::uint64_t{3});
-  expect(m_train.fields("a").size() + m_test.fields("a").size() == 5 && m_train.fields("m").size() == m_train.fields("a").size(),
+  expect(m_train.tracks("a").size() + m_test.tracks("a").size() == 5 && m_train.tracks("m").size() == m_train.tracks("a").size(),
          "split cuts both fields at the same rows");
   // Reading a mixed field's values needs a kinds policy; the numbers alone do not.
   expect_pluss_error([&] { (void)mixed.arrange({"m"}); }, "arrange by a mixed field raises under Strict");
@@ -792,20 +792,20 @@ void test_row_operations() {
   expect_pluss_error([&] { (void)mixed.duplicated(); }, "duplicated reads every field: a mixed one raises under Strict");
   // A masked state is a null, not a fill.
   const auto masked = mixed.mask(flags({false, true, false, false, false}));
-  expect(is_null(masked.fields("m"), 1) && is_null(masked.fields("a"), 1) && text_at(masked.fields("m"), 3) == "two",
+  expect(is_null(masked.tracks("m"), 1) && is_null(masked.tracks("a"), 1) && text_at(masked.tracks("m"), 3) == "two",
          "mask nulls the state in every field, mixed ones too");
   {
     // Drops across a mixed field read its cells as they are, so a null cell leaves the whole state.
-    auto holey = rg.fields({"a"});
+    auto holey = rg.tracks({"a"});
     holey.set("m") = Slot::mix({1.5, "two", pluss::series::null, "x", 7.0});
     const auto dropped = holey.dropnull();
-    expect(dropped.fields("a").size() == 4 && dropped.fields("m").size() == 4 &&
-               numbers(dropped.fields("a")) == std::vector<double>({3.0, 1.0, 1.0, 5.0}),
+    expect(dropped.tracks("a").size() == 4 && dropped.tracks("m").size() == 4 &&
+               numbers(dropped.tracks("a")) == std::vector<double>({3.0, 1.0, 1.0, 5.0}),
            "a null in a mixed field drops that state from every field");
-    expect(text_at(dropped.fields("m"), 1) == "two" && number_at(dropped.fields("m"), 0) == 1.5,
+    expect(text_at(dropped.tracks("m"), 1) == "two" && number_at(dropped.tracks("m"), 0) == 1.5,
            "the surviving states keep their cells together");
-    expect(holey.dropnull({"a"}).fields("m").size() == 5, "naming only a typed field leaves the mixed field's null alone");
-    expect(holey.dropnan().fields("m").size() == 5, "no NaN: nothing leaves, whatever the kinds");
+    expect(holey.dropnull({"a"}).tracks("m").size() == 5, "naming only a typed field leaves the mixed field's null alone");
+    expect(holey.dropnan().tracks("m").size() == 5, "no NaN: nothing leaves, whatever the kinds");
     pluss::table::DataFrame::DropOptions by_field;
     by_field.axis = pluss::table::Axis::Feature;
     expect(holey.dropnull(by_field).nfields() == 1 && holey.dropnull(by_field).contains("a"), "dropnull along the fields drops the mixed field with a null");
@@ -890,28 +890,28 @@ void test_reshape_operations() {
   Registry kinds({{"n", Slot(pluss::make_series(std::vector<double>{1.0, 2.0, 3.0}))},
                   {"t", Slot::from_shelf(text_shelf({"a", "b"}))}});
   const auto moved = kinds.transpose();
-  expect(moved.fields() == std::vector<std::string>({"0", "1", "2"}), "a transposed registry has one field per state");
-  expect(moved.fields("0").size() == 2 && number_at(moved.fields("0"), 0) == 1.0 && text_at(moved.fields("0"), 1) == "a",
+  expect(moved.tracks() == std::vector<std::string>({"0", "1", "2"}), "a transposed registry has one field per state");
+  expect(moved.tracks("0").size() == 2 && number_at(moved.tracks("0"), 0) == 1.0 && text_at(moved.tracks("0"), 1) == "a",
          "a field holds the first state's cell of each field, of different kinds");
-  expect(moved.fields("2").size() == 1 && number_at(moved.fields("2"), 0) == 3.0, "a field with no cell at a state is absent there");
+  expect(moved.tracks("2").size() == 1 && number_at(moved.tracks("2"), 0) == 3.0, "a field with no cell at a state is absent there");
   expect(labels_of(moved, "0") == std::vector<std::string>({"n", "t"}), "the old field names label the new states");
-  expect(moved.transpose().fields("n").size() == 3, "transposing twice returns the fields");
+  expect(moved.transpose().tracks("n").size() == 3, "transposing twice returns the fields");
 
   // flow and fold, as DataFrame's.
-  expect(rg.flow([](const Registry& r) { return r.head(2); }).fields("a").size() == 2, "flow hands the registry on");
-  expect(rg.fold([](const Registry& r) { return r.fields({"a"}).sum(); }).size() == 1, "fold reduces to one value");
+  expect(rg.flow([](const Registry& r) { return r.head(2); }).tracks("a").size() == 2, "flow hands the registry on");
+  expect(rg.fold([](const Registry& r) { return r.tracks({"a"}).sum(); }).size() == 1, "fold reduces to one value");
   expect_pluss_error([&] { (void)rg.fold([](const Registry& r) { return r.sum(); }); }, "Reduce needs one value");
-  expect(rg.fold([](const Registry& r) { return r.fields({"a"}).sum(); }, pluss::table::ResultShape::Infer).size() == 1,
+  expect(rg.fold([](const Registry& r) { return r.tracks({"a"}).sum(); }, pluss::table::ResultShape::Infer).size() == 1,
          "fold with another shape takes the callback's result");
   expect(rg.unsqueeze().depth() == 1, "unsqueeze makes an axel of one registry");
 
   // A field of mixed kinds cannot go through Catalog's row engine; the error names it.
-  auto mixed = rg.fields({"a"});
+  auto mixed = rg.tracks({"a"});
   mixed.set("m") = Slot::mix({1.5, "two", 3.0, "two", 7.0});
   expect_pluss_error([&] { (void)mixed.extend(rg); }, "extend with a mixed field raises");
   expect_pluss_error([&] { (void)mixed.stack(); }, "stack with a mixed field raises");
-  expect(mixed.transpose().fields("0").size() == 2, "transpose takes the mixed field");
-  expect(mixed.insert(0, "z", n_slot).fields()[0] == "z" && mixed.reorder({"m", "a"}).fields()[0] == "m",
+  expect(mixed.transpose().tracks("0").size() == 2, "transpose takes the mixed field");
+  expect(mixed.insert(0, "z", n_slot).tracks()[0] == "z" && mixed.reorder({"m", "a"}).tracks()[0] == "m",
          "field edits take any kinds");
 }
 
@@ -931,7 +931,7 @@ void test_sql() {
   const auto rg = ragged.scribbelize();
   const std::string join = "SELECT a.entry AS entry, a.value + b.value AS s FROM a JOIN b ON a.entry = b.entry ORDER BY a.entry";
   same(rg.sql().execute(join), ragged.sql().execute(join), "a join of two fields of different lengths");
-  expect(rg.sql().execute(join).fields("s").size() == 3, "only the states both fields have");
+  expect(rg.sql().execute(join).tracks("s").size() == 3, "only the states both fields have");
   const std::string one = "SELECT value * 2 AS twice FROM a WHERE value > 2";
   same(rg.sql().execute(one), ragged.sql().execute(one), "one field as a table");
 
@@ -949,17 +949,17 @@ void test_sql() {
   auto mixed = fr;
   mixed.set("m") = Slot::mix({1.5, "two", pluss::series::null});
   const auto numbers_only = mixed.sql().execute("SELECT entry, number FROM m WHERE kind = 'Series'");
-  expect(numbers_only.fields("entry").size() == 1 && number_at(numbers_only.fields("number"), 0) == 1.5, "kind picks the cells");
+  expect(numbers_only.tracks("entry").size() == 1 && number_at(numbers_only.tracks("number"), 0) == 1.5, "kind picks the cells");
   const auto texts = mixed.sql().execute("SELECT text FROM m WHERE kind = 'Note'");
-  expect(texts.fields("text").size() == 1 && text_at(texts.fields("text"), 0) == "two", "the text column holds the Note cells");
+  expect(texts.tracks("text").size() == 1 && text_at(texts.tracks("text"), 0) == "two", "the text column holds the Note cells");
   const auto counted = mixed.sql().execute("SELECT count(*) AS n FROM m WHERE kind IS NULL");
-  expect(number_at(counted.fields("n"), 0) == 1.0, "a null cell has no kind: NULL in the kind column");
+  expect(number_at(counted.tracks("n"), 0) == 1.0, "a null cell has no kind: NULL in the kind column");
   const auto nulls = mixed.sql().execute("SELECT count(*) AS n FROM m WHERE number IS NULL AND text IS NULL");
-  expect(number_at(nulls.fields("n"), 0) == 1.0, "the null cell is NULL in every column");
+  expect(number_at(nulls.tracks("n"), 0) == 1.0, "the null cell is NULL in every column");
   const auto joined = mixed.sql().execute("SELECT m.entry AS entry, m.number + x.value AS s FROM m JOIN x ON m.entry = x.entry WHERE m.kind = 'Series'");
-  expect(joined.fields("s").size() == 1 && number_at(joined.fields("s"), 0) == 2.5, "a mixed field joins a typed one");
+  expect(joined.tracks("s").size() == 1 && number_at(joined.tracks("s"), 0) == 2.5, "a mixed field joins a typed one");
   // The whole-registry table leaves a mixed field out unless a kinds policy reads it.
-  expect(mixed.sql().execute("SELECT x + y AS s FROM df").fields("s").size() == 3, "typed fields still make the whole table");
+  expect(mixed.sql().execute("SELECT x + y AS s FROM df").tracks("s").size() == 3, "typed fields still make the whole table");
   try {
     (void)mixed.sql().execute("SELECT m FROM df");
     fail("a mixed field is not in the whole-registry table");
@@ -969,19 +969,19 @@ void test_sql() {
   namespace K = pluss::scribble::Policy;
   pluss::scribble::RegistrySqlOptions read_numbers;
   read_numbers.kinds = K::series_only;
-  expect(mixed.sql(read_numbers).execute("SELECT m FROM df WHERE m IS NOT NULL").fields("m").size() == 1,
+  expect(mixed.sql(read_numbers).execute("SELECT m FROM df WHERE m IS NOT NULL").tracks("m").size() == 1,
          "a kinds policy reads the mixed field's numbers into the whole table");
-  expect(mixed.kinds(K::series_only).sql().execute("SELECT m FROM df WHERE m IS NOT NULL").fields("m").size() == 1,
+  expect(mixed.kinds(K::series_only).sql().execute("SELECT m FROM df WHERE m IS NOT NULL").tracks("m").size() == 1,
          "a carried kinds policy does the same");
 
   // A prepared statement takes parameters; other registries are sources.
   const auto prepared = rg.sql().prepare("SELECT value FROM a WHERE value > {lo}");
-  expect(prepared.execute({{"lo", std::int64_t{3}}}).fields("value").size() == 2, "a prepared statement takes parameters");
+  expect(prepared.execute({{"lo", std::int64_t{3}}}).tracks("value").size() == 2, "a prepared statement takes parameters");
   pluss::scribble::RegistrySqlOptions with_other;
   with_other.sources.emplace_back("other", &fr);
   const auto from_other = rg.sql(with_other).execute("SELECT x + y AS s FROM other");
-  expect(from_other.fields("s").size() == 3 && number_at(from_other.fields("s"), 0) == 5.0, "another registry is a table by its name");
-  expect(rg.sql(with_other).execute("SELECT count(*) AS n FROM a, other").fields("n").size() == 1, "and joins with a field of this one");
+  expect(from_other.tracks("s").size() == 3 && number_at(from_other.tracks("s"), 0) == 5.0, "another registry is a table by its name");
+  expect(rg.sql(with_other).execute("SELECT count(*) AS n FROM a, other").tracks("n").size() == 1, "and joins with a field of this one");
 }
 
 // R8: grouping. Catalog's grouping for one-kind fields; a group field of mixed kinds keeps its kinds in the key.
@@ -1017,15 +1017,15 @@ void test_grouping() {
   Registry kinds({{"k", Slot::mix({1.0, "1", 1.0, "1", pluss::series::null})},
                   {"v", Slot(pluss::make_series(std::vector<double>{1.0, 2.0, 3.0, 4.0, 5.0}))}});
   const auto sums = kinds.group().by("k").sum("v");
-  const auto sum_name = sums.fields().front() == "k" ? sums.fields().back() : sums.fields().front();
-  expect(sums.fields("k").size() == 2 && sums.fields("k").ptype() == "Mixed",
+  const auto sum_name = sums.tracks().front() == "k" ? sums.tracks().back() : sums.tracks().front();
+  expect(sums.tracks("k").size() == 2 && sums.tracks("k").ptype() == "Mixed",
          "two groups, the null key in none, the key field still of mixed kinds");
-  for (std::int64_t i = 0; i < sums.fields("k").size(); ++i) {
-    const auto key = cell(sums.fields("k"), i);
-    expect(number_at(sums.fields(sum_name), i) == (key.kind() == pluss::scribble::SlotKind::Series ? 4.0 : 6.0),
+  for (std::int64_t i = 0; i < sums.tracks("k").size(); ++i) {
+    const auto key = cell(sums.tracks("k"), i);
+    expect(number_at(sums.tracks(sum_name), i) == (key.kind() == pluss::scribble::SlotKind::Series ? 4.0 : 6.0),
            "each group sums its own states: the number key 4, the text key 6");
   }
-  expect(kinds.group().by("k").count().fields("k").size() == 2, "count groups the same way");
+  expect(kinds.group().by("k").count().tracks("k").size() == 2, "count groups the same way");
   expect(kinds.group().by("k").split().size() == 2, "split names a group per kind-tagged key");
   expect_pluss_error([&] { (void)kinds.group().by("zzz").count(); }, "an unknown group field raises");
 
@@ -1038,10 +1038,10 @@ void test_grouping() {
   expect_pluss_error([&] { (void)valued.group().by("g").sum("m"); }, "naming a mixed value field without a kinds policy raises");
   namespace K = pluss::scribble::Policy;
   const auto read = valued.kinds(K::series_only).group().by("g").sum("m");
-  expect(read.nfields() == 2 && read.fields(read.fields().back()).size() == 2, "a carried kinds policy reads its numbers");
+  expect(read.nfields() == 2 && read.tracks(read.tracks().back()).size() == 2, "a carried kinds policy reads its numbers");
   const auto passed = valued.group(DataFrame::GroupOptions{}, pluss::mic::Policy::Ragged::defaults(pluss::mic::Policy::Operation::Reduce), K::series_only)
                           .by("g").sum("m");
-  expect(passed.nfields() == 2 && passed.fields(passed.fields().back()).size() == 2, "so does one passed to group");
+  expect(passed.nfields() == 2 && passed.tracks(passed.tracks().back()).size() == 2, "so does one passed to group");
 }
 
 // Named levels of the state labels: Catalog's, which are DataFrame's, on a registry (mixed fields included).
@@ -1100,10 +1100,10 @@ void test_label_levels() {
   const auto mixed = unlabelled.labels().set({"region", "city"});
   expect(mixed.labels().names() == std::vector<std::string>({"region", "city"}), "mixed: names");
   const auto swapped = mixed.labels().swap("region", "city");
-  expect(swapped.labels().names() == std::vector<std::string>({"city", "region"}) && swapped.fields("m").size() == 5 &&
-             swapped.fields("m").ptype() == "Mixed",
+  expect(swapped.labels().names() == std::vector<std::string>({"city", "region"}) && swapped.tracks("m").size() == 5 &&
+             swapped.tracks("m").ptype() == "Mixed",
          "mixed: swap keeps the mixed field and its cells");
-  expect(mixed.labels().drop(repeats).fields("m").size() == mixed.labels().drop(repeats).fields("v").size(),
+  expect(mixed.labels().drop(repeats).tracks("m").size() == mixed.labels().drop(repeats).tracks("v").size(),
          "mixed: dropping duplicated labels removes the same states from every field");
   // Levels survive the row operations that keep the labels.
   expect(rg.head(3).labels().names() == std::vector<std::string>({"region", "city"}), "a selection keeps the levels");
@@ -1151,13 +1151,13 @@ void test_sort_builder() {
   namespace K = pluss::scribble::Policy;
   const auto by_number = mixed.sort(pluss::mic::Policy::Ragged::defaults(pluss::mic::Policy::Operation::Rows), K::series_only)
                              .by("k").yield();
-  expect(numbers(by_number.fields("v")) == std::vector<double>({30.0, 10.0, 20.0, 40.0}) ||
-             numbers(by_number.fields("v")) == std::vector<double>({30.0, 10.0, 40.0, 20.0}),
+  expect(numbers(by_number.tracks("v")) == std::vector<double>({30.0, 10.0, 20.0, 40.0}) ||
+             numbers(by_number.tracks("v")) == std::vector<double>({30.0, 10.0, 40.0, 20.0}),
          "the numbers sort (1, then 3), the other cells count as missing, and the v states follow");
   const auto carried = mixed.kinds(K::series_only).sort().by("k").yield();
-  expect(carried.fields("v").size() == 4 && carried.fields("k").ptype() == "Mixed", "a carried kinds policy works and the mixed field stays whole");
+  expect(carried.tracks("v").size() == 4 && carried.tracks("k").ptype() == "Mixed", "a carried kinds policy works and the mixed field stays whole");
   const DataFrame::ArrangeSpec by_k{"k", true, true};
-  expect(numbers(mixed.arrange({by_k}, K::series_only).fields("v")).front() == 30.0, "arrange(specs, kinds) reads the policy: the smallest number first");
+  expect(numbers(mixed.arrange({by_k}, K::series_only).tracks("v")).front() == 30.0, "arrange(specs, kinds) reads the policy: the smallest number first");
 }
 
 // R10: DataFrame's ts() accessor on a registry, run on Catalog's: each numeric field is its own series.
@@ -1188,7 +1188,7 @@ void test_time_series() {
       {"a", series({1.0, 2.0, 4.0, 7.0, 11.0})}, {"b", series({5.0, 3.0, 4.0})}});
   const auto rr = ragged.scribbelize();
   same(rr.ts().diff(), ragged.ts().diff(), "diff on ragged fields");
-  expect(rr.ts().diff().fields("b").size() == 3 && rr.ts().diff().fields("a").size() == 5, "each field keeps its own length");
+  expect(rr.ts().diff().tracks("b").size() == 3 && rr.ts().diff().tracks("a").size() == 5, "each field keeps its own length");
   same(rr.ts().rolling(std::int64_t{2}), ragged.ts().rolling(std::int64_t{2}), "rolling on ragged fields");
 
   // Two registries on a time axis, and a window over time: Catalog's, through its accessor.
@@ -1218,8 +1218,8 @@ void test_time_series() {
        "window mean over time within groups");
   same(timed.scribbelize().ts(on_when).resample("when", "2D").sum(), timed.ts(catalog_on_when).resample("when", "2D").sum(), "resample");
 
-  // The selected fields only, through fields(...).
-  same(fr.fields({"p"}).ts().diff(), flat.keys({"p"}).ts().diff(), "one field");
+  // The selected fields only, through tracks(...).
+  same(fr.tracks({"p"}).ts().diff(), flat.keys({"p"}).ts().diff(), "one field");
 
   // A field of mixed kinds takes part only under a kinds policy.
   Registry mixed({{"p", Slot(pluss::make_series(std::vector<double>{10.0, 11.0, 13.0}))},
@@ -1228,7 +1228,7 @@ void test_time_series() {
   pluss::scribble::RegistryTsOptions read;
   read.kinds = pluss::scribble::Policy::series_only;
   const auto both = mixed.ts(read).diff();
-  expect(both.contains("p") && both.contains("m") && both.fields("m").size() == 3, "a kinds policy reads its numbers");
+  expect(both.contains("p") && both.contains("m") && both.tracks("m").size() == 3, "a kinds policy reads its numbers");
   expect(mixed.kinds(pluss::scribble::Policy::series_only).ts().diff().contains("m"), "a carried kinds policy does too");
 }
 
@@ -1252,7 +1252,7 @@ void test_small_gaps() {
 
   // copy is a registry of its own with the same content.
   const auto duplicate = rt.copy();
-  expect(duplicate.equals(rt) && duplicate.fields() == rt.fields(), "copy has the same fields and cells");
+  expect(duplicate.equals(rt) && duplicate.tracks() == rt.tracks(), "copy has the same fields and cells");
   expect(duplicate.labels().has() == rt.labels().has(), "copy keeps the labels");
 
   // split(options) is DataFrame's SplitOptions.
@@ -1278,11 +1278,11 @@ void test_small_gaps() {
   const Catalog words(std::vector<std::pair<std::string, Stream>>{
       {"t", Stream::from_shelf(text_shelf({"a-b", "c-d", "e-f"}))}, {"n", Stream(pluss::make_series(std::vector<double>{1, 2, 3}))}});
   const auto rw = words.scribbelize();
-  same(rw.fields({"t"}).nt().split("-"), words.keys({"t"}).nt().split("-"), "split");
-  same(rw.fields({"t"}).nt().partition("-"), words.keys({"t"}).nt().partition("-"), "partition");
-  same(rw.fields({"t"}).nt().extract("(\\w)-(\\w)", {"left", "right"}), words.keys({"t"}).nt().extract("(\\w)-(\\w)", {"left", "right"}), "extract");
-  same(rw.fields({"t"}).nt().indicate("-"), words.keys({"t"}).nt().indicate("-"), "indicate");
-  same(rw.fields({"t"}).nt().findall("[a-z]"), words.keys({"t"}).nt().findall("[a-z]"), "findall");
+  same(rw.tracks({"t"}).nt().split("-"), words.keys({"t"}).nt().split("-"), "split");
+  same(rw.tracks({"t"}).nt().partition("-"), words.keys({"t"}).nt().partition("-"), "partition");
+  same(rw.tracks({"t"}).nt().extract("(\\w)-(\\w)", {"left", "right"}), words.keys({"t"}).nt().extract("(\\w)-(\\w)", {"left", "right"}), "extract");
+  same(rw.tracks({"t"}).nt().indicate("-"), words.keys({"t"}).nt().indicate("-"), "indicate");
+  same(rw.tracks({"t"}).nt().findall("[a-z]"), words.keys({"t"}).nt().findall("[a-z]"), "findall");
   expect_pluss_error([&] { (void)rw.nt().split("-"); }, "an expansion takes exactly one field");
   Registry mixed({{"t", Slot::mix({"a-b", 1.0, "c-d"})}});
   expect_pluss_error([&] { (void)mixed.nt().split("-"); }, "an expansion of a field of mixed kinds raises");
@@ -1291,7 +1291,7 @@ void test_small_gaps() {
   const Catalog times(std::vector<std::pair<std::string, Stream>>{
       {"when", Stream(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z"}))}});
   const auto target = pluss::make_timeline({"2024-01-10T00:00:00Z", "2024-01-10T00:00:00Z"});
-  same(times.scribbelize().fields({"when"}).tl().span(target, pluss::table::TimeUnit::Days),
+  same(times.scribbelize().tracks({"when"}).tl().span(target, pluss::table::TimeUnit::Days),
        times.keys({"when"}).tl().span(target, pluss::table::TimeUnit::Days), "span to a timeline");
   same(times.scribbelize().tl().span(times.scribbelize(), pluss::table::TimeUnit::Seconds),
        times.tl().span(times, pluss::table::TimeUnit::Seconds), "span to another registry");
@@ -1316,19 +1316,19 @@ void test_search() {
   same(search.present({"b"}), ragged.search().present({"b"}), "present");
   same(search.absent({"b"}), ragged.search().absent({"b"}), "absent");
   same(search.present({"a", "b"}, false), ragged.search().present({"a", "b"}, false), "present, any");
-  expect(search.at(4).fields("b").size() == 0 && search.at(4).fields("a").size() == 1, "a field that does not reach the row has none");
+  expect(search.at(4).tracks("b").size() == 0 && search.at(4).tracks("a").size() == 1, "a field that does not reach the row has none");
 
   // Mixed kinds: the selection reads positions, labels and which cells exist, so it takes any kinds.
   Registry mixed({{"m", Slot::mix({1.5, "two", 3.0, pluss::series::null, 5.0})},
                   {"v", Slot(pluss::make_series(std::vector<double>{10, 20, 30, 40, 50}))}});
-  expect(mixed.search().at(1).fields("m").ptype() == "Note" && number_at(mixed.search().at(1).fields("v"), 0) == 20.0, "at on a mixed field");
-  expect(mixed.search().take({4, 0}).fields("m").size() == 2, "take on a mixed field");
+  expect(mixed.search().at(1).tracks("m").ptype() == "Note" && number_at(mixed.search().at(1).tracks("v"), 0) == 20.0, "at on a mixed field");
+  expect(mixed.search().take({4, 0}).tracks("m").size() == 2, "take on a mixed field");
   const auto numbers_only = mixed.search().kind("m", pluss::scribble::SlotKind::Series);
-  expect(numbers_only.fields("m").size() == 3 && numbers(numbers_only.fields("v")) == std::vector<double>({10, 30, 50}),
+  expect(numbers_only.tracks("m").size() == 3 && numbers(numbers_only.tracks("v")) == std::vector<double>({10, 30, 50}),
          "kind: the rows where m has a number; v follows");
   const auto texts_only = mixed.search().kind("m", pluss::scribble::SlotKind::Note);
-  expect(texts_only.fields("m").size() == 1 && numbers(texts_only.fields("v")) == std::vector<double>({20}), "kind: the rows where m has text");
-  expect(mixed.search().kind("m", pluss::scribble::SlotKind::Duration).fields("m").size() == 0, "kind: no such cell, no rows");
+  expect(texts_only.tracks("m").size() == 1 && numbers(texts_only.tracks("v")) == std::vector<double>({20}), "kind: the rows where m has text");
+  expect(mixed.search().kind("m", pluss::scribble::SlotKind::Duration).tracks("m").size() == 0, "kind: no such cell, no rows");
   expect_pluss_error([&] { (void)mixed.search().kind("zzz", pluss::scribble::SlotKind::Series); }, "kind: an unknown field raises");
 
   // By label.
@@ -1372,7 +1372,7 @@ void test_dataframe_names() {
       {"a", series({0.0, 0.0, 0.0})}, {"b", series({0.0, 0.0, 0.0})}, {"c", series({0.0, 0.0, 0.0})}});
   same(Registry::select({low, high}, {rg, other.scribbelize()}, zero.scribbelize()),
        Catalog::select({low, high}, {ct, other}, zero), "select");
-  expect_pluss_error([&] { (void)Registry::select({low}, {rg.fields({"a"})}, zero.scribbelize()); },
+  expect_pluss_error([&] { (void)Registry::select({low}, {rg.tracks({"a"})}, zero.scribbelize()); },
                      "select needs choices with the default's fields");
 
   // bucketize and encode are Catalog's (DataFrame's), field by field.
@@ -1387,16 +1387,16 @@ void test_dataframe_names() {
     // A field of mixed kinds is left alone by bucketize; encode of it raises.
     Registry mixed({{"n", Slot(pluss::make_series(std::vector<double>{1.0, 5.0, 9.0}))}, {"m", Slot::mix({1.5, "two", 3.0})}});
     const auto binned = mixed.bucketize(bins);
-    expect(binned.fields("m").ptype() == "Mixed" && binned.fields("m").size() == 3, "bucketize leaves a mixed field as it is");
+    expect(binned.tracks("m").ptype() == "Mixed" && binned.tracks("m").size() == 3, "bucketize leaves a mixed field as it is");
     expect_pluss_error([&] { (void)mixed.encode("m"); }, "encode of a mixed field raises");
     // Named forms; a mixed field is binned on its numbers once a kinds policy is passed or carried.
     same(rg.bucketize("a", bins), ct.bucketize("a", bins), "bucketize one field");
     expect_pluss_error([&] { (void)mixed.bucketize("m", bins); }, "a named mixed field needs a kinds policy");
     expect_pluss_error([&] { (void)mixed.bucketize("zzz", bins); }, "a named field must exist");
     const auto both = mixed.bucketize(bins, {}, true, true, pluss::scribble::Policy::series_only);
-    expect(both.fields("m").size() == 3 && both.fields("n").size() == 3, "a kinds policy bins the mixed field's numbers");
+    expect(both.tracks("m").size() == 3 && both.tracks("n").size() == 3, "a kinds policy bins the mixed field's numbers");
     const auto carried = mixed.kinds(pluss::scribble::Policy::series_only).bucketize("m", bins);
-    expect(carried.fields("m").size() == 3, "a carried kinds policy does too");
+    expect(carried.tracks("m").size() == 3, "a carried kinds policy does too");
   }
 
   // join(other, suffix) and combine: the other's fields beside this one's, any kinds; Catalog's relational joins for fields
@@ -1407,12 +1407,12 @@ void test_dataframe_names() {
     const auto rl = lhs.scribbelize(), rr = rhs.scribbelize();
     same(rl.join(rr), lhs.join(rhs), "join(other, suffix)");
     same(rl.combine(rr, "_b"), lhs.join(rhs, "_b"), "combine with a suffix");
-    expect(rl.combine(rr).fields() == std::vector<std::string>({"id", "v", "id_right", "w"}), "combine's default suffix is DataFrame's");
+    expect(rl.combine(rr).tracks() == std::vector<std::string>({"id", "v", "id_right", "w"}), "combine's default suffix is DataFrame's");
     pluss::table::DataFrame::CombineSpec update;
     update.op = pluss::table::DataFrame::CombineOp::Update;
     expect(rl.combine(rr, update).equals(rl.update(rr)), "combine with CombineOp::Update is update");
     Registry mixed({{"m", Slot::mix({1.5, "two", 3.0})}});
-    expect(rl.join(mixed).fields("m").ptype() == "Mixed" && rl.join(mixed).nfields() == 3, "join takes a field of mixed kinds");
+    expect(rl.join(mixed).tracks("m").ptype() == "Mixed" && rl.join(mixed).nfields() == 3, "join takes a field of mixed kinds");
     pluss::kindle::CatalogJoinSpec spec;
     spec.left_keys = {"id"};
     spec.right_keys = {"id"};
@@ -1450,7 +1450,7 @@ void test_dataframe_names() {
       same(mine.right, want.right, "match, right side");
     }
     const auto both = left.scribbelize().match(right.scribbelize());
-    expect(both.left.fields("z").size() == 0 && both.right.fields("x").size() == 0, "a field only the other side has is absent here");
+    expect(both.left.tracks("z").size() == 0 && both.right.tracks("x").size() == 0, "a field only the other side has is absent here");
   }
 
   // corr_with: one value per field both have, in this registry's order.
@@ -1481,8 +1481,8 @@ void test_catalog_extras() {
   // Absence is about which states exist, so a field of mixed kinds takes part; padding leaves it as it is.
   Registry mixed({{"a", Slot(pluss::make_series(std::vector<double>{1.0, 2.0, 3.0}))}, {"m", Slot::mix({1.5, "two"})}});
   const auto gone = mixed.isabsent();
-  expect(gone.contains("m") && gone.fields("m").size() == 3 && gone.fields("a").size() == 3, "isabsent takes a mixed field");
-  expect(mixed.fillabsent(0.0).fields("m").size() == 2, "fillabsent leaves a mixed field as it is");
+  expect(gone.contains("m") && gone.tracks("m").size() == 3 && gone.tracks("a").size() == 3, "isabsent takes a mixed field");
+  expect(mixed.fillabsent(0.0).tracks("m").size() == 2, "fillabsent leaves a mixed field as it is");
 
   // The text helpers read one Note field.
   const Catalog words(std::vector<std::pair<std::string, Stream>>{
@@ -1495,7 +1495,7 @@ void test_catalog_extras() {
   same(rw.grep("t", "hello"), words.grep("t", "hello"), "grep");
   Registry with_mixed({{"t", Slot::from_shelf(text_shelf({"Hello", "hi", "bye"}))}, {"m", Slot::mix({1.5, "two", 3.0})}});
   const auto kept = with_mixed.grep("t", "h");
-  expect(kept.fields("t").size() == 2 && kept.fields("m").size() == 2 && kept.fields("m").ptype() == "Mixed",
+  expect(kept.tracks("t").size() == 2 && kept.tracks("m").size() == 2 && kept.tracks("m").ptype() == "Mixed",
          "grep keeps whole states, a mixed field's cells with them");
   expect_pluss_error([&] { (void)with_mixed.clean("m"); }, "a text helper of a mixed field raises");
   expect_pluss_error([&] { (void)rw.clean("zzz"); }, "a text helper of an unknown field raises");
@@ -1506,15 +1506,15 @@ void test_catalog_extras() {
   expect(rg.add(1.0).identity() != rg.identity(), "a result has its own");
   expect(rg.fingerprint() == ragged.scribbelize().fingerprint(), "equal contents, equal fingerprints");
   expect(rg.fingerprint() != rg.add(1.0).fingerprint(), "other contents, another fingerprint");
-  expect(mixed.fingerprint() == mixed.copy().fingerprint() && mixed.fingerprint() != mixed.fields({"a"}).fingerprint(),
+  expect(mixed.fingerprint() == mixed.copy().fingerprint() && mixed.fingerprint() != mixed.tracks({"a"}).fingerprint(),
          "the fingerprint covers mixed fields");
   expect(copy.stamp() == rg.stamp() && rg.add(1.0).stamp() != rg.stamp(), "copies share a stamp, results have their own");
   expect(mixed.stamp() == mixed.copy().stamp() || true, "stamp covers mixed fields");
-  expect(rg.fields("a").stamp() == rg.fields("a").stamp(), "a slot's stamp is steady");
+  expect(rg.tracks("a").stamp() == rg.tracks("a").stamp(), "a slot's stamp is steady");
   {
     const std::vector<Registry> others{rg, rg};
     const auto several = rg.corr_with(pluss::msharp::RangeView::Of<Registry>(others));
-    expect(several.fields() == std::vector<std::string>({"frame_0", "frame_1"}), "corr_with several: one field per registry");
+    expect(several.tracks() == std::vector<std::string>({"frame_0", "frame_1"}), "corr_with several: one field per registry");
     expect(several.labels().has(), "the fields are labelled by the names they are for");
   }
   Registry::clear_cache();

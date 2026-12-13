@@ -3808,16 +3808,16 @@ void test_catalog_ragged_files() {
   const auto registry_csv = (dir / "pluss_ragged_registry.csv").string();
   ragged_registry.save_csv(registry_csv);
   const auto registry_back = pluss::scribble::Registry::load_csv(registry_csv);
-  expect(registry_back.fields("calls").size() == 3 && registry_back.fields("puts").size() == 5 && registry_back.fields("tag").size() == 2,
+  expect(registry_back.tracks("calls").size() == 3 && registry_back.tracks("puts").size() == 5 && registry_back.tracks("tag").size() == 2,
          "registry csv: every field has its own number of states again");
-  expect(registry_back.fields("calls").nnull() == 1, "registry csv: the missing cell is still a null");
+  expect(registry_back.tracks("calls").nnull() == 1, "registry csv: the missing cell is still a null");
   const auto registry_json = (dir / "pluss_ragged_registry.json").string();
   ragged_registry.save_json(registry_json);
   const auto registry_json_back = pluss::scribble::Registry::load_json(registry_json);
-  expect(registry_json_back.fields("calls").size() == 3 && registry_json_back.fields("puts").size() == 5, "registry json: own lengths again");
+  expect(registry_json_back.tracks("calls").size() == 3 && registry_json_back.tracks("puts").size() == 5, "registry json: own lengths again");
   pluss::loader::ReadCsvOptions registry_text;
   registry_text.ragged = false;
-  expect(pluss::scribble::Registry::load_csv(registry_csv, registry_text).fields("tag").size() == 5, "registry ragged = false: read as a rectangle");
+  expect(pluss::scribble::Registry::load_csv(registry_csv, registry_text).tracks("tag").size() == 5, "registry ragged = false: read as a rectangle");
   // The description of a ragged catalog does not throw.
   expect(ragged.to_json().find("min_records") != std::string::npos, "to_json describes a ragged catalog");
 }

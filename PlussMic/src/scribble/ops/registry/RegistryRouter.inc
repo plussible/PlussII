@@ -110,7 +110,7 @@ Registry RegistryAccess::reshaped(const Registry& registry, const std::function<
 
 Registry RegistryAccess::grow(const Registry& registry, std::string_view key, const Slot& grown,
                               std::string_view where) {
-  PLUSS_CHECK(registry.contains(key), std::string(where) + ": unknown field '" + std::string(key) + "'", key, registry.fields());
+  PLUSS_CHECK(registry.contains(key), std::string(where) + ": unknown field '" + std::string(key) + "'", key, registry.tracks());
   return each(registry, [&](RegistryField f) -> std::optional<RegistryField> {
     if (f.name != key) return f;
     PLUSS_CHECK(!f.label, std::string(where) + ": field '" + f.name +
@@ -354,7 +354,7 @@ std::string RowView::key(std::string_view field) const {
 RowView RegistryAccess::view(const Registry& registry, std::string_view where, const RowsOptions& options) {
   PLUSS_CHECK(registry.defined(), std::string(where) + ": registry undefined");
   for (const auto& name : options.reads) {
-    PLUSS_CHECK(registry.contains(name), std::string(where) + ": unknown field '" + name + "'", name, registry.fields());
+    PLUSS_CHECK(registry.contains(name), std::string(where) + ": unknown field '" + name + "'", name, registry.tracks());
   }
   RowView view{pluss::kindle::Catalog{}, options.ragged};
   if (!options.positions && typed(registry)) {

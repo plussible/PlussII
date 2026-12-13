@@ -55,7 +55,7 @@ auto x_b = Slot({
 auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.dropinvalid();
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 ```
 
 ### Output
@@ -93,9 +93,9 @@ auto x = Registry({{"a", x_a}, {"b", x_b}});
 auto chained = x.dropnull().dropnan().dropinf();
 auto at_once = x.dropinvalid();
 std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained.fields("a") << "\n" << chained.fields("b") << "\n";
+std::cout << chained.tracks("a") << "\n" << chained.tracks("b") << "\n";
 std::cout << "dropinvalid\n";
-std::cout << at_once.fields("a") << "\n" << at_once.fields("b") << "\n";
+std::cout << at_once.tracks("a") << "\n" << at_once.tracks("b") << "\n";
 ```
 
 ### Output
@@ -140,7 +140,7 @@ auto x_b = Slot({
 auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.dropinvalid();
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 ```
 
 ### Output

@@ -49,9 +49,9 @@ still in effect on the very next `.tl()` read.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto shifted = axel.fields({"ts"}).tl().tz("America/New_York");
-auto fmted = shifted.fields({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S");
-std::cout << std::get<pluss::Note>(fmted.registry(0).fields("ts").at(0)).at(0);
+auto shifted = axel.tracks({"ts"}).tl().tz("America/New_York");
+auto fmted = shifted.tracks({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S");
+std::cout << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(0)).at(0);
 ```
 
 ### Output

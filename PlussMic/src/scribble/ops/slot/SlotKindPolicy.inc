@@ -741,8 +741,8 @@ Registry slot_kinds_accessor_registry(const Slot& base, const Policy::Kinds& kin
   const auto result = op(kp);
   if (kp.whole || others == Policy::Others::Drop) return result;
   std::vector<std::pair<std::string, Slot>> fields;
-  for (const auto& name : result.fields())
-    fields.emplace_back(name, slot_write(base, kp.positions, result.fields(name), false));
+  for (const auto& name : result.tracks())
+    fields.emplace_back(name, slot_write(base, kp.positions, result.tracks(name), false));
   return Registry(std::move(fields));
 }
 

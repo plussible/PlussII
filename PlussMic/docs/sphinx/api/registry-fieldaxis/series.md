@@ -38,7 +38,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.fieldaxis().series();
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output

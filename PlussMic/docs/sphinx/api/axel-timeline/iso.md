@@ -40,8 +40,8 @@ Example 1. Render a timestamp as ISO-8601 text.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().iso();
-std::cout << std::get<pluss::Note>(out.registry(0).fields("ts").at(0)).at(0);
+auto out = axel.tracks({"ts"}).tl().iso();
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("ts").at(0)).at(0);
 ```
 
 ### Output

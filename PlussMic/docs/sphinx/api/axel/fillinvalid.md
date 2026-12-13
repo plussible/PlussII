@@ -67,7 +67,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.fillinvalid(0.0);
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output
@@ -117,7 +117,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output
@@ -164,7 +164,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.fillinvalid(0.0);
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output

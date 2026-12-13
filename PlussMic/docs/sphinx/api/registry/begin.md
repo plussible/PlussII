@@ -19,7 +19,7 @@ algorithms. `const_iterator` is `std::vector<std::string>::const_iterator`.
 
 ```{important} Iterates field names, not values or Slots
 A range-`for` over a `Registry` yields `const std::string&` field names, one per
-field — the same sequence [`fields()`](fields.md)'s no-arg overload returns. It
+field — the same sequence [`tracks()`](tracks.md)'s no-arg overload returns. It
 does **not** yield `Slot`s, and it does not iterate row values within any field.
 ```
 
@@ -55,14 +55,14 @@ id city
 ## Notes
 
 - See the important callout above — this iterates field *names*, matching
-  [`fields()`](fields.md)'s no-arg overload, not field values.
+  [`tracks()`](tracks.md)'s no-arg overload, not field values.
 - Requires a defined registry — throws `"Registry: undefined handle"` on an
   undefined one (via the underlying `keys()` accessor).
 
 ## See Also
 
 - [`Registry::end`](end.md): the matching end iterator.
-- [`Registry::fields`](fields.md): the no-arg overload returns the same field
+- [`Registry::tracks`](tracks.md): the no-arg overload returns the same field
   names as a `std::vector<std::string>`, without needing manual iteration.
 - [`Catalog::begin`](../catalog/begin.md): the equivalent iterator on the
   kindle model.

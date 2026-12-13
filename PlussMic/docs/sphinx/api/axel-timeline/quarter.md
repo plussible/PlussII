@@ -38,8 +38,8 @@ Example 1. Extract the quarter from a July and a March timestamp.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-07-06T14:00:00Z"), pluss::make_timeline("2023-03-01T00:00:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().quarter();
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().quarter();
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::get<pluss::Series>(ts.at(0)).host<std::int64_t>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<std::int64_t>()[0];
 ```

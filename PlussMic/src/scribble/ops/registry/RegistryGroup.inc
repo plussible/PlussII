@@ -24,7 +24,7 @@ GroupView group_view(const Registry& base, const std::vector<std::string>& keys,
                      std::string_view where) {
   PLUSS_CHECK(base.defined(), std::string(where) + ": undefined handle");
   for (const auto& key : keys)
-    PLUSS_CHECK(base.contains(key), std::string(where) + ": unknown group field '" + key + "'", key, base.fields());
+    PLUSS_CHECK(base.contains(key), std::string(where) + ": unknown group field '" + key + "'", key, base.tracks());
   const auto kinds = passed ? passed : base.kinds();
   GroupView view;
   std::vector<std::pair<std::string, pluss::kindle::Stream>> streams;

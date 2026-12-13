@@ -37,8 +37,8 @@ auto rg = pluss::scribble::Registry({
     {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
 });
 
-auto out = rg.fields({"id"}).cast().note();
-std::cout << out.fields("id").to_json();
+auto out = rg.tracks({"id"}).cast().note();
+std::cout << out.tracks("id").to_json();
 ```
 
 ### Output
@@ -59,7 +59,7 @@ std::cout << out.fields("id").to_json();
 
 - Bound via [`Registry::cast()`](../registry/cast.md) — remember that entry
   point binds *every* field of the registry it's called on, so scope it with
-  [`fields(keys)`](../registry/fields.md) first if you only want to cast some
+  [`tracks(keys)`](../registry/tracks.md) first if you only want to cast some
   fields.
 - Unlike [`series()`](series.md), casting to `Note` doesn't have a
   silent-failure mode — any value can be rendered as text.

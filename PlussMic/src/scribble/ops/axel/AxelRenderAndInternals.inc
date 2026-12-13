@@ -33,10 +33,10 @@ std::string Axel::to_string() const {
   oss << "  \"registries\": [\n";
   auto emit_registry_summary = [&](std::int64_t idx, bool trailing_comma) {
     const auto reg = registry(idx);
-    const auto& field_vec = reg.fields();
+    const auto& field_vec = reg.tracks();
     std::vector<std::string> fields(field_vec.begin(), field_vec.end());
     std::vector<std::pair<std::string, std::int64_t>> size_items;
-    for (const auto& name : fields) size_items.emplace_back(name, reg.fields(name).size());
+    for (const auto& name : fields) size_items.emplace_back(name, reg.tracks(name).size());
     std::sort(size_items.begin(), size_items.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 
     oss << "    {\n";
@@ -117,7 +117,7 @@ pluss::table::display::StackFacts axel_facts(const Axel& axel) {
   std::map<std::string, std::int64_t> kinds;
   for (std::int64_t i = 0; i < depth; ++i) {
     const auto& level = levels[static_cast<std::size_t>(i)];
-    const auto& names = level.fields();
+    const auto& names = level.tracks();
     const auto nfields = level.nfields();
     fields_min = i == 0 ? nfields : std::min(fields_min, nfields);
     fields_max = i == 0 ? nfields : std::max(fields_max, nfields);
@@ -128,7 +128,7 @@ pluss::table::display::StackFacts axel_facts(const Axel& axel) {
       same_names = false;
     }
     for (const auto& name : names) {
-      const auto slot = level.fields(name);
+      const auto slot = level.tracks(name);
       const auto size = slot.size();
       states_min = slots == 0 ? size : std::min(states_min, size);
       states_max = slots == 0 ? size : std::max(states_max, size);

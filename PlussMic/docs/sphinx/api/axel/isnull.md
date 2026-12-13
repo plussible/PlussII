@@ -40,7 +40,7 @@ auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_s
 auto axel = pluss::scribble::Axel({r0});
 
 auto out = axel.isnull();
-std::cout << out.registry(0).fields("id").to_json();
+std::cout << out.registry(0).tracks("id").to_json();
 ```
 
 ### Output

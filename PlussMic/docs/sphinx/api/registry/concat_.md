@@ -43,7 +43,7 @@ auto rg = pluss::scribble::Registry({
 auto extra = pluss::scribble::Slot({pluss::make_series(4)});
 rg.concat_("id", extra);
 
-auto ids = rg.fields("id");
+auto ids = rg.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";

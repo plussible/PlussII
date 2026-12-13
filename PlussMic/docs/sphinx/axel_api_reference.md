@@ -16,7 +16,7 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 
 `Axel` exposes:
 
-- `fields(keys)` -> `Axel` projection
+- `tracks(keys)` -> `Axel` projection
 - `fieldaxis()` -> [`fieldaxis`](axel_fieldaxis_accessor_api_reference.md)
 - `cast()`, `nt()`, `tl()` -> nested accessors over the current axel
 
@@ -47,7 +47,7 @@ api/axel/dropposinf
 api/axel/empty
 api/axel/ffill
 api/axel/fieldaxis
-api/axel/fields
+api/axel/tracks
 api/axel/fillinf
 api/axel/fillinvalid
 api/axel/fillnan

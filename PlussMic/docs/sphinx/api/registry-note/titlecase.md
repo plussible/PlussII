@@ -35,8 +35,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra City"), pluss::make_note("TEMA town")})},
 });
 
-auto out = rg.fields({"city"}).nt().titlecase();
-auto city = out.fields("city");
+auto out = rg.tracks({"city"}).nt().titlecase();
+auto city = out.tracks("city");
 std::cout << std::get<pluss::Note>(city.at(0)).at(0) << " | "
           << std::get<pluss::Note>(city.at(1)).at(0);
 ```
@@ -53,7 +53,7 @@ Accra City | Tema Town
   `"Slot::nt: slot kind must be Note"`.
 - Bound via [`Registry::nt()`](../registry/nt.md), which binds every field of
   the registry unless you project first with
-  [`fields(keys)`](../registry/fields.md).
+  [`tracks(keys)`](../registry/tracks.md).
 
 ## See Also
 

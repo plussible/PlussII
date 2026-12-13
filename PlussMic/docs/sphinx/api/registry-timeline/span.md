@@ -50,7 +50,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-01T09:10:00Z"), pluss::make_timeline("2024-01-02T09:40:00Z")})},
 });
-auto timelines = rg.fields({"ts"}).tl();
+auto timelines = rg.tracks({"ts"}).tl();
 
 auto out = timelines.span({}, {});
 std::cout << out;
@@ -68,7 +68,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-01T09:10:00Z"), pluss::make_timeline("2024-01-02T09:40:00Z")})},
 });
-auto timelines = rg.fields({"ts"}).tl();
+auto timelines = rg.tracks({"ts"}).tl();
 
 auto out = timelines.span({}, pluss::table::TimeUnit::Nanos);
 std::cout << out;
@@ -86,7 +86,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-01T09:10:00Z"), pluss::make_timeline("2024-01-02T09:40:00Z")})},
 });
-auto timelines = rg.fields({"ts"}).tl();
+auto timelines = rg.tracks({"ts"}).tl();
 
 auto out = timelines.span({}, {});
 std::cout << out;
@@ -104,7 +104,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-01T09:10:00Z"), pluss::make_timeline("2024-01-02T09:40:00Z")})},
 });
-auto timelines = rg.fields({"ts"}).tl();
+auto timelines = rg.tracks({"ts"}).tl();
 
 auto out = timelines.span({}, pluss::table::TimeUnit::Nanos);
 std::cout << out;
@@ -122,7 +122,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-01T09:10:00Z"), pluss::make_timeline("2024-01-02T09:40:00Z")})},
 });
-auto timelines = rg.fields({"ts"}).tl();
+auto timelines = rg.tracks({"ts"}).tl();
 
 auto out = timelines.span({}, {});
 std::cout << out;
@@ -140,7 +140,7 @@ auto rg = pluss::scribble::Registry({
     {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-01T09:10:00Z"), pluss::make_timeline("2024-01-02T09:40:00Z")})},
 });
-auto timelines = rg.fields({"ts"}).tl();
+auto timelines = rg.tracks({"ts"}).tl();
 
 auto out = timelines.span({}, pluss::table::TimeUnit::Nanos);
 std::cout << out;

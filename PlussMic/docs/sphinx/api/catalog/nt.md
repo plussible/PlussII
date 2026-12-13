@@ -21,7 +21,7 @@ pattern matching, splitting, padding, encoding, and replacement) — see the
 every method's own dedicated page.
 
 ```{important} nt() binds EVERY key in the catalog, not just the Note-kind ones
-Unlike Registry's `fields(keys).nt()` (which lets you pre-select a subset of fields
+Unlike Registry's `tracks(keys).nt()` (which lets you pre-select a subset of fields
 before binding), Catalog has no equivalent narrowing step -- `Catalog::nt()` takes no
 arguments and always binds every key currently in the catalog. Calling any
 CatalogNoteAccessor method on a catalog that has even one non-Note-kind key throws --
@@ -108,7 +108,7 @@ Shelf::strip is only valid for Note payload
 - [`Catalog::keyaxis`](keyaxis.md): filter down to just the `Note`-kind keys first, via
   `.note()`, before falling back to per-key operations if you need to mix text and
   non-text processing in one pipeline.
-- [`Registry::fields(keys).nt()`](../registry/nt.md): the scribble-model equivalent,
+- [`Registry::tracks(keys).nt()`](../registry/nt.md): the scribble-model equivalent,
   which *does* let you narrow to a key subset before binding.
 
 <div class="pluss-inline-prev-next">

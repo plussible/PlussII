@@ -42,8 +42,8 @@ auto rg = pluss::scribble::Registry({
     {"created_at", pluss::scribble::Slot({pluss::make_note("2024-01-01"), pluss::make_note("2024-01-02")})},
 });
 
-auto out = rg.fields({"created_at"}).cast().timeline();
-std::cout << out.fields("created_at").to_json();
+auto out = rg.tracks({"created_at"}).cast().timeline();
+std::cout << out.tracks("created_at").to_json();
 ```
 
 ### Output
@@ -69,7 +69,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 try {
-  auto out = rg.fields({"city"}).cast().timeline();
+  auto out = rg.tracks({"city"}).cast().timeline();
 } catch (const pluss::Error& e) {
   std::cout << e.message();
 }
@@ -85,7 +85,7 @@ moment: failed to parse datetime
 
 - Bound via [`Registry::cast()`](../registry/cast.md) — remember that entry
   point binds *every* field of the registry it's called on, so scope it with
-  [`fields(keys)`](../registry/fields.md) first if you only want to cast some
+  [`tracks(keys)`](../registry/tracks.md) first if you only want to cast some
   fields.
 - Throws on parse failure — see the important callout above, and compare with
   [`series()`](series.md)'s silent-null behavior for the same kind of input.

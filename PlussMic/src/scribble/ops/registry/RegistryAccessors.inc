@@ -5,9 +5,9 @@ Registry registry_map_selected(const Registry& base, const std::vector<std::stri
   PLUSS_CHECK(base.defined(), "Registry: undefined handle");
   PLUSS_CHECK(!keys.empty(), "Registry: at least one field is required");
   for (const auto& key : keys) {
-    PLUSS_CHECK(base.contains(key), "Registry: unknown field '" + key + "'", key, base.fields());
+    PLUSS_CHECK(base.contains(key), "Registry: unknown field '" + key + "'", key, base.tracks());
   }
-  return base.fields(keys).map(std::function<Slot(const Slot&)>(std::forward<Fn>(fn)));
+  return base.tracks(keys).map(std::function<Slot(const Slot&)>(std::forward<Fn>(fn)));
 }
 
 } // namespace
@@ -19,11 +19,11 @@ Registry RegistryFieldAxisAccessor::like(std::string_view needle, bool case_sens
   const auto token = case_sensitive ? std::string(needle) : lower_copy(std::string(needle));
   std::vector<std::string> selected;
   selected.reserve(static_cast<std::size_t>(base_.nfields()));
-  for (const auto& key : base_.fields()) {
+  for (const auto& key : base_.tracks()) {
     const auto hay = case_sensitive ? key : lower_copy(key);
     if (hay.find(token) != std::string::npos) selected.push_back(key);
   }
-  return base_.fields(selected);
+  return base_.tracks(selected);
 }
 
 Registry RegistryFieldAxisAccessor::match(std::string_view pattern) const {
@@ -32,10 +32,10 @@ Registry RegistryFieldAxisAccessor::match(std::string_view pattern) const {
     const std::regex rx{std::string(pattern)};
     std::vector<std::string> selected;
     selected.reserve(static_cast<std::size_t>(base_.nfields()));
-    for (const auto& key : base_.fields()) {
+    for (const auto& key : base_.tracks()) {
       if (std::regex_search(key, rx)) selected.push_back(key);
     }
-    return base_.fields(selected);
+    return base_.tracks(selected);
   } catch (const std::regex_error& e) {
     PLUSS_FAIL("Registry::fieldaxis().match: invalid regex '" + std::string(pattern) + "': " + std::string(e.what()));
   }
@@ -46,10 +46,10 @@ Registry RegistryFieldAxisAccessor::prefix(std::string_view token) const {
   std::vector<std::string> selected;
   selected.reserve(static_cast<std::size_t>(base_.nfields()));
   const auto prefix_value = std::string(token);
-  for (const auto& key : base_.fields()) {
+  for (const auto& key : base_.tracks()) {
     if (key.rfind(prefix_value, 0) == 0) selected.push_back(key);
   }
-  return base_.fields(selected);
+  return base_.tracks(selected);
 }
 
 Registry RegistryFieldAxisAccessor::suffix(std::string_view token) const {
@@ -57,13 +57,13 @@ Registry RegistryFieldAxisAccessor::suffix(std::string_view token) const {
   std::vector<std::string> selected;
   selected.reserve(static_cast<std::size_t>(base_.nfields()));
   const auto suffix_value = std::string(token);
-  for (const auto& key : base_.fields()) {
+  for (const auto& key : base_.tracks()) {
     if (key.size() >= suffix_value.size() &&
         key.compare(key.size() - suffix_value.size(), suffix_value.size(), suffix_value) == 0) {
       selected.push_back(key);
     }
   }
-  return base_.fields(selected);
+  return base_.tracks(selected);
 }
 
 namespace {
@@ -71,9 +71,9 @@ Registry registry_fields_where(const Registry& base, const std::function<bool(co
   PLUSS_CHECK(base.defined(), "Registry::fieldaxis: undefined handle");
   std::vector<std::string> selected;
   selected.reserve(static_cast<std::size_t>(base.nfields()));
-  for (const auto& key : base.fields())
-    if (keep(base.fields(key))) selected.push_back(key);
-  return base.fields(selected);
+  for (const auto& key : base.tracks())
+    if (keep(base.tracks(key))) selected.push_back(key);
+  return base.tracks(selected);
 }
 }  // namespace
 
@@ -285,14 +285,14 @@ pluss::kindle::Catalog selected_catalog(const Registry& base, const std::vector<
   PLUSS_CHECK(base.defined(), std::string(where) + ": undefined handle");
   PLUSS_CHECK(!keys.empty(), std::string(where) + ": at least one field is required");
   for (const auto& key : keys)
-    PLUSS_CHECK(base.contains(key), std::string(where) + ": unknown field '" + key + "'", key, base.fields());
-  return detail::RegistryAccess::catalog(base.fields(keys), where);
+    PLUSS_CHECK(base.contains(key), std::string(where) + ": unknown field '" + key + "'", key, base.tracks());
+  return detail::RegistryAccess::catalog(base.tracks(keys), where);
 }
 
 // A text expansion makes new fields from one field.
 template <typename Fn>
 Registry expand_note(const Registry& base, const std::vector<std::string>& keys, std::string_view where, Fn&& fn) {
-  PLUSS_CHECK(keys.size() == 1, std::string(where) + ": takes exactly one field, as DataFrame's does (select it with fields({...}).nt())");
+  PLUSS_CHECK(keys.size() == 1, std::string(where) + ": takes exactly one field, as DataFrame's does (select it with tracks({...}).nt())");
   const auto catalog = selected_catalog(base, keys, where);
   return detail::RegistryAccess::registry(fn(pluss::kindle::CatalogNoteAccessor(catalog, keys)), base);
 }

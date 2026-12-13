@@ -58,8 +58,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("banana")})},
 });
 
-auto out = rg.fields({"city"}).nt().replace("a", "o");
-std::cout << std::get<pluss::Note>(out.fields("city").at(0)).at(0);
+auto out = rg.tracks({"city"}).nt().replace("a", "o");
+std::cout << std::get<pluss::Note>(out.tracks("city").at(0)).at(0);
 ```
 
 ### Output
@@ -81,8 +81,8 @@ auto rg = pluss::scribble::Registry({
 
 pluss::table::TextOptions opts;
 opts.case_sensitive = false;
-auto out = rg.fields({"city"}).nt().replace("A", "o", opts);
-std::cout << std::get<pluss::Note>(out.fields("city").at(0)).at(0);
+auto out = rg.tracks({"city"}).nt().replace("A", "o", opts);
+std::cout << std::get<pluss::Note>(out.tracks("city").at(0)).at(0);
 ```
 
 ### Output

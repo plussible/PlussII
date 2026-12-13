@@ -1,6 +1,6 @@
 # nt
 
-This page documents the public text-processing accessor returned by `Registry::fields(keys).nt()`.
+This page documents the public text-processing accessor returned by `Registry::tracks(keys).nt()`.
 
 ## Using This Reference
 

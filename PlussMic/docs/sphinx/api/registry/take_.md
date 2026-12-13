@@ -52,7 +52,7 @@ auto rg = pluss::scribble::Registry({
 
 std::vector<std::int64_t> picks{1};
 rg.take_("id", picks);
-auto ids = rg.fields("id");
+auto ids = rg.tracks("id");
 std::cout << "[" << std::get<pluss::Series>(ids.at(0)).host<std::int64_t>()[0] << "]";
 ```
 

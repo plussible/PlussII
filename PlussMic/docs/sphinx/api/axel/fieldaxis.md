@@ -16,7 +16,7 @@ AxelFieldAxisAccessor Axel::fieldaxis() const
 Returns an [`AxelFieldAxisAccessor`](../../axel_fieldaxis_accessor_api_reference)
 bound to this `Axel`, for selecting fields by name pattern or `Slot`
 kind — broadcast across every registry frame in the depth stack — rather
-than by exact name (which is what [`fields()`](fields.md) does).
+than by exact name (which is what [`tracks()`](tracks.md) does).
 
 ## Parameters
 
@@ -72,7 +72,7 @@ Only `"ids"` (`Series`-kind) survives in each frame; `"city"`
 
 - [`AxelFieldAxisAccessor` API Reference](../../axel_fieldaxis_accessor_api_reference):
   every method available on the returned accessor.
-- [`Axel::fields`](fields.md): select by exact field name instead of
+- [`Axel::tracks`](tracks.md): select by exact field name instead of
   pattern or kind.
 
 <div class="pluss-inline-prev-next">

@@ -45,8 +45,8 @@ Example 1. No-argument overload trims trailing whitespace.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("  Accra  ")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().rstrip();
-std::cout << "'" << std::get<pluss::Note>(out.registry(0).fields("city").at(0)).at(0) << "'";
+auto out = axel.tracks({"city"}).nt().rstrip();
+std::cout << "'" << std::get<pluss::Note>(out.registry(0).tracks("city").at(0)).at(0) << "'";
 ```
 
 ### Output
@@ -65,8 +65,8 @@ from the right edge only.
 auto r0 = pluss::scribble::Registry({{"code", pluss::scribble::Slot({pluss::make_note("xxAccraxx")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"code"}).nt().rstrip("x");
-std::cout << std::get<pluss::Note>(out.registry(0).fields("code").at(0)).at(0);
+auto out = axel.tracks({"code"}).nt().rstrip("x");
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("code").at(0)).at(0);
 ```
 
 ### Output

@@ -37,10 +37,10 @@ Example 1. Strip the time-of-day from two timestamps.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().date();
-auto fmted = out.fields({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S");
-std::cout << std::get<pluss::Note>(fmted.registry(0).fields("ts").at(0)).at(0) << " | "
-          << std::get<pluss::Note>(fmted.registry(0).fields("ts").at(1)).at(0);
+auto out = axel.tracks({"ts"}).tl().date();
+auto fmted = out.tracks({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S");
+std::cout << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(0)).at(0) << " | "
+          << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(1)).at(0);
 ```
 
 ### Output

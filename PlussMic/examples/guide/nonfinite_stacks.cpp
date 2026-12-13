@@ -54,10 +54,10 @@ int main() {
   row("Slot", slot.dropnan().size(), slot.dropinf().size(), slot.dropinvalid().size());
   row("DataFrame", frame.dropnan().ncases(), frame.dropinf().ncases(), frame.dropinvalid().ncases());
   row("Catalog", catalog.dropnan().keys("x").size(), catalog.dropinf().keys("x").size(), catalog.dropinvalid().keys("x").size());
-  row("Registry", registry.dropnan().fields("x").size(), registry.dropinf().fields("x").size(), registry.dropinvalid().fields("x").size());
+  row("Registry", registry.dropnan().tracks("x").size(), registry.dropinf().tracks("x").size(), registry.dropinvalid().tracks("x").size());
   row("Atlas", atlas.dropnan().frame(1).ncases(), atlas.dropinf().frame(1).ncases(), atlas.dropinvalid().frame(1).ncases());
   row("Archive", archive.dropnan().catalog(1).keys("x").size(), archive.dropinf().catalog(1).keys("x").size(),
       archive.dropinvalid().catalog(1).keys("x").size());
-  row("Axel", axel.dropnan().registry(1).fields("x").size(), axel.dropinf().registry(1).fields("x").size(),
-      axel.dropinvalid().registry(1).fields("x").size());
+  row("Axel", axel.dropnan().registry(1).tracks("x").size(), axel.dropinf().registry(1).tracks("x").size(),
+      axel.dropinvalid().registry(1).tracks("x").size());
 }

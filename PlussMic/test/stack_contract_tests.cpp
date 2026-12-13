@@ -133,20 +133,20 @@ int main() {
     const auto via_archive = dense.kindelize().scribbelize();
     require(direct_axel.depth() == via_archive.depth(), "direct Atlas to Axel changed depth");
     require(direct_axel.labels().has_value(), "direct Atlas to Axel lost depth labels");
-    require(direct_axel.registry(1).fields("value").size() == 2,
+    require(direct_axel.registry(1).tracks("value").size() == 2,
             "direct Atlas to Axel changed a field");
-    require(direct_axel.dloc(1).fields("value").size() == 2,
+    require(direct_axel.dloc(1).tracks("value").size() == 2,
             "Axel::dloc did not select the requested registry");
-    require(direct_axel.slice(0, 1).squeeze().fields("value").size() == 2,
+    require(direct_axel.slice(0, 1).squeeze().tracks("value").size() == 2,
             "Axel::squeeze did not return its only registry");
     require_pluss_error([&] { (void)direct_axel.squeeze(); },
                         "Axel::squeeze accepted more than one registry");
     require(direct_axel.flow([](const pluss::scribble::Axel& value) { return value.head(1); }).depth() == 1,
             "Axel::flow did not return the callback's Axel");
-    require(direct_axel.sum_depth().fields("value").tabelize().as_series().host<double>()[0] ==
+    require(direct_axel.sum_depth().tracks("value").tabelize().as_series().host<double>()[0] ==
                 dense.sum_depth().features("value").as_series().host<double>()[0],
             "Axel strict-cube depth sum diverged from Atlas");
-    require(direct_axel.mean_depth().fields("value").tabelize().as_series().host<double>()[1] ==
+    require(direct_axel.mean_depth().tracks("value").tabelize().as_series().host<double>()[1] ==
                 dense.mean_depth().features("value").as_series().host<double>()[1],
             "Axel strict-cube depth mean diverged from Atlas");
     const auto roundtrip = direct_axel.tabelize();
@@ -165,7 +165,7 @@ int main() {
                         "Axel depth sum silently accepted mixed kinds");
     pluss::scribble::AxelDepthReduceOptions numeric_only;
     numeric_only.states.kinds = pluss::scribble::Policy::series_only;
-    require(mixed_axel.sum_depth(numeric_only).fields("value").tabelize()
+    require(mixed_axel.sum_depth(numeric_only).tracks("value").tabelize()
                 .as_series().host<double>() == std::vector<double>({4.0, 4.0}),
             "Axel depth sum did not select numeric cells from mixed Slots");
 
@@ -231,9 +231,9 @@ int main() {
             "Archive depth sum did not align both kinds of raggedness");
     const auto ragged_axel = doubly_ragged.scribbelize();
     const auto axel_sum = ragged_axel.sum_depth();
-    require(axel_sum.fields("price").tabelize().as_series().host<double>() == prices &&
-                axel_sum.fields("volume").tabelize().as_series().host<double>() == volumes &&
-                axel_sum.fields("open_interest").size() == 1,
+    require(axel_sum.tracks("price").tabelize().as_series().host<double>() == prices &&
+                axel_sum.tracks("volume").tabelize().as_series().host<double>() == volumes &&
+                axel_sum.tracks("open_interest").size() == 1,
             "Axel depth sum diverged from Archive on two-dimensional raggedness");
     pluss::scribble::AxelDepthReduceOptions inner_axel;
     inner_axel.fields = pluss::scribble::AxelFieldDomain::Inner;

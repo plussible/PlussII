@@ -12,8 +12,8 @@ Registry run_text(const Registry& base, std::initializer_list<std::string_view> 
                   const std::function<pluss::kindle::Catalog(const pluss::kindle::Catalog&)>& fn) {
   PLUSS_CHECK(base.defined(), std::string(where) + ": undefined handle");
   for (const auto name : names) {
-    PLUSS_CHECK(base.contains(name), std::string(where) + ": unknown field '" + std::string(name) + "'", name, base.fields());
-    (void)RegistryAccess::catalog(base.fields({std::string(name)}), where);  // raises for a mixed field
+    PLUSS_CHECK(base.contains(name), std::string(where) + ": unknown field '" + std::string(name) + "'", name, base.tracks());
+    (void)RegistryAccess::catalog(base.tracks({std::string(name)}), where);  // raises for a mixed field
   }
   const auto input = sql_catalog(base, std::nullopt, nullptr, where);
   const auto result = fn(input);
@@ -98,7 +98,7 @@ Registry Registry::similarity(std::string_view field1, std::string_view field2, 
 
 // Keeps the states whose text has the pattern, every field with them (any kinds).
 Registry Registry::grep(std::string_view field, std::string_view pattern) const {
-  PLUSS_CHECK(contains(field), "Registry::grep: unknown field '" + std::string(field) + "'", field, fields());
+  PLUSS_CHECK(contains(field), "Registry::grep: unknown field '" + std::string(field) + "'", field, tracks());
   detail::RowsOptions options;
   options.reads = {std::string(field)};
   return RegistryAccess::rows(

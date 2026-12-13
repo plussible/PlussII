@@ -24,7 +24,7 @@ more.
 ```{important} nt() always binds every field — scope it by projecting first
 Same pattern as [`cast()`](cast.md): `nt()` takes no `key` argument and always
 operates on every field. To scope text operations to one field, project first:
-`rg.fields({"city"}).nt().upper()`.
+`rg.tracks({"city"}).nt().upper()`.
 ```
 
 ## Parameters
@@ -46,8 +46,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
 });
 
-auto out = rg.fields({"city"}).nt().upper();
-auto city = out.fields("city");
+auto out = rg.tracks({"city"}).nt().upper();
+auto city = out.tracks("city");
 std::cout << std::get<pluss::Note>(city.at(0)).at(0);
 ```
 
@@ -67,7 +67,7 @@ ACCRA
 
 ## See Also
 
-- [`Registry::fields`](fields.md): project down to specific fields before
+- [`Registry::tracks`](tracks.md): project down to specific fields before
   running text operations, per the important callout above.
 - [`Registry::cast`](cast.md) / [`Registry::tl`](tl.md): the sibling entry
   points for type casting and datetime operations.

@@ -1,6 +1,6 @@
 # nt
 
-This page documents the public text-processing accessor returned by `Axel::fields(keys).nt()`, applied across the depth stack.
+This page documents the public text-processing accessor returned by `Axel::tracks(keys).nt()`, applied across the depth stack.
 
 ## Using This Reference
 

@@ -45,7 +45,7 @@ auto axel = pluss::scribble::Axel({
 });
 auto out = axel.head(2);
 std::cout << "depth=" << out.depth() << " last_id="
-          << std::get<pluss::Series>(out.registry(out.depth() - 1).fields("ids").at(0)).host<std::int64_t>()[0];
+          << std::get<pluss::Series>(out.registry(out.depth() - 1).tracks("ids").at(0)).host<std::int64_t>()[0];
 ```
 
 ### Output
@@ -87,7 +87,7 @@ auto axel = pluss::scribble::Axel({
 
 auto out = axel.head();
 std::cout << "depth " << out.depth() << "\n";
-for (std::int64_t i = 0; i < out.depth(); ++i) std::cout << out.registry(i).fields("ids") << "\n";
+for (std::int64_t i = 0; i < out.depth(); ++i) std::cout << out.registry(i).tracks("ids") << "\n";
 ```
 
 ### Output

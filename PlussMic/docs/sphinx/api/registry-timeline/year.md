@@ -35,8 +35,8 @@ auto rg = pluss::scribble::Registry({
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})},
 });
 
-auto out = rg.fields({"ts"}).tl().year();
-auto ts = out.fields("ts");
+auto out = rg.tracks({"ts"}).tl().year();
+auto ts = out.tracks("ts");
 std::cout << std::get<pluss::Series>(ts.at(0)).host<std::int64_t>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<std::int64_t>()[0];
 ```
@@ -56,7 +56,7 @@ std::cout << std::get<pluss::Series>(ts.at(0)).host<std::int64_t>()[0] << " "
   throws `"Slot::tl: slot kind must be Timeline"`.
 - Bound via [`Registry::tl()`](../registry/tl.md), which binds every field of
   the registry unless you project first with
-  [`fields(keys)`](../registry/fields.md).
+  [`tracks(keys)`](../registry/tracks.md).
 
 ## See Also
 

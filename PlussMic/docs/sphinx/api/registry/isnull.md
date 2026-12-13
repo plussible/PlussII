@@ -41,8 +41,8 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.isnull();
-std::cout << out.fields("id").to_json() << "\n";
-std::cout << out.fields("city").to_json();
+std::cout << out.tracks("id").to_json() << "\n";
+std::cout << out.tracks("city").to_json();
 ```
 
 ### Output

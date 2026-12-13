@@ -213,10 +213,10 @@ void test_slot_registry_axel() {
   expect((slot_cell(texts.fillnan(0.0), 0)).as_note().numel() == 1, "fillnan leaves Note cells unchanged");
 
   const Registry reg({{"a", slot}, {"b", Slot({cell({1.0}), cell({2.0}), cell({3.0}), cell({4.0})})}});
-  expect(reg.dropnan().fields("a").size() == 3, "Registry::dropnan delegates to its slots");
-  expect(reg.isinf().fields("a").size() == 4, "Registry::isinf keeps every slot");
+  expect(reg.dropnan().tracks("a").size() == 3, "Registry::dropnan delegates to its slots");
+  expect(reg.isinf().tracks("a").size() == 4, "Registry::isinf keeps every slot");
   const Axel axel(std::vector<Registry>{reg, reg});
-  expect(axel.dropnan().registry(1).fields("a").size() == 3, "Axel::dropnan delegates to every registry");
+  expect(axel.dropnan().registry(1).tracks("a").size() == 3, "Axel::dropnan delegates to every registry");
 }
 
 // Every storage model carries the same missing-value family: NULL via isnull/notnull/invalid/dropnull/fillnull.

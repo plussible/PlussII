@@ -101,7 +101,7 @@ int main(int argc, char** argv) {
   }, reps);
   const auto axel_depth_sum = median_ms([&] {
     const auto result = axel.sum_depth();
-    sink = sink + result.fields("f0").tabelize().as_series().sum().item<double>();
+    sink = sink + result.tracks("f0").tabelize().as_series().sum().item<double>();
   }, reps);
   pluss::kindle::ArchiveDepthReduceOptions positional_depth;
   positional_depth.matching = pluss::kindle::ArchiveDepthMatching::Position;

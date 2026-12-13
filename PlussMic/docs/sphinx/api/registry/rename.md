@@ -60,7 +60,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.rename({{"city", "location"}, {"id", "identifier"}});
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -79,7 +79,7 @@ auto rg = pluss::scribble::Registry({
 
 std::unordered_map<std::string, std::string> mapping{{"city", "location"}};
 auto out = rg.rename(mapping);
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -97,7 +97,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.rename("city", "location");
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output

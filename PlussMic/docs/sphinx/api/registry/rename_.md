@@ -45,7 +45,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 rg.rename_("city", "location");
-for (const auto& key : rg.fields()) std::cout << key << " ";
+for (const auto& key : rg.tracks()) std::cout << key << " ";
 ```
 
 ### Output

@@ -652,7 +652,7 @@ public:
   std::string to_json() const;
 
   // The name label, as a Shelf and a Stream carry one: information about where the slot came from, which
-  // Registry::fields(name) sets to the field's name and printing shows ("Name: field_0, ptype: Series"). The registry's
+  // Registry::tracks(name) sets to the field's name and printing shows ("Name: field_0, ptype: Series"). The registry's
   // field name is what names a field; a slot put into a registry leaves its label behind.
   bool named() const;
   std::string name() const;

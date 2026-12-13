@@ -41,7 +41,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.ndistinct();
-auto ids = out.fields("id");
+auto ids = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";

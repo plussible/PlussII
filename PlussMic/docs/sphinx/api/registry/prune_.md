@@ -36,7 +36,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 rg.prune_();
-for (const auto& key : rg.fields()) std::cout << key << " ";
+for (const auto& key : rg.tracks()) std::cout << key << " ";
 ```
 
 ### Output

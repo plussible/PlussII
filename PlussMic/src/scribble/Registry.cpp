@@ -315,8 +315,8 @@ pluss::table::display::RaggedColumn registry_column(const std::string& name, con
 
 std::vector<pluss::table::display::RaggedColumn> registry_columns(const Registry& registry) {
   std::vector<pluss::table::display::RaggedColumn> columns;
-  for (const auto& name : registry.fields()) {
-    columns.push_back(registry_column(name, registry.fields(name)));
+  for (const auto& name : registry.tracks()) {
+    columns.push_back(registry_column(name, registry.tracks(name)));
   }
   return columns;
 }
@@ -333,8 +333,8 @@ RegistryGridModel::RegistryGridModel(const Registry& registry) : RaggedGridModel
 pluss::table::display::ModelPage registry_page(const Registry& registry) {
   PLUSS_CHECK(registry.defined(), "Registry::show: registry undefined");
   std::vector<std::pair<std::string, std::shared_ptr<const pluss::table::Shelf>>> streams;
-  for (const auto& name : registry.fields()) {
-    const auto slot = registry.fields(name);
+  for (const auto& name : registry.tracks()) {
+    const auto slot = registry.tracks(name);
     try {
       streams.emplace_back(name, std::make_shared<const pluss::table::Shelf>(slot.kindelize().to_shelf()));
     } catch (const pluss::Error&) {

@@ -32,7 +32,7 @@ before it will fill anything; a `Note`-kind field fails that check outright. The
 same applies symmetrically to the other overloads: `fillnull(string_view)`
 requires every field to be text-compatible, and so on. There is no way to scope
 `fillnull()` to specific fields at the `Registry` level — for a mixed-kind
-registry, fetch the field via [`fields(key)`](fields.md), call `fillnull()` on
+registry, fetch the field via [`tracks(key)`](tracks.md), call `fillnull()` on
 just that `Slot`, and reinsert with [`set()`](set.md).
 ```
 
@@ -59,7 +59,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.fillnull(99.0);
-std::cout << out.fields("id").to_json();
+std::cout << out.tracks("id").to_json();
 ```
 
 ### Output
@@ -109,7 +109,7 @@ auto notes = pluss::scribble::Registry({
 });
 
 auto out = notes.fillnull("Unknown");
-std::cout << out.fields("city").to_json();
+std::cout << out.tracks("city").to_json();
 ```
 
 ### Output
@@ -143,7 +143,7 @@ std::cout << out.fields("city").to_json();
   them, and (unlike `fillnull()`) never throws over kind mismatches.
 - [`Registry::isnull`](isnull.md): identify which values are null before
   deciding how to fill them.
-- [`Registry::fields`](fields.md) / [`Registry::set`](set.md): scope a fill to a
+- [`Registry::tracks`](tracks.md) / [`Registry::set`](set.md): scope a fill to a
   single field on a mixed-kind registry, avoiding the important callout above.
 - [`Catalog::fillnull`](../catalog/fillnull.md): the equivalent operation on the
   kindle model.

@@ -46,8 +46,8 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.dropnull();
-std::cout << "id size: " << out.fields("id").size() << "\n";
-std::cout << "city size: " << out.fields("city").size();
+std::cout << "id size: " << out.tracks("id").size() << "\n";
+std::cout << "city size: " << out.tracks("city").size();
 ```
 
 ### Output

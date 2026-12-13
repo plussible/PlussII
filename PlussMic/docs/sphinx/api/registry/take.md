@@ -63,7 +63,7 @@ auto rg = pluss::scribble::Registry({
 
 std::vector<std::int64_t> picks{3, 0, 0};
 auto out = rg.take(picks);
-auto ids = out.fields("id");
+auto ids = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";
@@ -111,13 +111,13 @@ auto rg = pluss::scribble::Registry({
 
 std::vector<std::int64_t> picks{2, 0};
 auto out = rg.take("id", picks);
-auto ids = out.fields("id");
+auto ids = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < ids.size(); ++i) {
   if (i) std::cout << ", ";
   std::cout << std::get<pluss::Series>(ids.at(i)).host<std::int64_t>()[0];
 }
-std::cout << "] city size=" << out.fields("city").size();
+std::cout << "] city size=" << out.tracks("city").size();
 ```
 
 ### Output

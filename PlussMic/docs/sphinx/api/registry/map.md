@@ -20,8 +20,8 @@ replaced.
 `fn` runs on every field regardless of value kind, so a callback written only for
 one kind can throw on a field of a different kind. `Registry` has no scoped,
 apply-to-named-fields sibling method anymore — to transform just one field, fetch
-it via [`fields(key)`](fields.md), call `fn` on it directly, and reinsert with
-[`set()`](set.md): `rg.set("population", fn(rg.fields("population")))`.
+it via [`tracks(key)`](tracks.md), call `fn` on it directly, and reinsert with
+[`set()`](set.md): `rg.set("population", fn(rg.tracks("population")))`.
 ```
 
 ## Parameters
@@ -63,7 +63,7 @@ std::cout << out.nfields();
 ## See Also
 
 - [`Registry::map_`](map_.md): the in-place counterpart.
-- [`Registry::fields`](fields.md) / [`Registry::set`](set.md): fetch-transform-reinsert
+- [`Registry::tracks`](tracks.md) / [`Registry::set`](set.md): fetch-transform-reinsert
   for scoping a `Slot -> Slot` transform to one named field instead of every field.
 - [`Registry::morph`](morph.md): a value-level (not whole-`Slot`) transform, scoped
   to one field.

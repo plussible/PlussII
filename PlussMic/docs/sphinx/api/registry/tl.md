@@ -24,7 +24,7 @@ calendar field extraction (`year()`, `month()`, `weekday()`, ...), formatting
 ```{important} tl() always binds every field — scope it by projecting first
 Same pattern as [`cast()`](cast.md) and [`nt()`](nt.md): `tl()` takes no `key`
 argument and always operates on every field. To scope datetime operations to one
-field, project first: `rg.fields({"created_at"}).tl().year()`.
+field, project first: `rg.tracks({"created_at"}).tl().year()`.
 ```
 
 ## Parameters
@@ -46,8 +46,8 @@ auto rg = pluss::scribble::Registry({
     {"created_at", pluss::scribble::Slot({pluss::make_timeline("2024-03-15"), pluss::make_timeline("2023-07-04")})},
 });
 
-auto out = rg.fields({"created_at"}).tl().year();
-auto years = out.fields("created_at");
+auto out = rg.tracks({"created_at"}).tl().year();
+auto years = out.tracks("created_at");
 std::cout << std::get<pluss::Series>(years.at(0)).host<std::int64_t>()[0] << " ";
 std::cout << std::get<pluss::Series>(years.at(1)).host<std::int64_t>()[0];
 ```
@@ -69,7 +69,7 @@ std::cout << std::get<pluss::Series>(years.at(1)).host<std::int64_t>()[0];
 
 ## See Also
 
-- [`Registry::fields`](fields.md): project down to specific fields before
+- [`Registry::tracks`](tracks.md): project down to specific fields before
   running datetime operations, per the important callout above.
 - [`Registry::cast`](cast.md) / [`Registry::nt`](nt.md): the sibling entry
   points for type casting and text operations.

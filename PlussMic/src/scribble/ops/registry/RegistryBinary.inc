@@ -265,7 +265,7 @@ bool same_cells(const Slot& a, const Slot& b) {
 
 bool Registry::equals(const Registry& other) const {
   PLUSS_CHECK(defined() && other.defined(), "Registry::equals: undefined registry");
-  if (fields() != other.fields()) return false;
+  if (tracks() != other.tracks()) return false;
   const auto mine = detail::RegistryAccess::fields(*this);
   const auto theirs = detail::RegistryAccess::fields(other);
   for (std::size_t i = 0; i < mine.size(); ++i) {

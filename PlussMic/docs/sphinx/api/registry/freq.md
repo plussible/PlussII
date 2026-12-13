@@ -43,7 +43,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.freq();
-auto counts = out.fields("id");
+auto counts = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < counts.size(); ++i) {
   if (i) std::cout << ", ";
@@ -66,7 +66,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.freq(pluss::kindle::FreqOptions{1, true});
-auto counts = out.fields("id");
+auto counts = out.tracks("id");
 std::cout << "[";
 for (std::int64_t i = 0; i < counts.size(); ++i) {
   if (i) std::cout << ", ";

@@ -16,7 +16,7 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 
 `Registry` exposes:
 
-- `fields(keys)` -> `Registry` projection
+- `tracks(keys)` -> `Registry` projection
 - `fieldaxis()` -> [`fieldaxis`](registry_fieldaxis_accessor_api_reference.md)
 - `cast()`, `nt()`, `tl()` -> nested accessors over the current registry
 
@@ -91,7 +91,7 @@ api/registry/factor
 api/registry/featurize
 api/registry/ffill
 api/registry/fieldaxis
-api/registry/fields
+api/registry/tracks
 api/registry/fillabsent
 api/registry/fillinf
 api/registry/fillinvalid

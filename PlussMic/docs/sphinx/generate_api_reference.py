@@ -509,24 +509,24 @@ CLASS_CONFIG = {
         'output': DOCS / 'registry_cast_accessor_api_reference.md',
         'title': 'RegistryCastAccessor API Reference',
         'subtitle': 'Practical RegistryCastAccessor API Reference',
-        'intro': 'This page documents the public casting accessor returned by `Registry::fields(keys).cast()`.',
-        'binder': 'fields(keys).cast()',
+        'intro': 'This page documents the public casting accessor returned by `Registry::tracks(keys).cast()`.',
+        'binder': 'tracks(keys).cast()',
     },
     'RegistryNoteAccessor': {
         'header': ROOT / 'PlussMic/src/scribble/registry.h',
         'output': DOCS / 'registry_note_accessor_api_reference.md',
         'title': 'RegistryNoteAccessor API Reference',
         'subtitle': 'Practical RegistryNoteAccessor API Reference',
-        'intro': 'This page documents the public text-processing accessor returned by `Registry::fields(keys).nt()`.',
-        'binder': 'fields(keys).nt()',
+        'intro': 'This page documents the public text-processing accessor returned by `Registry::tracks(keys).nt()`.',
+        'binder': 'tracks(keys).nt()',
     },
     'RegistryTimelineAccessor': {
         'header': ROOT / 'PlussMic/src/scribble/registry.h',
         'output': DOCS / 'registry_timeline_accessor_api_reference.md',
         'title': 'RegistryTimelineAccessor API Reference',
         'subtitle': 'Practical RegistryTimelineAccessor API Reference',
-        'intro': 'This page documents the public timestamp-feature accessor returned by `Registry::fields(keys).tl()`.',
-        'binder': 'fields(keys).tl()',
+        'intro': 'This page documents the public timestamp-feature accessor returned by `Registry::tracks(keys).tl()`.',
+        'binder': 'tracks(keys).tl()',
     },
     'AxelFieldAxisAccessor': {
         'header': ROOT / 'PlussMic/src/scribble/Axel.h',
@@ -541,24 +541,24 @@ CLASS_CONFIG = {
         'output': DOCS / 'axel_cast_accessor_api_reference.md',
         'title': 'AxelCastAccessor API Reference',
         'subtitle': 'Practical AxelCastAccessor API Reference',
-        'intro': 'This page documents the public casting accessor returned by `Axel::fields(keys).cast()`, applied across the depth stack.',
-        'binder': 'fields(keys).cast()',
+        'intro': 'This page documents the public casting accessor returned by `Axel::tracks(keys).cast()`, applied across the depth stack.',
+        'binder': 'tracks(keys).cast()',
     },
     'AxelNoteAccessor': {
         'header': ROOT / 'PlussMic/src/scribble/Axel.h',
         'output': DOCS / 'axel_note_accessor_api_reference.md',
         'title': 'AxelNoteAccessor API Reference',
         'subtitle': 'Practical AxelNoteAccessor API Reference',
-        'intro': 'This page documents the public text-processing accessor returned by `Axel::fields(keys).nt()`, applied across the depth stack.',
-        'binder': 'fields(keys).nt()',
+        'intro': 'This page documents the public text-processing accessor returned by `Axel::tracks(keys).nt()`, applied across the depth stack.',
+        'binder': 'tracks(keys).nt()',
     },
     'AxelTimelineAccessor': {
         'header': ROOT / 'PlussMic/src/scribble/Axel.h',
         'output': DOCS / 'axel_timeline_accessor_api_reference.md',
         'title': 'AxelTimelineAccessor API Reference',
         'subtitle': 'Practical AxelTimelineAccessor API Reference',
-        'intro': 'This page documents the public timestamp-feature accessor returned by `Axel::fields(keys).tl()`, applied across the depth stack.',
-        'binder': 'fields(keys).tl()',
+        'intro': 'This page documents the public timestamp-feature accessor returned by `Axel::tracks(keys).tl()`, applied across the depth stack.',
+        'binder': 'tracks(keys).tl()',
     },
     'CatalogNoteAccessor': {
         'header': ROOT / 'PlussMic/src/kindle/catalog.h',
@@ -6815,7 +6815,7 @@ auto timelines = slot.tl();"""
 
 
 def registry_field_accessor_base() -> str:
-    return registry_base() + '\n' + 'auto fields = rg.fields({"ids"});'
+    return registry_base() + '\n' + 'auto fields = rg.tracks({"ids"});'
 
 
 def registry_fieldaxis_accessor_base() -> str:
@@ -6823,11 +6823,11 @@ def registry_fieldaxis_accessor_base() -> str:
 
 
 def registry_cast_accessor_base() -> str:
-    return registry_base() + '\n' + 'auto cast = rg.fields({"ids"}).cast();'
+    return registry_base() + '\n' + 'auto cast = rg.tracks({"ids"}).cast();'
 
 
 def registry_note_accessor_base() -> str:
-    return registry_base() + '\n' + 'auto notes = rg.fields({"city"}).nt();'
+    return registry_base() + '\n' + 'auto notes = rg.tracks({"city"}).nt();'
 
 
 def registry_timeline_accessor_base() -> str:
@@ -6835,7 +6835,7 @@ def registry_timeline_accessor_base() -> str:
     {\"ids\", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
     {\"ts\", pluss::scribble::Slot({pluss::make_timeline(\"2024-01-01T09:10:00Z\"), pluss::make_timeline(\"2024-01-02T09:40:00Z\")})},
 });
-auto timelines = rg.fields({\"ts\"}).tl();"""
+auto timelines = rg.tracks({\"ts\"}).tl();"""
 
 
 def axel_fieldaxis_accessor_base() -> str:
@@ -6843,7 +6843,7 @@ def axel_fieldaxis_accessor_base() -> str:
 
 
 def axel_cast_accessor_base() -> str:
-    return axel_base() + '\n' + 'auto cast = axel.fields({"ids"}).cast();'
+    return axel_base() + '\n' + 'auto cast = axel.tracks({"ids"}).cast();'
 
 
 def axel_note_accessor_base() -> str:
@@ -6854,7 +6854,7 @@ auto r1 = pluss::scribble::Registry({
     {\"city\", pluss::scribble::Slot({pluss::make_note(\"Kumasi\"), pluss::make_note(\"Takoradi\")})},
 });
 auto axel = pluss::scribble::Axel({r0, r1});
-auto notes = axel.fields({\"city\"}).nt();"""
+auto notes = axel.tracks({\"city\"}).nt();"""
 
 
 def axel_timeline_accessor_base() -> str:
@@ -6865,7 +6865,7 @@ auto r1 = pluss::scribble::Registry({
     {\"ts\", pluss::scribble::Slot({pluss::make_timeline(\"2024-01-02T09:10:00Z\"), pluss::make_timeline(\"2024-01-02T09:40:00Z\")})},
 });
 auto axel = pluss::scribble::Axel({r0, r1});
-auto timelines = axel.fields({\"ts\"}).tl();"""
+auto timelines = axel.tracks({\"ts\"}).tl();"""
 
 
 def catalog_base() -> str:
@@ -10192,7 +10192,7 @@ def build_method_index_page(class_name: str, methods: list[Method]) -> str:
             '',
             '`Registry` exposes:',
             '',
-            '- `fields(keys)` -> `Registry` projection',
+            '- `tracks(keys)` -> `Registry` projection',
             '- `fieldaxis()` -> [`fieldaxis`](registry_fieldaxis_accessor_api_reference.md)',
             '- `cast()`, `nt()`, `tl()` -> nested accessors over the current registry',
             '',
@@ -10203,7 +10203,7 @@ def build_method_index_page(class_name: str, methods: list[Method]) -> str:
             '',
             '`Axel` exposes:',
             '',
-            '- `fields(keys)` -> `Axel` projection',
+            '- `tracks(keys)` -> `Axel` projection',
             '- `fieldaxis()` -> [`fieldaxis`](axel_fieldaxis_accessor_api_reference.md)',
             '- `cast()`, `nt()`, `tl()` -> nested accessors over the current axel',
             '',

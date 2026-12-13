@@ -39,7 +39,7 @@ auto registry = pluss::scribble::Registry({
     {"city", cities},
 });
 
-auto selected = registry.fields({"id"});
+auto selected = registry.tracks({"id"});
 auto renamed = registry.rename({{"city", "location"}});
 auto profiled = registry.profiles();
 ```

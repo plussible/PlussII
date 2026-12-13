@@ -81,7 +81,7 @@ false
 
 - [`Registry::has`](has.md): the single-key form this method combines with AND.
 - [`Registry::has_any`](has_any.md): the OR-combined counterpart.
-- [`Registry::fields`](fields.md): fetch multiple fields directly (multi-key
+- [`Registry::tracks`](tracks.md): fetch multiple fields directly (multi-key
   overload), throwing if any is missing.
 
 <div class="pluss-inline-prev-next">

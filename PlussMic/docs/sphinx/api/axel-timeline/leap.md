@@ -46,8 +46,8 @@ even though only one falls on February 29th.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().leap();
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().leap();
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
@@ -66,8 +66,8 @@ Example 2. A 2024 timestamp flags `true`; a 2023 timestamp flags
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-07-06T14:00:00Z"), pluss::make_timeline("2023-03-01T00:00:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().leap();
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().leap();
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];

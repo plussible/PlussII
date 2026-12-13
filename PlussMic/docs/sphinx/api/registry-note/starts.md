@@ -39,8 +39,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
 });
 
-auto out = rg.fields({"city"}).nt().starts("Ac");
-auto city = out.fields("city");
+auto out = rg.tracks({"city"}).nt().starts("Ac");
+auto city = out.tracks("city");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(city.at(1)).host<bool>()[0];

@@ -31,7 +31,7 @@ per field. If any bound field in any frame isn't `Note`-kind (`Series`,
 `"Slot::nt: slot kind must be Note"`. Since [`Axel::nt()`](../axel/nt.md)
 binds *every* field of *every* frame by default, this is the most
 common way to trip the throw — project down to just the text fields
-first with [`fields(keys)`](../axel/fields.md) before calling `.nt()`.
+first with [`tracks(keys)`](../axel/tracks.md) before calling `.nt()`.
 ```
 
 ## Parameters
@@ -56,8 +56,8 @@ Example 1. No-argument overload trims leading and trailing whitespace.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("  Accra  "), pluss::make_note("  Tema  ")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().strip();
-auto city = out.registry(0).fields("city");
+auto out = axel.tracks({"city"}).nt().strip();
+auto city = out.registry(0).tracks("city");
 std::cout << "'" << std::get<pluss::Note>(city.at(0)).at(0) << "' '"
           << std::get<pluss::Note>(city.at(1)).at(0) << "'";
 ```
@@ -75,8 +75,8 @@ from both edges.
 auto r0 = pluss::scribble::Registry({{"code", pluss::scribble::Slot({pluss::make_note("xxAccraxx")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"code"}).nt().strip("x");
-std::cout << std::get<pluss::Note>(out.registry(0).fields("code").at(0)).at(0);
+auto out = axel.tracks({"code"}).nt().strip("x");
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("code").at(0)).at(0);
 ```
 
 ### Output
@@ -93,7 +93,7 @@ auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_s
 auto axel = pluss::scribble::Axel({r0});
 
 try {
-  auto out = axel.fields({"id"}).nt().strip();
+  auto out = axel.tracks({"id"}).nt().strip();
 } catch (const pluss::Error& e) {
   std::string msg(e.message());
   std::cout << msg.substr(0, msg.find('\n'));
@@ -123,7 +123,7 @@ Slot::nt: slot kind must be Note
   characters instead of removing them.
 - [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
   from.
-- [`Axel::fields`](../axel/fields.md): project down to text-only fields
+- [`Axel::tracks`](../axel/tracks.md): project down to text-only fields
   before calling `.nt()`, per the important callout above.
 
 <div class="pluss-inline-prev-next">

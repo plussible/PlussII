@@ -38,8 +38,8 @@ Example 1. Render the weekday name for a Wednesday and a Thursday.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().weekday_name();
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().weekday_name();
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::get<pluss::Note>(ts.at(0)).at(0) << " | "
           << std::get<pluss::Note>(ts.at(1)).at(0);
 ```

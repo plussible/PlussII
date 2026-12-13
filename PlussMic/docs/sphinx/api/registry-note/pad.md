@@ -62,8 +62,8 @@ auto rg = pluss::scribble::Registry({
     {"code", pluss::scribble::Slot({pluss::make_note("7")})},
 });
 
-auto out = rg.fields({"code"}).nt().pad(4);
-std::cout << "'" << std::get<pluss::Note>(out.fields("code").at(0)).at(0) << "'";
+auto out = rg.tracks({"code"}).nt().pad(4);
+std::cout << "'" << std::get<pluss::Note>(out.tracks("code").at(0)).at(0) << "'";
 ```
 
 ### Output
@@ -80,8 +80,8 @@ auto rg = pluss::scribble::Registry({
     {"code", pluss::scribble::Slot({pluss::make_note("7")})},
 });
 
-auto out = rg.fields({"code"}).nt().pad(4, pluss::table::TextAlign::Right, '0');
-std::cout << std::get<pluss::Note>(out.fields("code").at(0)).at(0);
+auto out = rg.tracks({"code"}).nt().pad(4, pluss::table::TextAlign::Right, '0');
+std::cout << std::get<pluss::Note>(out.tracks("code").at(0)).at(0);
 ```
 
 ### Output
@@ -97,8 +97,8 @@ auto rg = pluss::scribble::Registry({
     {"code", pluss::scribble::Slot({pluss::make_note("7")})},
 });
 
-auto out = rg.fields({"code"}).nt().pad(5, pluss::table::TextAlign::Center);
-std::cout << "'" << std::get<pluss::Note>(out.fields("code").at(0)).at(0) << "'";
+auto out = rg.tracks({"code"}).nt().pad(5, pluss::table::TextAlign::Center);
+std::cout << "'" << std::get<pluss::Note>(out.tracks("code").at(0)).at(0) << "'";
 ```
 
 ### Output

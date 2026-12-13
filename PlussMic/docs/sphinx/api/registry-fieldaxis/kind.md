@@ -46,7 +46,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.fieldaxis().kind(pluss::scribble::SlotKind::Series);
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output

@@ -1,6 +1,6 @@
 # cast
 
-This page documents the public casting accessor returned by `Registry::fields(keys).cast()`.
+This page documents the public casting accessor returned by `Registry::tracks(keys).cast()`.
 
 ## Using This Reference
 

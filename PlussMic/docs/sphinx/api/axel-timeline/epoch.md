@@ -50,8 +50,8 @@ callout above.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().epoch();
-std::cout << std::get<pluss::Series>(out.registry(0).fields("ts").at(0)).host<std::int64_t>()[0];
+auto out = axel.tracks({"ts"}).tl().epoch();
+std::cout << std::get<pluss::Series>(out.registry(0).tracks("ts").at(0)).host<std::int64_t>()[0];
 ```
 
 ### Output
@@ -67,8 +67,8 @@ expected scale.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().epoch(pluss::table::TimeUnit::Seconds);
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().epoch(pluss::table::TimeUnit::Seconds);
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::get<pluss::Series>(ts.at(0)).host<std::int64_t>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<std::int64_t>()[0];
 ```
@@ -86,7 +86,7 @@ auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_t
 auto axel = pluss::scribble::Axel({r0});
 
 try {
-  auto out = axel.fields({"ts"}).tl().epoch(pluss::table::TimeUnit::Weeks);
+  auto out = axel.tracks({"ts"}).tl().epoch(pluss::table::TimeUnit::Weeks);
 } catch (const pluss::Error& e) {
   std::string msg(e.message());
   std::cout << msg.substr(0, msg.find('\n'));

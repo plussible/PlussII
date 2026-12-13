@@ -76,8 +76,8 @@ Example 1. Default call: literal, case-sensitive substring search.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("accra north")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().has("Ac");
-auto city = out.registry(0).fields("city");
+auto out = axel.tracks({"city"}).nt().has("Ac");
+auto city = out.registry(0).tracks("city");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(city.at(1)).host<bool>()[0];
@@ -100,8 +100,8 @@ auto axel = pluss::scribble::Axel({r0});
 
 pluss::table::TextOptions opts;
 opts.case_sensitive = false;
-auto out = axel.fields({"city"}).nt().has("AC", opts);
-auto city = out.registry(0).fields("city");
+auto out = axel.tracks({"city"}).nt().has("AC", opts);
+auto city = out.registry(0).tracks("city");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(city.at(1)).host<bool>()[0];
@@ -123,8 +123,8 @@ auto axel = pluss::scribble::Axel({r0});
 
 pluss::table::TextOptions opts;
 opts.regex = true;
-auto out = axel.fields({"code"}).nt().has(R"(\d+)", opts);
-auto code = out.registry(0).fields("code");
+auto out = axel.tracks({"code"}).nt().has(R"(\d+)", opts);
+auto code = out.registry(0).tracks("code");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(code.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(code.at(1)).host<bool>()[0];

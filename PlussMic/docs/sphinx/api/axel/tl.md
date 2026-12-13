@@ -18,10 +18,10 @@ bound to this `Axel`, for applying `Timeline`-kind operations (calendar
 fields, formatting, timezone handling) across every field of every
 registry frame in the depth stack.
 
-```{important} Scope with `fields()` first
+```{important} Scope with `tracks()` first
 Like [`cast()`](cast.md) and [`nt()`](nt.md), `tl()` itself takes no
 field names — it applies to every field of every frame. Chain
-`axel.fields({"..."}).tl()` to scope the effect to one field.
+`axel.tracks({"..."}).tl()` to scope the effect to one field.
 ```
 
 ## Parameters
@@ -46,9 +46,9 @@ auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_t
 auto r1 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2023-07-04T00:00:00Z")})}});
 auto axel = pluss::scribble::Axel({r0, r1});
 
-auto out = axel.fields({"ts"}).tl().year();
-std::cout << std::get<pluss::Series>(out.registry(0).fields("ts").at(0)).host<std::int64_t>()[0] << " "
-          << std::get<pluss::Series>(out.registry(1).fields("ts").at(0)).host<std::int64_t>()[0];
+auto out = axel.tracks({"ts"}).tl().year();
+std::cout << std::get<pluss::Series>(out.registry(0).tracks("ts").at(0)).host<std::int64_t>()[0] << " "
+          << std::get<pluss::Series>(out.registry(1).tracks("ts").at(0)).host<std::int64_t>()[0];
 ```
 
 ### Output
@@ -69,7 +69,7 @@ std::cout << std::get<pluss::Series>(out.registry(0).fields("ts").at(0)).host<st
 
 - [`AxelTimelineAccessor` API Reference](../../axel_timeline_accessor_api_reference):
   every method available on the returned accessor.
-- [`Axel::fields`](fields.md): narrow to a specific field before
+- [`Axel::tracks`](tracks.md): narrow to a specific field before
   applying timeline operations.
 - [`Axel::nt`](nt.md): the equivalent entry point for `Note`-kind
   fields.

@@ -58,8 +58,8 @@ auto ct = pluss::kindle::Catalog({
 });
 auto reg = ct.scribbelize();
 std::cout << reg.nfields() << "\n";
-std::cout << reg.fields().at(0) << "," << reg.fields().at(1) << "," << reg.fields().at(2) << "\n";
-std::cout << reg.fields("id").size() << "\n";
+std::cout << reg.tracks().at(0) << "," << reg.tracks().at(1) << "," << reg.tracks().at(2) << "\n";
+std::cout << reg.tracks("id").size() << "\n";
 ```
 
 ### Output

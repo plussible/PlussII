@@ -36,8 +36,8 @@ Example 1. Cast a `Series` field of integers to text.
 auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"id"}).cast().note();
-auto ids = out.registry(0).fields("id");
+auto out = axel.tracks({"id"}).cast().note();
+auto ids = out.registry(0).tracks("id");
 std::cout << std::get<pluss::Note>(ids.at(0)).at(0) << " " << std::get<pluss::Note>(ids.at(1)).at(0);
 ```
 
@@ -51,7 +51,7 @@ std::cout << std::get<pluss::Note>(ids.at(0)).at(0) << " " << std::get<pluss::No
 
 - Bound via [`Axel::cast()`](../axel/cast.md) — remember that entry
   point binds *every* field of every frame it's called on, so scope it
-  with [`fields(keys)`](../axel/fields.md) first if you only want to
+  with [`tracks(keys)`](../axel/tracks.md) first if you only want to
   cast some fields.
 
 ## See Also

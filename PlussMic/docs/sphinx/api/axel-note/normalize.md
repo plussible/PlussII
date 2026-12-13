@@ -57,8 +57,8 @@ Example 1. Default call normalizes to `NFC`.
 auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("cafe")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"txt"}).nt().normalize();
-std::cout << std::get<pluss::Note>(out.registry(0).fields("txt").at(0)).at(0);
+auto out = axel.tracks({"txt"}).nt().normalize();
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("txt").at(0)).at(0);
 ```
 
 ### Output
@@ -73,8 +73,8 @@ Example 2. Passing a form explicitly.
 auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("cafe")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"txt"}).nt().normalize(pluss::table::UnicodeForm::NFD);
-std::cout << std::get<pluss::Note>(out.registry(0).fields("txt").at(0)).at(0);
+auto out = axel.tracks({"txt"}).nt().normalize(pluss::table::UnicodeForm::NFD);
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("txt").at(0)).at(0);
 ```
 
 ### Output
@@ -95,7 +95,7 @@ characters.
   non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
 - Bound via [`Axel::nt()`](../axel/nt.md), which binds every field of
   every frame unless you project first with
-  [`fields(keys)`](../axel/fields.md).
+  [`tracks(keys)`](../axel/tracks.md).
 
 ## See Also
 

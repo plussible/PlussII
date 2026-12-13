@@ -43,7 +43,7 @@ auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_s
 auto axel = pluss::scribble::Axel({r0});
 
 auto out = axel.freq();
-auto counts = out.registry(0).fields("id");
+auto counts = out.registry(0).tracks("id");
 std::cout << "[" << std::get<pluss::Series>(counts.at(0)).host<std::int64_t>()[0] << ", "
           << std::get<pluss::Series>(counts.at(1)).host<std::int64_t>()[0] << "]";
 ```

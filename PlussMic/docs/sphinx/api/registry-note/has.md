@@ -73,8 +73,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("accra north")})},
 });
 
-auto out = rg.fields({"city"}).nt().has("Ac");
-auto city = out.fields("city");
+auto out = rg.tracks({"city"}).nt().has("Ac");
+auto city = out.tracks("city");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(city.at(1)).host<bool>()[0];
@@ -98,8 +98,8 @@ auto rg = pluss::scribble::Registry({
 
 pluss::table::TextOptions opts;
 opts.case_sensitive = false;
-auto out = rg.fields({"city"}).nt().has("AC", opts);
-auto city = out.fields("city");
+auto out = rg.tracks({"city"}).nt().has("AC", opts);
+auto city = out.tracks("city");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(city.at(1)).host<bool>()[0];
@@ -122,8 +122,8 @@ auto rg = pluss::scribble::Registry({
 
 pluss::table::TextOptions opts;
 opts.regex = true;
-auto out = rg.fields({"code"}).nt().has(R"(\d+)", opts);
-auto code = out.fields("code");
+auto out = rg.tracks({"code"}).nt().has(R"(\d+)", opts);
+auto code = out.tracks("code");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(code.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(code.at(1)).host<bool>()[0];

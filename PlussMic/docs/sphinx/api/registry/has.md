@@ -15,7 +15,7 @@ bool Registry::has(std::string_view key) const
 
 Checks whether a named field exists in the registry, without throwing regardless of
 the answer. This is the safe way to test for a key's presence before calling
-[`fields(key)`](fields.md) (which throws on a missing key) — or use
+[`tracks(key)`](tracks.md) (which throws on a missing key) — or use
 [`get()`](get.md) directly if you also want the `Slot` itself when present.
 
 ## Parameters
@@ -70,13 +70,13 @@ false true
 
 ## Notes
 
-- Never throws — `has()` is the safe presence check, unlike [`fields(key)`](fields.md),
+- Never throws — `has()` is the safe presence check, unlike [`tracks(key)`](tracks.md),
   which throws on a missing field.
 - Key comparison is exact and case-sensitive.
 
 ## See Also
 
-- [`Registry::fields`](fields.md): fetch the field's `Slot` directly (single-key
+- [`Registry::tracks`](tracks.md): fetch the field's `Slot` directly (single-key
   overload), throwing if the key is missing.
 - [`Registry::get`](get.md): fetch the field's `Slot` as `std::optional<Slot>`,
   combining the presence check and the fetch into one call.

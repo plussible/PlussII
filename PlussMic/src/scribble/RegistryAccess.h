@@ -183,7 +183,7 @@ struct RegistryAccess {
   static Slot slot(const pluss::kindle::Stream& stream);
   // A one-kind Slot as a Stream (labels, label sources): a mixed one is read with the kinds policy.
   static pluss::kindle::Stream stream(const Slot& slot, const Policy::Kinds& kinds, std::string_view where);
-  // One text per field, in fields() order (ptypes, dtypes).
+  // One text per field, in tracks() order (ptypes, dtypes).
   static Slot per_field(const Registry& registry, const std::function<std::string(const Slot&)>& text);
 
   // -- cells -----------------------------------------------------------------------------------------------------

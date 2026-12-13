@@ -15,7 +15,7 @@ Axel Axel::map_registries(const std::function<Registry(const Registry&)>& fn) co
 
 Applies `fn` to each registry frame independently, returning a new
 `Axel` built from the results. Every field-selection, null-handling,
-and row-op method on `Axel` ([`fields()`](fields.md),
+and row-op method on `Axel` ([`tracks()`](tracks.md),
 [`drop()`](drop.md), [`isnull()`](isnull.md), etc.) is itself
 implemented as a call to `map_registries()` with a specific per-frame `Registry`
 operation — `map_registries()` is the escape hatch for anything not already
@@ -38,7 +38,7 @@ throws.
 ## Examples
 
 Example 1. Narrow every frame down to just the `"ids"` field using
-`map_registries()` directly (the same operation [`fields()`](fields.md) performs
+`map_registries()` directly (the same operation [`tracks()`](tracks.md) performs
 internally).
 
 ```cpp
@@ -48,7 +48,7 @@ auto axel = pluss::scribble::Axel({
         {"city", pluss::scribble::Slot({pluss::make_note("Accra")})},
     }),
 });
-auto out = axel.map_registries([](const pluss::scribble::Registry& reg) { return reg.fields({"ids"}); });
+auto out = axel.map_registries([](const pluss::scribble::Registry& reg) { return reg.tracks({"ids"}); });
 std::cout << out.registry(0).nfields();
 ```
 
@@ -92,7 +92,7 @@ Axel::map_registries: fn is empty
 
 ## See Also
 
-- [`Axel::fields`](fields.md), [`Axel::drop`](drop.md),
+- [`Axel::tracks`](tracks.md), [`Axel::drop`](drop.md),
   [`Axel::isnull`](isnull.md): dedicated methods built on top of
   `map_registries()` for common per-frame `Registry` operations.
 

@@ -27,7 +27,7 @@ Every method on this accessor — not just `strip()` — routes through
 throws `"Slot::nt: slot kind must be Note"`. Since [`Registry::nt()`](../registry/nt.md)
 binds *every* field of the registry by default, this is the most common way
 to trip the throw — project down to just the text fields first with
-[`fields(keys)`](../registry/fields.md) before calling `.nt()`.
+[`tracks(keys)`](../registry/tracks.md) before calling `.nt()`.
 ```
 
 ## Parameters
@@ -53,8 +53,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("  Accra  "), pluss::make_note("  Tema  ")})},
 });
 
-auto out = rg.fields({"city"}).nt().strip();
-auto city = out.fields("city");
+auto out = rg.tracks({"city"}).nt().strip();
+auto city = out.tracks("city");
 std::cout << "'" << std::get<pluss::Note>(city.at(0)).at(0) << "' '"
           << std::get<pluss::Note>(city.at(1)).at(0) << "'";
 ```
@@ -73,8 +73,8 @@ auto rg = pluss::scribble::Registry({
     {"code", pluss::scribble::Slot({pluss::make_note("xxAccraxx")})},
 });
 
-auto out = rg.fields({"code"}).nt().strip("x");
-std::cout << std::get<pluss::Note>(out.fields("code").at(0)).at(0);
+auto out = rg.tracks({"code"}).nt().strip("x");
+std::cout << std::get<pluss::Note>(out.tracks("code").at(0)).at(0);
 ```
 
 ### Output
@@ -92,7 +92,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 try {
-  auto out = rg.fields({"id"}).nt().strip();
+  auto out = rg.tracks({"id"}).nt().strip();
 } catch (const pluss::Error& e) {
   std::string msg(e.message());
   std::cout << msg.substr(0, msg.find('\n'));
@@ -122,7 +122,7 @@ Slot::nt: slot kind must be Note
   characters instead of removing them.
 - [`Registry::nt`](../registry/nt.md): the entry point this accessor is
   reached from.
-- [`Registry::fields`](../registry/fields.md): project down to text-only
+- [`Registry::tracks`](../registry/tracks.md): project down to text-only
   fields before calling `.nt()`, per the important callout above.
 
 <div class="pluss-inline-prev-next">

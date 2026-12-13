@@ -132,14 +132,14 @@ void demo_registry_methods() {
   const auto head = registry.head(2);
   const auto tail = registry.tail(2);
   const auto slice = registry.slice(1, 3);
-  const auto select = registry.fields({"ids", "city"});
+  const auto select = registry.tracks({"ids", "city"});
   const auto drop = registry.drop({"score"});
   const auto rename = registry.rename({{"city", "location"}});
-  const auto applied = registry.assign("ids", registry.fields("ids").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
+  const auto applied = registry.assign("ids", registry.tracks("ids").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
     if (is_series(v)) return as_series_i64(to_i64(v) + 100);
     return v;
   }));
-  registry.set("score") = registry.fields("score").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
+  registry.set("score") = registry.tracks("score").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
     if (is_series(v)) return as_series_f64(to_f64(v) * 2.0);
     return v;
   });
@@ -163,20 +163,20 @@ void demo_registry_methods() {
   registry.set("city_copy") = cities;
 
   std::cout << "registry nfields: " << registry.nfields()
-            << ", head(ids) size: " << head.fields("ids").size()
-            << ", tail(ids) size: " << tail.fields("ids").size()
-            << ", slice(ids) size: " << slice.fields("ids").size()
+            << ", head(ids) size: " << head.tracks("ids").size()
+            << ", tail(ids) size: " << tail.tracks("ids").size()
+            << ", slice(ids) size: " << slice.tracks("ids").size()
             << ", select nfields: " << select.nfields()
             << ", drop nfields: " << drop.nfields()
             << ", rename has(location): " << rename.contains("location")
-            << ", applied ids[0] updated: " << to_i64(slot_cell(applied.fields("ids"), 0))
-            << ", map city[0]: " << to_string_value(slot_cell(all_upper.fields("city"), 0))
+            << ", applied ids[0] updated: " << to_i64(slot_cell(applied.tracks("ids"), 0))
+            << ", map city[0]: " << to_string_value(slot_cell(all_upper.tracks("city"), 0))
             << ", combined nfields: " << combined.nfields()
             << ", with_status has(status): " << with_status.contains("status")
             << ", has(city_copy): " << registry.contains("city_copy") << "\n";
 
-  for (const auto& k : registry.fields()) {
-    std::cout << "sizes[" << k << "] = " << registry.fields(k).size() << "\n";
+  for (const auto& k : registry.tracks()) {
+    std::cout << "sizes[" << k << "] = " << registry.tracks(k).size() << "\n";
   }
 
   const auto catalog = Registry({
@@ -210,10 +210,10 @@ void demo_axel_methods() {
   const auto mapped = axel.map_registries([](const Registry& r) {
     return r.assign("source", Slot({as_note("demo"), as_note("demo"), as_note("demo")}));
   });
-  const auto selected = axel.fields({"ids"});
+  const auto selected = axel.tracks({"ids"});
   const auto applied_slot = axel.map_registries([](const Registry& r) {
     if (!r.contains("ids")) return r;
-    return r.assign("ids", r.fields("ids").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
+    return r.assign("ids", r.tracks("ids").transform([](const pluss::scribble::SlotValue& v) -> pluss::scribble::SlotValue {
       if (is_series(v)) return as_series_i64(to_i64(v) * 3);
       return v;
     }));

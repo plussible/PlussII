@@ -1,6 +1,6 @@
 # cast
 
-This page documents the public casting accessor returned by `Axel::fields(keys).cast()`, applied across the depth stack.
+This page documents the public casting accessor returned by `Axel::tracks(keys).cast()`, applied across the depth stack.
 
 ## Using This Reference
 

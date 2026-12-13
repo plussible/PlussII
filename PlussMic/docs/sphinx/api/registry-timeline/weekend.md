@@ -35,8 +35,8 @@ auto rg = pluss::scribble::Registry({
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-07-06T14:00:00Z"), pluss::make_timeline("2023-03-01T00:00:00Z")})},
 });
 
-auto out = rg.fields({"ts"}).tl().weekend();
-auto ts = out.fields("ts");
+auto out = rg.tracks({"ts"}).tl().weekend();
+auto ts = out.tracks("ts");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];

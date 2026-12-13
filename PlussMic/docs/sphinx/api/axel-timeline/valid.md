@@ -39,8 +39,8 @@ Example 1. Flag a valid timestamp alongside a `NaT` one.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline(""), pluss::make_timeline("2024-01-01T00:00:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().valid();
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().valid();
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
@@ -60,7 +60,7 @@ false true
   non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
 - Bound via [`Axel::tl()`](../axel/tl.md), which binds every field of
   every frame unless you project first with
-  [`fields(keys)`](../axel/fields.md).
+  [`tracks(keys)`](../axel/tracks.md).
 
 ## See Also
 

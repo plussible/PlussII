@@ -38,8 +38,8 @@ auto rg = pluss::scribble::Registry({
     {"txt", pluss::scribble::Slot({pluss::make_note("hi")})},
 });
 
-auto out = rg.fields({"txt"}).nt().encode();
-std::cout << std::get<pluss::Note>(out.fields("txt").at(0)).at(0);
+auto out = rg.tracks({"txt"}).nt().encode();
+std::cout << std::get<pluss::Note>(out.tracks("txt").at(0)).at(0);
 ```
 
 ### Output
@@ -55,8 +55,8 @@ auto rg = pluss::scribble::Registry({
     {"txt", pluss::scribble::Slot({pluss::make_note("hi")})},
 });
 
-auto out = rg.fields({"txt"}).nt().encode("hex");
-std::cout << std::get<pluss::Note>(out.fields("txt").at(0)).at(0);
+auto out = rg.tracks({"txt"}).nt().encode("hex");
+std::cout << std::get<pluss::Note>(out.tracks("txt").at(0)).at(0);
 ```
 
 ### Output
@@ -73,7 +73,7 @@ std::cout << std::get<pluss::Note>(out.fields("txt").at(0)).at(0);
   `"Slot::nt: slot kind must be Note"`.
 - Bound via [`Registry::nt()`](../registry/nt.md), which binds every field of
   the registry unless you project first with
-  [`fields(keys)`](../registry/fields.md).
+  [`tracks(keys)`](../registry/tracks.md).
 
 ## See Also
 

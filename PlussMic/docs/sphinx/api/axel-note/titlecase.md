@@ -37,8 +37,8 @@ Example 1. Titlecase a mixed-case field.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra City"), pluss::make_note("TEMA town")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().titlecase();
-auto city = out.registry(0).fields("city");
+auto out = axel.tracks({"city"}).nt().titlecase();
+auto city = out.registry(0).tracks("city");
 std::cout << std::get<pluss::Note>(city.at(0)).at(0) << " | "
           << std::get<pluss::Note>(city.at(1)).at(0);
 ```
@@ -55,7 +55,7 @@ Accra City | Tema Town
   non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
 - Bound via [`Axel::nt()`](../axel/nt.md), which binds every field of
   every frame unless you project first with
-  [`fields(keys)`](../axel/fields.md).
+  [`tracks(keys)`](../axel/tracks.md).
 
 ## See Also
 

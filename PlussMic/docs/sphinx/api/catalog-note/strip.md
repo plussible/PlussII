@@ -134,7 +134,7 @@ Shelf::strip is only valid for Note payload
   instead of removing them.
 - [`Catalog::nt`](../catalog/nt.md): the entry point this accessor is reached from.
 - [`RegistryNoteAccessor::strip`](../registry-note/strip.md): the scribble-model
-  equivalent, which can be scoped to a key subset via `fields(keys).nt()` first.
+  equivalent, which can be scoped to a key subset via `tracks(keys).nt()` first.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="starts.html">

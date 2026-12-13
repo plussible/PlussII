@@ -69,10 +69,10 @@ public:
   std::tuple<std::int64_t, std::int64_t, std::int64_t> shape() const;
   bool empty() const;
   AxelLabelAccessor label() const;
-  Axel fields(std::span<const std::string_view> keys) const;
-  Axel fields(std::initializer_list<std::string_view> keys) const;
+  Axel tracks(std::span<const std::string_view> keys) const;
+  Axel tracks(std::initializer_list<std::string_view> keys) const;
   template <pluss::detail::StringViewNameRange NameRange>
-  Axel fields(const NameRange& keys) const;
+  Axel tracks(const NameRange& keys) const;
   AxelFieldAxisAccessor fieldaxis() const;
   AxelCastAccessor cast() const;
   AxelCastAccessor cast(const pluss::table::ShelfCastOptions& options) const;
@@ -310,8 +310,8 @@ private:
 std::ostream& operator<<(std::ostream& os, const Axel& axel);
 
 template <pluss::detail::StringViewNameRange NameRange>
-Axel Axel::fields(const NameRange& keys) const {
-  return pluss::detail::with_name_span(keys, [&](auto names) { return fields(names); });
+Axel Axel::tracks(const NameRange& keys) const {
+  return pluss::detail::with_name_span(keys, [&](auto names) { return tracks(names); });
 }
 
 } // namespace pluss::scribble

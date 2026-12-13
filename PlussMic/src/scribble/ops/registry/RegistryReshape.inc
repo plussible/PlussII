@@ -9,7 +9,7 @@ using detail::RegistryField;
 // errors are DataFrame's (and Catalog's).
 pluss::table::DataFrame field_order_frame(const Registry& registry) {
   std::vector<std::pair<std::string, pluss::table::Shelf>> columns;
-  const auto& names = registry.fields();
+  const auto& names = registry.tracks();
   columns.reserve(names.size());
   for (std::size_t i = 0; i < names.size(); ++i)
     columns.emplace_back(names[i], pluss::table::Shelf(pluss::make_series(std::vector<std::int64_t>{static_cast<std::int64_t>(i)})));
@@ -240,7 +240,7 @@ Registry Registry::astype(
   PLUSS_CHECK(defined(), "Registry::astype: undefined handle");
   std::unordered_map<std::string, pluss::codem::ScalarType> wanted;
   for (const auto& [name, dtype] : field_dtypes) {
-    PLUSS_CHECK(contains(name), "Registry::astype: unknown field '" + std::string(name) + "'", name, fields());
+    PLUSS_CHECK(contains(name), "Registry::astype: unknown field '" + std::string(name) + "'", name, tracks());
     wanted.emplace(std::string(name), dtype);
   }
   return RegistryAccess::each(*this, [&](RegistryField f) -> std::optional<RegistryField> {
@@ -259,12 +259,12 @@ Registry Registry::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> cond
   PLUSS_CHECK(conditions.size() == choices.size(), "Registry::select: condition/choice count mismatch");
   for (const auto& choice : choices) {
     PLUSS_CHECK(choice.defined(), "Registry::select: choice is undefined");
-    PLUSS_CHECK(choice.fields() == default_value.fields(), "Registry::select: all choices must have the same fields and order");
+    PLUSS_CHECK(choice.tracks() == default_value.tracks(), "Registry::select: all choices must have the same fields and order");
   }
   std::vector<RegistryField> out;
   for (auto& f : RegistryAccess::fields(default_value)) {
     std::vector<Slot> slots;
-    for (const auto& choice : choices) slots.push_back(choice.fields(f.name));
+    for (const auto& choice : choices) slots.push_back(choice.tracks(f.name));
     f.slot = Slot::select(conditions, pluss::msharp::RangeView::Of<Slot>(slots), f.slot);
     out.push_back(std::move(f));
   }
@@ -276,9 +276,9 @@ Slot corr_values(const Registry& self, const Registry& other, std::string_view w
                  const std::function<SlotValue(const Slot&, const Slot&)>& corr) {
   PLUSS_CHECK(self.defined() && other.defined(), std::string(where) + ": undefined handle");
   std::vector<SlotValue> values;
-  for (const auto& name : self.fields()) {
+  for (const auto& name : self.tracks()) {
     if (!other.contains(name)) continue;
-    values.push_back(corr(self.fields(name), other.fields(name)));
+    values.push_back(corr(self.tracks(name), other.tracks(name)));
   }
   PLUSS_CHECK(!values.empty(), std::string(where) + ": the registries share no field");
   return Slot(std::move(values));
@@ -303,7 +303,7 @@ Registry Registry::corr_with(pluss::msharp::RangeView::Of<Registry> others, plus
   std::vector<RegistryField> out;
   for (std::size_t i = 0; i < others.size(); ++i) {
     std::vector<std::string> names;
-    for (const auto& name : fields())
+    for (const auto& name : tracks())
       if (others[i].contains(name)) names.push_back(name);
     out.push_back({"frame_" + std::to_string(i), corr_with(others[i], method, min_count),
                    pluss::table::Shelf(pluss::make_note(names))});
@@ -322,7 +322,7 @@ Registry bucketize_fields(const Registry& base, const std::vector<std::string>& 
                           const std::optional<Policy::Kinds>& passed) {
   PLUSS_CHECK(base.defined(), "Registry::bucketize: undefined handle");
   for (const auto& name : names)
-    PLUSS_CHECK(base.contains(name), "Registry::bucketize: unknown field '" + name + "'", name, base.fields());
+    PLUSS_CHECK(base.contains(name), "Registry::bucketize: unknown field '" + name + "'", name, base.tracks());
   const bool all = names.empty();
   const auto wanted = [&](const std::string& field) {
     return all || std::find(names.begin(), names.end(), field) != names.end();
@@ -338,7 +338,7 @@ Registry bucketize_fields(const Registry& base, const std::vector<std::string>& 
   std::optional<pluss::kindle::Catalog> binned;
   if (!typed.empty()) {
     std::vector<std::string_view> views(typed.begin(), typed.end());
-    binned = RegistryAccess::catalog(base.fields(typed), "Registry::bucketize")
+    binned = RegistryAccess::catalog(base.tracks(typed), "Registry::bucketize")
                  .bucketize(pluss::msharp::RangeView::Of<std::string_view>(views), bins, labels, right, include_lowest);
   }
   bool any = binned.has_value();
@@ -382,8 +382,8 @@ Registry Registry::bucketize(pluss::msharp::RangeView::Of<std::string_view> fiel
 Registry Registry::encode(std::string_view field, pluss::table::EncodeMode mode,
                           const pluss::table::EncodeOptions& options) const {
   PLUSS_CHECK(defined(), "Registry::encode: undefined handle");
-  PLUSS_CHECK(contains(field), "Registry::encode: unknown field '" + std::string(field) + "'", field, fields());
-  const auto encoded = RegistryAccess::catalog(fields({std::string(field)}), "Registry::encode").encode(field, mode, options);
+  PLUSS_CHECK(contains(field), "Registry::encode: unknown field '" + std::string(field) + "'", field, tracks());
+  const auto encoded = RegistryAccess::catalog(tracks({std::string(field)}), "Registry::encode").encode(field, mode, options);
   std::vector<RegistryField> out;
   for (auto& f : RegistryAccess::fields(*this)) {
     if (f.name != field) {

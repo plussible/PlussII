@@ -52,7 +52,7 @@ pluss::kindle::Catalog values_of(const RowView& v, const std::vector<std::string
 
 Slot flags_slot(const Registry& self, const std::optional<Policy::Kinds>& kinds, std::string_view where,
                 const std::function<pluss::kindle::Stream(const pluss::kindle::Catalog&)>& fn) {
-  const auto all = self.fields();
+  const auto all = self.tracks();
   RowsOptions options;
   options.reads = all;
   options.kinds = kinds;
@@ -126,14 +126,14 @@ Registry Registry::drop_duplicates(pluss::msharp::RangeView::Of<std::string_view
 }
 
 Registry Registry::drop_duplicates(bool keep_first, bool keep_last) const {
-  return reading(*this, fields(), std::nullopt, "Registry::drop_duplicates",
+  return reading(*this, tracks(), std::nullopt, "Registry::drop_duplicates",
                  [&](const auto& c, const auto& keys) {
                    return c.drop_duplicates(pluss::msharp::RangeView::Of<std::string_view>(keys), keep_first, keep_last);
                  });
 }
 
 Registry Registry::drop_duplicates(bool keep_first, bool keep_last, const Policy::Kinds& kinds) const {
-  return reading(*this, fields(), kinds, "Registry::drop_duplicates",
+  return reading(*this, tracks(), kinds, "Registry::drop_duplicates",
                  [&](const auto& c, const auto& keys) {
                    return c.drop_duplicates(pluss::msharp::RangeView::Of<std::string_view>(keys), keep_first, keep_last);
                  });
@@ -185,22 +185,22 @@ Registry Registry::put(const Slot& flags, double value) const {
 }
 
 Registry& Registry::put_(std::string_view field, const Slot& flags, const Slot& value) {
-  PLUSS_CHECK(contains(field), "Registry::put_: unknown field '" + std::string(field) + "'", field, fields());
-  const auto only = fields({std::string(field)});
+  PLUSS_CHECK(contains(field), "Registry::put_: unknown field '" + std::string(field) + "'", field, tracks());
+  const auto only = tracks({std::string(field)});
   const auto mask_stream = RegistryAccess::stream(flags, Policy::Kinds{}, "Registry::put_");
   const auto value_stream = RegistryAccess::stream(value, Policy::Kinds{}, "Registry::put_");
   const auto written = RegistryAccess::rows(
       only, [&](const RowView& v) { return v.catalog.put(mask_stream, value_stream); }, "Registry::put_");
-  return *this = set_slot(field, written.fields(field));
+  return *this = set_slot(field, written.tracks(field));
 }
 
 Registry& Registry::put_(std::string_view field, const Slot& flags, double value) {
-  PLUSS_CHECK(contains(field), "Registry::put_: unknown field '" + std::string(field) + "'", field, fields());
-  const auto only = fields({std::string(field)});
+  PLUSS_CHECK(contains(field), "Registry::put_: unknown field '" + std::string(field) + "'", field, tracks());
+  const auto only = tracks({std::string(field)});
   const auto mask_stream = RegistryAccess::stream(flags, Policy::Kinds{}, "Registry::put_");
   const auto written = RegistryAccess::rows(
       only, [&](const RowView& v) { return v.catalog.put(mask_stream, value); }, "Registry::put_");
-  return *this = set_slot(field, written.fields(field));
+  return *this = set_slot(field, written.tracks(field));
 }
 
 Registry Registry::shuffle(std::optional<std::uint64_t> random_state) const {
@@ -282,12 +282,12 @@ namespace {
 Registry registry_drop(const Registry& self, std::string_view where, const std::function<Slot(const Slot&)>& bad,
                        std::vector<std::string> targets, bool all, std::int64_t threshold, bool by_key) {
   PLUSS_CHECK(self.defined(), "Registry: undefined handle");
-  if (targets.empty()) targets = self.fields();
+  if (targets.empty()) targets = self.tracks();
   const auto all_fields = RegistryAccess::fields(self);
   std::vector<pluss::kindle::detail::DropFlags> flags;
   flags.reserve(targets.size());
   for (const auto& name : targets) {
-    PLUSS_CHECK(self.contains(name), std::string(where) + ": unknown field '" + name + "'", name, self.fields());
+    PLUSS_CHECK(self.contains(name), std::string(where) + ": unknown field '" + name + "'", name, self.tracks());
     const auto at = std::find_if(all_fields.begin(), all_fields.end(), [&](const auto& f) { return f.name == name; });
     auto stream = RegistryAccess::stream(bad(at->slot), Policy::Kinds{}, std::string(where) + ": field '" + name + "'");
     if (at->label) stream = stream.with_label(*at->label);
@@ -416,7 +416,7 @@ Registry RegistrySearchAccessor::absent(std::initializer_list<std::string_view> 
 // The rows where the field has a cell of this kind: the rows it reaches, less those whose cell is another kind or null.
 Registry RegistrySearchAccessor::kind(std::string_view field, SlotKind wanted) const {
   PLUSS_CHECK(base_.contains(field), "Registry::search().kind: unknown field '" + std::string(field) + "'", field,
-              base_.fields());
+              base_.tracks());
   const auto reached = present({field});
   return registry_drop(
       reached, "Registry::search().kind",

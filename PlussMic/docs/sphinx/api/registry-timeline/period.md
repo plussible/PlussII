@@ -42,8 +42,8 @@ auto rg = pluss::scribble::Registry({
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})},
 });
 
-auto out = rg.fields({"ts"}).tl().period("D");
-auto fmted = out.fields("ts").tl().fmt("%Y-%m-%d %H:%M:%S");
+auto out = rg.tracks({"ts"}).tl().period("D");
+auto fmted = out.tracks("ts").tl().fmt("%Y-%m-%d %H:%M:%S");
 std::cout << std::get<pluss::Note>(fmted.at(0)).at(0);
 ```
 

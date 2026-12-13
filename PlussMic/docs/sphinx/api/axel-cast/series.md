@@ -43,8 +43,8 @@ Example 1. Cast a `Note` field of numeric-looking text to `Series`.
 auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_note("1"), pluss::make_note("2")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"id"}).cast().series();
-auto ids = out.registry(0).fields("id");
+auto out = axel.tracks({"id"}).cast().series();
+auto ids = out.registry(0).tracks("id");
 std::cout << std::get<pluss::Series>(ids.at(0)).host<std::int64_t>()[0] << " "
           << std::get<pluss::Series>(ids.at(1)).host<std::int64_t>()[0];
 ```
@@ -62,8 +62,8 @@ important callout above.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).cast().series();
-std::cout << out.registry(0).fields("city").to_json();
+auto out = axel.tracks({"city"}).cast().series();
+std::cout << out.registry(0).tracks("city").to_json();
 ```
 
 ### Output
@@ -84,7 +84,7 @@ std::cout << out.registry(0).fields("city").to_json();
 
 - Bound via [`Axel::cast()`](../axel/cast.md) — remember that entry
   point binds *every* field of every frame it's called on, so scope it
-  with [`fields(keys)`](../axel/fields.md) first if you only want to
+  with [`tracks(keys)`](../axel/tracks.md) first if you only want to
   cast some fields.
 - See the important callout above for the silent-null behavior on
   unparseable text.

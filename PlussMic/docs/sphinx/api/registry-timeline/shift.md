@@ -48,8 +48,8 @@ auto rg = pluss::scribble::Registry({
     {"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})},
 });
 
-auto out = rg.fields({"ts"}).tl().shift(1, "months");
-auto fmted = out.fields("ts").tl().fmt("%Y-%m-%d %H:%M:%S");
+auto out = rg.tracks({"ts"}).tl().shift(1, "months");
+auto fmted = out.tracks("ts").tl().fmt("%Y-%m-%d %H:%M:%S");
 std::cout << std::get<pluss::Note>(fmted.at(0)).at(0) << " | "
           << std::get<pluss::Note>(fmted.at(1)).at(0);
 ```
@@ -72,7 +72,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 try {
-  auto out = rg.fields({"ts"}).tl().shift(1, "bogus");
+  auto out = rg.tracks({"ts"}).tl().shift(1, "bogus");
 } catch (const pluss::Error& e) {
   std::string msg(e.message());
   std::cout << msg.substr(0, msg.find('\n'));

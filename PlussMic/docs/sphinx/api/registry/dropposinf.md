@@ -57,7 +57,7 @@ auto x_b = Slot({
 auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.dropposinf();
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 ```
 
 ### Output
@@ -100,9 +100,9 @@ auto x = Registry({{"a", x_a}, {"b", x_b}});
 auto without_missing = x.dropnull();
 auto without_this = x.dropposinf();
 std::cout << "dropnull\n";
-std::cout << without_missing.fields("a") << "\n" << without_missing.fields("b") << "\n";
+std::cout << without_missing.tracks("a") << "\n" << without_missing.tracks("b") << "\n";
 std::cout << "dropposinf\n";
-std::cout << without_this.fields("a") << "\n" << without_this.fields("b") << "\n";
+std::cout << without_this.tracks("a") << "\n" << without_this.tracks("b") << "\n";
 ```
 
 ### Output
@@ -157,7 +157,7 @@ auto x_b = Slot({
 auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.dropposinf();
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 ```
 
 ### Output

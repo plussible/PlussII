@@ -22,7 +22,7 @@ Every method on this accessor — not just `isnat()` — routes through
 (`Series`, `Note`, `Mixed`, `Null`, or `Empty`), the call throws
 `"Slot::tl: slot kind must be Timeline"`. Since [`Registry::tl()`](../registry/tl.md)
 binds *every* field of the registry by default, project down to just the
-timestamp fields first with [`fields(keys)`](../registry/fields.md) before
+timestamp fields first with [`tracks(keys)`](../registry/tracks.md) before
 calling `.tl()`.
 ```
 
@@ -50,8 +50,8 @@ auto rg = pluss::scribble::Registry({
     {"ts", pluss::scribble::Slot({pluss::make_timeline(""), pluss::make_timeline("2024-01-01T00:00:00Z")})},
 });
 
-auto out = rg.fields({"ts"}).tl().isnat();
-auto ts = out.fields("ts");
+auto out = rg.tracks({"ts"}).tl().isnat();
+auto ts = out.tracks("ts");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
@@ -72,7 +72,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 try {
-  auto out = rg.fields({"id"}).tl().isnat();
+  auto out = rg.tracks({"id"}).tl().isnat();
 } catch (const pluss::Error& e) {
   std::string msg(e.message());
   std::cout << msg.substr(0, msg.find('\n'));
@@ -97,7 +97,7 @@ Slot::tl: slot kind must be Timeline
 - [`RegistryTimelineAccessor::valid`](valid.md): the logical inverse.
 - [`Registry::tl`](../registry/tl.md): the entry point this accessor is
   reached from.
-- [`Registry::fields`](../registry/fields.md): project down to timestamp-only
+- [`Registry::tracks`](../registry/tracks.md): project down to timestamp-only
   fields before calling `.tl()`, per the important callout above.
 
 <div class="pluss-inline-prev-next">

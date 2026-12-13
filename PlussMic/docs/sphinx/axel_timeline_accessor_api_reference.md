@@ -1,6 +1,6 @@
 # tl
 
-This page documents the public timestamp-feature accessor returned by `Axel::fields(keys).tl()`, applied across the depth stack.
+This page documents the public timestamp-feature accessor returned by `Axel::tracks(keys).tl()`, applied across the depth stack.
 
 ## Using This Reference
 

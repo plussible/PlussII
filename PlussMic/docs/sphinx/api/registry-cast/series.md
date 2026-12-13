@@ -42,8 +42,8 @@ auto rg = pluss::scribble::Registry({
     {"id", pluss::scribble::Slot({pluss::make_note("1"), pluss::make_note("2")})},
 });
 
-auto out = rg.fields({"id"}).cast().series();
-auto ids = out.fields("id");
+auto out = rg.tracks({"id"}).cast().series();
+auto ids = out.tracks("id");
 std::cout << std::get<pluss::Series>(ids.at(0)).host<std::int64_t>()[0] << " ";
 std::cout << std::get<pluss::Series>(ids.at(1)).host<std::int64_t>()[0];
 ```
@@ -62,8 +62,8 @@ auto rg = pluss::scribble::Registry({
     {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
 });
 
-auto out = rg.fields({"city"}).cast().series();
-std::cout << out.fields("city").to_json();
+auto out = rg.tracks({"city"}).cast().series();
+std::cout << out.tracks("city").to_json();
 ```
 
 ### Output
@@ -84,7 +84,7 @@ std::cout << out.fields("city").to_json();
 
 - Bound via [`Registry::cast()`](../registry/cast.md) — remember that entry
   point binds *every* field of the registry it's called on, so scope it with
-  [`fields(keys)`](../registry/fields.md) first if you only want to cast some
+  [`tracks(keys)`](../registry/tracks.md) first if you only want to cast some
   fields.
 - See the important callout above for the silent-null behavior on unparseable
   text.

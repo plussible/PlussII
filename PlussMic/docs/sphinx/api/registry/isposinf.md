@@ -64,7 +64,7 @@ auto x_b = Slot({
 auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.isposinf();
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 ```
 
 ### Output
@@ -109,11 +109,11 @@ auto missing = x.isnull();
 auto asked = x.isposinf();
 auto either = x.invalid();
 std::cout << "isnull\n";
-std::cout << missing.fields("a") << "\n" << missing.fields("b") << "\n";
+std::cout << missing.tracks("a") << "\n" << missing.tracks("b") << "\n";
 std::cout << "isposinf\n";
-std::cout << asked.fields("a") << "\n" << asked.fields("b") << "\n";
+std::cout << asked.tracks("a") << "\n" << asked.tracks("b") << "\n";
 std::cout << "invalid\n";
-std::cout << either.fields("a") << "\n" << either.fields("b") << "\n";
+std::cout << either.tracks("a") << "\n" << either.tracks("b") << "\n";
 ```
 
 ### Output
@@ -187,7 +187,7 @@ auto x_b = Slot({
 auto x = Registry({{"a", x_a}, {"b", x_b}});
 
 auto out = x.isposinf();
-std::cout << out.fields("a") << "\n" << out.fields("b") << "\n";
+std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
 ```
 
 ### Output

@@ -63,7 +63,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.dropinvalid();
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output
@@ -111,9 +111,9 @@ auto x = Axel(std::vector<Registry>{first, second});
 auto chained = x.dropnull().dropnan().dropinf();
 auto at_once = x.dropinvalid();
 std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained.registry(0).fields("a") << "\n" << chained.registry(1).fields("a") << "\n";
+std::cout << chained.registry(0).tracks("a") << "\n" << chained.registry(1).tracks("a") << "\n";
 std::cout << "dropinvalid\n";
-std::cout << at_once.registry(0).fields("a") << "\n" << at_once.registry(1).fields("a") << "\n";
+std::cout << at_once.registry(0).tracks("a") << "\n" << at_once.registry(1).tracks("a") << "\n";
 ```
 
 ### Output
@@ -170,7 +170,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.dropinvalid();
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output

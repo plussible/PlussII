@@ -51,8 +51,8 @@ Example 1. Take the first two characters of each value.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Kumasi")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().chars(0, 2);
-auto city = out.registry(0).fields("city");
+auto out = axel.tracks({"city"}).nt().chars(0, 2);
+auto city = out.registry(0).tracks("city");
 std::cout << std::get<pluss::Note>(city.at(0)).at(0) << " "
           << std::get<pluss::Note>(city.at(1)).at(0);
 ```
@@ -70,8 +70,8 @@ characters of each value.
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().chars(-2);
-std::cout << std::get<pluss::Note>(out.registry(0).fields("city").at(0)).at(0);
+auto out = axel.tracks({"city"}).nt().chars(-2);
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("city").at(0)).at(0);
 ```
 
 ### Output
@@ -87,8 +87,8 @@ no `stop` bound (`std::nullopt` runs to the end).
 auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"city"}).nt().chars(0, std::nullopt, 2);
-std::cout << std::get<pluss::Note>(out.registry(0).fields("city").at(0)).at(0);
+auto out = axel.tracks({"city"}).nt().chars(0, std::nullopt, 2);
+std::cout << std::get<pluss::Note>(out.registry(0).tracks("city").at(0)).at(0);
 ```
 
 ### Output
@@ -106,7 +106,7 @@ Aca
   non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
 - Bound via [`Axel::nt()`](../axel/nt.md), which binds every field of
   every frame unless you project first with
-  [`fields(keys)`](../axel/fields.md).
+  [`tracks(keys)`](../axel/tracks.md).
 
 ## See Also
 

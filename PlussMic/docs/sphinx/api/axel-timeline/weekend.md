@@ -38,8 +38,8 @@ Example 1. Flag a Saturday and a Wednesday.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-07-06T14:00:00Z"), pluss::make_timeline("2023-03-01T00:00:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().weekend();
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().weekend();
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];

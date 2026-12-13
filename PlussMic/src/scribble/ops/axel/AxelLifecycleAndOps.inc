@@ -71,14 +71,14 @@ bool Axel::empty() const { return depth() == 0; }
 
 AxelLabelAccessor Axel::label() const { return AxelLabelAccessor(*this); }
 
-Axel Axel::fields(std::span<const std::string_view> keys_sel) const {
+Axel Axel::tracks(std::span<const std::string_view> keys_sel) const {
   const auto names = normalize_names(keys_sel);
-  PLUSS_CHECK(!names.empty(), "Axel::fields: at least one field is required");
-  return map_registries([&](const Registry& reg) { return reg.fields(names); });
+  PLUSS_CHECK(!names.empty(), "Axel::tracks: at least one field is required");
+  return map_registries([&](const Registry& reg) { return reg.tracks(names); });
 }
 
-Axel Axel::fields(std::initializer_list<std::string_view> keys_sel) const {
-  return fields(std::span<const std::string_view>(keys_sel.begin(), keys_sel.size()));
+Axel Axel::tracks(std::initializer_list<std::string_view> keys_sel) const {
+  return tracks(std::span<const std::string_view>(keys_sel.begin(), keys_sel.size()));
 }
 
 AxelFieldAxisAccessor Axel::fieldaxis() const {

@@ -20,7 +20,7 @@ depth stack.
 `has()` returns `true` as soon as *one* frame contains `field` — it
 does not mean every frame does. `Axel` does not require every frame to
 share an identical schema, so a `true` result here doesn't guarantee
-[`fields({field})`](fields.md) will succeed on the whole `Axel` (that
+[`tracks({field})`](tracks.md) will succeed on the whole `Axel` (that
 call requires the field to exist in every frame it's applied to and
 throws otherwise).
 ```
@@ -70,7 +70,7 @@ both report `true` — `has()` only needs a single matching frame.
 
 ## See Also
 
-- [`Axel::fields`](fields.md): the operation that actually requires a
+- [`Axel::tracks`](tracks.md): the operation that actually requires a
   field to exist in every frame it touches.
 - [`Registry::has`](../registry/has.md): the single-frame equivalent
   this method loops over internally.

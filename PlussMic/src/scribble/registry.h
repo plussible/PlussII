@@ -148,7 +148,7 @@ public:
   bool empty() const;
   // shape() is (the longest field's state count, the number of fields); nstate, minstate, maxstate and nfields say
   // what each counts.
-  // One text per field, in fields() order: the field's kind ("Mixed" when its cells differ in kind), and the kind
+  // One text per field, in tracks() order: the field's kind ("Mixed" when its cells differ in kind), and the kind
   // with its dtype ("Series<float64>").
   Slot ptypes() const;
   Slot dtypes() const;
@@ -164,12 +164,12 @@ public:
   RegistryLabelAccessor labels() const;
   // The identity bridge (as Catalog::kindelize on a Catalog).
   Registry scribbelize() const;
-  const std::vector<std::string>& fields() const;
-  Slot fields(std::string_view key) const;
-  Registry fields(std::span<const std::string_view> keys) const;
-  Registry fields(std::initializer_list<std::string_view> keys) const;
+  const std::vector<std::string>& tracks() const;
+  Slot tracks(std::string_view key) const;
+  Registry tracks(std::span<const std::string_view> keys) const;
+  Registry tracks(std::initializer_list<std::string_view> keys) const;
   template <pluss::detail::StringViewNameRange NameRange>
-  Registry fields(const NameRange& keys) const;
+  Registry tracks(const NameRange& keys) const;
   RegistryFieldAxisAccessor fieldaxis() const;
   RegistryCastAccessor cast() const;
   RegistryCastAccessor cast(const pluss::table::ShelfCastOptions& options) const;
@@ -201,7 +201,7 @@ public:
   Registry kinds(std::nullopt_t) const;
   std::optional<Policy::Kinds> kinds() const;
 
-  // Reductions. Axis::State (the default) reduces down each field: a Slot with one value per field, in fields() order
+  // Reductions. Axis::State (the default) reduces down each field: a Slot with one value per field, in tracks() order
   // (a Slot has no labels, so the order is the identity), each field reduced by its own kind (min of a text field is
   // text; a numeric reduction of text raises, naming the field). Axis::Field reduces across the fields at each state:
   // a Slot with one value per state, the agreed baseline unless a ragged policy says otherwise.
@@ -651,7 +651,7 @@ public:
   // DataFrame's astype, transform, select and corr_with. astype converts every field (or the named ones) to a dtype;
   // transform is map (a function of each field); select is DataFrame's conditional choice among registries with the same
   // fields; corr_with gives one correlation per field both registries have, in this registry's order (a Slot: names
-  // stay with fields()).
+  // stay with tracks()).
   Registry astype(pluss::codem::ScalarType dtype) const;
   Registry astype(std::initializer_list<std::pair<std::string_view, pluss::codem::ScalarType>> field_dtypes) const;
   Registry astype(pluss::msharp::RangeView::Of<std::pair<std::string_view, pluss::codem::ScalarType>> field_dtypes) const;
@@ -1356,7 +1356,7 @@ public:
                  std::int64_t step = 1) const;
   Registry normalize(pluss::table::UnicodeForm form = pluss::table::UnicodeForm::NFC) const;
   Registry encode(std::string_view encoding = "base64") const;
-  // The text expansions take one field (select it with fields({...}).nt()), as DataFrame's do, and give the new fields:
+  // The text expansions take one field (select it with tracks({...}).nt()), as DataFrame's do, and give the new fields:
   // the field's text one-kind, so a field of mixed kinds raises, naming it.
   Registry findall(std::string_view pattern) const;
   Registry findall(std::string_view pattern, const pluss::table::TextOptions& options) const;
@@ -1426,8 +1426,8 @@ private:
 std::ostream& operator<<(std::ostream& os, const Registry& registry);
 
 template <pluss::detail::StringViewNameRange NameRange>
-Registry Registry::fields(const NameRange& keys) const {
-  return pluss::detail::with_name_span(keys, [&](auto names) { return fields(names); });
+Registry Registry::tracks(const NameRange& keys) const {
+  return pluss::detail::with_name_span(keys, [&](auto names) { return tracks(names); });
 }
 
 } // namespace pluss::scribble

@@ -41,13 +41,13 @@ the instant itself never changes across either call.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto ny = axel.fields({"ts"}).tl().tz("America/New_York");
+auto ny = axel.tracks({"ts"}).tl().tz("America/New_York");
 std::cout << "NY-relabeled: "
-          << std::get<pluss::Note>(ny.fields({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S").registry(0).fields("ts").at(0)).at(0) << "\n";
+          << std::get<pluss::Note>(ny.tracks({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S").registry(0).tracks("ts").at(0)).at(0) << "\n";
 
-auto out = ny.fields({"ts"}).tl().utc();
+auto out = ny.tracks({"ts"}).tl().utc();
 std::cout << "UTC-relabeled: "
-          << std::get<pluss::Note>(out.fields({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S").registry(0).fields("ts").at(0)).at(0);
+          << std::get<pluss::Note>(out.tracks({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S").registry(0).tracks("ts").at(0)).at(0);
 ```
 
 ### Output

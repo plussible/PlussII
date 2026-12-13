@@ -65,7 +65,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.dropinf();
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output
@@ -115,9 +115,9 @@ auto x = Axel(std::vector<Registry>{first, second});
 auto without_missing = x.dropnull();
 auto without_this = x.dropinf();
 std::cout << "dropnull\n";
-std::cout << without_missing.registry(0).fields("a") << "\n" << without_missing.registry(1).fields("a") << "\n";
+std::cout << without_missing.registry(0).tracks("a") << "\n" << without_missing.registry(1).tracks("a") << "\n";
 std::cout << "dropinf\n";
-std::cout << without_this.registry(0).fields("a") << "\n" << without_this.registry(1).fields("a") << "\n";
+std::cout << without_this.registry(0).tracks("a") << "\n" << without_this.registry(1).tracks("a") << "\n";
 ```
 
 ### Output
@@ -179,7 +179,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.dropinf();
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output

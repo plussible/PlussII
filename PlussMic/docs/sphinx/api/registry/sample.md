@@ -62,9 +62,9 @@ auto first = rg.sample(2, 42);
 auto second = rg.sample(2, 42);
 
 bool same_ids = true;
-for (std::int64_t i = 0; i < first.fields("id").size(); ++i) {
-  if (std::get<pluss::Series>(first.fields("id").at(i)).host<std::int64_t>()[0] !=
-      std::get<pluss::Series>(second.fields("id").at(i)).host<std::int64_t>()[0]) {
+for (std::int64_t i = 0; i < first.tracks("id").size(); ++i) {
+  if (std::get<pluss::Series>(first.tracks("id").at(i)).host<std::int64_t>()[0] !=
+      std::get<pluss::Series>(second.tracks("id").at(i)).host<std::int64_t>()[0]) {
     same_ids = false;
   }
 }

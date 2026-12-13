@@ -1,6 +1,6 @@
 # tl
 
-This page documents the public timestamp-feature accessor returned by `Registry::fields(keys).tl()`.
+This page documents the public timestamp-feature accessor returned by `Registry::tracks(keys).tl()`.
 
 ## Using This Reference
 

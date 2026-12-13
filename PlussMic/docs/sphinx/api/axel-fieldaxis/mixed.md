@@ -40,7 +40,7 @@ auto r0 = pluss::scribble::Registry({
 auto axel = pluss::scribble::Axel({r0});
 
 auto out = axel.fieldaxis().mixed();
-for (const auto& key : out.registry(0).fields()) std::cout << key << " ";
+for (const auto& key : out.registry(0).tracks()) std::cout << key << " ";
 ```
 
 ### Output

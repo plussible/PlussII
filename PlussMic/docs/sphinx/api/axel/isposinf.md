@@ -72,7 +72,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.isposinf();
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output
@@ -125,11 +125,11 @@ auto missing = x.isnull();
 auto asked = x.isposinf();
 auto either = x.invalid();
 std::cout << "isnull\n";
-std::cout << missing.registry(0).fields("a") << "\n" << missing.registry(1).fields("a") << "\n";
+std::cout << missing.registry(0).tracks("a") << "\n" << missing.registry(1).tracks("a") << "\n";
 std::cout << "isposinf\n";
-std::cout << asked.registry(0).fields("a") << "\n" << asked.registry(1).fields("a") << "\n";
+std::cout << asked.registry(0).tracks("a") << "\n" << asked.registry(1).tracks("a") << "\n";
 std::cout << "invalid\n";
-std::cout << either.registry(0).fields("a") << "\n" << either.registry(1).fields("a") << "\n";
+std::cout << either.registry(0).tracks("a") << "\n" << either.registry(1).tracks("a") << "\n";
 ```
 
 ### Output
@@ -211,7 +211,7 @@ auto second = Registry({{"a", second_a}, {"b", second_b}});
 auto x = Axel(std::vector<Registry>{first, second});
 
 auto out = x.isposinf();
-std::cout << out.registry(0).fields("a") << "\n" << out.registry(1).fields("a") << "\n";
+std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
 ```
 
 ### Output

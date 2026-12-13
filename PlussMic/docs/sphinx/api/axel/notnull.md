@@ -39,7 +39,7 @@ auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_s
 auto axel = pluss::scribble::Axel({r0});
 
 auto out = axel.notnull();
-auto vals = out.registry(0).fields("id");
+auto vals = out.registry(0).tracks("id");
 std::cout << std::boolalpha << std::get<pluss::Series>(vals.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(vals.at(1)).host<bool>()[0];
 ```

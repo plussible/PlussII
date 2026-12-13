@@ -47,7 +47,7 @@ auto left = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make
 auto right = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra")})}});
 
 auto out = left.combine(right);
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -63,7 +63,7 @@ auto left = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make
 auto right = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(99)})}});
 
 auto out = left.combine(right);
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -79,7 +79,7 @@ auto left = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make
 auto right = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(99)})}});
 
 auto out = left.combine(right, "_right");
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -99,7 +99,7 @@ auto left = pluss::scribble::Registry({
 auto right = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(99)})}});
 
 auto out = left.combine(right);
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -122,7 +122,7 @@ id id_other id_other_2
 
 - [`Registry::rename`](rename.md): rename a field explicitly, if you'd rather
   control collision naming yourself before combining.
-- [`Registry::fields`](fields.md) / [`Registry::drop`](drop.md): narrow a
+- [`Registry::tracks`](tracks.md) / [`Registry::drop`](drop.md): narrow a
   registry's fields before combining, to avoid unwanted collisions entirely.
 
 <div class="pluss-inline-prev-next">

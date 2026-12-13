@@ -137,20 +137,20 @@ int main(int argc, char** argv) {
     sink += result.size();
   });
   const auto registry_isnull = elapsed_ms([&] {
-    const auto result = reg.fields({"meta", "value"}).isnull();
+    const auto result = reg.tracks({"meta", "value"}).isnull();
     sink += result.nfields();
   });
   const auto registry_cast = elapsed_ms([&] {
-    const auto result = reg.fields({"opened"}).cast(
+    const auto result = reg.tracks({"opened"}).cast(
         {.format = "%Y-%m-%d", .invalid = pluss::table::ParseInvalid::Null}).timeline();
     sink += result.nfields();
   });
   const auto registry_fillnull = elapsed_ms([&] {
-    const auto result = reg.fields({"value"}).fillnull(0.0);
+    const auto result = reg.tracks({"value"}).fillnull(0.0);
     sink += result.nfields();
   });
   const auto axel_cast = elapsed_ms([&] {
-    const auto result = ax.fields({"opened"}).cast(
+    const auto result = ax.tracks({"opened"}).cast(
         {.format = "%Y-%m-%d", .invalid = pluss::table::ParseInvalid::Null}).timeline();
     sink += result.depth();
   });

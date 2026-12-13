@@ -27,7 +27,7 @@ per field. If any bound field in any frame isn't `Timeline`-kind
 throws `"Slot::tl: slot kind must be Timeline"`. Since
 [`Axel::tl()`](../axel/tl.md) binds *every* field of *every* frame by
 default, project down to just the timestamp fields first with
-[`fields(keys)`](../axel/fields.md) before calling `.tl()`.
+[`tracks(keys)`](../axel/tracks.md) before calling `.tl()`.
 ```
 
 `isnat()`'s own result is never itself `NaT` — it always answers `true`
@@ -54,8 +54,8 @@ throwing.
 auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline(""), pluss::make_timeline("2024-01-01T00:00:00Z")})}});
 auto axel = pluss::scribble::Axel({r0});
 
-auto out = axel.fields({"ts"}).tl().isnat();
-auto ts = out.registry(0).fields("ts");
+auto out = axel.tracks({"ts"}).tl().isnat();
+auto ts = out.registry(0).tracks("ts");
 std::cout << std::boolalpha
           << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
           << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
@@ -75,7 +75,7 @@ auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_s
 auto axel = pluss::scribble::Axel({r0});
 
 try {
-  auto out = axel.fields({"id"}).tl().isnat();
+  auto out = axel.tracks({"id"}).tl().isnat();
 } catch (const pluss::Error& e) {
   std::string msg(e.message());
   std::cout << msg.substr(0, msg.find('\n'));
@@ -101,7 +101,7 @@ Slot::tl: slot kind must be Timeline
 - [`AxelTimelineAccessor::valid`](valid.md): the logical inverse.
 - [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
   from.
-- [`Axel::fields`](../axel/fields.md): project down to timestamp-only
+- [`Axel::tracks`](../axel/tracks.md): project down to timestamp-only
   fields before calling `.tl()`, per the important callout above.
 
 <div class="pluss-inline-prev-next">

@@ -19,13 +19,13 @@ Registry Registry::drop(const NameRange& keys) const
 ## What It Does
 
 Returns a new registry with the named field(s) removed, keeping every other field
-in its original order. The complement of [`fields(keys)`](fields.md) — `fields(keys)`
+in its original order. The complement of [`tracks(keys)`](tracks.md) — `tracks(keys)`
 keeps only the named fields, `drop(keys)` keeps everything *except* them.
 
 ```{important} An unknown key throws — drop() does not silently ignore it
 Every overload validates all requested keys against the registry's fields before
 removing anything: a name that doesn't exist throws `"Registry::drop: unknown key '<name>'"`.
-This is the same fail-fast behavior [`fields(keys)`](fields.md) has, and the opposite
+This is the same fail-fast behavior [`tracks(keys)`](tracks.md) has, and the opposite
 of [`has_all()`](has_all.md)/[`has_any()`](has_any.md), which report missing keys
 as `false` rather than throwing.
 ```
@@ -58,7 +58,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.drop("city");
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -77,7 +77,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.drop({"population", "city"});
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -116,7 +116,7 @@ Registry::drop: unknown key 'zzz'
 
 ## See Also
 
-- [`Registry::fields`](fields.md): the complementary keep-only operation.
+- [`Registry::tracks`](tracks.md): the complementary keep-only operation.
 - [`Registry::prune`](prune.md): a related but distinct operation — drops fields
   by *emptiness*, not by name.
 - [`Registry::has`](has.md) / [`Registry::has_all`](has_all.md): non-throwing

@@ -43,7 +43,7 @@ auto rg = pluss::scribble::Registry({
 });
 
 auto out = rg.fieldaxis().like("ID");
-for (const auto& key : out.fields()) std::cout << key << " ";
+for (const auto& key : out.tracks()) std::cout << key << " ";
 ```
 
 ### Output
@@ -82,7 +82,7 @@ nfields=0
   for more precise patterns than a plain substring.
 - [`RegistryFieldAxisAccessor::prefix`](prefix.md) / [`RegistryFieldAxisAccessor::suffix`](suffix.md):
   anchored variants of this same substring search.
-- [`Registry::fields`](../registry/fields.md): select fields you already
+- [`Registry::tracks`](../registry/tracks.md): select fields you already
   know the exact names of, rather than by pattern.
 
 <div class="pluss-inline-prev-next">
