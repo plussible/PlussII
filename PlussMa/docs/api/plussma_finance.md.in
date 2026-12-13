@@ -17,7 +17,7 @@ Every page of this reference documents one function, enumeration or options stru
 |---|---|
 | [Implied volatility](finance/implied.md) | Inverting a price into a Black-Scholes volatility, with a choice of algorithm |
 | [The pricing field](finance/field.md) | The `Field` object: pricing, Greeks, losses and objectives, simulated paths; engines and controls |
-| [Several assets](finance/chord.md) | The `Chord`: named Fields priced together, with assets that can share a call merged into one |
+| [Several assets](finance/fields.md) | The `Fields`: named Fields priced together, with assets that can share a call merged into one |
 | [Models](finance/model.md) | The six model families, their parameters and the `Model` value |
 | [Instruments and market](finance/instrument.md) | Vanilla, American and Bermudan instruments; the market state |
 | [Pricing engines](finance/engines.md) | Analytic, FFT, COS, Monte Carlo, lattice, spectral and PDE engines with every setting |
@@ -41,7 +41,7 @@ Pricing under stochastic-volatility models goes through the pricing field and it
 
 finance/implied
 finance/field
-finance/chord
+finance/fields
 finance/model
 finance/instrument
 finance/engines

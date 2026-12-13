@@ -1,10 +1,10 @@
 <!-- generated from custom_models.md.in by PlussMa/docs/tools/render_guide.py; edit the template -->
 
-# Custom models in a Chord
+# Custom models in a Fields collection
 
 [Back to Several assets](../finance_11_several_assets.md)
 
-An asset of a `Chord` is a `Field`, so an asset can carry its own simulator exactly as a `Field` does (see [Your own model: custom Monte Carlo](../finance_06_the_pricing_field/custom_models.md)). A book can then mix assets on the built-in models, priced by their closed forms and transforms, with assets on models that exist only as simulators, and price, differentiate and take the smile of all of them in one call.
+An asset of a `Fields` collection is a `Field`, so an asset can carry its own simulator exactly as a `Field` does (see [Your own model: custom Monte Carlo](../finance_06_the_pricing_field/custom_models.md)). A book can then mix assets on the built-in models, priced by their closed forms and transforms, with assets on models that exist only as simulators, and price, differentiate and take the smile of all of them in one call.
 
 ## What changes for a custom asset
 
@@ -16,7 +16,7 @@ An asset of a `Chord` is a `Field`, so an asset can carry its own simulator exac
 | `validate()` | validates it as its `Field` would, with its own `validate` |
 | `simulate_paths()` | refused: joint simulation draws correlated shocks inside the built-in simulators, and a custom simulator draws its own |
 
-Two assets merge only when one call can price both, which needs the same built-in model family and engine; a custom simulator is a function the `Chord` cannot look inside, so it is always its own call. Its result is the result of pricing its `Field` alone.
+Two assets merge only when one call can price both, which needs the same built-in model family and engine; a custom simulator is a function the `Fields` cannot look inside, so it is always its own call. Its result is the result of pricing its `Field` alone.
 
 Because the calls run on several threads, **a simulator may be called concurrently** with another asset's, or with itself when the same callable serves two assets. A simulator that only reads its request and its own parameters is safe; one that writes to shared memory (a counter, a log, a cache) must synchronise it.
 
@@ -103,7 +103,7 @@ int main() {
   mod::Field tech{.instrument = {.type = fin::pricing::Call, .strike = pluss::make_series({90.0, 100.0, 110.0}), .maturity = pluss::make_series({1.0})},
                   .market = fin::market::make(100.0, 0.03, 0.0), .model = fin::model::make(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04}),
                   .controls = {.engine = mod::Engine::Cos, .risk = mod::Risk::PriceOnly}};
-  mod::Chord book{{"index", index},
+  mod::Fields book{{"index", index},
                   {"tech", tech},
                   {"regimes", custom_field({.name = "Two regimes", .simulate = Regimes{}}, {90.0, 100.0, 110.0}, true)},
                   {"cev", custom_field({.name = "CEV", .simulate = Cev{}}, {90.0, 100.0, 110.0})}};
@@ -128,11 +128,11 @@ int main() {
   serial.parallel = false;
   const auto again = serial.price();
   for (const auto &name : result.names) {
-    const auto chord_prices = result[name].price.items<double>();
+    const auto fields_prices = result[name].price.items<double>();
     const auto alone = book.at(name).price().price.items<double>();
     const auto one_thread = again[name].price.items<double>();
     for (std::size_t i = 0; i < alone.size(); ++i)
-      largest = std::max({largest, std::abs(chord_prices[i] - alone[i]), std::abs(chord_prices[i] - one_thread[i])});
+      largest = std::max({largest, std::abs(fields_prices[i] - alone[i]), std::abs(fields_prices[i] - one_thread[i])});
   }
   out.writeln("largest difference from pricing alone or on one thread:", largest);
 }
@@ -153,7 +153,7 @@ Four calls: the index and the Heston strip use different models and engines, so 
 
 ## Program 2: the smile of a model you wrote
 
-A model is often judged by the implied-volatility smile it produces. `Chord::implied_vol()` prices every asset and inverts each price with the Black-Scholes formula, so a book of custom assets gives their smiles side by side. The program compares three: geometric Brownian motion at 20% (whose implied volatility must be flat at 20%), the CEV diffusion with {math}`\beta=0.5`, and the two-regime model. Each strike is read from its **out-of-the-money** option, a put below the spot and a call at and above it: a deep in-the-money option is mostly intrinsic value, and a small Monte Carlo error in its price is a large error in its volatility.
+A model is often judged by the implied-volatility smile it produces. `Fields::implied_vol()` prices every asset and inverts each price with the Black-Scholes formula, so a book of custom assets gives their smiles side by side. The program compares three: geometric Brownian motion at 20% (whose implied volatility must be flat at 20%), the CEV diffusion with {math}`\beta=0.5`, and the two-regime model. Each strike is read from its **out-of-the-money** option, a put below the spot and a call at and above it: a deep in-the-money option is mostly intrinsic value, and a small Monte Carlo error in its price is a large error in its volatility.
 
 ```cpp
 #include <pluss/ma.h>
@@ -250,7 +250,7 @@ int main() {
     f.instrument.is_call = pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0});
     return f;
   };
-  mod::Chord book{{"gbm", smile({.name = "GBM", .simulate = gbm})},
+  mod::Fields book{{"gbm", smile({.name = "GBM", .simulate = gbm})},
                   {"cev", smile({.name = "CEV", .simulate = Cev{}})},
                   {"regimes", smile({.name = "Two regimes", .simulate = Regimes{}})}};
   const auto vols = book.implied_vol();
@@ -281,7 +281,7 @@ The flat column is the check: Black-Scholes paths give back their own volatility
 
 ## Program 3: Greeks across a book, and what is refused
 
-With `Risk::All` every asset returns its Greeks: the custom assets by repricing under the bumps of the `Field` page, the Heston asset from its COS engine. The CEV simulator reads `req.vol` as the at-the-money volatility level and scales {math}`\sigma` by `vol / 0.2`, so setting `custom.vol = 0.2` gives it a vega; the regime simulator has no single volatility to move, so its vega is undefined. The simulators are wrapped in a counter, an atomic because the book prices on several threads. Then the program asks for joint paths, which the `Chord` refuses, and simulates one custom asset on its own.
+With `Risk::All` every asset returns its Greeks: the custom assets by repricing under the bumps of the `Field` page, the Heston asset from its COS engine. The CEV simulator reads `req.vol` as the at-the-money volatility level and scales {math}`\sigma` by `vol / 0.2`, so setting `custom.vol = 0.2` gives it a vega; the regime simulator has no single volatility to move, so its vega is undefined. The simulators are wrapped in a counter, an atomic because the book prices on several threads. Then the program asks for joint paths, which the `Fields` refuses, and simulates one custom asset on its own.
 
 ```cpp
 #include <pluss/ma.h>
@@ -358,7 +358,7 @@ mod::Field custom_field(mod::CustomModel model, std::vector<double> strikes, boo
 
 int main() {
   OutputEngine out;
-  // The Chord prices assets on several threads, so a simulator may run concurrently: count with an atomic.
+  // The Fields prices assets on several threads, so a simulator may run concurrently: count with an atomic.
   std::atomic<int> runs{0};
   const auto counted = [&runs](auto model) {
     return [&runs, model](const mod::SimRequest &req) {
@@ -371,7 +371,7 @@ int main() {
   mod::Field tech{.instrument = fin::instrument::make(fin::pricing::Call, 100.0, 1.0), .market = fin::market::make(100.0, 0.03, 0.0),
                   .model = fin::model::make(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04}), .controls = {.engine = mod::Engine::Cos}};
   for (auto *f : {&regimes, &cev, &tech}) f->controls.risk = mod::Risk::All;
-  mod::Chord book{{"regimes", regimes}, {"cev", cev}, {"tech", tech}};
+  mod::Fields book{{"regimes", regimes}, {"cev", cev}, {"tech", tech}};
 
   const auto result = book.price();
   out.writeln("asset       price     delta     gamma      vega     theta       rho");
@@ -389,7 +389,7 @@ int main() {
   try {
     (void)book.simulate_paths();
   } catch (const pluss::Error &e) {
-    out.writeln("Chord::simulate_paths:\n  ", e.message());
+    out.writeln("Fields::simulate_paths:\n  ", e.message());
   }
   // Each custom asset can still be simulated on its own.
   const auto paths = book.at("cev").simulate_paths();
@@ -409,8 +409,8 @@ regimes    7.5603   -0.4057    0.0218       nan   -5.2534  -56.2530
 cev        9.3190    0.5751    0.0199   38.2801   -5.3275   49.9876
 tech       9.1933    0.6638    0.0187   48.8512   -5.2445   57.1861
 simulations run by the custom assets: 16
-Chord::simulate_paths:
-   subsp::math::finance::module::Chord::simulate_paths: asset 'regimes' uses a custom simulator; joint simulation requires built-in models
+Fields::simulate_paths:
+   subsp::math::finance::module::Fields::simulate_paths: asset 'regimes' uses a custom simulator; joint simulation requires built-in models
 cev alone: asset [40000, 51], mean S_T 102.890
 ```
 

@@ -818,11 +818,11 @@ StochVolPaths detail::bates_paths(std::int64_t steps,
 namespace {
 
 Series asset_column_(const Series& x, std::int64_t assets, Config cfg, const char* name) {
-  PLUSS_CHECK(x.defined(), std::string("subsp::math::finance::module::Chord::simulate_paths: ") + name + " must be defined");
+  PLUSS_CHECK(x.defined(), std::string("subsp::math::finance::module::Fields::simulate_paths: ") + name + " must be defined");
   Series v = x.to(cfg.platform, ScalarType::Float64);
   v = v.reshape({v.numel()});
   PLUSS_CHECK(v.numel() == 1 || v.numel() == assets,
-              std::string("subsp::math::finance::module::Chord::simulate_paths: ") + name + " must have one element or one per asset");
+              std::string("subsp::math::finance::module::Fields::simulate_paths: ") + name + " must have one element or one per asset");
   if (v.numel() == 1 && assets != 1) v = v.expand({assets});
   return v.reshape({assets, 1});
 }
@@ -832,20 +832,20 @@ Series correlation_factor_(const Series& r, std::int64_t assets, Config cfg, con
   if (!r.defined()) return Series();
   Series m = r.to(cfg.platform, ScalarType::Float64);   // an [assets, assets] correlation matrix
   PLUSS_CHECK(m.sizes().size() == 2 && m.sizes()[0] == assets && m.sizes()[1] == assets,
-              std::string("subsp::math::finance::module::Chord::simulate_paths: ") + name + " must be an [assets, assets] matrix");
+              std::string("subsp::math::finance::module::Fields::simulate_paths: ") + name + " must be an [assets, assets] matrix");
   const auto host = m.contiguous().host<double>();
   for (std::int64_t a = 0; a < assets; ++a) {
     PLUSS_CHECK(std::abs(host[static_cast<std::size_t>(a * assets + a)] - 1.0) < 1e-9,
-                std::string("subsp::math::finance::module::Chord::simulate_paths: ") + name + " must have a unit diagonal");
+                std::string("subsp::math::finance::module::Fields::simulate_paths: ") + name + " must have a unit diagonal");
     for (std::int64_t b = 0; b < a; ++b) {
       PLUSS_CHECK(std::abs(host[static_cast<std::size_t>(a * assets + b)] - host[static_cast<std::size_t>(b * assets + a)]) < 1e-9,
-                  std::string("subsp::math::finance::module::Chord::simulate_paths: ") + name + " must be symmetric");
+                  std::string("subsp::math::finance::module::Fields::simulate_paths: ") + name + " must be symmetric");
     }
   }
   try {
     return pluss::subsp::linearalg::cholesky(m);
   } catch (const std::exception&) {
-    PLUSS_CHECK(false, std::string("subsp::math::finance::module::Chord::simulate_paths: ") + name + " must be positive definite");
+    PLUSS_CHECK(false, std::string("subsp::math::finance::module::Fields::simulate_paths: ") + name + " must be positive definite");
   }
   return Series();
 }
@@ -870,7 +870,7 @@ Series multi_variance_step_(const Series& vt, const Series& z_var, const Series&
     return v_next.clamp_min(p.floor);
   }
   PLUSS_CHECK(scheme == SimScheme::QuadExp,
-              "subsp::math::finance::module::Chord::simulate_paths: the scheme must be Euler, Milstein, Milstein2 or QuadExp (Transition needs one asset at a time)");
+              "subsp::math::finance::module::Fields::simulate_paths: the scheme must be Euler, Milstein, Milstein2 or QuadExp (Transition needs one asset at a time)");
   const Series exp_kdt = p.kappa.mul(-dt).exp();
   const Series one_minus_exp = exp_kdt.mul(-1.0).add(1.0);
   const Series sigma2 = p.sigma.square();
@@ -895,11 +895,11 @@ Series multi_variance_step_(const Series& vt, const Series& z_var, const Series&
 
 MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, double dt, const MultiSvParams& params, const SimOptions& options, Config cfg, std::uint64_t seed) {
   constexpr const char* op = "multi_sv_paths";
-  PLUSS_CHECK(steps > 0 && paths > 0, "subsp::math::finance::module::Chord::simulate_paths: steps and paths must be positive");
-  PLUSS_CHECK(std::isfinite(dt) && dt > 0.0, "subsp::math::finance::module::Chord::simulate_paths: dt must be finite and positive");
+  PLUSS_CHECK(steps > 0 && paths > 0, "subsp::math::finance::module::Fields::simulate_paths: steps and paths must be positive");
+  PLUSS_CHECK(std::isfinite(dt) && dt > 0.0, "subsp::math::finance::module::Fields::simulate_paths: dt must be finite and positive");
   validate_options_(options, op);
   const auto out_cfg = f64_cfg_(cfg);
-  PLUSS_CHECK(params.spot0.defined(), "subsp::math::finance::module::Chord::simulate_paths: spot0 must be defined");
+  PLUSS_CHECK(params.spot0.defined(), "subsp::math::finance::module::Fields::simulate_paths: spot0 must be defined");
   const std::int64_t assets = std::max<std::int64_t>({params.spot0.numel(), params.kappa.defined() ? params.kappa.numel() : 1, params.v0.defined() ? params.v0.numel() : 1,
                                                       params.theta.defined() ? params.theta.numel() : 1, params.sigma.defined() ? params.sigma.numel() : 1,
                                                       params.rho.defined() ? params.rho.numel() : 1, params.growth.defined() ? params.growth.numel() : 1});
@@ -908,7 +908,7 @@ MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, doub
   const Series sigma = asset_column_(params.sigma, assets, out_cfg, "sigma"), rho = asset_column_(params.rho, assets, out_cfg, "rho");
   const Series v0 = asset_column_(params.v0, assets, out_cfg, "v0");
   const bool mixed = !params.kind.empty();
-  PLUSS_CHECK(!mixed || static_cast<std::int64_t>(params.kind.size()) == assets, "subsp::math::finance::module::Chord::simulate_paths: one model kind per asset is required");
+  PLUSS_CHECK(!mixed || static_cast<std::int64_t>(params.kind.size()) == assets, "subsp::math::finance::module::Fields::simulate_paths: one model kind per asset is required");
   std::vector<std::int64_t> sv_idx, bs_idx, sabr_idx, rh_idx, rb_idx;
   for (std::int64_t a = 0; a < assets; ++a) {
     const MultiKind k = mixed ? params.kind[static_cast<std::size_t>(a)] : MultiKind::Sv;
@@ -923,19 +923,19 @@ MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, doub
   if (!sv_idx.empty()) {
     const Series kappa_g = only(kappa, sv_idx, all_sv), theta_g = only(theta, sv_idx, all_sv), sigma_g = only(sigma, sv_idx, all_sv), v0_g = only(v0, sv_idx, all_sv);
     for (const auto& [x, what] : {std::pair<const Series*, const char*>{&kappa_g, "kappa"}, {&theta_g, "theta"}, {&sigma_g, "sigma"}}) {
-      PLUSS_CHECK(x->gt(0.0).all().item<bool>(), std::string("subsp::math::finance::module::Chord::simulate_paths: ") + what + " must be > 0");
+      PLUSS_CHECK(x->gt(0.0).all().item<bool>(), std::string("subsp::math::finance::module::Fields::simulate_paths: ") + what + " must be > 0");
     }
-    PLUSS_CHECK(v0_g.ge(0.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: v0 must be >= 0");
+    PLUSS_CHECK(v0_g.ge(0.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: v0 must be >= 0");
   }
-  PLUSS_CHECK(rho.gt(-1.0).all().item<bool>() && rho.lt(1.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: rho must lie in (-1, 1)");
-  PLUSS_CHECK(spot0.gt(0.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: spot0 must be > 0");
+  PLUSS_CHECK(rho.gt(-1.0).all().item<bool>() && rho.lt(1.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: rho must lie in (-1, 1)");
+  PLUSS_CHECK(spot0.gt(0.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: spot0 must be > 0");
   const bool jumps = params.jump_intensity.defined();
   Series lambda, jmean, jvol;
   if (jumps) {
     lambda = asset_column_(params.jump_intensity, assets, out_cfg, "jump_intensity");
     jmean = asset_column_(params.jump_mean, assets, out_cfg, "jump_mean");
     jvol = asset_column_(params.jump_vol, assets, out_cfg, "jump_vol");
-    PLUSS_CHECK(lambda.ge(0.0).all().item<bool>() && jvol.ge(0.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: the jump intensity and volatility must be >= 0");
+    PLUSS_CHECK(lambda.ge(0.0).all().item<bool>() && jvol.ge(0.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: the jump intensity and volatility must be >= 0");
   }
   const bool joint = params.price_variance_correlation.defined();
   const Series L_s = joint ? Series() : correlation_factor_(params.price_correlation, assets, out_cfg, "price_corr");
@@ -979,7 +979,7 @@ MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, doub
         return eye;
       }
       PLUSS_CHECK(m.sizes().size() == 2 && m.sizes()[0] == assets && m.sizes()[1] == assets,
-                  std::string("subsp::math::finance::module::Chord::simulate_paths: ") + name + " must be an [assets, assets] matrix");
+                  std::string("subsp::math::finance::module::Fields::simulate_paths: ") + name + " must be an [assets, assets] matrix");
       const auto h = m.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>();
       return std::vector<double>(h.begin(), h.end());
     };
@@ -1082,9 +1082,9 @@ MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, doub
 
   // ---- Black-Scholes assets: the exact lognormal step with a constant variance
   if (!bs_idx.empty()) {
-    PLUSS_CHECK(params.bs_vol.defined(), "subsp::math::finance::module::Chord::simulate_paths: the Black-Scholes volatilities must be defined");
+    PLUSS_CHECK(params.bs_vol.defined(), "subsp::math::finance::module::Fields::simulate_paths: the Black-Scholes volatilities must be defined");
     const Series vol = pick_col(asset_column_(params.bs_vol, assets, out_cfg, "bs_vol"), bs_idx);
-    PLUSS_CHECK(vol.isfinite().all().item<bool>() && vol.ge(0.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: a Black-Scholes volatility must be finite and >= 0");
+    PLUSS_CHECK(vol.isfinite().all().item<bool>() && vol.ge(0.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: a Black-Scholes volatility must be finite and >= 0");
     const std::int64_t n_bs = static_cast<std::int64_t>(bs_idx.size());
     const Series drift = pick_col(growth, bs_idx).sub(vol.square().mul(0.5)).mul(dt), diffusion = vol.mul(sqdt);
     const Series zp = pick_z(z_price, bs_idx);
@@ -1101,12 +1101,12 @@ MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, doub
 
   // ---- SABR assets: the forward with a CEV diffusion and the exact lognormal step of alpha (as sabr_paths does for one asset); the variance returned is alpha squared
   if (!sabr_idx.empty()) {
-    PLUSS_CHECK(params.alpha0.defined() && params.beta.defined() && params.nu.defined(), "subsp::math::finance::module::Chord::simulate_paths: the SABR parameters must be defined");
+    PLUSS_CHECK(params.alpha0.defined() && params.beta.defined() && params.nu.defined(), "subsp::math::finance::module::Fields::simulate_paths: the SABR parameters must be defined");
     const Series a0 = pick_col(asset_column_(params.alpha0, assets, out_cfg, "alpha0"), sabr_idx), beta = pick_col(asset_column_(params.beta, assets, out_cfg, "beta"), sabr_idx),
                  nu = pick_col(asset_column_(params.nu, assets, out_cfg, "nu"), sabr_idx);
-    PLUSS_CHECK(a0.gt(0.0).all().item<bool>() && a0.isfinite().all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: alpha0 must be finite and > 0");
-    PLUSS_CHECK(beta.ge(0.0).all().item<bool>() && beta.le(1.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: beta must be in [0, 1]");
-    PLUSS_CHECK(nu.ge(0.0).all().item<bool>() && nu.isfinite().all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: nu must be finite and >= 0");
+    PLUSS_CHECK(a0.gt(0.0).all().item<bool>() && a0.isfinite().all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: alpha0 must be finite and > 0");
+    PLUSS_CHECK(beta.ge(0.0).all().item<bool>() && beta.le(1.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: beta must be in [0, 1]");
+    PLUSS_CHECK(nu.ge(0.0).all().item<bool>() && nu.isfinite().all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: nu must be finite and >= 0");
     const std::int64_t n_sa = static_cast<std::int64_t>(sabr_idx.size());
     const double floor = params.alpha_floor;
     const Series mu = pick_col(growth, sabr_idx), f0 = pick_col(spot0, sabr_idx);
@@ -1141,12 +1141,12 @@ MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, doub
 
   // ---- rough Heston assets: v_t = v0 + int K(t - s) dY_s with K(u) = u^alpha / Gamma(alpha + 1), each increment of Y weighted by the kernel averaged over its cell
   if (!rh_idx.empty()) {
-    PLUSS_CHECK(params.rough_alpha.defined(), "subsp::math::finance::module::Chord::simulate_paths: the rough alpha (the Hurst exponent minus 1/2) must be defined");
+    PLUSS_CHECK(params.rough_alpha.defined(), "subsp::math::finance::module::Fields::simulate_paths: the rough alpha (the Hurst exponent minus 1/2) must be defined");
     const Series alpha = pick_col(asset_column_(params.rough_alpha, assets, out_cfg, "alpha"), rh_idx);
-    PLUSS_CHECK(alpha.gt(-0.5).all().item<bool>() && alpha.lt(0.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: a rough Heston alpha must be in (-0.5, 0)");
+    PLUSS_CHECK(alpha.gt(-0.5).all().item<bool>() && alpha.lt(0.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: a rough Heston alpha must be in (-0.5, 0)");
     const std::int64_t n_rh = static_cast<std::int64_t>(rh_idx.size());
     const Series kappa_g = pick_col(kappa, rh_idx), theta_g = pick_col(theta, rh_idx), sigma_g = pick_col(sigma, rh_idx), v0_g = pick_col(v0, rh_idx).clamp_min(params.variance_floor);
-    PLUSS_CHECK(kappa_g.gt(0.0).all().item<bool>() && theta_g.gt(0.0).all().item<bool>() && sigma_g.gt(0.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: a rough Heston kappa, theta and sigma must be > 0");
+    PLUSS_CHECK(kappa_g.gt(0.0).all().item<bool>() && theta_g.gt(0.0).all().item<bool>() && sigma_g.gt(0.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: a rough Heston kappa, theta and sigma must be > 0");
     const auto alpha_h = alpha.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>();
     std::vector<double> kern(static_cast<std::size_t>(n_rh * steps), 0.0);
     for (std::int64_t g = 0; g < n_rh; ++g) {
@@ -1185,11 +1185,11 @@ MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, doub
 
   // ---- rough Bergomi assets: v_t = xi exp(eta Y_t - eta^2 t^(2H) / 2) with Y_t the Riemann-Liouville process, each normal weighted by the root of the kernel's variance over its cell
   if (!rb_idx.empty()) {
-    PLUSS_CHECK(params.rough_alpha.defined() && params.xi.defined() && params.eta.defined(), "subsp::math::finance::module::Chord::simulate_paths: the rough Bergomi xi, eta and alpha must be defined");
+    PLUSS_CHECK(params.rough_alpha.defined() && params.xi.defined() && params.eta.defined(), "subsp::math::finance::module::Fields::simulate_paths: the rough Bergomi xi, eta and alpha must be defined");
     const Series alpha = pick_col(asset_column_(params.rough_alpha, assets, out_cfg, "alpha"), rb_idx), xi = pick_col(asset_column_(params.xi, assets, out_cfg, "xi"), rb_idx),
                  eta = pick_col(asset_column_(params.eta, assets, out_cfg, "eta"), rb_idx);
-    PLUSS_CHECK(alpha.gt(-0.5).all().item<bool>() && alpha.lt(0.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: a rough Bergomi alpha must be in (-0.5, 0)");
-    PLUSS_CHECK(xi.gt(0.0).all().item<bool>() && eta.gt(0.0).all().item<bool>(), "subsp::math::finance::module::Chord::simulate_paths: a rough Bergomi xi and eta must be > 0");
+    PLUSS_CHECK(alpha.gt(-0.5).all().item<bool>() && alpha.lt(0.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: a rough Bergomi alpha must be in (-0.5, 0)");
+    PLUSS_CHECK(xi.gt(0.0).all().item<bool>() && eta.gt(0.0).all().item<bool>(), "subsp::math::finance::module::Fields::simulate_paths: a rough Bergomi xi and eta must be > 0");
     const std::int64_t n_rb = static_cast<std::int64_t>(rb_idx.size());
     const Series hurst = alpha.add(0.5);
     const auto hurst_h = hurst.to(pluss::pCPU, ScalarType::Float64).contiguous().host<double>();
@@ -1251,7 +1251,7 @@ MultiSvPaths detail::multi_sv_paths(std::int64_t steps, std::int64_t paths, doub
     variance = (variances.size() == 1 ? variances[0] : pluss::unite(pluss::msharp::Lister::Series(variances), 2)).index_select(2, order);
   }
   PLUSS_CHECK(spot.isfinite().all().item<bool>() && variance.isfinite().all().item<bool>(),
-              "subsp::math::finance::module::Chord::simulate_paths: the simulation produced non-finite values");
+              "subsp::math::finance::module::Fields::simulate_paths: the simulation produced non-finite values");
   return MultiSvPaths{.spot = spot, .variance = variance, .innovation_spot = lay_shock(z_price), .innovation_var = lay_shock(z_var)};
 }
 

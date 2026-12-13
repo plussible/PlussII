@@ -20,7 +20,7 @@ auto prices = pluss::series::from_torch(torch::series({10.5, 12.3, 11.8}));
 Shelf price_shelf(prices, "price");
 
 // Note Shelf (string data)
-std::vector<Chord> names = {Chord("Alice"), Chord("Bob")};
+std::vector<std::string> names = {"Alice", "Bob"};
 Shelf name_shelf(pluss::make_note(names), "name");
 
 // Timeline Shelf (date/time data)

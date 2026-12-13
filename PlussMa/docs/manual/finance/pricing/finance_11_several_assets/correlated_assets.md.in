@@ -2,22 +2,22 @@
 
 [Back to Several assets](../finance_11_several_assets.md)
 
-The options of the previous pages each depend on one asset, so each asset's own `Field` prices them and the assets need no relationship. A payoff on several assets at once, a basket or a spread, does depend on how the assets move together. A `Chord` carries that relationship as correlation matrices and simulates all its assets in one pass, whatever their model. [Building a Chord](building_a_chord.md) shows how the matrices are set from a table of model parameters and what is implied when only some are given.
+The options of the previous pages each depend on one asset, so each asset's own `Field` prices them and the assets need no relationship. A payoff on several assets at once, a basket or a spread, does depend on how the assets move together. A `Fields` carries that relationship as correlation matrices and simulates all its assets in one pass, whatever their model. [Building Fields](building_a_fields.md) shows how the matrices are set from a table of model parameters and what is implied when only some are given.
 
 ```cpp
-module::Chord::Paths module::Chord::simulate_paths(Config cfg = {}) const;
-pluss::Series module::Chord::price_corr = pluss::series::undefined();
-pluss::Series module::Chord::var_corr = pluss::series::undefined();
-pluss::Series module::Chord::price_var_cross = pluss::series::undefined();
+module::Fields::Paths module::Fields::simulate_paths(Config cfg = {}) const;
+pluss::Series module::Fields::price_corr = pluss::series::undefined();
+pluss::Series module::Fields::var_corr = pluss::series::undefined();
+pluss::Series module::Fields::price_var_cross = pluss::series::undefined();
 ```
 
-| `Chord` member | Shape | Meaning |
+| `Fields` member | Shape | Meaning |
 |---|---|---|
 | `price_corr` | `[assets, assets]` | the correlation of the price shocks, in the order the assets were added |
 | `var_corr` | `[assets, assets]` | the correlation of the variance shocks of the assets (optional) |
 | `price_var_cross` | `[assets, assets]` | the cross correlation of the price shock of asset *a* with the variance shock of asset *b* (optional; built from the other two and each `rho` when not given) |
 
-| `Chord::Paths` | Shape | Meaning |
+| `Fields::Paths` | Shape | Meaning |
 |---|---|---|
 | `names` | one per asset | the asset names, in the order added |
 | `asset`, `variance` | `[paths, steps + 1, assets]` | the simulated prices and variances; the first column is the starting value |
@@ -54,10 +54,10 @@ mod::Field asset(double spot, std::vector<double> params) {
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(3));
-  mod::Chord chord;
-  chord.add("a", asset(100.0, {1.5, 0.04, 0.3, -0.7, 0.09})).add("b", asset(50.0, {2.0, 0.06, 0.4, 0.0, 0.03})).add("c", asset(80.0, {1.0, 0.05, 0.25, -0.4, 0.05}));
-  chord.price_corr = pluss::make_series({1.0, 0.6, -0.3, 0.6, 1.0, 0.2, -0.3, 0.2, 1.0}, {3, 3});
-  const auto paths = chord.simulate_paths();
+  mod::Fields fields;
+  fields.add("a", asset(100.0, {1.5, 0.04, 0.3, -0.7, 0.09})).add("b", asset(50.0, {2.0, 0.06, 0.4, 0.0, 0.03})).add("c", asset(80.0, {1.0, 0.05, 0.25, -0.4, 0.05}));
+  fields.price_corr = pluss::make_series({1.0, 0.6, -0.3, 0.6, 1.0, 0.2, -0.3, 0.2, 1.0}, {3, 3});
+  const auto paths = fields.simulate_paths();
   const auto corr = [&](int i, int j) {
     const Series x = paths.asset_shocks.select(2, i).reshape({40000 * 50}), y = paths.asset_shocks.select(2, j).reshape({40000 * 50});
     return (x * y).mean().item<double>() / std::sqrt(x.square().mean().item<double>() * y.square().mean().item<double>());
@@ -98,14 +98,14 @@ mod::Field asset() {
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(3));
-  mod::Chord chord;
-  chord.add("x", asset()).add("y", asset());
+  mod::Fields fields;
+  fields.add("x", asset()).add("y", asset());
   // the price of a single option on one asset, for comparison
   out.writeln("one asset, strike 100:", asset().price().price.items<double>()[0]);
   for (const double r : {-0.5, 0.0, 0.8}) {
-    chord.price_corr = pluss::make_series({1.0, r, r, 1.0}, {2, 2});
-    chord.var_corr = chord.price_corr;
-    const Series basket = chord.simulate_paths().asset.select(1, 50).mean(1);   // the average of the two assets at maturity
+    fields.price_corr = pluss::make_series({1.0, r, r, 1.0}, {2, 2});
+    fields.var_corr = fields.price_corr;
+    const Series basket = fields.simulate_paths().asset.select(1, 50).mean(1);   // the average of the two assets at maturity
     out.writeln("correlation", r, " basket call", std::exp(-0.03) * basket.sub(100.0).clamp_min(0.0).mean().item<double>());
   }
 }
@@ -141,12 +141,12 @@ mod::Field asset(fin::model::Kind kind, std::vector<double> params) {
 int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(3));
-  mod::Chord chord;
-  chord.add("heston", asset(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04}))
+  mod::Fields fields;
+  fields.add("heston", asset(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04}))
       .add("bates", asset(fin::model::Kind::Bates, {1.5, 0.04, 0.3, -0.7, 0.04, 0.3, -0.1, 0.15}));
   for (const double r : {0.7, 0.0}) {
-    chord.price_corr = pluss::make_series({1.0, r, r, 1.0}, {2, 2});
-    const auto paths = chord.simulate_paths();
+    fields.price_corr = pluss::make_series({1.0, r, r, 1.0}, {2, 2});
+    const auto paths = fields.simulate_paths();
     const Series spread = paths.asset.select(1, 50).select(1, 0) - paths.asset.select(1, 50).select(1, 1);
     out.writeln("correlation", r, " spread call", std::exp(-0.03) * spread.clamp_min(0.0).mean().item<double>());
   }
@@ -157,7 +157,7 @@ The spread call is worth 7.17 when the two assets are correlated at 0.7 and 11.2
 
 ## Different models together
 
-The assets of a `Chord` need not share a model. Every model the simulation supports has the same shape, **a price factor and, except for Black-Scholes, a second factor**, so one set of matrices describes them all:
+The assets of a `Fields` collection need not share a model. Every model the simulation supports has the same shape, **a price factor and, except for Black-Scholes, a second factor**, so one set of matrices describes them all:
 
 | Model | The path of the asset | Its second factor | `variance` in the result |
 |---|---|---|---|
@@ -193,19 +193,19 @@ int main() {
   OutputEngine out;
   out.print_defaults(PrintOptions{}.fixed(3));
   const auto f64 = pluss::Config{}.with_dtype(pluss::ScalarType::Float64);
-  mod::Chord chord{{"heston", mc_field(100.0, fin::model::make(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04}))},
+  mod::Fields fields{{"heston", mc_field(100.0, fin::model::make(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04}))},
                    {"bs", mc_field(80.0, fin::model::BlackScholes{.volatility = pluss::make_series({0.2})})},
                    {"sabr", mc_field(120.0, fin::model::make(fin::model::Kind::Sabr, {0.3, 0.7, 0.5, -0.3}))},
                    {"bates", mc_field(90.0, fin::model::make(fin::model::Kind::Bates, {1.0, 0.05, 0.25, -0.4, 0.05, 0.3, -0.1, 0.15}))}};
-  chord.price_corr = pluss::make_series({1.0, 0.5, 0.4, 0.3,
+  fields.price_corr = pluss::make_series({1.0, 0.5, 0.4, 0.3,
                                          0.5, 1.0, 0.2, 0.1,
                                          0.4, 0.2, 1.0, 0.25,
                                          0.3, 0.1, 0.25, 1.0}, {4, 4}, f64);
-  chord.var_corr = pluss::make_series({1.0, 0.0, 0.3, 0.2,
+  fields.var_corr = pluss::make_series({1.0, 0.0, 0.3, 0.2,
                                        0.0, 1.0, 0.0, 0.0,
                                        0.3, 0.0, 1.0, 0.1,
                                        0.2, 0.0, 0.1, 1.0}, {4, 4}, f64);
-  const auto p = chord.simulate_paths();
+  const auto p = fields.simulate_paths();
   const auto z = [&](int a) { return p.asset_shocks.select(2, a); };
   const auto w = [&](int a) { return p.vol_shocks.select(2, a); };
   out.writeln("assets", p.names, " paths", p.asset.sizes());
@@ -242,32 +242,32 @@ int main() {
                .model = fin::model::make(fin::model::Kind::Heston, {1.5, 0.04, 0.3, -0.7, 0.04}), .controls = {.engine = mod::Engine::MonteCarlo}};
   f.controls.mc.paths = 1000;
   f.controls.mc.steps = 10;
-  const auto attempt = [&](const char *label, mod::Chord &chord) {
+  const auto attempt = [&](const char *label, mod::Fields &fields) {
     try {
-      (void)chord.simulate_paths();
+      (void)fields.simulate_paths();
       out.writeln(label, "-> accepted");
     } catch (const pluss::Error &e) {
       const std::string message = e.message();
       out.writeln(label, "->", message.substr(0, message.find('\n')));
     }
   };
-  mod::Chord impossible;
+  mod::Fields impossible;
   impossible.add("a", f).add("b", f).add("c", f);
   impossible.price_corr = pluss::make_series({1.0, 0.9, 0.9, 0.9, 1.0, -0.9, 0.9, -0.9, 1.0}, {3, 3});
   attempt("not positive definite", impossible);
 
-  mod::Chord asymmetric;
+  mod::Fields asymmetric;
   asymmetric.add("a", f).add("b", f);
   asymmetric.price_corr = pluss::make_series({1.0, 0.5, 0.2, 1.0}, {2, 2});
   attempt("not symmetric", asymmetric);
 
-  mod::Chord different;
+  mod::Fields different;
   mod::Field g = f;
   g.controls.mc.paths = 2000;
   different.add("a", f).add("b", g);
   attempt("different controls.mc", different);
 
-  mod::Chord fine;
+  mod::Fields fine;
   fine.add("a", f).add("b", f);
   fine.price_corr = pluss::make_series({1.0, -0.99, -0.99, 1.0}, {2, 2});
   attempt("correlation -0.99", fine);

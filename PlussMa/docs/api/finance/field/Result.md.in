@@ -1,6 +1,6 @@
 # `module::Field::Result`
 
-What pricing returns: the prices, the Greeks, and (for the FFT engine) the strike grid. It is the type `Field::price` returns, and the one a [`Chord::Result`](../chord/Result.md) holds for each asset; it is declared by the pricer layer, which the engines also return it from, and `Field::Result` is its name on a field.
+What pricing returns: the prices, the Greeks, and (for the FFT engine) the strike grid. It is the type `Field::price` returns, and the one a [`Fields::Result`](../fields/Result.md) holds for each asset; it is declared by the pricer layer, which the engines also return it from, and `Field::Result` is its name on a field.
 
 `price` has one entry per option in the strip. `greeks` is a [`Greeks`](Greeks.md) whose members are defined only under `Risk::All`. `strike_grid` is defined only when the FFT engine was asked to return its grid (`Fft::return_grid`). In that case `price` is no longer one entry per option: it holds the transform's price at **every** strike of the grid (16384 entries by default), and `strike_grid` holds those strikes, from which any strike in the range can be read.
 

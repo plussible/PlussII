@@ -84,7 +84,7 @@ path = "finance/pricing/finance_11_several_assets"
 page = "manual/finance/pricing/finance_11_several_assets.md"
 title = "Several assets"
 maxdepth = 2
-children = ["finance_11_several_assets/pricing_a_book", "finance_11_several_assets/building_a_chord", "finance_11_several_assets/batching", "finance_11_several_assets/correlated_assets", "finance_11_several_assets/custom_models"]
+children = ["finance_11_several_assets/pricing_a_book", "finance_11_several_assets/building_a_fields", "finance_11_several_assets/batching", "finance_11_several_assets/correlated_assets", "finance_11_several_assets/custom_models"]
 
 [[family]]
 path = "finance/pricing"
@@ -374,11 +374,11 @@ page = "manual/finance/pricing/finance_11_several_assets/pricing_a_book.md"
 summary = "Pricing a book of assets"
 
 [[symbol]]
-qualname = "finance::finance_11_several_assets::Building a Chord"
+qualname = "finance::finance_11_several_assets::Building Fields"
 kind = "page"
 family = "finance/pricing/finance_11_several_assets"
-page = "manual/finance/pricing/finance_11_several_assets/building_a_chord.md"
-summary = "Building a Chord"
+page = "manual/finance/pricing/finance_11_several_assets/building_a_fields.md"
+summary = "Building Fields"
 
 [[symbol]]
 qualname = "finance::finance_11_several_assets::Batching"
@@ -394,9 +394,9 @@ family = "finance/pricing/finance_11_several_assets"
 page = "manual/finance/pricing/finance_11_several_assets/correlated_assets.md"
 summary = "Correlated assets"
 [[symbol]]
-qualname = "finance::finance_11_several_assets::Custom models in a Chord"
+qualname = "finance::finance_11_several_assets::Custom models in a Fields collection"
 kind = "page"
 family = "finance/pricing/finance_11_several_assets"
 page = "manual/finance/pricing/finance_11_several_assets/custom_models.md"
-summary = "Custom models in a Chord"
+summary = "Custom models in a Fields collection"
 

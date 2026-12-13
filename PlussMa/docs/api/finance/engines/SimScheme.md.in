@@ -28,7 +28,7 @@ Second-order Milstein.
 
 `enumerator`, default `3`.
 
-Andersen's quadratic-exponential scheme. Each step is either quadratic (a squared normal) or exponential (a point mass at zero plus an exponential tail), depending on how spread the variance is. Both branches are driven by the same correlated normal shock of the step, the exponential one through its normal distribution function, so the variance keeps its correlation `ρ` with the price in every step, and, in a `Chord`, its correlation with the other assets' shocks.
+Andersen's quadratic-exponential scheme. Each step is either quadratic (a squared normal) or exponential (a point mass at zero plus an exponential tail), depending on how spread the variance is. Both branches are driven by the same correlated normal shock of the step, the exponential one through its normal distribution function, so the variance keeps its correlation `ρ` with the price in every step, and, in a `Fields` collection, its correlation with the other assets' shocks.
 
 ### `Transition`
 

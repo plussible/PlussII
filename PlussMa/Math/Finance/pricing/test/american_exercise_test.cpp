@@ -318,11 +318,11 @@ void test_custom_continuation_state() {
     return out;
   };
   expect(std::abs(px(spot_only) - 17.5 * std::exp(-rate)) < 1e-10, "without regime, both groups wait");
-  mod::Chord chord;
-  chord.add("state", field).add("spot", spot_only);
-  chord.parallel = true;
-  expect(std::abs(chord.price(f64_cpu())["state"].price.items<double>()[0] - expected) < 1e-10,
-         "Chord must price custom fields independently");
+  mod::Fields fields;
+  fields.add("state", field).add("spot", spot_only);
+  fields.parallel = true;
+  expect(std::abs(fields.price(f64_cpu())["state"].price.items<double>()[0] - expected) < 1e-10,
+         "Fields must price custom fields independently");
 
   const auto rejects = [](const auto& operation, std::string_view message) {
     try {
@@ -333,7 +333,7 @@ void test_custom_continuation_state() {
     }
     throw std::runtime_error("expected custom model rejection");
   };
-  rejects([&] { (void)chord.simulate_paths(); }, "joint simulation requires built-in models");
+  rejects([&] { (void)fields.simulate_paths(); }, "joint simulation requires built-in models");
   auto bad = field;
   bad.custom->vol = -1.0;
   rejects([&] { (void)px(bad); }, "the vega parameter must be finite and positive");

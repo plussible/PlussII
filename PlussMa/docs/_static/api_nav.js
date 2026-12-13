@@ -8061,8 +8061,8 @@ window.APIREF_NAV_ALL = [
               },
               {
                 "type": "page",
-                "label": "Building a Chord",
-                "page": "manual/finance/pricing/finance_11_several_assets/building_a_chord.html"
+                "label": "Building a Fields",
+                "page": "manual/finance/pricing/finance_11_several_assets/building_a_fields.html"
               },
               {
                 "type": "page",
@@ -8426,97 +8426,97 @@ window.APIREF_NAV_ALL = [
       {
         "type": "family",
         "label": "Several assets",
-        "page": "api/finance/chord.html",
+        "page": "api/finance/fields.html",
         "children": [
           {
             "type": "class",
-            "label": "Chord",
-            "page": "api/finance/chord/Chord.html",
+            "label": "Fields",
+            "page": "api/finance/fields/Fields.html",
             "children": [
               {
                 "type": "page",
                 "label": "Introduction",
-                "page": "api/finance/chord/Chord/Introduction.html"
+                "page": "api/finance/fields/Fields/Introduction.html"
               },
               {
                 "type": "method",
-                "label": "Chord",
-                "page": "api/finance/chord/Chord/Chord.html"
+                "label": "Fields",
+                "page": "api/finance/fields/Fields/Fields.html"
               },
               {
                 "type": "method",
                 "label": "add",
-                "page": "api/finance/chord/Chord/add.html"
+                "page": "api/finance/fields/Fields/add.html"
               },
               {
                 "type": "method",
                 "label": "at",
-                "page": "api/finance/chord/Chord/at.html"
+                "page": "api/finance/fields/Fields/at.html"
               },
               {
                 "type": "method",
                 "label": "batches",
-                "page": "api/finance/chord/Chord/batches.html"
+                "page": "api/finance/fields/Fields/batches.html"
               },
               {
                 "type": "method",
                 "label": "contains",
-                "page": "api/finance/chord/Chord/contains.html"
+                "page": "api/finance/fields/Fields/contains.html"
               },
               {
                 "type": "method",
                 "label": "from_model_params",
-                "page": "api/finance/chord/Chord/from_model_params.html"
+                "page": "api/finance/fields/Fields/from_model_params.html"
               },
               {
                 "type": "method",
                 "label": "implied_vol",
-                "page": "api/finance/chord/Chord/implied_vol.html"
+                "page": "api/finance/fields/Fields/implied_vol.html"
               },
               {
                 "type": "method",
                 "label": "names",
-                "page": "api/finance/chord/Chord/names.html"
+                "page": "api/finance/fields/Fields/names.html"
               },
               {
                 "type": "method",
                 "label": "operator_index",
-                "page": "api/finance/chord/Chord/operator_index.html"
+                "page": "api/finance/fields/Fields/operator_index.html"
               },
               {
                 "type": "method",
                 "label": "price",
-                "page": "api/finance/chord/Chord/price.html"
+                "page": "api/finance/fields/Fields/price.html"
               },
               {
                 "type": "method",
                 "label": "simulate_paths",
-                "page": "api/finance/chord/Chord/simulate_paths.html"
+                "page": "api/finance/fields/Fields/simulate_paths.html"
               },
               {
                 "type": "method",
                 "label": "size",
-                "page": "api/finance/chord/Chord/size.html"
+                "page": "api/finance/fields/Fields/size.html"
               },
               {
                 "type": "method",
                 "label": "validate",
-                "page": "api/finance/chord/Chord/validate.html"
+                "page": "api/finance/fields/Fields/validate.html"
               },
               {
                 "type": "options",
                 "label": "Parameters",
-                "page": "api/finance/chord/Parameters.html"
+                "page": "api/finance/fields/Parameters.html"
               },
               {
                 "type": "options",
                 "label": "Paths",
-                "page": "api/finance/chord/Paths.html"
+                "page": "api/finance/fields/Paths.html"
               },
               {
                 "type": "class",
                 "label": "Result",
-                "page": "api/finance/chord/Result.html"
+                "page": "api/finance/fields/Result.html"
               }
             ]
           }

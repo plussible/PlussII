@@ -18,7 +18,7 @@ What `field.model_name()` returns, and what error messages call the model.
 
 `std::function<module::Paths(const module::SimRequest&)>`, required.
 
-The simulator. It receives a [`SimRequest`](SimRequest.md) and returns [`Paths`](Paths.md) with `asset` shaped `[paths, times]`, starting at the requested spot, and optionally `state` shaped `[paths, times, factors]`. It may be a function, a lambda or an object. A `Chord` priced in parallel may call it from several threads at once.
+The simulator. It receives a [`SimRequest`](SimRequest.md) and returns [`Paths`](Paths.md) with `asset` shaped `[paths, times]`, starting at the requested spot, and optionally `state` shaped `[paths, times, factors]`. It may be a function, a lambda or an object. A `Fields` priced in parallel may call it from several threads at once.
 
 ### `validate`
 

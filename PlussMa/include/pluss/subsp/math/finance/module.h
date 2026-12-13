@@ -95,7 +95,7 @@ struct CustomModel {
   // optionally state [paths, times, factors], observable at each grid point.
   // For Greeks, drive randomness from request.seed and reuse the same
   // innovations across bumps. Read request.vol when opting into vega.
-  // Callables used by parallel Chord pricing must be safe to invoke concurrently.
+  // Callables used by parallel Fields pricing must be safe to invoke concurrently.
   std::function<Paths(const SimRequest&)> simulate;
   std::function<void()> validate; // optional parameter check, throws on failure
   std::optional<double> vol; // positive level. Without it, vega is undefined.

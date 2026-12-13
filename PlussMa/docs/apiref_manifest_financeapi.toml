@@ -38,11 +38,11 @@ maxdepth = 2
 children = ["engines/Analytic", "engines/COS", "engines/Fft", "engines/HestonCfMode", "engines/HestonFftQuadrature", "engines/Lattice", "engines/MonteCarlo", "engines/Pde", "engines/RandMethod", "engines/RiskSpec", "engines/SimScheme", "engines/Spectral"]
 
 [[family]]
-path = "finance/chord"
-page = "api/finance/chord.md"
+path = "finance/fields"
+page = "api/finance/fields.md"
 title = "Several assets"
 maxdepth = 2
-children = ["chord/Chord"]
+children = ["fields/Fields"]
 
 [[family]]
 path = "finance/implied"
@@ -344,31 +344,31 @@ summary = "The weights of the integral inside the FFT pricing: Simpson or trapez
 fields = ["Simpson", "Trapezoidal"]
 
 [[symbol]]
-qualname = "module::Chord::Result"
+qualname = "module::Fields::Result"
 kind = "class"
-family = "finance/chord"
-owner = "module::Chord"
-page = "api/finance/chord/Result.md"
-summary = "The result of pricing a Chord: a Field::Result per asset and every price laid end to end."
+family = "finance/fields"
+owner = "module::Fields"
+page = "api/finance/fields/Result.md"
+summary = "The result of pricing a Fields collection: a Field::Result per asset and every price laid end to end."
 fields = ["names", "results", "price", "offsets"]
 methods = ["operator_index"]
 
 [[symbol]]
-qualname = "module::Chord::Parameters"
+qualname = "module::Fields::Parameters"
 kind = "options"
-family = "finance/chord"
-owner = "module::Chord"
-page = "api/finance/chord/Parameters.md"
+family = "finance/fields"
+owner = "module::Fields"
+page = "api/finance/fields/Parameters.md"
 summary = "The model parameters of several assets of any model as columns, and the correlations between the assets."
 fields = ["names", "spot", "rate", "dividend_yield", "kappa", "theta", "sigma", "rho", "v0", "kind", "volatility", "alpha0", "beta", "nu", "jump_intensity", "jump_mean", "jump_vol", "alpha", "xi", "eta", "maturity", "strike", "controls", "price_corr", "var_corr", "price_var_cross"]
 
 [[symbol]]
-qualname = "module::Chord::Paths"
+qualname = "module::Fields::Paths"
 kind = "options"
-family = "finance/chord"
-owner = "module::Chord"
-page = "api/finance/chord/Paths.md"
-summary = "The simulated paths of all assets of a Chord, with the asset axis last."
+family = "finance/fields"
+owner = "module::Fields"
+page = "api/finance/fields/Paths.md"
+summary = "The simulated paths of all assets of a Fields collection, with the asset axis last."
 fields = ["names", "asset", "variance", "asset_shocks", "vol_shocks", "horizon"]
 
 [[symbol]]
@@ -790,10 +790,10 @@ summary = "A value holding one of the six model families, with its parameters as
 methods = ["as", "holds", "kind", "make", "name", "parameters", "validate", "visit"]
 
 [[symbol]]
-qualname = "module::Chord"
+qualname = "module::Fields"
 kind = "class"
-family = "finance/chord"
-page = "api/finance/chord/Chord.md"
+family = "finance/fields"
+page = "api/finance/fields/Fields.md"
 summary = "Named single-asset Fields priced together, with assets that can share a call merged into one vectorised call."
-methods = ["Chord", "add", "at", "batches", "contains", "from_model_params", "implied_vol", "names", "operator_index", "price", "simulate_paths", "size", "validate"]
+methods = ["Fields", "add", "at", "batches", "contains", "from_model_params", "implied_vol", "names", "operator_index", "price", "simulate_paths", "size", "validate"]
 

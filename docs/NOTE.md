@@ -3,7 +3,7 @@
 This document demonstrates the public `Note` API and common use cases: construction, inspection, transformations, and text/NLP helpers.
 
 Files:
-- Example code snippets assume you include the umbrella header: `#include <pluss/pluss.h>` or the narrower `#include <pluss/Note.h>` and `#include <pluss/Chord.h>`.
+- Example code snippets assume you include the umbrella header: `#include <pluss/pluss.h>`.
 
 ## 1. Creating Notes
 
@@ -21,8 +21,8 @@ Note m = make_note({ {"r1c1", "r1c2"}, {"r2c1", "r2c2"} });
 auto t = content(lexicon::TextStructure{"one", "two", "three"});
 
 // From C++ containers (copying)
-std::vector<Chord> chords = {Chord("a"), Chord("b")};
-Note v2 = make_note(chords);
+std::vector<std::string> words = {"a", "b"};
+Note v2 = make_note(words);
 
 ## 2. Inspecting Notes
 
@@ -34,7 +34,7 @@ auto shape = v.shape();
 auto flat = v.flatten(); // vector<string>
 
 // Scalar/Vector/Matrix access
-Chord s = n1.scalar();
+std::string_view s = n1.scalar();
 auto vec = v.vector();
 auto mat = m.matrix();
 
@@ -47,9 +47,6 @@ std::cout << v << std::endl; // operator<< provides metadata + content
 // Case transforms
 Note lower = v.to_lower();
 Note upper = v.to_upper();
-
-// Map-style (apply function to each Chord)
-Note mapped = v.map([](const Chord& c){ return c.to_upper(); });
 
 // Replace pattern (elementwise string replace)
 Note replaced = v.replace(make_note("a"), make_note("A"));

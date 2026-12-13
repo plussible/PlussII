@@ -62,7 +62,7 @@ so a price with Greeks costs 9 simulations (7 without vega), each shared by the 
 
 **The checks.** Before pricing, the `Field` validates the instrument and market as always, calls `validate` if you gave one, requires the `MonteCarlo` engine, and refuses Monte Carlo settings that belong to its own simulators (the scheme, quasi-random numbers, antithetic sampling, control variates, importance sampling): sampling choices for your model are made inside your simulator. After each simulation it checks that `asset` is floating, shaped `[paths, times]`, finite, nonnegative and starts at the spot, and that `state`, if given, is floating, finite and shaped `[paths, times, factors]`.
 
-**What stays with the built-in models.** `price(candidate)`, `simulate_paths(candidate)` and the calibration objectives take a built-in `Model` and use it, ignoring `field.custom` for that call. `exercise_boundary()` is for Black-Scholes only. In a `Chord` a custom asset is priced on its own and cannot be simulated jointly with the others (see [Custom models in a Chord](../finance_11_several_assets/custom_models.md)).
+**What stays with the built-in models.** `price(candidate)`, `simulate_paths(candidate)` and the calibration objectives take a built-in `Model` and use it, ignoring `field.custom` for that call. `exercise_boundary()` is for Black-Scholes only. In a `Fields` collection a custom asset is priced on its own and cannot be simulated jointly with the others (see [Custom models in a Fields collection](../finance_11_several_assets/custom_models.md)).
 
 ## Program 1: geometric Brownian motion by hand
 

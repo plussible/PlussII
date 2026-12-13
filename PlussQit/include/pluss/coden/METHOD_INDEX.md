@@ -112,7 +112,6 @@ canonical method inventory and per-operation pages.
 
 ## Tensor / shape (Note) (9)
 
-- `Chord join() const`
 - `Note reshape(::std::span<const ::std::int64_t> sizes) const`
 - `Note flatten() const`
 - `Note sort() const`
