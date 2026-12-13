@@ -117,7 +117,7 @@ int main() {
 - [User guide](https://plussible.org/docs/guide/user_guide)
 - [API reference by space](https://plussible.org/docs/api)
 - [Documentation source](docs/sphinx/index.md) for contributors
-- [Development records](docs/development/README.md): proposals, audits, and measured benchmarks
+- [Benchmark reports](PlussQit/benchmarks/README.md) and the other spaces' `benchmarks/` directories
 
 ## How PlussII is built
 

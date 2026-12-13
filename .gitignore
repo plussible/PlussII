@@ -175,3 +175,22 @@ PlussAI/docs/sphinx/_build/
 PlussMa/docs/_build/
 PlussMic/docs/sphinx/_build/
 **/Testing/Temporary/
+
+# Internal design records are kept locally, outside the public repository.
+/docs/*.md
+!/docs/CODEN_CPU_RUNTIME_POLICY.md
+!/docs/DATAFRAME_ATLAS_USER_GUIDE.md
+!/docs/IO_SAVE_LOAD_GUIDE.md
+!/docs/NOTE.md
+!/docs/PARALLEL_CSV_QUICKREF.md
+!/docs/PLUSS_FOUNDATIONS.md
+!/docs/SHELF_API_GUIDE.md
+!/docs/SLATE_API_GUIDE.md
+!/docs/THREAD_API_GUIDE.md
+!/docs/plussii_install.md
+!/docs/sdk_install.md
+/docs/development/
+/docs/sphinx/*blueprint*.md
+/docs/sphinx/*_architecture.md
+/docs/sphinx/*_contract.md
+/Testing/

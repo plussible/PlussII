@@ -13,7 +13,7 @@
 // operation class has a documented default (RaggedPolicy::defaults) and every
 // departure from it is an explicit field. Older option structs
 // (TabelizePolicy, CatalogReduceOptions, ...) remain as sugar and convert to
-// and from this one. Design notes: docs/RAGGED_POLICY_DESIGN.md.
+// and from this one.
 
 #include <cstdint>
 #include <optional>

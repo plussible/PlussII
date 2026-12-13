@@ -16,7 +16,7 @@ text models, Ice, linear algebra and audio all run on the GPU with no fallback
 to the CPU. What we lack is the variety of machines people actually have.
 
 - Run the CUDA test suite with `tools/run_codem_cuda_cluster_hardware.sh`
-  (see `docs/CODEM_CUDA_CLUSTER_HARDWARE_TESTS.md`) on a card, driver or CUDA
+  on a card, driver or CUDA
   toolkit we have not listed, and open an issue with the four summary files it
   produces. `tools/kaggle_codem_cuda_first_run.ipynb` is a notebook version for
   a hosted GPU.
