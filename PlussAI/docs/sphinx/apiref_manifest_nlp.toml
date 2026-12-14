@@ -146,7 +146,7 @@ kind = "class"
 family = "nlp/corpus"
 page = "api/nlp/corpus/Chord.md"
 summary = "A searchable collection of annotated documents with corpus statistics, filters, TF-IDF, and embedding bridges."
-methods = []
+methods = ["from_texts", "size", "empty", "at", "docs", "append", "process", "clear", "search", "where_label", "where_entity", "describe", "tfidf_sparse", "embed"]
 
 # --- core ---------------------------------------------------------------
 [[symbol]]

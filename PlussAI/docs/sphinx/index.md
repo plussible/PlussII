@@ -66,6 +66,18 @@ This set follows a reference-style API pattern: signature + parameter-by-paramet
 api_reference
 ```
 
+## User Guides
+
+- [Building document applications with Chord](chord_user_guide.md) develops four
+  complete corpus workflows with compiled programs and their outputs.
+
+```{toctree}
+:maxdepth: 1
+:hidden:
+
+chord_user_guide
+```
+
 ```{toctree}
 :maxdepth: 1
 :hidden:

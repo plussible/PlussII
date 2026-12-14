@@ -229,6 +229,90 @@ window.APIREF_NAV = {
     },
     {
       "type": "family",
+      "label": "corpus",
+      "page": "api/nlp/corpus.html",
+      "children": [
+        {
+          "type": "class",
+          "label": "Chord",
+          "page": "api/nlp/corpus/Chord.html",
+          "children": [
+            {
+              "type": "method",
+              "label": "append",
+              "page": "api/nlp/corpus/Chord/append.html"
+            },
+            {
+              "type": "method",
+              "label": "at",
+              "page": "api/nlp/corpus/Chord/at.html"
+            },
+            {
+              "type": "method",
+              "label": "clear",
+              "page": "api/nlp/corpus/Chord/clear.html"
+            },
+            {
+              "type": "method",
+              "label": "describe",
+              "page": "api/nlp/corpus/Chord/describe.html"
+            },
+            {
+              "type": "method",
+              "label": "docs",
+              "page": "api/nlp/corpus/Chord/docs.html"
+            },
+            {
+              "type": "method",
+              "label": "embed",
+              "page": "api/nlp/corpus/Chord/embed.html"
+            },
+            {
+              "type": "method",
+              "label": "empty",
+              "page": "api/nlp/corpus/Chord/empty.html"
+            },
+            {
+              "type": "method",
+              "label": "from_texts",
+              "page": "api/nlp/corpus/Chord/from_texts.html"
+            },
+            {
+              "type": "method",
+              "label": "process",
+              "page": "api/nlp/corpus/Chord/process.html"
+            },
+            {
+              "type": "method",
+              "label": "search",
+              "page": "api/nlp/corpus/Chord/search.html"
+            },
+            {
+              "type": "method",
+              "label": "size",
+              "page": "api/nlp/corpus/Chord/size.html"
+            },
+            {
+              "type": "method",
+              "label": "tfidf_sparse",
+              "page": "api/nlp/corpus/Chord/tfidf_sparse.html"
+            },
+            {
+              "type": "method",
+              "label": "where_entity",
+              "page": "api/nlp/corpus/Chord/where_entity.html"
+            },
+            {
+              "type": "method",
+              "label": "where_label",
+              "page": "api/nlp/corpus/Chord/where_label.html"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "family",
       "label": "workflow",
       "page": "api/nlp/workflow.html",
       "children": [
@@ -1212,6 +1296,90 @@ window.APIREF_NAV_ALL = [
                 "type": "method",
                 "label": "name",
                 "page": "api/nlp/core/IStage/name.html"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "corpus",
+        "page": "api/nlp/corpus.html",
+        "children": [
+          {
+            "type": "class",
+            "label": "Chord",
+            "page": "api/nlp/corpus/Chord.html",
+            "children": [
+              {
+                "type": "method",
+                "label": "append",
+                "page": "api/nlp/corpus/Chord/append.html"
+              },
+              {
+                "type": "method",
+                "label": "at",
+                "page": "api/nlp/corpus/Chord/at.html"
+              },
+              {
+                "type": "method",
+                "label": "clear",
+                "page": "api/nlp/corpus/Chord/clear.html"
+              },
+              {
+                "type": "method",
+                "label": "describe",
+                "page": "api/nlp/corpus/Chord/describe.html"
+              },
+              {
+                "type": "method",
+                "label": "docs",
+                "page": "api/nlp/corpus/Chord/docs.html"
+              },
+              {
+                "type": "method",
+                "label": "embed",
+                "page": "api/nlp/corpus/Chord/embed.html"
+              },
+              {
+                "type": "method",
+                "label": "empty",
+                "page": "api/nlp/corpus/Chord/empty.html"
+              },
+              {
+                "type": "method",
+                "label": "from_texts",
+                "page": "api/nlp/corpus/Chord/from_texts.html"
+              },
+              {
+                "type": "method",
+                "label": "process",
+                "page": "api/nlp/corpus/Chord/process.html"
+              },
+              {
+                "type": "method",
+                "label": "search",
+                "page": "api/nlp/corpus/Chord/search.html"
+              },
+              {
+                "type": "method",
+                "label": "size",
+                "page": "api/nlp/corpus/Chord/size.html"
+              },
+              {
+                "type": "method",
+                "label": "tfidf_sparse",
+                "page": "api/nlp/corpus/Chord/tfidf_sparse.html"
+              },
+              {
+                "type": "method",
+                "label": "where_entity",
+                "page": "api/nlp/corpus/Chord/where_entity.html"
+              },
+              {
+                "type": "method",
+                "label": "where_label",
+                "page": "api/nlp/corpus/Chord/where_label.html"
               }
             ]
           }
@@ -2261,7 +2429,7 @@ window.APIREF_NAV_ALL = [
           {
             "type": "family",
             "label": "stage",
-            "page": "api/lymph/prep/stage_family.html",
+            "page": "api/lymph/prep/stage.html",
             "children": [
               {
                 "type": "page",

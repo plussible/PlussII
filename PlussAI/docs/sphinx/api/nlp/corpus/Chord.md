@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Chord: a searchable document corpus
 
 `pluss::ai::nlp::Chord` holds a collection of [`Doc`](../core/Doc.md) objects and
@@ -253,17 +255,47 @@ failure, including an embedding model used before training.
 
 ## Methods
 
-| Method | Result | Purpose |
-| --- | --- | --- |
-| `from_texts(texts, workflow)` | `Chord` | Process an input batch and retain its documents |
-| `size()`, `empty()`, `at(index)`, `docs()` | Counts or read-only views | Inspect the stored collection |
-| `append(doc)`, `append(text)`, `process(workflow)`, `clear()` | Updated collection | Grow, annotate, or reset the collection |
-| `search(query, options)` | `std::vector<Hit>` | Rank lexical matches with BM25 |
-| `where_label(label)`, `where_entity(label)` | `Chord` | Select annotated documents |
-| `describe(options)` | `CorpusStats` | Summarize document and term counts |
-| `tfidf_sparse(map, doc, tfidf)` | Sparse matrix | Learn and apply a TF-IDF mapper |
-| `embed(model)` | Document vectors | Use an already trained embedding model |
+Each method has its own page with its full contract and three compiled examples.
+
+| Method | Purpose |
+| --- | --- |
+| [`from_texts`](Chord/from_texts.md) | Runs one workflow over a batch of strings and stores the resulting annotated Docs in input order. |
+| [`size`](Chord/size.md) | Reports the number of stored documents. |
+| [`empty`](Chord/empty.md) | Tests whether the document collection has zero members. |
+| [`at`](Chord/at.md) | Returns one stored document by its zero-based position. |
+| [`docs`](Chord/docs.md) | Exposes the stored document batch for NLP functions that already accept `std::vector<Doc>`. |
+| [`append`](Chord/append.md) | Adds one document to the end and updates the inverted index for that document only. |
+| [`process`](Chord/process.md) | Runs a workflow over the stored original text as one batch and replaces the stored Docs with its outputs. |
+| [`clear`](Chord/clear.md) | Removes all documents and postings. |
+| [`search`](Chord/search.md) | Ranks documents by BM25 over their original text and returns only matches. |
+| [`where_label`](Chord/where_label.md) | Creates a new corpus containing Docs with the requested document label. |
+| [`where_entity`](Chord/where_entity.md) | Creates a new corpus containing any Doc with an entity span bearing the requested label. |
+| [`describe`](Chord/describe.md) | Delegates corpus analysis to the existing vectorizer. |
+| [`tfidf_sparse`](Chord/tfidf_sparse.md) | Learns a vocabulary on the Chord documents and maps those same documents to a sparse TF-IDF matrix. |
+| [`embed`](Chord/embed.md) | Delegates document-vector construction to an existing, trained static embedding model. |
 
 ## Changelog
 
 - Introduced `Chord` as a document collection with incremental lexical indexing, BM25 search, annotation filters, corpus statistics, and vectorization and embedding bridges.
+
+<!-- apiref:toctree:start -->
+```{toctree}
+:maxdepth: 1
+:hidden:
+
+Chord/append
+Chord/at
+Chord/clear
+Chord/describe
+Chord/docs
+Chord/embed
+Chord/empty
+Chord/from_texts
+Chord/process
+Chord/search
+Chord/size
+Chord/tfidf_sparse
+Chord/where_entity
+Chord/where_label
+```
+<!-- apiref:toctree:end -->
