@@ -1,4 +1,8 @@
 set(NODEB_EXAMPLES
+  nodeb_chord_corpus_demo
+  nodeb_chord_incremental_demo
+  nodeb_chord_embeddings_demo
+  nodeb_chord_filters_demo
   nodeb_textcat_mvp
   nodeb_linguistics_overview_demo
   nodeb_sentiment_end_to_end

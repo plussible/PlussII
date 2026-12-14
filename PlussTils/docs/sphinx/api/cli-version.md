@@ -3,13 +3,14 @@
 [Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
 
 `pluss version` prints the version and channel of the download this `pluss` belongs to. `pluss help`, or `pluss` alone,
-lists the commands.
+lists the commands. Add a command name to see just its usage and description.
+For example, `pluss help run` shows both run forms, and `pluss help kernel` lists the kernel subcommands.
 
 ## Usage
 
 ```text
 pluss version
-pluss help
+pluss help [command]
 ```
 
 ## Examples

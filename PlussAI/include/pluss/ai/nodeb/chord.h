@@ -1,0 +1,83 @@
+#pragma once
+
+#include "pluss/ai/nodeb/embed.h"
+#include "pluss/ai/nodeb/vectorize.h"
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace pluss::ai::nodeb {
+
+// A document collection with an incremental lexical search index. A Chord
+// retains the Doc objects (including their annotations) and delegates NLP,
+// feature extraction, and embedding to the existing NodeB engines.
+class Chord {
+public:
+  struct SearchOptions {
+    std::int64_t top = 10;
+    double k1 = 1.2;
+    double b = 0.75;
+    double min_score = 0.0;
+  };
+
+  struct Hit {
+    std::int64_t index = 0;
+    double score = 0.0;
+  };
+
+  Chord() = default;
+  explicit Chord(std::vector<Doc> docs);
+
+  [[nodiscard]] static Chord from_texts(const std::vector<std::string>& texts,
+                                        const Workflow& workflow);
+
+  [[nodiscard]] std::int64_t size() const noexcept;
+  [[nodiscard]] bool empty() const noexcept;
+  [[nodiscard]] const Doc& at(std::int64_t index) const;
+  [[nodiscard]] const std::vector<Doc>& docs() const noexcept;
+
+  // Appending updates the inverted index for just the new document. Process
+  // computes the replacement batch first, then rebuilds the index once.
+  Chord& append(Doc doc);
+  Chord& append(std::string_view text);
+  Chord& process(const Workflow& workflow);
+  void clear() noexcept;
+
+  // BM25 search over the original document text. Ties keep corpus order.
+  // Queries and indexed text use the same CodeN word splitting and ASCII
+  // case folding as NodeB's existing lexical vectorizer.
+  [[nodiscard]] std::vector<Hit> search(std::string_view query,
+                                        SearchOptions options) const;
+  [[nodiscard]] std::vector<Hit> search(std::string_view query) const {
+    return search(query, SearchOptions{});
+  }
+
+  [[nodiscard]] Chord where_label(std::string_view label) const;
+  [[nodiscard]] Chord where_entity(std::string_view label) const;
+  [[nodiscard]] vectorize::CorpusStats describe(vectorize::DocMapOptions options = {}) const;
+  [[nodiscard]] nodej::SparseTripletMatrix tfidf_sparse(
+      nodej::LexiconMapOptions map_options = {},
+      vectorize::DocMapOptions doc_options = {},
+      const nodej::TfIdfMapOptions& tfidf_options = {}) const;
+  [[nodiscard]] std::vector<std::vector<double>> embed(
+      const embed::Embedder& model) const;
+
+private:
+  struct Posting {
+    std::int64_t document = 0;
+    std::int64_t frequency = 0;
+  };
+
+  std::vector<Doc> docs_{};
+  std::unordered_map<std::string, std::vector<Posting>> postings_{};
+  std::vector<std::int64_t> lengths_{};
+  std::int64_t total_terms_ = 0;
+
+  void index_document_(std::int64_t index);
+  void rebuild_index_();
+};
+
+} // namespace pluss::ai::nodeb

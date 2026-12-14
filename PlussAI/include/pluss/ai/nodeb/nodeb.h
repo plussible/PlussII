@@ -11,6 +11,7 @@
 #include "pluss/ai/nodeb/registry.h"
 #include "pluss/ai/nodeb/io.h"
 #include "pluss/ai/nodeb/embed.h"
+#include "pluss/ai/nodeb/chord.h"
 
 namespace pluss::ai::nodeb {
 

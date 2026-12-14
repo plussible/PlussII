@@ -31,6 +31,7 @@ not part of the public contract.
 | --- | --- | --- |
 | Tokenize, segment sentences, lemmatize, tag, match, recognize entities, parse syntax, or classify text | [`Workflow`](nlp/workflow/Workflow.md) plus [`stage`](nlp/tasks.md) factories | One `Doc` per input text |
 | Inspect annotations already produced | [`Doc`](nlp/core/Doc.md), [`Token`](nlp/core/Token.md), and [`Span`](nlp/core/Span.md) | Host records and extracted text |
+| Search, filter, and vectorize a document collection | [`Chord`](nlp/corpus/Chord.md) | Ranked matches and corpus features |
 | Build count, TF-IDF, or hashing features | [`vectorize::Mapper`](nlp/vectorize/Mapper.md) or [`vectorize::Hasher`](nlp/vectorize/Hasher.md) | Dense or sparse classical feature batches |
 | Learn one context-independent vector per token | [`embed::Embedder`](nlp/embed/Embedder.md) | Static token and mean-pooled document vectors |
 | Learn context-sensitive token vectors or continue a prompt | [`embed::ContextualEmbedder`](nlp/embed/ContextualEmbedder.md) | Per-token contextual vectors, document vectors, or generated tokens |
@@ -411,6 +412,7 @@ rejected by the default loader.
 
 ## Reference Families
 
+- [`Chord`](nlp/corpus/Chord.md): searchable document collections and batch bridges.
 - [`core`](nlp/core.md): `Doc`, annotation records, lexical storage, and the
   custom-stage interface.
 - [`workflow`](nlp/workflow.md): pipeline lifecycle, overloads, reports, and
@@ -429,6 +431,7 @@ rejected by the default loader.
 :hidden:
 
 nlp/core
+nlp/corpus
 nlp/workflow
 nlp/tasks
 nlp/vectorize

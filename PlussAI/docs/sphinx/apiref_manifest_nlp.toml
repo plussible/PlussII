@@ -73,6 +73,13 @@ maxdepth = 2
 children = ["core/Introduction", "core/Doc", "core/Span", "core/Token", "core/Morphology", "core/Lexeme", "core/TextPool", "core/MorphBank", "core/Lexicon", "core/IStage"]
 
 [[family]]
+path = "nlp/corpus"
+page = "api/nlp/corpus.md"
+title = "corpus"
+maxdepth = 2
+children = ["corpus/Chord"]
+
+[[family]]
 path = "nlp/workflow"
 page = "api/nlp/workflow.md"
 title = "workflow"
@@ -131,6 +138,15 @@ children = ["io/Introduction", "io/write_workflow", "io/read_workflow"]
 # ===========================================================================
 #  SYMBOLS
 # ===========================================================================
+
+# --- corpus -------------------------------------------------------------
+[[symbol]]
+qualname = "pluss::ai::nlp::Chord"
+kind = "class"
+family = "nlp/corpus"
+page = "api/nlp/corpus/Chord.md"
+summary = "A searchable collection of annotated documents with corpus statistics, filters, TF-IDF, and embedding bridges."
+methods = []
 
 # --- core ---------------------------------------------------------------
 [[symbol]]

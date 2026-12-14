@@ -367,46 +367,94 @@ bool write_if_changed(const fs::path& path, const std::string& text) {
 
 // ---- commands -----------------------------------------------------------------------------------
 
+struct CommandHelp {
+  std::string_view name;
+  std::string_view text;
+};
+
+constexpr CommandHelp command_help[] = {
+    {"run",
+     "  pluss run [--target name] [-- args]               build and run a program of the project here: pluss.toml, or\n"
+     "                                                     with no file at all, src/ lib/ include/ tests/\n"},
+    {"build",
+     "  pluss build [target ...]                          build the project's targets\n"},
+    {"package",
+     "  pluss package [--out folder] [--suffix name]       lay out and zip the download [package] describes\n"},
+    {"test",
+     "  pluss test [name ...]                             build and run the project's tests, several at once\n"
+     "      --release | --debug | --profile name   --with name | --without name   --jobs N   --build-dir path   --clean   --verbose   -k (keep going)\n"},
+    {"run",
+     "  pluss run program.cpp [more.cpp ...] [-- args]     build each program (a file with main) and run it; the\n"
+     "                                                     .cpp beside each local header it includes is built in\n"
+     "      --release | --debug     build type (default: RelWithDebInfo)\n"
+     "      --verbose               show the build output\n"
+     "      --clean                 discard the cached build first\n"
+     "      --jobs N                how many files to compile at once (default: the cores, up to 8)\n"
+     "      --report[=page.html]    also write one page of everything it printed and showed (tables, plots)\n"
+     "      --parallel              run the programs at the same time (outputs printed whole, in order)\n"},
+    {"check",
+     "  pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)\n"},
+    {"ask",
+     "  pluss ask [--search | --provider ollama|openai --model name] question\n"
+     "                                                     compose supported code, find docs, or ask your model\n"
+     "      --offline | --refresh    use bundled docs only | check the published docs now\n"},
+    {"chronicle",
+     "  pluss chronicle [N] [--include-source] [--stdout]  explain the last failure: what, where, and where to begin\n"
+     "  pluss chronicle -                                  the same for text piped in: program 2>&1 | pluss chronicle -\n"
+     "  pluss chronicle --list | --clear                   the failures kept on this machine (only here) | delete them\n"},
+    {"new",
+     "  pluss new name                                     start a project in a new folder\n"},
+    {"init",
+     "  pluss init [folder]                                write the pluss.toml that a folder's layout stands for\n"},
+    {"kernel",
+     "  pluss kernel install [options]                     add the PlussII C++ kernel to Jupyter and VS Code\n"
+     "  pluss kernel install name                          another kernel beside the others, named (and shown as) name\n"
+     "  pluss kernel check [--fix] [notebook ...]          check the kernel and VS Code, and the notebooks named\n"
+     "  pluss kernel list                                  the installed kernels: name and path\n"
+     "  pluss kernel rename old new                        give a kernel another name\n"
+     "  pluss kernel remove name [name ...]                unregister kernels and delete their libraries\n"
+     "  pluss kernel clean [--yes]                         remove kernels whose download is gone, after asking\n"
+     "  pluss kernel purge [--yes]                         remove every PlussII kernel, after asking\n"},
+    {"setup",
+     "  pluss setup [--dir folder] [--remove]              make `pluss` a command in every new terminal, or undo that\n"},
+    {"doctor",
+     "  pluss doctor                                       check that this machine can build\n"},
+    {"version",
+     "  pluss version                                      print the version\n"},
+    {"help",
+     "  pluss help [command]                               show all commands or help for one command\n"},
+};
+
 void usage() {
-  std::cout << "pluss " << PLUSS_VERSION_STRING << " (" << PLUSS_RELEASE_CHANNEL << ")\n\n"
-            << "  pluss run [--target name] [-- args]               build and run a program of the project here: pluss.toml, or\n"
-            << "                                                     with no file at all, src/ lib/ include/ tests/\n"
-            << "  pluss build [target ...]                          build the project's targets\n"
-            << "  pluss package [--out folder] [--suffix name]       lay out and zip the download [package] describes\n"
-            << "  pluss test [name ...]                             build and run the project's tests, several at once\n"
-            << "      --release | --debug | --profile name   --with name | --without name   --jobs N   --build-dir path   --clean   --verbose   -k (keep going)\n"
-            << "  pluss run program.cpp [more.cpp ...] [-- args]     build each program (a file with main) and run it; the\n"
-            << "                                                     .cpp beside each local header it includes is built in\n"
-            << "      --release | --debug     build type (default: RelWithDebInfo)\n"
-            << "      --verbose               show the build output\n"
-            << "      --clean                 discard the cached build first\n"
-            << "      --jobs N                how many files to compile at once (default: the cores, up to 8)\n"
-            << "      --report[=page.html]    also write one page of everything it printed and showed (tables, plots)\n"
-            << "      --parallel              run the programs at the same time (outputs printed whole, in order)\n"
-            << "  pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)\n"
-            << "  pluss ask [--search | --provider ollama|openai --model name] question\n"
-            << "                                                     compose supported code, find docs, or ask your model\n"
-            << "      --offline | --refresh    use bundled docs only | check the published docs now\n"
-            << "  pluss chronicle [N] [--include-source] [--stdout]  explain the last failure: what, where, and where to begin\n"
-            << "  pluss chronicle -                                  the same for text piped in: program 2>&1 | pluss chronicle -\n"
-            << "  pluss chronicle --list | --clear                   the failures kept on this machine (only here) | delete them\n"
-            << "  pluss new name                                     start a project in a new folder\n"
-            << "  pluss init [folder]                                write the pluss.toml that a folder's layout stands for\n"
-            << "  pluss kernel install [options]                     add the PlussII C++ kernel to Jupyter and VS Code\n"
-            << "  pluss kernel install name                          another kernel beside the others, named (and shown as) name\n"
-            << "  pluss kernel check [--fix] [notebook ...]          check the kernel and VS Code, and the notebooks named\n"
-            << "  pluss kernel list                                  the installed kernels: name and path\n"
-            << "  pluss kernel rename old new                        give a kernel another name\n"
-            << "  pluss kernel remove name [name ...]                unregister kernels and delete their libraries\n"
-            << "  pluss kernel clean [--yes]                         remove kernels whose download is gone, after asking\n"
-            << "  pluss kernel purge [--yes]                         remove every PlussII kernel, after asking\n"
-            << "  pluss setup [--dir folder] [--remove]              make `pluss` a command in every new terminal, or undo that\n"
-            << "  pluss doctor                                       check that this machine can build\n"
-            << "  pluss version                                      print the version\n\n"
+  std::cout << "pluss " << PLUSS_VERSION_STRING << " (" << PLUSS_RELEASE_CHANNEL << ")\n\n";
+  for (const auto& entry : command_help) std::cout << entry.text;
+  std::cout << '\n'
             << "pluss builds programs and pluss.toml projects itself with the C++ compiler (CXX, CXXFLAGS and LDFLAGS are\n"
             << "honoured; on Windows it is clang++); no CMake is needed. A folder with only a CMakeLists.txt is built with CMake,\n"
             << "and PLUSS_USE_CMAKE=1 builds programs with CMake too.\n"
             << "Set PLUSS_CMAKE_ARGS to add arguments to the CMake configure step.\n";
+}
+
+int help(const std::vector<std::string>& args) {
+  if (args.size() == 1) {
+    usage();
+    return 0;
+  }
+  if (args.size() != 2) {
+    std::cerr << "usage: pluss help [command]\n";
+    return 2;
+  }
+  bool found = false;
+  for (const auto& entry : command_help) {
+    if (entry.name == args[1]) {
+      std::cout << entry.text;
+      found = true;
+    }
+  }
+  if (found) return 0;
+  std::cerr << "pluss help: unknown command '" << args[1] << "'\n"
+            << "Run 'pluss help' to see available commands.\n";
+  return 2;
 }
 
 bool is_source(std::string_view arg) {
@@ -2455,7 +2503,8 @@ int command_ask(const std::vector<std::string>& args) {
 
 int main(int argc, char** argv) {
   std::vector<std::string> args(argv + 1, argv + argc);
-  if (args.empty() || args[0] == "help" || args[0] == "--help" || args[0] == "-h") {
+  if (!args.empty() && args[0] == "help") return help(args);
+  if (args.empty() || args[0] == "--help" || args[0] == "-h") {
     usage();
     return args.empty() ? 2 : 0;
   }
