@@ -15,6 +15,11 @@
 #include "doc_command.h"
 #include "ask_compose_plot.h"
 #include "version_command.h"
+
+// The commit a release was built from. A pluss compiled against the headers of an older download has none.
+#ifndef PLUSS_BUILD_REVISION
+#define PLUSS_BUILD_REVISION ""
+#endif
 #include "native_build.h"
 #include "package_command.h"
 #include "project_build.h"
