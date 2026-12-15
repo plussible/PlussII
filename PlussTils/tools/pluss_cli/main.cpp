@@ -2566,7 +2566,7 @@ int command_update(const std::vector<std::string>& args) {
   const std::string base = channel == "steady" ? "https://github.com/plussible/PlussII/releases/latest/download"
                                                : "https://plussible.org/downloads/releases/transient";
   std::optional<std::string> sums;
-  if (const Outcome listed = run_program({"curl", "--fail", "--location", "--silent", "--show-error", "--proto", "=https", "--max-time", "20", base + "/SHA256SUMS.txt"}, true); listed.code == 0)
+  if (const Outcome listed = run_program({"curl", "--fail", "--location", "--silent", "--show-error", "--proto", "=https", "--retry", "3", "--retry-delay", "2", "--max-time", "30", base + "/SHA256SUMS.txt"}, true); listed.code == 0)
     sums = listed.output;
   if (!sums) { std::cerr << "pluss update: could not read the list of releases. Check the network, or download from https://plussible.org/download.\n"; return 1; }
   // The flavour follows what this download is. A folder named like the zip says it (".. -mps", "-cuda", or neither); a copy
@@ -2608,7 +2608,7 @@ int command_update(const std::vector<std::string>& args) {
   }
 #endif
   std::string size;
-  if (const Outcome head = run_program({"curl", "--silent", "--location", "--head", "--max-time", "10", base + "/" + archive->file}, true); head.code == 0) {
+  if (const Outcome head = run_program({"curl", "--silent", "--location", "--head", "--retry", "2", "--max-time", "15", base + "/" + archive->file}, true); head.code == 0) {
     std::string lowered = pluss_cli::ask::lower(head.output);
     std::size_t at = lowered.rfind("content-length:");
     if (at != std::string::npos) {
@@ -2635,7 +2635,7 @@ int command_update(const std::vector<std::string>& args) {
   const auto clean = [&] { std::error_code ignored; fs::remove_all(work, ignored); };
   const fs::path zip = work / archive->file;
   std::cout << "Downloading " << archive->file << " ...\n" << std::flush;
-  if (run_program({"curl", "--fail", "--location", "--silent", "--show-error", "--proto", "=https", "-o", zip.string(), base + "/" + archive->file}, false).code != 0) {
+  if (run_program({"curl", "--fail", "--location", "--silent", "--show-error", "--proto", "=https", "--retry", "3", "--retry-delay", "3", "-o", zip.string(), base + "/" + archive->file}, false).code != 0) {
     std::cerr << "pluss update: the download failed. Nothing was changed.\n"; clean(); return 1;
   }
   std::string digest;
