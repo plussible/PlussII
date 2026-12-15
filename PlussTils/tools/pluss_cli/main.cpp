@@ -55,7 +55,6 @@
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <io.h>
 #include <windows.h>
 #else
 #include <fcntl.h>
@@ -2525,7 +2524,9 @@ void command_version_notices() {
 // unless it is that copy. Nothing is downloaded until the user has said yes to the named file and its size.
 bool stdin_is_terminal() {
 #if defined(_WIN32)
-  return _isatty(0) != 0;
+  // _isatty says yes for the NUL device, which a script passes as input; only a console answers a question.
+  DWORD mode = 0;
+  return GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode) != 0;
 #else
   return isatty(0) != 0;
 #endif

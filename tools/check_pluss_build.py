@@ -428,8 +428,10 @@ if (_docs / "docs.pack").exists() and (_docs / "plot_knowledge.json").exists():
 if os.environ.get("PLUSS_CHECK_UPDATE") == "1":
     where = TOP / "updated"
     flags = ["--channel", "transient", "--cpu", "--dir", str(where), "--no-path"]
-    r = run("update", cwd=TOP)
-    check("update from a build with no channel asks which", r.returncode == 2 and "--channel" in r.stderr, r)
+    # a build made from source has no channel and must be told; one compiled against a download's headers has that one's
+    if run("version", cwd=TOP).stdout.split()[-1:] == ["development"]:
+        r = run("update", cwd=TOP)
+        check("update from a build with no channel asks which", r.returncode == 2 and "--channel" in r.stderr, r)
     r = run("update", *flags, "--check", cwd=TOP)
     check("update --check names the file and the place and downloads nothing", r.returncode == 0 and "plussii-cpp-transient-" in r.stdout and not where.exists(), r)
     r = subprocess.run([PLUSS, "update", *flags], cwd=TOP, env=ENV, capture_output=True, text=True, stdin=subprocess.DEVNULL, errors="replace")
