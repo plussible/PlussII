@@ -4,8 +4,7 @@
 
 `Procedure` is a validated, immutable DAG: a list of named
 [`Step`](../Step.md)s and a list of [`Link`](../Link.md)s connecting their
-named inputs/outputs. It is PlussAI's production coordination layer --
-`PlussAI/PROCEDURE_DESIGN.md` frames the question it answers as "how does
+named inputs/outputs. It is PlussAI's production coordination layer, answering the question "how does
 a deployable system admit data, run the
 right components in the right order, record what happened, enforce safety
 rules, and emit results?", distinct from any one engine's own "how does

@@ -1,7 +1,6 @@
 # apiref_manifest_procedure.toml -- the `pluss::ai::procedure` public framework.
-# `procedure` is PlussAI's cross-engine execution/persistence/routing layer --
-# see PlussAI/PROCEDURE_DESIGN.md for the full design rationale (especially
-# "Public Families" and "Capability Contracts"). It lets a caller wire
+# `procedure` is PlussAI's cross-engine execution/persistence/routing layer.
+# It lets a caller wire
 # `lymph`, `ice`, `nlp`, and raw `nn` components into one named, validated,
 # ordered DAG (`Procedure`), run it once in `Infer`/`Learn`/`Assess` mode,
 # and persist/restore the whole bundle (weights plus wiring) as a single

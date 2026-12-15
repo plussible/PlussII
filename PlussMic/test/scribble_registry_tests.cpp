@@ -1,4 +1,4 @@
-// Registry parity tests (docs/REGISTRY_PARITY_PLAN.md), one function per pass.
+// Registry parity tests, one function per pass.
 
 #include <array>
 #include <cstdint>

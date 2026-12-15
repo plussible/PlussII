@@ -1,4 +1,4 @@
-// R4: operations between two registries (docs/REGISTRY_PARITY_PLAN.md), Catalog's decision D1 for fields. The block
+// R4: operations between two registries, Catalog's decision D1 for fields. The block
 // between the markers is generated from one table by tools/gen_registry_binary.py (edit the table, not the block);
 // detail::RegistryAccess::binary does the matching and aligning, once.
 

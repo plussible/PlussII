@@ -12,7 +12,7 @@
 // ratio/count is also set); a bare struct literal lets a caller write e.g.
 // {.kind = Keep, .growth = ReuseRows} -- silently meaningless, since Keep
 // never looks at growth -- which is exactly the shape
-// LYMPH_REDESIGN_PLAN.md 2.0 rule 4 says earns a factory instead of a bare
+// that earns a factory instead of a bare
 // aggregate literal.
 //
 // Scoped to what this session's own downstream work has actually

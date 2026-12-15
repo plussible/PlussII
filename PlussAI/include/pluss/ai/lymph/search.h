@@ -13,15 +13,14 @@
 #include <utility>
 #include <vector>
 
-// search.h -- Search / search::Result (LYMPH_REDESIGN_PLAN.md phase 5).
+// search.h -- Search / search::Result.
 //
 // A reusable hyperparameter-search configuration wrapping today's old
 // GridAxis/TuneOptions pair behind an object. The deliberate improvement:
 // the trial factory closure builds a
 // full Model (prep stages included), not a bare ModelSpec, so Search::run
 // cross-validates a genuine end-to-end workflow path per trial instead of a raw,
-// unscaled/un-one-hot-encoded model -- closing the scope cut documented in
-// LYMPH_BLUEPRINT.md 8.2.
+// unscaled/un-one-hot-encoded model.
 //
 // Why this can't just call the existing spec-level search helpers: those go
 // through NodeJ's own sweep/tune/probe engine, which only ever builds a bare
@@ -35,7 +34,7 @@
 // each grid cell's Model built on demand via make_model(point) instead of
 // pulled from a pre-built candidate list.
 //
-// Cost model: LYMPH_REDESIGN_PLAN.md 6.2 chose Option A (each trial
+// Cost model: this uses Option A (each trial
 // independently rebuilds and refits its whole Model, prep included, from
 // scratch, per fold) over Option B (hoist prep-fitting out of the trial loop
 // into the fold loop) deliberately -- Option A is exactly the cost
@@ -53,8 +52,7 @@
 // unqualified into pluss::ai::lymph here via ordinary using-declarations
 // (legal for namespace members, unlike the Type::static_method case
 // model.h's header comment documents) so `lymph::GridAxis`/`lymph::
-// GridPoint` read the way LYMPH_REDESIGN_PLAN.md 2's top-level type map
-// describes them, with nothing physically duplicated or moved.
+// GridPoint` read as top-level types, with nothing physically duplicated or moved.
 //
 // search::Result reuses selection::CompareReport/Trial/FitOptions the same
 // way -- search::Result itself lives inside the family namespace
@@ -63,8 +61,8 @@
 // (not yet started), at which point the qualification just drops.
 //
 // Construction goes through lymph::search::grid(...)/search::random(...)
-// or search::build(axes, TuneOptions) per the construction-vs-method rule
-// (LYMPH_REDESIGN_PLAN.md 2.0). Split policy belongs to the Search object;
+// or search::build(axes, TuneOptions) per the construction-vs-method rule.
+// Split policy belongs to the Search object;
 // callers can still pass an explicit SplitOptions to one .run(...) when they
 // intentionally want to override the stored policy.
 // Search's own constructor stays private, friended to the search factories

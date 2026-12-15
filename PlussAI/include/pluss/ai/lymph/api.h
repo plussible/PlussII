@@ -44,7 +44,7 @@
 // holding Model directly made it unnecessary. The public Workflow name now
 // belongs only to the deployable Model + Policy artifact.
 //
-// Redesign in progress (see PlussAI/Lymph/LYMPH_REDESIGN_PLAN.md) -- this
+// Redesign in progress: this
 // remaining per-family skeleton is not wired into the umbrella yet.
 //   select.h         -> Comparison/SelectionResult/Candidate, replaces selection::compare
 

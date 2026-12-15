@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-// builder.h -- Builder (LYMPH_REDESIGN_PLAN.md; Nexus-inspired model
+// builder.h -- Builder (Nexus-inspired model
 // coordinator, requested alongside the Comparison->Benchmark rename).
 //
 // A named collection of in-memory Models, mirroring the role
@@ -44,8 +44,8 @@
 // is intended.
 //
 // Construction still goes through the lowercase `models::builder::`
-// subfamily per the redesign's construction-vs-method rule
-// (LYMPH_REDESIGN_PLAN.md 2.0): `models::builder::build()` for an empty
+// subfamily per the redesign's construction-vs-method rule:
+// `models::builder::build()` for an empty
 // Builder, `models::builder::build({{"name", model}, {"inline", models::...()}})` for
 // Nexus-like construction-time population, or the map/vector overloads for
 // preassembled registries. Builder entries are strictly named; there is no

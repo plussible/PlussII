@@ -9,7 +9,7 @@ namespace pluss::ai::ice {
 
 // Ice's answer to pluss::nn::Schedule (NodeK's nn.Sequential-equivalent) —
 // the one-liner way to compose existing layers into something trainable
-// (ICE_BLUEPRINT.md §4/§6). Owns a real Schedule (composition, not
+// Owns a real Schedule (composition, not
 // inheritance); nothing about the layers is reimplemented, so dropping to
 // raw `pluss::nn::Schedule` at any point costs nothing.
 class Outline final : public Model {

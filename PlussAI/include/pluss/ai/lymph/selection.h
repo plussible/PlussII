@@ -1289,7 +1289,7 @@ class GridPoint {
 //                  internal branch here instead, reached only through
 //                  SearchKind::Random.
 //   - Bayesian/SuccessiveHalving -- not wired through this GridAxis front end
-//     yet (see LYMPH_BLUEPRINT.md Sec 8/9); call probe_specs directly with a
+//     yet; call probe_specs directly with a
 //     custom sampler if you need those today.
 [[nodiscard]] inline SpecTuneResult tune_specs(const std::vector<GridAxis>& axes,
                                                const std::function<ModelSpec(const GridPoint&)>& make_spec,

@@ -12,8 +12,7 @@
 // Originally scoped as staying a plain function (a candidate list looked
 // like a one-shot comparison, not reusable config the way a Search axis
 // list is) -- reversed once it became clear that asymmetry with Search is
-// something a caller has to remember, not predict. See
-// LYMPH_REDESIGN_PLAN.md 3.3/6.
+// something a caller has to remember, not predict.
 //
 // What lands here:
 //   - struct Candidate { std::string name; Model model; TrainOptions

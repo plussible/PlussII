@@ -565,8 +565,7 @@ that supports indefinite curvature
 
 **Location:** new file `pluss/subsp/math/optim_lsr1.h`, plus a new `eigh()` (symmetric
 eigendecomposition) primitive added to `pluss/subsp/math/linalg.h` (no such primitive existed
-anywhere in this SDK before — confirmed via a repo-wide search; `LYMPH_GENERAL_ML_EXPANSION_PLAN.md`
-even lists it as a known gap).
+anywhere in this SDK before — confirmed via a repo-wide search).
 
 **Why this is a "finding" and not just a feature note:** unlike BFGS/LBFGS (used by `septima`)
 and Adam-family methods (used by `septima` and `Minimax`), SR1 does not force

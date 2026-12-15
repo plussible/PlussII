@@ -325,8 +325,7 @@ namespace detail {
 
 } // namespace detail
 
-// ColumnRouter lives in columnrouter.h now (LYMPH_REDESIGN_PLAN.md phase 1
-// move) -- it depends on route()/route_where()/route_remaining()/
+// ColumnRouter lives in columnrouter.h now -- it depends on route()/route_where()/route_remaining()/
 // detail::as_string_views_ above, so it includes this file rather than the
 // other way around. Include "pluss/ai/lymph/columnrouter.h" directly, or
 // pull it in via the api.h umbrella.

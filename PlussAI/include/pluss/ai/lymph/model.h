@@ -4,7 +4,7 @@
 #include "pluss/ai/lymph/factories.h"
 #include "MSharp/IntrusivePtr.h"
 
-// model.h -- Model (LYMPH_REDESIGN_PLAN.md phase 2.5 + 3 + 6).
+// model.h -- Model.
 //
 // Phase 2.5: `Model` becomes the public Lymph handle instead of a plain
 // detail::ModelCore alias. It follows the same cheap-copy shape as table
@@ -768,7 +768,7 @@ namespace cluster {
 namespace decompose {
 // PCA (and friends) as a standalone model in its own right -- distinct from
 // the (not yet built) lymph::stage::pca(...) planned for attaching PCA as
-// one step inside a larger pipeline (LYMPH_REDESIGN_PLAN.md 7.4).
+// one step inside a larger pipeline.
 [[nodiscard]] inline Model pca(DecomposeFamilyOptions options = {}) { return detail::decompose::pca(options); }
 [[nodiscard]] inline Model transformer(DecomposeFamilyOptions options = {}) { return detail::decompose::transformer(options); }
 } // namespace decompose

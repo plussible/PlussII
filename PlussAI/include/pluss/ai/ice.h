@@ -16,6 +16,6 @@
 
 namespace pluss::ai::ice {
 
-// Ice: convenience/training layer over NodeK. See PlussAI/Ice/ICE_BLUEPRINT.md.
+// Ice: convenience/training layer over NodeK.
 
 } // namespace pluss::ai::ice

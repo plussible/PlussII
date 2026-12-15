@@ -8243,8 +8243,7 @@ if (is_numeric_scalar_arg(args[0]) &&
         // detaching the result from the autodiff graph -- Series::clone()
         // registers no backward, unlike Series::contiguous() -- so gradients
         // could never reach a parameter through a narrow_copy(); confirmed in
-        // a real training loop. See PlussAI/Ice/ICE_BLUEPRINT.md's TFT
-        // section for the original repro.
+        // a real training loop.
         return select_range(self, wd, st, len);
       }
 

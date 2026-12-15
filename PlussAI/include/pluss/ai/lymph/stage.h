@@ -10,8 +10,8 @@
 #include <utility>
 
 // Stage -- one preprocessing step attachable to a Model via
-// Model::append(Stage, Route). See LYMPH_REDESIGN_PLAN.md 2 for why
-// this is named Stage rather than Prep: lymph::prep:: (prep.h) already owns
+// Model::append(Stage, Route). It is
+// named Stage rather than Prep because lymph::prep:: (prep.h) already owns
 // a real, unrelated namespace of standalone fittable transformer objects
 // (StandardScaler, OneHotEncoder, ...) with their own .learn(frame)/
 // .map(frame); reusing those same factory names for a second, unrelated

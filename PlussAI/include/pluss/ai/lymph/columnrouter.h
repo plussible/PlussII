@@ -11,11 +11,11 @@
 #include <vector>
 
 // Route, relocated out of common.h into its own per-concern file
-// (LYMPH_REDESIGN_PLAN.md phase 1: pure move, no behavior change). The one
+// (a pure move, no behavior change). The one
 // real change: construction moves off static methods on the class
 // (old ColumnRouter::names(...), ::where(...), ::remaining_of(...)) into the
 // prep::route family surface, per the construction-vs-method
-// rule (LYMPH_REDESIGN_PLAN.md 2.0 rule 2) -- `Type::factory()` syntax
+// rule -- `Type::factory()` syntax
 // forces the left of `::` to match the class name exactly, so it can never
 // be lowercased; the class itself now keeps no construction of its own,
 // only .resolve(...) and .with_remainder(...).

@@ -371,9 +371,8 @@ protected:
   //
   // A module that violates this (registers before allocating) fails loudly
   // here, at construction time, instead of silently training with dead
-  // gradients -- see PlussAI/Ice/ICE_BLUEPRINT.md for the incident this
-  // replaced (a class that got the order backwards trained without error
-  // but never learned anything).
+  // gradients (a class that gets the order backwards trains without error
+  // but never learns anything).
   Series& parameter_record(std::string name, Series& series) {
     PLUSS_CHECK(
         series.defined(),

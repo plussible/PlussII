@@ -1,4 +1,4 @@
-// R3: reductions (docs/REGISTRY_PARITY_PLAN.md). The block between the markers is generated from one table by
+// R3: reductions. The block between the markers is generated from one table by
 // tools/gen_registry_reduce.py (edit the table, not the block). Axis::State gives each field's own value from its
 // Slot method, run side by side when that pays; Axis::Field is Catalog's cross-key reduction over the fields' numbers.
 

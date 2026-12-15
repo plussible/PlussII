@@ -162,7 +162,7 @@ public:
 
   // Model::append(prep::Stage, prep::Route) -- the one method the redesign
   // replaces the 16 builders above with (kept, unmodified, alongside this
-  // one per LYMPH_REDESIGN_PLAN.md phase 2: nothing above breaks while this
+  // one, so that nothing above breaks while this
   // gets proven out). Deliberately does not resolve `router` here: .append()
   // is always called before any DataFrame exists (at model-building time),
   // so resolution is deferred to whichever learn_(...) overload first sees

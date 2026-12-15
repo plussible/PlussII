@@ -13,9 +13,6 @@ pages. The old page counts below are historical inventory measurements, not a
 claim that every current public method has a matching page. Documentation
 coverage needs a separate source-to-doc audit before publishing parity claims.
 
-The adopted storage, domain, and policy direction is recorded in
-`ARCHITECTURE_BLUEPRINT.md`.
-
 ## Implementation progress
 
 - The final 11 Stream name gaps from the Shelf comparison are implemented:
@@ -307,8 +304,6 @@ kind, and operation-family planning in shared `PlussMic/src/common` policy
 utilities, along with reusable domain and selection helpers. Registry performs
 mixed-kind bookkeeping, then uses those same plans and delegates compatible
 operations to Catalog. It must not maintain separate raggedness semantics.
-The decisions and acceptance gates are in
-[`ARCHITECTURE_BLUEPRINT.md`](ARCHITECTURE_BLUEPRINT.md).
 
 DataFrame has 201 pages. Catalog lacks 122 of them by name, Registry lacks 144.
 The kindle and scribble classes also have pages DataFrame does not (these are

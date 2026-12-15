@@ -41,8 +41,7 @@ There is no way to select a specific GPU by index, and no distributed or
 multi-GPU training support. The underlying engine (`nn`/CodeM) has no
 per-device addressing or collective-communication backend at all yet, so
 there is nothing here for a convenience layer to wrap -- this is a gap in
-the engine `ice` sits on, not a missing `ice` convenience. See
-`PlussAI/Ice/ICE_BLUEPRINT.md` for the full reasoning.
+the engine `ice` sits on, not a missing `ice` convenience.
 
 ## Reading Order
 

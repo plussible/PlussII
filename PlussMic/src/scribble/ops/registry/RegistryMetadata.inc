@@ -1,4 +1,4 @@
-// R1: metadata and the state labels (docs/REGISTRY_PARITY_PLAN.md). Every method goes through the bookkeeping in
+// R1: metadata and the state labels. Every method goes through the bookkeeping in
 // RegistryRouter.inc: label queries read the router's view, label edits run as row operations on it.
 
 namespace {

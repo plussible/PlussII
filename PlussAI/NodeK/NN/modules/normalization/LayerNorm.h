@@ -16,7 +16,7 @@ struct LayerNormOptions {
 // + bias, mean/var computed per-row over the last `normalized_size`
 // elements. Promoted out of ice::models::TemporalFusionTransformer's
 // originally-private building blocks (Ice/models/ts/tft_blocks.h) once a
-// second consumer needed it -- see ICE_BLUEPRINT.md's centralization note.
+// second consumer needed it.
 // Forward/reverse run through Series::layer_norm's single fused tape node
 // rather than this file's own mean/sub/var/rsqrt/mul/mul/add chain.
 class PLUSS_API LayerNormImpl final : public Module {

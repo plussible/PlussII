@@ -9,8 +9,7 @@ for a plain chain of layers). None of the `models_ts`/`models_nlp`/
 `models_rl` catalog entries derive from it; their own training shapes
 (multi-tensor batches, architecture discovered from data, full-batch
 training, a different convergence rule) don't fit `Model`'s generic
-single-`Series`-in/single-`Series`-out, mini-batch assumption -- see
-`PlussAI/Ice/ICE_BLUEPRINT.md` Phase 2 for why.
+single-`Series`-in/single-`Series`-out, mini-batch assumption.
 
 ## The Override Ladder
 

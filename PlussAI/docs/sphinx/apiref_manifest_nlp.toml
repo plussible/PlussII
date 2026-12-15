@@ -1,7 +1,6 @@
 # apiref_manifest_nlp.toml -- the `pluss::ai::nlp` public framework.
 # `nlp` is the public alias for PlussAI's text/NLP engine, internally named
-# `nodeb` (see PlussAI/NodeB/NODEB_BLUEPRINT.md for the full design
-# rationale -- `namespace nlp = ::pluss::ai::nodeb;` in
+# `nodeb` (`namespace nlp = ::pluss::ai::nodeb;` in
 # PlussAI/include/pluss/ai/nlp.h is the exact alias). Drive the toolchain at
 # this file with
 #   python3 apiref.py <cmd> --manifest apiref_manifest_nlp.toml

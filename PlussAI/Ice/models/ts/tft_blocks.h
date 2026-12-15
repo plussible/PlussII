@@ -9,8 +9,8 @@
 // elu/LayerNorm/Embedding used to live here too, but were promoted to
 // pluss::ai::nn:: (PlussAI/NodeK/NN/modules/activation/Activation.h,
 // normalization/LayerNorm.h, embedding/Embedding.h) once a second consumer
-// (ice::models::DeepAR) needed them -- see ICE_BLUEPRINT.md's
-// centralization note. This header now only holds pieces that are
+// (ice::models::DeepAR) needed them, so shared pieces live in one
+// place. This header now only holds pieces that are
 // genuinely specific to TFT's own architecture.
 
 #include "pluss/ai/ice/models/ts/temporal_fusion_transformer.h"

@@ -1,6 +1,6 @@
 # apiref_manifest_ice.toml -- the `pluss::ai::ice` public framework.
-# `ice` is PlussAI's convenience/training layer over `nn` (NodeK) -- see
-# PlussAI/Ice/ICE_BLUEPRINT.md for the full design rationale. It plays two
+# `ice` is PlussAI's convenience/training layer over `nn` (NodeK).
+# It plays two
 # roles: a PyTorch-Lightning-shaped trainer (Model/Outline/Coach/Recipe --
 # public alias TrainOptions -- remove the hand-written optimizer-wiring/
 # training-loop/checkpointing boilerplate) and a PyTorch-Forecasting-shaped

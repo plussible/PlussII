@@ -28,9 +28,8 @@ from a [`TimeSeriesDataSet`](../../data/TimeSeriesDataSet.md)-backed
 `decoder_inputs`/`encoder_target` as ordinary named fields here, read via
 `field`/`has`, not through `inputs`. None of the `models_ts` catalog
 entries themselves go through `Model`/`Batch` this way -- their own
-`learn`/`predict`/`assess` take their own `*Batch` types directly (see
-`PlussAI/Ice/ICE_BLUEPRINT.md` Phase 2 for why they don't fit `Model`'s
-generic shape) -- this general field path exists for a hand-written
+`learn`/`predict`/`assess` take their own `*Batch` types directly because they don't fit `Model`'s
+generic shape -- this general field path exists for a hand-written
 `Model` subclass built around the same multi-tensor data, not for the
 catalog entries.
 

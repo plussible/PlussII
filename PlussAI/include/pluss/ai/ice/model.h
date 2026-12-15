@@ -35,7 +35,7 @@ struct TrainingReport {
   std::string stop_reason{};
 };
 
-// The generic escape hatch (ICE_BLUEPRINT.md §4): define parameters plus
+// The generic escape hatch: define parameters plus
 // forward/loss, get learn/infer/assess/save/load for free. `ice::Outline`
 // is the common-case convenience built on top of this for models that are
 // just a chain of existing layers; `Model` is for anything else.

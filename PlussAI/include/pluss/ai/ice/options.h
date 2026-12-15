@@ -11,7 +11,7 @@
 namespace pluss::ai::ice {
 
 // Enum, not string: picking the wrong optimizer/loss is a compile error, not
-// a runtime surprise discovered mid-training (see ICE_BLUEPRINT.md §3 — a
+// a runtime surprise discovered mid-training (a
 // deliberate tradeoff of a longer type name for compiler-checked correctness,
 // with IDE completion easing the typing cost).
 enum class OptimizerKind : std::uint8_t {
@@ -95,7 +95,7 @@ struct CheckpointPolicy {
 
 // Reuses pluss::nn::optim's own clip/diagnostics types directly rather than
 // re-declaring parallel ice-native ones — same object model underneath,
-// no translation cost if a caller drops to raw NodeK (ICE_BLUEPRINT.md §3.2).
+// no translation cost if a caller drops to raw NodeK.
 struct ExecutionPolicy {
   pluss::nn::optim::GradientClipOptions grad_clip{
       .mode = pluss::nn::optim::GradientClipMode::ByNorm,

@@ -18,8 +18,8 @@ namespace pluss::ai::ice::models {
 // forecasting architecture combining variable selection, an LSTM
 // encoder/decoder, static-covariate-conditioned gating throughout, and a
 // causal self-attention layer for long-range dependencies, with quantile
-// (not point) forecasts as output. ice's first `ice::models::` entry (see
-// ICE_BLUEPRINT.md §8 Phase 4/5) — the "pre-built niche model, customize to
+// (not point) forecasts as output. ice's first `ice::models::` entry —
+// the "pre-built niche model, customize to
 // your spec" half of ice's mandate, sitting on top of the generic Phase 1-3
 // foundation (`ice::make_optimizer`) the same way `ice::Model`/`Outline` do.
 //

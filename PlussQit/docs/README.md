@@ -5,7 +5,6 @@ per-operation chapters. The root-level Markdown files retained here are
 internal authoring standards, engineering records, and migration notes; Sphinx
 excludes them from the published site.
 
-- Parity roadmap: `ParityRoadmap.md`
 - Method surface codegen: `Codegen_MethodSurface.md`
 - Patch 54 method surface: `Patch54_MethodSurface.md`
 - Patch 55: indexing+mask+logical: `Patch55_IndexingAndMasks.md`

@@ -1,4 +1,4 @@
-// R2: per-field operations (docs/REGISTRY_PARITY_PLAN.md). The block between the markers is generated from one table by
+// R2: per-field operations. The block between the markers is generated from one table by
 // tools/gen_registry_fieldwise.py (edit the table, not the block); every operation is a Catalog call for the typed fields and a Slot call (under the resolved
 // kinds policy) for fields of mixed kinds, joined by detail::RegistryAccess::fieldwise.
 

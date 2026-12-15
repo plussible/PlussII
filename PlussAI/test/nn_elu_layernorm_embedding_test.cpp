@@ -1,7 +1,7 @@
 // Correctness coverage for pluss::ai::nn::Elu/LayerNorm/Embedding --
 // promoted out of ice::models::TemporalFusionTransformer's originally
-// private building blocks once a second consumer needed them (see
-// ICE_BLUEPRINT.md's centralization note). Checks the actual math, not
+// private building blocks once a second consumer needed them).
+// Checks the actual math, not
 // just "constructs and runs".
 #include <pluss/nn.h>
 #include <pluss/pluss.h>

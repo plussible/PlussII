@@ -239,7 +239,7 @@ the guide).
 C1 and C2 (bookkeeping first, then delegate; no public round trip): every pass delegates through the router or Catalog's own
 accessor. C3 (results stay scribble): reductions give a Slot, `unsqueeze` an Axel, only `tabelize` a DataFrame. C4 and C6 (value,
 null, absent distinct; row identity is Catalog's): `present`/`absent`, the drop family and the row operations treat an absent
-state as neither null nor flagged. C5 (declared contracts): each pass's notes in `REGISTRY_PARITY_PLAN.md`. C7 and C8 (one policy
+state as neither null nor flagged. C5 (declared contracts): noted with each pass. C7 and C8 (one policy
 system; kinds policy resolved passed > carried > default): the ragged policy and `Policy::Kinds` everywhere that reads values.
 C9 (family checks): the drop family, the label levels, grouping with kind-aware keys. C10 (same names): this audit. C11 (tests):
 each pass compares with Catalog by fingerprint and has mixed-field cases. C12 (`pluss::Error` only; one- or two-word names;

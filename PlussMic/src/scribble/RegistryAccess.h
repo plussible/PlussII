@@ -1,7 +1,7 @@
 #pragma once
 
-// Internal: the one place Registry does its bookkeeping before it delegates (ARCHITECTURE_BLUEPRINT.md, storage and
-// delegation). Every Registry method builds results, carries state labels and policies, resolves policies, reaches
+// Internal: the one place Registry does its bookkeeping before it delegates.
+// Every Registry method builds results, carries state labels and policies, resolves policies, reaches
 // Catalog and gathers rows through these functions; none of it is repeated in a method. Not public API.
 
 #include <functional>

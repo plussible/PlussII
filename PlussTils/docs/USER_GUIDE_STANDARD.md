@@ -88,7 +88,7 @@ Every guide page contains, in this order:
 
 ## 7. Terminology and names
 
-- Use the canonical public spellings from `docs/DOC_PLAN.md`. Do not present
+- Use the canonical public spellings. Do not present
   retired spellings.
 - A term is defined once, at first use, in the guide page where it is first
   needed. Later pages link back rather than redefining it.

@@ -15,7 +15,7 @@ constexpr std::int64_t kCurrentSchema = 1;
 // NodeB's own artifact formats (PlussAI/NodeB/io/io_detail.cpp). Ice can't
 // depend on NodeB (NodeB depends on ice, never the reverse), so this is a
 // deliberate small duplication of an already-trivial primitive rather than
-// a shared dependency in either direction — see ICE_BLUEPRINT.md §9.2.
+// a shared dependency in either direction.
 [[nodiscard]] std::uint64_t fnv1a64(std::string_view data) noexcept {
   constexpr std::uint64_t kOffsetBasis = 14695981039346656037ull;
   constexpr std::uint64_t kPrime = 1099511628211ull;

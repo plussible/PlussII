@@ -90,8 +90,7 @@ struct EluOptions {
 // Series::elu's single fused reverse node rather than a hand-composed
 // relu/clamp_max/exp/sub/mul chain. Promoted out of
 // ice::models::TemporalFusionTransformer's originally-private building
-// blocks (Ice/models/ts/tft_blocks.h) once a second consumer needed it --
-// see ICE_BLUEPRINT.md's centralization note.
+// blocks (Ice/models/ts/tft_blocks.h) once a second consumer needed it.
 class PLUSS_API EluImpl final : public Module {
 public:
   explicit EluImpl(EluOptions options) : options_(options) {}
