@@ -100,6 +100,35 @@ int main() {
   okay &= require(manifest_restored.load(docs / "manifest.bin"), "reload manifest-only index");
   found = manifest_restored.rank("Series::new", 1);
   okay &= require(!found.empty() && found[0]->slug == "qit/api/series/new", "search cached manifest-only index");
+  // Retrieval on a small index of its own: names taken apart, other words for an operation, swapped letters.
+  {
+    using pluss_cli::ask::identifier_parts;
+    const auto known = [](const std::string& word) { return word == "mean" || word == "ing"; };
+    okay &= require(identifier_parts("movmean", known) == std::vector<std::string>{"mov", "mean"}, "split a joined name");
+    okay &= require(identifier_parts("moving", known) == std::vector<std::string>{"moving"}, "keep a word's ending");
+    okay &= require(identifier_parts("DirectStepModel", known) == std::vector<std::string>{"direct", "step", "model"},
+                    "split a class name");
+    okay &= require(pluss_cli::ask::edit_distance("movmaen", "movmean", 7) == 1, "a swap is one typo");
+
+    std::string small = "PLASKIDX1";
+    u32(small, 3);
+    row(small, "mean", "Series Series::mean() const");
+    row(small, "movmean", "Series Series::movmean(std::int64_t window) const");
+    row(small, "movmax", "Series Series::movmax(std::int64_t window) const");
+    u32(small, 1);
+    field(small, "mean"); u32(small, 2); u32(small, 0); u16(small, 5); u32(small, 1); u16(small, 5);
+    std::ofstream(docs / "small.bin", std::ios::binary) << small;
+    pluss_cli::ask::SearchIndex ranked;
+    okay &= require(ranked.load(docs / "small.bin"), "load ranking index");
+    for (const char* question : {"rolling mean of a Series", "moving average over a Series"}) {
+      const auto best = ranked.rank(question, 1);
+      okay &= require(!best.empty() && best[0]->slug == "qit/api/series/movmean", question);
+    }
+    const auto plain = ranked.rank("mean of a Series", 1);
+    okay &= require(!plain.empty() && plain[0]->slug == "qit/api/series/mean", "the plain method stays first");
+    const auto misspelt = ranked.suggest("Series::movmaen");
+    okay &= require(misspelt && misspelt->slug == "qit/api/series/movmean", "suggest past a swap");
+  }
   const fs::path algorithms = root / "share/pluss/ask/algorithms";
   fs::create_directories(algorithms);
   std::ofstream(algorithms / "index.json") << R"(["solver.json"])";

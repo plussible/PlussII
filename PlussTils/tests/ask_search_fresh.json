@@ -1,0 +1,78 @@
+[
+ {
+  "query": "smallest value in each sliding window of a Series",
+  "expected": "qit/api/series-stat/movmin"
+ },
+ {
+  "query": "rolling variance of a Series",
+  "expected": "qit/api/series-stat/movvar"
+ },
+ {
+  "query": "natural logarithm of every Series element",
+  "expected": "qit/api/series/log"
+ },
+ {
+  "query": "exponential of a Series",
+  "expected": "qit/api/series/exp"
+ },
+ {
+  "query": "square root of each value in a Series",
+  "expected": "qit/api/series/sqrt"
+ },
+ {
+  "query": "absolute values of a Series",
+  "expected": "qit/api/series/abs"
+ },
+ {
+  "query": "flatten a Series to one dimension",
+  "expected": "qit/api/series/flatten"
+ },
+ {
+  "query": "median of a Series",
+  "expected": "qit/api/series/median"
+ },
+ {
+  "query": "variance of a Series",
+  "expected": "qit/api/series/var"
+ },
+ {
+  "query": "pick Series elements by their indices",
+  "expected": "qit/api/series/index_select"
+ },
+ {
+  "query": "which values of a Series are greater than another",
+  "expected": "qit/api/series/gt"
+ },
+ {
+  "query": "get the first rows of a DataFrame",
+  "expected": "mic/api/dataframe/head"
+ },
+ {
+  "query": "last few rows of a DataFrame",
+  "expected": "mic/api/dataframe/tail"
+ },
+ {
+  "query": "count missing values in each DataFrame column",
+  "expected": "mic/api/dataframe/isnull"
+ },
+ {
+  "query": "save a DataFrame as parquet",
+  "expected": "mic/api/dataframe/save_parquet"
+ },
+ {
+  "query": "rename a feature of a DataFrame",
+  "expected": "mic/api/dataframe/rename"
+ },
+ {
+  "query": "draw a heatmap",
+  "expected": "pl/api/flash/heatmap"
+ },
+ {
+  "query": "histogram plot with flash",
+  "expected": "pl/api/flash/histplot"
+ },
+ {
+  "query": "show a box plot",
+  "expected": "pl/api/flash/boxplot"
+ }
+]

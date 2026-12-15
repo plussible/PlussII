@@ -1,0 +1,114 @@
+[
+ {
+  "query": "rolling mean of a Series",
+  "expected": "qit/api/series-stat/movmean"
+ },
+ {
+  "query": "moving average over a Series",
+  "expected": "qit/api/series-stat/movmean"
+ },
+ {
+  "query": "sliding window sum of a Series",
+  "expected": "qit/api/series-stat/movsum"
+ },
+ {
+  "query": "rolling maximum of a Series",
+  "expected": "qit/api/series-stat/movmax"
+ },
+ {
+  "query": "moving standard deviation of a Series",
+  "expected": "qit/api/series-stat/movstd"
+ },
+ {
+  "query": "running total of a Series",
+  "expected": "qit/api/series/cumsum"
+ },
+ {
+  "query": "running product of Series values",
+  "expected": "qit/api/series/cumprod"
+ },
+ {
+  "query": "position of the largest value in a Series",
+  "expected": "qit/api/series/argmax"
+ },
+ {
+  "query": "which Series entries are infinite",
+  "expected": "qit/api/series/isinf"
+ },
+ {
+  "query": "k largest elements of a Series",
+  "expected": "qit/api/series/topk"
+ },
+ {
+  "query": "distinct values of a Series",
+  "expected": "qit/api/series/unique"
+ },
+ {
+  "query": "change the shape of a Series",
+  "expected": "qit/api/series/reshape"
+ },
+ {
+  "query": "swap the rows and columns of a Series",
+  "expected": "qit/api/series/transpose"
+ },
+ {
+  "query": "sorting a Series",
+  "expected": "qit/api/series/sort"
+ },
+ {
+  "query": "differences between consecutive Series elements",
+  "expected": "qit/api/series/diff"
+ },
+ {
+  "query": "percentiles of a Series",
+  "expected": "qit/api/series/quantile"
+ },
+ {
+  "query": "standard deviation of a Series",
+  "expected": "qit/api/series/std"
+ },
+ {
+  "query": "cumulative sums in a Series",
+  "expected": "qit/api/series/cumsum"
+ },
+ {
+  "query": "summary statistics of a DataFrame",
+  "expected": "mic/api/dataframe/describe"
+ },
+ {
+  "query": "load a CSV file into a DataFrame",
+  "expected": "mic/api/dataframe/load_csv"
+ },
+ {
+  "query": "write a DataFrame to CSV",
+  "expected": "mic/api/dataframe/save_csv"
+ },
+ {
+  "query": "make a pivot table from a DataFrame",
+  "expected": "mic/api/dataframe/pivot_table"
+ },
+ {
+  "query": "merging two catalogs",
+  "expected": "mic/api/catalog/merge"
+ },
+ {
+  "query": "add a legend to a Pane",
+  "expected": "pl/api/pane/legend"
+ },
+ {
+  "query": "set the title of a Pane",
+  "expected": "pl/api/pane/title"
+ },
+ {
+  "query": "run a loop in parallel with parfor",
+  "expected": "tils/api/parallel-parfor"
+ },
+ {
+  "query": "rolling mean over a Timeline",
+  "expected": "qit/api/timeline-index/rolling_mean"
+ },
+ {
+  "query": "argsort a Note",
+  "expected": "qit/api/note/argsort"
+ }
+]
