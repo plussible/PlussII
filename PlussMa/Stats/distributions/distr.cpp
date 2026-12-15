@@ -1,3 +1,4 @@
+// Adopted in part from randraw.m (Alex Bar-Guy); license in NOTICE.md.
 #include "bessel_k.h"
 #include "pluss/subsp/stats/distr.h"
 #include "pluss/subsp/stats/rng.h"
