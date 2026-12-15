@@ -99,28 +99,10 @@ Roots: for one lane pluss is slower (0.4 ms against 0.01 ms for brentq, call ove
 
 Smooth minimisation: `septima` with L-BFGS reaches a far smaller objective than scipy's `L-BFGS-B` (5e-20 against 1e-11 at n = 10) but takes 7 times (n = 10) and 5.9 times (n = 100) longer. `optima` converges on the 10-variable Rosenbrock (objective 2e-7) where scipy's `BFGS` stops in a local minimum at 3.99; on the 100-variable problem `optima` does not converge within its 100 iterations (objective 82) while `BFGS` does. On the constrained ball problem both agree and the times are level.
 
-## The older MATLAB-style reports
+## MATLAB
 
-[OPTIMA_CLONE_PARITY_BENCHMARKING.md](OPTIMA_CLONE_PARITY_BENCHMARKING.md), the structured and pathology reports and
-[OPTIMIZER_BENCHMARKING.md](OPTIMIZER_BENCHMARKING.md) were written against MATLAB-style baselines. MATLAB and Octave are not
-installed on this machine, so **no comparison with MATLAB was run** and none of those baselines was re-measured. Only the
-standing GARCH slice was re-run with the existing `plussma_optima_clone_parity_bench` (same executable, current source):
-
-| N | Solver | Exit | Iterations | Objective | Time ms |
-|---:|---|---|---:|---:|---:|
-| 40 | SequentialQP | Converged | 40 | 13.763136 | 172 |
-| 40 | InternalProtocol | Converged | 16 | 13.763176 | 82 |
-| 40 | NelderMead | Converged | 419 | 13.763136 | 458 |
-| 40 | DE_PRMM | Converged | 25 | 13.763136 | 597 |
-| 200 | SequentialQP | Converged | 16 | 67.826185 | 472 |
-| 200 | InternalProtocol | Converged | 15 | 67.826185 | 471 |
-| 800 | SequentialQP | Converged | 21 | 342.300668 | 2 201 |
-| 800 | InternalProtocol | Converged | 20 | 342.300668 | 2 175 |
-
-The older report says tiers above N = 40 were too slow for a standing run; N = 200 and N = 800 now complete in under 2.5 s.
-Not re-run: the structured, pathology and working-set benchmarks, `septima` against `torch::optim::LBFGS` (the downstream
-reproduction in `OPTIMIZER_BENCHMARKING.md`), the derivative-free solvers against scipy's `differential_evolution` and
-`minimize(method="Nelder-Mead")`, and any constrained nonlinear problem beyond the one above.
+The same problems against MATLAB's Optimization Toolbox, and the GARCH slice of the older Optima clone-parity report, are in
+[OPTIM_MATLAB_BENCHMARKING.md](OPTIM_MATLAB_BENCHMARKING.md). That report also lists which older MATLAB-style baselines could not be re-measured.
 
 ## Not measured
 

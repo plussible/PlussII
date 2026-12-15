@@ -130,6 +130,13 @@ int main(int argc, char **argv) {
       const auto r = qp::solve(P, q, mat(a, n + 1, n), vec(lo), vec(hi));
       return Outcome{r.objective.item<double>(), static_cast<double>(r.iterations), r.converged};
     });
+    // the same simplex problem with tolerances of 1e-9: the defaults (1e-5) leave the constraints violated by about 1e-4
+    qp::Options tight;
+    tight.abs_tol = 1e-9; tight.rel_tol = 1e-9; tight.max_iters = 20000;
+    run("qp_simplex_" + tag + "_tight", n >= 200 ? 5 : 15, [&] {
+      const auto r = qp::solve(P, q, mat(a, n + 1, n), vec(lo), vec(hi), tight);
+      return Outcome{r.objective.item<double>(), static_cast<double>(r.iterations), r.converged};
+    });
   }
 
   // Root finding: x^3 - x - k = 0 for many values of k at once (pluss solves all lanes together).

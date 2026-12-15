@@ -1,0 +1,88 @@
+| case | solver | ms | objective | converged | vs pluss objective |
+|---|---|---:|---:|---|---|
+| lp_ipm_50x100 | pluss | 36.97 | -202.1392 | yes |  |
+| lp_ipm_50x100 | matlab linprog interior-point | 11.04 | -202.1392 | yes | same |
+| lp_ipm_50x100 | scipy highs-ipm | 4.57 | -202.1392 | yes | same |
+| lp_simplex_50x100 | pluss | 11.58 | -202.1392 | yes |  |
+| lp_simplex_50x100 | matlab linprog dual-simplex | 13.94 | -202.1392 | yes | same |
+| lp_simplex_50x100 | scipy highs-ds | 2.874 | -202.1392 | yes | same |
+| lp_ipm_200x400 | pluss | 124.2 | -846.95245 | yes |  |
+| lp_ipm_200x400 | matlab linprog interior-point | 219.6 | -846.95245 | yes | same |
+| lp_ipm_200x400 | scipy highs-ipm | 62.63 | -846.95245 | yes | same |
+| lp_simplex_200x400 | pluss | 478.9 | -846.95245 | yes |  |
+| lp_simplex_200x400 | matlab linprog dual-simplex | 26.62 | -846.95245 | yes | same |
+| lp_simplex_200x400 | scipy highs-ds | 29.89 | -846.95245 | yes | same |
+| lp_ipm_500x1000 | pluss | 734.5 | -2024.3159 | yes |  |
+| lp_ipm_500x1000 | matlab linprog interior-point | 3446 | -2024.3159 | yes | same |
+| lp_ipm_500x1000 | scipy highs-ipm | 542.2 | -2024.3159 | yes | same |
+| lp_simplex_500x1000 | pluss | 2.021e+04 | -2024.3159 | yes |  |
+| lp_simplex_500x1000 | matlab linprog dual-simplex | 154.8 | -2024.3159 | yes | same |
+| lp_simplex_500x1000 | scipy highs-ds | 232.5 | -2024.3159 | yes | same |
+| milp_knapsack_24 | pluss | 3292 | -712 | yes |  |
+| milp_knapsack_24 | matlab intlinprog | 22.76 | -712 | yes | same |
+| milp_knapsack_24 | scipy highs | 25.58 | -712 | yes | same |
+| milp_knapsack_40 | pluss | 9204 | -1153 | yes |  |
+| milp_knapsack_40 | matlab intlinprog | 14.69 | -1153 | yes | same |
+| milp_knapsack_40 | scipy highs | 33.12 | -1153 | yes | same |
+| qp_box_50 | pluss | 1.632 | -19.539796 | yes |  |
+| qp_box_50 | matlab quadprog | 2.734 | -19.539796 | yes | same |
+| qp_box_50 | scipy L-BFGS-B | 2.472 | -19.539796 | yes | same |
+| qp_simplex_50 | pluss | 7.927 | -1.7715852 | yes |  |
+| qp_simplex_50 | matlab quadprog | 1.872 | -1.7675898 | yes | differs: pluss lower |
+| qp_simplex_50 | scipy SLSQP | 1.786 | -1.7675898 | yes | differs: pluss lower |
+| qp_box_200 | pluss | 11.71 | -89.264092 | yes |  |
+| qp_box_200 | matlab quadprog | 4.237 | -89.264094 | yes | same |
+| qp_box_200 | scipy L-BFGS-B | 3.794 | -89.264094 | yes | same |
+| qp_simplex_200 | pluss | 128.2 | -3.698218 | yes |  |
+| qp_simplex_200 | matlab quadprog | 4.587 | -3.6223854 | yes | differs: pluss lower |
+| qp_simplex_200 | scipy SLSQP | 127.5 | -3.6223854 | yes | differs: pluss lower |
+| roots_illinois_1 | pluss | 0.4025 | 4.4408921e-16 | yes |  |
+| roots_illinois_1 | matlab fzero loop | 1.067 | 3.7747583e-15 | yes | same |
+| roots_illinois_1 | scipy brentq loop | 0.01008 | 3.7747583e-15 | yes | same |
+| roots_newton_1 | pluss | 0.2969 | 2.220446e-16 | yes |  |
+| roots_newton_1 | matlab fsolve (sparse Jacobian) | 3.79 | 1.5278008e-08 | yes | same |
+| roots_newton_1 | scipy newton | 0.09092 | 2.220446e-16 | yes | same |
+| roots_illinois_1000 | pluss | 10.58 | 2.8421709e-13 | yes |  |
+| roots_illinois_1000 | matlab fzero loop | 11.31 | 9.1205266e-10 | yes | same |
+| roots_illinois_1000 | scipy brentq loop | 9.906 | 4.4110493e-11 | yes | same |
+| roots_newton_1000 | pluss | 0.5823 | 5.6843419e-14 | yes |  |
+| roots_newton_1000 | matlab fsolve (sparse Jacobian) | 2.548 | 5.1883516e-08 | yes | same |
+| roots_newton_1000 | scipy newton | 0.2168 | 5.6843419e-14 | yes | same |
+| roots_illinois_100000 | pluss | 555.2 | 6.2527761e-13 | yes |  |
+| roots_illinois_100000 | matlab fzero loop | 1056 | 1.0571739e-09 | yes | same |
+| roots_illinois_100000 | scipy brentq loop | 985.9 | 4.456524e-11 | yes | same |
+| roots_newton_100000 | pluss | 28.77 | 1.1368684e-13 | yes |  |
+| roots_newton_100000 | matlab fsolve (sparse Jacobian) | 43.25 | 1.1527951e-08 | yes | same |
+| roots_newton_100000 | scipy newton | 14.7 | 5.6843419e-14 | yes | same |
+| rosenbrock_septima_lbfgs_10 | pluss | 49.54 | 5.3404276e-20 | yes |  |
+| rosenbrock_septima_lbfgs_10 | matlab fminunc quasi-newton | 10.18 | 4.3787971e-10 | yes | same |
+| rosenbrock_septima_lbfgs_10 | scipy L-BFGS-B | 6.932 | 1.0440877e-11 | yes | same |
+| rosenbrock_optima_10 | pluss | 13.25 | 1.8023062e-07 | yes |  |
+| rosenbrock_optima_10 | matlab fmincon interior-point | 55.94 | 6.3266649e-16 | yes | same |
+| rosenbrock_optima_10 | matlab fmincon sqp | 11.82 | 1.7375672e-13 | yes | same |
+| rosenbrock_optima_10 | scipy BFGS | 4.462 | 3.9865791 | yes | differs: pluss lower |
+| rosenbrock_septima_lbfgs_100 | pluss | 300.3 | 1.1389588e-18 | yes |  |
+| rosenbrock_septima_lbfgs_100 | matlab fminunc quasi-newton | 24.09 | 4.8672633e-11 | yes | same |
+| rosenbrock_septima_lbfgs_100 | scipy L-BFGS-B | 51.04 | 6.0936048e-10 | yes | same |
+| rosenbrock_optima_100 | pluss | 96.04 | 82.327192 | no |  |
+| rosenbrock_optima_100 | matlab fmincon interior-point | 487.3 | 3.1991515e-16 | yes | differs: solver lower |
+| rosenbrock_optima_100 | matlab fmincon sqp | 69.97 | 3.0791064e-13 | yes | differs: solver lower |
+| rosenbrock_optima_100 | scipy BFGS | 291.9 | 3.9881872e-19 | yes | differs: solver lower |
+| ball_constrained_10_optima | pluss | 1.161 | 8.5514332 | yes |  |
+| ball_constrained_10_optima | matlab fmincon interior-point | 47.53 | 8.5514353 | yes | same |
+| ball_constrained_10_optima | matlab fmincon sqp | 9.316 | 8.5514333 | yes | same |
+| ball_constrained_10_optima | scipy SLSQP | 0.9788 | 8.5514333 | yes | same |
+| garch11_40 | pluss InternalProtocol | 120.5 | 13.763176 | yes |  |
+| garch11_40 | pluss SequentialQP | 226.5 | 13.763136 | yes |  |
+| garch11_40 | matlab fmincon interior-point | 59.97 | 13.763138 | yes | same |
+| garch11_40 | matlab fmincon sqp | 15.74 | 13.763136 | yes | same |
+| garch11_200 | pluss InternalProtocol | 552.1 | 67.826185 | yes |  |
+| garch11_200 | pluss SequentialQP | 565.9 | 67.826185 | yes |  |
+| garch11_200 | matlab fmincon interior-point | 26.89 | 67.826185 | yes | same |
+| garch11_200 | matlab fmincon sqp | 11.16 | 67.826185 | yes | same |
+| garch11_800 | pluss InternalProtocol | 2364 | 342.30067 | yes |  |
+| garch11_800 | pluss SequentialQP | 2485 | 342.30067 | yes |  |
+| garch11_800 | matlab fmincon interior-point | 42.05 | 342.30067 | yes | same |
+| garch11_800 | matlab fmincon sqp | 9.028 | 342.30067 | yes | same |
+| qp_simplex_50_tight | pluss | 19.42 | -1.7675901 | yes |  |
+| qp_simplex_200_tight | pluss | 411.8 | -3.6223931 | yes |  |
