@@ -47,6 +47,7 @@ if(PLUSS_BUNDLE_DOCS AND Python3_Interpreter_FOUND AND EXISTS ${CMAKE_CURRENT_SO
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/dataframe_knowledge.json
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/dataframe_cases.json
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/plot_knowledge.json
+                ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/ask_grammar.json
                 DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pluss/docs)
     else()
         message(WARNING "Could not pack the documentation; pluss doc will download pages instead")

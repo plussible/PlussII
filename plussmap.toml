@@ -951,6 +951,7 @@ templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md
   "PlussTils/docs/ask/dataframe_knowledge.json",
   "PlussTils/docs/ask/dataframe_cases.json",
   "PlussTils/docs/ask/plot_knowledge.json",
+  "PlussTils/docs/ask/ask_grammar.json",
 ]
 "share/pluss/ask/algorithms" = [
   "PlussTils/docs/ask/algorithms/index.json",
