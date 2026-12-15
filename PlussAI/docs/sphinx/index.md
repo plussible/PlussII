@@ -70,6 +70,8 @@ api_reference
 
 - [Sound and speech with `pluss::ai::sonic`](sonic_user_guide.md) goes from a recording to features,
   training data and scored transcripts.
+- [Pictures with `pluss::ai::insight`](insight_user_guide.md) goes from a photograph to model input, varied
+  training data, detections and datasets.
 - [Building document applications with Chord](chord_user_guide.md) develops four
   complete corpus workflows with compiled programs and their outputs.
 
@@ -78,6 +80,7 @@ api_reference
 :hidden:
 
 sonic_user_guide
+insight_user_guide
 chord_user_guide
 ```
 
