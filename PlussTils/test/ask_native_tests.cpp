@@ -109,6 +109,8 @@ int main() {
     okay &= require(identifier_parts("DirectStepModel", known) == std::vector<std::string>{"direct", "step", "model"},
                     "split a class name");
     okay &= require(pluss_cli::ask::edit_distance("movmaen", "movmean", 7) == 1, "a swap is one typo");
+    okay &= require(pluss_cli::ask::says({"round", "a", "series", "down"}, "round down"), "an idiom with words between");
+    okay &= require(!pluss_cli::ask::says({"down", "then", "round"}, "round down"), "an idiom keeps its order");
 
     std::string small = "PLASKIDX1";
     u32(small, 3);

@@ -1,0 +1,62 @@
+[
+ {
+  "query": "negate every element of a Series",
+  "expected": "qit/api/series/neg"
+ },
+ {
+  "query": "how big is a Series",
+  "expected": "qit/api/series/numel"
+ },
+ {
+  "query": "cut off values outside a range in a Series",
+  "expected": "qit/api/series/clamp"
+ },
+ {
+  "query": "choose between two Series with a condition",
+  "expected": "qit/api/series/where"
+ },
+ {
+  "query": "largest value in a Series",
+  "expected": "qit/api/series/max"
+ },
+ {
+  "query": "cumulative maximum of a Series",
+  "expected": "qit/api/series/cummax"
+ },
+ {
+  "query": "most frequent value in a Series",
+  "expected": "qit/api/series/mode"
+ },
+ {
+  "query": "check if any Series value is true",
+  "expected": "qit/api/series/any"
+ },
+ {
+  "query": "print the column names of a DataFrame",
+  "expected": "mic/api/dataframe/features"
+ },
+ {
+  "query": "take a random sample of DataFrame rows",
+  "expected": "mic/api/dataframe/sample"
+ },
+ {
+  "query": "change a DataFrame column type",
+  "expected": "mic/api/dataframe/astype"
+ },
+ {
+  "query": "remove duplicate rows from a DataFrame",
+  "expected": "mic/api/dataframe/drop_duplicates"
+ },
+ {
+  "query": "correlation between DataFrame columns",
+  "expected": "mic/api/dataframe/corr"
+ },
+ {
+  "query": "violin plot",
+  "expected": "pl/api/flash/violinplot"
+ },
+ {
+  "query": "compare distributions with a kernel density curve",
+  "expected": "pl/api/flash/kdeplot"
+ }
+]

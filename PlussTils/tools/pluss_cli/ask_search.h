@@ -312,8 +312,9 @@ class SearchIndex {
       for (std::size_t size = 3; size <= 4; ++size) {
         for (std::size_t i = 0; i + size <= spoken.size(); ++i) {
           std::string initials;
-          for (std::size_t j = i; j < i + size; ++j) initials += spoken[j][0];
-          if (!corpus.raw.count(initials) || filler(initials)) continue;
+          bool real = true;
+          for (std::size_t j = i; j < i + size; ++j) { initials += spoken[j][0]; real = real && !filler(spoken[j]); }
+          if (!real || !corpus.raw.count(initials) || filler(initials)) continue;
           for (std::size_t j = i; j < i + size; ++j) {
             const std::string member = stem(spoken[j]);
             for (auto& entry : concepts)
@@ -367,7 +368,7 @@ class SearchIndex {
     }
 
     // The type the question is about. "time series" names data, not the Series type, when another type is named.
-    std::string owner;
+    std::string owner, area;
     {
       static const std::unordered_set<std::string> types = {"series", "note", "timeline", "duration", "shelf", "dataframe",
           "atlas", "stream", "catalog", "archive", "slot", "registry", "axel", "studio", "pane", "trace", "flash"};
@@ -377,11 +378,15 @@ class SearchIndex {
         if (!types.count(name) && name.size() > 1 && name.back() == 's') name.pop_back();
         if (!types.count(name)) continue;
         const bool data_kind = name == "series" && i > 0 && spoken[i - 1] == "time";
-        if (owner.empty() || (owner == "series" && name != "series")) owner = data_kind ? owner : name;
+        if (owner.empty() || (owner == "series" && name != "series")) {
+          owner = data_kind ? owner : name;
+          area = !data_kind && i > 0 && spoken[i - 1] == "bi" ? "bi" : "";
+        }
       }
     }
     const auto owned = [&](std::string_view slug) {
       if (owner.empty()) return false;
+      if (!area.empty()) return slug.find("/" + area + "-" + owner) != std::string_view::npos;
       for (const char* after : {"/", "-", "_"})
         if (slug.find("/" + owner + after) != std::string_view::npos) return true;
       return slug.ends_with("/" + owner);
@@ -421,8 +426,40 @@ class SearchIndex {
     std::vector<std::string> targets;
     {
       const auto spoken = words(phrase);
-      for (std::size_t i = 0; i + 1 < spoken.size(); ++i)
-        if (spoken[i] == "as" || spoken[i] == "to") targets.push_back("to_" + spoken[i + 1]);
+      for (std::size_t i = 0; i + 1 < spoken.size(); ++i) {
+        if (spoken[i] != "as" && spoken[i] != "to") continue;
+        std::size_t next = i + 1;  // past "a", "an", "the"
+        while (next + 1 < spoken.size() && (spoken[next] == "an" || spoken[next] == "the")) ++next;
+        targets.push_back("to_" + spoken[next]);
+      }
+    }
+    bool asks_top = false;
+    {
+      std::vector<std::string> spoken;  // every word, single letters and numbers included
+      std::string word;
+      for (const char ch : phrase + " ") {
+        if (std::isalnum(static_cast<unsigned char>(ch))) word += ch;
+        else if (!word.empty()) { spoken.push_back(std::move(word)); word.clear(); }
+      }
+      const auto amount = [](const std::string& text) {
+        return text == "k" || text == "n" || std::all_of(text.begin(), text.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
+      };
+      for (std::size_t i = 0; i + 1 < spoken.size(); ++i) {
+        const bool extreme = spoken[i + 1] == "largest" || spoken[i + 1] == "smallest" || spoken[i + 1] == "biggest" ||
+                             spoken[i + 1] == "highest" || spoken[i + 1] == "lowest";
+        if ((extreme && amount(spoken[i])) || (spoken[i] == "top" && amount(spoken[i + 1]))) asks_top = true;
+      }
+    }
+    std::vector<std::string> idioms;  // operations the question names by an everyday phrase
+    {
+      std::vector<std::string> spoken;
+      std::string word;
+      for (const char ch : phrase + " ") {
+        if (std::isalnum(static_cast<unsigned char>(ch))) word += ch;
+        else if (!word.empty()) { spoken.push_back(std::move(word)); word.clear(); }
+      }
+      for (const auto& idiom : kIdioms)
+        if (says(spoken, idiom.said)) idioms.emplace_back(idiom.means);
     }
     std::vector<std::uint32_t> candidates;
     candidates.reserve(512);
@@ -431,7 +468,9 @@ class SearchIndex {
       const bool exact = page.title_lower == phrase || page.slug_lower == phrase;
       const bool named = !named_method.empty() && page.slug_lower.ends_with("/" + named_method);
       const bool commanded = !command.empty() && page.slug_lower == "tils/api/cli-" + command;
-      if (covered[id] == 0.0 && !exact && !named && !commanded) continue;
+      const auto last = std::string_view(page.slug_lower).substr(page.slug_lower.rfind('/') + 1);
+      const bool meant = std::find(idioms.begin(), idioms.end(), last) != idioms.end();
+      if (covered[id] == 0.0 && !exact && !named && !commanded && !meant) continue;
       if (!slug_prefix.empty() && !page.slug_lower.starts_with(slug_prefix)) continue;
       if (!command.empty() && !commanded && page.slug_lower != "tils/manual/tils-cli" &&
           !page.slug_lower.starts_with("tils/api/cli-")) continue;
@@ -445,6 +484,7 @@ class SearchIndex {
           if (found_in.at(term)[0].count(id)) { found = std::max(found, weight); used.insert(term); direct = std::max(direct, weight); }
           else if (found_in.at(term)[1].count(id)) found = std::max(found, 0.6 * weight);
         }
+        if (!owner.empty() && entry.terms.front().first == stem(owner) && owned(page.slug_lower)) found = 1.0;
         explained += found * entry.idf;
       }
       double value = scores[id];
@@ -453,9 +493,13 @@ class SearchIndex {
         value += 14.0 * (explained / std::max(1e-9, asked_weight)) * precision;
       }
       value *= 0.35 + 0.65 * std::min(1.0, covered[id]);
-      const auto last = std::string_view(page.slug_lower).substr(page.slug_lower.rfind('/') + 1);
       if (asks_which && direct > 0.0 && last.starts_with("is")) value += 5.0;
       if (std::find(targets.begin(), targets.end(), last) != targets.end()) value += 5.0;
+      if (asks_top && (last == "topk" || last == "top")) value += 8.0;
+      if (meant) value += 12.0;
+      // A type's own method comes before the same answer on one of its sub-objects.
+      if (!owner.empty() && (page.slug_lower.find("/api/" + owner + "/") != std::string::npos ||
+                             page.slug_lower.find("/api/" + owner + "_factory/") != std::string::npos)) value += 1.0;
       if (owned(page.slug_lower)) value += 6.0;
       if (page.slug_lower.find("/manual/") != std::string::npos && !wants_guide) value *= 0.85;
       if (page.slug_lower.ends_with("/introduction")) value -= 1.0;

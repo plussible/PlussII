@@ -36,7 +36,7 @@ inline std::string stem(std::string word) {
 inline bool filler(std::string_view word) {
   static const std::unordered_set<std::string_view> words = {
       "a",    "all",  "an",   "and",   "are",   "as",    "at",     "be",    "between", "by",    "can",     "do",
-      "does", "for",  "from", "get",   "give",  "has",   "have",   "how",   "i",       "in",    "into",    "is",
+      "does", "each", "every", "few", "for",  "from", "get",   "give",  "has",   "have",   "how",   "i",       "in",    "into",    "is",
       "it",   "its",  "me",   "my",    "need",  "of",    "on",     "one",   "or",      "over",  "please",  "pluss",
       "plussii", "so", "some", "that", "the",   "their", "them",   "then",  "there",   "these", "this",    "to",
       "use",  "using", "want", "way",  "we",    "what",  "when",   "where", "whether", "which", "whose",   "with",
@@ -78,6 +78,16 @@ std::vector<std::string> identifier_parts(std::string_view identifier, const Kno
       out.push_back(rest);
       split = true;
       break;
+    }
+    if (!split && word.size() >= 7 && word.ends_with("plot") && known(word.substr(0, word.size() - 4))) {
+      out.push_back(word.substr(0, word.size() - 4));  // histplot, boxplot, scatterplot
+      out.emplace_back("plot");
+      split = true;
+    }
+    if (!split) {
+      const std::size_t digit = word.find_first_of("0123456789");  // garch11 -> garch
+      if (digit != std::string::npos && digit >= 3 && word.find_first_not_of("0123456789", digit) == std::string::npos &&
+          known(word.substr(0, digit))) word.resize(digit);
     }
     if (!split) out.push_back(std::move(word));
   }
@@ -129,6 +139,25 @@ inline const std::unordered_map<std::string, std::vector<std::string>>& synonyms
         {"configure", "options", "settings"},
         {"summarize", "summary"},
         {"parallel", "concurrent", "threads"},
+        // PlussII calls a table's rows cases and its columns features.
+        {"row", "case"},
+        {"column", "feature"},
+        // Names are often the short form of a programmer's word.
+        {"bool", "boolean"},
+        {"int", "integer"},
+        {"str", "string"},
+        {"dir", "directory", "folder"},
+        {"param", "parameter", "params"},
+        {"env", "environment"},
+        {"config", "configuration"},
+        {"info", "information"},
+        {"init", "initialize"},
+        {"len", "length"},
+        {"avg", "average"},
+        {"sim", "simulate", "simulation"},
+        {"gen", "generate"},
+        {"pick", "select", "choose"},
+        {"consecutive", "adjacent", "successive", "neighbour"},
         {"dim", "dimension", "axis", "axes"},
         {"head", "first"},
         {"tail", "last"},
@@ -153,6 +182,36 @@ inline const std::unordered_map<std::string, std::vector<std::string>>& synonyms
     return out;
   }();
   return table;
+}
+
+// Everyday phrases that name one operation, which no single word of them says.
+struct Idiom { std::string_view said, means; };
+inline constexpr Idiom kIdioms[] = {
+    {"add up", "sum"},           {"round down", "floor"},       {"round up", "ceil"},
+    {"evenly spaced", "linspace"}, {"identity matrix", "eye"},  {"random normal", "randn"},
+    {"on top of", "stack"},      {"rows and columns", "shape"}, {"another dtype", "to"},
+    {"remainder", "fmod"},       {"to a power", "pow"},         {"count missing", "count_kinds"},
+    {"count null", "count_kinds"}, {"change dtype", "to"},     {"convert dtype", "to"},
+};
+
+// Whether a question says an idiom: its words in order, each no more than two words after the one before, so that
+// "round a Series down" says "round down".
+inline bool says(const std::vector<std::string>& spoken, std::string_view idiom) {
+  std::vector<std::string_view> parts;
+  for (std::size_t from = 0; from < idiom.size();) {
+    const std::size_t to = std::min(idiom.find(' ', from), idiom.size());
+    parts.push_back(idiom.substr(from, to - from));
+    from = to + 1;
+  }
+  for (std::size_t start = 0; start < spoken.size(); ++start) {
+    if (spoken[start] != parts.front()) continue;
+    std::size_t at = start, part = 1;
+    for (std::size_t next = start + 1; part < parts.size() && next < spoken.size() && next <= at + 3; ++next) {
+      if (spoken[next] == parts[part]) { at = next; ++part; }
+    }
+    if (part == parts.size()) return true;
+  }
+  return false;
 }
 
 // The number of single-letter changes, additions, removals or swaps of neighbours between two words, stopping past `limit`.

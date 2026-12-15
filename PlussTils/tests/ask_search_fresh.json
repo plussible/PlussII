@@ -53,7 +53,7 @@
  },
  {
   "query": "count missing values in each DataFrame column",
-  "expected": "mic/api/dataframe/isnull"
+  "expected": "mic/api/dataframe/count_kinds"
  },
  {
   "query": "save a DataFrame as parquet",

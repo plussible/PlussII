@@ -1,0 +1,98 @@
+[
+ {
+  "query": "how many rows and columns does a DataFrame have",
+  "expected": "mic/api/dataframe/shape"
+ },
+ {
+  "query": "drop rows with missing values from a DataFrame",
+  "expected": "mic/api/dataframe/dropnull"
+ },
+ {
+  "query": "replace missing cells in a DataFrame",
+  "expected": "mic/api/dataframe/fillnull"
+ },
+ {
+  "query": "average of each column in a DataFrame",
+  "expected": "mic/api/dataframe/mean"
+ },
+ {
+  "query": "add up all the values in a Series",
+  "expected": "qit/api/series/sum"
+ },
+ {
+  "query": "round a Series down",
+  "expected": "qit/api/series/floor"
+ },
+ {
+  "query": "round a Series up",
+  "expected": "qit/api/series/ceil"
+ },
+ {
+  "query": "raise every Series element to a power",
+  "expected": "qit/api/series/pow"
+ },
+ {
+  "query": "remainder after division of a Series",
+  "expected": "qit/api/series/fmod"
+ },
+ {
+  "query": "indices that would sort a Series",
+  "expected": "qit/api/series/argsort"
+ },
+ {
+  "query": "reverse the order of a Series",
+  "expected": "qit/api/series/flip"
+ },
+ {
+  "query": "count how often each value occurs in a Series",
+  "expected": "qit/api/series/bincount"
+ },
+ {
+  "query": "make an independent copy of a Series",
+  "expected": "qit/api/series/clone"
+ },
+ {
+  "query": "convert a Series to another dtype",
+  "expected": "qit/api/series/to"
+ },
+ {
+  "query": "an identity matrix",
+  "expected": "qit/api/series_factory/eye"
+ },
+ {
+  "query": "evenly spaced values between two numbers",
+  "expected": "qit/api/series_factory/linspace"
+ },
+ {
+  "query": "random normal Series",
+  "expected": "qit/api/series_factory/randn"
+ },
+ {
+  "query": "determinant of a matrix",
+  "expected": "qit/api/series-linearalg/det"
+ },
+ {
+  "query": "eigenvalues of a symmetric matrix",
+  "expected": "qit/api/series-linearalg/eigh"
+ },
+ {
+  "query": "adam optimizer",
+  "expected": "ai/api/nn/optim/Adam"
+ },
+ {
+  "query": "set the x axis label of a Pane",
+  "expected": "pl/api/pane/x_label"
+ },
+ {
+  "query": "fit an ordinary least squares regression",
+  "expected": "ma/api/regression/least_squares/ols_fit"
+ },
+ {
+  "query": "save a figure as png",
+  "expected": "pl/api/flash/save_png"
+ },
+ {
+  "query": "stack two DataFrames on top of each other",
+  "expected": "mic/api/dataframe/stack"
+ }
+]
