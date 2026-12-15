@@ -78,6 +78,8 @@ jobs:
     env:
       # Goes into pluss/version.h and the name of the download.
       PLUSS_RELEASE_CHANNEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'steady' || 'transient' }}
+      # Goes into pluss/version.h, so that `pluss version` can tell when a newer Transient is published.
+      PLUSS_BUILD_REVISION: ${{ github.sha }}
       PLUSS_CACHE_DIR: ${{ github.workspace }}/pluss-cache
 
     steps:

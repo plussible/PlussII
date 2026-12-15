@@ -103,6 +103,13 @@ if(DEFINED ENV{PLUSS_RELEASE_CHANNEL} AND NOT "$ENV{PLUSS_RELEASE_CHANNEL}" STRE
 else()
     set(PLUSS_RELEASE_CHANNEL "development")
 endif()
+# The commit a release workflow built from; empty in a build made by hand. `pluss version` compares it with the published
+# Transient to say that a newer one can be downloaded.
+if(DEFINED ENV{PLUSS_BUILD_REVISION})
+    set(PLUSS_BUILD_REVISION_TEXT "$ENV{PLUSS_BUILD_REVISION}")
+else()
+    set(PLUSS_BUILD_REVISION_TEXT "")
+endif()
 if(CMAKE_BUILD_TYPE)
     set(PLUSS_BUILD_TYPE_TEXT "${CMAKE_BUILD_TYPE}")
 else()

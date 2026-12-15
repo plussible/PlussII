@@ -1,5 +1,6 @@
 #include "../src/doc/doc.h"
 #include "../tools/pluss_cli/doc_command.h"
+#include "../tools/pluss_cli/version_command.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -153,5 +154,18 @@ int main() {
   fs::remove_all(docs, ignored);
   fs::remove_all(home, ignored);
   if (failures == 0) std::cout << "core doc tests passed\n";
+  {
+    using pluss_cli::version::notice;
+    using pluss_cli::version::parse;
+    const std::string list = R"({"version":"0.0.7","transient":{"published":"2026-12-15","revision":"abcdef0123456789abcdef0123456789abcdef01"}})";
+    require(parse("0.0.10") && (*parse("0.0.10") > *parse("0.0.9")), "versions compare by number, not by text");
+    require(!parse("0.0") && !parse("0.0.x") && !parse("") && !parse("1..2"), "text that is not a version is refused");
+    require(notice(list, "steady", "0.0.6", "").find("0.0.7") != std::string::npos, "an older Steady is told of the newer one");
+    require(notice(list, "steady", "0.0.7", "").empty() && notice(list, "steady", "0.1.0", "").empty(), "a current or newer Steady is told nothing");
+    require(notice(list, "transient", "0.0.6", "1234567890ab1234").find("newer Transient") != std::string::npos, "another Transient revision is told of the newer one");
+    require(notice(list, "transient", "0.0.6", "abcdef0123456789").empty(), "the published Transient revision is told nothing");
+    require(notice(list, "transient", "0.0.6", "").empty() && notice(list, "development", "0.0.1", "ffffffffffff").empty(), "an unstamped or source build is not compared");
+    require(notice("not json", "steady", "0.0.6", "").empty() && notice("{}", "transient", "0.0.6", "abcdef0123456789").empty(), "a list that cannot be read says nothing");
+  }
   return failures == 0 ? 0 : 1;
 }

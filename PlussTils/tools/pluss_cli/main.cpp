@@ -14,6 +14,7 @@
 #include "command_help.h"
 #include "doc_command.h"
 #include "ask_compose_plot.h"
+#include "version_command.h"
 #include "native_build.h"
 #include "package_command.h"
 #include "project_build.h"
@@ -2470,6 +2471,48 @@ int command_ask(const std::vector<std::string>& args) {
 
 }  // namespace
 
+// After the version: which download the `pluss` command points at, when that is not this one, and whether a newer release
+// can be downloaded. Both go to the error stream so that the version line stays the only thing on standard output.
+// PLUSS_NO_UPDATE_CHECK=1 turns off both. The published list is asked for at most once a day, and nothing is said when
+// there is no network.
+void command_version_notices() {
+  if (const char* off = std::getenv("PLUSS_NO_UPDATE_CHECK"); off && *off && std::string(off) != "0") return;
+  std::error_code ec;
+  if (const char* home = std::getenv("HOME")) {
+    const fs::path link = fs::path(home) / ".pluss" / "bin" / "pluss";
+    const fs::path there = fs::weakly_canonical(link, ec), here = fs::weakly_canonical(self_path(), ec);
+    if (!ec && fs::exists(there) && !here.empty() && there != here) {
+      std::string theirs;
+#if !defined(_WIN32)
+      const Outcome other = run_program({"env", "PLUSS_NO_UPDATE_CHECK=1", there.string(), "version"}, true);
+      if (other.code == 0) theirs = other.output.substr(0, other.output.find('\n'));
+#endif
+      std::cerr << "\nThe pluss command in your terminals runs " << (theirs.empty() ? there.string() : theirs + " (" + there.string() + ")")
+                << ",\nnot this download. To switch to this one, run: " << here.string() << " setup\n";
+    }
+  }
+  if (std::string(PLUSS_RELEASE_CHANNEL) != "steady" && std::string(PLUSS_RELEASE_CHANNEL) != "transient") return;
+  const fs::path cached = cache_root() / "release-manifest.json";
+  std::string manifest;
+  bool fresh = false;
+  if (fs::exists(cached, ec)) {
+    const auto age = fs::file_time_type::clock::now() - fs::last_write_time(cached, ec);
+    if (!ec && age < std::chrono::hours(24)) { manifest = pluss_cli::ask::file_text(cached); fresh = !manifest.empty(); }
+  }
+  if (!fresh) {
+    if (auto body = ask_download("https://plussible.org/release-manifest.json", 2)) {
+      manifest = *body;
+      fs::create_directories(cache_root(), ec);
+      std::ofstream(cached, std::ios::binary | std::ios::trunc) << manifest;
+    } else if (fs::exists(cached, ec)) {
+      manifest = pluss_cli::ask::file_text(cached);
+      fs::last_write_time(cached, fs::file_time_type::clock::now(), ec);  // no network now: ask again tomorrow, not on every call
+    }
+  }
+  if (const std::string text = pluss_cli::version::notice(manifest, PLUSS_RELEASE_CHANNEL, PLUSS_VERSION_STRING, PLUSS_BUILD_REVISION); !text.empty())
+    std::cerr << "\n" << text;
+}
+
 int main(int argc, char** argv) {
   std::vector<std::string> args(argv + 1, argv + argc);
   if (!args.empty() && args[0] == "help") return help({args.begin() + 1, args.end()});
@@ -2516,6 +2559,7 @@ int main(int argc, char** argv) {
   if (command == "doctor") return command_doctor();
   if (command == "version" || command == "--version") {
     std::cout << PLUSS_VERSION_STRING << " " << PLUSS_RELEASE_CHANNEL << "\n";
+    command_version_notices();
     return 0;
   }
   std::cerr << "pluss: unknown command '" << command << "'\n\n";

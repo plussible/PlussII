@@ -234,7 +234,7 @@ outputs = ["pluss/bi/dashboard_assets.h"]
 [generate.version]
 template = "cmake/version.h.in"
 output = "pluss/version.h"
-values = { PLUSS_VERSION_MAJOR = "0", PLUSS_VERSION_MINOR = "0", PLUSS_VERSION_PATCH = "6", PLUSS_VERSION_TEXT = "0.0.6", PLUSS_RELEASE_CHANNEL = "${env:PLUSS_RELEASE_CHANNEL:-development}", PLUSS_BUILD_TYPE_TEXT = "Release", CMAKE_CXX_COMPILER_ID = "${compiler-id}", CMAKE_CXX_COMPILER_VERSION = "${compiler-version}" }
+values = { PLUSS_VERSION_MAJOR = "0", PLUSS_VERSION_MINOR = "0", PLUSS_VERSION_PATCH = "6", PLUSS_VERSION_TEXT = "0.0.6", PLUSS_RELEASE_CHANNEL = "${env:PLUSS_RELEASE_CHANNEL:-development}", PLUSS_BUILD_REVISION_TEXT = "${env:PLUSS_BUILD_REVISION:-}", PLUSS_BUILD_TYPE_TEXT = "Release", CMAKE_CXX_COMPILER_ID = "${compiler-id}", CMAKE_CXX_COMPILER_VERSION = "${compiler-version}" }
 
 [target.plussqit_codem]
 type = "static"

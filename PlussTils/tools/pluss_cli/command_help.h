@@ -652,11 +652,26 @@ OTHER
 )"},
     {"version",
      "  pluss version                                      print the version\n",
-     R"(pluss version - print the version and release channel of this download
+     R"(pluss version - print the version and release channel of this download, and say when a newer one is available
 
 USAGE
   pluss version
   pluss --version
+
+WHAT IT PRINTS
+  The first line, on standard output, is the version and the channel, for example "0.0.6 transient".
+  After it, on the error stream, up to two notes:
+    - the pluss command in your terminals runs a different download than this one. The note names that download and
+      the command that switches to this one: <this download>/bin/pluss setup. Downloading a newer zip does not change
+      which one your terminals run; setup does.
+    - a newer release can be downloaded. A Steady download compares its version number with the published one; a
+      Transient download compares the build it was made from with the published Transient. A download built from
+      source is not compared.
+  The published list (https://plussible.org/release-manifest.json) is asked for at most once a day and kept in the
+  cache folder. Nothing but that request is sent, and nothing is said when there is no network.
+
+ENVIRONMENT
+  PLUSS_NO_UPDATE_CHECK=1       print the version line only: no note, and no request
 )"},
     {"help",
      "  pluss help [command]                               show all commands or help for one command\n",
