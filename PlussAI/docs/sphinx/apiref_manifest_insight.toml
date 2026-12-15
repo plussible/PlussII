@@ -68,6 +68,13 @@ title = "metrics"
 maxdepth = 2
 children = ["metrics/psnr", "metrics/ssim", "metrics/SsimOptions", "metrics/DetectionMetric", "metrics/Result"]
 
+[[family]]
+path = "insight/datasets"
+page = "api/insight/datasets.md"
+title = "datasets"
+maxdepth = 2
+children = ["datasets/read_input", "datasets/ImageFolderOptions", "datasets/SegmentationOptions", "datasets/PairedOptions", "datasets/DetectionOptions", "datasets/ImageFolder", "datasets/SegmentationFolder", "datasets/PairedFolder", "datasets/DetectionSet", "datasets/DetectionFolder", "datasets/CocoDetection", "datasets/split_objects"]
+
 [[symbol]]
 qualname = "pluss::ai::insight::ImageReadMode"
 kind = "options"
@@ -534,3 +541,83 @@ kind = "options"
 family = "insight/metrics"
 page = "api/insight/metrics/Result.md"
 fields = ["map", "map50", "map75", "per_class"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::read_input"
+kind = "function"
+family = "insight/datasets"
+page = "api/insight/datasets/read_input.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ImageFolderOptions"
+kind = "options"
+family = "insight/datasets"
+page = "api/insight/datasets/ImageFolderOptions.md"
+fields = ["mode", "transform"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::SegmentationOptions"
+kind = "options"
+family = "insight/datasets"
+page = "api/insight/datasets/SegmentationOptions.md"
+fields = ["mode", "transform"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::PairedOptions"
+kind = "options"
+family = "insight/datasets"
+page = "api/insight/datasets/PairedOptions.md"
+fields = ["mode", "transform"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::DetectionOptions"
+kind = "options"
+family = "insight/datasets"
+page = "api/insight/datasets/DetectionOptions.md"
+fields = ["mode", "transform"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::ImageFolder"
+kind = "class"
+family = "insight/datasets"
+page = "api/insight/datasets/ImageFolder.md"
+methods = ["size", "get", "classes", "files"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::SegmentationFolder"
+kind = "class"
+family = "insight/datasets"
+page = "api/insight/datasets/SegmentationFolder.md"
+methods = ["size", "get", "files"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::PairedFolder"
+kind = "class"
+family = "insight/datasets"
+page = "api/insight/datasets/PairedFolder.md"
+methods = ["size", "get", "files", "spoiled"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::DetectionSet"
+kind = "class"
+family = "insight/datasets"
+page = "api/insight/datasets/DetectionSet.md"
+methods = ["size", "get", "classes", "files", "objects"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::DetectionFolder"
+kind = "class"
+family = "insight/datasets"
+page = "api/insight/datasets/DetectionFolder.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::CocoDetection"
+kind = "class"
+family = "insight/datasets"
+page = "api/insight/datasets/CocoDetection.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::split_objects"
+kind = "function"
+family = "insight/datasets"
+page = "api/insight/datasets/split_objects.md"

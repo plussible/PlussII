@@ -102,6 +102,8 @@ datasets/
 # And their reference pages and examples.
 !/PlussAI/docs/sphinx/api/sonic/datasets/
 !/PlussAI/examples/NodeA/reference/datasets/
+!/PlussAI/docs/sphinx/api/insight/datasets/
+!/PlussAI/examples/NodeV/reference/datasets/
 *.csv
 !/PlussPl/data/flash_datasets/*.csv
 *.parquet

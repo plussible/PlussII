@@ -451,6 +451,181 @@ window.APIREF_NAV = {
           "page": "api/insight/metrics/Result.html"
         }
       ]
+    },
+    {
+      "type": "family",
+      "label": "datasets",
+      "page": "api/insight/datasets.html",
+      "children": [
+        {
+          "type": "function",
+          "label": "read_input",
+          "page": "api/insight/datasets/read_input.html"
+        },
+        {
+          "type": "options",
+          "label": "ImageFolderOptions",
+          "page": "api/insight/datasets/ImageFolderOptions.html"
+        },
+        {
+          "type": "options",
+          "label": "SegmentationOptions",
+          "page": "api/insight/datasets/SegmentationOptions.html"
+        },
+        {
+          "type": "options",
+          "label": "PairedOptions",
+          "page": "api/insight/datasets/PairedOptions.html"
+        },
+        {
+          "type": "options",
+          "label": "DetectionOptions",
+          "page": "api/insight/datasets/DetectionOptions.html"
+        },
+        {
+          "type": "class",
+          "label": "ImageFolder",
+          "page": "api/insight/datasets/ImageFolder.html",
+          "children": [
+            {
+              "type": "page",
+              "label": "Introduction",
+              "page": "api/insight/datasets/ImageFolder/Introduction.html"
+            },
+            {
+              "type": "method",
+              "label": "classes",
+              "page": "api/insight/datasets/ImageFolder/classes.html"
+            },
+            {
+              "type": "method",
+              "label": "files",
+              "page": "api/insight/datasets/ImageFolder/files.html"
+            },
+            {
+              "type": "method",
+              "label": "get",
+              "page": "api/insight/datasets/ImageFolder/get.html"
+            },
+            {
+              "type": "method",
+              "label": "size",
+              "page": "api/insight/datasets/ImageFolder/size.html"
+            }
+          ]
+        },
+        {
+          "type": "class",
+          "label": "SegmentationFolder",
+          "page": "api/insight/datasets/SegmentationFolder.html",
+          "children": [
+            {
+              "type": "page",
+              "label": "Introduction",
+              "page": "api/insight/datasets/SegmentationFolder/Introduction.html"
+            },
+            {
+              "type": "method",
+              "label": "files",
+              "page": "api/insight/datasets/SegmentationFolder/files.html"
+            },
+            {
+              "type": "method",
+              "label": "get",
+              "page": "api/insight/datasets/SegmentationFolder/get.html"
+            },
+            {
+              "type": "method",
+              "label": "size",
+              "page": "api/insight/datasets/SegmentationFolder/size.html"
+            }
+          ]
+        },
+        {
+          "type": "class",
+          "label": "PairedFolder",
+          "page": "api/insight/datasets/PairedFolder.html",
+          "children": [
+            {
+              "type": "page",
+              "label": "Introduction",
+              "page": "api/insight/datasets/PairedFolder/Introduction.html"
+            },
+            {
+              "type": "method",
+              "label": "files",
+              "page": "api/insight/datasets/PairedFolder/files.html"
+            },
+            {
+              "type": "method",
+              "label": "get",
+              "page": "api/insight/datasets/PairedFolder/get.html"
+            },
+            {
+              "type": "method",
+              "label": "size",
+              "page": "api/insight/datasets/PairedFolder/size.html"
+            },
+            {
+              "type": "method",
+              "label": "spoiled",
+              "page": "api/insight/datasets/PairedFolder/spoiled.html"
+            }
+          ]
+        },
+        {
+          "type": "class",
+          "label": "DetectionSet",
+          "page": "api/insight/datasets/DetectionSet.html",
+          "children": [
+            {
+              "type": "page",
+              "label": "Introduction",
+              "page": "api/insight/datasets/DetectionSet/Introduction.html"
+            },
+            {
+              "type": "method",
+              "label": "classes",
+              "page": "api/insight/datasets/DetectionSet/classes.html"
+            },
+            {
+              "type": "method",
+              "label": "files",
+              "page": "api/insight/datasets/DetectionSet/files.html"
+            },
+            {
+              "type": "method",
+              "label": "get",
+              "page": "api/insight/datasets/DetectionSet/get.html"
+            },
+            {
+              "type": "method",
+              "label": "objects",
+              "page": "api/insight/datasets/DetectionSet/objects.html"
+            },
+            {
+              "type": "method",
+              "label": "size",
+              "page": "api/insight/datasets/DetectionSet/size.html"
+            }
+          ]
+        },
+        {
+          "type": "class",
+          "label": "DetectionFolder",
+          "page": "api/insight/datasets/DetectionFolder.html"
+        },
+        {
+          "type": "class",
+          "label": "CocoDetection",
+          "page": "api/insight/datasets/CocoDetection.html"
+        },
+        {
+          "type": "function",
+          "label": "split_objects",
+          "page": "api/insight/datasets/split_objects.html"
+        }
+      ]
     }
   ]
 };
@@ -906,6 +1081,181 @@ window.APIREF_NAV_ALL = [
             "type": "options",
             "label": "Result",
             "page": "api/insight/metrics/Result.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "datasets",
+        "page": "api/insight/datasets.html",
+        "children": [
+          {
+            "type": "function",
+            "label": "read_input",
+            "page": "api/insight/datasets/read_input.html"
+          },
+          {
+            "type": "options",
+            "label": "ImageFolderOptions",
+            "page": "api/insight/datasets/ImageFolderOptions.html"
+          },
+          {
+            "type": "options",
+            "label": "SegmentationOptions",
+            "page": "api/insight/datasets/SegmentationOptions.html"
+          },
+          {
+            "type": "options",
+            "label": "PairedOptions",
+            "page": "api/insight/datasets/PairedOptions.html"
+          },
+          {
+            "type": "options",
+            "label": "DetectionOptions",
+            "page": "api/insight/datasets/DetectionOptions.html"
+          },
+          {
+            "type": "class",
+            "label": "ImageFolder",
+            "page": "api/insight/datasets/ImageFolder.html",
+            "children": [
+              {
+                "type": "page",
+                "label": "Introduction",
+                "page": "api/insight/datasets/ImageFolder/Introduction.html"
+              },
+              {
+                "type": "method",
+                "label": "classes",
+                "page": "api/insight/datasets/ImageFolder/classes.html"
+              },
+              {
+                "type": "method",
+                "label": "files",
+                "page": "api/insight/datasets/ImageFolder/files.html"
+              },
+              {
+                "type": "method",
+                "label": "get",
+                "page": "api/insight/datasets/ImageFolder/get.html"
+              },
+              {
+                "type": "method",
+                "label": "size",
+                "page": "api/insight/datasets/ImageFolder/size.html"
+              }
+            ]
+          },
+          {
+            "type": "class",
+            "label": "SegmentationFolder",
+            "page": "api/insight/datasets/SegmentationFolder.html",
+            "children": [
+              {
+                "type": "page",
+                "label": "Introduction",
+                "page": "api/insight/datasets/SegmentationFolder/Introduction.html"
+              },
+              {
+                "type": "method",
+                "label": "files",
+                "page": "api/insight/datasets/SegmentationFolder/files.html"
+              },
+              {
+                "type": "method",
+                "label": "get",
+                "page": "api/insight/datasets/SegmentationFolder/get.html"
+              },
+              {
+                "type": "method",
+                "label": "size",
+                "page": "api/insight/datasets/SegmentationFolder/size.html"
+              }
+            ]
+          },
+          {
+            "type": "class",
+            "label": "PairedFolder",
+            "page": "api/insight/datasets/PairedFolder.html",
+            "children": [
+              {
+                "type": "page",
+                "label": "Introduction",
+                "page": "api/insight/datasets/PairedFolder/Introduction.html"
+              },
+              {
+                "type": "method",
+                "label": "files",
+                "page": "api/insight/datasets/PairedFolder/files.html"
+              },
+              {
+                "type": "method",
+                "label": "get",
+                "page": "api/insight/datasets/PairedFolder/get.html"
+              },
+              {
+                "type": "method",
+                "label": "size",
+                "page": "api/insight/datasets/PairedFolder/size.html"
+              },
+              {
+                "type": "method",
+                "label": "spoiled",
+                "page": "api/insight/datasets/PairedFolder/spoiled.html"
+              }
+            ]
+          },
+          {
+            "type": "class",
+            "label": "DetectionSet",
+            "page": "api/insight/datasets/DetectionSet.html",
+            "children": [
+              {
+                "type": "page",
+                "label": "Introduction",
+                "page": "api/insight/datasets/DetectionSet/Introduction.html"
+              },
+              {
+                "type": "method",
+                "label": "classes",
+                "page": "api/insight/datasets/DetectionSet/classes.html"
+              },
+              {
+                "type": "method",
+                "label": "files",
+                "page": "api/insight/datasets/DetectionSet/files.html"
+              },
+              {
+                "type": "method",
+                "label": "get",
+                "page": "api/insight/datasets/DetectionSet/get.html"
+              },
+              {
+                "type": "method",
+                "label": "objects",
+                "page": "api/insight/datasets/DetectionSet/objects.html"
+              },
+              {
+                "type": "method",
+                "label": "size",
+                "page": "api/insight/datasets/DetectionSet/size.html"
+              }
+            ]
+          },
+          {
+            "type": "class",
+            "label": "DetectionFolder",
+            "page": "api/insight/datasets/DetectionFolder.html"
+          },
+          {
+            "type": "class",
+            "label": "CocoDetection",
+            "page": "api/insight/datasets/CocoDetection.html"
+          },
+          {
+            "type": "function",
+            "label": "split_objects",
+            "page": "api/insight/datasets/split_objects.html"
           }
         ]
       }

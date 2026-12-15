@@ -24,5 +24,6 @@ insight/geometry
 insight/random
 insight/draw
 insight/ops
+insight/datasets
 insight/metrics
 ```
