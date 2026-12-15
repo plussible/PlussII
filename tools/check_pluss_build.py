@@ -248,13 +248,13 @@ r = subprocess.run([PLUSS, "setup", *flags], env=away, capture_output=True, text
 check("pluss setup", r.returncode == 0 and pointer.exists(), r)
 # The one place that says which download is in use, which notebook kernels read when they start.
 current = home / ".pluss" / "current"
-download = Path(PLUSS).resolve().parent.parent
+download = pathlib.Path(PLUSS).resolve().parent.parent
 _follow = download / "share" / "pluss" / "notebook" / "kernel_follow.py"
 if _follow.exists():  # a download made from this commit
-    check("setup records the download in use", current.exists() and Path(current.read_text().strip()).resolve() == download, current.read_text() if current.exists() else "no file")
+    check("setup records the download in use", current.exists() and pathlib.Path(current.read_text().strip()).resolve() == download, current.read_text() if current.exists() else "no file")
     r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import kernel_follow as k; print(k.current_download())", str(_follow.parent)],
                        env=away, capture_output=True, text=True, errors="replace")
-    check("a kernel reads that download from it", r.returncode == 0 and Path(r.stdout.strip()).resolve() == download, r)
+    check("a kernel reads that download from it", r.returncode == 0 and pathlib.Path(r.stdout.strip()).resolve() == download, r)
 if WINDOWS:
     r = subprocess.run(["cmd", "/c", str(pointer), "doctor"], cwd=TOP, env=away, capture_output=True, text=True, errors="replace")
 else:  # as a new terminal would: by name, from another folder, after reading the startup file
