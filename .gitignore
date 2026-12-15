@@ -197,3 +197,8 @@ PlussMic/docs/sphinx/_build/
 /docs/sphinx/*_architecture.md
 /docs/sphinx/*_contract.md
 /Testing/
+
+# PlussBI documentation remains local until its redesign is ready to publish.
+/PlussTils/docs/sphinx/api/bi*.md
+/PlussTils/docs/sphinx/api/bi*/
+/PlussTils/docs/sphinx/manual/bi*.md

@@ -24,7 +24,7 @@ Finer includes compile faster and show exactly what a file depends on. The price
 | `<pluss/pl.h>` | PlussPl: `Studio`, `Pane`, `Trace`, the styles and views, and the `flash` plots |
 | `<pluss/ma.h>` | PlussMa: math, stats, engineering, natural sciences and actuarial |
 | `<pluss/ai.h>` | PlussAI: the neural-network, machine-learning and procedure frameworks |
-| `<pluss/tils.h>` | PlussTils: every PlussTils header, which includes the dashboards (PlussBI) when PlussMic is installed |
+| `<pluss/tils.h>` | PlussTils: every PlussTils header |
 
 ## The single headers
 
@@ -104,7 +104,6 @@ Finer includes compile faster and show exactly what a file depends on. The price
 | `<pluss/tils/print_options.h>`, `<pluss/tils/kit/output.h>` | printing and the output engine |
 | `<pluss/tils/kit/rng_seed.h>`, `<pluss/tils/kit/pathing.h>` | seeds and paths; the other helpers are in `<pluss/tils/kit.h>` |
 | `<pluss/tils/view.h>` | the built-in window behind `.show()` |
-| `<pluss/bi/bi.h>` | dashboards (PlussBI) |
 
 ## Worked tour
 

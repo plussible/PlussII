@@ -29,13 +29,6 @@
 </div>
 
 <div class="pluss-card">
-<span class="card-name">PlussBI</span>
-<span class="card-model">Analytical presentation</span>
-<p class="card-desc">Declarative queries, controls, views, boards, sessions, and browser-hosted analytical experiences.</p>
-<a href="manual/bi.html">Read the PlussBI manual</a>
-</div>
-
-<div class="pluss-card">
 <span class="card-name">PlussView</span>
 <span class="card-model">The data and plot window</span>
 <p class="card-desc">The window that opens when you call .show() on a DataFrame, Atlas or plot: views, formats, themes, sorting and Save As.</p>
@@ -68,13 +61,6 @@ api_reference
 manual/core
 manual/core_seeds
 manual/loaders
-manual/bi
-manual/bi-sessions
-manual/bi-filters
-manual/bi-views
-manual/bi-boards
-manual/bi-controls
-manual/bi-studios
 manual/tils-suppose-let
 manual/tils-output
 manual/tils-print-options

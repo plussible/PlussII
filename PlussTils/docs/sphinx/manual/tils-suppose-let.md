@@ -633,4 +633,3 @@ The custom payload reads back its value, and the trait is true for it.
 - [FlowBox and flow](../api/core-flow.md) -- the reference for the box and its operations.
 - [suppose](../api/core-suppose.md) -- checked premises, derivations, and conclusions over Pluss values.
 - [let](../api/core-let.md) -- the reference for the binding and its payload rules.
-- [PlussBI: A Guide](bi.md) -- where the core payloads are used to build dashboards.

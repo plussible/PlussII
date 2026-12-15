@@ -9,7 +9,6 @@ family that owns the job you need to perform.
 |---|---|---|---|
 | Core Utilities | Compact language helpers, output, environment access, conversion, and callable dispatch | `<pluss/tils.h>` | [Core Utilities](api/core.md) |
 | Loaders | Paths, sampling, splitting, batching, and transfer policy | `pluss::loader` | [Loaders](api/loaders.md) |
-| PlussBI | Declarative analytical boards and browser sessions | `<pluss/bi/bi.h>` | [PlussBI](api/bi.md) |
 | PlussView | The window that opens when you call `.show()` on a `DataFrame`, `Atlas` or plot | none: call `.show()` | [PlussView](api/view.md) |
 | Parallel | Independent loops, collected results, tasks, and scheduling | `<pluss/tils/kit/parallel.h>` | [Parallel](api/parallel.md) |
 | pluss command | Building, running, testing and packaging, and notebook kernels | the `pluss` command | [pluss Command](api/cli.md) |
@@ -24,7 +23,6 @@ explicit when only one family is needed.
 
 api/core
 api/loaders
-api/bi
 api/view
 api/parallel
 api/cli
