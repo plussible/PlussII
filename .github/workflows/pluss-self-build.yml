@@ -95,7 +95,7 @@ jobs:
           python -c "import sys, zipfile, glob; zipfile.ZipFile(glob.glob('dist/*.zip')[0]).extractall('unpacked')"
           chmod +x unpacked/*/bin/* 2>/dev/null || true
           prefix="$(echo unpacked/*)"
-          "$prefix/bin/pluss" doctor
+          "$prefix/bin/pluss" doctor || { echo "::error::pluss doctor failed"; exit 1; }
           # each failed check is also written as an annotation, with the first lines of what the command printed
           status=0
           PLUSS_CHECK_UPDATE=1 python tools/check_pluss_build.py "$prefix/bin/pluss" > check.log 2>&1 || status=$?
@@ -105,6 +105,8 @@ jobs:
           text = open("check.log", errors="replace").read()
           bad = [m.start() for m in re.finditer(r"^FAIL ", text, re.M)]
           message = "%0A".join(text[i:i + 1400].replace("%", "%25").replace("\r", "").replace("\n", "%0A") for i in bad[:4])
+          if not message:
+              message = "%0A".join(text[-2500:].replace("%", "%25").replace("\r", "").split("\n"))
           if message:
               print("::error::" + message[:6000])
           PY
