@@ -27,6 +27,7 @@ The command finds everything from where it sits, so it works wherever the downlo
 | `pluss setup` | makes `pluss` a command in every new terminal |
 | `pluss run --report file.cpp` | runs the program and also writes `file-report.html`: everything it printed, and every table and plot it showed, in order, with its source (`--report=page.html` names the page) |
 | `pluss check file.cpp [--json]` | builds without running and lists the compiler's and linker's errors (`--json` as data; `-` reads the code from standard input) |
+| `pluss update` | downloads the newest release after asking, checks it, installs it in `~/.pluss/sdk/<channel>` and makes `pluss` run it (see [`pluss update`](../api/cli-update.md)) |
 | `pluss doc name` | prints a method's signatures, what it does and an example, or every member of a type, with no network (see [`pluss doc`](../api/cli-doc.md)) |
 | `pluss ask "question"` | finds documented methods and examples; with your configured model, generates a sourced answer ([details](../api/cli-ask.md)) |
 | `pluss chronicle [N]` | explains the last failed `run`, `check`, `build` or `test` (or text piped in with `-`): what happened, where to look first, whose problem it is, and where to begin; writes it to `pluss-chronicle.md`; nothing is sent anywhere (see [`pluss chronicle`](../api/cli-chronicle.md)) |

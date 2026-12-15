@@ -227,6 +227,47 @@ EXAMPLES
   pluss check main.cpp --json
   cat snippet.cpp | pluss check -
 )"},
+    {"update",
+     "  pluss update [--check] [--yes] [--dir folder]      download the newest release and make `pluss` run it\n",
+     R"(pluss update - install the newest PlussII and make the pluss command run it
+
+USAGE
+  pluss update [--check] [--yes] [--channel steady|transient] [--dir folder] [--cpu] [--no-path] [--force]
+
+  Reads the list of published releases for this machine and, when there is a newer one than this download, names the
+  file and its size and asks before downloading it. It then checks the download against its published checksum,
+  unpacks it, and runs its `pluss setup`, so that the pluss command in every new terminal runs the new one.
+
+  It installs in ~/.pluss/sdk/<channel> (steady or transient), or <folder>/sdk/<channel> with --dir, the same place the
+  install script uses. A copy already there is replaced. A download you unzipped yourself somewhere else is never
+  changed or removed; it simply stops being the one your terminals run. Nothing is changed unless the checksum matches,
+  and a failed step puts the old copy back.
+
+OPTIONS
+  --check               say whether a newer release exists and where it would go; download nothing
+  --yes                 do not ask (needed when it is run by a script)
+  --channel name        steady or transient. The default is the channel of this download; a download built from source
+                        has none, so name one
+  --dir folder          install in folder/sdk/<channel> and set up folder/bin, instead of ~/.pluss
+  --cpu                 take the download without a GPU backend. By default a copy keeps the flavour it has: a Mac with
+                        Apple Silicon takes the one with the GPU backend, a Linux x86_64 machine the one with CUDA,
+                        unless this download's folder name says otherwise
+  --no-path             make the link only; add the folder to PATH yourself
+  --force               install even when this download is already the newest
+
+AFTER AN UPDATE
+  Notebook kernels made from the old download still run it. Make them again with pluss kernel install <name>;
+  pluss kernel clean removes kernels whose download is gone. Not available on Windows yet: download the zip from
+  https://plussible.org/download and run its bin\pluss setup.
+
+EXIT CODE
+  0 done, or nothing newer; 1 a step failed (nothing was changed); 2 the command line is wrong.
+
+EXAMPLES
+  pluss update --check
+  pluss update
+  pluss update --channel steady --dir ~/tools/plussii
+)"},
     {"doc",
      "  pluss doc name [--full] [--link | --open]          a method's or type's documentation, here in the terminal\n",
      R"(pluss doc - read the documentation of a method or a type in the terminal, with no network

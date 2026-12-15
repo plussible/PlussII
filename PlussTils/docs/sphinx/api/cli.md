@@ -17,6 +17,7 @@ Version numbers, paths and compiler names will be those of your own machine.
 | `pluss build` | builds without running | [build](cli-build.md) |
 | `pluss test` | builds and runs the tests of a project | [test](cli-test.md) |
 | `pluss check` | builds and lists the errors | [check](cli-check.md) |
+| `pluss update` | installs the newest release and makes `pluss` run it | [update](cli-update.md) |
 | `pluss doc` | prints the documentation of a method or a type | [doc](cli-doc.md) |
 | `pluss ask` | finds current documentation and optionally asks your configured model | [ask](cli-ask.md) |
 | `pluss chronicle` | explains the last failure: what, where, and where to begin | [chronicle](cli-chronicle.md) |
@@ -47,6 +48,7 @@ cli-run
 cli-build
 cli-test
 cli-check
+cli-update
 cli-doc
 cli-ask
 cli-chronicle

@@ -167,5 +167,21 @@ int main() {
     require(notice(list, "transient", "0.0.6", "").empty() && notice(list, "development", "0.0.1", "ffffffffffff").empty(), "an unstamped or source build is not compared");
     require(notice("not json", "steady", "0.0.6", "").empty() && notice("{}", "transient", "0.0.6", "abcdef0123456789").empty(), "a list that cannot be read says nothing");
   }
+  {
+    using namespace pluss_cli::version;
+    const std::string sums =
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  plussii-cpp-0.0.7-Darwin-arm64-mps.zip\n"
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB  plussii-cpp-0.0.7-Darwin-arm64.zip\n"
+        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc *plussii-cpp-transient-Linux-x86_64.zip\r\n";
+    const auto mps = choose(sums, "Darwin-arm64-mps"), cpu = choose(sums, "Darwin-arm64"), linux_zip = choose(sums, "Linux-x86_64");
+    require(mps && mps->file == "plussii-cpp-0.0.7-Darwin-arm64-mps.zip" && mps->version == "0.0.7", "the archive with the GPU backend is chosen by its name");
+    require(cpu && cpu->file == "plussii-cpp-0.0.7-Darwin-arm64.zip" && cpu->checksum == std::string(64, 'b'), "the plain archive is not mistaken for it, and its checksum is lower-case");
+    require(linux_zip && linux_zip->version == "transient", "a Transient line, with a star and a carriage return, is read");
+    require(!choose(sums, "Windows-AMD64") && !choose(sums, ""), "a machine with no archive gets none");
+    require(newer(*cpu, "steady", "0.0.6", "", "") && !newer(*cpu, "steady", "0.0.7", "", "") && !newer(*cpu, "steady", "0.1.0", "", ""), "a Steady archive is newer by number");
+    require(newer(*linux_zip, "transient", "0.0.6", "1111111111111111", "2222222222222222") && !newer(*linux_zip, "transient", "0.0.6", "2222222222222222ffff", "2222222222222222"), "a Transient archive is newer by commit");
+    require(newer(*linux_zip, "transient", "0.0.6", "", "2222222222222222"), "an unstamped download is offered the Transient");
+    require(published_revision(R"({"transient":{"revision":"abcdef0123456789"}})") == "abcdef0123456789" && published_revision("{}").empty(), "the published commit is read");
+  }
   return failures == 0 ? 0 : 1;
 }

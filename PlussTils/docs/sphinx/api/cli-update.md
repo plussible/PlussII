@@ -1,0 +1,67 @@
+# pluss update
+
+```{raw} html
+<meta name="pluss-doc-kind" content="reference">
+```
+
+[Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
+
+`pluss update` installs the newest PlussII release for this machine and makes the `pluss` command in your terminals run
+it. Downloading a newer zip does not change which download your terminals run; this command, or running the new
+download's `setup`, does. [`pluss version`](cli-version.md) says when a newer release exists.
+
+## Usage
+
+```text
+pluss update [--check] [--yes] [--channel steady|transient] [--dir folder] [--cpu] [--no-path] [--force]
+```
+
+## What it does
+
+1. Reads the list of published releases (`SHA256SUMS.txt`) of the channel and picks the file for this machine.
+2. Compares it with this download. A Steady download compares version numbers. A Transient download compares the commit
+   it was built from with the published one. With nothing newer it says so and stops.
+3. Names the file and its size and asks `Download and install it? [y/N]`. Nothing is downloaded before a yes.
+4. Downloads it, checks it against the published checksum, and unpacks it.
+5. Puts it in `~/.pluss/sdk/<channel>`, replacing the copy there, and runs its `pluss setup`.
+
+## Where it installs
+
+| Option | The copy goes in | `pluss` is set up in |
+|---|---|---|
+| none | `~/.pluss/sdk/<channel>` | `~/.pluss/bin` |
+| `--dir folder` | `folder/sdk/<channel>` | `folder/bin` |
+
+This is the place the install script uses, so the two can be mixed. A download you unzipped yourself is never changed
+or removed: after an update it is simply no longer the one your terminals run, and you can delete it when you like. A
+failed step leaves the old copy in place.
+
+## Options
+
+| Option | Effect |
+|---|---|
+| `--check` | says whether a newer release exists and where it would go; downloads nothing |
+| `--yes` | does not ask; required when no one is at the terminal |
+| `--channel name` | `steady` or `transient`; the default is the channel of this download, and a download built from source has none |
+| `--dir folder` | installs under `folder` instead of `~/.pluss` |
+| `--cpu` | takes the download without a GPU backend |
+| `--no-path` | makes the link only; you add the folder to `PATH` |
+| `--force` | installs even when this download is already the newest |
+
+## Flavours
+
+A copy keeps its flavour. A download whose folder is named like its zip says which it is (`-mps`, `-cuda`, or neither). A
+copy made by an earlier update remembers it. Anything else takes the GPU one, as the install script does: Apple Silicon
+Macs `mps`, Linux x86_64 `cuda`. `--cpu` asks for the other.
+
+## After an update
+
+Notebook kernels made from the old download still run it. Make them again from the new one with
+`pluss kernel install <name>`; `pluss kernel clean` removes kernels whose download is gone.
+
+Windows is not covered yet: download the zip from the download page, unzip it, and run its `bin\pluss setup`.
+
+## See also
+
+- [pluss version and help](cli-version.md)
+- [pluss setup](cli-setup.md)

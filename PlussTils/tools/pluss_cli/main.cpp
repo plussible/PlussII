@@ -2513,6 +2513,132 @@ void command_version_notices() {
     std::cerr << "\n" << text;
 }
 
+// pluss update: download the newest release for this machine, check its checksum, unpack it and point `pluss` at it.
+// It follows what the install script does: the copy goes in <dir>/sdk/<channel> (default ~/.pluss/sdk/<channel>), replacing
+// the copy that is already there, and `pluss setup` is run from it. The download this was started from is not touched
+// unless it is that copy. Nothing is downloaded until the user has said yes to the named file and its size.
+int command_update(const std::vector<std::string>& args) {
+#if defined(_WIN32)
+  (void)args;
+  std::cerr << "pluss update: not available on Windows yet. Download the newest zip from https://plussible.org/download, unzip it,\n"
+               "and run its bin\\pluss setup.\n";
+  return 1;
+#else
+  std::string channel = PLUSS_RELEASE_CHANNEL, dir;
+  bool check = false, yes = false, cpu = false, force = false, no_path = false;
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string& arg = args[i];
+    if (arg == "--check") check = true;
+    else if (arg == "--yes") yes = true;
+    else if (arg == "--cpu") cpu = true;
+    else if (arg == "--force") force = true;
+    else if (arg == "--no-path") no_path = true;
+    else if ((arg == "--channel" || arg == "--dir") && i + 1 < args.size()) (arg == "--dir" ? dir : channel) = args[++i];
+    else { std::cerr << "pluss update: unknown option '" << arg << "'. See: pluss help update\n"; return 2; }
+  }
+  if (channel != "steady" && channel != "transient") {
+    std::cerr << "pluss update: this download was built from source, so there is no channel to follow. Say which: --channel steady or --channel transient.\n";
+    return 2;
+  }
+  const char* home = std::getenv("HOME");
+  if (dir.empty() && (home == nullptr || !*home)) { std::cerr << "pluss update: HOME is not set; name a folder with --dir.\n"; return 1; }
+  const std::string base = channel == "steady" ? "https://github.com/plussible/PlussII/releases/latest/download"
+                                               : "https://plussible.org/downloads/releases/transient";
+  std::optional<std::string> sums;
+  if (const Outcome listed = run_program({"curl", "--fail", "--location", "--silent", "--show-error", "--proto", "=https", "--max-time", "20", base + "/SHA256SUMS.txt"}, true); listed.code == 0)
+    sums = listed.output;
+  if (!sums) { std::cerr << "pluss update: could not read the list of releases. Check the network, or download from https://plussible.org/download.\n"; return 1; }
+  // The flavour follows what this download is. A folder named like the zip says it (".. -mps", "-cuda", or neither); a copy
+  // that an earlier update installed carries a note of it; otherwise the GPU one is taken, as the install script does.
+  // --cpu asks for the one without a GPU backend.
+  const fs::path self_prefix = sdk_prefix();
+  const std::string self_name = self_prefix.filename().string();
+  bool gpu = true;
+  if (self_name.rfind("plussii-cpp-", 0) == 0) gpu = self_name.find("-mps") != std::string::npos || self_name.find("-cuda") != std::string::npos;
+  else if (const std::string note = pluss_cli::ask::file_text(self_prefix / "share" / "pluss" / "update-flavor"); !note.empty()) gpu = note.rfind("gpu", 0) == 0;
+  if (cpu) gpu = false;
+  auto archive = pluss_cli::version::choose(*sums, pluss_cli::version::system_name(gpu));
+  if (!archive) archive = pluss_cli::version::choose(*sums, pluss_cli::version::system_name(false));
+  if (!archive) { std::cerr << "pluss update: the " << channel << " release has no download for this machine. See https://plussible.org/download.\n"; return 1; }
+  std::string revision;
+  if (channel == "transient") {
+    if (const auto manifest = ask_download("https://plussible.org/release-manifest.json", 10)) revision = pluss_cli::version::published_revision(*manifest);
+  }
+  const bool same_channel = channel == PLUSS_RELEASE_CHANNEL;
+  const bool newer = !same_channel || pluss_cli::version::newer(*archive, channel, PLUSS_VERSION_STRING, PLUSS_BUILD_REVISION, revision);
+  if (!newer && !force) {
+    std::cout << "This download is the newest " << channel << " (" << PLUSS_VERSION_STRING << ").\n";
+    return 0;
+  }
+  const fs::path sdks = (dir.empty() ? fs::path(home) / ".pluss" : fs::absolute(dir)) / "sdk";
+  const fs::path target = sdks / channel;
+  std::string size;
+  if (const Outcome head = run_program({"curl", "--silent", "--location", "--head", "--max-time", "10", base + "/" + archive->file}, true); head.code == 0) {
+    std::string lowered = pluss_cli::ask::lower(head.output);
+    std::size_t at = lowered.rfind("content-length:");
+    if (at != std::string::npos) {
+      const long long bytes = std::atoll(lowered.c_str() + at + 15);
+      if (bytes > 0) size = " (" + std::to_string((bytes + 524288) / 1048576) + " MB)";
+    }
+  }
+  std::cout << (newer ? "A newer " : "The ") << channel << " release is available: " << archive->file << size << ".\n"
+            << "It will be installed in " << target.string() << (fs::exists(target) ? ", replacing what is there" : "") << ",\n"
+            << "and the pluss command in your terminals will run it.\n";
+  if (check) return 0;
+  if (!yes) {
+    if (!isatty(0)) { std::cerr << "pluss update: not asking in a script. Add --yes to download it.\n"; return 1; }
+    std::cout << "Download and install it? [y/N] " << std::flush;
+    std::string answer;
+    std::getline(std::cin, answer);
+    if (answer != "y" && answer != "Y" && answer != "yes") { std::cout << "Nothing was downloaded.\n"; return 0; }
+  }
+  std::error_code ec;
+  const fs::path work = sdks / (".incoming-" + std::to_string(::getpid()));
+  fs::remove_all(work, ec);
+  fs::create_directories(work / "unpacked", ec);
+  if (ec) { std::cerr << "pluss update: cannot make " << work.string() << ": " << ec.message() << "\n"; return 1; }
+  const auto clean = [&] { std::error_code ignored; fs::remove_all(work, ignored); };
+  const fs::path zip = work / archive->file;
+  std::cout << "Downloading " << archive->file << " ...\n" << std::flush;
+  if (run_program({"curl", "--fail", "--location", "--silent", "--show-error", "--proto", "=https", "-o", zip.string(), base + "/" + archive->file}, false).code != 0) {
+    std::cerr << "pluss update: the download failed. Nothing was changed.\n"; clean(); return 1;
+  }
+  Outcome hash = run_program({"shasum", "-a", "256", zip.string()}, true);
+  if (hash.code != 0) hash = run_program({"sha256sum", zip.string()}, true);
+  if (hash.code != 0 || hash.output.substr(0, 64) != archive->checksum) {
+    std::cerr << "pluss update: the download does not match its checksum" << (hash.code != 0 ? " (shasum or sha256sum is needed to check it)" : "") << ". Nothing was changed.\n";
+    clean(); return 1;
+  }
+  if (run_program({"unzip", "-q", zip.string(), "-d", (work / "unpacked").string()}, true).code != 0) {
+    std::cerr << "pluss update: could not unpack it (unzip is needed). Nothing was changed.\n"; clean(); return 1;
+  }
+  std::vector<fs::path> folders;
+  for (const auto& entry : fs::directory_iterator(work / "unpacked", ec)) folders.push_back(entry.path());
+  if (folders.size() != 1 || !fs::exists(folders[0] / "bin" / "pluss")) {
+    std::cerr << "pluss update: the download is not laid out as expected. Nothing was changed.\n"; clean(); return 1;
+  }
+  if (fs::exists(target)) fs::rename(target, work / "previous", ec);
+  if (ec) { std::cerr << "pluss update: cannot move " << target.string() << " aside: " << ec.message() << ". Nothing was changed.\n"; clean(); return 1; }
+  fs::rename(folders[0], target, ec);
+  if (ec) {
+    std::error_code restore;
+    if (fs::exists(work / "previous")) fs::rename(work / "previous", target, restore);
+    std::cerr << "pluss update: cannot put the new copy in " << target.string() << ": " << ec.message() << ". The old copy was put back.\n";
+    clean(); return 1;
+  }
+  clean();
+  std::ofstream(target / "share" / "pluss" / "update-flavor") << (archive->file.find("-mps") != std::string::npos || archive->file.find("-cuda") != std::string::npos ? "gpu\n" : "cpu\n");
+  std::cout << "Installed in " << target.string() << "\n" << std::flush;
+  std::vector<std::string> setup{(target / "bin" / "pluss").string(), "setup"};
+  if (!dir.empty()) { setup.push_back("--dir"); setup.push_back(fs::absolute(dir).string()); }
+  if (no_path) setup.push_back("--no-path");
+  const int code = run_program(setup, false).code;
+  std::cout << "\nNotebook kernels made from the old download still run it. Make them again from this one with:\n  pluss kernel install <name>\n"
+               "and `pluss kernel clean` removes kernels whose download is gone.\n";
+  return code;
+#endif
+}
+
 int main(int argc, char** argv) {
   std::vector<std::string> args(argv + 1, argv + argc);
   if (!args.empty() && args[0] == "help") return help({args.begin() + 1, args.end()});
@@ -2556,6 +2682,7 @@ int main(int argc, char** argv) {
   if (command == "init") return command_init(args);
   if (command == "setup") return pluss_cli::setup::command(self_path(), args);
   if (command == "kernel") return command_kernel(args);
+  if (command == "update") return command_update(args);
   if (command == "doctor") return command_doctor();
   if (command == "version" || command == "--version") {
     std::cout << PLUSS_VERSION_STRING << " " << PLUSS_RELEASE_CHANNEL << "\n";
