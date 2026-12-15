@@ -83,7 +83,7 @@ jobs:
       # All four are built above. The two PlussMic ones read data files that are not in the repository, so are not run here.
       - name: Run its test programs
         shell: bash
-        run: tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test
+        run: tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests
 
       - name: Package it
         shell: bash

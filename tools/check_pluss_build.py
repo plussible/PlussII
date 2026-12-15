@@ -392,6 +392,34 @@ if not WINDOWS:
     r = run("test", "--jobs", "2", cwd=tight)
     check("a killed test runs again on its own", r.returncode == 0 and "will run again" in r.stdout and "2 of 2 tests passed" in r.stdout, r)
 
+# ---- help: every command has a page that says what it does ---------------------------------------------------------------
+for name in ("doc", "update", "version", "ask", "setup", "plussmap.toml"):
+    r = run("help", name, cwd=TOP)
+    check("pluss help " + name, r.returncode == 0 and len(r.stdout.splitlines()) > 8, r)
+r = run("help", cwd=TOP)
+check("pluss help lists doc and update", r.returncode == 0 and "pluss doc" in r.stdout and "pluss update" in r.stdout, r)
+r = run("doc", "--help", cwd=TOP)
+check("pluss doc --help", r.returncode == 0 and "pluss doc" in r.stdout, r)
+
+# ---- the documentation commands, when this download carries its documentation ---------------------------------------
+if (pathlib.Path(PLUSS).parent.parent / "share" / "pluss" / "docs" / "docs.pack").exists():
+    r = run("doc", "Series::sum", cwd=TOP)
+    check("pluss doc prints a method's signatures", r.returncode == 0 and "Series Series::sum() const" in r.stdout and "Example 1" in r.stdout, r)
+    r = run("doc", "Series::sumn", cwd=TOP)
+    check("pluss doc: a misspelt name gets suggestions", r.returncode == 1 and "Did you mean" in r.stdout + r.stderr and "Series::sum" in r.stdout + r.stderr, r)
+    r = run("doc", "zzzqqqxx", cwd=TOP)
+    check("pluss doc: a name that is nothing exits 1", r.returncode == 1, r)
+    r = run("ask", "--offline", "mean of the squares of [1, 4, 9]", cwd=TOP)
+    check("pluss ask writes a Series program", r.returncode == 0 and "mean()" in r.stdout and "#include" in r.stdout, r)
+    r = run("ask", "--offline", "scatter plot of sales against cost from data.csv, save it to chart.svg", cwd=TOP)
+    check("pluss ask writes a chart program", r.returncode == 0 and 'scatter("cost", "sales")' in r.stdout and 'save_svg("chart.svg")' in r.stdout, r)
+    r = run("ask", "--offline", "write a program that trains a neural network", cwd=TOP)
+    check("pluss ask says a task is not implemented yet", r.returncode == 0 and "not implemented yet" in r.stdout, r)
+    r = run("ask", "--offline", "what does movmean do", cwd=TOP)
+    check("pluss ask finds documentation", r.returncode == 0 and "movmean" in r.stdout, r)
+    r = subprocess.run([PLUSS, "version"], cwd=TOP, env=dict(ENV, PLUSS_NO_UPDATE_CHECK="1"), capture_output=True, text=True, errors="replace")
+    check("pluss version prints one line", r.returncode == 0 and len(r.stdout.strip().splitlines()) == 1 and r.stderr == "", r)
+
 # ---- pluss update: the real published Transient, into a folder made for the test ----------------------------------------
 # It downloads a release (tens of megabytes), so it runs only when asked: PLUSS_CHECK_UPDATE=1.
 if os.environ.get("PLUSS_CHECK_UPDATE") == "1":
