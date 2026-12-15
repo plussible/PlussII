@@ -226,6 +226,10 @@ home = TOP / "a home"
 home.mkdir()
 away = dict(ENV, HOME=str(home), USERPROFILE=str(home), SHELL="/bin/zsh")
 away.pop("ZDOTDIR", None)
+# `setup --remove` also deletes every `pluss` pointer it finds on the PATH: the one of whoever runs this check must not
+# be on it.
+away["PATH"] = os.pathsep.join(folder for folder in away.get("PATH", "").split(os.pathsep)
+                               if folder and not any((pathlib.Path(folder) / n).exists() for n in ("pluss", "pluss.cmd", "pluss.exe")))
 # On Windows the PATH lives in the registry, which is only changed on a throwaway CI machine.
 flags = [] if not WINDOWS or os.environ.get("GITHUB_ACTIONS") else ["--no-path"]
 pointer = home / ".pluss" / "bin" / ("pluss.cmd" if WINDOWS else "pluss")
