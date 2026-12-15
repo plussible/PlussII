@@ -1,9 +1,13 @@
 # `pluss::ai::nlp` corpora
 
-[`Chord`](corpus/Chord.md) stores and searches a collection of annotated
-documents. It coordinates the existing workflow, vectorization, and embedding
-engines for work that spans several documents. Individual documents remain
-[`Doc`](core/Doc.md) objects with their full annotations.
+[`Chord`](corpus/Chord.md) stores and searches a collection of annotated documents, each a [`Doc`](core/Doc.md) with its
+full annotations.
+
+| Type | What it is |
+| --- | --- |
+| [`Chord`](corpus/Chord.md) | The collection |
+| [`SearchOptions`](corpus/SearchOptions.md) | How a search ranks and limits |
+| [`Hit`](corpus/Hit.md) | One search result |
 
 <!-- apiref:toctree:start -->
 ```{toctree}
@@ -11,5 +15,7 @@ engines for work that spans several documents. Individual documents remain
 :hidden:
 
 corpus/Chord
+corpus/SearchOptions
+corpus/Hit
 ```
 <!-- apiref:toctree:end -->

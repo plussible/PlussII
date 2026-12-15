@@ -1,83 +1,90 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: f29f3cf8d448 -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 0201b9c9ec70 -->
 
 # `pluss::ai::nlp::Chord::where_label`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+The documents with a given label.
 
 ## Signature
 
 ```cpp
-Chord where_label(std::string_view label) const;
+pluss::ai::nlp::Chord pluss::ai::nlp::Chord::where_label(std::string_view label) const;
 ```
 
 ## What It Does
 
-Creates a new corpus containing Docs with the requested document label. It checks both `doc_label`, used for a single predicted class, and each label in `doc_labels`, used for multilabel classification. The selected Docs retain their text, spans, tokens, and scores. Their order follows the original corpus, and the returned Chord has its own index.
+Returns a new Chord of the documents whose `doc_label` is `label` or whose `doc_labels` contain it. The labels must already be there, from a text classification stage or set by you. Positions in the result are its own.
 
 ## Parameters
 
-`label` is matched exactly, including case, against stored document labels.
+`std::string_view label`
+: The label, matched exactly.
 
 ## Returns
 
-A new Chord, possibly empty.
+A new Chord with copies of the matching documents, in order.
 
 ## Errors
 
-Normal filtering does not throw; allocation failures can propagate.
-
-## Practical Notes
-
-A single Doc may qualify through either label representation. Filtering does not retrain a classifier and does not change its confidence values. The new Chord renumbers selected documents from zero, so preserve external IDs when mapping results back to source records.
+It raises no errors of its own; no match gives an empty Chord.
 
 ## Practical Examples
 
 ### Example 1
 
-Select a single document class.
+Single and multiple labels.
 
+<!-- example: NodeB/reference/corpus/where_label_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Doc market{.text = "Markets moved."}, bank{.text = "A bank reported earnings."}, plant{.text = "Orchids bloomed."};
+  market.doc_label = "finance";
+  bank.doc_labels = {{"finance", 0.92}, {"business", 0.73}};
+  plant.doc_label = "science";
+  const nlp::Chord chord({plant, market, bank});
 
-  nlp::Doc a; a.text = "market"; a.doc_label = "finance";
-  nlp::Doc b; b.text = "forest"; b.doc_label = "science";
-  const nlp::Chord corpus({a, b});
-  std::cout << corpus.where_label("finance").at(0).text << "\n";
+  for (const auto& doc : chord.where_label("finance").docs()) std::cout << doc.text << "\n";
 }
 ```
 
 Output
 
 ```text
-market
+Markets moved.
+A bank reported earnings.
 ```
+<!-- /example -->
 
 ### Example 2
 
-A multilabel prediction is also included.
+Exact matching.
 
+<!-- example: NodeB/reference/corpus/where_label_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Doc market{.text = "Markets moved."}, bank{.text = "A bank reported earnings."}, plant{.text = "Orchids bloomed."};
+  market.doc_label = "finance";
+  bank.doc_labels = {{"finance", 0.92}, {"business", 0.73}};
+  plant.doc_label = "science";
+  const nlp::Chord chord({plant, market, bank});
 
-  nlp::Doc doc; doc.text = "report"; doc.doc_labels = {{"finance", 0.8}, {"business", 0.6}};
-  const nlp::Chord corpus({doc});
-  std::cout << corpus.where_label("business").size() << "\n";
+  // Both the single label and the list of labels are read; names must match exactly.
+  std::cout << chord.where_label("business").size() << "\n";
+  std::cout << chord.where_label("Finance").size() << "\n";
 }
 ```
 
@@ -85,38 +92,47 @@ Output
 
 ```text
 1
+0
 ```
+<!-- /example -->
 
 ### Example 3
 
-A label absent from every Doc returns an empty Chord.
+The result is independent.
 
+<!-- example: NodeB/reference/corpus/where_label_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Doc market{.text = "Markets moved."}, bank{.text = "A bank reported earnings."}, plant{.text = "Orchids bloomed."};
+  market.doc_label = "finance";
+  bank.doc_labels = {{"finance", 0.92}, {"business", 0.73}};
+  plant.doc_label = "science";
+  const nlp::Chord chord({plant, market, bank});
 
-  nlp::Doc doc; doc.text = "report"; doc.doc_label = "finance";
-  const nlp::Chord corpus({doc});
-  std::cout << corpus.where_label("sports").empty() << "\n";
+  // The result is a Chord of its own: search it, and the original is unchanged.
+  const nlp::Chord finance = chord.where_label("finance");
+  std::cout << finance.search("bank").front().index << " in the result, " << chord.search("bank").front().index << " in the original\n";
+  std::cout << chord.size() << "\n";
 }
 ```
 
 Output
 
 ```text
-1
+1 in the result, 2 in the original
+3
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`where_entity`](where_entity.md) -- a related corpus operation.
+- [`where_entity`](where_entity.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

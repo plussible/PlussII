@@ -1,125 +1,149 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 7dc709064598 -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 4e5b7d11b30d -->
 
 # `pluss::ai::nlp::Chord::embed`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+One vector for each document.
 
 ## Signature
 
 ```cpp
-std::vector<std::vector<double>> embed(const embed::Embedder& model) const;
+std::vector<std::vector<double>> pluss::ai::nlp::Chord::embed(const pluss::ai::nlp::embed::Embedder& model) const;
 ```
 
 ## What It Does
 
-Delegates document-vector construction to an existing, trained static embedding model. The output has one vector per Doc in corpus order. Chord does not train or store the model; training remains an explicit `Embedder::learn(chord.docs())` step. A caller can therefore embed a filtered subcorpus with the same learned vocabulary.
+Asks a trained [`Embedder`](../../embed/Embedder.md) for a vector for every document, in order. Documents about similar things get similar vectors, also when they share few words. The model is yours: train it first, on these documents or on a larger collection.
 
 ## Parameters
 
-`model` is an already trained `embed::Embedder` whose options decide vocabulary, token handling, and vector width.
+`const pluss::ai::nlp::embed::Embedder& model`
+: A trained model.
 
 ## Returns
 
-A vector of document vectors, in Chord order.
+A vector per document, each of the model's width.
 
 ## Errors
 
-An untrained model or embedding failure is translated to `pluss::Error`.
-
-## Practical Notes
-
-The model controls vector dimensionality and token-vocabulary coverage. It may yield a weak vector for text outside its training vocabulary; evaluate vector quality on the target corpus before treating cosine neighbors as relevant. A filtered Chord can use the same model without retraining it.
+A `pluss::Error` when the model has not been trained.
 
 ## Practical Examples
 
 ### Example 1
 
-Train a small model and embed both Docs.
+Train, then embed.
 
+<!-- example: NodeB/reference/corpus/embed_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  const auto chord = nlp::Chord::from_texts(
+      {"Stocks trade in markets.", "Options trade in markets.", "Orchids grow in shade.", "Ferns grow in shade."},
+      tokenizer());
 
-  nlp::Workflow wf{.stages = {nlp::stage::tokenize()}};
-  const auto corpus = nlp::Chord::from_texts({"red blue", "blue green"}, wf);
-  nlp::embed::Embedder model({.width = 4, .epochs = 1, .seed = 7});
-  if (!model.learn(corpus.docs()).ok()) return 1;
-  std::cout << corpus.embed(model).size() << "\n";
+  nlp::embed::Embedder model({.width = 8, .window = 2, .negative_samples = 2, .epochs = 40, .batch_size = 16, .seed = 7});
+  if (!model.learn(chord.docs()).ok()) return 1;
+
+  const auto vectors = chord.embed(model);
+
+  std::cout << vectors.size() << " vectors of width " << vectors.front().size() << "\n";
 }
 ```
 
 Output
 
 ```text
-2
+4 vectors of width 8
 ```
+<!-- /example -->
 
 ### Example 2
 
-The output width follows the embedding model.
+Compare documents.
 
+<!-- example: NodeB/reference/corpus/embed_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  const auto chord = nlp::Chord::from_texts(
+      {"Stocks trade in markets.", "Options trade in markets.", "Orchids grow in shade.", "Ferns grow in shade."},
+      tokenizer());
 
-  nlp::Workflow wf{.stages = {nlp::stage::tokenize()}};
-  const auto corpus = nlp::Chord::from_texts({"red blue", "blue green"}, wf);
-  nlp::embed::Embedder model({.width = 6, .epochs = 1, .seed = 7});
-  if (!model.learn(corpus.docs()).ok()) return 1;
-  std::cout << corpus.embed(model).front().size() << "\n";
+  nlp::embed::Embedder model({.width = 8, .window = 2, .negative_samples = 2, .epochs = 40, .batch_size = 16, .seed = 7});
+  if (!model.learn(chord.docs()).ok()) return 1;
+
+  // Vectors compare documents by the words around their words.
+  const auto v = chord.embed(model);
+  std::cout << "first with second " << nlp::embed::Embedder::similarity(v[0], v[1]) << "\n";
+  std::cout << "first with third  " << nlp::embed::Embedder::similarity(v[0], v[2]) << "\n";
 }
 ```
 
 Output
 
 ```text
-6
+first with second 0.998074
+first with third  -0.143005
 ```
+<!-- /example -->
 
 ### Example 3
 
-An untrained model fails as a Pluss error.
+A model that was not trained.
 
+<!-- example: NodeB/reference/corpus/embed_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Chord corpus; corpus.append("red blue");
-  try { (void)corpus.embed(nlp::embed::Embedder{}); }
-  catch (const pluss::Error&) { std::cout << "model not trained\n"; }
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
+  const nlp::embed::Embedder untrained;
+  try {
+    (void)chord.embed(untrained);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
 }
 ```
 
 Output
 
 ```text
-model not trained
+Chord::embed: nlp::embed::Embedder::embed: model has not been trained.
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`from_texts`](from_texts.md) -- a related corpus operation.
+- [`search`](search.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

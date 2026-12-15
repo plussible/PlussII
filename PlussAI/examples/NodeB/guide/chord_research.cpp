@@ -8,24 +8,23 @@
 
 int main() {
   namespace nlp = pluss::ai::nlp;
-  struct Paper { std::string id, abstract; };
-  const std::vector<Paper> papers{
-      {"BIO-1", "Protein folding predicts three dimensional structure from amino acid sequences."},
-      {"BIO-2", "Amino acid contacts improve protein structure prediction and folding models."},
-      {"BIO-3", "Cellular proteins adopt stable structures through folding pathways."},
-      {"BIO-4", "Sequence alignment identifies conserved amino acid patterns in proteins."},
-      {"BIO-5", "Molecular simulations estimate protein contacts and structural stability."},
-      {"BIO-6", "Structural biology measures folding changes in protein complexes."},
-      {"AST-1", "Galaxy surveys measure stellar populations and redshift distributions."},
-      {"AST-2", "Stellar spectra reveal the chemical evolution of distant galaxies."},
-      {"AST-3", "A telescope survey maps galactic structure across the night sky."},
-      {"AST-4", "Redshift measurements locate galaxies in a large stellar survey."},
+  const std::vector<std::string> ids{"BIO-1", "BIO-2", "BIO-3", "BIO-4", "BIO-5", "BIO-6",
+                                     "AST-1", "AST-2", "AST-3", "AST-4"};
+  const std::vector<std::string> texts{
+      "Protein folding predicts three dimensional structure from amino acid sequences.",
+      "Amino acid contacts improve protein structure prediction and folding models.",
+      "Cellular proteins adopt stable structures through folding pathways.",
+      "Sequence alignment identifies conserved amino acid patterns in proteins.",
+      "Molecular simulations estimate protein contacts and structural stability.",
+      "Structural biology measures folding changes in protein complexes.",
+      "Galaxy surveys measure stellar populations and redshift distributions.",
+      "Stellar spectra reveal the chemical evolution of distant galaxies.",
+      "A telescope survey maps galactic structure across the night sky.",
+      "Redshift measurements locate galaxies in a large stellar survey.",
   };
 
   nlp::Workflow workflow{.lang = nlp::Language::English,
                          .stages = {nlp::stage::tokenize(), nlp::stage::lemmatize()}};
-  std::vector<std::string> texts;
-  for (const auto& paper : papers) texts.push_back(paper.abstract);
   const nlp::Chord library = nlp::Chord::from_texts(texts, workflow);
 
   nlp::embed::Embedder model({.width = 24, .window = 3, .negative_samples = 2,
@@ -46,6 +45,6 @@ int main() {
 
   std::cout << "indexed_abstracts=" << library.size() << '\n';
   std::cout << "vector_width=" << paper_vectors.front().size() << '\n';
-  std::cout << "top_papers=" << papers[ranked[0].first].id << ","
-            << papers[ranked[1].first].id << '\n';
+  std::cout << "top_papers=" << ids[ranked[0].first] << ","
+            << ids[ranked[1].first] << '\n';
 }

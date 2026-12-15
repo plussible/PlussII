@@ -1,55 +1,53 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 9d994c73a09a -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: c877eb7ce69d -->
 
 # `pluss::ai::nlp::Chord::size`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+The number of documents.
 
 ## Signature
 
 ```cpp
-std::int64_t size() const noexcept;
+std::int64_t pluss::ai::nlp::Chord::size() const noexcept;
 ```
 
 ## What It Does
 
-Reports the number of stored documents. It counts documents, not tokens, sentences, entity spans, or search terms. Appending one document increases this value by one even if that document has empty text.
+Counts the stored documents. Valid positions for [`at`](at.md) are 0 to `size() - 1`.
 
 ## Parameters
 
-No parameters.
+It takes none.
 
 ## Returns
 
-A nonnegative signed 64-bit document count.
+The count.
 
 ## Errors
 
-This read does not throw.
-
-## Practical Notes
-
-This count is the coordinate system for search hits: every `Hit.index` is in `[0, size())`. Filtering makes a new Chord with its own positions, so indexes from one Chord must not be used to address another.
+It does not fail.
 
 ## Practical Examples
 
 ### Example 1
 
-A default Chord has no documents.
+The count grows as you append.
 
+<!-- example: NodeB/reference/corpus/size_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Chord corpus;
-  std::cout << corpus.size() << "\n";
+  nlp::Chord chord;
+  std::cout << chord.size() << "\n";
+  chord.append("first").append("second");
+  std::cout << chord.size() << "\n";
 }
 ```
 
@@ -57,63 +55,69 @@ Output
 
 ```text
 0
+2
 ```
+<!-- /example -->
 
 ### Example 2
 
-Construction preserves the size of a prepared batch.
+A Chord built from documents.
 
+<!-- example: NodeB/reference/corpus/size_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Chord corpus({nlp::Doc{.text = "one"}, nlp::Doc{.text = "two"}});
-  std::cout << corpus.size() << "\n";
+  const nlp::Chord chord({nlp::Doc{.text = "one"}, nlp::Doc{.text = "two"}, nlp::Doc{.text = "three"}});
+  std::cout << chord.size() << "\n";
 }
 ```
 
 Output
 
 ```text
-2
+3
 ```
+<!-- /example -->
 
 ### Example 3
 
-Appending text grows the collection by one.
+A filtered result.
 
+<!-- example: NodeB/reference/corpus/size_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
+  chord.append("Risk limits changed.");
 
-  nlp::Chord corpus;
-  corpus.append("first").append("second");
-  std::cout << corpus.size() << "\n";
+  // A filtered Chord has its own count.
+  std::cout << chord.size() << "\n";
+  std::cout << chord.where_label("finance").size() << "\n";
 }
 ```
 
 Output
 
 ```text
-2
+3
+0
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`empty`](empty.md) -- a related corpus operation.
+- [`empty`](empty.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

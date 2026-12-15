@@ -1,55 +1,51 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 40ebe76ce4f0 -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 02852086004f -->
 
 # `pluss::ai::nlp::Chord::empty`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+Whether there are no documents.
 
 ## Signature
 
 ```cpp
-bool empty() const noexcept;
+bool pluss::ai::nlp::Chord::empty() const noexcept;
 ```
 
 ## What It Does
 
-Tests whether the document collection has zero members. A document containing an empty string is still one document, so a Chord holding it is not empty. This check reads collection state without searching or tokenizing text.
+True when [`size`](size.md) is 0. Use it to check that a filter found anything before working with the result.
 
 ## Parameters
 
-No parameters.
+It takes none.
 
 ## Returns
 
-`true` exactly when `size()` is zero.
+`true` or `false`.
 
 ## Errors
 
-This read does not throw.
-
-## Practical Notes
-
-Use this before `at(0)` or before indexing a result vector. `search()` already returns an empty result for an empty corpus, but access to a missing document is an error rather than an empty Doc.
+It does not fail.
 
 ## Practical Examples
 
 ### Example 1
 
-A newly constructed collection is empty.
+A new Chord.
 
+<!-- example: NodeB/reference/corpus/empty_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Chord corpus;
-  std::cout << corpus.empty() << "\n";
+  const nlp::Chord chord;
+  std::cout << chord.empty() << "\n";
 }
 ```
 
@@ -58,24 +54,25 @@ Output
 ```text
 1
 ```
+<!-- /example -->
 
 ### Example 2
 
-An empty string is still a stored document.
+An empty string is a document.
 
+<!-- example: NodeB/reference/corpus/empty_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Chord corpus;
-  corpus.append("");
-  std::cout << corpus.empty() << " " << corpus.size() << "\n";
+  // A document with no text is still a document.
+  nlp::Chord chord;
+  chord.append("");
+  std::cout << chord.empty() << " " << chord.size() << "\n";
 }
 ```
 
@@ -84,37 +81,43 @@ Output
 ```text
 0 1
 ```
+<!-- /example -->
 
 ### Example 3
 
-Clearing returns a collection to its empty state.
+After a filter and after `clear`.
 
+<!-- example: NodeB/reference/corpus/empty_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
+  const nlp::Chord found = chord.where_label("finance");
+  if (found.empty()) std::cout << "no document is labelled finance\n";
 
-  nlp::Chord corpus;
-  corpus.append("text"); corpus.clear();
-  std::cout << corpus.empty() << "\n";
+  chord.clear();
+  std::cout << chord.empty() << "\n";
 }
 ```
 
 Output
 
 ```text
+no document is labelled finance
 1
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`at`](at.md) -- a related corpus operation.
+- [`size`](size.md)
+- [`clear`](clear.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

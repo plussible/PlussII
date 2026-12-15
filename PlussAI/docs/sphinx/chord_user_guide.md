@@ -1,27 +1,67 @@
-# Building document applications with Chord
+# Working with document collections
 
-`pluss::ai::nlp::Chord` is the corpus surface for work that spans many annotated documents. This guide builds four complete applications: market-report retrieval, an incident queue, research-abstract discovery, and compliance screening. Each program starts with incoming records, runs or reuses an NLP workflow, constructs a Chord, performs a substantive corpus operation, and prints a result that was captured from the compiled program.
+You have many short texts, such as reports, tickets, abstracts or notices, and you need to find the ones about a
+subject, pick those carrying a label or naming an organization, and turn them into numbers for a model. This guide does
+that with `pluss::ai::nlp::Chord`.
 
-The examples use in-memory records so they can be copied and run without a data service. In a production program, the record vectors can come from a database, queue, or file reader; the Chord calls stay the same. A `Doc` owns each item's text and annotations, while a `Chord` owns the ordered batch and its lexical index. That separation lets you attach upstream labels or entity spans to a Doc without changing the behavior of `Workflow` or `Doc`.
+## How it works
 
-## Choose the route through the API
+A `Doc` is one text with its annotations. A `Chord` is an ordered collection of them with an index of their words.
 
-| You have | Prepare with | Then use |
-| --- | --- | --- |
-| Raw text and a workflow | `Chord::from_texts(texts, workflow)` | Search and corpus statistics |
-| Docs with labels or entity spans | `Chord(std::move(docs))` | `where_label`, `where_entity`, search |
-| A growing feed of new records | `append(prepared_doc)` | Immediate indexed retrieval |
-| A feature-learning task | `tfidf_sparse()` or a retained `vectorize::Mapper` | Sparse vectors aligned to corpus order |
-| A trained embedding model | `embed(model)` | Document vectors for similarity and downstream models |
+- Everything is identified by position. A search returns positions, and positions are those of the Chord you searched.
+- Search and ranking read the original text, so they work on raw strings.
+- Filters, labels and entities read annotations, which exist only if a workflow or you put them there.
+- A filter gives a new Chord. The one you started with is unchanged.
 
-`Chord::search()` uses the original text and BM25 ranking. It is useful when exact words matter and returns a document index and score. `Chord::embed()` uses an independently trained model and returns vectors in the same document order; compare those vectors when related meanings may use different words. The two routes can be combined in one application, for example by taking lexical candidates and reranking them with vectors.
+## Worked tour
 
-## Market surveillance: retrieve relevant desk reports
+### Search raw messages
 
-A desk receives reports from several teams. The program records an external report ID, the text, and the desk label; it tokenizes, segments sentences, and lemmatizes the text once. Labels are attached to the returned Docs before the Chord takes ownership. The report ID remains in the source record, and a search hit's `index` maps back to that record without relying on a score as an identifier.
+Nothing has to be prepared to search. Each message is appended as plain text and the best matches come first.
 
-The three-term query retrieves several reports, not only those containing all three words. BM25 scores matching documents and returns the three strongest results. The printed order is the actual ranking for these inputs. The derivatives filter provides a separate count, while TF-IDF supplies an eight-row feature matrix suitable for a later classifier or clustering step. A larger service would retain a mapper if it needed the same vocabulary for future reports.
+<!-- example: NodeB/guide/chord_first.cpp -->
+```cpp
+#include <pluss/nlp.h>
 
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+int main() {
+  // Support messages as they arrive: plain strings.
+  nlp::Chord inbox;
+  inbox.append("The invoice total is wrong on my last order.")
+       .append("I cannot sign in after changing my password.")
+       .append("Where is my order? The tracking page shows nothing.")
+       .append("Please send the invoice for March.");
+
+  std::cout << inbox.size() << " messages\n";
+  for (const auto& hit : inbox.search("invoice order")) {
+    std::cout << hit.score << "  " << inbox.at(hit.index).text << '\n';
+  }
+}
+```
+
+Output
+
+```text
+4 messages
+1.31885  The invoice total is wrong on my last order.
+0.772113  Please send the invoice for March.
+0.659427  Where is my order? The tracking page shows nothing.
+```
+<!-- /example -->
+
+The first result contains both words of the query. The others contain one.
+
+### Filter a set of reports by desk
+
+The next step is to run a workflow once, attach your own labels, and keep your identifiers in a list in the same order
+as the documents. This program also builds a feature matrix from the same collection.
+
+<!-- example: NodeB/guide/chord_markets.cpp -->
 ```cpp
 #include <pluss/nlp.h>
 
@@ -31,26 +71,26 @@ The three-term query retrieves several reports, not only those containing all th
 
 int main() {
   namespace nlp = pluss::ai::nlp;
-  struct Report { std::string id, text, desk; };
-  const std::vector<Report> reports{
-      {"R-101", "Options desks raised margin after volatility climbed.", "derivatives"},
-      {"R-102", "A regional bank revised its lending forecast.", "macro"},
-      {"R-103", "Futures traders hedged commodity exposure overnight.", "derivatives"},
-      {"R-104", "The exchange reported an options margin shortfall.", "derivatives"},
-      {"R-105", "A central bank held interest rates steady.", "macro"},
-      {"R-106", "The data team refreshed the pricing dashboard.", "operations"},
-      {"R-107", "Risk officers reviewed volatility limits for options.", "derivatives"},
-      {"R-108", "Hiring increased across the technology sector.", "macro"},
+  const std::vector<std::string> ids{"R-101", "R-102", "R-103", "R-104", "R-105", "R-106", "R-107", "R-108"};
+  const std::vector<std::string> texts{
+      "Options desks raised margin after volatility climbed.",
+      "A regional bank revised its lending forecast.",
+      "Futures traders hedged commodity exposure overnight.",
+      "The exchange reported an options margin shortfall.",
+      "A central bank held interest rates steady.",
+      "The data team refreshed the pricing dashboard.",
+      "Risk officers reviewed volatility limits for options.",
+      "Hiring increased across the technology sector.",
   };
 
-  std::vector<std::string> texts;
-  texts.reserve(reports.size());
-  for (const auto& report : reports) texts.push_back(report.text);
+  const std::vector<std::string> desks{
+      "derivatives", "macro", "derivatives", "derivatives", "macro", "operations", "derivatives", "macro"};
+
   nlp::Workflow workflow{.lang = nlp::Language::English,
                          .stages = {nlp::stage::tokenize(), nlp::stage::sentencize(),
                                     nlp::stage::lemmatize()}};
   auto docs = workflow.infer(texts);
-  for (std::size_t i = 0; i < docs.size(); ++i) docs[i].doc_label = reports[i].desk;
+  for (std::size_t i = 0; i < docs.size(); ++i) docs[i].doc_label = desks[i];
   const nlp::Chord corpus(std::move(docs));
 
   std::cout << "reports=" << corpus.size() << '\n';
@@ -58,12 +98,12 @@ int main() {
   std::cout << "tfidf_rows=" << corpus.tfidf_sparse().rows << '\n';
   for (const auto& hit : corpus.search("options margin risk", {.top = 3})) {
     const auto i = static_cast<std::size_t>(hit.index);
-    std::cout << reports[i].id << " [" << corpus.at(hit.index).doc_label << "]\n";
+    std::cout << ids[i] << " [" << corpus.at(hit.index).doc_label << "]\n";
   }
 }
 ```
 
-Output from the compiled program:
+Output
 
 ```text
 reports=8
@@ -73,13 +113,16 @@ R-107 [derivatives]
 R-101 [derivatives]
 R-104 [derivatives]
 ```
+<!-- /example -->
 
-## Incident response: keep a live searchable queue
+The hits are the three highest ranked of the reports that contain any of the words, and the label of each comes from the
+document itself.
 
-An incident feed grows after the initial backlog is prepared. This program runs the workflow on the backlog, attaches the severity labels, and appends one newly processed ticket. `append(Doc)` preserves its `sev1` label and adds just that document to the search index. The operator can query the entire queue immediately.
+### Keep a queue that grows
 
-The three returned IDs come from a query about checkout timeouts. Their order reflects term frequencies and document length, and the result index maps back to the ticket ID. This example deliberately processes the incoming ticket before appending it: `process(workflow)` on the whole Chord would replace manually attached labels with fresh workflow output. For a queue where a trained stage produces severity labels itself, whole-corpus processing is appropriate.
+When new items keep arriving, prepare each one and append it. Its label is kept, and it can be found at once.
 
+<!-- example: NodeB/guide/chord_incidents.cpp -->
 ```cpp
 #include <pluss/nlp.h>
 
@@ -89,26 +132,26 @@ The three returned IDs come from a query about checkout timeouts. Their order re
 
 int main() {
   namespace nlp = pluss::ai::nlp;
-  struct Ticket { std::string id, text, severity; };
-  const std::vector<Ticket> backlog{
-      {"INC-41", "Checkout times out when an invoice has many lines.", "sev1"},
-      {"INC-42", "Search results load slowly for broad queries.", "sev2"},
-      {"INC-43", "The dashboard displays a stale currency symbol.", "sev3"},
-      {"INC-44", "Checkout returns a timeout after payment confirmation.", "sev1"},
-      {"INC-45", "A report download omits the final row.", "sev2"},
+  std::vector<std::string> ids{"INC-41", "INC-42", "INC-43", "INC-44", "INC-45"};
+  const std::vector<std::string> texts{
+      "Checkout times out when an invoice has many lines.",
+      "Search results load slowly for broad queries.",
+      "The dashboard displays a stale currency symbol.",
+      "Checkout returns a timeout after payment confirmation.",
+      "A report download omits the final row.",
   };
+  const std::vector<std::string> severities{"sev1", "sev2", "sev3", "sev1", "sev2"};
 
   nlp::Workflow workflow{.lang = nlp::Language::English,
                          .stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
-  std::vector<std::string> texts;
-  for (const auto& ticket : backlog) texts.push_back(ticket.text);
   auto docs = workflow.infer(texts);
-  for (std::size_t i = 0; i < docs.size(); ++i) docs[i].doc_label = backlog[i].severity;
+  for (std::size_t i = 0; i < docs.size(); ++i) docs[i].doc_label = severities[i];
   nlp::Chord queue(std::move(docs));
 
   nlp::Doc incoming = workflow.infer("Checkout timeout repeats for large invoices.");
   incoming.doc_label = "sev1";
   queue.append(std::move(incoming));
+  ids.push_back("INC-46");
 
   std::cout << "open_tickets=" << queue.size() << '\n';
   std::cout << "sev1_tickets=" << queue.where_label("sev1").size() << '\n';
@@ -116,12 +159,12 @@ int main() {
   std::cout << "checkout_matches=" << queue.search("checkout timeout").size() << '\n';
   for (const auto& hit : queue.search("checkout timeout", {.top = 3})) {
     const auto i = static_cast<std::size_t>(hit.index);
-    std::cout << (i < backlog.size() ? backlog[i].id : "INC-46") << '\n';
+    std::cout << ids[i] << '\n';
   }
 }
 ```
 
-Output from the compiled program:
+Output
 
 ```text
 open_tickets=6
@@ -132,13 +175,78 @@ INC-46
 INC-44
 INC-41
 ```
+<!-- /example -->
 
-## Research discovery: rank abstracts with learned vectors
+The ticket appended last ranks first, and the severity filter counts it.
 
-Lexical search is strong when the query uses the same terms as the documents. A research library may need a second route that compares learned document representations. This program tokenizes and lemmatizes ten abstracts, trains a static embedding model over those Docs, and embeds both the library and a query. The model is explicit and reusable; Chord holds the corpus and delegates vector creation.
+### Narrow by label and by entity
 
-The program calculates cosine similarity between the query vector and each document vector, sorts by score, and reports the two nearest paper IDs. The seed makes this small demonstration reproducible. For production retrieval, train on a representative, much larger corpus and evaluate ranking quality against held-out relevance judgments. Chord's vector output preserves document order, which is what makes the paper-ID lookup reliable.
+Filters combine annotations from different sources. Here the organization spans are set by hand, where an entity
+recognition stage or a review system would normally supply them.
 
+<!-- example: NodeB/guide/chord_compliance.cpp -->
+```cpp
+#include <pluss/nlp.h>
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+int main() {
+  namespace nlp = pluss::ai::nlp;
+  const std::vector<std::string> ids{"N-01", "N-02", "N-03", "N-04", "N-05", "N-06"};
+  const std::vector<std::string> texts{
+      "Northstar reported an unusual payment to a supplier.",
+      "Orion updated its annual procurement policy.",
+      "The committee approved routine travel expenses.",
+      "Northstar disclosed a delayed sanctions screening review.",
+      "Orion flagged a supplier invoice for audit.",
+      "The archive was refreshed after a software update.",
+  };
+  const std::vector<bool> needs_review{true, false, false, true, true, false};
+
+  nlp::Workflow workflow{.lang = nlp::Language::English,
+                         .stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+  auto docs = workflow.infer(texts);
+  for (std::size_t i = 0; i < docs.size(); ++i) {
+    docs[i].doc_label = needs_review[i] ? "review" : "routine";
+    if (i != 2 && i != 5) docs[i].entities.push_back({0, 1, "ORG"});
+  }
+  const nlp::Chord corpus(std::move(docs));
+  const auto organizations = corpus.where_entity("ORG");
+  const auto review = corpus.where_label("review");
+
+  std::cout << "notices=" << corpus.size() << '\n';
+  std::cout << "organization_notices=" << organizations.size() << '\n';
+  std::cout << "review_queue=" << review.size() << '\n';
+  std::cout << "review_tfidf_rows=" << review.tfidf_sparse().rows << '\n';
+  for (const auto& hit : corpus.search("supplier audit screening", {.top = 3}))
+    std::cout << ids[static_cast<std::size_t>(hit.index)] << '\n';
+}
+```
+
+Output
+
+```text
+notices=6
+organization_notices=4
+review_queue=3
+review_tfidf_rows=3
+N-05
+N-04
+N-01
+```
+<!-- /example -->
+
+The two filters count different subsets of the six notices, and the matrix of the review queue has one row for each of
+its documents.
+
+### Find related documents by meaning
+
+Search matches words. To rank by meaning, train a small embedding model on the collection, take one vector per document,
+and compare them with the vector of the query.
+
+<!-- example: NodeB/guide/chord_research.cpp -->
 ```cpp
 #include <pluss/nlp.h>
 
@@ -150,24 +258,23 @@ The program calculates cosine similarity between the query vector and each docum
 
 int main() {
   namespace nlp = pluss::ai::nlp;
-  struct Paper { std::string id, abstract; };
-  const std::vector<Paper> papers{
-      {"BIO-1", "Protein folding predicts three dimensional structure from amino acid sequences."},
-      {"BIO-2", "Amino acid contacts improve protein structure prediction and folding models."},
-      {"BIO-3", "Cellular proteins adopt stable structures through folding pathways."},
-      {"BIO-4", "Sequence alignment identifies conserved amino acid patterns in proteins."},
-      {"BIO-5", "Molecular simulations estimate protein contacts and structural stability."},
-      {"BIO-6", "Structural biology measures folding changes in protein complexes."},
-      {"AST-1", "Galaxy surveys measure stellar populations and redshift distributions."},
-      {"AST-2", "Stellar spectra reveal the chemical evolution of distant galaxies."},
-      {"AST-3", "A telescope survey maps galactic structure across the night sky."},
-      {"AST-4", "Redshift measurements locate galaxies in a large stellar survey."},
+  const std::vector<std::string> ids{"BIO-1", "BIO-2", "BIO-3", "BIO-4", "BIO-5", "BIO-6",
+                                     "AST-1", "AST-2", "AST-3", "AST-4"};
+  const std::vector<std::string> texts{
+      "Protein folding predicts three dimensional structure from amino acid sequences.",
+      "Amino acid contacts improve protein structure prediction and folding models.",
+      "Cellular proteins adopt stable structures through folding pathways.",
+      "Sequence alignment identifies conserved amino acid patterns in proteins.",
+      "Molecular simulations estimate protein contacts and structural stability.",
+      "Structural biology measures folding changes in protein complexes.",
+      "Galaxy surveys measure stellar populations and redshift distributions.",
+      "Stellar spectra reveal the chemical evolution of distant galaxies.",
+      "A telescope survey maps galactic structure across the night sky.",
+      "Redshift measurements locate galaxies in a large stellar survey.",
   };
 
   nlp::Workflow workflow{.lang = nlp::Language::English,
                          .stages = {nlp::stage::tokenize(), nlp::stage::lemmatize()}};
-  std::vector<std::string> texts;
-  for (const auto& paper : papers) texts.push_back(paper.abstract);
   const nlp::Chord library = nlp::Chord::from_texts(texts, workflow);
 
   nlp::embed::Embedder model({.width = 24, .window = 3, .negative_samples = 2,
@@ -188,25 +295,41 @@ int main() {
 
   std::cout << "indexed_abstracts=" << library.size() << '\n';
   std::cout << "vector_width=" << paper_vectors.front().size() << '\n';
-  std::cout << "top_papers=" << papers[ranked[0].first].id << ","
-            << papers[ranked[1].first].id << '\n';
+  std::cout << "top_papers=" << ids[ranked[0].first] << ","
+            << ids[ranked[1].first] << '\n';
 }
 ```
 
-Output from the compiled program:
+Output
 
 ```text
 indexed_abstracts=10
 vector_width=24
 top_papers=BIO-1,BIO-2
 ```
+<!-- /example -->
 
-## Compliance screening: combine labels, entities, and features
+Both of the nearest abstracts are from the biology group. A model trained on so few texts only separates clearly
+different subjects; train on a much larger collection for real use.
 
-A screening pipeline often has different signals: a document-level review decision, recognized organizations, and lexical terms that warrant investigation. This program starts from six notices, tokenizes them, attaches review labels, and supplies organization spans. The span assignments stand in for annotations from a trained entity-recognition stage or an upstream review system; the example does not claim that tokenization alone recognizes organizations.
+## Decisions
 
-Filtering by `ORG` finds notices mentioning an annotated organization. Filtering by `review` produces a separate queue and a TF-IDF matrix whose rows correspond only to that queue. The search query ranks the original six notices, and each hit index resolves to its external notice ID. This layout keeps human review labels, model annotations, and retrieval results in the same document collection without flattening away their provenance.
+| Choose | When |
+| --- | --- |
+| `Chord::from_texts` | You start from raw strings and want them all annotated |
+| `Chord(docs)` | You already have documents, with labels or spans of your own |
+| `append(doc)` | New items arrive one at a time |
+| `append(text)` | You only need to search them |
+| `search` | The words matter |
+| `embed` | The meaning matters and the wording varies |
+| `tfidf_sparse()` | One fixed collection needs features |
+| A `vectorize::Mapper` of your own | Later documents must use the same columns |
 
+## Pitfalls
+
+### Expecting other forms of a word to match
+
+<!-- example: NodeB/guide/chord_words.cpp -->
 ```cpp
 #include <pluss/nlp.h>
 
@@ -214,59 +337,184 @@ Filtering by `ORG` finds notices mentioning an annotated organization. Filtering
 #include <string>
 #include <vector>
 
+namespace nlp = pluss::ai::nlp;
+
 int main() {
-  namespace nlp = pluss::ai::nlp;
-  struct Notice { std::string id, text; bool review; };
-  const std::vector<Notice> notices{
-      {"N-01", "Northstar reported an unusual payment to a supplier.", true},
-      {"N-02", "Orion updated its annual procurement policy.", false},
-      {"N-03", "The committee approved routine travel expenses.", false},
-      {"N-04", "Northstar disclosed a delayed sanctions screening review.", true},
-      {"N-05", "Orion flagged a supplier invoice for audit.", true},
-      {"N-06", "The archive was refreshed after a software update.", false},
-  };
+  nlp::Chord corpus;
+  corpus.append("Buying an option limits the loss.").append("Options were traded heavily.");
 
-  nlp::Workflow workflow{.lang = nlp::Language::English,
-                         .stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
-  std::vector<std::string> texts;
-  for (const auto& notice : notices) texts.push_back(notice.text);
-  auto docs = workflow.infer(texts);
-  for (std::size_t i = 0; i < docs.size(); ++i) {
-    docs[i].doc_label = notices[i].review ? "review" : "routine";
-    if (i != 2 && i != 5) docs[i].entities.push_back({0, 1, "ORG"});
+  // Search compares whole words; a plural is a different word.
+  for (const std::string query : {"option", "options", "option options"}) {
+    std::cout << '"' << query << "\": " << corpus.search(query).size() << " matches\n";
   }
-  const nlp::Chord corpus(std::move(docs));
-  const auto organizations = corpus.where_entity("ORG");
-  const auto review = corpus.where_label("review");
-
-  std::cout << "notices=" << corpus.size() << '\n';
-  std::cout << "organization_notices=" << organizations.size() << '\n';
-  std::cout << "review_queue=" << review.size() << '\n';
-  std::cout << "review_tfidf_rows=" << review.tfidf_sparse().rows << '\n';
-  for (const auto& hit : corpus.search("supplier audit screening", {.top = 3}))
-    std::cout << notices[static_cast<std::size_t>(hit.index)].id << '\n';
 }
 ```
 
-Output from the compiled program:
+Output
 
 ```text
-notices=6
-organization_notices=4
-review_queue=3
-review_tfidf_rows=3
-N-05
-N-04
-N-01
+"option": 1 matches
+"options": 1 matches
+"option options": 2 matches
+```
+<!-- /example -->
+
+Only the exact word is found. Put the forms you care about into the query.
+
+### Filtering documents that were never annotated
+
+<!-- example: NodeB/guide/chord_raw.cpp -->
+```cpp
+#include <pluss/nlp.h>
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+int main() {
+  nlp::Chord corpus;
+  corpus.append("Orion hired Ada.").append("Orion opened an office.");
+  std::cout << "tokens: " << corpus.at(0).tokens.size() << ", ORG documents: " << corpus.where_entity("ORG").size() << '\n';
+
+  // process adds what the workflow produces: tokens, but no entities without a stage that finds them.
+  corpus.process({.stages = {nlp::stage::tokenize()}});
+  std::cout << "tokens: " << corpus.at(0).tokens.size() << ", ORG documents: " << corpus.where_entity("ORG").size() << '\n';
+}
 ```
 
-## Operational contracts
+Output
 
-- A Chord owns Docs in insertion order. `at(index)` and `docs()` return read-only references so indexed text stays synchronized with search. External IDs belong in the surrounding application record; retain the same order when mapping hits back to those IDs.
-- `append(text)` gives immediate lexical search but no token, sentence, or entity annotations. Run a workflow first and append a Doc when those layers are needed. `process(workflow)` replaces annotations for the whole collection and rebuilds the index once.
-- Search uses CodeN word splitting and ASCII case folding. Its BM25 options provide an explicit result limit and ranking controls. Assess the analyzer and ranking against the language and data in the application before relying on it for multilingual retrieval.
-- `where_label` and `where_entity` read annotations that are already present; they do not train classifiers or recognizers. Filtering returns a new Chord and preserves selected Docs in corpus order.
-- `tfidf_sparse()` learns a mapper on the current corpus each call. Retain a separate `vectorize::Mapper` when future records must use the same feature vocabulary. An embedding model likewise has its own training and persistence lifecycle.
-- Invalid Chord indexes, search controls, and delegated model failures surface as `pluss::Error`. Handle these at an application boundary where a user can see a useful diagnostic.
+```text
+tokens: 0, ORG documents: 0
+tokens: 4, ORG documents: 0
+```
+<!-- /example -->
 
-For every method signature, errors, and three smaller examples, see the [`Chord` API reference](api/nlp/corpus/Chord.md). Its method pages sit directly under the class page in the reference navigation.
+Text appended as a string has no tokens or entities. `process` adds what its stages produce and nothing more.
+
+### Processing after labelling by hand
+
+<!-- example: NodeB/guide/chord_labels.cpp -->
+```cpp
+#include <pluss/nlp.h>
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+int main() {
+  const nlp::Workflow words{.stages = {nlp::stage::tokenize()}};
+  auto docs = words.infer(std::vector<std::string>{"Refund my order.", "Great service."});
+  docs[0].doc_label = "complaint";
+  nlp::Chord corpus(std::move(docs));
+  std::cout << "complaints: " << corpus.where_label("complaint").size() << '\n';
+
+  corpus.process(words);
+  std::cout << "complaints after process: " << corpus.where_label("complaint").size() << '\n';
+}
+```
+
+Output
+
+```text
+complaints: 1
+complaints after process: 0
+```
+<!-- /example -->
+
+`process` starts again from the text. Attach labels after it, or prepare each new document and `append` it.
+
+### Using a position from one collection in another
+
+<!-- example: NodeB/guide/chord_positions.cpp -->
+```cpp
+#include <pluss/nlp.h>
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+int main() {
+  const std::vector<std::string> ids{"A-1", "B-2", "C-3"};
+  nlp::Chord corpus;
+  corpus.append("orchid care").append("margin call").append("margin report");
+  nlp::Chord recent;
+  recent.append(corpus.at(1)).append(corpus.at(2));
+
+  // A hit's index is a position in the Chord you searched.
+  const auto hit = recent.search("report").front();
+  std::cout << "position " << hit.index << " in the subset\n";
+  std::cout << "wrong id: " << ids[hit.index] << '\n';
+
+  const std::vector<std::string> recent_ids{ids[1], ids[2]};
+  std::cout << "right id: " << recent_ids[hit.index] << '\n';
+}
+```
+
+Output
+
+```text
+position 1 in the subset
+wrong id: B-2
+right id: C-3
+```
+<!-- /example -->
+
+Keep a list of identifiers for each collection you search.
+
+### Comparing matrices with different columns
+
+<!-- example: NodeB/guide/chord_columns.cpp -->
+```cpp
+#include <pluss/nlp.h>
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+int main() {
+  const nlp::Workflow words{.stages = {nlp::stage::tokenize()}};
+  const auto old_docs = words.infer(std::vector<std::string>{"rates rose", "rates fell"});
+  const auto new_docs = words.infer(std::vector<std::string>{"oil jumped sharply today"});
+
+  // Each call to tfidf_sparse learns its own columns.
+  std::cout << "old " << nlp::Chord(old_docs).tfidf_sparse().cols << " columns, new "
+            << nlp::Chord(new_docs).tfidf_sparse().cols << " columns\n";
+
+  // A Mapper learns once and keeps the columns.
+  nlp::vectorize::Mapper mapper;
+  if (!mapper.learn(old_docs).ok()) return 1;
+  std::cout << "old " << mapper.tfidf_sparse(old_docs).value().cols << " columns, new "
+            << mapper.tfidf_sparse(new_docs).value().cols << " columns\n";
+}
+```
+
+Output
+
+```text
+old 3 columns, new 4 columns
+old 3 columns, new 3 columns
+```
+<!-- /example -->
+
+Columns line up only when one vocabulary produces both matrices. The `Mapper` drops the words it did not learn.
+
+## Where next
+
+- [`Chord`](api/nlp/corpus/Chord.md): [`from_texts`](api/nlp/corpus/Chord/from_texts.md),
+  [`append`](api/nlp/corpus/Chord/append.md), [`process`](api/nlp/corpus/Chord/process.md),
+  [`size`](api/nlp/corpus/Chord/size.md), [`at`](api/nlp/corpus/Chord/at.md),
+  [`search`](api/nlp/corpus/Chord/search.md), [`where_label`](api/nlp/corpus/Chord/where_label.md),
+  [`where_entity`](api/nlp/corpus/Chord/where_entity.md), [`tfidf_sparse`](api/nlp/corpus/Chord/tfidf_sparse.md),
+  [`embed`](api/nlp/corpus/Chord/embed.md)
+- [`SearchOptions`](api/nlp/corpus/SearchOptions.md) and [`Hit`](api/nlp/corpus/Hit.md)
+- [`Doc`](api/nlp/core/Doc.md), [`Workflow`](api/nlp/workflow/Workflow.md),   [the `nlp` workflow stages](api/nlp/workflow.md)
+- [`Mapper`](api/nlp/vectorize/Mapper.md) and [`Embedder`](api/nlp/embed/Embedder.md)

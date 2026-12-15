@@ -36,8 +36,12 @@ public:
 
   [[nodiscard]] std::int64_t size() const noexcept;
   [[nodiscard]] bool empty() const noexcept;
-  [[nodiscard]] const Doc& at(std::int64_t index) const;
-  [[nodiscard]] const std::vector<Doc>& docs() const noexcept;
+  // The && forms return by value, so that `chord.where_label(x).docs()` can be
+  // looped over: a reference into a temporary Chord would dangle.
+  [[nodiscard]] const Doc& at(std::int64_t index) const&;
+  [[nodiscard]] Doc at(std::int64_t index) &&;
+  [[nodiscard]] const std::vector<Doc>& docs() const& noexcept;
+  [[nodiscard]] std::vector<Doc> docs() && noexcept;
 
   // Appending updates the inverted index for just the new document. Process
   // computes the replacement batch first, then rebuilds the index once.

@@ -1,24 +1,25 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 94d7bc329d0e -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: e005d559e12e -->
 
 # `pluss::ai::nlp::Chord::clear`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+Removes every document.
 
 ## Signature
 
 ```cpp
-void clear() noexcept;
+void pluss::ai::nlp::Chord::clear() noexcept;
 ```
 
 ## What It Does
 
-Removes all documents and postings. A cleared Chord can be used again: new appends begin at index zero and build a new search index. Calling clear more than once has the same effect as calling it once.
+Empties the documents and the search index.
 
 ## Parameters
 
-No parameters.
+It takes none.
 
 ## Returns
 
@@ -26,93 +27,102 @@ Nothing.
 
 ## Errors
 
-This operation does not throw.
-
-## Practical Notes
-
-Clearing also discards all derived search postings and document lengths; the next append starts a fresh corpus. An external application should clear its parallel ID array at the same time if it maps hit indexes to IDs.
+It does not fail.
 
 ## Practical Examples
 
 ### Example 1
 
-Remove an existing collection.
+Nothing is left to find.
 
+<!-- example: NodeB/reference/corpus/clear_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
 
-  nlp::Chord corpus; corpus.append("old"); corpus.clear();
-  std::cout << corpus.size() << "\n";
+  chord.clear();
+  std::cout << chord.size() << " " << chord.search("risk").size() << "\n";
 }
 ```
 
 Output
 
 ```text
-0
+0 0
 ```
+<!-- /example -->
 
 ### Example 2
 
-Search no longer sees deleted text.
+Reuse after clearing.
 
+<!-- example: NodeB/reference/corpus/clear_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
 
-  nlp::Chord corpus; corpus.append("old term"); corpus.clear();
-  std::cout << corpus.search("term").size() << "\n";
+  // The Chord can be filled again.
+  chord.clear();
+  chord.append("Fresh risk report.");
+  std::cout << chord.size() << " " << chord.search("risk").front().index << "\n";
 }
 ```
 
 Output
 
 ```text
-0
+1 0
 ```
+<!-- /example -->
 
 ### Example 3
 
-Reuse the same object after clearing.
+Old positions are gone.
 
+<!-- example: NodeB/reference/corpus/clear_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Chord corpus; corpus.append("old"); corpus.clear(); corpus.append("new");
-  std::cout << corpus.at(0).text << " " << corpus.search("old").size() << "\n";
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
+  chord.clear();
+  try {
+    (void)chord.at(0);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
 }
 ```
 
 Output
 
 ```text
-new 0
+Chord::at: document index is out of range.
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`search`](search.md) -- a related corpus operation.
+- [`empty`](empty.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

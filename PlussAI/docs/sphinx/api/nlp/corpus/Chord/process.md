@@ -1,108 +1,132 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: bb52c70c800e -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 6e5ecf58b33e -->
 
 # `pluss::ai::nlp::Chord::process`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+Runs a workflow over every stored text.
 
 ## Signature
 
 ```cpp
-Chord& process(const Workflow& workflow);
+pluss::ai::nlp::Chord& pluss::ai::nlp::Chord::process(const pluss::ai::nlp::Workflow& workflow);
 ```
 
 ## What It Does
 
-Runs a workflow over the stored original text as one batch and replaces the stored Docs with its outputs. This is how raw appended text gains tokens, sentence spans, lemmas, and learned annotations. Because a new result batch is computed before replacement, a failing stage leaves the previous collection intact. Existing manually attached annotations are replaced by the workflow output.
+Takes the text of every document, runs the workflow on them as one batch, and replaces the documents with the results. Annotations and labels that were there before are replaced, including any you set by hand. To add one document without touching the others, run the workflow on it and [`append`](append.md) it.
 
 ## Parameters
 
-`workflow` is the borrowed pipeline to apply. Its stage order controls what annotations are produced.
+`const pluss::ai::nlp::Workflow& workflow`
+: The stages to run.
 
 ## Returns
 
-A reference to this Chord with newly processed Docs; search remains available.
+The Chord itself.
 
 ## Errors
 
-A workflow-stage Pluss error propagates without replacing the existing collection.
-
-## Practical Notes
-
-A whole-corpus rerun is useful when a pipeline configuration changes or raw items need annotation. If people or another system attached labels manually, save them separately before processing or annotate each new Doc before `append()`. Search is rebuilt from original text after the replacement.
+A `pluss::Error` raised by a stage is passed on; the Chord is left as it was.
 
 ## Practical Examples
 
 ### Example 1
 
-Tokenize raw text after insertion.
+Annotate raw documents.
 
+<!-- example: NodeB/reference/corpus/process_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
 
-  nlp::Chord corpus; corpus.append("red blue");
-  nlp::Workflow wf{.stages = {nlp::stage::tokenize()}}; corpus.process(wf);
-  std::cout << corpus.at(0).tokens.size() << "\n";
+  std::cout << chord.at(0).tokens.size() << " tokens before\n";
+  chord.process(tokenizer());
+  std::cout << chord.at(0).tokens.size() << " tokens after\n";
 }
 ```
 
 Output
 
 ```text
-2
+0 tokens before
+5 tokens after
 ```
+<!-- /example -->
 
 ### Example 2
 
-Run an expanded pipeline to add sentence spans.
+Labels set by hand are replaced.
 
+<!-- example: NodeB/reference/corpus/process_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  // Processing starts again from the text: labels added by hand are lost.
+  nlp::Doc doc{.text = "Rates rose."};
+  doc.doc_label = "finance";
+  nlp::Chord chord({doc});
 
-  nlp::Chord corpus; corpus.append("First. Second.");
-  nlp::Workflow wf{.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}}; corpus.process(wf);
-  std::cout << corpus.at(0).sentences.size() << "\n";
+  chord.process(tokenizer());
+  std::cout << "finance documents: " << chord.where_label("finance").size() << "\n";
 }
 ```
 
 Output
 
 ```text
-2
+finance documents: 0
 ```
+<!-- /example -->
 
 ### Example 3
 
-Processing an empty collection keeps it empty.
+Search is unchanged.
 
+<!-- example: NodeB/reference/corpus/process_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
 
-  nlp::Chord corpus; nlp::Workflow wf{.stages = {nlp::stage::tokenize()}};
-  corpus.process(wf);
-  std::cout << corpus.empty() << "\n";
+  // Search reads the text, so it finds the same documents before and after.
+  std::cout << chord.search("risk").size() << "\n";
+  chord.process(tokenizer());
+  std::cout << chord.search("risk").size() << "\n";
 }
 ```
 
@@ -110,12 +134,14 @@ Output
 
 ```text
 1
+1
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`clear`](clear.md) -- a related corpus operation.
+- [`from_texts`](from_texts.md)
+- [`append`](append.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

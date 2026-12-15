@@ -1,119 +1,144 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: cab8e9eefd88 -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: b0c29c31d8ab -->
 
 # `pluss::ai::nlp::Chord::at`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+One document by position.
 
 ## Signature
 
 ```cpp
-const Doc& at(std::int64_t index) const;
+const pluss::ai::nlp::Doc& pluss::ai::nlp::Chord::at(std::int64_t index) const&;
+pluss::ai::nlp::Doc pluss::ai::nlp::Chord::at(std::int64_t index) &&;
 ```
 
 ## What It Does
 
-Returns one stored document by its zero-based position. The returned reference exposes the original text and all existing annotations without copying the Doc. It remains valid until an operation changes or destroys the Chord; do not hold it across an append or process call.
+Returns a read-only reference to a stored document. Use it to look up a [`search`](search.md) hit. The reference stays valid until the Chord is changed. Called on a temporary Chord, such as the result of a filter, it returns a copy of the document.
 
 ## Parameters
 
-`index` is a zero-based signed document position. Negative positions are invalid; this method does not count backward from the end.
+`std::int64_t index`
+: Position in insertion order, from 0.
 
 ## Returns
 
-A read-only reference to the selected Doc.
+The document.
 
 ## Errors
 
-A negative or out-of-range index raises `pluss::Error`.
-
-## Practical Notes
-
-Search hits refer to the Chord on which search was called. If a filtered Chord produced a hit, call `at()` on that filtered Chord. Appends may reallocate the underlying vector, so treat a returned reference as a short-lived view.
+A `pluss::Error` when `index` is negative or not below `size()`.
 
 ## Practical Examples
 
 ### Example 1
 
-Read the first document.
+The first and last documents.
 
+<!-- example: NodeB/reference/corpus/at_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
 
-  nlp::Chord corpus; corpus.append("alpha").append("beta");
-  std::cout << corpus.at(0).text << "\n";
+  std::cout << chord.at(0).text << "\n";
+  std::cout << chord.at(chord.size() - 1).text << "\n";
 }
 ```
 
 Output
 
 ```text
-alpha
+Options hedge market risk.
+Orchids need shade.
 ```
+<!-- /example -->
 
 ### Example 2
 
-Read the last document using the current size.
+Annotations come with the document.
 
+<!-- example: NodeB/reference/corpus/at_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
 
-int main() {
-  namespace nlp = pluss::ai::nlp;
+namespace nlp = pluss::ai::nlp;
 
-  nlp::Chord corpus; corpus.append("alpha").append("beta");
-  std::cout << corpus.at(corpus.size() - 1).text << "\n";
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
+
+int main() {
+  // The stored document keeps its annotations.
+  auto docs = tokenizer().infer(std::vector<std::string>{"Banks raised rates."});
+  docs[0].doc_label = "finance";
+  const nlp::Chord chord(std::move(docs));
+
+  const nlp::Doc& doc = chord.at(0);
+  std::cout << doc.doc_label << ", " << doc.tokens.size() << " tokens, first " << doc.tokens.front().orth << "\n";
 }
 ```
 
 Output
 
 ```text
-beta
+finance, 4 tokens, first Banks
 ```
+<!-- /example -->
 
 ### Example 3
 
-Handle an invalid position as a Pluss error.
+Positions out of range.
 
+<!-- example: NodeB/reference/corpus/at_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Chord corpus; corpus.append("alpha");
-  try { (void)corpus.at(-1); }
-  catch (const pluss::Error&) { std::cout << "invalid index\n"; }
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
+  try {
+    (void)chord.at(2);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
+  try {
+    (void)chord.at(-1);
+  } catch (const pluss::Error& e) {
+    std::cout << e.message() << "\n";
+  }
 }
 ```
 
 Output
 
 ```text
-invalid index
+Chord::at: document index is out of range.
+Chord::at: document index is out of range.
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`docs`](docs.md) -- a related corpus operation.
+- [`docs`](docs.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

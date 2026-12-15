@@ -7,6 +7,7 @@
 #include <limits>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace pluss::ai::nodeb {
 namespace {
@@ -48,14 +49,26 @@ bool Chord::empty() const noexcept {
   return docs_.empty();
 }
 
-const Doc& Chord::at(std::int64_t index) const {
+const Doc& Chord::at(std::int64_t index) const& {
   PLUSS_CALL_GUARD();
   if (index < 0 || index >= size()) detail::fail("Chord::at: document index is out of range.");
   return docs_[static_cast<std::size_t>(index)];
 }
 
-const std::vector<Doc>& Chord::docs() const noexcept {
+Doc Chord::at(std::int64_t index) && {
+  PLUSS_CALL_GUARD();
+  // A copy: the index still holds this document's words.
+  return std::as_const(*this).at(index);
+}
+
+const std::vector<Doc>& Chord::docs() const& noexcept {
   return docs_;
+}
+
+std::vector<Doc> Chord::docs() && noexcept {
+  std::vector<Doc> out = std::move(docs_);
+  clear();
+  return out;
 }
 
 Chord& Chord::append(Doc doc) {

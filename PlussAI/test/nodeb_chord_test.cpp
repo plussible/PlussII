@@ -70,6 +70,13 @@ bool run_chord_checks(std::ostream& err) {
     err << "Chord should retain search and annotations after processing\n";
     return false;
   }
+  // Looping over the documents of a temporary Chord must not dangle.
+  std::int64_t seen = 0;
+  for (const auto& doc : Chord(chord.docs()).docs()) seen += doc.text.empty() ? 0 : 1;
+  if (seen != chord.size() || Chord(chord.docs()).at(0).text != chord.at(0).text) {
+    err << "Chord::docs and at on a temporary should return values\n";
+    return false;
+  }
   chord.clear();
   if (!chord.empty() || !chord.search("options").empty()) {
     err << "Chord::clear should clear documents and the search index\n";

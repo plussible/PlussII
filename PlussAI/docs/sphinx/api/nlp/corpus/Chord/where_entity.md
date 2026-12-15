@@ -1,112 +1,141 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: a39da318442f -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 190352c21088 -->
 
 # `pluss::ai::nlp::Chord::where_entity`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+The documents that mention a kind of entity.
 
 ## Signature
 
 ```cpp
-Chord where_entity(std::string_view label) const;
+pluss::ai::nlp::Chord pluss::ai::nlp::Chord::where_entity(std::string_view label) const;
 ```
 
 ## What It Does
 
-Creates a new corpus containing any Doc with an entity span bearing the requested label. A document is selected once even if several spans share that label. The operation reads the existing `entities` layer; it does not run an entity recognizer or infer labels from raw text.
+Returns a new Chord of the documents that have at least one entity span with the label. The spans must already be there, from an entity recognition stage or set by you.
 
 ## Parameters
 
-`label` is matched exactly against `Span::label` for each document entity.
+`std::string_view label`
+: The entity label, such as `ORG`, matched exactly.
 
 ## Returns
 
-A new Chord containing matching Docs in their previous order.
+A new Chord with copies of the matching documents, in order.
 
 ## Errors
 
-Normal filtering does not throw; allocation failures can propagate.
-
-## Practical Notes
-
-Entity spans are annotations produced by an entity stage or supplied by an upstream system. Their token ranges should refer to the same Doc in which they are stored. Filtering checks their labels; it does not inspect entity text or guess new entities from the original sentence.
+It raises no errors of its own; no match gives an empty Chord.
 
 ## Practical Examples
 
 ### Example 1
 
-Select a document with an organization entity.
+Documents naming a person.
 
+<!-- example: NodeB/reference/corpus/where_entity_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
 
-int main() {
-  namespace nlp = pluss::ai::nlp;
+namespace nlp = pluss::ai::nlp;
 
-  nlp::Workflow wf{.stages = {nlp::stage::tokenize()}};
-  auto docs = wf.infer(std::vector<std::string>{"Acme grows.", "Trees grow."});
-  docs[0].entities.push_back({0, 1, "ORG"});
-  const nlp::Chord corpus(std::move(docs));
-  std::cout << corpus.where_entity("ORG").at(0).text << "\n";
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
+
+int main() {
+  auto docs = tokenizer().infer(std::vector<std::string>{"Orion hired Ada.", "Ada moved to Lima.", "It rained."});
+  docs[0].entities = {{0, 1, "ORG"}, {2, 3, "PERSON"}};
+  docs[1].entities = {{0, 1, "PERSON"}, {3, 4, "PLACE"}};
+  const nlp::Chord chord(std::move(docs));
+
+  for (const auto& doc : chord.where_entity("PERSON").docs()) std::cout << doc.text << "\n";
 }
 ```
 
 Output
 
 ```text
-Acme grows.
+Orion hired Ada.
+Ada moved to Lima.
 ```
+<!-- /example -->
 
 ### Example 2
 
-Several matching spans still select one Doc.
+Two filters in a row.
 
+<!-- example: NodeB/reference/corpus/where_entity_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
 
-int main() {
-  namespace nlp = pluss::ai::nlp;
+namespace nlp = pluss::ai::nlp;
 
-  nlp::Workflow wf{.stages = {nlp::stage::tokenize()}};
-  auto docs = wf.infer(std::vector<std::string>{"Alice and Bob"});
-  docs[0].entities = {{0, 1, "PERSON"}, {2, 3, "PERSON"}};
-  const nlp::Chord corpus(std::move(docs));
-  std::cout << corpus.where_entity("PERSON").size() << "\n";
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
+
+int main() {
+  auto docs = tokenizer().infer(std::vector<std::string>{"Orion hired Ada.", "Ada moved to Lima.", "It rained."});
+  docs[0].entities = {{0, 1, "ORG"}, {2, 3, "PERSON"}};
+  docs[1].entities = {{0, 1, "PERSON"}, {3, 4, "PLACE"}};
+  const nlp::Chord chord(std::move(docs));
+
+  // Filters can follow one another: documents with both.
+  const nlp::Chord both = chord.where_entity("PERSON").where_entity("ORG");
+  std::cout << both.size() << ": " << both.at(0).text << "\n";
 }
 ```
 
 Output
 
 ```text
-1
+1: Orion hired Ada.
 ```
+<!-- /example -->
 
 ### Example 3
 
-An unmatched entity label returns an empty collection.
+A label that is nowhere.
 
+<!-- example: NodeB/reference/corpus/where_entity_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
 
-int main() {
-  namespace nlp = pluss::ai::nlp;
+namespace nlp = pluss::ai::nlp;
 
-  nlp::Doc doc; doc.text = "plain text";
-  const nlp::Chord corpus({doc});
-  std::cout << corpus.where_entity("LOCATION").empty() << "\n";
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
+
+int main() {
+  auto docs = tokenizer().infer(std::vector<std::string>{"Orion hired Ada.", "Ada moved to Lima.", "It rained."});
+  docs[0].entities = {{0, 1, "ORG"}, {2, 3, "PERSON"}};
+  docs[1].entities = {{0, 1, "PERSON"}, {3, 4, "PLACE"}};
+  const nlp::Chord chord(std::move(docs));
+
+  std::cout << chord.where_entity("DATE").empty() << "\n";
 }
 ```
 
@@ -115,11 +144,11 @@ Output
 ```text
 1
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`describe`](describe.md) -- a related corpus operation.
+- [`where_label`](where_label.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

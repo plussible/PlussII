@@ -1,123 +1,148 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 67f4b3a1ea2a -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 406f1c536805 -->
 
 # `pluss::ai::nlp::Chord::append`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+Adds one document at the end.
 
 ## Signature
 
 ```cpp
-Chord& append(Doc doc);
-Chord& append(std::string_view text);
+pluss::ai::nlp::Chord& pluss::ai::nlp::Chord::append(pluss::ai::nlp::Doc doc);
+pluss::ai::nlp::Chord& pluss::ai::nlp::Chord::append(std::string_view text);
 ```
 
 ## What It Does
 
-Adds one document to the end and updates the inverted index for that document only. Passing a Doc preserves its annotations. Passing text creates a Doc whose text is set but whose annotation layers remain empty until `process()` runs a workflow. The returned reference allows chained calls.
+Stores the document and adds its words to the search index, leaving the rest of the index as it was, so it suits a collection that keeps growing. The form that takes text runs no workflow: the document is searchable but has no tokens or other annotations until you [`process`](process.md) the Chord.
 
 ## Parameters
 
-`doc` is moved into the Chord. `text` is copied into owned storage; the input view may be temporary.
+`pluss::ai::nlp::Doc doc`
+: A document, usually from a workflow. It is stored with all its annotations.
+
+`std::string_view text`
+: Raw text.
 
 ## Returns
 
-A reference to this Chord after insertion.
+The Chord itself, so that calls can be chained.
 
 ## Errors
 
-A Pluss error from text processing or allocation can propagate. Previously inserted documents remain addressable.
-
-## Practical Notes
-
-The text overload is useful for immediate lexical retrieval. It does not tokenize or infer entities; pass a prepared Doc when a new item needs those layers or should already carry a label. Appending does not change the indexes of earlier documents.
+It raises no errors of its own.
 
 ## Practical Examples
 
 ### Example 1
 
-Append raw text and search it immediately.
+A new document is searchable at once.
 
+<!-- example: NodeB/reference/corpus/append_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
 
-  nlp::Chord corpus; corpus.append("Options hedge risk.");
-  std::cout << corpus.search("hedge").size() << "\n";
+  std::cout << chord.size() << " documents, " << chord.search("risk").size() << " match risk\n";
+  chord.append("A risk review is due.");
+  std::cout << chord.size() << " documents, " << chord.search("risk").size() << " match risk\n";
 }
 ```
 
 Output
 
 ```text
-1
+2 documents, 1 match risk
+3 documents, 2 match risk
 ```
+<!-- /example -->
 
 ### Example 2
 
-Append a prepared Doc and preserve its label.
+The two forms.
 
+<!-- example: NodeB/reference/corpus/append_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
 #include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  // Appending a Doc keeps what it carries; appending text stores the text alone.
+  nlp::Doc prepared = tokenizer().infer("Checkout times out.");
+  prepared.doc_label = "urgent";
 
-  nlp::Doc doc; doc.text = "finance note"; doc.doc_label = "finance";
-  nlp::Chord corpus; corpus.append(std::move(doc));
-  std::cout << corpus.where_label("finance").size() << "\n";
+  nlp::Chord chord;
+  chord.append(std::move(prepared)).append("Search is slow.");
+
+  for (const auto& doc : chord.docs()) {
+    std::cout << "label '" << doc.doc_label << "', " << doc.tokens.size() << " tokens\n";
+  }
 }
 ```
 
 Output
 
 ```text
-1
+label 'urgent', 4 tokens
+label '', 0 tokens
 ```
+<!-- /example -->
 
 ### Example 3
 
-Chain additions while preserving insertion order.
+Chaining.
 
+<!-- example: NodeB/reference/corpus/append_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Chord corpus; corpus.append("first").append("second");
-  std::cout << corpus.size() << " " << corpus.at(1).text << "\n";
+  // Calls can be chained.
+  nlp::Chord chord;
+  chord.append("alpha").append("beta").append("gamma");
+  std::cout << chord.size() << " " << chord.at(2).text << "\n";
 }
 ```
 
 Output
 
 ```text
-2 second
+3 gamma
 ```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`process`](process.md) -- a related corpus operation.
+- [`process`](process.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="Introduction.html">
+    <span class="label">Previous</span>
+    <span class="title">Introduction</span>
+  </a>
   <a class="next-link" href="at.html">
     <span class="label">Next</span>
     <span class="title">at</span>

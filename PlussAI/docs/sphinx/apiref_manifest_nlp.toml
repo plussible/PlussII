@@ -76,7 +76,7 @@ path = "nlp/corpus"
 page = "api/nlp/corpus.md"
 title = "corpus"
 maxdepth = 2
-children = ["corpus/Chord"]
+children = ["corpus/Chord", "corpus/SearchOptions", "corpus/Hit"]
 
 [[family]]
 path = "nlp/workflow"
@@ -146,6 +146,20 @@ family = "nlp/corpus"
 page = "api/nlp/corpus/Chord.md"
 summary = "A searchable collection of annotated documents with corpus statistics, filters, TF-IDF, and embedding bridges."
 methods = ["from_texts", "size", "empty", "at", "docs", "append", "process", "clear", "search", "where_label", "where_entity", "describe", "tfidf_sparse", "embed"]
+
+[[symbol]]
+qualname = "pluss::ai::nlp::Chord::SearchOptions"
+kind = "options"
+family = "nlp/corpus"
+page = "api/nlp/corpus/SearchOptions.md"
+fields = ["top", "k1", "b", "min_score"]
+
+[[symbol]]
+qualname = "pluss::ai::nlp::Chord::Hit"
+kind = "options"
+family = "nlp/corpus"
+page = "api/nlp/corpus/Hit.md"
+fields = ["index", "score"]
 
 # --- core ---------------------------------------------------------------
 [[symbol]]

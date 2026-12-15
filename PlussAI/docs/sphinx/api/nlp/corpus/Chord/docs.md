@@ -1,121 +1,154 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 3595647addc1 -->
-<!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: bd715b23bb94 -->
 
 # `pluss::ai::nlp::Chord::docs`
 
-[Back to `Chord`](../Chord.md)
+[Back to `pluss::ai::nlp::Chord`](../Chord.md)
+
+All the documents, in order.
 
 ## Signature
 
 ```cpp
-const std::vector<Doc>& docs() const noexcept;
+const std::vector<pluss::ai::nlp::Doc>& pluss::ai::nlp::Chord::docs() const& noexcept;
+std::vector<pluss::ai::nlp::Doc> pluss::ai::nlp::Chord::docs() && noexcept;
 ```
 
 ## What It Does
 
-Exposes the stored document batch for NLP functions that already accept `std::vector<Doc>`. The view is read-only so a caller cannot silently alter text behind the Chord search index. It avoids a second corpus copy when passing documents to a mapper, evaluator, or embedding model.
+Gives read access to the stored documents, for loops and for functions that take a list of documents. It cannot be used to change them, which keeps the search index in step with the text. Called on a temporary Chord, such as the result of a filter, it hands the list over by value, so it can be looped over directly.
 
 ## Parameters
 
-No parameters.
+It takes none.
 
 ## Returns
 
-A read-only reference to documents in corpus order.
+A reference to the list, or the list itself when the Chord is a temporary.
 
 ## Errors
 
-This read does not throw. Do not retain its reference across collection mutation.
-
-## Practical Notes
-
-This is the bridge to the lower-level engines. For example, train an `embed::Embedder` with `model.learn(chord.docs())`, or keep a `vectorize::Mapper` trained on those Docs so future batches use a stable vocabulary. Chord retains ownership throughout those calls.
+It does not fail.
 
 ## Practical Examples
 
 ### Example 1
 
-Inspect the text of every document.
+Loop over the documents.
 
+<!-- example: NodeB/reference/corpus/docs_1.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
 
-  nlp::Chord corpus; corpus.append("alpha").append("beta");
-  for (const auto& doc : corpus.docs()) std::cout << doc.text << "\n";
+  for (const auto& doc : chord.docs()) std::cout << doc.text << "\n";
 }
 ```
 
 Output
 
 ```text
-alpha
-beta
+Options hedge market risk.
+Orchids need shade.
 ```
+<!-- /example -->
 
 ### Example 2
 
-Pass the batch directly to an existing corpus function.
+Pass them to another function.
 
+<!-- example: NodeB/reference/corpus/docs_2.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
+
+// Splits text into words and sentences.
+nlp::Workflow tokenizer() {
+  return {.stages = {nlp::stage::tokenize(), nlp::stage::sentencize()}};
+}
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Workflow wf{.stages = {nlp::stage::tokenize()}};
-  const auto corpus = nlp::Chord::from_texts({"one two", "three"}, wf);
-  std::cout << nlp::vectorize::describe(corpus.docs()).doc_count << "\n";
+  // Hand the whole batch to a function that takes a list of documents.
+  const auto chord = nlp::Chord::from_texts({"Cats run.", "Dogs run."}, tokenizer());
+  const auto stats = nlp::vectorize::describe(chord.docs());
+  std::cout << stats.doc_count << " documents, " << stats.token_count << " tokens\n";
 }
 ```
 
 Output
 
 ```text
-2
+2 documents, 4 tokens
 ```
+<!-- /example -->
 
 ### Example 3
 
-Read the annotation count without copying a Doc.
+An empty Chord.
 
+<!-- example: NodeB/reference/corpus/docs_3.cpp -->
 ```cpp
 #include <pluss/nlp.h>
+
 #include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
+
+namespace nlp = pluss::ai::nlp;
 
 int main() {
-  namespace nlp = pluss::ai::nlp;
-
-  nlp::Workflow wf{.stages = {nlp::stage::tokenize()}};
-  const auto corpus = nlp::Chord::from_texts({"red blue"}, wf);
-  std::cout << corpus.docs().front().tokens.size() << "\n";
+  const nlp::Chord chord;
+  std::cout << chord.docs().size() << "\n";
 }
 ```
 
 Output
 
 ```text
-2
+0
 ```
+<!-- /example -->
+
+### Example 4
+
+Looping over the documents of a result.
+
+<!-- example: NodeB/reference/corpus/docs_4.cpp -->
+```cpp
+#include <pluss/nlp.h>
+
+#include <iostream>
+
+namespace nlp = pluss::ai::nlp;
+
+int main() {
+  nlp::Chord chord;
+  chord.append("Options hedge market risk.").append("Orchids need shade.");
+
+  // On a temporary Chord the list is returned by value.
+  for (const auto& doc : chord.where_label("").docs()) std::cout << doc.text << "\n";
+}
+```
+
+Output
+
+```text
+Options hedge market risk.
+Orchids need shade.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Chord`](../Chord.md) -- the collection and its method index.
-- [`append`](append.md) -- a related corpus operation.
+- [`at`](at.md)
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
