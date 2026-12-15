@@ -8,95 +8,122 @@
 ## Signature
 
 ```cpp
-Stream Stream::log() const
+pluss::kindle::Stream pluss::kindle::Stream::log() const
 ```
 
 ## What It Does
 
-Applies the elementwise natural logarithm to a `Series`-kind stream. Delegates to
-`Shelf::log()`, so it's `Series`-only, same as
-[`abs()`](abs.md)/[`clip()`](clip.md)/[`exp()`](exp.md). Follows ordinary IEEE-754
-floating-point rules rather than throwing for out-of-domain input: `log(0)` is `-inf`, and
-`log` of a negative value is `nan` — neither raises an exception.
+Replaces every value with its natural logarithm. Zero gives negative infinity and a negative value gives NaN; both are values, not nulls.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A new `Series`-kind stream, same length, with every value replaced by its natural log.
+A new `Stream` of the same length. Each null stays null.
 
-## Examples
+## Errors
 
-Example 1. Natural log of strictly positive values.
+Raises `pluss::Error` when the stream holds text, times or durations instead of numbers, and when it has no value because it was declared without one.
 
+## Practical Examples
+
+### Example 1
+
+The logarithm of 1 is 0 and of e is 1.
+
+<!-- example: kindle/reference/stream/log_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.718281828, 7.389056099}));
+#include <pluss/pluss.h>
 
-std::cout << stream.log();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.718281828459045, 10.0}));
+  std::cout << data.log().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  0
-1  0.999999999831
-2  2.00000000001
+1  1
+2  2.302585093
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Zero and negative inputs produce `-inf`/`nan` rather than throwing.
+### Example 2
 
+Zero and negative values give infinity and NaN, not an error and not a null.
+
+<!-- example: kindle/reference/stream/log_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({0.0, -1.0, 2.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.log();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({0.0, -1.0, 100.0}));
+  const auto out = data.log();
+  std::cout << out.to_string() << "\nnulls: " << out.nnull() << ", nan: " << out.nnan() << ", neg inf: " << out.nneginf() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  -inf
 1  NaN
-2  0.69314718056
+2  4.605170186
 ptype: Series
+nulls: 0, nan: 1, neg inf: 1
 ```
+<!-- /example -->
 
-Example 3. Calling `log()` on a non-`Series` stream throws, matching every other method in
-this elementwise math family.
+### Example 3
 
+An error: text has no numeric value to work on.
+
+<!-- example: kindle/reference/stream/log_3.cpp -->
 ```cpp
-auto note = pluss::kindle::Stream(pluss::make_note({"a", "b"}));
+#include <pluss/pluss.h>
 
-try {
-  auto out = note.log();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 44);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  try {
+    std::cout << Stream(pluss::make_note({"a", "b"})).log().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "log: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::log is only valid for Series payload
+log: Shelf::log is only valid for Series payload
 ```
-
-## Notes
-
-- `Series`-only; throws on `Note`/`Timeline`/`TimeIndex` streams — see Example 3.
-- Domain errors (zero, negative input) produce `-inf`/`nan` rather than throwing — see
-  Example 2. If you need to guard against these, check the input with
-  [`filter()`](filter.md) or compare against `0.0` before calling `log()`.
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::exp`](exp.md): the inverse transform.
-- [`Stream::abs`](abs.md) / [`Stream::clip`](clip.md): the other elementwise numeric
-  transforms in this family.
+- [`abs`](abs.md): absolute value
+- [`clip`](clip.md): limits values to a range
+- [`round`](round.md): rounds to a number of decimals
+- [`exp`](exp.md): the exponential
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="lbl.html">

@@ -8,94 +8,121 @@
 ## Signature
 
 ```cpp
-Stream Stream::exp() const
+pluss::kindle::Stream pluss::kindle::Stream::exp() const
 ```
 
 ## What It Does
 
-Applies the elementwise exponential (`e^x`) to a `Series`-kind stream. Delegates to
-`Shelf::exp()`, so it's `Series`-only, same as
-[`abs()`](abs.md)/[`clip()`](clip.md)/[`log()`](log.md) — the inverse of
-[`log()`](log.md).
+Replaces every value with e raised to that value. It undoes `log`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A new `Series`-kind stream, same length, with every value replaced by its exponential.
+A new `Stream` of the same length. Each null stays null.
 
-## Examples
+## Errors
 
-Example 1. Exponentiate a small range of values, including zero.
+Raises `pluss::Error` when the stream holds text, times or durations instead of numbers, and when it has no value because it was declared without one.
 
+## Practical Examples
+
+### Example 1
+
+The exponential of 0 is 1 and of 1 is e.
+
+<!-- example: kindle/reference/stream/exp_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({0.0, 1.0, 2.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.exp();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-0  1
-1  2.71828182846
-2  7.38905609893
-ptype: Series
-```
-
-Example 2. `exp()` followed by `log()` recovers the original values (up to floating-point
-precision).
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}));
-
-std::cout << stream.exp().log();
-```
-
-### Output
-
-```text
-0  1
-1  2
-2  3
-ptype: Series
-```
-
-Example 3. Calling `exp()` on a non-`Series` stream throws, matching every other method in
-this elementwise math family.
-
-```cpp
-auto note = pluss::kindle::Stream(pluss::make_note({"a", "b"}));
-
-try {
-  auto out = note.exp();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 44);
+int main() {
+  const auto data = Stream(pluss::make_series({0.0, 1.0, 2.0}));
+  std::cout << data.exp().to_string() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::exp is only valid for Series payload
+0  1
+1  2.718281828
+2  7.389056099
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+`exp` undoes `log`, up to rounding.
+
+<!-- example: kindle/reference/stream/exp_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({0.5, 2.0, 8.0}));
+  const auto back = data.log().exp();
+  std::cout << back.to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `Series`-only; throws on `Note`/`Timeline`/`TimeIndex` streams — see Example 3.
-- Large inputs can overflow to `inf` (`exp()` grows very fast) — no special handling beyond
-  standard IEEE-754 float behavior.
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+0  0.5
+1  2
+2  8
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: text has no numeric value to work on.
+
+<!-- example: kindle/reference/stream/exp_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  try {
+    std::cout << Stream(pluss::make_note({"a", "b"})).exp().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "exp: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+exp: Shelf::exp is only valid for Series payload
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::log`](log.md): the inverse transform.
-- [`Stream::abs`](abs.md) / [`Stream::clip`](clip.md): the other elementwise numeric
-  transforms in this family.
+- [`abs`](abs.md): absolute value
+- [`clip`](clip.md): limits values to a range
+- [`round`](round.md): rounds to a number of decimals
+- [`log`](log.md): the natural logarithm
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="empty.html">

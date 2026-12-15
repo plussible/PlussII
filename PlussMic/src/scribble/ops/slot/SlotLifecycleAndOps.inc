@@ -1359,6 +1359,7 @@ Slot Slot::abs() const {
 }
 
 Slot Slot::clip(double min_value, double max_value) const {
+  PLUSS_CHECK(min_value <= max_value, "Slot::clip: min_value must not be above max_value");
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::clip").clip(min_value, max_value));
 }
 

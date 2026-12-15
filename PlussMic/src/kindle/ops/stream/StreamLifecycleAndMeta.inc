@@ -225,6 +225,7 @@ Stream Stream::abs() const {
 
 Stream Stream::clip(double min_value, double max_value) const {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
+  PLUSS_CHECK(min_value <= max_value, "Stream::clip: min_value must not be above max_value");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.clip(min_value, max_value); });
 }
 

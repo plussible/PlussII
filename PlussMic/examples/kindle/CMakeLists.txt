@@ -19,3 +19,13 @@ target_compile_definitions(plussmic_kindle_model_demo PRIVATE
 target_compile_definitions(plussmic_kindle_catalog_plot_demo PRIVATE
   PLUSSMIC_SOURCE_DIR=\"${PLUSSMIC_ROOT_DIR}\"
 )
+
+# One program per API reference example; PlussMic/docs/sphinx/render_examples.py builds and runs them.
+file(GLOB_RECURSE reference_examples CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/reference/*.cpp)
+foreach(source ${reference_examples})
+  file(RELATIVE_PATH name ${CMAKE_CURRENT_SOURCE_DIR}/reference ${source})
+  string(REGEX REPLACE "\\.cpp$" "" name ${name})
+  string(REPLACE "/" "_" name ${name})
+  add_executable(plussmic_ref_${name} EXCLUDE_FROM_ALL ${source})
+  target_link_libraries(plussmic_ref_${name} PRIVATE PlussMic)
+endforeach()

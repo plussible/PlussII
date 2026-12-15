@@ -8,79 +8,154 @@
 ## Signature
 
 ```cpp
-Stream Stream::abs() const
+pluss::kindle::Stream pluss::kindle::Stream::abs() const
 ```
 
 ## What It Does
 
-Returns a new `Series`-kind stream whose values are the elementwise absolute value of the
-current numeric payload. Delegates to `Shelf::abs()` under the hood, so it only accepts a
-`Series`-kind stream — calling it on `Note`/`Timeline`/`TimeIndex` throws.
+Replaces every value with its absolute value. Use it when only the size of a number matters, for example the distance of a reading from zero. Nulls stay null, and the length does not change. `abs` leaves the stream you call it on alone and returns a new one; there is no in-place form.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A new `Series`-kind stream, same length, with every value replaced by its absolute
-    value.
+A new `Stream` of the same length. Each present value is replaced by its magnitude; each null stays null.
 
-## Examples
+## Errors
 
-Example 1. Absolute value of a mix of negative, positive, and zero values.
+Raises `pluss::Error` when the stream is not a number column (a text, time or duration column has no absolute value) and when the stream has no value because it was declared without one.
 
+## Practical Examples
+
+### Example 1
+
+Negative values become positive and zero stays zero.
+
+<!-- example: kindle/reference/stream/abs_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({-3.0, 4.0, -5.5, 0.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.abs();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-0  3
-1  4
-2  5.5
-3  0
-ptype: Series
-```
-
-Example 2. Calling `abs()` on a non-`Series` stream throws — this is a `Series`-only
-operation.
-
-```cpp
-auto note = pluss::kindle::Stream(pluss::make_note({"a", "b"}));
-
-try {
-  auto out = note.abs();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 44);
+int main() {
+  const auto data = Stream(pluss::make_series({-2.5, 0.0, 3.0, -4.0}));
+  std::cout << data.abs().to_string() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::abs is only valid for Series payload
+0  2.5
+1  0
+2  3
+3  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+A null stays null: only the cells that hold a value change.
+
+<!-- example: kindle/reference/stream/abs_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({-2.0, -7.0, 5.0}), pluss::make_series({true, false, true}));
+  std::cout << data.abs().to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `Series`-only; throws on `Note`/`Timeline`/`TimeIndex` streams — see Example 2. The
-  thrown message is inherited verbatim from `Shelf::abs()`, the delegate this method
-  calls internally.
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
-- Returns a new `Stream`; never mutates the receiver — `Stream` has no math-family mutating
-  (`_`-suffixed) overloads.
+```text
+0  2
+1  NULL
+2  5
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+The original is not touched.
+
+<!-- example: kindle/reference/stream/abs_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({-1.0, 2.0}));
+  const auto magnitudes = data.abs();
+  std::cout << "original:\n" << data.to_string() << "\nabs:\n" << magnitudes.to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+original:
+0  -1
+1  2
+ptype: Series
+abs:
+0  1
+1  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: text has no absolute value.
+
+<!-- example: kindle/reference/stream/abs_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  try {
+    std::cout << Stream(pluss::make_note({"a", "b"})).abs().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "abs: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+abs: Shelf::abs is only valid for Series payload
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::clip`](clip.md): clamp values to a range instead of taking their magnitude.
-- [`Stream::log`](log.md) / [`Stream::exp`](exp.md): the other elementwise numeric
-  transforms, sharing the same `Series`-only restriction.
+- [`clip`](clip.md): limits values to a range instead of changing their sign
+- [`round`](round.md): rounds values to a number of decimals
+- [`sub`](sub.md): subtraction, which gives signed differences
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="add.html">
