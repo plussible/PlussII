@@ -54,6 +54,13 @@ title = "ops"
 maxdepth = 2
 children = ["ops/BoxFormat", "ops/Overlap", "ops/Objects", "ops/box_convert", "ops/box_area", "ops/box_iou", "ops/box_loss", "ops/clip_boxes", "ops/keep_large", "ops/mask_boxes", "ops/nms", "ops/batched_nms", "ops/grid_points", "ops/grid_anchors", "ops/encode_boxes", "ops/decode_boxes", "ops/match_boxes", "ops/connected_components"]
 
+[[family]]
+path = "insight/draw"
+page = "api/insight/draw.md"
+title = "draw"
+maxdepth = 2
+children = ["draw/Point", "draw/Style", "draw/paint", "draw/polygon", "draw/line", "draw/ellipse", "draw/boxes", "draw/text", "draw/text_size", "draw/labelled_boxes", "draw/masks", "draw/grid"]
+
 [[symbol]]
 qualname = "pluss::ai::insight::ImageReadMode"
 kind = "options"
@@ -413,3 +420,77 @@ qualname = "pluss::ai::insight::ops::connected_components"
 kind = "function"
 family = "insight/ops"
 page = "api/insight/ops/connected_components.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::Point"
+kind = "options"
+family = "insight/draw"
+page = "api/insight/draw/Point.md"
+fields = ["x", "y"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::Style"
+kind = "options"
+family = "insight/draw"
+page = "api/insight/draw/Style.md"
+fields = ["color", "width", "opacity"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::paint"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/paint.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::polygon"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/polygon.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::line"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/line.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::ellipse"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/ellipse.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::boxes"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/boxes.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::text"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/text.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::text_size"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/text_size.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::labelled_boxes"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/labelled_boxes.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::masks"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/masks.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::draw::grid"
+kind = "function"
+family = "insight/draw"
+page = "api/insight/draw/grid.md"

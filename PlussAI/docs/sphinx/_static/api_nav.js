@@ -335,6 +335,73 @@ window.APIREF_NAV = {
           "page": "api/insight/ops/connected_components.html"
         }
       ]
+    },
+    {
+      "type": "family",
+      "label": "draw",
+      "page": "api/insight/draw.html",
+      "children": [
+        {
+          "type": "options",
+          "label": "Point",
+          "page": "api/insight/draw/Point.html"
+        },
+        {
+          "type": "options",
+          "label": "Style",
+          "page": "api/insight/draw/Style.html"
+        },
+        {
+          "type": "function",
+          "label": "paint",
+          "page": "api/insight/draw/paint.html"
+        },
+        {
+          "type": "function",
+          "label": "polygon",
+          "page": "api/insight/draw/polygon.html"
+        },
+        {
+          "type": "function",
+          "label": "line",
+          "page": "api/insight/draw/line.html"
+        },
+        {
+          "type": "function",
+          "label": "ellipse",
+          "page": "api/insight/draw/ellipse.html"
+        },
+        {
+          "type": "function",
+          "label": "boxes",
+          "page": "api/insight/draw/boxes.html"
+        },
+        {
+          "type": "function",
+          "label": "text",
+          "page": "api/insight/draw/text.html"
+        },
+        {
+          "type": "function",
+          "label": "text_size",
+          "page": "api/insight/draw/text_size.html"
+        },
+        {
+          "type": "function",
+          "label": "labelled_boxes",
+          "page": "api/insight/draw/labelled_boxes.html"
+        },
+        {
+          "type": "function",
+          "label": "masks",
+          "page": "api/insight/draw/masks.html"
+        },
+        {
+          "type": "function",
+          "label": "grid",
+          "page": "api/insight/draw/grid.html"
+        }
+      ]
     }
   ]
 };
@@ -674,6 +741,73 @@ window.APIREF_NAV_ALL = [
             "type": "function",
             "label": "connected_components",
             "page": "api/insight/ops/connected_components.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "draw",
+        "page": "api/insight/draw.html",
+        "children": [
+          {
+            "type": "options",
+            "label": "Point",
+            "page": "api/insight/draw/Point.html"
+          },
+          {
+            "type": "options",
+            "label": "Style",
+            "page": "api/insight/draw/Style.html"
+          },
+          {
+            "type": "function",
+            "label": "paint",
+            "page": "api/insight/draw/paint.html"
+          },
+          {
+            "type": "function",
+            "label": "polygon",
+            "page": "api/insight/draw/polygon.html"
+          },
+          {
+            "type": "function",
+            "label": "line",
+            "page": "api/insight/draw/line.html"
+          },
+          {
+            "type": "function",
+            "label": "ellipse",
+            "page": "api/insight/draw/ellipse.html"
+          },
+          {
+            "type": "function",
+            "label": "boxes",
+            "page": "api/insight/draw/boxes.html"
+          },
+          {
+            "type": "function",
+            "label": "text",
+            "page": "api/insight/draw/text.html"
+          },
+          {
+            "type": "function",
+            "label": "text_size",
+            "page": "api/insight/draw/text_size.html"
+          },
+          {
+            "type": "function",
+            "label": "labelled_boxes",
+            "page": "api/insight/draw/labelled_boxes.html"
+          },
+          {
+            "type": "function",
+            "label": "masks",
+            "page": "api/insight/draw/masks.html"
+          },
+          {
+            "type": "function",
+            "label": "grid",
+            "page": "api/insight/draw/grid.html"
           }
         ]
       }

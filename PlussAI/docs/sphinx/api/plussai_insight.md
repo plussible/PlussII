@@ -22,5 +22,6 @@ insight/convert
 insight/color
 insight/geometry
 insight/random
+insight/draw
 insight/ops
 ```

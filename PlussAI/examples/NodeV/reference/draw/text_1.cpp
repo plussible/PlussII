@@ -1,0 +1,24 @@
+#include <pluss/ai/insight.h>
+
+#include <iostream>
+#include <string>
+
+namespace insight = pluss::ai::insight;
+
+// Channel 0 of a picture as characters: # where the value is above 0, . elsewhere.
+std::string art(const pluss::Series& image) {
+  const auto plane = image.select(0, 0).to(pluss::ScalarType::Float32).contiguous();
+  const auto v = plane.flatten().items<float>();
+  std::string out;
+  for (std::int64_t r = 0; r < plane.size(0); ++r) {
+    for (std::int64_t c = 0; c < plane.size(1); ++c) out += v[r * plane.size(1) + c] > 0 ? '#' : '.';
+    out += "\n";
+  }
+  return out;
+}
+
+int main() {
+  // Words in the built-in letters, 5 x 8 pixels each, from the top left corner of the first.
+  const auto canvas = pluss::series::zeros({1, 10, 20}, pluss::ScalarType::UInt8);
+  std::cout << art(insight::draw::text(canvas, "Hi 42", {1, 1}));
+}
