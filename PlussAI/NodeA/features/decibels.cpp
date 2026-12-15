@@ -11,6 +11,7 @@ namespace pluss::ai::sonic {
 Series to_db(const Series& spectrum, double power, double reference, double floor, std::optional<double> top_db) {
   const ScalarType type = detail::working_type(spectrum, "sonic::to_db");
   PLUSS_CHECK(floor > 0.0 && reference > 0.0, "sonic::to_db: floor and reference must be positive.");
+  PLUSS_CHECK(power == 1.0 || power == 2.0, "sonic::to_db: power is 2 for energies and 1 for magnitudes.");
   const double multiplier = power == 2.0 ? 10.0 : 20.0;
   Series db = spectrum.to(type).clamp_min(floor).log10() * multiplier -
               multiplier * std::log10(std::max(reference, floor));

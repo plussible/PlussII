@@ -99,6 +99,9 @@ datasets/
 # The dataset sources of NodeV and NodeA live in folders of that name.
 !/PlussAI/NodeV/datasets/
 !/PlussAI/NodeA/datasets/
+# And their reference pages and examples.
+!/PlussAI/docs/sphinx/api/sonic/datasets/
+!/PlussAI/examples/NodeA/reference/datasets/
 *.csv
 !/PlussPl/data/flash_datasets/*.csv
 *.parquet

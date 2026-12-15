@@ -139,6 +139,334 @@ window.APIREF_NAV = {
           "page": "api/sonic/filters/lfilter.html"
         }
       ]
+    },
+    {
+      "type": "family",
+      "label": "features",
+      "page": "api/sonic/features.html",
+      "children": [
+        {
+          "type": "function",
+          "label": "spectrogram",
+          "page": "api/sonic/features/spectrogram.html"
+        },
+        {
+          "type": "options",
+          "label": "SpectrogramOptions",
+          "page": "api/sonic/features/SpectrogramOptions.html"
+        },
+        {
+          "type": "function",
+          "label": "to_db",
+          "page": "api/sonic/features/to_db.html"
+        },
+        {
+          "type": "function",
+          "label": "mel_filters",
+          "page": "api/sonic/features/mel_filters.html"
+        },
+        {
+          "type": "function",
+          "label": "mel_spectrogram",
+          "page": "api/sonic/features/mel_spectrogram.html"
+        },
+        {
+          "type": "options",
+          "label": "MelOptions",
+          "page": "api/sonic/features/MelOptions.html"
+        },
+        {
+          "type": "function",
+          "label": "mfcc",
+          "page": "api/sonic/features/mfcc.html"
+        },
+        {
+          "type": "options",
+          "label": "MfccOptions",
+          "page": "api/sonic/features/MfccOptions.html"
+        },
+        {
+          "type": "function",
+          "label": "linear_filters",
+          "page": "api/sonic/features/linear_filters.html"
+        },
+        {
+          "type": "function",
+          "label": "lfcc",
+          "page": "api/sonic/features/lfcc.html"
+        },
+        {
+          "type": "options",
+          "label": "LfccOptions",
+          "page": "api/sonic/features/LfccOptions.html"
+        },
+        {
+          "type": "function",
+          "label": "deltas",
+          "page": "api/sonic/features/deltas.html"
+        },
+        {
+          "type": "function",
+          "label": "loudness",
+          "page": "api/sonic/features/loudness.html"
+        },
+        {
+          "type": "function",
+          "label": "detect_pitch",
+          "page": "api/sonic/features/detect_pitch.html"
+        },
+        {
+          "type": "options",
+          "label": "PitchSearch",
+          "page": "api/sonic/features/PitchSearch.html"
+        },
+        {
+          "type": "function",
+          "label": "trim_silence",
+          "page": "api/sonic/features/trim_silence.html"
+        },
+        {
+          "type": "options",
+          "label": "VoiceOptions",
+          "page": "api/sonic/features/VoiceOptions.html"
+        }
+      ]
+    },
+    {
+      "type": "family",
+      "label": "synthesis",
+      "page": "api/sonic/synthesis.html",
+      "children": [
+        {
+          "type": "function",
+          "label": "inverse_spectrogram",
+          "page": "api/sonic/synthesis/inverse_spectrogram.html"
+        },
+        {
+          "type": "function",
+          "label": "griffin_lim",
+          "page": "api/sonic/synthesis/griffin_lim.html"
+        },
+        {
+          "type": "options",
+          "label": "GriffinLimOptions",
+          "page": "api/sonic/synthesis/GriffinLimOptions.html"
+        },
+        {
+          "type": "function",
+          "label": "inverse_mel",
+          "page": "api/sonic/synthesis/inverse_mel.html"
+        }
+      ]
+    },
+    {
+      "type": "family",
+      "label": "augment",
+      "page": "api/sonic/augment.html",
+      "children": [
+        {
+          "type": "function",
+          "label": "fft_convolve",
+          "page": "api/sonic/augment/fft_convolve.html"
+        },
+        {
+          "type": "function",
+          "label": "fade",
+          "page": "api/sonic/augment/fade.html"
+        },
+        {
+          "type": "options",
+          "label": "FadeOptions",
+          "page": "api/sonic/augment/FadeOptions.html"
+        },
+        {
+          "type": "function",
+          "label": "gain",
+          "page": "api/sonic/augment/gain.html"
+        },
+        {
+          "type": "function",
+          "label": "mask_frequency",
+          "page": "api/sonic/augment/mask_frequency.html"
+        },
+        {
+          "type": "function",
+          "label": "mask_time",
+          "page": "api/sonic/augment/mask_time.html"
+        },
+        {
+          "type": "options",
+          "label": "MaskOptions",
+          "page": "api/sonic/augment/MaskOptions.html"
+        },
+        {
+          "type": "function",
+          "label": "add_noise",
+          "page": "api/sonic/augment/add_noise.html"
+        }
+      ]
+    },
+    {
+      "type": "family",
+      "label": "metrics",
+      "page": "api/sonic/metrics.html",
+      "children": [
+        {
+          "type": "function",
+          "label": "snr",
+          "page": "api/sonic/metrics/snr.html"
+        },
+        {
+          "type": "function",
+          "label": "si_sdr",
+          "page": "api/sonic/metrics/si_sdr.html"
+        }
+      ]
+    },
+    {
+      "type": "family",
+      "label": "text",
+      "page": "api/sonic/text.html",
+      "children": [
+        {
+          "type": "class",
+          "label": "Alphabet",
+          "page": "api/sonic/text/Alphabet.html",
+          "children": [
+            {
+              "type": "page",
+              "label": "Introduction",
+              "page": "api/sonic/text/Alphabet/Introduction.html"
+            },
+            {
+              "type": "method",
+              "label": "classes",
+              "page": "api/sonic/text/Alphabet/classes.html"
+            },
+            {
+              "type": "method",
+              "label": "decode",
+              "page": "api/sonic/text/Alphabet/decode.html"
+            },
+            {
+              "type": "method",
+              "label": "encode",
+              "page": "api/sonic/text/Alphabet/encode.html"
+            },
+            {
+              "type": "method",
+              "label": "letters",
+              "page": "api/sonic/text/Alphabet/letters.html"
+            }
+          ]
+        },
+        {
+          "type": "function",
+          "label": "ctc_decode",
+          "page": "api/sonic/text/ctc_decode.html"
+        },
+        {
+          "type": "function",
+          "label": "char_errors",
+          "page": "api/sonic/text/char_errors.html"
+        },
+        {
+          "type": "function",
+          "label": "word_errors",
+          "page": "api/sonic/text/word_errors.html"
+        }
+      ]
+    },
+    {
+      "type": "family",
+      "label": "datasets",
+      "page": "api/sonic/datasets.html",
+      "children": [
+        {
+          "type": "function",
+          "label": "read_input",
+          "page": "api/sonic/datasets/read_input.html"
+        },
+        {
+          "type": "options",
+          "label": "AudioFolderOptions",
+          "page": "api/sonic/datasets/AudioFolderOptions.html"
+        },
+        {
+          "type": "class",
+          "label": "AudioFolder",
+          "page": "api/sonic/datasets/AudioFolder.html",
+          "children": [
+            {
+              "type": "page",
+              "label": "Introduction",
+              "page": "api/sonic/datasets/AudioFolder/Introduction.html"
+            },
+            {
+              "type": "method",
+              "label": "classes",
+              "page": "api/sonic/datasets/AudioFolder/classes.html"
+            },
+            {
+              "type": "method",
+              "label": "files",
+              "page": "api/sonic/datasets/AudioFolder/files.html"
+            },
+            {
+              "type": "method",
+              "label": "get",
+              "page": "api/sonic/datasets/AudioFolder/get.html"
+            },
+            {
+              "type": "method",
+              "label": "sample_rate",
+              "page": "api/sonic/datasets/AudioFolder/sample_rate.html"
+            },
+            {
+              "type": "method",
+              "label": "size",
+              "page": "api/sonic/datasets/AudioFolder/size.html"
+            }
+          ]
+        },
+        {
+          "type": "options",
+          "label": "SpeechFolderOptions",
+          "page": "api/sonic/datasets/SpeechFolderOptions.html"
+        },
+        {
+          "type": "class",
+          "label": "SpeechFolder",
+          "page": "api/sonic/datasets/SpeechFolder.html",
+          "children": [
+            {
+              "type": "page",
+              "label": "Introduction",
+              "page": "api/sonic/datasets/SpeechFolder/Introduction.html"
+            },
+            {
+              "type": "method",
+              "label": "files",
+              "page": "api/sonic/datasets/SpeechFolder/files.html"
+            },
+            {
+              "type": "method",
+              "label": "get",
+              "page": "api/sonic/datasets/SpeechFolder/get.html"
+            },
+            {
+              "type": "method",
+              "label": "size",
+              "page": "api/sonic/datasets/SpeechFolder/size.html"
+            },
+            {
+              "type": "method",
+              "label": "texts",
+              "page": "api/sonic/datasets/SpeechFolder/texts.html"
+            }
+          ]
+        }
+      ]
     }
   ]
 };
@@ -282,6 +610,334 @@ window.APIREF_NAV_ALL = [
             "type": "function",
             "label": "lfilter",
             "page": "api/sonic/filters/lfilter.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "features",
+        "page": "api/sonic/features.html",
+        "children": [
+          {
+            "type": "function",
+            "label": "spectrogram",
+            "page": "api/sonic/features/spectrogram.html"
+          },
+          {
+            "type": "options",
+            "label": "SpectrogramOptions",
+            "page": "api/sonic/features/SpectrogramOptions.html"
+          },
+          {
+            "type": "function",
+            "label": "to_db",
+            "page": "api/sonic/features/to_db.html"
+          },
+          {
+            "type": "function",
+            "label": "mel_filters",
+            "page": "api/sonic/features/mel_filters.html"
+          },
+          {
+            "type": "function",
+            "label": "mel_spectrogram",
+            "page": "api/sonic/features/mel_spectrogram.html"
+          },
+          {
+            "type": "options",
+            "label": "MelOptions",
+            "page": "api/sonic/features/MelOptions.html"
+          },
+          {
+            "type": "function",
+            "label": "mfcc",
+            "page": "api/sonic/features/mfcc.html"
+          },
+          {
+            "type": "options",
+            "label": "MfccOptions",
+            "page": "api/sonic/features/MfccOptions.html"
+          },
+          {
+            "type": "function",
+            "label": "linear_filters",
+            "page": "api/sonic/features/linear_filters.html"
+          },
+          {
+            "type": "function",
+            "label": "lfcc",
+            "page": "api/sonic/features/lfcc.html"
+          },
+          {
+            "type": "options",
+            "label": "LfccOptions",
+            "page": "api/sonic/features/LfccOptions.html"
+          },
+          {
+            "type": "function",
+            "label": "deltas",
+            "page": "api/sonic/features/deltas.html"
+          },
+          {
+            "type": "function",
+            "label": "loudness",
+            "page": "api/sonic/features/loudness.html"
+          },
+          {
+            "type": "function",
+            "label": "detect_pitch",
+            "page": "api/sonic/features/detect_pitch.html"
+          },
+          {
+            "type": "options",
+            "label": "PitchSearch",
+            "page": "api/sonic/features/PitchSearch.html"
+          },
+          {
+            "type": "function",
+            "label": "trim_silence",
+            "page": "api/sonic/features/trim_silence.html"
+          },
+          {
+            "type": "options",
+            "label": "VoiceOptions",
+            "page": "api/sonic/features/VoiceOptions.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "synthesis",
+        "page": "api/sonic/synthesis.html",
+        "children": [
+          {
+            "type": "function",
+            "label": "inverse_spectrogram",
+            "page": "api/sonic/synthesis/inverse_spectrogram.html"
+          },
+          {
+            "type": "function",
+            "label": "griffin_lim",
+            "page": "api/sonic/synthesis/griffin_lim.html"
+          },
+          {
+            "type": "options",
+            "label": "GriffinLimOptions",
+            "page": "api/sonic/synthesis/GriffinLimOptions.html"
+          },
+          {
+            "type": "function",
+            "label": "inverse_mel",
+            "page": "api/sonic/synthesis/inverse_mel.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "augment",
+        "page": "api/sonic/augment.html",
+        "children": [
+          {
+            "type": "function",
+            "label": "fft_convolve",
+            "page": "api/sonic/augment/fft_convolve.html"
+          },
+          {
+            "type": "function",
+            "label": "fade",
+            "page": "api/sonic/augment/fade.html"
+          },
+          {
+            "type": "options",
+            "label": "FadeOptions",
+            "page": "api/sonic/augment/FadeOptions.html"
+          },
+          {
+            "type": "function",
+            "label": "gain",
+            "page": "api/sonic/augment/gain.html"
+          },
+          {
+            "type": "function",
+            "label": "mask_frequency",
+            "page": "api/sonic/augment/mask_frequency.html"
+          },
+          {
+            "type": "function",
+            "label": "mask_time",
+            "page": "api/sonic/augment/mask_time.html"
+          },
+          {
+            "type": "options",
+            "label": "MaskOptions",
+            "page": "api/sonic/augment/MaskOptions.html"
+          },
+          {
+            "type": "function",
+            "label": "add_noise",
+            "page": "api/sonic/augment/add_noise.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "metrics",
+        "page": "api/sonic/metrics.html",
+        "children": [
+          {
+            "type": "function",
+            "label": "snr",
+            "page": "api/sonic/metrics/snr.html"
+          },
+          {
+            "type": "function",
+            "label": "si_sdr",
+            "page": "api/sonic/metrics/si_sdr.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "text",
+        "page": "api/sonic/text.html",
+        "children": [
+          {
+            "type": "class",
+            "label": "Alphabet",
+            "page": "api/sonic/text/Alphabet.html",
+            "children": [
+              {
+                "type": "page",
+                "label": "Introduction",
+                "page": "api/sonic/text/Alphabet/Introduction.html"
+              },
+              {
+                "type": "method",
+                "label": "classes",
+                "page": "api/sonic/text/Alphabet/classes.html"
+              },
+              {
+                "type": "method",
+                "label": "decode",
+                "page": "api/sonic/text/Alphabet/decode.html"
+              },
+              {
+                "type": "method",
+                "label": "encode",
+                "page": "api/sonic/text/Alphabet/encode.html"
+              },
+              {
+                "type": "method",
+                "label": "letters",
+                "page": "api/sonic/text/Alphabet/letters.html"
+              }
+            ]
+          },
+          {
+            "type": "function",
+            "label": "ctc_decode",
+            "page": "api/sonic/text/ctc_decode.html"
+          },
+          {
+            "type": "function",
+            "label": "char_errors",
+            "page": "api/sonic/text/char_errors.html"
+          },
+          {
+            "type": "function",
+            "label": "word_errors",
+            "page": "api/sonic/text/word_errors.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "datasets",
+        "page": "api/sonic/datasets.html",
+        "children": [
+          {
+            "type": "function",
+            "label": "read_input",
+            "page": "api/sonic/datasets/read_input.html"
+          },
+          {
+            "type": "options",
+            "label": "AudioFolderOptions",
+            "page": "api/sonic/datasets/AudioFolderOptions.html"
+          },
+          {
+            "type": "class",
+            "label": "AudioFolder",
+            "page": "api/sonic/datasets/AudioFolder.html",
+            "children": [
+              {
+                "type": "page",
+                "label": "Introduction",
+                "page": "api/sonic/datasets/AudioFolder/Introduction.html"
+              },
+              {
+                "type": "method",
+                "label": "classes",
+                "page": "api/sonic/datasets/AudioFolder/classes.html"
+              },
+              {
+                "type": "method",
+                "label": "files",
+                "page": "api/sonic/datasets/AudioFolder/files.html"
+              },
+              {
+                "type": "method",
+                "label": "get",
+                "page": "api/sonic/datasets/AudioFolder/get.html"
+              },
+              {
+                "type": "method",
+                "label": "sample_rate",
+                "page": "api/sonic/datasets/AudioFolder/sample_rate.html"
+              },
+              {
+                "type": "method",
+                "label": "size",
+                "page": "api/sonic/datasets/AudioFolder/size.html"
+              }
+            ]
+          },
+          {
+            "type": "options",
+            "label": "SpeechFolderOptions",
+            "page": "api/sonic/datasets/SpeechFolderOptions.html"
+          },
+          {
+            "type": "class",
+            "label": "SpeechFolder",
+            "page": "api/sonic/datasets/SpeechFolder.html",
+            "children": [
+              {
+                "type": "page",
+                "label": "Introduction",
+                "page": "api/sonic/datasets/SpeechFolder/Introduction.html"
+              },
+              {
+                "type": "method",
+                "label": "files",
+                "page": "api/sonic/datasets/SpeechFolder/files.html"
+              },
+              {
+                "type": "method",
+                "label": "get",
+                "page": "api/sonic/datasets/SpeechFolder/get.html"
+              },
+              {
+                "type": "method",
+                "label": "size",
+                "page": "api/sonic/datasets/SpeechFolder/size.html"
+              },
+              {
+                "type": "method",
+                "label": "texts",
+                "page": "api/sonic/datasets/SpeechFolder/texts.html"
+              }
+            ]
           }
         ]
       }

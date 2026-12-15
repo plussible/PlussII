@@ -1,5 +1,7 @@
 #include "pluss/ai/sonic/datasets.h"
 
+#include "../core/sound_file.h"
+
 #include "pluss/ai/sonic/transforms/resample.h"
 
 #include <algorithm>
@@ -10,12 +12,6 @@ namespace pluss::ai::sonic {
 namespace {
 
 namespace fs = std::filesystem;
-
-[[nodiscard]] bool is_sound_(const fs::path& path) {
-  std::string extension = path.extension().string();
-  for (char& c : extension) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  return extension == ".wav" || extension == ".wave";
-}
 
 }  // namespace
 
@@ -51,7 +47,7 @@ AudioFolder::AudioFolder(const std::string& root, AudioFolderOptions options) : 
   for (std::size_t label = 0; label < classes_.size(); ++label) {
     std::vector<std::string> found;
     for (const auto& entry : fs::recursive_directory_iterator(fs::path(root) / classes_[label])) {
-      if (entry.is_regular_file() && is_sound_(entry.path())) found.push_back(entry.path().string());
+      if (entry.is_regular_file() && detail::is_sound(entry.path())) found.push_back(entry.path().string());
     }
     PLUSS_CHECK(!found.empty(), "sonic::AudioFolder: class " + classes_[label] + " has no WAV files");
     std::sort(found.begin(), found.end());

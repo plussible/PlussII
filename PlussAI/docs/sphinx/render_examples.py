@@ -34,8 +34,9 @@ BLOCK = re.compile(r"(<!-- example: (\S+) -->\n).*?(<!-- /example -->)", re.S)
 
 def target_of(rel: str) -> str:
     parts = Path(rel).with_suffix("").parts
-    # NodeA/reference/io/load_1 -> plussai_ref_io_load_1
-    return "plussai_ref_" + "_".join(parts[parts.index("reference") + 1:])
+    # NodeA/reference/io/load_1 -> plussai_ref_io_load_1; NodeA/guide/sounds_1 -> plussai_ref_guide_sounds_1
+    skip = parts.index("reference") + 1 if "reference" in parts else 1
+    return "plussai_ref_" + "_".join(parts[skip:])
 
 
 def build(targets: list[str]) -> None:

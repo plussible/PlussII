@@ -31,6 +31,48 @@ title = "filters"
 maxdepth = 2
 children = ["filters/lowpass", "filters/highpass", "filters/bandpass", "filters/bandreject", "filters/treble", "filters/bass", "filters/preemphasis", "filters/deemphasis", "filters/lfilter"]
 
+[[family]]
+path = "sonic/features"
+page = "api/sonic/features.md"
+title = "features"
+maxdepth = 2
+children = ["features/spectrogram", "features/SpectrogramOptions", "features/to_db", "features/mel_filters", "features/mel_spectrogram", "features/MelOptions", "features/mfcc", "features/MfccOptions", "features/linear_filters", "features/lfcc", "features/LfccOptions", "features/deltas", "features/loudness", "features/detect_pitch", "features/PitchSearch", "features/trim_silence", "features/VoiceOptions"]
+
+[[family]]
+path = "sonic/synthesis"
+page = "api/sonic/synthesis.md"
+title = "synthesis"
+maxdepth = 2
+children = ["synthesis/inverse_spectrogram", "synthesis/griffin_lim", "synthesis/GriffinLimOptions", "synthesis/inverse_mel"]
+
+[[family]]
+path = "sonic/augment"
+page = "api/sonic/augment.md"
+title = "augment"
+maxdepth = 2
+children = ["augment/fft_convolve", "augment/fade", "augment/FadeOptions", "augment/gain", "augment/mask_frequency", "augment/mask_time", "augment/MaskOptions", "augment/add_noise"]
+
+[[family]]
+path = "sonic/metrics"
+page = "api/sonic/metrics.md"
+title = "metrics"
+maxdepth = 2
+children = ["metrics/snr", "metrics/si_sdr"]
+
+[[family]]
+path = "sonic/text"
+page = "api/sonic/text.md"
+title = "text"
+maxdepth = 2
+children = ["text/Alphabet", "text/ctc_decode", "text/char_errors", "text/word_errors"]
+
+[[family]]
+path = "sonic/datasets"
+page = "api/sonic/datasets.md"
+title = "datasets"
+maxdepth = 2
+children = ["datasets/read_input", "datasets/AudioFolderOptions", "datasets/AudioFolder", "datasets/SpeechFolderOptions", "datasets/SpeechFolder"]
+
 [[symbol]]
 qualname = "pluss::ai::sonic::load"
 kind = "function"
@@ -180,3 +222,257 @@ qualname = "pluss::ai::sonic::lfilter"
 kind = "function"
 family = "sonic/filters"
 page = "api/sonic/filters/lfilter.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::spectrogram"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/spectrogram.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::SpectrogramOptions"
+kind = "options"
+family = "sonic/features"
+page = "api/sonic/features/SpectrogramOptions.md"
+fields = ["n_fft", "win_length", "hop_length", "pad", "window", "power", "normalize", "center", "edges"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::to_db"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/to_db.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::mel_filters"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/mel_filters.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::mel_spectrogram"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/mel_spectrogram.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::MelOptions"
+kind = "options"
+family = "sonic/features"
+page = "api/sonic/features/MelOptions.md"
+fields = ["n_mels", "f_min", "f_max", "scale", "norm"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::mfcc"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/mfcc.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::MfccOptions"
+kind = "options"
+family = "sonic/features"
+page = "api/sonic/features/MfccOptions.md"
+fields = ["n_mfcc", "log_mels", "ortho"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::linear_filters"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/linear_filters.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::lfcc"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/lfcc.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::LfccOptions"
+kind = "options"
+family = "sonic/features"
+page = "api/sonic/features/LfccOptions.md"
+fields = ["n_lfcc", "n_filters", "f_min", "f_max", "log_linear", "ortho"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::deltas"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/deltas.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::loudness"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/loudness.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::detect_pitch"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/detect_pitch.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::PitchSearch"
+kind = "options"
+family = "sonic/features"
+page = "api/sonic/features/PitchSearch.md"
+fields = ["frame_seconds", "smoothing", "low_hz", "high_hz"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::trim_silence"
+kind = "function"
+family = "sonic/features"
+page = "api/sonic/features/trim_silence.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::VoiceOptions"
+kind = "options"
+family = "sonic/features"
+page = "api/sonic/features/VoiceOptions.md"
+fields = ["trigger_level", "trigger_time", "search_time", "allowed_gap", "lead_time", "boot_time", "noise_up_time", "noise_down_time", "noise_reduction", "measure_rate", "smooth_time", "highpass_hz", "lowpass_hz", "low_pitch_hz", "high_pitch_hz"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::inverse_spectrogram"
+kind = "function"
+family = "sonic/synthesis"
+page = "api/sonic/synthesis/inverse_spectrogram.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::griffin_lim"
+kind = "function"
+family = "sonic/synthesis"
+page = "api/sonic/synthesis/griffin_lim.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::GriffinLimOptions"
+kind = "options"
+family = "sonic/synthesis"
+page = "api/sonic/synthesis/GriffinLimOptions.md"
+fields = ["iterations", "momentum", "random_start", "seed", "length"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::inverse_mel"
+kind = "function"
+family = "sonic/synthesis"
+page = "api/sonic/synthesis/inverse_mel.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::fft_convolve"
+kind = "function"
+family = "sonic/augment"
+page = "api/sonic/augment/fft_convolve.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::fade"
+kind = "function"
+family = "sonic/augment"
+page = "api/sonic/augment/fade.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::FadeOptions"
+kind = "options"
+family = "sonic/augment"
+page = "api/sonic/augment/FadeOptions.md"
+fields = ["in_samples", "out_samples", "shape"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::gain"
+kind = "function"
+family = "sonic/augment"
+page = "api/sonic/augment/gain.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::mask_frequency"
+kind = "function"
+family = "sonic/augment"
+page = "api/sonic/augment/mask_frequency.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::mask_time"
+kind = "function"
+family = "sonic/augment"
+page = "api/sonic/augment/mask_time.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::MaskOptions"
+kind = "options"
+family = "sonic/augment"
+page = "api/sonic/augment/MaskOptions.md"
+fields = ["max_width", "value", "each", "seed"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::add_noise"
+kind = "function"
+family = "sonic/augment"
+page = "api/sonic/augment/add_noise.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::snr"
+kind = "function"
+family = "sonic/metrics"
+page = "api/sonic/metrics/snr.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::si_sdr"
+kind = "function"
+family = "sonic/metrics"
+page = "api/sonic/metrics/si_sdr.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::Alphabet"
+kind = "class"
+family = "sonic/text"
+page = "api/sonic/text/Alphabet.md"
+methods = ["classes", "letters", "encode", "decode"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::ctc_decode"
+kind = "function"
+family = "sonic/text"
+page = "api/sonic/text/ctc_decode.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::char_errors"
+kind = "function"
+family = "sonic/text"
+page = "api/sonic/text/char_errors.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::word_errors"
+kind = "function"
+family = "sonic/text"
+page = "api/sonic/text/word_errors.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::read_input"
+kind = "function"
+family = "sonic/datasets"
+page = "api/sonic/datasets/read_input.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::AudioFolderOptions"
+kind = "options"
+family = "sonic/datasets"
+page = "api/sonic/datasets/AudioFolderOptions.md"
+fields = ["sample_rate", "samples", "mono", "transform"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::AudioFolder"
+kind = "class"
+family = "sonic/datasets"
+page = "api/sonic/datasets/AudioFolder.md"
+methods = ["size", "get", "classes", "files", "sample_rate"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::SpeechFolderOptions"
+kind = "options"
+family = "sonic/datasets"
+page = "api/sonic/datasets/SpeechFolderOptions.md"
+fields = ["sample_rate", "samples", "alphabet"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::SpeechFolder"
+kind = "class"
+family = "sonic/datasets"
+page = "api/sonic/datasets/SpeechFolder.md"
+methods = ["size", "get", "files", "texts"]

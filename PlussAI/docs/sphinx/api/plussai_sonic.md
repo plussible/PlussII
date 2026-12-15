@@ -19,4 +19,10 @@ A waveform is a floating Series laid out as `[channels, samples]`; a batch adds 
 sonic/io
 sonic/transforms
 sonic/filters
+sonic/features
+sonic/synthesis
+sonic/augment
+sonic/metrics
+sonic/text
+sonic/datasets
 ```

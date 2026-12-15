@@ -59,6 +59,13 @@ foreach(source ${reference_examples})
     target_link_libraries(plussai_ref_${name} PRIVATE pluss_sonic)
 endforeach()
 
+file(GLOB guide_examples CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../examples/NodeA/guide/*.cpp)
+foreach(source ${guide_examples})
+    get_filename_component(name ${source} NAME_WE)
+    add_executable(plussai_ref_guide_${name} EXCLUDE_FROM_ALL ${source})
+    target_link_libraries(plussai_ref_guide_${name} PRIVATE pluss_sonic)
+endforeach()
+
 if(BUILD_TESTING)
     find_package(Catch2 3 QUIET)
     if(Catch2_FOUND)

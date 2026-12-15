@@ -1,5 +1,7 @@
 #include "pluss/ai/sonic/datasets.h"
 
+#include "../core/sound_file.h"
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -12,7 +14,7 @@ SpeechFolder::SpeechFolder(const std::string& root, SpeechFolderOptions options)
   PLUSS_CHECK(fs::is_directory(root), "sonic::SpeechFolder: no folder " + root);
   PLUSS_CHECK(options_.sample_rate > 0, "sonic::SpeechFolder: sample_rate must be positive.");
   for (const auto& entry : fs::directory_iterator(root)) {
-    if (entry.is_regular_file() && entry.path().extension() == ".wav") files_.push_back(entry.path().string());
+    if (entry.is_regular_file() && detail::is_sound(entry.path())) files_.push_back(entry.path().string());
   }
   PLUSS_CHECK(!files_.empty(), "sonic::SpeechFolder: no WAV files in " + root);
   std::sort(files_.begin(), files_.end());
