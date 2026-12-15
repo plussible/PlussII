@@ -21,6 +21,7 @@ typed action checks, so an action cannot consume a result of the wrong kind or s
 it does not understand, rather than silently dropping that task. If it cannot compose the request, it shows relevant
 documentation instead. A second family can load a CSV into a `DataFrame`, assign a scaled numeric feature, plot a line
 chart, save the chart as SVG, and save the updated CSV. Each generated call is checked against the current API reference.
+A third family draws a chart of the columns of a data file (see "Chart a data file" below).
 `--search` always selects the search-only path. Code composition uses the operation rules and signatures in your
 installed download; refreshed search results can include newer pages from the website.
 
@@ -124,6 +125,47 @@ month,sales,target
 ```
 
 This result was checked by compiling and running the generated program against the PlussII 0.0.6 macOS SDK.
+
+## Chart a data file
+
+```bash
+pluss ask --offline "scatter plot of sales against cost from data.csv, save it to chart.svg"
+```
+
+pluss ask loads the data file, draws the chart with the documented `DataFramePlotAccessor` call, gives it a headline
+and saves it. The kinds it writes are line, scatter, histogram, box and bar. A request names:
+
+| Part | How it is written | If left out |
+|---|---|---|
+| Data file | `from data.csv` | pluss ask says to name one |
+| Kind | `scatter plot`, `histogram`, `box plot`, `bar chart`, `line chart` | a line chart |
+| Columns | the plotted columns, then `against`, `vs` or `by` and the x column; several columns are joined with `,` or `and` | pluss ask says which columns the kind needs |
+| Options | `with 10 bins` for a histogram | the default |
+| Images | `save it to a.svg and b.png` (one `.svg` and one `.png` at most) | `plot.svg` |
+
+Column names keep the capitals you write. The kinds, their phrasings and the call each shape of request uses are rows
+of `share/pluss/docs/plot_knowledge.json` in the download, so a new chart is added as data. Charts that are documented
+but not written yet, such as a heatmap or a pie chart, are named in the reply.
+
+## When pluss ask cannot write the program
+
+A question that asks for a program or for something to be done, and that no family above covers, gets this reply
+before the matching documentation pages:
+
+```text
+pluss ask could not write a program for this.
+  So far it writes programs for:
+    - operations on a Series of numbers written in [ ]
+    - DataFrame work on a CSV file: a new column and saving
+    - charts of a data file's columns (line, scatter, histogram, box and bar)
+    - the algorithm American vanilla option under GBM by implicit finite differences
+  Other areas of PlussII are not covered yet. Below are the documentation pages that match; for code in other
+  areas, read an example on those pages, or use --provider ollama|openai with your own model.
+```
+
+When the question is about a chart and the reason is known (a missing data file, a scatter plot with one column, a
+chart kind not written yet), a `Why:` line comes first. A question that only asks what something is or does goes
+straight to the documentation pages.
 
 ## Use a reviewed algorithm contract
 

@@ -1,5 +1,6 @@
 #include "../tools/pluss_cli/ask_compose.h"
 #include "../tools/pluss_cli/ask_algorithm.h"
+#include "../tools/pluss_cli/ask_compose_plot.h"
 
 #include <chrono>
 #include <cstdint>
@@ -7,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -29,6 +31,13 @@ void row(std::string& bytes, const std::string& name, const std::string& signatu
   field(bytes, "Series::" + name);
   const std::string facts = signature + "\nA documented Series method.";
   u32(bytes, static_cast<std::uint32_t>(facts.size())); bytes += facts;
+  u32(bytes, static_cast<std::uint32_t>(signature.size())); bytes += signature;
+}
+void page_row(std::string& bytes, const std::string& slug, const std::string& signature) {
+  field(bytes, slug);
+  field(bytes, slug + ".md");
+  field(bytes, slug);
+  u32(bytes, static_cast<std::uint32_t>(signature.size())); bytes += signature;
   u32(bytes, static_cast<std::uint32_t>(signature.size())); bytes += signature;
 }
 bool require(bool value, const char* message) {
@@ -153,6 +162,64 @@ int main() {
     "description":"bad","usage":"bad","match":{"required":[["bad"]],"accepted":[]},
     "references":["https://plussible.org/docs"]
   })contract"), "reject contract path traversal");
+  // Charts of a data file: the knowledge file shipped in the repository, with an index that documents every call it names.
+  {
+    const fs::path knowledge_file = fs::path(__FILE__).parent_path() / "../docs/ask/plot_knowledge.json";
+    const fs::path grammar_file = fs::path(__FILE__).parent_path() / "../docs/ask/ask_grammar.json";
+    fs::copy_file(knowledge_file, docs / "plot_knowledge.json", fs::copy_options::overwrite_existing);
+    fs::copy_file(grammar_file, docs / "ask_grammar.json", fs::copy_options::overwrite_existing);
+    const auto knowledge = pluss_cli::ask::json_file(docs / "plot_knowledge.json");
+    okay &= require(knowledge && knowledge->get("checks"), "read plot knowledge");
+    std::string plot_index = "PLASKIDX1";
+    std::size_t pages = 0;
+    std::string rows;
+    std::map<std::string, std::string> signatures;  // one page per slug, holding every signature it documents
+    for (const auto& check : knowledge->get("checks")->array) {
+      signatures[pluss_cli::ask::value(check, "slug")] += pluss_cli::ask::value(check, "signature") + "\n";
+    }
+    for (const auto& [slug, text] : signatures) { page_row(rows, slug, text); ++pages; }
+    u32(plot_index, static_cast<std::uint32_t>(pages));
+    plot_index += rows;
+    u32(plot_index, 0);
+    std::ofstream(docs / "plot-index.bin", std::ios::binary) << plot_index;
+    pluss_cli::ask::SearchIndex plots;
+    okay &= require(plots.load(docs / "plot-index.bin"), "load plot index");
+    const auto ask = [&](const std::string& question) { return pluss_cli::ask::compose_plot(root, plots, question); };
+    const auto has = [](const pluss_cli::ask::PlotOutcome& out, const char* text) {
+      return out.program && out.program->code.find(text) != std::string::npos;
+    };
+    okay &= require(has(ask("scatter plot of sales against cost from data.csv, save it to chart.svg"), "scatter(\"cost\", \"sales\")"), "scatter");
+    okay &= require(has(ask("Scatter chart of Sales vs Cost from Data.csv"), "load_csv(\"Data.csv\")") &&
+                    has(ask("Scatter chart of Sales vs Cost from Data.csv"), "scatter(\"Cost\", \"Sales\")"), "keeps the capitals of names");
+    okay &= require(has(ask("line chart of sales and cost against day from data.csv"), "line(\"day\", {\"sales\", \"cost\"})"), "line with several y");
+    okay &= require(has(ask("plot sales against day from data.csv"), "line(\"day\", \"sales\")"), "plain plot is a line");
+    okay &= require(has(ask("plot sales from data.csv"), "line(\"sales\")"), "line with one column");
+    okay &= require(has(ask("histogram of sales with 5 bins from data.csv"), "hist(\"sales\", 5)") &&
+                    has(ask("histogram of sales from data.csv"), "hist(\"sales\")"), "histogram with and without bins");
+    okay &= require(has(ask("box plot of sales, cost and tax from data.csv"), "box({\"sales\", \"cost\", \"tax\"})"), "box");
+    okay &= require(has(ask("bar chart of sales from data.csv"), "bar(\"sales\")"), "bar");
+    const auto both = ask("line chart of sales against day from data.csv, save it to a.svg and b.png");
+    okay &= require(has(both, "save_svg(\"a.svg\")") && has(both, "save_png(\"b.png\")"), "two images");
+    okay &= require(has(ask("bar chart of sales from data.csv"), "plot.svg"), "default image name");
+    const auto heat = ask("draw a heatmap of data.csv");
+    okay &= require(!heat.program && heat.reason.find("heatmap") != std::string::npos, "names a chart that is not written yet");
+    okay &= require(!ask("scatter plot of sales from data.csv").program && !ask("scatter plot of sales from data.csv").reason.empty(), "scatter needs both axes");
+    okay &= require(!ask("plot sales against day").program && ask("plot sales against day").reason.find("data file") != std::string::npos, "needs a data file");
+    okay &= require(!ask("histogram of sales with 0 bins from data.csv").program, "bins out of range");
+    const auto other = ask("train a neural network");
+    okay &= require(!other.program && other.reason.empty(), "a question that is not about a chart is left alone");
+    okay &= require(pluss_cli::ask::asks_for_code(root, "write a program that trains a network") &&
+                    !pluss_cli::ask::asks_for_code(root, "what does hist do"), "tells a task from a question");
+    // a call whose page no longer documents it is not used
+    std::string stale = "PLASKIDX1";
+    u32(stale, 1);
+    page_row(stale, "mic/api/dataframe/load_csv", "static DataFrame load_csv(int changed)");
+    u32(stale, 0);
+    std::ofstream(docs / "stale-index.bin", std::ios::binary) << stale;
+    pluss_cli::ask::SearchIndex old;
+    okay &= require(old.load(docs / "stale-index.bin") &&
+                    !pluss_cli::ask::compose_plot(root, old, "bar chart of sales from data.csv").program, "refuse a call that changed");
+  }
   std::error_code ignored;
   fs::remove_all(root, ignored);
   if (okay) std::cout << "native ask index and composer: passed\n";

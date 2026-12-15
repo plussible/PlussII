@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "covers": "operations on a Series of numbers written in [ ]",
   "description": "Documented 1D Series operations accepted by the pluss ask deterministic composer. Each signature must remain present in the linked API reference.",
   "operations": [
     {"rule": "abs", "inputs": ["SeriesAny"], "output": "$0", "method": "abs", "kind": "transform", "aliases": ["absolute value", "absolute values", "abs"], "slug": "qit/api/series/abs", "signature": "Series Series::abs() const", "arguments": ""},

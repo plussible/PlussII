@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "covers": "DataFrame work on a CSV file: a new column and saving",
   "description": "Verified operations for the deterministic DataFrame CSV, feature, line chart, and persistence workflow.",
   "checks": [
     {"rule": "load_csv", "inputs": [], "output": "DataFrame", "slug": "mic/api/dataframe/load_csv", "signature": "static DataFrame load_csv(std::string_view filepath)", "variable": "data", "expression": "DataFrame::load_csv({path})"},

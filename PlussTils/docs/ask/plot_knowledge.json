@@ -1,0 +1,475 @@
+{
+ "version": 2,
+ "description": "How pluss ask writes a program that charts the columns of a data file. Nothing about a chart is in the program: a chart kind, its phrasings, the roles of its columns, the call each shape of request uses, the files it can read and the images it can save are all rows here. To teach pluss ask another chart, add a row to kinds (and, if its call is new, a rule to checks). A rule is used only while the page it names still documents its signature. In a role, side says whether the columns come before or after a connector word (against, vs, by); in a form, when gives the number of columns each role must have: 0, 1, 2+ or 1+, and an option that was or was not given as 1 or 0. In an expression, {role} is one column in quotes, {role[]} the columns as a braced list; in a title they are plain words.",
+ "covers": "charts of a data file's columns ({kinds})",
+ "request_words": [
+  "plot",
+  "plots",
+  "chart",
+  "charts",
+  "graph",
+  "graphs",
+  "visualize",
+  "visualise",
+  "draw",
+  "figure"
+ ],
+ "filler": [
+  "a",
+  "an",
+  "the",
+  "of",
+  "for",
+  "me",
+  "please",
+  "make",
+  "create",
+  "draw",
+  "generate",
+  "show",
+  "give",
+  "build",
+  "write",
+  "plot",
+  "chart",
+  "graph",
+  "figure",
+  "image",
+  "picture",
+  "code",
+  "program",
+  "cpp",
+  "c++",
+  "pluss",
+  "plussii",
+  "dataframe",
+  "data",
+  "file",
+  "column",
+  "columns",
+  "feature",
+  "features",
+  "variable",
+  "variables",
+  "and",
+  "then",
+  "also",
+  "using",
+  "use",
+  "to",
+  "i",
+  "want",
+  "need",
+  "can",
+  "you",
+  "it",
+  "them",
+  "that",
+  "this",
+  "my",
+  "in",
+  "from",
+  "as",
+  "lines",
+  "bars",
+  "distribution",
+  "each",
+  "all",
+  "with",
+  "bins",
+  "bin"
+ ],
+ "connectors": [
+  "against",
+  "vs",
+  "vs.",
+  "versus",
+  "over",
+  "by",
+  "across"
+ ],
+ "loaders": [
+  {
+   "extension": "csv",
+   "rule": "load_csv"
+  }
+ ],
+ "outputs": [
+  {
+   "extension": "svg",
+   "rule": "save_svg"
+  },
+  {
+   "extension": "png",
+   "rule": "save_png"
+  }
+ ],
+ "default_output": "plot.svg",
+ "accessor": "plot",
+ "headline": "headline",
+ "unsupported": [
+  {
+   "name": "heatmap",
+   "words": [
+    "heatmap",
+    "heat map"
+   ]
+  },
+  {
+   "name": "pie",
+   "words": [
+    "pie chart",
+    "pie plot",
+    "pie graph"
+   ]
+  },
+  {
+   "name": "violin",
+   "words": [
+    "violin"
+   ]
+  },
+  {
+   "name": "density",
+   "words": [
+    "density plot",
+    "density chart",
+    "kde"
+   ]
+  },
+  {
+   "name": "area",
+   "words": [
+    "area chart",
+    "area plot",
+    "area graph",
+    "stacked area"
+   ]
+  },
+  {
+   "name": "step",
+   "words": [
+    "step chart",
+    "step plot"
+   ]
+  },
+  {
+   "name": "radviz",
+   "words": [
+    "radviz"
+   ]
+  },
+  {
+   "name": "Andrews curves",
+   "words": [
+    "andrews"
+   ]
+  },
+  {
+   "name": "contour",
+   "words": [
+    "contour"
+   ]
+  },
+  {
+   "name": "surface",
+   "words": [
+    "surface plot",
+    "3d plot",
+    "3d chart"
+   ]
+  },
+  {
+   "name": "pair",
+   "words": [
+    "pair plot",
+    "scatter matrix",
+    "scatter-matrix"
+   ]
+  },
+  {
+   "name": "correlation heatmap",
+   "words": [
+    "correlation"
+   ]
+  }
+ ],
+ "kinds": [
+  {
+   "name": "line",
+   "label": "line",
+   "default": true,
+   "aliases": [
+    "line chart",
+    "line plot",
+    "line graph",
+    "line"
+   ],
+   "roles": [
+    {
+     "name": "y",
+     "side": "before",
+     "min": 1,
+     "max": 8
+    },
+    {
+     "name": "x",
+     "side": "after",
+     "min": 0,
+     "max": 1
+    }
+   ],
+   "shape": "a line chart takes the y columns, and one different x column when there are several",
+   "example": "line chart of sales and cost against day",
+   "forms": [
+    {
+     "rule": "line_one",
+     "when": {
+      "y": "1",
+      "x": "0"
+     },
+     "title": "{y}"
+    },
+    {
+     "rule": "line_pair",
+     "when": {
+      "y": "1",
+      "x": "1"
+     },
+     "title": "{y} over {x}"
+    },
+    {
+     "rule": "line_many",
+     "when": {
+      "y": "2+",
+      "x": "1"
+     },
+     "title": "{y[]} over {x}"
+    }
+   ]
+  },
+  {
+   "name": "scatter",
+   "label": "scatter",
+   "aliases": [
+    "scatter plot",
+    "scatter chart",
+    "scatter graph",
+    "scatterplot",
+    "scatter"
+   ],
+   "roles": [
+    {
+     "name": "y",
+     "side": "before",
+     "min": 1,
+     "max": 1
+    },
+    {
+     "name": "x",
+     "side": "after",
+     "min": 1,
+     "max": 1
+    }
+   ],
+   "shape": "a scatter plot needs the y column and the x column",
+   "example": "scatter plot of sales against cost",
+   "forms": [
+    {
+     "rule": "scatter",
+     "when": {
+      "y": "1",
+      "x": "1"
+     },
+     "title": "{y} against {x}"
+    }
+   ]
+  },
+  {
+   "name": "histogram",
+   "label": "histogram",
+   "aliases": [
+    "histogram",
+    "histograms",
+    "hist"
+   ],
+   "roles": [
+    {
+     "name": "feature",
+     "side": "before",
+     "min": 1,
+     "max": 1
+    }
+   ],
+   "options": [
+    {
+     "name": "bins",
+     "pattern": "(?:with\\s+)?(\\d+)\\s+bins?",
+     "min": 1,
+     "max": 999
+    }
+   ],
+   "shape": "a histogram shows one column",
+   "example": "histogram of sales with 10 bins",
+   "forms": [
+    {
+     "rule": "hist_bins",
+     "when": {
+      "feature": "1",
+      "bins": "1"
+     },
+     "title": "Histogram of {feature}"
+    },
+    {
+     "rule": "hist",
+     "when": {
+      "feature": "1",
+      "bins": "0"
+     },
+     "title": "Histogram of {feature}"
+    }
+   ]
+  },
+  {
+   "name": "box",
+   "label": "box",
+   "aliases": [
+    "box plot",
+    "box chart",
+    "box graph",
+    "boxplot",
+    "box and whisker plot",
+    "box-and-whisker plot",
+    "box"
+   ],
+   "roles": [
+    {
+     "name": "feature",
+     "side": "before",
+     "min": 1,
+     "max": 8
+    }
+   ],
+   "shape": "a box plot shows columns side by side",
+   "example": "box plot of sales and cost",
+   "forms": [
+    {
+     "rule": "box",
+     "when": {
+      "feature": "1+"
+     },
+     "title": "Box plot of {feature[]}"
+    }
+   ]
+  },
+  {
+   "name": "bar",
+   "label": "bar",
+   "aliases": [
+    "bar chart",
+    "bar plot",
+    "bar graph",
+    "bars"
+   ],
+   "roles": [
+    {
+     "name": "y",
+     "side": "before",
+     "min": 1,
+     "max": 1
+    }
+   ],
+   "shape": "a bar chart shows one column",
+   "example": "bar chart of sales",
+   "forms": [
+    {
+     "rule": "bar",
+     "when": {
+      "y": "1"
+     },
+     "title": "Bar chart of {y}"
+    }
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "rule": "load_csv",
+   "slug": "mic/api/dataframe/load_csv",
+   "signature": "static DataFrame load_csv(std::string_view filepath)",
+   "expression": "DataFrame::load_csv({path})"
+  },
+  {
+   "rule": "plot",
+   "slug": "mic/api/dataframe/plot",
+   "signature": "DataFramePlotAccessor DataFrame::plot() const",
+   "expression": "{input0}.plot()"
+  },
+  {
+   "rule": "line_many",
+   "slug": "mic/api/dataframe-plot/line",
+   "signature": "pluss::pl::Studio DataFramePlotAccessor::line(std::string_view x_feature, std::initializer_list<std::string_view> y_features) const",
+   "expression": "{input0}.line({x}, {y[]})"
+  },
+  {
+   "rule": "line_pair",
+   "slug": "mic/api/dataframe-plot/line",
+   "signature": "pluss::pl::Studio DataFramePlotAccessor::line(std::string_view x_feature, std::string_view y_feature) const",
+   "expression": "{input0}.line({x}, {y})"
+  },
+  {
+   "rule": "line_one",
+   "slug": "mic/api/dataframe-plot/line",
+   "signature": "pluss::pl::Studio DataFramePlotAccessor::line(std::string_view y_feature) const",
+   "expression": "{input0}.line({y})"
+  },
+  {
+   "rule": "scatter",
+   "slug": "mic/api/dataframe-plot/scatter",
+   "signature": "pluss::pl::Studio DataFramePlotAccessor::scatter(std::string_view x_feature,",
+   "expression": "{input0}.scatter({x}, {y})"
+  },
+  {
+   "rule": "hist",
+   "slug": "mic/api/dataframe-plot/hist",
+   "signature": "pluss::pl::Studio DataFramePlotAccessor::hist(std::string_view feature, std::int64_t bins = 20) const",
+   "expression": "{input0}.hist({feature})"
+  },
+  {
+   "rule": "hist_bins",
+   "slug": "mic/api/dataframe-plot/hist",
+   "signature": "pluss::pl::Studio DataFramePlotAccessor::hist(std::string_view feature, std::int64_t bins = 20) const",
+   "expression": "{input0}.hist({feature}, {bins})"
+  },
+  {
+   "rule": "box",
+   "slug": "mic/api/dataframe-plot/box",
+   "signature": "pluss::pl::Studio DataFramePlotAccessor::box(std::initializer_list<std::string_view> features) const",
+   "expression": "{input0}.box({feature[]})"
+  },
+  {
+   "rule": "bar",
+   "slug": "mic/api/dataframe-plot/bar",
+   "signature": "pluss::pl::Studio DataFramePlotAccessor::bar(std::string_view y_feature) const",
+   "expression": "{input0}.bar({y})"
+  },
+  {
+   "rule": "headline",
+   "slug": "pl/api/studio/headline",
+   "signature": "Studio& Studio::headline(std::string text)",
+   "expression": "{input0}.headline({title})"
+  },
+  {
+   "rule": "save_svg",
+   "slug": "pl/api/studio/save_svg",
+   "signature": "void Studio::save_svg(std::string_view path) const",
+   "expression": "{input0}.save_svg({path})"
+  },
+  {
+   "rule": "save_png",
+   "slug": "pl/api/studio/save_png",
+   "signature": "void Studio::save_png(std::string_view path, std::int64_t dpi = 144) const",
+   "expression": "{input0}.save_png({path})"
+  }
+ ]
+}

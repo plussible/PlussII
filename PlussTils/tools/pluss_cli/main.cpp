@@ -13,6 +13,7 @@
 #include "chronicle.h"
 #include "command_help.h"
 #include "doc_command.h"
+#include "ask_compose_plot.h"
 #include "native_build.h"
 #include "package_command.h"
 #include "project_build.h"
@@ -2249,6 +2250,7 @@ int command_ask(const std::vector<std::string>& args) {
     std::cout << "I can help with PlussII code, APIs, and workflows. For other topics, please use a general assistant or search online.\n";
     return 0;
   }
+  std::string plot_reason;  // why a question about a plot got no program
   pluss_cli::ask::SearchIndex bundled;
   if (!bundled.load(prefix / "share/pluss/docs/ask-index.bin")) {
     std::cerr << "pluss ask: this download has no native documentation index.\n"; return 1;
@@ -2256,6 +2258,11 @@ int command_ask(const std::vector<std::string>& args) {
   if (!search_only && provider.empty()) {
     auto program = pluss_cli::ask::compose_series(prefix, bundled, question);
     if (!program) program = pluss_cli::ask::compose_dataframe(prefix, bundled, question);
+    if (!program) {
+      auto plotted = pluss_cli::ask::compose_plot(prefix, bundled, question);
+      program = std::move(plotted.program);
+      plot_reason = std::move(plotted.reason);
+    }
     if (program) {
       std::cout << "pluss ask composed this program from documented operations (no model request):\n\n"
                 << program->code << "\n\nSave as main.cpp, then run: pluss check main.cpp && pluss run main.cpp\n"
@@ -2385,8 +2392,17 @@ int command_ask(const std::vector<std::string>& args) {
   for (std::size_t i = 0; i < pages.size(); ++i)
     facts[i] = bodies[i].empty() ? pages[i]->facts : ask_facts_from_body(bodies[i]);
   if (provider.empty() || search_only) {
-    std::cout << (search_only ? "Matching PlussII documentation (no model request):\n" :
-                 "I could not safely compose the full program from supported rules yet. Here are matching PlussII pages (no model request):\n");
+    if (search_only || !pluss_cli::ask::asks_for_code(prefix, question)) {
+      std::cout << "Matching PlussII documentation (no model request):\n";
+    } else {
+      // The question wants a program and none could be written: say so, say what can be, and what to do instead.
+      std::cout << "pluss ask could not write a program for this.\n";
+      if (!plot_reason.empty()) std::cout << "  Why: " << plot_reason << ".\n";
+      std::cout << "  So far it writes programs for:\n";
+      for (const auto& area : pluss_cli::ask::coverage(prefix)) std::cout << "    - " << area << '\n';
+      std::cout << "  Other areas of PlussII are not covered yet. Below are the documentation pages that match; for code in other\n"
+                   "  areas, read an example on those pages, or use --provider ollama|openai with your own model.\n";
+    }
     if (const auto* suggestion = selected_index.suggest(question))
       std::cout << "Did you mean " << suggestion->title << "? https://plussible.org/docs/" << suggestion->slug << '\n';
     for (std::size_t i = 0; i < pages.size(); ++i) {
