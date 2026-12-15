@@ -624,6 +624,16 @@ window.APIREF_NAV = {
           "type": "function",
           "label": "split_objects",
           "page": "api/insight/datasets/split_objects.html"
+        },
+        {
+          "type": "page",
+          "label": "Introduction",
+          "page": "api/insight/datasets/DetectionFolder/Introduction.html"
+        },
+        {
+          "type": "page",
+          "label": "Introduction",
+          "page": "api/insight/datasets/CocoDetection/Introduction.html"
         }
       ]
     }
@@ -1256,6 +1266,16 @@ window.APIREF_NAV_ALL = [
             "type": "function",
             "label": "split_objects",
             "page": "api/insight/datasets/split_objects.html"
+          },
+          {
+            "type": "page",
+            "label": "Introduction",
+            "page": "api/insight/datasets/DetectionFolder/Introduction.html"
+          },
+          {
+            "type": "page",
+            "label": "Introduction",
+            "page": "api/insight/datasets/CocoDetection/Introduction.html"
           }
         ]
       }

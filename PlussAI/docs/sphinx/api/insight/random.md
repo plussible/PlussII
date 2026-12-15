@@ -1,6 +1,6 @@
 # `pluss::ai::insight` random
 
-Random augmentations: each draws its settings, applies them, and has a form for [`Boxes`](../geometry/Boxes.md) that makes the same draw when given the same seed. After `pluss::rng_seed`, a program draws the same sequence on every run.
+Random augmentations: each draws its settings, applies them, and has a form for [`Boxes`](geometry/Boxes.md) that makes the same draw when given the same seed. After `pluss::rng_seed`, a program draws the same sequence on every run.
 
 | Page | What it does |
 | --- | --- |

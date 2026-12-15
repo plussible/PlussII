@@ -73,7 +73,7 @@ path = "insight/datasets"
 page = "api/insight/datasets.md"
 title = "datasets"
 maxdepth = 2
-children = ["datasets/read_input", "datasets/ImageFolderOptions", "datasets/SegmentationOptions", "datasets/PairedOptions", "datasets/DetectionOptions", "datasets/ImageFolder", "datasets/SegmentationFolder", "datasets/PairedFolder", "datasets/DetectionSet", "datasets/DetectionFolder", "datasets/CocoDetection", "datasets/split_objects"]
+children = ["datasets/read_input", "datasets/ImageFolderOptions", "datasets/SegmentationOptions", "datasets/PairedOptions", "datasets/DetectionOptions", "datasets/ImageFolder", "datasets/SegmentationFolder", "datasets/PairedFolder", "datasets/DetectionSet", "datasets/DetectionFolder", "datasets/CocoDetection", "datasets/split_objects", "datasets/DetectionFolder/Introduction", "datasets/CocoDetection/Introduction"]
 
 [[symbol]]
 qualname = "pluss::ai::insight::ImageReadMode"

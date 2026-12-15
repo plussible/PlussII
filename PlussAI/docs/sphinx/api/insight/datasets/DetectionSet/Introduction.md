@@ -1,6 +1,6 @@
 # `pluss::ai::insight::DetectionSet` Introduction
 
-A `DetectionSet` is a `pluss::loader::Dataset` for detectors. Because pictures hold different numbers of objects, a batch cannot be a rectangle of boxes; it keeps the objects in one list and their counts, which is also how a detector's loss and [`DetectionMetric`](../metrics/DetectionMetric.md) are fed.
+A `DetectionSet` is a `pluss::loader::Dataset` for detectors. Because pictures hold different numbers of objects, a batch cannot be a rectangle of boxes; it keeps the objects in one list and their counts, which is also how a detector's loss and [`DetectionMetric`](../../metrics/DetectionMetric.md) are fed.
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">

@@ -28,5 +28,7 @@ datasets/DetectionSet
 datasets/DetectionFolder
 datasets/CocoDetection
 datasets/split_objects
+datasets/DetectionFolder/Introduction
+datasets/CocoDetection/Introduction
 ```
 <!-- apiref:toctree:end -->
