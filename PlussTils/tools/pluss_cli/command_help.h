@@ -250,15 +250,17 @@ OPTIONS
                         has none, so name one
   --dir folder          install in folder/sdk/<channel> and set up folder/bin, instead of ~/.pluss
   --cpu                 take the download without a GPU backend. By default a copy keeps the flavour it has: a Mac with
-                        Apple Silicon takes the one with the GPU backend, a Linux x86_64 machine the one with CUDA,
-                        unless this download's folder name says otherwise
+                        Apple Silicon takes the one with the GPU backend; every other machine takes the plain
+                        one, and a copy that is the CUDA download stays on CUDA
   --no-path             make the link only; add the folder to PATH yourself
   --force               install even when this download is already the newest
 
 AFTER AN UPDATE
   Notebook kernels made from the old download still run it. Make them again with pluss kernel install <name>;
-  pluss kernel clean removes kernels whose download is gone. Not available on Windows yet: download the zip from
-  https://plussible.org/download and run its bin\pluss setup.
+  pluss kernel clean removes kernels whose download is gone.
+
+  On Windows a running program cannot be replaced, so when this download is the one in <channel>, the new copy goes
+  in <channel>-2 instead (and back again at the next update).
 
 EXIT CODE
   0 done, or nothing newer; 1 a step failed (nothing was changed); 2 the command line is wrong.

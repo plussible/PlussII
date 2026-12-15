@@ -51,15 +51,17 @@ failed step leaves the old copy in place.
 ## Flavours
 
 A copy keeps its flavour. A download whose folder is named like its zip says which it is (`-mps`, `-cuda`, or neither). A
-copy made by an earlier update remembers it. Anything else takes the GPU one, as the install script does: Apple Silicon
-Macs `mps`, Linux x86_64 `cuda`. `--cpu` asks for the other.
+copy made by an earlier update remembers it. Anything else takes what the install script does: Apple Silicon Macs the `mps` one, every other machine the plain
+one. A Linux copy that is the `cuda` download stays on `cuda`. `--cpu` asks for the plain one.
 
 ## After an update
 
 Notebook kernels made from the old download still run it. Make them again from the new one with
 `pluss kernel install <name>`; `pluss kernel clean` removes kernels whose download is gone.
 
-Windows is not covered yet: download the zip from the download page, unzip it, and run its `bin\pluss setup`.
+On Windows a running program cannot be replaced. When the copy you are running is the one in `<channel>`, the new copy
+goes in `<channel>-2` instead, and the next update puts it back. The download is checked with `certutil` and unpacked
+with `tar`, which Windows provides.
 
 ## See also
 

@@ -25,6 +25,8 @@ jobs:
           - { os: ubuntu-24.04, asset: plussii-cpp-transient-Linux-x86_64.zip }
           - { os: windows-2022, asset: plussii-cpp-transient-Windows-AMD64.zip }
           - { os: macos-15, asset: plussii-cpp-transient-Darwin-arm64.zip }
+          - { os: macos-15-intel, asset: plussii-cpp-transient-Darwin-x86_64.zip }
+          - { os: ubuntu-24.04-arm, asset: plussii-cpp-transient-Linux-aarch64.zip }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -74,4 +76,6 @@ jobs:
 
       - name: Build programs and projects with it
         shell: bash
+        env:
+          PLUSS_CHECK_UPDATE: "1"
         run: python tools/check_pluss_build.py "$PLUSS"

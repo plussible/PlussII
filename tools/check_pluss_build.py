@@ -392,6 +392,29 @@ if not WINDOWS:
     r = run("test", "--jobs", "2", cwd=tight)
     check("a killed test runs again on its own", r.returncode == 0 and "will run again" in r.stdout and "2 of 2 tests passed" in r.stdout, r)
 
+# ---- pluss update: the real published Transient, into a folder made for the test ----------------------------------------
+# It downloads a release (tens of megabytes), so it runs only when asked: PLUSS_CHECK_UPDATE=1.
+if os.environ.get("PLUSS_CHECK_UPDATE") == "1":
+    where = TOP / "updated"
+    flags = ["--channel", "transient", "--cpu", "--dir", str(where), "--no-path"]
+    r = run("update", cwd=TOP)
+    check("update from a build with no channel asks which", r.returncode == 2 and "--channel" in r.stderr, r)
+    r = run("update", *flags, "--check", cwd=TOP)
+    check("update --check names the file and the place and downloads nothing", r.returncode == 0 and "plussii-cpp-transient-" in r.stdout and not where.exists(), r)
+    r = subprocess.run([PLUSS, "update", *flags], cwd=TOP, env=ENV, capture_output=True, text=True, stdin=subprocess.DEVNULL, errors="replace")
+    check("update does not download in a script without --yes", r.returncode == 1 and "--yes" in r.stderr and not where.exists(), r)
+    r = run("update", *flags, "--yes", cwd=TOP)
+    exe = "pluss.exe" if WINDOWS else "pluss"
+    installed = where / "sdk" / "transient" / "bin" / exe
+    check("update installs the Transient, checks it and sets pluss up", r.returncode == 0 and installed.exists() and (where / "bin" / pointer.name).exists(), r)
+    r = subprocess.run([str(installed), "version"], capture_output=True, text=True, errors="replace", env=dict(ENV, PLUSS_NO_UPDATE_CHECK="1"))
+    check("the installed pluss runs", r.returncode == 0 and "transient" in r.stdout, r)
+    # updating from the copy that is installed: replaced in place, or beside it where a running program cannot be replaced
+    shutil.copy2(PLUSS, installed)  # the published Transient has no `update` yet: run the build under test from that place
+    r = subprocess.run([str(installed), "update", *flags, "--yes", "--force"], cwd=TOP, env=ENV, capture_output=True, text=True, errors="replace", timeout=1500)
+    after = where / "sdk" / ("transient-2" if WINDOWS else "transient") / "bin" / exe
+    check("update from the installed copy", r.returncode == 0 and after.exists(), r)
+
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))
 sys.exit(1 if failures else 0)
