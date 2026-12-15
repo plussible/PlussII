@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-pow: Shelf::pow(Shelf): positional operation requires identical lengths
+pow: Stream::pow(Stream): positional operation requires identical lengths
 ```
 <!-- /example -->
 

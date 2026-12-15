@@ -1,13 +1,17 @@
-StreamCastAccessor Stream::cast() const {
+StreamCastAccessor Stream::cast() const try {
   return StreamCastAccessor(*this, {});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamCastAccessor Stream::cast(const pluss::table::ShelfCastOptions& options) const {
+StreamCastAccessor Stream::cast(const pluss::table::ShelfCastOptions& options) const try {
   return StreamCastAccessor(*this, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream Stream::cast(pluss::table::ShelfCastTarget target,
-                    const pluss::table::ShelfCastOptions& options) const {
+                    const pluss::table::ShelfCastOptions& options) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return carry_meta(shelf_accessor_stream_result(*this, [&](const pluss::table::Shelf& t) {
     switch (target) {
@@ -22,35 +26,51 @@ Stream Stream::cast(pluss::table::ShelfCastTarget target,
     }
     return t;
   }), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream Stream::cast(pluss::table::ShelfCastTarget target,
-                    std::optional<pluss::codem::ScalarType> series_dtype) const {
+                    std::optional<pluss::codem::ScalarType> series_dtype) const try {
   return cast(target, pluss::table::ShelfCastOptions{.series_dtype = series_dtype});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamNoteAccessor Stream::nt() const {
+StreamNoteAccessor Stream::nt() const try {
   return StreamNoteAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamTimelineAccessor Stream::tl() const {
+StreamTimelineAccessor Stream::tl() const try {
   return StreamTimelineAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamTimeSeriesAccessor Stream::ts() const {
+StreamTimeSeriesAccessor Stream::ts() const try {
   return StreamTimeSeriesAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamLabelAccessor Stream::lbl() const {
+StreamLabelAccessor Stream::lbl() const try {
   return StreamLabelAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamPlotAccessor Stream::plot() const {
+StreamPlotAccessor Stream::plot() const try {
   return StreamPlotAccessor(*this, {});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamPlotAccessor Stream::plot(const pluss::table::DataFramePlotOptions& options) const {
+StreamPlotAccessor Stream::plot(const pluss::table::DataFramePlotOptions& options) const try {
   return StreamPlotAccessor(*this, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamCastAccessor::StreamCastAccessor(Stream base, pluss::table::ShelfCastOptions options)

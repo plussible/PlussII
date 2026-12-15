@@ -86,12 +86,12 @@ mixed: {Note:1 Series:2 }
   method gathers across every field.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="nt.html">
+  <a class="prev-link" href="prod.html">
     <span class="label">Previous</span>
-    <span class="title">nt</span>
+    <span class="title">prod</span>
   </a>
-  <a class="next-link" href="prune.html">
+  <a class="next-link" href="ptypes.html">
     <span class="label">Next</span>
-    <span class="title">prune</span>
+    <span class="title">ptypes</span>
   </a>
 </div>

@@ -42,7 +42,7 @@ auto out = rg.tracks({"city"}).nt().upper();
 
 The first example returns a `Slot`. The second returns a one-field `Registry`.
 
-If you want to rewrite one field while keeping the rest of the registry, fetch the slot, do the slot work, then reinsert with [`set`](set.md) or [`set_`](set_.md).
+If you want to rewrite one field while keeping the rest of the registry, fetch the slot, do the slot work, then reinsert with [`set`](set.md) or `set_`.
 
 ## Parameters
 

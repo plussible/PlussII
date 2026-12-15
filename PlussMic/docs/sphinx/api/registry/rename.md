@@ -147,9 +147,9 @@ Registry::rename: duplicate target key 'id'
   kindle model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="push_.html">
+  <a class="prev-link" href="reduce.html">
     <span class="label">Previous</span>
-    <span class="title">push_</span>
+    <span class="title">reduce</span>
   </a>
   <a class="next-link" href="rename_.html">
     <span class="label">Next</span>

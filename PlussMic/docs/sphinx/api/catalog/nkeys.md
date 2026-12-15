@@ -14,7 +14,7 @@ std::int64_t Catalog::nkeys() const
 ## What It Does
 
 Returns the number of named streams (columns) in the catalog — the "width" of the catalog,
-not its row count. [`size()`](size.md) is a pure alias for this same value; use whichever
+not its row count. `size()` is a pure alias for this same value; use whichever
 name reads better at the call site. Requires a defined catalog; throws otherwise.
 
 ```{important} This counts streams, not rows
@@ -90,13 +90,11 @@ Catalog: undefined handle
 ## Notes
 
 - Counts streams, not rows — see the important callout above.
-- [`size()`](size.md) is a pure alias for `nkeys()`.
 - Throws `"Catalog: undefined handle"` on an undefined catalog — see
   [`defined()`](defined.md).
 
 ## See Also
 
-- [`Catalog::size`](size.md): a pure alias for this method.
 - [`Catalog::nentries`](nentries.md) / [`Catalog::minentries`](minentries.md) /
   [`Catalog::maxentries`](maxentries.md): the row-count counterparts.
 - [`Catalog::shape`](shape.md): both dimensions (rows, streams) in one call.

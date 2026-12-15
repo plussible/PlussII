@@ -103,7 +103,6 @@ Each stream is cut on its own: `id` keeps its first five entries, while `city` a
   start.
 - [`Catalog::slice`](slice.md): an arbitrary `[start, stop)` row range, rather than a fixed
   count from the beginning.
-- [`Catalog::eloc`](eloc.md): a single-row or explicit-range selection, built on `slice()`.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="has.html">

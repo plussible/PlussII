@@ -149,7 +149,7 @@ int main() {
 Output
 
 ```text
-rmod: Shelf::rmod(Shelf): positional operation requires identical lengths
+rmod: Slot::rmod(Slot): positional operation requires identical lengths
 ```
 <!-- /example -->
 

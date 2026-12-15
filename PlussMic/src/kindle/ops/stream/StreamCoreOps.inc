@@ -1,4 +1,4 @@
-pluss::table::Shelf Stream::to_shelf() const {
+pluss::table::Shelf Stream::to_shelf() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   auto out = std::visit(
       [&](const auto& payload) {
@@ -10,20 +10,26 @@ pluss::table::Shelf Stream::to_shelf() const {
   }
   if (named()) out = out.name(name());
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-pluss::table::Shelf Stream::to_shelf(std::int64_t start, std::int64_t stop) const {
+pluss::table::Shelf Stream::to_shelf(std::int64_t start, std::int64_t stop) const try {
   const auto t = to_shelf();
   return t.slice(start, stop);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-pluss::table::Shelf Stream::tabelize() const {
+pluss::table::Shelf Stream::tabelize() const try {
   return to_shelf();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::kindelize() const { return *this; }
+Stream Stream::kindelize() const try { return *this; } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }
 
-StreamValue Stream::value() const { return StreamValue(*this); }
+StreamValue Stream::value() const try { return StreamValue(*this); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }
 
 StreamValue::StreamValue(Stream stream) : stream_(std::move(stream)) {}
 
@@ -50,188 +56,244 @@ double StreamValue::to_dbl() const { return host().to_dbl(); }
 std::int64_t StreamValue::to_int() const { return host().to_int(); }
 std::string StreamValue::to_str() const { return host().to_str(); }
 
-pluss::scribble::Slot Stream::scribbelize() const {
+pluss::scribble::Slot Stream::scribbelize() const try {
   PLUSS_CHECK(defined(), "Stream::scribbelize: stream undefined");
   return pluss::scribble::Slot::from_shelf(to_shelf());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::head(std::int64_t n) const {
+Stream Stream::head(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return rowwise_stream_transform(*this, [&](const pluss::table::Shelf& t) { return t.head(n); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::tail(std::int64_t n) const {
+Stream Stream::tail(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return rowwise_stream_transform(*this, [&](const pluss::table::Shelf& t) { return t.tail(n); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::view(std::int64_t start, std::int64_t stop) const {
+Stream Stream::view(std::int64_t start, std::int64_t stop) const try {
   return slice(start, stop);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::top(std::int64_t n) const {
+Stream Stream::top(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Stream::top: undefined handle");
   const auto out = to_shelf().top(n);
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::bottom(std::int64_t n) const {
+Stream Stream::bottom(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Stream::bottom: undefined handle");
   const auto out = to_shelf().bottom(n);
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::slice(std::int64_t start, std::int64_t stop) const {
+Stream Stream::slice(std::int64_t start, std::int64_t stop) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return rowwise_stream_transform(*this, [&](const pluss::table::Shelf& t) { return t.slice(start, stop); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::take(std::span<const std::int64_t> indices) const {
+Stream Stream::take(std::span<const std::int64_t> indices) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return rowwise_stream_transform(*this, [&](const pluss::table::Shelf& t) { return t.take(indices); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::sample(std::int64_t n) const {
+Stream Stream::sample(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Stream::sample: undefined handle");
   const auto out = to_shelf().sample(n);
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::sample(std::int64_t n, std::uint64_t random_state, bool replace) const {
+Stream Stream::sample(std::int64_t n, std::uint64_t random_state, bool replace) const try {
   PLUSS_CHECK(defined(), "Stream::sample: undefined handle");
   const auto out = to_shelf().sample(n, random_state, replace);
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream Stream::sample_fraction_(double frac, std::optional<std::uint64_t> random_state,
-                                bool replace) const {
+                                bool replace) const try {
   PLUSS_CHECK(defined(), "Stream::sample: undefined handle");
   const auto out = random_state.has_value()
       ? to_shelf().sample(frac, *random_state, replace)
       : to_shelf().sample(frac);
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::shuffle(std::optional<std::uint64_t> random_state) const {
+Stream Stream::shuffle(std::optional<std::uint64_t> random_state) const try {
   PLUSS_CHECK(defined(), "Stream::shuffle: undefined handle");
   const auto out = to_shelf().shuffle(random_state);
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::append(const Stream& other) const {
+Stream Stream::append(const Stream& other) const try {
   PLUSS_CHECK(defined() && other.defined(), "Stream::append: undefined operand");
   const auto out = to_shelf().append(other.to_shelf());
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::shift(std::int64_t periods) const {
+Stream Stream::shift(std::int64_t periods) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) {
     return t.shift(periods);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::arrange(bool ascending, bool nulls_last) const {
+Stream Stream::arrange(bool ascending, bool nulls_last) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto out = to_shelf().arrange(ascending, nulls_last);
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::sort(bool ascending, bool nulls_last) const {
+Stream Stream::sort(bool ascending, bool nulls_last) const try {
   return arrange(ascending, nulls_last);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::interp(std::int64_t limit) const {
+Stream Stream::interp(std::int64_t limit) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) {
     return t.interp(limit);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::filter(const pluss::Series& bool_mask) const {
+Stream Stream::filter(const pluss::Series& bool_mask) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return rowwise_stream_transform(*this, [&](const pluss::table::Shelf& t) { return t.filter(bool_mask); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::filter(const pluss::table::Shelf& bool_mask) const {
+Stream Stream::filter(const pluss::table::Shelf& bool_mask) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return rowwise_stream_transform(*this, [&](const pluss::table::Shelf& t) { return t.filter(bool_mask); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::dropnull() const {
+Stream Stream::dropnull() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto source = to_shelf();
   const auto out = source.dropnull();
   if (!has_label()) return carry_meta(Stream::from_shelf(out), *this);
   const auto label_out = label()->filter(source.notnull().as_series());
   return carry_meta(Stream::from_shelf(out, label_out), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::dropnan() const {
+Stream Stream::dropnan() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto source = to_shelf();
   const auto out = source.dropnan();
   if (!has_label()) return carry_meta(Stream::from_shelf(out), *this);
   const auto label_out = label()->filter(source.notnan().as_series());
   return carry_meta(Stream::from_shelf(out, label_out), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::dropinf() const {
+Stream Stream::dropinf() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto source = to_shelf();
   const auto out = source.dropinf();
   if (!has_label()) return carry_meta(Stream::from_shelf(out), *this);
   const auto label_out = label()->filter(source.notinf().as_series());
   return carry_meta(Stream::from_shelf(out, label_out), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::dropposinf() const {
+Stream Stream::dropposinf() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto source = to_shelf();
   const auto out = source.dropposinf();
   if (!has_label()) return carry_meta(Stream::from_shelf(out), *this);
   const auto label_out = label()->filter(source.isposinf().as_series().logical_not());
   return carry_meta(Stream::from_shelf(out, label_out), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::dropneginf() const {
+Stream Stream::dropneginf() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto source = to_shelf();
   const auto out = source.dropneginf();
   if (!has_label()) return carry_meta(Stream::from_shelf(out), *this);
   const auto label_out = label()->filter(source.isneginf().as_series().logical_not());
   return carry_meta(Stream::from_shelf(out, label_out), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::dropinvalid() const {
+Stream Stream::dropinvalid() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto source = to_shelf();
   const auto out = source.dropinvalid();
   if (!has_label()) return carry_meta(Stream::from_shelf(out), *this);
   const auto label_out = label()->filter(source.invalid().as_series().logical_not());
   return carry_meta(Stream::from_shelf(out, label_out), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::ffill(std::int64_t limit) const {
+Stream Stream::ffill(std::int64_t limit) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.ffill(limit); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::bfill(std::int64_t limit) const {
+Stream Stream::bfill(std::int64_t limit) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.bfill(limit); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::distinct(DistinctOptions options) const {
+Stream Stream::distinct(DistinctOptions options) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto out = to_shelf().distinct(options.dropnull);
   if (out.label().has()) {
     return Stream::from_shelf(out, out.label().values());
   }
   return Stream::from_shelf(out);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::freq(FreqOptions options) const {
+Stream Stream::freq(FreqOptions options) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto out = pluss::table::detail::freq_count_shelf(
       to_shelf(), options.top, options.dropnull, "freq");
@@ -239,14 +301,18 @@ Stream Stream::freq(FreqOptions options) const {
     return Stream::from_shelf(out, out.label().values());
   }
   return Stream::from_shelf(out);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::ndistinct(DistinctOptions options) const {
+StreamValue Stream::ndistinct(DistinctOptions options) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().ndistinct(options.dropnull).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::map(const std::function<Stream(const Stream&)>& fn) const {
+Stream Stream::map(const std::function<Stream(const Stream&)>& fn) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Stream::map: function is empty");
   const auto out = fn(*this);
@@ -254,9 +320,11 @@ Stream Stream::map(const std::function<Stream(const Stream&)>& fn) const {
   PLUSS_CHECK(out.size() == size(),
               "Stream::map: output stream length must match input stream length");
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::map(const std::function<StreamValue(const StreamValue&)>& fn) const {
+Stream Stream::map(const std::function<StreamValue(const StreamValue&)>& fn) const try {
   PLUSS_CHECK(defined(), "Stream::map: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Stream::map: function is empty");
   const auto out = to_shelf().map([&](const pluss::table::ShelfValue& cell) {
@@ -264,18 +332,22 @@ Stream Stream::map(const std::function<StreamValue(const StreamValue&)>& fn) con
     return pluss::table::ShelfValue(mapped.stream().to_shelf());
   });
   return carry_meta(Stream::from_shelf(out, shelf_output_labels(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::flow(const std::function<Stream(const Stream&)>& fn) const {
+Stream Stream::flow(const std::function<Stream(const Stream&)>& fn) const try {
   PLUSS_CHECK(defined(), "Stream::flow: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Stream::flow: callback is empty");
   auto out = fn(*this);
   PLUSS_CHECK(out.defined(), "Stream::flow: callback returned undefined");
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream Stream::fold(const std::function<Stream(const Stream&)>& fn,
-                    pluss::table::ResultShape shape) const {
+                    pluss::table::ResultShape shape) const try {
   PLUSS_CHECK(static_cast<bool>(fn), "Stream::fold: callback is empty");
   auto out = flow(fn);
   if (shape == pluss::table::ResultShape::Reduce) {
@@ -285,16 +357,22 @@ Stream Stream::fold(const std::function<Stream(const Stream&)>& fn,
                 "Stream::fold: Preserve requires input length");
   }
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream Stream::transform(const std::function<Stream(const Stream&)>& fn,
-                         pluss::table::ResultShape shape) const {
+                         pluss::table::ResultShape shape) const try {
   return fold(fn, shape);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamGroupBuilder Stream::group(const pluss::table::ShelfGroupOptions& options) const {
+StreamGroupBuilder Stream::group(const pluss::table::ShelfGroupOptions& options) const try {
   PLUSS_CHECK(defined(), "Stream::group: undefined handle");
   return StreamGroupBuilder(*this, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamGroupBuilder::StreamGroupBuilder(Stream value, pluss::table::ShelfGroupOptions options)
@@ -346,61 +424,77 @@ PLUSS_STREAM_GROUP_TERMINAL(var)
 PLUSS_STREAM_GROUP_TERMINAL(mode)
 #undef PLUSS_STREAM_GROUP_TERMINAL
 
-Stream Stream::put(const pluss::table::Shelf& bool_mask, const Stream& value) const {
+Stream Stream::put(const pluss::table::Shelf& bool_mask, const Stream& value) const try {
   PLUSS_CHECK(value.defined(), "Stream::put: replacement is undefined");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& shelf) {
     return shelf.put(bool_mask, value.to_shelf());
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::put(const pluss::table::Shelf& bool_mask, double value) const {
+Stream Stream::put(const pluss::table::Shelf& bool_mask, double value) const try {
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& shelf) {
     return shelf.put(bool_mask, value);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::put(const pluss::table::Shelf& bool_mask, std::string_view value) const {
+Stream Stream::put(const pluss::table::Shelf& bool_mask, std::string_view value) const try {
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& shelf) {
     return shelf.put(bool_mask, value);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::put(const pluss::table::Shelf& bool_mask, pluss::null_t value) const {
+Stream Stream::put(const pluss::table::Shelf& bool_mask, pluss::null_t value) const try {
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& shelf) {
     return shelf.put(bool_mask, value);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::describe(bool render) const {
+Stream Stream::describe(bool render) const try {
   const auto out = to_shelf().describe(render);
   return Stream::from_shelf(out, shelf_output_labels(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Catalog Stream::extract(
     std::string_view pattern,
-    pluss::msharp::RangeView::Of<std::string_view> names) const {
+    pluss::msharp::RangeView::Of<std::string_view> names) const try {
   return to_shelf().extract(pattern, names).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Catalog Stream::catify(std::string_view column) const {
+Catalog Stream::catify(std::string_view column) const try {
   PLUSS_CHECK(defined(), "Stream::catify: undefined handle");
   const auto key = column.empty() ? (named() ? name() : std::string("x")) : std::string(column);
   return Catalog(std::vector<std::pair<std::string, Stream>>{{key, *this}});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-std::string Stream::info_string() const {
+std::string Stream::info_string() const try {
   auto out = to_shelf().info_string();
   out.replace(0, std::string("Shelf Info").size(), "Stream Info");
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-void Stream::info() const { info(std::cout); }
+void Stream::info() const try { info(std::cout); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }
 
-void Stream::info(std::ostream& os) const { os << info_string() << '\n'; }
+void Stream::info(std::ostream& os) const try { os << info_string() << '\n'; } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }
 
 Stream Stream::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> conditions,
                       pluss::msharp::RangeView::Of<Stream> choices,
-                      const Stream& default_value) {
+                      const Stream& default_value) try {
   PLUSS_CHECK(!choices.empty(), "Stream::select: at least one choice is required");
   PLUSS_CHECK(default_value.defined(), "Stream::select: default value is undefined");
 
@@ -437,193 +531,261 @@ Stream Stream::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> conditio
       pluss::msharp::RangeView::Of<pluss::table::Shelf>(choice_labels),
       *default_value.label());
   return Stream::from_shelf(out_shelf, out_label);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::astype(pluss::codem::ScalarType dtype) const {
+Stream Stream::astype(pluss::codem::ScalarType dtype) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.astype(dtype); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::sum() const {
+StreamValue Stream::sum() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().sum().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::prod() const {
+StreamValue Stream::prod() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().prod().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::count(bool count_true) const {
+StreamValue Stream::count(bool count_true) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().count(count_true).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::any(bool skipnull) const {
+StreamValue Stream::any(bool skipnull) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().any(skipnull).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::all(bool skipnull) const {
+StreamValue Stream::all(bool skipnull) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().all(skipnull).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::mean() const {
+StreamValue Stream::mean() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().mean().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::median() const {
+StreamValue Stream::median() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().median().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream Stream::percentiles(pluss::msharp::RangeView::Double points,
-                           std::int64_t min_count) const {
+                           std::int64_t min_count) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return Stream::from_shelf(to_shelf().percentiles(points, min_count));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::mode(bool drop_nulls) const {
+Stream Stream::mode(bool drop_nulls) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return Stream::from_shelf(to_shelf().mode(drop_nulls));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream Stream::rank(pluss::table::RankTieRule ties,
                     pluss::table::RankNullRule nulls,
                     bool ascending,
-                    bool percentage) const {
+                    bool percentage) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) {
     return t.rank(ties, nulls, ascending, percentage);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::duplicated(bool keep_first, bool keep_last) const {
+Stream Stream::duplicated(bool keep_first, bool keep_last) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) {
     return t.duplicated(keep_first, keep_last);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::repeated() const {
+Stream Stream::repeated() const try {
   PLUSS_CHECK(defined(), "Stream::repeated: undefined handle");
   return Stream::from_shelf(to_shelf().repeated(), copy_label(*this));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-double Stream::corr(const Stream& other, pluss::table::ShelfCorrMethod method) const {
+double Stream::corr(const Stream& other, pluss::table::ShelfCorrMethod method) const try {
   PLUSS_CHECK(defined() && other.defined(), "Stream::corr: undefined operand");
   return to_shelf().corr(other.to_shelf(), method);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamValue Stream::corr_with(const Stream& other,
                          pluss::table::ShelfCorrMethod method,
-                         std::int64_t min_count) const {
+                         std::int64_t min_count) const try {
   PLUSS_CHECK(defined() && other.defined(), "Stream::corr_with: undefined operand");
   return StreamValue(Stream::from_shelf(to_shelf().corr_with(other.to_shelf(), method, min_count).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamValue Stream::covar(const Stream& other,
-                     const pluss::table::StatisticOptions& options) const {
+                     const pluss::table::StatisticOptions& options) const try {
   PLUSS_CHECK(defined() && other.defined(), "Stream::covar: undefined operand");
   return StreamValue(Stream::from_shelf(to_shelf().covar(other.to_shelf(), options).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::matmul(const Stream& other) const {
+StreamValue Stream::matmul(const Stream& other) const try {
   PLUSS_CHECK(defined() && other.defined(), "Stream::matmul: undefined operand");
   return StreamValue(Stream::from_shelf(to_shelf().matmul(other.to_shelf()).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::min() const {
+StreamValue Stream::min() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().min().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::max() const {
+StreamValue Stream::max() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().max().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::csmin() const {
+StreamValue Stream::csmin() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().csmin().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::csmax() const {
+StreamValue Stream::csmax() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().csmax().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::var(bool unbiased) const {
+StreamValue Stream::var(bool unbiased) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().var(unbiased).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::var(const pluss::table::StatisticOptions& options) const {
+StreamValue Stream::var(const pluss::table::StatisticOptions& options) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().var(options).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::std(bool unbiased) const {
+StreamValue Stream::std(bool unbiased) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().std(unbiased).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::std(const pluss::table::StatisticOptions& options) const {
+StreamValue Stream::std(const pluss::table::StatisticOptions& options) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().std(options).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamValue Stream::se(pluss::table::ErrorTarget target,
-                  const pluss::table::StatisticOptions& options) const {
+                  const pluss::table::StatisticOptions& options) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().se(target, options).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::skew(std::int64_t min_count) const {
+StreamValue Stream::skew(std::int64_t min_count) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().skew(min_count).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-StreamValue Stream::kurtosis(std::int64_t min_count) const {
+StreamValue Stream::kurtosis(std::int64_t min_count) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return StreamValue(Stream::from_shelf(to_shelf().kurtosis(min_count).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-const pluss::Series& Stream::as_series() const {
+const pluss::Series& Stream::as_series() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto* p = std::get_if<pluss::Series>(&impl_ref_().payload_);
   PLUSS_CHECK(p != nullptr, "Stream payload is not Series");
   return *p;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-const pluss::Note& Stream::as_note() const {
+const pluss::Note& Stream::as_note() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto* p = std::get_if<pluss::Note>(&impl_ref_().payload_);
   PLUSS_CHECK(p != nullptr, "Stream payload is not Note");
   return *p;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-const pluss::Timeline& Stream::as_timeline() const {
+const pluss::Timeline& Stream::as_timeline() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto* p = std::get_if<pluss::Timeline>(&impl_ref_().payload_);
   PLUSS_CHECK(p != nullptr, "Stream payload is not Timeline");
   return *p;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-const pluss::Duration& Stream::as_duration() const {
+const pluss::Duration& Stream::as_duration() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto* p = std::get_if<pluss::Duration>(&impl_ref_().payload_);
   PLUSS_CHECK(p != nullptr, "Stream payload is not Duration");
   return *p;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-std::string Stream::to_string() const {
+std::string Stream::to_string() const try {
   return display::render(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-std::string Stream::to_json() const {
+std::string Stream::to_json() const try {
   if (!defined()) return "{ \"_type\": \"Stream\", \"defined\": false }";
 
   std::ostringstream oss;
@@ -730,9 +892,11 @@ std::string Stream::to_json() const {
 
   oss << "\n}";
   return oss.str();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-detail::StreamImpl& Stream::mut_impl_() {
+detail::StreamImpl& Stream::mut_impl_() try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   if (impl_.use_count() > 1) {
     auto cloned = pluss::msharp::make_intrusive<detail::StreamImpl>(
@@ -742,11 +906,15 @@ detail::StreamImpl& Stream::mut_impl_() {
     impl_ = std::move(cloned);
   }
   return *impl_;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-const detail::StreamImpl& Stream::impl_ref_() const {
+const detail::StreamImpl& Stream::impl_ref_() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return *impl_;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 std::ostream& operator<<(std::ostream& os, const Stream& stream) {
@@ -754,7 +922,7 @@ std::ostream& operator<<(std::ostream& os, const Stream& stream) {
   return os;
 }
 
-std::uint64_t Stream::fingerprint() const {
+std::uint64_t Stream::fingerprint() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   std::uint64_t h = 0xcbf29ce484222325ULL;
   const auto mix = [&](std::uint64_t v) { h = (h ^ v) * 0x100000001b3ULL; h ^= h >> 29; };
@@ -811,9 +979,11 @@ std::uint64_t Stream::fingerprint() const {
   }
   if (has_label()) mix(Stream::from_shelf(*label()).fingerprint());
   return h;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-std::uint64_t Stream::stamp() const {
+std::uint64_t Stream::stamp() const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const auto mix = [](std::uint64_t h, std::uint64_t v) {
     h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
@@ -835,66 +1005,98 @@ std::uint64_t Stream::stamp() const {
     h = mix(h, static_cast<std::uint64_t>(detail::validity_mask(*this)->storage_version()));
   }
   return h;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 // Value replacement delegates to Shelf and keeps the stream's labels.
-Stream Stream::replace(double from, double to) const {
+Stream Stream::replace(double from, double to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(double from, pluss::null_t to) const {
+Stream Stream::replace(double from, pluss::null_t to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(pluss::null_t from, double to) const {
+Stream Stream::replace(pluss::null_t from, double to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(const pluss::Series& from, const pluss::Series& to) const {
+Stream Stream::replace(const pluss::Series& from, const pluss::Series& to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(const pluss::Series& from, pluss::null_t to) const {
+Stream Stream::replace(const pluss::Series& from, pluss::null_t to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(pluss::null_t from, const pluss::Series& to) const {
+Stream Stream::replace(pluss::null_t from, const pluss::Series& to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(const pluss::Note& from, const pluss::Note& to) const {
+Stream Stream::replace(const pluss::Note& from, const pluss::Note& to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(const pluss::Note& from, pluss::null_t to) const {
+Stream Stream::replace(const pluss::Note& from, pluss::null_t to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(pluss::null_t from, const pluss::Note& to) const {
+Stream Stream::replace(pluss::null_t from, const pluss::Note& to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(const pluss::Timeline& from, const pluss::Timeline& to) const {
+Stream Stream::replace(const pluss::Timeline& from, const pluss::Timeline& to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(const pluss::Timeline& from, pluss::null_t to) const {
+Stream Stream::replace(const pluss::Timeline& from, pluss::null_t to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(pluss::null_t from, const pluss::Timeline& to) const {
+Stream Stream::replace(pluss::null_t from, const pluss::Timeline& to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(const pluss::Duration& from, const pluss::Duration& to) const {
+Stream Stream::replace(const pluss::Duration& from, const pluss::Duration& to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(const pluss::Duration& from, pluss::null_t to) const {
+Stream Stream::replace(const pluss::Duration& from, pluss::null_t to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
-Stream Stream::replace(pluss::null_t from, const pluss::Duration& to) const {
+Stream Stream::replace(pluss::null_t from, const pluss::Duration& to) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   return unary_stream_same_label(*this, [&](const pluss::table::Shelf& t) { return t.replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }

@@ -234,8 +234,8 @@ An integer cell is never a `NaN` and never infinite, so `isposinf` is `false` fo
     <span class="label">Previous</span>
     <span class="title">isnull</span>
   </a>
-  <a class="next-link" href="keep.html">
+  <a class="next-link" href="join.html">
     <span class="label">Next</span>
-    <span class="title">keep</span>
+    <span class="title">join</span>
   </a>
 </div>

@@ -1,4 +1,4 @@
-Stream Stream::gather(const std::vector<std::int64_t>& source, std::int64_t shift, bool trim_trailing) const {
+Stream Stream::gather(const std::vector<std::int64_t>& source, std::int64_t shift, bool trim_trailing) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   const std::int64_t n = size();
   const auto rows = static_cast<std::int64_t>(source.size());
@@ -53,5 +53,7 @@ Stream Stream::gather(const std::vector<std::int64_t>& source, std::int64_t shif
   }
   return detail::with_mask(
       out, pluss::make_series(present, {out_len}).to(pluss::codem::ScalarType::Bool));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 

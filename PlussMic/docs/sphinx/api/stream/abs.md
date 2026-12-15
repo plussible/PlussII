@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-abs: Shelf::abs is only valid for Series payload
+abs: Stream::abs is only valid for Series payload
 ```
 <!-- /example -->
 

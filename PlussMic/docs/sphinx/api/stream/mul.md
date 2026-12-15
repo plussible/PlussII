@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-mul: Shelf::mul(Shelf): positional operation requires identical lengths
+mul: Stream::mul(Stream): positional operation requires identical lengths
 ```
 <!-- /example -->
 

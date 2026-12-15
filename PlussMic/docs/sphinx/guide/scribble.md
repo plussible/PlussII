@@ -304,4 +304,4 @@ site + user alone has every required field: no
 
 ## Where next
 
-Reference pages: [`load_json`](../api/registry/load_json.md), [`profiles`](../api/registry/profiles.md), [`get`](../api/registry/get.md), [`set`](../api/registry/set.md), [`push`](../api/registry/push.md), [`drop`](../api/registry/drop.md), [`combine`](../api/registry/combine.md), [`has_all`](../api/registry/has_all.md), [`kindelize`](../api/registry/kindelize.md), [`astype`](../api/slot/astype.md), [`fillnull`](../api/slot/fillnull.md). Next: [Bundle](bundle.md).
+Reference pages: [`load_json`](../api/registry/load_json.md), [`profiles`](../api/registry/profiles.md), [`get`](../api/registry/get.md), [`set`](../api/registry/set.md), [`drop`](../api/registry/drop.md), [`combine`](../api/registry/combine.md), [`kindelize`](../api/registry/kindelize.md), [`astype`](../api/slot/astype.md), [`fillnull`](../api/slot/fillnull.md). Next: [Bundle](bundle.md).

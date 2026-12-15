@@ -134,7 +134,6 @@ std::cout << out.nkeys();
 
 ## See Also
 
-- [`Catalog::set_`](set_.md): the in-place mutating counterpart.
 - [`Catalog::drop`](drop.md): remove a stream, the inverse of adding one.
 
 <div class="pluss-inline-prev-next">
@@ -142,8 +141,8 @@ std::cout << out.nkeys();
     <span class="label">Previous</span>
     <span class="title">select</span>
   </a>
-  <a class="next-link" href="set_.html">
+  <a class="next-link" href="shape.html">
     <span class="label">Next</span>
-    <span class="title">set_</span>
+    <span class="title">shape</span>
   </a>
 </div>

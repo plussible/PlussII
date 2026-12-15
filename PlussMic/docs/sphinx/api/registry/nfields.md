@@ -47,19 +47,16 @@ std::cout << rg.nfields();
 
 ## Notes
 
-- Counts fields, not values — for per-field value counts, see [`sizes()`](sizes.md);
+- Counts fields, not values — for per-field value counts, see `sizes()`;
   for the longest field's length paired with the field count, see
   [`shape()`](shape.md).
-- [`size()`](size.md) and [`empty()`](empty.md) are both defined in terms of this
   method (`size()` is a pure alias; `empty()` checks `nfields() == 0`).
 - Requires a defined registry — throws `"Registry: undefined handle"` on an
   undefined one.
 
 ## See Also
 
-- [`Registry::size`](size.md): a pure alias for this method.
 - [`Registry::shape`](shape.md): pairs this count with the longest field's length.
-- [`Registry::sizes`](sizes.md): the per-field value counts this method does not
   report.
 - [`Catalog::nkeys`](../catalog/nkeys.md): the equivalent count on the kindle
   model.

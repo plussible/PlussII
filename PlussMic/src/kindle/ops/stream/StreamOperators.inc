@@ -16,19 +16,25 @@ Stream wrap_binary_with_label(const Stream& lhs,
 }
 } // namespace
 
-Stream Stream::compare(double other, pluss::table::ShelfBinaryCompareOp op) const {
+Stream Stream::compare(double other, pluss::table::ShelfBinaryCompareOp op) const try {
   PLUSS_CHECK(defined(), "Stream::compare: undefined operand");
   return wrap_flag_with_label(*this, to_shelf().compare(other, op));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::compare(std::string_view other, pluss::table::ShelfBinaryCompareOp op) const {
+Stream Stream::compare(std::string_view other, pluss::table::ShelfBinaryCompareOp op) const try {
   PLUSS_CHECK(defined(), "Stream::compare: undefined operand");
   return wrap_flag_with_label(*this, to_shelf().compare(other, op));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::compare(const Stream& other, pluss::table::ShelfBinaryCompareOp op) const {
+Stream Stream::compare(const Stream& other, pluss::table::ShelfBinaryCompareOp op) const try {
   PLUSS_CHECK(defined() && other.defined(), "Stream::compare: undefined operand");
   return wrap_flag_with_label(*this, to_shelf().compare(other.to_shelf(), op), copy_label(other));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 #define PLUSS_STREAM_NAMED_COMPARE(method, op)                             \
@@ -44,47 +50,59 @@ PLUSS_STREAM_NAMED_COMPARE(gt, pluss::table::ShelfBinaryCompareOp::Gt)
 PLUSS_STREAM_NAMED_COMPARE(ge, pluss::table::ShelfBinaryCompareOp::Ge)
 #undef PLUSS_STREAM_NAMED_COMPARE
 
-Stream Stream::between(double lo, double hi, bool inclusive) const {
+Stream Stream::between(double lo, double hi, bool inclusive) const try {
   PLUSS_CHECK(defined(), "Stream::between: undefined operand");
   return wrap_flag_with_label(*this, to_shelf().between(lo, hi, inclusive));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::between(double lo, double hi, bool include_left, bool include_right) const {
+Stream Stream::between(double lo, double hi, bool include_left, bool include_right) const try {
   PLUSS_CHECK(defined(), "Stream::between: undefined operand");
   return wrap_flag_with_label(*this, to_shelf().between(lo, hi, include_left, include_right));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::between(std::string_view lo, std::string_view hi, bool inclusive) const {
+Stream Stream::between(std::string_view lo, std::string_view hi, bool inclusive) const try {
   PLUSS_CHECK(defined(), "Stream::between: undefined operand");
   return wrap_flag_with_label(*this, to_shelf().between(lo, hi, inclusive));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::between(std::string_view lo, std::string_view hi, bool include_left, bool include_right) const {
+Stream Stream::between(std::string_view lo, std::string_view hi, bool include_left, bool include_right) const try {
   PLUSS_CHECK(defined(), "Stream::between: undefined operand");
   return wrap_flag_with_label(*this, to_shelf().between(lo, hi, include_left, include_right));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::between(const Stream& lo, const Stream& hi, bool inclusive) const {
+Stream Stream::between(const Stream& lo, const Stream& hi, bool inclusive) const try {
   return between(lo, hi, inclusive, inclusive);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream Stream::between(const Stream& lo, const Stream& hi, bool include_left, bool include_right) const {
+Stream Stream::between(const Stream& lo, const Stream& hi, bool include_left, bool include_right) const try {
   PLUSS_CHECK(defined() && lo.defined() && hi.defined(), "Stream::between: undefined operand");
   return wrap_flag_with_label(*this,
       to_shelf().between(lo.to_shelf(), hi.to_shelf(), include_left, include_right));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 #define PLUSS_STREAM_NAMED_BINARY(method)                                      \
-  Stream Stream::method(double other) const {                                  \
+  Stream Stream::method(double other) const try {  \
     PLUSS_CHECK(defined(), "Stream::" #method ": undefined operand");        \
     return wrap_binary_with_label(*this, to_shelf().method(other));            \
-  }                                                                            \
-  Stream Stream::method(const Stream& other) const {                           \
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }  \
+  Stream Stream::method(const Stream& other) const try {  \
     PLUSS_CHECK(defined() && other.defined(),                                  \
                 "Stream::" #method ": undefined operand");                   \
     return wrap_binary_with_label(*this, to_shelf().method(other.to_shelf()),  \
                                   copy_label(other));                          \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }
 
 PLUSS_STREAM_NAMED_BINARY(radd)
 PLUSS_STREAM_NAMED_BINARY(rsub)
@@ -99,12 +117,12 @@ PLUSS_STREAM_NAMED_BINARY(rpow)
 #undef PLUSS_STREAM_NAMED_BINARY
 
 #define PLUSS_STREAM_NAMED_LOGIC(method)                                       \
-  Stream Stream::method(const Stream& other) const {                           \
+  Stream Stream::method(const Stream& other) const try {  \
     PLUSS_CHECK(defined() && other.defined(),                                  \
                 "Stream::" #method ": undefined operand");                   \
     return wrap_flag_with_label(*this, to_shelf().method(other.to_shelf()),    \
                                 copy_label(other));                            \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }
 
 PLUSS_STREAM_NAMED_LOGIC(land)
 PLUSS_STREAM_NAMED_LOGIC(rand)
@@ -115,34 +133,34 @@ PLUSS_STREAM_NAMED_LOGIC(rxor)
 #undef PLUSS_STREAM_NAMED_LOGIC
 
 #define PLUSS_SIGNAL_DEFINE_MATH_OP(OP)                                                     \
-  Stream operator OP(const Stream& lhs, double rhs) {                                       \
+  Stream operator OP(const Stream& lhs, double rhs) try {  \
     PLUSS_CHECK(lhs.defined(), "Stream operator" #OP ": lhs undefined");                    \
     return wrap_binary_with_label(lhs, lhs.to_shelf() OP rhs);                             \
-  }                                                                                          \
-  Stream operator OP(double lhs, const Stream& rhs) {                                       \
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }  \
+  Stream operator OP(double lhs, const Stream& rhs) try {  \
     PLUSS_CHECK(rhs.defined(), "Stream operator" #OP ": rhs undefined");                    \
     return wrap_binary_with_label(rhs, lhs OP rhs.to_shelf());                             \
-  }                                                                                          \
-  Stream operator OP(const Stream& lhs, const Stream& rhs) {                                \
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }  \
+  Stream operator OP(const Stream& lhs, const Stream& rhs) try {  \
     PLUSS_CHECK(lhs.defined(), "Stream operator" #OP ": lhs undefined");                    \
     PLUSS_CHECK(rhs.defined(), "Stream operator" #OP ": rhs undefined");                    \
     return wrap_binary_with_label(lhs, lhs.to_shelf() OP rhs.to_shelf(), copy_label(rhs)); \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }
 
 #define PLUSS_SIGNAL_DEFINE_CMP_OP(OP)                                                      \
-  Stream operator OP(const Stream& lhs, double rhs) {                                       \
+  Stream operator OP(const Stream& lhs, double rhs) try {  \
     PLUSS_CHECK(lhs.defined(), "Stream operator" #OP ": lhs undefined");                    \
     return wrap_flag_with_label(lhs, lhs.to_shelf() OP rhs);                             \
-  }                                                                                          \
-  Stream operator OP(double lhs, const Stream& rhs) {                                       \
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }  \
+  Stream operator OP(double lhs, const Stream& rhs) try {  \
     PLUSS_CHECK(rhs.defined(), "Stream operator" #OP ": rhs undefined");                    \
     return wrap_flag_with_label(rhs, lhs OP rhs.to_shelf());                             \
-  }                                                                                          \
-  Stream operator OP(const Stream& lhs, const Stream& rhs) {                                \
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }  \
+  Stream operator OP(const Stream& lhs, const Stream& rhs) try {  \
     PLUSS_CHECK(lhs.defined(), "Stream operator" #OP ": lhs undefined");                    \
     PLUSS_CHECK(rhs.defined(), "Stream operator" #OP ": rhs undefined");                    \
     return wrap_flag_with_label(lhs, lhs.to_shelf() OP rhs.to_shelf(), copy_label(rhs)); \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Stream"); }
 
 PLUSS_SIGNAL_DEFINE_MATH_OP(+)
 PLUSS_SIGNAL_DEFINE_MATH_OP(-)

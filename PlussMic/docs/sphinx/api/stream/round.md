@@ -148,7 +148,7 @@ int main() {
 Output
 
 ```text
-round: Shelf::round is only valid for Series payload
+round: Stream::round is only valid for Series payload
 ```
 <!-- /example -->
 

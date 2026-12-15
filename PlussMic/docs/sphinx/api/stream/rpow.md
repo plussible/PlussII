@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-rpow: Shelf::rpow(Shelf): positional operation requires identical lengths
+rpow: Stream::rpow(Stream): positional operation requires identical lengths
 ```
 <!-- /example -->
 

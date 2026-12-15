@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-radd: Shelf::radd(Shelf): positional operation requires identical lengths
+radd: Stream::radd(Stream): positional operation requires identical lengths
 ```
 <!-- /example -->
 

@@ -87,12 +87,12 @@ std::cout << "(" << rows << ", " << streams << ")";
   deliberately avoids.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="set_.html">
+  <a class="prev-link" href="set.html">
     <span class="label">Previous</span>
-    <span class="title">set_</span>
+    <span class="title">set</span>
   </a>
-  <a class="next-link" href="show.html">
+  <a class="next-link" href="shift.html">
     <span class="label">Next</span>
-    <span class="title">show</span>
+    <span class="title">shift</span>
   </a>
 </div>

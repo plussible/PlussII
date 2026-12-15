@@ -77,9 +77,9 @@ std::cout << std::get<pluss::Series>(years.at(1)).host<std::int64_t>()[0];
   model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="take_.html">
+  <a class="prev-link" href="title_.html">
     <span class="label">Previous</span>
-    <span class="title">take_</span>
+    <span class="title">title_</span>
   </a>
   <a class="next-link" href="to_json.html">
     <span class="label">Next</span>

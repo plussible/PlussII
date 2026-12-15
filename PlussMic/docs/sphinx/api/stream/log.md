@@ -114,7 +114,7 @@ int main() {
 Output
 
 ```text
-log: Shelf::log is only valid for Series payload
+log: Stream::log is only valid for Series payload
 ```
 <!-- /example -->
 

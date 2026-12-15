@@ -72,7 +72,7 @@ Slot::at: index out of bounds
 ## Notes
 
 - No clamping and no negative-index support — every index is checked via
-  [`at()`](at.md), so an out-of-range index throws
+  `at()`, so an out-of-range index throws
   `"Slot::at: index out of bounds"` rather than being silently dropped or
   clipped.
 - Order and repeats in `indices` are both preserved in the result.
@@ -83,7 +83,6 @@ Slot::at: index out of bounds
 
 - [`Slot::slice`](slice.md): a contiguous-range selection that clamps
   instead of throwing.
-- [`Slot::at`](at.md): the single-value fetch `take()` uses internally.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tail.html">

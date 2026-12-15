@@ -16,7 +16,7 @@ Registry RegistryFieldAxisAccessor::empty() const
 A named shorthand for [`kind(SlotKind::Empty)`](kind.md) — returns a new
 registry containing only the fields whose `Slot` has **zero values**
 (`Slot::size() == 0`). This is the field-selection counterpart to
-[`Registry::prune()`](../registry/prune.md), which removes these same fields
+`Registry::prune()`, which removes these same fields
 instead of selecting them.
 
 ## Parameters
@@ -53,14 +53,14 @@ empty_field
 
 - Equivalent to `kind(SlotKind::Empty)` — see [`kind()`](kind.md) for the
   general form.
-- The mirror image of [`Registry::prune()`](../registry/prune.md), which
+- The mirror image of `Registry::prune()`, which
   removes these fields rather than selecting them.
 
 ## See Also
 
 - [`RegistryFieldAxisAccessor::kind`](kind.md): the general form this method
   wraps.
-- [`Registry::prune`](../registry/prune.md): removes zero-length fields,
+- `Registry::prune`: removes zero-length fields,
   rather than selecting them.
 
 <div class="pluss-inline-prev-next">

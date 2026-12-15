@@ -149,7 +149,7 @@ int main() {
 Output
 
 ```text
-truediv: Shelf::truediv(Shelf): positional operation requires identical lengths
+truediv: Slot::truediv(Slot): positional operation requires identical lengths
 ```
 <!-- /example -->
 

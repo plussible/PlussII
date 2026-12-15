@@ -113,7 +113,7 @@ int main() {
 Output
 
 ```text
-exp: Shelf::exp is only valid for Series payload
+exp: Stream::exp is only valid for Series payload
 ```
 <!-- /example -->
 

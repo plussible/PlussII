@@ -73,12 +73,12 @@ std::cout << "]";
   the kindle model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="morph_.html">
+  <a class="prev-link" href="mul.html">
     <span class="label">Previous</span>
-    <span class="title">morph_</span>
+    <span class="title">mul</span>
   </a>
-  <a class="next-link" href="nfields.html">
+  <a class="next-link" href="ne.html">
     <span class="label">Next</span>
-    <span class="title">nfields</span>
+    <span class="title">ne</span>
   </a>
 </div>

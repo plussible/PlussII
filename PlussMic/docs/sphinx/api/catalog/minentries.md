@@ -109,7 +109,6 @@ Catalog: undefined handle
 
 - [`Catalog::maxentries`](maxentries.md): the longest key.
 - [`Catalog::nentries`](nentries.md): the shared count, for aligned catalogs only.
-- [`Catalog::eloc`](eloc.md): select entries by position across every key.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="min.html">

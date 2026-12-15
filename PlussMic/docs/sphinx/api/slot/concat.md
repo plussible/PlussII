@@ -59,7 +59,7 @@ size=5 last_two=4,5
 
 - [`Slot::push`](push.md): append one value at a time instead of every
   value from another slot at once.
-- [`Registry::concat`](../registry/concat.md): the field-scoped equivalent
+- `Registry::concat`: the field-scoped equivalent
   at the `Registry` level.
 
 <div class="pluss-inline-prev-next">

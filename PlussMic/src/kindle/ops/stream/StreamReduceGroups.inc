@@ -1,5 +1,5 @@
 Stream Stream::reduce_groups(const std::vector<std::int64_t>& source, std::int64_t shift,
-                             const std::vector<std::int64_t>& offsets, GroupReduce op, bool unbiased) const {
+                             const std::vector<std::int64_t>& offsets, GroupReduce op, bool unbiased) const try {
   PLUSS_CHECK(defined(), "Stream: undefined handle");
   PLUSS_CHECK(!offsets.empty() && offsets.front() == 0 &&
                   offsets.back() == static_cast<std::int64_t>(source.size()),
@@ -141,5 +141,7 @@ Stream Stream::reduce_groups(const std::vector<std::int64_t>& source, std::int64
     out = detail::with_mask(out, pluss::make_series(mask, {groups}).to(pluss::codem::ScalarType::Bool));
   }
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 

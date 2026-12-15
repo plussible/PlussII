@@ -149,7 +149,7 @@ int main() {
 Output
 
 ```text
-rpow: Shelf::rpow(Shelf): positional operation requires identical lengths
+rpow: Slot::rpow(Slot): positional operation requires identical lengths
 ```
 <!-- /example -->
 

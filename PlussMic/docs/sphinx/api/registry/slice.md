@@ -97,25 +97,24 @@ std::cout << "]";
 - `start`/`stop` are each clamped to `[0, size]` per field after resolving negative
   indices; an inverted or fully out-of-range request yields an empty result for
   that field rather than throwing.
-- [`head()`](head.md), [`tail()`](tail.md), and [`sloc()`](sloc.md) are all
+- [`head()`](head.md), [`tail()`](tail.md), and `sloc()` are all
   expressible in terms of `slice()`.
 
 ## See Also
 
 - [`Registry::head`](head.md) / [`Registry::tail`](tail.md): fixed-endpoint
   specializations of this method.
-- [`Registry::sloc`](sloc.md): a thin wrapper — `sloc(row)` is `slice(row, row+1)`,
   `sloc(start, stop)` is `slice(start, stop)` directly.
 - [`Catalog::slice`](../catalog/slice.md): the equivalent operation on the kindle
   model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="sizes.html">
+  <a class="prev-link" href="skew.html">
     <span class="label">Previous</span>
-    <span class="title">sizes</span>
+    <span class="title">skew</span>
   </a>
-  <a class="next-link" href="tabelize.html">
+  <a class="next-link" href="sort.html">
     <span class="label">Next</span>
-    <span class="title">tabelize</span>
+    <span class="title">sort</span>
   </a>
 </div>

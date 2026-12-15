@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-rmod: Shelf::rmod(Shelf): positional operation requires identical lengths
+rmod: Stream::rmod(Stream): positional operation requires identical lengths
 ```
 <!-- /example -->
 

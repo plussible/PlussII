@@ -80,17 +80,16 @@ false true
   overload), throwing if the key is missing.
 - [`Registry::get`](get.md): fetch the field's `Slot` as `std::optional<Slot>`,
   combining the presence check and the fetch into one call.
-- [`Registry::has_all`](has_all.md) / [`Registry::has_any`](has_any.md): the
   multi-key versions of this check.
 - [`Catalog::has`](../catalog/has.md): the equivalent check on the kindle model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="get.html">
+  <a class="prev-link" href="gt.html">
     <span class="label">Previous</span>
-    <span class="title">get</span>
+    <span class="title">gt</span>
   </a>
-  <a class="next-link" href="has_all.html">
+  <a class="next-link" href="head.html">
     <span class="label">Next</span>
-    <span class="title">has_all</span>
+    <span class="title">head</span>
   </a>
 </div>

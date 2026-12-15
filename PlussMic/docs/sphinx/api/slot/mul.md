@@ -149,7 +149,7 @@ int main() {
 Output
 
 ```text
-mul: Shelf::mul(Shelf): positional operation requires identical lengths
+mul: Slot::mul(Slot): positional operation requires identical lengths
 ```
 <!-- /example -->
 

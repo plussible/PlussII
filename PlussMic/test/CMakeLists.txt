@@ -147,3 +147,13 @@ add_test(NAME plussmic_table_flash_dataset_bridge COMMAND plussmic_table_flash_d
 add_test(NAME plussmic_temporal_core_migration COMMAND plussmic_temporal_core_migration_tests)
 add_test(NAME plussmic_bi COMMAND plussmic_bi_tests)
 add_test(NAME plussmic_bi_serve COMMAND plussmic_bi_serve_tests)
+
+# Catch2 tests: errors of Stream and Slot name the type the caller used.
+find_package(Catch2 3 QUIET)
+if(Catch2_FOUND)
+  add_executable(plussmic_stream_slot_error_names_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/stream_slot_error_names_tests.cpp
+  )
+  target_link_libraries(plussmic_stream_slot_error_names_tests PRIVATE PlussMic Catch2::Catch2WithMain)
+  add_test(NAME plussmic_stream_slot_error_names COMMAND plussmic_stream_slot_error_names_tests)
+endif()

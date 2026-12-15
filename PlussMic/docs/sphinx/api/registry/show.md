@@ -97,12 +97,12 @@ true
 - [`Catalog::show`](../catalog/show.md): the equivalent method on the kindle model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="shape.html">
+  <a class="prev-link" href="shift.html">
     <span class="label">Previous</span>
-    <span class="title">shape</span>
+    <span class="title">shift</span>
   </a>
-  <a class="next-link" href="size.html">
+  <a class="next-link" href="shownull.html">
     <span class="label">Next</span>
-    <span class="title">size</span>
+    <span class="title">shownull</span>
   </a>
 </div>

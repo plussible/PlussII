@@ -18,6 +18,7 @@
 
 
 #include "CodeM/core/Errors.h"
+#include "common/ErrorName.h"
 #include "MSharp/Parallel.h"
 #include "scribble/Slot.h"
 #include "kindle/catalog.h"

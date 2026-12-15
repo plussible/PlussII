@@ -20,6 +20,7 @@
 
 
 #include "CodeM/core/Errors.h"
+#include "common/ErrorName.h"
 #include "pluss/codem/series_factory.h"
 #include "pluss/coden/note_factory.h"
 #include "pluss/codeh/timeline_factory.h"

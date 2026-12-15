@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-rfloordiv: Shelf::rfloordiv(Shelf): positional operation requires identical lengths
+rfloordiv: Stream::rfloordiv(Stream): positional operation requires identical lengths
 ```
 <!-- /example -->
 

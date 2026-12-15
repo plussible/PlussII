@@ -65,7 +65,6 @@ std::cout << out.nfields();
 - [`Registry::map_`](map_.md): the in-place counterpart.
 - [`Registry::tracks`](tracks.md) / [`Registry::set`](set.md): fetch-transform-reinsert
   for scoping a `Slot -> Slot` transform to one named field instead of every field.
-- [`Registry::morph`](morph.md): a value-level (not whole-`Slot`) transform, scoped
   to one field.
 - [`Catalog::map`](../catalog/map.md): the closest equivalent on the
   kindle model.

@@ -375,11 +375,11 @@ bool slot_is_equality(pluss::table::ShelfBinaryCompareOp op) {
 
 // Reductions.
 #define PLUSS_SLOT_KINDS_REDUCE(type, method, params, args)                     \
-  type Slot::method(PLUSS_SLOT_KINDS_UNPACK params) const {                     \
+  type Slot::method(PLUSS_SLOT_KINDS_UNPACK params) const try {  \
     if (slot_policy_strict(*this, kinds, "Slot::" #method)) return method args; \
     slot_reject_by_kind(kinds, "Slot::" #method);                               \
     return slot_kind_part(*this, kinds.kind).part.method args;                  \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 #define PLUSS_SLOT_KINDS_UNPACK(...) __VA_ARGS__
 
 PLUSS_SLOT_KINDS_REDUCE(SlotValue, sum, (const Policy::Kinds& kinds), ())
@@ -411,29 +411,33 @@ PLUSS_SLOT_KINDS_REDUCE(SlotValue, max, (const Policy::Kinds& kinds), ())
 
 #undef PLUSS_SLOT_KINDS_REDUCE
 
-SlotValue Slot::csmin(const Policy::Kinds& kinds) const {
+SlotValue Slot::csmin(const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::csmin")) return csmin();
   slot_reject_by_kind(kinds, "Slot::csmin");
   const auto kp = slot_kind_part(*this, kinds.kind);
   return slot_kind_position(kp, kp.part.csmin());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::csmax(const Policy::Kinds& kinds) const {
+SlotValue Slot::csmax(const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::csmax")) return csmax();
   slot_reject_by_kind(kinds, "Slot::csmax");
   const auto kp = slot_kind_part(*this, kinds.kind);
   return slot_kind_position(kp, kp.part.csmax());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 // Value transforms and measurements on one operand.
 #define PLUSS_SLOT_KINDS_UNARY(family, method, params, args)                    \
-  Slot Slot::method(PLUSS_SLOT_KINDS_UNPACK params) const {                     \
+  Slot Slot::method(PLUSS_SLOT_KINDS_UNPACK params) const try {  \
     if (slot_policy_strict(*this, kinds, "Slot::" #method)) return method args; \
     slot_reject_by_kind(kinds, "Slot::" #method);                               \
     const auto others = slot_others(kinds, family, "Slot::" #method);           \
     const auto kp = slot_kind_part(*this, kinds.kind);                          \
     return slot_kind_scatter(*this, kp, kp.part.method args, others, "Slot::" #method); \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
 PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, abs, (const Policy::Kinds& kinds), ())
 PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, clip,
@@ -484,7 +488,7 @@ PLUSS_SLOT_KINDS_UNARY(SlotFamily::Measure, isfinite, (const Policy::Kinds& kind
 
 // Binary operations with a Slot operand.
 #define PLUSS_SLOT_KINDS_BINARY(family, method, params, args)                   \
-  Slot Slot::method(PLUSS_SLOT_KINDS_UNPACK params) const {                     \
+  Slot Slot::method(PLUSS_SLOT_KINDS_UNPACK params) const try {  \
     if (kinds.mixed == Policy::Mixed::Strict ||                                 \
         (slot_policy_strict(*this, kinds, "Slot::" #method) &&                  \
          slot_policy_strict(other, kinds, "Slot::" #method)))                   \
@@ -494,7 +498,7 @@ PLUSS_SLOT_KINDS_UNARY(SlotFamily::Measure, isfinite, (const Policy::Kinds& kind
     const auto pair = slot_kind_pair(*this, other, kinds.kind, "Slot::" #method); \
     return slot_kind_pair_scatter(*this, pair,                                  \
         pair.left.method(PLUSS_SLOT_KINDS_RIGHT args), others, "Slot::" #method); \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 #define PLUSS_SLOT_KINDS_RIGHT(first, ...) pair.right __VA_OPT__(,) __VA_ARGS__
 
 #define PLUSS_SLOT_KINDS_ARITH(method)                                          \
@@ -538,42 +542,50 @@ PLUSS_SLOT_KINDS_ORDER_COMPARE(ge)
 #undef PLUSS_SLOT_KINDS_UNARY
 
 // Paired statistics over positions where both operands hold the kind.
-double Slot::corr(const Slot& other, pluss::table::ShelfCorrMethod method, const Policy::Kinds& kinds) const {
+double Slot::corr(const Slot& other, pluss::table::ShelfCorrMethod method, const Policy::Kinds& kinds) const try {
   if (kinds.mixed == Policy::Mixed::Strict) return corr(other, method);
   kinds.validate("Slot::corr");
   slot_reject_by_kind(kinds, "Slot::corr");
   const auto pair = slot_kind_pair(*this, other, kinds.kind, "Slot::corr");
   return pair.left.corr(pair.right, method);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::corr_with(const Slot& other, pluss::table::ShelfCorrMethod method, std::int64_t min_count,
-                          const Policy::Kinds& kinds) const {
+                          const Policy::Kinds& kinds) const try {
   if (kinds.mixed == Policy::Mixed::Strict) return corr_with(other, method, min_count);
   kinds.validate("Slot::corr_with");
   slot_reject_by_kind(kinds, "Slot::corr_with");
   const auto pair = slot_kind_pair(*this, other, kinds.kind, "Slot::corr_with");
   return pair.left.corr_with(pair.right, method, min_count);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::covar(const Slot& other, const pluss::table::StatisticOptions& options,
-                      const Policy::Kinds& kinds) const {
+                      const Policy::Kinds& kinds) const try {
   if (kinds.mixed == Policy::Mixed::Strict) return covar(other, options);
   kinds.validate("Slot::covar");
   slot_reject_by_kind(kinds, "Slot::covar");
   const auto pair = slot_kind_pair(*this, other, kinds.kind, "Slot::covar");
   return pair.left.covar(pair.right, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::matmul(const Slot& other, const Policy::Kinds& kinds) const {
+SlotValue Slot::matmul(const Slot& other, const Policy::Kinds& kinds) const try {
   if (kinds.mixed == Policy::Mixed::Strict) return matmul(other);
   kinds.validate("Slot::matmul");
   slot_reject_by_kind(kinds, "Slot::matmul");
   const auto pair = slot_kind_pair(*this, other, kinds.kind, "Slot::matmul");
   return pair.left.matmul(pair.right);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 // Ordering.
-Slot Slot::sort(bool ascending, bool nulls_last, const Policy::Kinds& kinds) const {
+Slot Slot::sort(bool ascending, bool nulls_last, const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::sort")) return sort(ascending, nulls_last);
   if (kinds.mixed == Policy::Mixed::ByKind) {
     const auto g = slot_kind_groups(*this, kinds);
@@ -608,29 +620,37 @@ Slot Slot::sort(bool ascending, bool nulls_last, const Policy::Kinds& kinds) con
   }
   const auto tail = slot_take(*this, rest);
   return ordered.empty() ? tail : ordered.append(tail);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::arrange(bool ascending, bool nulls_last, const Policy::Kinds& kinds) const {
+Slot Slot::arrange(bool ascending, bool nulls_last, const Policy::Kinds& kinds) const try {
   return sort(ascending, nulls_last, kinds);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::top(std::int64_t n, const Policy::Kinds& kinds) const {
+Slot Slot::top(std::int64_t n, const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::top")) return top(n);
   slot_reject_by_kind(kinds, "Slot::top");
   (void)slot_others(kinds, SlotFamily::Select, "Slot::top");
   return slot_kind_part(*this, kinds.kind).part.top(n);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::bottom(std::int64_t n, const Policy::Kinds& kinds) const {
+Slot Slot::bottom(std::int64_t n, const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::bottom")) return bottom(n);
   slot_reject_by_kind(kinds, "Slot::bottom");
   (void)slot_others(kinds, SlotFamily::Select, "Slot::bottom");
   return slot_kind_part(*this, kinds.kind).part.bottom(n);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 // Measurements that can also run within each kind.
 Slot Slot::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending,
-                bool percentage, const Policy::Kinds& kinds) const {
+                bool percentage, const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::rank")) return rank(ties, nulls, ascending, percentage);
   if (kinds.mixed == Policy::Mixed::ByKind) {
     const auto g = slot_kind_groups(*this, kinds);
@@ -648,9 +668,11 @@ Slot Slot::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls
   const auto others = slot_others(kinds, SlotFamily::Measure, "Slot::rank");
   const auto kp = slot_kind_part(*this, kinds.kind);
   return slot_kind_scatter(*this, kp, kp.part.rank(ties, nulls, ascending, percentage), others, "Slot::rank");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::duplicated(bool keep_first, bool keep_last, const Policy::Kinds& kinds) const {
+Slot Slot::duplicated(bool keep_first, bool keep_last, const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::duplicated")) return duplicated(keep_first, keep_last);
   if (kinds.mixed == Policy::Mixed::ByKind) {
     const auto g = slot_kind_groups(*this, kinds);
@@ -680,6 +702,8 @@ Slot Slot::duplicated(bool keep_first, bool keep_last, const Policy::Kinds& kind
   const auto others = slot_others(kinds, SlotFamily::Measure, "Slot::duplicated");
   const auto kp = slot_kind_part(*this, kinds.kind);
   return slot_kind_scatter(*this, kp, kp.part.duplicated(keep_first, keep_last), others, "Slot::duplicated");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 // ---- Accessors (nt, tl, ts) with a mixed-kind choice. The accessor works on
@@ -748,22 +772,28 @@ Registry slot_kinds_accessor_registry(const Slot& base, const Policy::Kinds& kin
 
 } // namespace
 
-SlotNoteAccessor Slot::nt(const Policy::Kinds& kinds) const {
+SlotNoteAccessor Slot::nt(const Policy::Kinds& kinds) const try {
   slot_accessor_check(kinds, CellKind::Note, "Slot::nt");
   if (slot_policy_strict(*this, kinds, "Slot::nt")) return nt();
   return SlotNoteAccessor(*this, kinds);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotTimelineAccessor Slot::tl(const Policy::Kinds& kinds) const {
+SlotTimelineAccessor Slot::tl(const Policy::Kinds& kinds) const try {
   slot_accessor_check(kinds, CellKind::Timeline, "Slot::tl");
   if (slot_policy_strict(*this, kinds, "Slot::tl")) return tl();
   return SlotTimelineAccessor(*this, kinds);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotTimeSeriesAccessor Slot::ts(const Policy::Kinds& kinds) const {
+SlotTimeSeriesAccessor Slot::ts(const Policy::Kinds& kinds) const try {
   slot_accessor_check(kinds, CellKind::Series, "Slot::ts");
   if (slot_policy_strict(*this, kinds, "Slot::ts")) return ts();
   return SlotTimeSeriesAccessor(*this, kinds);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotNoteAccessor::SlotNoteAccessor(Slot base, Policy::Kinds kinds)
@@ -776,13 +806,13 @@ SlotTimeSeriesAccessor::SlotTimeSeriesAccessor(Slot base, Policy::Kinds kinds)
 // ---- Text comparisons, logic, bounded windows, describe, group.
 
 #define PLUSS_SLOT_KINDS_ONE(family, method, params, args)                      \
-  Slot Slot::method(PLUSS_SLOT_KINDS_UNPACK params) const {                     \
+  Slot Slot::method(PLUSS_SLOT_KINDS_UNPACK params) const try {  \
     if (slot_policy_strict(*this, kinds, "Slot::" #method)) return method args; \
     slot_reject_by_kind(kinds, "Slot::" #method);                               \
     const auto others = slot_others(kinds, family, "Slot::" #method);           \
     const auto kp = slot_kind_part(*this, kinds.kind);                          \
     return slot_kind_scatter(*this, kp, kp.part.method args, others, "Slot::" #method); \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
 PLUSS_SLOT_KINDS_ONE(SlotFamily::Measure, compare,
                      (std::string_view other, pluss::table::ShelfBinaryCompareOp op, const Policy::Kinds& kinds),
@@ -805,7 +835,7 @@ PLUSS_SLOT_KINDS_ONE(SlotFamily::Transform, bounded,
 #undef PLUSS_SLOT_KINDS_ONE
 
 #define PLUSS_SLOT_KINDS_LOGIC(method)                                          \
-  Slot Slot::method(const Slot& other, const Policy::Kinds& kinds) const {      \
+  Slot Slot::method(const Slot& other, const Policy::Kinds& kinds) const try {  \
     if (kinds.mixed == Policy::Mixed::Strict ||                                 \
         (slot_policy_strict(*this, kinds, "Slot::" #method) &&                  \
          slot_policy_strict(other, kinds, "Slot::" #method)))                   \
@@ -814,7 +844,7 @@ PLUSS_SLOT_KINDS_ONE(SlotFamily::Transform, bounded,
     const auto others = slot_others(kinds, SlotFamily::Measure, "Slot::" #method); \
     const auto pair = slot_kind_pair(*this, other, kinds.kind, "Slot::" #method); \
     return slot_kind_pair_scatter(*this, pair, pair.left.method(pair.right), others, "Slot::" #method); \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 PLUSS_SLOT_KINDS_LOGIC(land)
 PLUSS_SLOT_KINDS_LOGIC(rand)
 PLUSS_SLOT_KINDS_LOGIC(lor)
@@ -827,7 +857,7 @@ PLUSS_SLOT_KINDS_LOGIC(rxor)
 // chosen kind (or null) take part; a chosen value facing another kind of bound
 // gives null.
 #define PLUSS_SLOT_KINDS_BETWEEN(params, args)                                  \
-  Slot Slot::between(PLUSS_SLOT_KINDS_UNPACK params) const {                    \
+  Slot Slot::between(PLUSS_SLOT_KINDS_UNPACK params) const try {  \
     if (kinds.mixed == Policy::Mixed::Strict ||                                 \
         (slot_policy_strict(*this, kinds, "Slot::between") &&                   \
          slot_policy_strict(lo, kinds, "Slot::between") &&                      \
@@ -852,7 +882,7 @@ PLUSS_SLOT_KINDS_LOGIC(rxor)
     const auto hi_part = slot_subset(hi, pair.positions);                       \
     return slot_kind_pair_scatter(*this, pair, value.between(PLUSS_SLOT_KINDS_BETWEEN_ARGS args), \
                                   others, "Slot::between");                     \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 #define PLUSS_SLOT_KINDS_BETWEEN_ARGS(l, h, ...) lo_part, hi_part, __VA_ARGS__
 PLUSS_SLOT_KINDS_BETWEEN((const Slot& lo, const Slot& hi, bool inclusive, const Policy::Kinds& kinds),
                          (lo, hi, inclusive))
@@ -862,24 +892,28 @@ PLUSS_SLOT_KINDS_BETWEEN((const Slot& lo, const Slot& hi, bool include_left, boo
 #undef PLUSS_SLOT_KINDS_BETWEEN
 #undef PLUSS_SLOT_KINDS_BETWEEN_ARGS
 
-Slot Slot::describe(bool render, const Policy::Kinds& kinds) const {
+Slot Slot::describe(bool render, const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::describe")) return describe(render);
   slot_reject_by_kind(kinds, "Slot::describe");
   return slot_kind_part(*this, kinds.kind).part.describe(render);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotGroupBuilder Slot::group(const pluss::table::ShelfGroupOptions& options, const Policy::Kinds& kinds) const {
+SlotGroupBuilder Slot::group(const pluss::table::ShelfGroupOptions& options, const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::group")) return group(options);
   slot_reject_by_kind(kinds, "Slot::group");
   auto kp = slot_kind_part(*this, kinds.kind);
   auto builder = kp.part.group(options);
   builder.positions_.assign(kp.positions.begin(), kp.positions.end());
   return builder;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 // mode: Only gives the modes of one kind; ByKind gives each kind's modes, in
 // the kind order. Null cells belong to no kind, so ByKind needs drop_nulls.
-Slot Slot::mode(bool drop_nulls, const Policy::Kinds& kinds) const {
+Slot Slot::mode(bool drop_nulls, const Policy::Kinds& kinds) const try {
   if (slot_policy_strict(*this, kinds, "Slot::mode")) return mode(drop_nulls);
   if (kinds.mixed == Policy::Mixed::Only) return slot_kind_part(*this, kinds.kind).part.mode(drop_nulls);
   PLUSS_CHECK(drop_nulls, "Slot::mode: Policy::Mixed::ByKind leaves null cells out; pass drop_nulls = true");
@@ -891,6 +925,8 @@ Slot Slot::mode(bool drop_nulls, const Policy::Kinds& kinds) const {
     out = out ? out->append(m) : m;
   }
   return out ? *out : Slot(std::vector<detail::SlotCell>{});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 namespace detail {

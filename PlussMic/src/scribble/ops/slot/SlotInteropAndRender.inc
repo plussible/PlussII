@@ -1,8 +1,10 @@
-std::string Slot::to_string() const {
+std::string Slot::to_string() const try {
   return to_json();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-std::string Slot::to_json() const {
+std::string Slot::to_json() const try {
   if (!defined()) return "{ \"_type\": \"Slot\", \"defined\": false }";
   std::ostringstream oss;
   oss << "{\n";
@@ -20,6 +22,8 @@ std::string Slot::to_json() const {
   oss << "]\n";
   oss << "}";
   return oss.str();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 namespace detail {
@@ -101,46 +105,58 @@ void print_slot_(std::ostream& os, const Slot& slot) {
 
 }  // namespace
 
-const detail::SlotImpl& Slot::impl_ref_() const {
+const detail::SlotImpl& Slot::impl_ref_() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   return *impl_;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-bool Slot::named() const { return name_.has_value(); }
+bool Slot::named() const try { return name_.has_value(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-std::string Slot::name() const {
+std::string Slot::name() const try {
   PLUSS_CHECK(name_.has_value(), "Slot::name: name is not set");
   return *name_;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::name(std::string value) const {
+Slot Slot::name(std::string value) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(!value.empty(), "Slot::name(value): name must not be empty");
   Slot out = *this;
   out.name_ = std::move(value);
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 // A result that picks out some of this slot's cells keeps its name label and, when the cells it kept show no
 // payload (none left, or only nulls), this slot's payload, as a Shelf or a Stream keeps its kind.
-Slot Slot::keep_name_(Slot out) const {
+Slot Slot::keep_name_(Slot out) const try {
   out.name_ = name_;
   if (out.defined() && !slot_payload(out.state()) && kind() != SlotKind::Mixed) out.mut_impl_().declared_ = kind();
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::unname() const {
+Slot Slot::unname() const try {
   Slot out = *this;
   out.name_.reset();
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-detail::SlotImpl& Slot::mut_impl_() {
+detail::SlotImpl& Slot::mut_impl_() try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (impl_.use_count() > 1) {
     impl_ = pluss::msharp::make_intrusive<detail::SlotImpl>(impl_ref_());
   }
   return *impl_;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 std::ostream& operator<<(std::ostream& os, const Slot& slot) {

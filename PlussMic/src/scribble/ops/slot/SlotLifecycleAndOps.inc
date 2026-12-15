@@ -1,7 +1,7 @@
 Slot::Slot() = default;
 Slot::Slot(std::vector<Value> values)
     : impl_(pluss::msharp::make_intrusive<detail::SlotImpl>(std::move(values))) {}
-std::vector<detail::SlotCell> Slot::cells_of(std::span<const SlotValue> cells) {
+std::vector<detail::SlotCell> Slot::cells_of(std::span<const SlotValue> cells) try {
   std::vector<detail::SlotCell> out;
   out.reserve(cells.size());
   for (std::size_t i = 0; i < cells.size(); ++i) {
@@ -9,6 +9,8 @@ std::vector<detail::SlotCell> Slot::cells_of(std::span<const SlotValue> cells) {
     out.push_back(cells[i].cell());
   }
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 Slot::Slot(const pluss::Series& data, std::optional<pluss::Series> validity_mask)
     : Slot(from_shelf(pluss::table::Shelf(data, std::move(validity_mask)))) {}
@@ -21,7 +23,7 @@ Slot::Slot(const pluss::Duration& data, std::optional<pluss::Series> validity_ma
 Slot::Slot(std::vector<SlotValue> cells) : Slot(cells_of(cells)) {}
 Slot::Slot(std::initializer_list<SlotValue> cells)
     : Slot(cells_of(std::span<const SlotValue>(cells.begin(), cells.size()))) {}
-Slot Slot::of(Value cell) { return Slot(std::vector<Value>{std::move(cell)}); }
+Slot Slot::of(Value cell) try { return Slot(std::vector<Value>{std::move(cell)}); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
 namespace {
 // One-value Series cell of `dtype` holding `value` (the shape every Slot number cell has).
@@ -73,7 +75,7 @@ Slot::MixValue::MixValue(pluss::Timeline value) : value_(std::move(value)) {}
 Slot::MixValue::MixValue(pluss::Duration value) : value_(std::move(value)) {}
 Slot::MixValue::MixValue(pluss::null_t) : value_(pluss::series::null) {}
 
-Slot Slot::mix(std::initializer_list<MixValue> values) {
+Slot Slot::mix(std::initializer_list<MixValue> values) try {
   std::vector<Value> cells;
   cells.reserve(values.size());
   for (const auto& v : values) {
@@ -81,6 +83,8 @@ Slot Slot::mix(std::initializer_list<MixValue> values) {
     cells.push_back(v.value_.cell());
   }
   return Slot(std::move(cells));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 namespace detail {
@@ -99,12 +103,14 @@ Slot make_slot(SlotCell cell) { return Slot::of(std::move(cell)); }
 CellKind slot_state(const Slot& slot) { return slot.state(); }
 std::string payload_name(SlotKind kind) { return slot_payload_name(kind); }
 }  // namespace detail
-Slot Slot::from_shelf(const pluss::table::Shelf& shelf) {
+Slot Slot::from_shelf(const pluss::table::Shelf& shelf) try {
   PLUSS_CHECK(shelf.defined(), "Slot: cannot convert an undefined Shelf");
   auto out = shelf.size() < 32 ? slot_from_shelf_raw(shelf)
                                : Slot(pluss::msharp::make_intrusive<detail::SlotImpl>(shelf));
   out.impl_->declared_ = slot_payload_of_shelf(shelf);  // a typed column keeps its payload, empty or all null
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 Slot::Slot(const Slot& other) = default;
 Slot::Slot(Slot&& other) noexcept = default;
@@ -114,17 +120,19 @@ Slot::~Slot() = default;
 
 Slot::Slot(pluss::msharp::intrusive_ptr<detail::SlotImpl> impl) : impl_(std::move(impl)) {}
 
-bool Slot::defined() const noexcept { return static_cast<bool>(impl_); }
-bool Slot::unique() const noexcept { return defined() && impl_.use_count() == 1; }
+bool Slot::defined() const noexcept try { return static_cast<bool>(impl_); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+bool Slot::unique() const noexcept try { return defined() && impl_.use_count() == 1; } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-std::int64_t Slot::size() const {
+std::int64_t Slot::size() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   return static_cast<std::int64_t>(impl_ref_().size());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-std::int64_t Slot::ncases() const { return size(); }
+std::int64_t Slot::ncases() const try { return size(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-std::uint64_t Slot::stamp() const {
+std::uint64_t Slot::stamp() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   const auto mix = [](std::uint64_t h, std::uint64_t v) { return h ^ (v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2)); };
   std::uint64_t h = mix(0, static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(impl_.get())));
@@ -135,32 +143,42 @@ std::uint64_t Slot::stamp() const {
       h = mix(h, static_cast<std::uint64_t>(timeline->epoch_nanos().storage_version()));
   }
   return h;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-bool Slot::empty() const { return size() == 0; }
+bool Slot::empty() const try { return size() == 0; } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-std::pair<std::int64_t, std::int64_t> Slot::shape() const {
+std::pair<std::int64_t, std::int64_t> Slot::shape() const try {
   return {size(), 1};
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-CellKind Slot::state() const {
+CellKind Slot::state() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   return slot_profile(impl_ref_()).kind;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotKind Slot::kind() const {
+SlotKind Slot::kind() const try {
   // The payload the cells show; when they show none (empty, or only nulls), the payload of the typed column the
   // slot came from, else Mixed (a slot built cell by cell with no evidence can take any payload).
   if (const auto payload = slot_payload(state())) return *payload;
   return impl_ref_().declared_.value_or(SlotKind::Mixed);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-std::string Slot::ptype() const {
+std::string Slot::ptype() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   return slot_payload_name(kind());  // nulls are missing values inside a payload, never a payload
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::dtype() const {
+Slot Slot::dtype() const try {
   PLUSS_CHECK(defined(), "Slot::dtype: undefined handle");
   std::vector<Value> out;
   out.reserve(static_cast<std::size_t>(size()));
@@ -172,26 +190,34 @@ Slot Slot::dtype() const {
     }
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-const std::vector<detail::SlotCell>& Slot::values() const {
+const std::vector<detail::SlotCell>& Slot::values() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   return impl_ref_().values();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-const detail::SlotCell& Slot::at(std::int64_t i) const {
+const detail::SlotCell& Slot::at(std::int64_t i) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(i >= 0 && i < size(), "Slot::at: index out of bounds");
   return impl_ref_().at(static_cast<std::size_t>(i));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::value(std::int64_t i) const { return SlotValue(at(i)); }
+SlotValue Slot::value(std::int64_t i) const try { return SlotValue(at(i)); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-SlotValue Slot::value() const {
+SlotValue Slot::value() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(size() == 1, pluss::tils::OutputEngine::format(
                                "Slot::value: the slot has {} cells; pick one out first (slice, take, head)", size()));
   return SlotValue(at(0));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 // -- SlotValue ------------------------------------------------------------------------------------------------------
@@ -244,57 +270,71 @@ double SlotValue::to_dbl() const { return host().to_dbl(); }
 std::int64_t SlotValue::to_int() const { return host().to_int(); }
 std::string SlotValue::to_str() const { return host().to_str(); }
 
-Slot Slot::push(const SlotValue& value) const {
+Slot Slot::push(const SlotValue& value) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   auto out = *this;
   out.push_(value);
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot& Slot::push_(const SlotValue& value) {
+Slot& Slot::push_(const SlotValue& value) try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(value.defined(), "Slot::push: the value is undefined");
   validate_slot_cell(value.cell(), size());
   auto& impl = mut_impl_();
   impl.push(value.cell());
   return *this;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::head(std::int64_t n) const {
+Slot Slot::head(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   const auto clipped = std::clamp<std::int64_t>(n, 0, size());
   return slice(0, clipped);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::tail(std::int64_t n) const {
+Slot Slot::tail(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   const auto clipped = std::clamp<std::int64_t>(n, 0, size());
   return slice(size() - clipped, size());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::view(std::int64_t start, std::int64_t stop) const {
+Slot Slot::view(std::int64_t start, std::int64_t stop) const try {
   return slice(start, stop);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::top(std::int64_t n) const {
+Slot Slot::top(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Slot::top: undefined handle");
   if (empty()) return *this;
   const auto family = state();
   PLUSS_CHECK(family != CellKind::Mixed && family != CellKind::Null,
               "Slot::top requires one comparable payload kind");
   return slot_from_shelf(slot_family_shelf(*this, family, "Slot::top").top(n));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::bottom(std::int64_t n) const {
+Slot Slot::bottom(std::int64_t n) const try {
   PLUSS_CHECK(defined(), "Slot::bottom: undefined handle");
   if (empty()) return *this;
   const auto family = state();
   PLUSS_CHECK(family != CellKind::Mixed && family != CellKind::Null,
               "Slot::bottom requires one comparable payload kind");
   return slot_from_shelf(slot_family_shelf(*this, family, "Slot::bottom").bottom(n));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::slice(std::int64_t start, std::int64_t stop) const {
+Slot Slot::slice(std::int64_t start, std::int64_t stop) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   const auto [s, e] = normalize_slice(start, stop, size());
   std::vector<Value> out;
@@ -303,9 +343,11 @@ Slot Slot::slice(std::int64_t start, std::int64_t stop) const {
     out.push_back(at(i));
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::take(std::span<const std::int64_t> indices) const {
+Slot Slot::take(std::span<const std::int64_t> indices) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (impl_ref_().is_packed()) return keep_name_(Slot(impl_ref_().gather(indices)));
   std::vector<Value> out;
@@ -314,39 +356,51 @@ Slot Slot::take(std::span<const std::int64_t> indices) const {
     out.push_back(at(idx));
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::sample(std::int64_t n) const {
+Slot Slot::sample(std::int64_t n) const try {
   return sample(n, std::random_device{}(), false);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::sample(std::int64_t n, std::uint64_t random_state, bool replace) const {
+Slot Slot::sample(std::int64_t n, std::uint64_t random_state, bool replace) const try {
   PLUSS_CHECK(defined(), "Slot::sample: undefined handle");
   const auto rows = slot_sample_rows(size(), n, random_state, replace);
   return take(rows);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::sample_fraction_(double frac, std::optional<std::uint64_t> random_state,
-                            bool replace) const {
+                            bool replace) const try {
   PLUSS_CHECK(defined(), "Slot::sample: undefined handle");
   PLUSS_CHECK(std::isfinite(frac), "Slot::sample: frac must be finite");
   PLUSS_CHECK(frac >= 0.0, "Slot::sample: frac must be >= 0");
   PLUSS_CHECK(replace || frac <= 1.0, "Slot::sample: frac > 1 requires replace = true");
   const auto draw = static_cast<std::int64_t>(std::llround(frac * static_cast<double>(size())));
   return sample(draw, random_state.value_or(std::random_device{}()), replace);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::shuffle(std::optional<std::uint64_t> random_state) const {
+Slot Slot::shuffle(std::optional<std::uint64_t> random_state) const try {
   PLUSS_CHECK(defined(), "Slot::shuffle: undefined handle");
   const auto rows = slot_sample_rows(size(), std::nullopt, random_state, false);
   return take(rows);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::append(const Slot& other) const {
+Slot Slot::append(const Slot& other) const try {
   return concat(other);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::shift(std::int64_t periods) const {
+Slot Slot::shift(std::int64_t periods) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   const auto family = state();
   if (family != CellKind::Mixed && family != CellKind::Null && family != CellKind::Empty) {
@@ -360,26 +414,34 @@ Slot Slot::shift(std::int64_t periods) const {
     if (source >= 0 && source < n) out[static_cast<std::size_t>(i)] = at(source);
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::arrange(bool ascending, bool nulls_last) const {
+Slot Slot::arrange(bool ascending, bool nulls_last) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   const auto family = state();
   PLUSS_CHECK(family != CellKind::Mixed && family != CellKind::Null && family != CellKind::Empty,
               "Slot::arrange requires one non-null payload kind");
   return slot_from_shelf(
       slot_family_shelf(*this, family, "Slot::arrange").arrange(ascending, nulls_last));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::sort(bool ascending, bool nulls_last) const {
+Slot Slot::sort(bool ascending, bool nulls_last) const try {
   return arrange(ascending, nulls_last);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotGroupBuilder Slot::group(const pluss::table::ShelfGroupOptions& options) const {
+SlotGroupBuilder Slot::group(const pluss::table::ShelfGroupOptions& options) const try {
   PLUSS_CHECK(defined(), "Slot::group: undefined handle");
   PLUSS_CHECK(state() != CellKind::Mixed && state() != CellKind::Null,
               "Slot::group: requires one payload kind");
   return SlotGroupBuilder(*this, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotGroupBuilder::SlotGroupBuilder(Slot value, pluss::table::ShelfGroupOptions options)
@@ -434,11 +496,13 @@ PLUSS_SLOT_GROUP_TERMINAL(var)
 PLUSS_SLOT_GROUP_TERMINAL(mode)
 #undef PLUSS_SLOT_GROUP_TERMINAL
 
-Slot Slot::describe(bool render) const {
+Slot Slot::describe(bool render) const try {
   PLUSS_CHECK(defined(), "Slot::describe: undefined handle");
   PLUSS_CHECK(state() != CellKind::Mixed && state() != CellKind::Null,
               "Slot::describe: requires one payload kind");
   return Slot::from_shelf(tabelize().describe(render));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Registry Slot::extract(
@@ -454,7 +518,7 @@ Registry Slot::regify(std::string_view field) const {
       {field.empty() ? std::string("x") : std::string(field), *this}});
 }
 
-std::string Slot::info_string() const {
+std::string Slot::info_string() const try {
   PLUSS_CHECK(defined(), "Slot::info_string: undefined handle");
   std::ostringstream out;
   out << "Slot Info\n  size: " << size() << "\n  kind: " << ptype();
@@ -466,24 +530,32 @@ std::string Slot::info_string() const {
       out << "\n  " << type << ": " << count;
   }
   return out.str();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-void Slot::info() const { info(std::cout); }
-void Slot::info(std::ostream& os) const { os << info_string() << '\n'; }
+void Slot::info() const try { info(std::cout); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+void Slot::info(std::ostream& os) const try { os << info_string() << '\n'; } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-pluss::kindle::StreamPlotAccessor Slot::plot() const {
+pluss::kindle::StreamPlotAccessor Slot::plot() const try {
   PLUSS_CHECK(defined(), "Slot::plot: undefined handle");
   return pluss::kindle::Stream::from_shelf(tabelize()).plot();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-pluss::kindle::StreamPlotAccessor Slot::plot(const pluss::table::DataFramePlotOptions& options) const {
+pluss::kindle::StreamPlotAccessor Slot::plot(const pluss::table::DataFramePlotOptions& options) const try {
   PLUSS_CHECK(defined(), "Slot::plot: undefined handle");
   return pluss::kindle::Stream::from_shelf(tabelize()).plot(options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotTimeSeriesAccessor Slot::ts() const {
+SlotTimeSeriesAccessor Slot::ts() const try {
   PLUSS_CHECK(defined(), "Slot::ts: undefined handle");
   return SlotTimeSeriesAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotTimeSeriesAccessor::SlotTimeSeriesAccessor(Slot base) : base_(std::move(base)) {}
@@ -634,7 +706,7 @@ std::vector<bool> slot_condition_hits(const pluss::table::Shelf& condition,
 }
 }
 
-Slot Slot::put(const pluss::table::Shelf& bool_mask, const Slot& replacement) const {
+Slot Slot::put(const pluss::table::Shelf& bool_mask, const Slot& replacement) const try {
   PLUSS_CHECK(defined() && replacement.defined(), "Slot::put: undefined handle");
   PLUSS_CHECK(replacement.size() == 1 || replacement.size() == size(),
               "Slot::put: replacement must have one cell or match target length");
@@ -648,21 +720,29 @@ Slot Slot::put(const pluss::table::Shelf& bool_mask, const Slot& replacement) co
     if (hits[static_cast<std::size_t>(i)])
       out[static_cast<std::size_t>(i)] = replacement.at(replacement.size() == 1 ? 0 : i);
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::put(const pluss::table::Shelf& mask, double value) const {
+Slot Slot::put(const pluss::table::Shelf& mask, double value) const try {
   return put(mask, Slot::of(pluss::make_series(std::vector<double>{value})));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
-Slot Slot::put(const pluss::table::Shelf& mask, std::string_view value) const {
+Slot Slot::put(const pluss::table::Shelf& mask, std::string_view value) const try {
   return put(mask, Slot::of(pluss::make_note(std::vector<std::string>{std::string(value)})));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
-Slot Slot::put(const pluss::table::Shelf& mask, pluss::null_t) const {
+Slot Slot::put(const pluss::table::Shelf& mask, pluss::null_t) const try {
   return put(mask, Slot::of(std::monostate{}));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> conditions,
                   pluss::msharp::RangeView::Of<Slot> choices,
-                  const Slot& default_value) {
+                  const Slot& default_value) try {
   PLUSS_CHECK(!conditions.empty() && conditions.size() == choices.size(),
               "Slot::select: conditions and choices must have the same nonzero count");
   PLUSS_CHECK(default_value.defined(), "Slot::select: default is undefined");
@@ -696,23 +776,33 @@ Slot Slot::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> conditions,
     out.push_back(source.at(source.size() == 1 ? 0 : i));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::interp(std::int64_t limit) const {
+Slot Slot::interp(std::int64_t limit) const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::interp").interp(limit));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::replace(double from, double to) const {
+Slot Slot::replace(double from, double to) const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::replace").replace(from, to));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
-Slot Slot::replace(double from, pluss::null_t to) const {
+Slot Slot::replace(double from, pluss::null_t to) const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::replace").replace(from, to));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
-Slot Slot::replace(pluss::null_t from, double to) const {
+Slot Slot::replace(pluss::null_t from, double to) const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::replace").replace(from, to));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::ffill(std::int64_t limit) const {
+Slot Slot::ffill(std::int64_t limit) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(limit >= -1, "Slot::ffill: limit must be -1 or >= 0");
   const auto family = state();
@@ -732,9 +822,11 @@ Slot Slot::ffill(std::int64_t limit) const {
     }
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::bfill(std::int64_t limit) const {
+Slot Slot::bfill(std::int64_t limit) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(limit >= -1, "Slot::bfill: limit must be -1 or >= 0");
   const auto family = state();
@@ -755,9 +847,11 @@ Slot Slot::bfill(std::int64_t limit) const {
     }
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::filter(const std::function<bool(const SlotValue&)>& predicate) const {
+Slot Slot::filter(const std::function<bool(const SlotValue&)>& predicate) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(static_cast<bool>(predicate), "Slot::filter: predicate is empty");
   std::vector<Value> out;
@@ -766,18 +860,22 @@ Slot Slot::filter(const std::function<bool(const SlotValue&)>& predicate) const 
     if (predicate(SlotValue(v))) out.push_back(v);
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::filter(const pluss::table::Shelf& bool_mask) const {
+Slot Slot::filter(const pluss::table::Shelf& bool_mask) const try {
   PLUSS_CHECK(defined(), "Slot::filter: undefined handle");
   std::vector<std::int64_t> rows(static_cast<std::size_t>(size()));
   std::iota(rows.begin(), rows.end(), std::int64_t{0});
   const auto selected = pluss::table::Shelf(pluss::make_series(std::move(rows)))
                             .filter(bool_mask).as_series().host<std::int64_t>();
   return take(selected);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::transform(const std::function<SlotValue(const SlotValue&)>& fn) const {
+Slot Slot::transform(const std::function<SlotValue(const SlotValue&)>& fn) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Slot::transform: fn is empty");
   std::vector<Value> out;
@@ -788,9 +886,11 @@ Slot Slot::transform(const std::function<SlotValue(const SlotValue&)>& fn) const
     out.push_back(made.cell());
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::map(const std::function<SlotValue(const SlotValue&)>& fn) const {
+Slot Slot::map(const std::function<SlotValue(const SlotValue&)>& fn) const try {
   PLUSS_CHECK(defined(), "Slot::map: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Slot::map: callback is empty");
   std::vector<Value> out;
@@ -805,18 +905,22 @@ Slot Slot::map(const std::function<SlotValue(const SlotValue&)>& fn) const {
     out.push_back(made.cell());
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::flow(const std::function<Slot(const Slot&)>& fn) const {
+Slot Slot::flow(const std::function<Slot(const Slot&)>& fn) const try {
   PLUSS_CHECK(defined(), "Slot::flow: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Slot::flow: callback is empty");
   auto out = fn(*this);
   PLUSS_CHECK(out.defined(), "Slot::flow: callback returned undefined");
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::fold(const std::function<Slot(const Slot&)>& fn,
-                pluss::table::ResultShape shape) const {
+                pluss::table::ResultShape shape) const try {
   PLUSS_CHECK(static_cast<bool>(fn), "Slot::fold: callback is empty");
   auto out = flow(fn);
   if (shape == pluss::table::ResultShape::Reduce) {
@@ -826,14 +930,18 @@ Slot Slot::fold(const std::function<Slot(const Slot&)>& fn,
                 "Slot::fold: Preserve requires input length");
   }
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::transform(const std::function<Slot(const Slot&)>& fn,
-                     pluss::table::ResultShape shape) const {
+                     pluss::table::ResultShape shape) const try {
   return fold(fn, shape);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::concat(const Slot& other) const {
+Slot Slot::concat(const Slot& other) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(other.defined(), "Slot::concat: other slot is undefined");
   if (impl_ref_().is_packed() && other.impl_ref_().is_packed())
@@ -843,9 +951,11 @@ Slot Slot::concat(const Slot& other) const {
   out.insert(out.end(), values().begin(), values().end());
   out.insert(out.end(), other.values().begin(), other.values().end());
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-std::unordered_map<std::string, std::int64_t> Slot::type_counts() const {
+std::unordered_map<std::string, std::int64_t> Slot::type_counts() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   std::unordered_map<std::string, std::int64_t> out;
   out.reserve(values().size());
@@ -853,9 +963,11 @@ std::unordered_map<std::string, std::int64_t> Slot::type_counts() const {
     out[value_type_name(v)] += 1;
   }
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::isnull() const {
+Slot Slot::isnull() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::isnull").isnull());
@@ -866,9 +978,11 @@ Slot Slot::isnull() const {
     out.push_back(bool_slot_value(slot_value_isnull(value)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::notnull() const {
+Slot Slot::notnull() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::notnull").notnull());
@@ -879,9 +993,11 @@ Slot Slot::notnull() const {
     out.push_back(bool_slot_value(!slot_value_isnull(value)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::invalid() const {
+Slot Slot::invalid() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::invalid").invalid());
@@ -892,9 +1008,11 @@ Slot Slot::invalid() const {
     out.push_back(bool_slot_value(slot_value_invalid(value)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::isnan() const {
+Slot Slot::isnan() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::isnan").isnan());
@@ -905,9 +1023,11 @@ Slot Slot::isnan() const {
     out.push_back(bool_slot_value(slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::Nan)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::notnan() const {
+Slot Slot::notnan() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::notnan").notnan());
@@ -918,9 +1038,11 @@ Slot Slot::notnan() const {
     out.push_back(bool_slot_value(!slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::Nan)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::isinf() const {
+Slot Slot::isinf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::isinf").isinf());
@@ -931,9 +1053,11 @@ Slot Slot::isinf() const {
     out.push_back(bool_slot_value(slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::Inf)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::isposinf() const {
+Slot Slot::isposinf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::isposinf").isposinf());
@@ -944,9 +1068,11 @@ Slot Slot::isposinf() const {
     out.push_back(bool_slot_value(slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::PosInf)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::isneginf() const {
+Slot Slot::isneginf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::isneginf").isneginf());
@@ -957,38 +1083,48 @@ Slot Slot::isneginf() const {
     out.push_back(bool_slot_value(slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::NegInf)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-std::int64_t Slot::nnull() const {
+std::int64_t Slot::nnull() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   return static_cast<std::int64_t>(std::count_if(values().begin(), values().end(), slot_value_isnull));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-std::int64_t Slot::nnan() const {
+std::int64_t Slot::nnan() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) return slot_family_shelf(*this, state(), "Slot::nnan").nnan();
   return static_cast<std::int64_t>(std::count_if(values().begin(), values().end(), [](const Value& value) {
     return slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::Nan);
   }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-std::int64_t Slot::nposinf() const {
+std::int64_t Slot::nposinf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) return slot_family_shelf(*this, state(), "Slot::nposinf").nposinf();
   return static_cast<std::int64_t>(std::count_if(values().begin(), values().end(), [](const Value& value) {
     return slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::PosInf);
   }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-std::int64_t Slot::nneginf() const {
+std::int64_t Slot::nneginf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) return slot_family_shelf(*this, state(), "Slot::nneginf").nneginf();
   return static_cast<std::int64_t>(std::count_if(values().begin(), values().end(), [](const Value& value) {
     return slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::NegInf);
   }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::notinf() const {
+Slot Slot::notinf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::notinf").notinf());
@@ -999,13 +1135,17 @@ Slot Slot::notinf() const {
     out.push_back(bool_slot_value(!slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::Inf)));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::isfinite() const {
+Slot Slot::isfinite() const try {
   return slot_from_shelf(slot_numeric_shelf(*this, "Slot::isfinite").isfinite());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::dropnan() const {
+Slot Slot::dropnan() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return keep_name_(slot_from_shelf(slot_family_shelf(*this, state(), "Slot::dropnan").dropnan()));
@@ -1016,9 +1156,11 @@ Slot Slot::dropnan() const {
     if (!slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::Nan)) out.push_back(value);
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::dropinvalid() const {
+Slot Slot::dropinvalid() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return keep_name_(slot_from_shelf(slot_family_shelf(*this, state(), "Slot::dropinvalid").dropinvalid()));
@@ -1029,14 +1171,18 @@ Slot Slot::dropinvalid() const {
     if (!slot_value_invalid(value)) out.push_back(value);
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillinvalid(const pluss::mic::FillValue& fill_value) const {
+Slot Slot::fillinvalid(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Slot::fillinvalid");
   return fillnull(value).fillnan(value).fillinf(value);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::dropinf() const {
+Slot Slot::dropinf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return keep_name_(slot_from_shelf(slot_family_shelf(*this, state(), "Slot::dropinf").dropinf()));
@@ -1047,9 +1193,11 @@ Slot Slot::dropinf() const {
     if (!slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::Inf)) out.push_back(value);
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::dropposinf() const {
+Slot Slot::dropposinf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return keep_name_(slot_from_shelf(slot_family_shelf(*this, state(), "Slot::dropposinf").dropposinf()));
@@ -1060,9 +1208,11 @@ Slot Slot::dropposinf() const {
     if (!slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::PosInf)) out.push_back(value);
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::dropneginf() const {
+Slot Slot::dropneginf() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return keep_name_(slot_from_shelf(slot_family_shelf(*this, state(), "Slot::dropneginf").dropneginf()));
@@ -1073,9 +1223,11 @@ Slot Slot::dropneginf() const {
     if (!slot_value_has_nonfinite(value, pluss::table::nonfinite::Kind::NegInf)) out.push_back(value);
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillnan(const pluss::mic::FillValue& fill_value) const {
+Slot Slot::fillnan(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Slot::fillnan");
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
@@ -1087,9 +1239,11 @@ Slot Slot::fillnan(const pluss::mic::FillValue& fill_value) const {
     out.push_back(slot_value_fill_nonfinite(cell, pluss::table::nonfinite::Kind::Nan, value));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillinf(const pluss::mic::FillValue& fill_value) const {
+Slot Slot::fillinf(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Slot::fillinf");
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
@@ -1101,9 +1255,11 @@ Slot Slot::fillinf(const pluss::mic::FillValue& fill_value) const {
     out.push_back(slot_value_fill_nonfinite(cell, pluss::table::nonfinite::Kind::Inf, value));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillposinf(const pluss::mic::FillValue& fill_value) const {
+Slot Slot::fillposinf(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Slot::fillposinf");
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
@@ -1115,9 +1271,11 @@ Slot Slot::fillposinf(const pluss::mic::FillValue& fill_value) const {
     out.push_back(slot_value_fill_nonfinite(cell, pluss::table::nonfinite::Kind::PosInf, value));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillneginf(const pluss::mic::FillValue& fill_value) const {
+Slot Slot::fillneginf(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Slot::fillneginf");
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
@@ -1129,47 +1287,57 @@ Slot Slot::fillneginf(const pluss::mic::FillValue& fill_value) const {
     out.push_back(slot_value_fill_nonfinite(cell, pluss::table::nonfinite::Kind::NegInf, value));
   }
   return Slot(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillnull(double value) const {
+Slot Slot::fillnull(double value) const try {
   return fill_slot_nulls(
       *this,
       pluss::table::ShelfCastTarget::Series,
       "Slot::fillnull(double)",
       scalar_fill_value_for_target(pluss::table::ShelfCastTarget::Series, value, {}, nullptr, nullptr));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillnull(std::string_view value) const {
+Slot Slot::fillnull(std::string_view value) const try {
   return fill_slot_nulls(
       *this,
       pluss::table::ShelfCastTarget::Note,
       "Slot::fillnull(string)",
       scalar_fill_value_for_target(pluss::table::ShelfCastTarget::Note, 0.0, value, nullptr, nullptr));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillnull(const pluss::Timeline& value) const {
+Slot Slot::fillnull(const pluss::Timeline& value) const try {
   return fill_slot_nulls(
       *this,
       pluss::table::ShelfCastTarget::Timeline,
       "Slot::fillnull(Timeline)",
       scalar_fill_value_for_target(pluss::table::ShelfCastTarget::Timeline, 0.0, {}, &value, nullptr));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::fillnull(const pluss::Duration& value) const {
+Slot Slot::fillnull(const pluss::Duration& value) const try {
   return fill_slot_nulls(
       *this,
       pluss::table::ShelfCastTarget::Duration,
       "Slot::fillnull(Duration)",
       scalar_fill_value_for_target(pluss::table::ShelfCastTarget::Duration,
                                    0.0, {}, nullptr, &value));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot& Slot::fillnull_(double value) { return *this = fillnull(value); }
-Slot& Slot::fillnull_(std::string_view value) { return *this = fillnull(value); }
-Slot& Slot::fillnull_(const pluss::Timeline& value) { return *this = fillnull(value); }
-Slot& Slot::fillnull_(const pluss::Duration& value) { return *this = fillnull(value); }
+Slot& Slot::fillnull_(double value) try { return *this = fillnull(value); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+Slot& Slot::fillnull_(std::string_view value) try { return *this = fillnull(value); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+Slot& Slot::fillnull_(const pluss::Timeline& value) try { return *this = fillnull(value); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+Slot& Slot::fillnull_(const pluss::Duration& value) try { return *this = fillnull(value); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-Slot Slot::dropnull() const {
+Slot Slot::dropnull() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return keep_name_(slot_from_shelf(slot_family_shelf(*this, state(), "Slot::dropnull").dropnull()));
@@ -1181,40 +1349,56 @@ Slot Slot::dropnull() const {
     if (!missing) out.push_back(value);
   }
   return keep_name_(Slot(std::move(out)));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::distinct(pluss::kindle::DistinctOptions options) const {
+Slot Slot::distinct(pluss::kindle::DistinctOptions options) const try {
   return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::distinct").distinct(options.dropnull));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::freq(pluss::kindle::FreqOptions options) const {
+Slot Slot::freq(pluss::kindle::FreqOptions options) const try {
   return slot_from_shelf(pluss::table::detail::freq_count_shelf(
       slot_family_shelf(*this, state(), "Slot::freq"), options.top, options.dropnull, "freq"));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::ndistinct(pluss::kindle::DistinctOptions options) const {
+SlotValue Slot::ndistinct(pluss::kindle::DistinctOptions options) const try {
   return SlotValue(slot_value_from_shelf_payload(slot_family_shelf(*this, state(), "Slot::ndistinct")
                              .ndistinct(options.dropnull).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotCastAccessor Slot::cast() const {
+SlotCastAccessor Slot::cast() const try {
   return SlotCastAccessor(*this, {});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotCastAccessor Slot::cast(const pluss::table::ShelfCastOptions& options) const {
+SlotCastAccessor Slot::cast(const pluss::table::ShelfCastOptions& options) const try {
   return SlotCastAccessor(*this, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotNoteAccessor Slot::nt() const {
+SlotNoteAccessor Slot::nt() const try {
   return SlotNoteAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotTimelineAccessor Slot::tl() const {
+SlotTimelineAccessor Slot::tl() const try {
   return SlotTimelineAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::cast(pluss::table::ShelfCastTarget target,
-                const pluss::table::ShelfCastOptions& options) const {
+                const pluss::table::ShelfCastOptions& options) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (streamable()) {
     return slot_from_shelf(cast_shelf(slot_family_shelf(*this, state(), "Slot::cast"), target, options));
@@ -1229,22 +1413,30 @@ Slot Slot::cast(pluss::table::ShelfCastTarget target,
   return slot_map_mixed_shelf(*this, "Slot::cast", [&](const pluss::table::Shelf& shelf) {
     return cast_shelf(shelf, target, options);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::astype(pluss::codem::ScalarType dtype) const {
+Slot Slot::astype(pluss::codem::ScalarType dtype) const try {
   return cast(pluss::table::ShelfCastTarget::Series,
               pluss::table::ShelfCastOptions{.series_dtype = dtype});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::sum() const {
+SlotValue Slot::sum() const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::sum").sum().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::prod() const {
+SlotValue Slot::prod() const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::prod").prod().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::count(bool count_true) const {
+SlotValue Slot::count(bool count_true) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (state() == CellKind::Empty || state() == CellKind::Null) {
     PLUSS_CHECK(count_true, "Slot::count(false) requires Bool Series cells");
@@ -1254,142 +1446,190 @@ SlotValue Slot::count(bool count_true) const {
               "Slot::count: mixed kinds have no shared count semantics");
   return SlotValue(slot_value_from_shelf_payload(
       slot_family_shelf(*this, state(), "Slot::count").count(count_true).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::any(bool skipnull) const {
+SlotValue Slot::any(bool skipnull) const try {
   return SlotValue(slot_value_from_shelf_payload(
       slot_numeric_shelf(*this, "Slot::any").any(skipnull).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::all(bool skipnull) const {
+SlotValue Slot::all(bool skipnull) const try {
   return SlotValue(slot_value_from_shelf_payload(
       slot_numeric_shelf(*this, "Slot::all").all(skipnull).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::mean() const {
+SlotValue Slot::mean() const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::mean").mean().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::median() const {
+SlotValue Slot::median() const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::median").median().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::percentiles(pluss::msharp::RangeView::Double points,
-                       std::int64_t min_count) const {
+                       std::int64_t min_count) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::percentiles").percentiles(points, min_count));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::mode(bool drop_nulls) const {
+Slot Slot::mode(bool drop_nulls) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(state() != CellKind::Mixed && state() != CellKind::Empty && state() != CellKind::Null,
               "Slot::mode requires one non-null payload kind");
   return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::mode").mode(drop_nulls));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::rank(pluss::table::RankTieRule ties,
                 pluss::table::RankNullRule nulls,
                 bool ascending,
-                bool percentage) const {
+                bool percentage) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::rank").rank(ties, nulls, ascending, percentage));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::duplicated(bool keep_first, bool keep_last) const {
+Slot Slot::duplicated(bool keep_first, bool keep_last) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   PLUSS_CHECK(state() != CellKind::Mixed && state() != CellKind::Empty && state() != CellKind::Null,
               "Slot::duplicated requires one non-null payload kind");
   return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::duplicated")
                              .duplicated(keep_first, keep_last));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::repeated() const {
+Slot Slot::repeated() const try {
   PLUSS_CHECK(defined(), "Slot::repeated: undefined handle");
   PLUSS_CHECK(state() != CellKind::Mixed && state() != CellKind::Empty && state() != CellKind::Null,
               "Slot::repeated requires one non-null payload kind");
   return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::repeated").repeated());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::var(bool unbiased) const {
+SlotValue Slot::var(bool unbiased) const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::var").var(unbiased).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::var(const pluss::table::StatisticOptions& options) const {
+SlotValue Slot::var(const pluss::table::StatisticOptions& options) const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::var").var(options).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::std(bool unbiased) const {
+SlotValue Slot::std(bool unbiased) const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::std").std(unbiased).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::std(const pluss::table::StatisticOptions& options) const {
+SlotValue Slot::std(const pluss::table::StatisticOptions& options) const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::std").std(options).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::min() const {
+SlotValue Slot::min() const try {
   const auto family = state();
   const auto shelf = family == CellKind::Series
                          ? slot_numeric_shelf(*this, "Slot::min")
                          : slot_family_shelf(*this, family, "Slot::min");
   return SlotValue(slot_value_from_shelf_payload(shelf.min().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::max() const {
+SlotValue Slot::max() const try {
   const auto family = state();
   const auto shelf = family == CellKind::Series
                          ? slot_numeric_shelf(*this, "Slot::max")
                          : slot_family_shelf(*this, family, "Slot::max");
   return SlotValue(slot_value_from_shelf_payload(shelf.max().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::csmin() const {
+SlotValue Slot::csmin() const try {
   const auto family = state();
   return SlotValue(slot_value_from_shelf_payload(
       slot_family_shelf(*this, family, "Slot::csmin").csmin().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::csmax() const {
+SlotValue Slot::csmax() const try {
   const auto family = state();
   return SlotValue(slot_value_from_shelf_payload(
       slot_family_shelf(*this, family, "Slot::csmax").csmax().shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::abs() const {
+Slot Slot::abs() const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::abs").abs());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::clip(double min_value, double max_value) const {
+Slot Slot::clip(double min_value, double max_value) const try {
   PLUSS_CHECK(min_value <= max_value, "Slot::clip: min_value must not be above max_value");
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::clip").clip(min_value, max_value));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::log() const {
+Slot Slot::log() const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::log").log());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::exp() const {
+Slot Slot::exp() const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::exp").exp());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::add(double other) const {
+Slot Slot::add(double other) const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::add").add(other));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::add(const Slot& other) const {
+Slot Slot::add(const Slot& other) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::add")
           .add(slot_numeric_shelf(other, "Slot::add")));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 #define PLUSS_SLOT_NUMERIC_BINARY(method)                                      \
-  Slot Slot::method(double other) const {                                      \
+  Slot Slot::method(double other) const try {  \
     return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::" #method) \
                                        .method(other));                        \
-  }                                                                            \
-  Slot Slot::method(const Slot& other) const {                                  \
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }  \
+  Slot Slot::method(const Slot& other) const try {  \
     return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::" #method) \
                                        .method(slot_numeric_shelf(other, "Slot::" #method))); \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
 PLUSS_SLOT_NUMERIC_BINARY(sub)
 PLUSS_SLOT_NUMERIC_BINARY(mul)
@@ -1409,80 +1649,102 @@ PLUSS_SLOT_NUMERIC_BINARY(rpow)
 
 #undef PLUSS_SLOT_NUMERIC_BINARY
 
-Slot Slot::round(std::int64_t decimals) const {
+Slot Slot::round(std::int64_t decimals) const try {
   return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::round").round(decimals));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::bucketize(pluss::msharp::RangeView::Double bins,
                      pluss::msharp::RangeView::Int labels,
                      bool right,
-                     bool include_lowest) const {
+                     bool include_lowest) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::bucketize")
           .bucketize(bins, labels, right, include_lowest));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::window(std::int64_t width, pluss::table::ShelfWindowOp op,
-                  std::int64_t min_periods) const {
+                  std::int64_t min_periods) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::window")
           .window(width, op, min_periods));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::weigh(pluss::msharp::RangeView::Double weights,
                  pluss::table::WindowStatistic statistic,
-                 std::int64_t min_count) const {
+                 std::int64_t min_count) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::weigh").weigh(weights, statistic, min_count));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::bounded(const pluss::table::WindowBoundsFn& bounds,
                    pluss::table::WindowStatistic statistic,
-                   const pluss::table::WindowOptions& options) const {
+                   const pluss::table::WindowOptions& options) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::bounded").bounded(bounds, statistic, options));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-double Slot::corr(const Slot& other, pluss::table::ShelfCorrMethod method) const {
+double Slot::corr(const Slot& other, pluss::table::ShelfCorrMethod method) const try {
   return slot_numeric_shelf(*this, "Slot::corr")
       .corr(slot_numeric_shelf(other, "Slot::corr"), method);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::corr_with(const Slot& other,
                      pluss::table::ShelfCorrMethod method,
-                     std::int64_t min_count) const {
+                     std::int64_t min_count) const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::corr_with")
       .corr_with(slot_numeric_shelf(other, "Slot::corr_with"), method, min_count).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::covar(const Slot& other,
-                 const pluss::table::StatisticOptions& options) const {
+                 const pluss::table::StatisticOptions& options) const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::covar")
       .covar(slot_numeric_shelf(other, "Slot::covar"), options).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::matmul(const Slot& other) const {
+SlotValue Slot::matmul(const Slot& other) const try {
   return SlotValue(slot_value_from_shelf_payload(slot_numeric_shelf(*this, "Slot::matmul")
       .matmul(slot_numeric_shelf(other, "Slot::matmul")).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::compare(double other, pluss::table::ShelfBinaryCompareOp op) const {
+Slot Slot::compare(double other, pluss::table::ShelfBinaryCompareOp op) const try {
   // Equality on a mixed Slot: a cell of another kind is simply not equal.
   if (slot_is_equality(op) && state() == CellKind::Mixed)
     return slot_mixed_equality(*this, CellKind::Series, op == pluss::table::ShelfBinaryCompareOp::Ne,
                                [&](const Slot& part) { return part.compare(other, op); });
   return slot_from_shelf(slot_numeric_shelf(*this, "Slot::compare").compare(other, op));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::compare(std::string_view other, pluss::table::ShelfBinaryCompareOp op) const {
+Slot Slot::compare(std::string_view other, pluss::table::ShelfBinaryCompareOp op) const try {
   const auto family = state();
   if (slot_is_equality(op) && family == CellKind::Mixed)
     return slot_mixed_equality(*this, CellKind::Note, op == pluss::table::ShelfBinaryCompareOp::Ne,
                                [&](const Slot& part) { return part.compare(other, op); });
   return slot_from_shelf(slot_family_shelf(*this, family, "Slot::compare").compare(other, op));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::compare(const Slot& other, pluss::table::ShelfBinaryCompareOp op) const {
+Slot Slot::compare(const Slot& other, pluss::table::ShelfBinaryCompareOp op) const try {
   const auto family = state();
   if (slot_is_equality(op) && (family == CellKind::Mixed || other.state() == CellKind::Mixed ||
                                (family != other.state() && family != CellKind::Null &&
@@ -1491,6 +1753,8 @@ Slot Slot::compare(const Slot& other, pluss::table::ShelfBinaryCompareOp op) con
   PLUSS_CHECK(family == other.state(), "Slot::compare: operands must have the same payload kind");
   return slot_from_shelf(slot_family_shelf(*this, family, "Slot::compare")
                              .compare(slot_family_shelf(other, family, "Slot::compare"), op));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 #define PLUSS_SLOT_NAMED_COMPARE(method, op)                               \
@@ -1507,10 +1771,10 @@ PLUSS_SLOT_NAMED_COMPARE(ge, pluss::table::ShelfBinaryCompareOp::Ge)
 #undef PLUSS_SLOT_NAMED_COMPARE
 
 #define PLUSS_SLOT_NAMED_LOGIC(method)                                          \
-  Slot Slot::method(const Slot& other) const {                                  \
+  Slot Slot::method(const Slot& other) const try {  \
     return slot_from_shelf(slot_numeric_shelf(*this, "Slot::" #method)         \
         .method(slot_numeric_shelf(other, "Slot::" #method)));                 \
-  }
+  } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
 PLUSS_SLOT_NAMED_LOGIC(land)
 PLUSS_SLOT_NAMED_LOGIC(rand)
@@ -1520,109 +1784,143 @@ PLUSS_SLOT_NAMED_LOGIC(lxor)
 PLUSS_SLOT_NAMED_LOGIC(rxor)
 #undef PLUSS_SLOT_NAMED_LOGIC
 
-Slot Slot::between(double lo, double hi, bool inclusive) const {
+Slot Slot::between(double lo, double hi, bool inclusive) const try {
   return slot_from_shelf(slot_numeric_shelf(*this, "Slot::between").between(lo, hi, inclusive));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::between(double lo, double hi, bool include_left, bool include_right) const {
+Slot Slot::between(double lo, double hi, bool include_left, bool include_right) const try {
   return slot_from_shelf(slot_numeric_shelf(*this, "Slot::between")
                              .between(lo, hi, include_left, include_right));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::between(std::string_view lo, std::string_view hi, bool inclusive) const {
+Slot Slot::between(std::string_view lo, std::string_view hi, bool inclusive) const try {
   const auto family = state();
   return slot_from_shelf(slot_family_shelf(*this, family, "Slot::between").between(lo, hi, inclusive));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::between(std::string_view lo, std::string_view hi, bool include_left, bool include_right) const {
+Slot Slot::between(std::string_view lo, std::string_view hi, bool include_left, bool include_right) const try {
   const auto family = state();
   return slot_from_shelf(slot_family_shelf(*this, family, "Slot::between")
                              .between(lo, hi, include_left, include_right));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::between(const Slot& lo, const Slot& hi, bool inclusive) const {
+Slot Slot::between(const Slot& lo, const Slot& hi, bool inclusive) const try {
   return between(lo, hi, inclusive, inclusive);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::between(const Slot& lo, const Slot& hi, bool include_left, bool include_right) const {
+Slot Slot::between(const Slot& lo, const Slot& hi, bool include_left, bool include_right) const try {
   const auto family = state();
   return slot_from_shelf(slot_family_shelf(*this, family, "Slot::between")
                              .between(slot_family_shelf(lo, family, "Slot::between"),
                                       slot_family_shelf(hi, family, "Slot::between"),
                                       include_left, include_right));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::cumsum(bool skip_nulls) const {
+Slot Slot::cumsum(bool skip_nulls) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::cumsum").cumsum(skip_nulls));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::cumprod(bool skip_nulls) const {
+Slot Slot::cumprod(bool skip_nulls) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::cumprod").cumprod(skip_nulls));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::cummin(bool skip_nulls) const {
+Slot Slot::cummin(bool skip_nulls) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::cummin").cummin(skip_nulls));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::cummax(bool skip_nulls) const {
+Slot Slot::cummax(bool skip_nulls) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::cummax").cummax(skip_nulls));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::scan(pluss::table::ScanStatistic statistic, bool skip_nulls) const {
+Slot Slot::scan(pluss::table::ScanStatistic statistic, bool skip_nulls) const try {
   return slot_from_numeric_shelf(
       slot_numeric_shelf(*this, "Slot::scan").scan(statistic, skip_nulls));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::se(pluss::table::ErrorTarget target,
-              const pluss::table::StatisticOptions& options) const {
+              const pluss::table::StatisticOptions& options) const try {
   return SlotValue(slot_value_from_shelf_payload(
       slot_numeric_shelf(*this, "Slot::se").se(target, options).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::skew(std::int64_t min_count) const {
+SlotValue Slot::skew(std::int64_t min_count) const try {
   return SlotValue(slot_value_from_shelf_payload(
       slot_numeric_shelf(*this, "Slot::skew").skew(min_count).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-SlotValue Slot::kurtosis(std::int64_t min_count) const {
+SlotValue Slot::kurtosis(std::int64_t min_count) const try {
   return SlotValue(slot_value_from_shelf_payload(
       slot_numeric_shelf(*this, "Slot::kurtosis").kurtosis(min_count).shelf()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-bool Slot::streamable() const {
+bool Slot::streamable() const try {
   if (!defined()) return false;
   return slot_profile(impl_ref_()).stream_compatible;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-void Slot::ensure_streamable(std::string_view where) const {
+void Slot::ensure_streamable(std::string_view where) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   const auto& profile = slot_profile(impl_ref_());
   PLUSS_CHECK(profile.stream_compatible,
               std::string(where.empty() ? "Slot" : where) +
                   ": slot is not stream-compatible (kind=" + slot_kind_name(profile.kind) + ")");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-pluss::kindle::Stream Slot::kindelize() const {
+pluss::kindle::Stream Slot::kindelize() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (state() == CellKind::Empty) {
     return pluss::kindle::Stream(pluss::make_note(std::vector<std::string>{}));
   }
   ensure_streamable("Slot::kindelize");
   return pluss::kindle::Stream::from_shelf(tabelize());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }
 
-Slot Slot::scribbelize() const { return *this; }
+Slot Slot::scribbelize() const try { return *this; } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-pluss::Series Slot::as_series() const { return tabelize().as_series(); }
-pluss::Note Slot::as_note() const { return tabelize().as_note(); }
-pluss::Timeline Slot::as_timeline() const { return tabelize().as_timeline(); }
-pluss::Duration Slot::as_duration() const { return tabelize().as_duration(); }
+pluss::Series Slot::as_series() const try { return tabelize().as_series(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+pluss::Note Slot::as_note() const try { return tabelize().as_note(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+pluss::Timeline Slot::as_timeline() const try { return tabelize().as_timeline(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+pluss::Duration Slot::as_duration() const try { return tabelize().as_duration(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
-pluss::table::Shelf Slot::tabelize() const {
+pluss::table::Shelf Slot::tabelize() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (state() == CellKind::Empty) {
     // A typed column that lost every cell keeps its payload: no cells of a number column are an empty number column.
@@ -1631,4 +1929,6 @@ pluss::table::Shelf Slot::tabelize() const {
   }
   if (auto packed = impl_ref_().compact_shelf()) return *packed;
   return slot_family_shelf_raw(*this, state(), "Slot::tabelize");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Slot");
 }

@@ -111,24 +111,22 @@ std::cout << std::get<pluss::Series>(pop.at(0)).host<std::int64_t>()[0];
   original position when replaced.
 - The `Slot` passed in must be defined — throws `"Registry::set_slot_: slot undefined"`
   otherwise.
-- Never mutates the receiver — use [`set_()`](set_.md) for the in-place form.
+- Never mutates the receiver — use `set_()` for the in-place form.
 
 ## See Also
 
-- [`Registry::set_`](set_.md): the in-place counterpart.
 - [`Registry::tracks`](tracks.md): the typical source of the `Slot` you pass in.
-- [`Registry::push`](push.md): append one value to an *existing* field's `Slot`,
   rather than replacing the whole field.
 - [`Catalog::set`](../catalog/set.md): the equivalent operation on the kindle
   model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="save_txt.html">
+  <a class="prev-link" href="select.html">
     <span class="label">Previous</span>
-    <span class="title">save_txt</span>
+    <span class="title">select</span>
   </a>
-  <a class="next-link" href="set_.html">
+  <a class="next-link" href="shape.html">
     <span class="label">Next</span>
-    <span class="title">set_</span>
+    <span class="title">shape</span>
   </a>
 </div>

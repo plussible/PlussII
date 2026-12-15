@@ -149,7 +149,7 @@ int main() {
 Output
 
 ```text
-radd: Shelf::radd(Shelf): positional operation requires identical lengths
+radd: Slot::radd(Slot): positional operation requires identical lengths
 ```
 <!-- /example -->
 

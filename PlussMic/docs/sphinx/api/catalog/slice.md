@@ -13,9 +13,9 @@ Catalog Catalog::slice(std::int64_t start, std::int64_t stop) const
 
 ## What It Does
 
-Keeps rows `[start, stop)` — inclusive start, exclusive stop — of **every** stream in the
-catalog, delegating to each stream's own `slice()`. [`eloc(start, stop)`](eloc.md) is a
-pure alias for this same method; [`eloc(row)`](eloc.md) is built on it too, as
+Keeps rows `start, stop)` — inclusive start, exclusive stop — of **every** stream in the
+catalog, delegating to each stream's own `slice()`. [`eloc(start, stop)` is a
+pure alias for this same method; `eloc(row)` is built on it too, as
 `slice(row, row + 1)`.
 
 ## Parameters
@@ -67,19 +67,17 @@ city                     | Note         | Note             | 2       | [Tema, Ku
 
 - Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
 - Applies independently to each stream — works even on a ragged catalog.
-- [`eloc(start, stop)`](eloc.md) is a pure alias for this method; `eloc()`'s one-argument
   overload builds on it as `slice(row, row + 1)`.
 
 ## See Also
 
-- [`Catalog::eloc`](eloc.md): the alias, plus a single-row shorthand built on this method.
 - [`Catalog::head`](head.md) / [`Catalog::tail`](tail.md): fixed-count slices anchored to
   the start or end, rather than an arbitrary range.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="size.html">
+  <a class="prev-link" href="skew.html">
     <span class="label">Previous</span>
-    <span class="title">size</span>
+    <span class="title">skew</span>
   </a>
   <a class="next-link" href="sort.html">
     <span class="label">Next</span>

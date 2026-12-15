@@ -114,12 +114,12 @@ true
   model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="concat_.html">
+  <a class="prev-link" href="cumsum.html">
     <span class="label">Previous</span>
-    <span class="title">concat_</span>
+    <span class="title">cumsum</span>
   </a>
-  <a class="next-link" href="distinct.html">
+  <a class="next-link" href="describe.html">
     <span class="label">Next</span>
-    <span class="title">distinct</span>
+    <span class="title">describe</span>
   </a>
 </div>

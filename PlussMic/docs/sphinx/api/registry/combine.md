@@ -126,12 +126,12 @@ id id_other id_other_2
   registry's fields before combining, to avoid unwanted collisions entirely.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="sloc.html">
+  <a class="prev-link" href="clip.html">
     <span class="label">Previous</span>
-    <span class="title">sloc</span>
+    <span class="title">clip</span>
   </a>
-  <a class="next-link" href="concat.html">
+  <a class="next-link" href="compare.html">
     <span class="label">Next</span>
-    <span class="title">concat</span>
+    <span class="title">compare</span>
   </a>
 </div>

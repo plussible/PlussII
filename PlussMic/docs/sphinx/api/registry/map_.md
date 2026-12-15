@@ -20,7 +20,7 @@ The in-place counterpart to [`map()`](map.md) — runs `fn` over every field's
 `fn` runs on every field regardless of value kind, so a callback written only for
 one kind can throw on a field of a different kind. To scope a `Slot -> Slot`
 transform to one field, fetch it via [`tracks(key)`](tracks.md), call `fn` on it,
-and reinsert with [`set_()`](set_.md): `rg.set_("population", fn(rg.tracks("population")))`.
+and reinsert with `set_()`: `rg.set_("population", fn(rg.tracks("population")))`.
 ```
 
 ## Parameters
@@ -74,9 +74,8 @@ std::cout << "]";
 ## See Also
 
 - [`Registry::map`](map.md): the non-mutating counterpart this method wraps.
-- [`Registry::tracks`](tracks.md) / [`Registry::set_`](set_.md): fetch-transform-reinsert
+- [`Registry::tracks`](tracks.md) / `Registry::set_`: fetch-transform-reinsert
   for scoping a `Slot -> Slot` transform to one named field in place.
-- [`Registry::morph_`](morph_.md): a value-level (not whole-`Slot`) in-place
   transform, scoped to one field.
 - [`Catalog::map`](../catalog/map.md): the closest equivalent on the
   kindle model.

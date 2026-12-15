@@ -96,12 +96,12 @@ std::cout << std::get<pluss::Note>(out.at(0)).at(0);
   the `Registry` level.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="at.html">
+  <a class="prev-link" href="bucketize.html">
     <span class="label">Previous</span>
-    <span class="title">at</span>
+    <span class="title">bucketize</span>
   </a>
-  <a class="next-link" href="concat.html">
+  <a class="next-link" href="clip.html">
     <span class="label">Next</span>
-    <span class="title">concat</span>
+    <span class="title">clip</span>
   </a>
 </div>

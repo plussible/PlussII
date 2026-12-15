@@ -135,16 +135,14 @@ std::cout << "] city size=" << out.tracks("city").size();
   missing field.
 - [`sample()`](sample.md) is built on top of the no-key `take(indices)`, with an
   internally generated shuffled index list.
-- Never mutates the receiver — use [`take_()`](take_.md) for the in-place forms.
+- Never mutates the receiver — use `take_()` for the in-place forms.
 
 ## See Also
 
-- [`Registry::take_`](take_.md): the in-place counterparts.
 - [`Registry::slice`](slice.md): the clamping, negative-index-aware, contiguous-range
   alternative to the no-key overloads.
 - [`Registry::sample`](sample.md): random sampling, implemented via the no-key
   `take(indices)`.
-- [`Registry::concat`](concat.md): a related field-scoped operation, appending
   rather than reordering.
 - [`Catalog::take`](../catalog/take.md): the equivalent whole-catalog operation
   on the kindle model.
@@ -154,8 +152,8 @@ std::cout << "] city size=" << out.tracks("city").size();
     <span class="label">Previous</span>
     <span class="title">tail</span>
   </a>
-  <a class="next-link" href="take_.html">
+  <a class="next-link" href="tally.html">
     <span class="label">Next</span>
-    <span class="title">take_</span>
+    <span class="title">tally</span>
   </a>
 </div>

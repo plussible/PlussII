@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-rmul: Shelf::rmul(Shelf): positional operation requires identical lengths
+rmul: Stream::rmul(Stream): positional operation requires identical lengths
 ```
 <!-- /example -->
 

@@ -115,12 +115,12 @@ std::cout << id_as_note.tracks("id").to_json();
   kindle model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="begin.html">
+  <a class="prev-link" href="cache_stats.html">
     <span class="label">Previous</span>
-    <span class="title">begin</span>
+    <span class="title">cache_stats</span>
   </a>
-  <a class="next-link" href="clear.html">
+  <a class="next-link" href="clean.html">
     <span class="label">Next</span>
-    <span class="title">clear</span>
+    <span class="title">clean</span>
   </a>
 </div>

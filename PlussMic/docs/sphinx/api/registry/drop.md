@@ -26,7 +26,7 @@ keeps only the named fields, `drop(keys)` keeps everything *except* them.
 Every overload validates all requested keys against the registry's fields before
 removing anything: a name that doesn't exist throws `"Registry::drop: unknown key '<name>'"`.
 This is the same fail-fast behavior [`tracks(keys)`](tracks.md) has, and the opposite
-of [`has_all()`](has_all.md)/[`has_any()`](has_any.md), which report missing keys
+of `has_all()`/`has_any()`, which report missing keys
 as `false` rather than throwing.
 ```
 
@@ -117,9 +117,8 @@ Registry::drop: unknown key 'zzz'
 ## See Also
 
 - [`Registry::tracks`](tracks.md): the complementary keep-only operation.
-- [`Registry::prune`](prune.md): a related but distinct operation — drops fields
   by *emptiness*, not by name.
-- [`Registry::has`](has.md) / [`Registry::has_all`](has_all.md): non-throwing
+- [`Registry::has`](has.md) / `Registry::has_all`: non-throwing
   presence checks, useful for validating keys before calling `drop()` if you're
   unsure they exist.
 - [`Catalog::drop`](../catalog/drop.md): the equivalent operation on the kindle

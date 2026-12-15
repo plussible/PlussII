@@ -69,18 +69,17 @@ std::cout << rg.minstate();
 - [`Registry::maxstate`](maxstate.md): the longest-field counterpart.
 - [`Registry::nstate`](nstate.md): the strict, throwing form that requires every
   field to share this same length.
-- [`Registry::sizes`](sizes.md): every field's individual length, rather than
   just the minimum.
 - [`Catalog::minentries`](../catalog/minentries.md): the equivalent check on the
   kindle model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="maxstate.html">
+  <a class="prev-link" href="min.html">
     <span class="label">Previous</span>
-    <span class="title">maxstate</span>
+    <span class="title">min</span>
   </a>
-  <a class="next-link" href="morph.html">
+  <a class="next-link" href="mod.html">
     <span class="label">Next</span>
-    <span class="title">morph</span>
+    <span class="title">mod</span>
   </a>
 </div>

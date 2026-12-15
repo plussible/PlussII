@@ -132,12 +132,12 @@ Each field is cut on its own: `id` keeps five cells, while `city` has only three
   model, where streams are typically expected to share a common length.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="has_any.html">
+  <a class="prev-link" href="has.html">
     <span class="label">Previous</span>
-    <span class="title">has_any</span>
+    <span class="title">has</span>
   </a>
-  <a class="next-link" href="invalid.html">
+  <a class="next-link" href="identity.html">
     <span class="label">Next</span>
-    <span class="title">invalid</span>
+    <span class="title">identity</span>
   </a>
 </div>

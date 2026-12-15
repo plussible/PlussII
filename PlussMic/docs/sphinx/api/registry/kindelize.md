@@ -56,12 +56,12 @@ std::cout << rg.kindelize().nkeys();
   through this conversion internally.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="keep_.html">
+  <a class="prev-link" href="keywords.html">
     <span class="label">Previous</span>
-    <span class="title">keep_</span>
+    <span class="title">keywords</span>
   </a>
-  <a class="next-link" href="load.html">
+  <a class="next-link" href="kinds.html">
     <span class="label">Next</span>
-    <span class="title">load</span>
+    <span class="title">kinds</span>
   </a>
 </div>

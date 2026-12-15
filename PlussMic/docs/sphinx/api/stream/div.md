@@ -147,7 +147,7 @@ int main() {
 Output
 
 ```text
-div: Shelf::truediv(Shelf): positional operation requires identical lengths
+div: Stream::truediv(Stream): positional operation requires identical lengths
 ```
 <!-- /example -->
 
