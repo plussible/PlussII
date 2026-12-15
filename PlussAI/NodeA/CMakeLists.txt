@@ -49,6 +49,16 @@ foreach(example audio_tour classify_sounds transcribe_words)
     target_link_libraries(plussai_${example} PRIVATE pluss_sonic)
 endforeach()
 
+# One program per API reference example; docs/sphinx/render_examples.py builds and runs them.
+file(GLOB_RECURSE reference_examples CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../examples/NodeA/reference/*.cpp)
+foreach(source ${reference_examples})
+    file(RELATIVE_PATH name ${CMAKE_CURRENT_SOURCE_DIR}/../examples/NodeA/reference ${source})
+    string(REGEX REPLACE "\\.cpp$" "" name ${name})
+    string(REPLACE "/" "_" name ${name})
+    add_executable(plussai_ref_${name} EXCLUDE_FROM_ALL ${source})
+    target_link_libraries(plussai_ref_${name} PRIVATE pluss_sonic)
+endforeach()
+
 if(BUILD_TESTING)
     find_package(Catch2 3 QUIET)
     if(Catch2_FOUND)

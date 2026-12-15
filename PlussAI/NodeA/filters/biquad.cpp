@@ -2,6 +2,8 @@
 
 #include "pluss/ai/sonic/filters/lfilter.h"
 
+#include "../core/waveform.h"
+
 #include <array>
 #include <cmath>
 #include <numbers>
@@ -40,30 +42,36 @@ struct Corner {
 }  // namespace
 
 Series lowpass(const Series& waveform, std::int64_t sample_rate, double cutoff, double q) {
+  (void)detail::working_type(waveform, "sonic::lowpass");
   const auto [c, alpha] = corner_(sample_rate, cutoff, q, "sonic::lowpass");
   return run_(waveform, {(1 - c) / 2, 1 - c, (1 - c) / 2}, {1 + alpha, -2 * c, 1 - alpha});
 }
 
 Series highpass(const Series& waveform, std::int64_t sample_rate, double cutoff, double q) {
+  (void)detail::working_type(waveform, "sonic::highpass");
   const auto [c, alpha] = corner_(sample_rate, cutoff, q, "sonic::highpass");
   return run_(waveform, {(1 + c) / 2, -1 - c, (1 + c) / 2}, {1 + alpha, -2 * c, 1 - alpha});
 }
 
 Series bandpass(const Series& waveform, std::int64_t sample_rate, double centre, double q) {
+  (void)detail::working_type(waveform, "sonic::bandpass");
   const auto [c, alpha] = corner_(sample_rate, centre, q, "sonic::bandpass");
   return run_(waveform, {alpha, 0.0, -alpha}, {1 + alpha, -2 * c, 1 - alpha});
 }
 
 Series bandreject(const Series& waveform, std::int64_t sample_rate, double centre, double q) {
+  (void)detail::working_type(waveform, "sonic::bandreject");
   const auto [c, alpha] = corner_(sample_rate, centre, q, "sonic::bandreject");
   return run_(waveform, {1.0, -2 * c, 1.0}, {1 + alpha, -2 * c, 1 - alpha});
 }
 
 Series treble(const Series& waveform, std::int64_t sample_rate, double gain_db, double corner, double q) {
+  (void)detail::working_type(waveform, "sonic::treble");
   return shelf_(waveform, corner_(sample_rate, corner, q, "sonic::treble"), gain_db, 1.0);
 }
 
 Series bass(const Series& waveform, std::int64_t sample_rate, double gain_db, double corner, double q) {
+  (void)detail::working_type(waveform, "sonic::bass");
   return shelf_(waveform, corner_(sample_rate, corner, q, "sonic::bass"), gain_db, -1.0);
 }
 

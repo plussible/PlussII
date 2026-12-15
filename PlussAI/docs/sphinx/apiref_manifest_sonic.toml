@@ -1,0 +1,182 @@
+# apiref_manifest_sonic.toml -- the `pluss::ai::sonic` public framework (audio).
+# Drive the toolchain at this file with
+#   python3 apiref.py <cmd> --manifest apiref_manifest_sonic.toml
+# Example programs live in PlussAI/examples/NodeA/reference/ and are spliced into
+# the pages, with their real output, by render_examples.py.
+
+[framework.sonic]
+title = "sonic"
+summary = "Audio on Series: sound files, resampling, filtering, spectral features, augmentation, synthesis, metrics and speech text."
+include = "<pluss/ai/sonic.h>"
+header = "PlussAI/include/pluss/ai/sonic"
+
+[[family]]
+path = "sonic/io"
+page = "api/sonic/io.md"
+title = "io"
+maxdepth = 2
+children = ["io/load", "io/info", "io/save", "io/Audio", "io/AudioInfo", "io/Encoding"]
+
+[[family]]
+path = "sonic/transforms"
+page = "api/sonic/transforms.md"
+title = "transforms"
+maxdepth = 2
+children = ["transforms/resample", "transforms/speed", "transforms/time_stretch", "transforms/pitch_shift", "transforms/mulaw_encode", "transforms/mulaw_decode", "transforms/ResampleOptions", "transforms/PitchOptions"]
+
+[[family]]
+path = "sonic/filters"
+page = "api/sonic/filters.md"
+title = "filters"
+maxdepth = 2
+children = ["filters/lowpass", "filters/highpass", "filters/bandpass", "filters/bandreject", "filters/treble", "filters/bass", "filters/preemphasis", "filters/deemphasis", "filters/lfilter"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::load"
+kind = "function"
+family = "sonic/io"
+page = "api/sonic/io/load.md"
+summary = "Reads a WAV file, or a stretch of one, into a waveform and its sample rate."
+overloads = 1
+toggles = ["normalize", "start", "count"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::info"
+kind = "function"
+family = "sonic/io"
+page = "api/sonic/io/info.md"
+summary = "Reports what a WAV file holds without reading its samples."
+
+[[symbol]]
+qualname = "pluss::ai::sonic::save"
+kind = "function"
+family = "sonic/io"
+page = "api/sonic/io/save.md"
+summary = "Writes a waveform to a WAV file."
+overloads = 1
+toggles = ["encoding"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::Audio"
+kind = "options"
+family = "sonic/io"
+page = "api/sonic/io/Audio.md"
+fields = ["waveform", "sample_rate"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::AudioInfo"
+kind = "options"
+family = "sonic/io"
+page = "api/sonic/io/AudioInfo.md"
+fields = ["sample_rate", "channels", "samples", "encoding"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::Encoding"
+kind = "options"
+family = "sonic/io"
+page = "api/sonic/io/Encoding.md"
+fields = ["Same", "Pcm8", "Pcm16", "Pcm24", "Pcm32", "Float32", "Float64"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::resample"
+kind = "function"
+family = "sonic/transforms"
+page = "api/sonic/transforms/resample.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::speed"
+kind = "function"
+family = "sonic/transforms"
+page = "api/sonic/transforms/speed.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::time_stretch"
+kind = "function"
+family = "sonic/transforms"
+page = "api/sonic/transforms/time_stretch.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::pitch_shift"
+kind = "function"
+family = "sonic/transforms"
+page = "api/sonic/transforms/pitch_shift.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::mulaw_encode"
+kind = "function"
+family = "sonic/transforms"
+page = "api/sonic/transforms/mulaw_encode.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::mulaw_decode"
+kind = "function"
+family = "sonic/transforms"
+page = "api/sonic/transforms/mulaw_decode.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::ResampleOptions"
+kind = "options"
+family = "sonic/transforms"
+page = "api/sonic/transforms/ResampleOptions.md"
+fields = ["filter_width", "rolloff"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::PitchOptions"
+kind = "options"
+family = "sonic/transforms"
+page = "api/sonic/transforms/PitchOptions.md"
+fields = ["bins_per_octave", "n_fft", "win_length", "hop_length"]
+
+[[symbol]]
+qualname = "pluss::ai::sonic::lowpass"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/lowpass.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::highpass"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/highpass.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::bandpass"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/bandpass.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::bandreject"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/bandreject.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::treble"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/treble.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::bass"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/bass.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::preemphasis"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/preemphasis.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::deemphasis"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/deemphasis.md"
+
+[[symbol]]
+qualname = "pluss::ai::sonic::lfilter"
+kind = "function"
+family = "sonic/filters"
+page = "api/sonic/filters/lfilter.md"

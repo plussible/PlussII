@@ -17,7 +17,7 @@ void save(const std::string& path, const Series& waveform, std::int64_t sample_r
   if (encoding == Encoding::Same) {
     PLUSS_CHECK(floating || given == ScalarType::UInt8 || given == ScalarType::Int16 || given == ScalarType::Int32,
                 "sonic::save: " + std::string(pluss::codem::dtype_of(given).name) + " samples have no WAV form; "
-                "convert them to a floating type, UInt8, Int16 or Int32, or name an encoding.");
+                "convert them to a floating type, UInt8, Int16 or Int32.");
     encoding = given == ScalarType::UInt8     ? Encoding::Pcm8
                : given == ScalarType::Int16   ? Encoding::Pcm16
                : given == ScalarType::Int32   ? Encoding::Pcm32
@@ -34,6 +34,8 @@ void save(const std::string& path, const Series& waveform, std::int64_t sample_r
 
   const std::int64_t channels = waveform.dim() == 1 ? 1 : waveform.size(0);
   const std::int64_t frames = waveform.size(-1);
+  PLUSS_CHECK(channels > 0 && channels <= std::numeric_limits<std::uint16_t>::max(),
+              "sonic::save: a WAV file holds 1 to 65535 channels.");
   Series x = waveform.to(pluss::pCPU).reshape({channels, frames}).transpose(0, 1).contiguous();
   const std::int64_t width = detail::bytes_of(encoding);
   if (to_float) {
@@ -41,6 +43,7 @@ void save(const std::string& path, const Series& waveform, std::int64_t sample_r
   } else if (floating) {
     // the full scale of the target, with -1 reaching its lowest value and +1 held at its highest
     const double scale = static_cast<double>(std::int64_t{1} << (8 * width - 1));
+    PLUSS_CHECK(!x.isnan().any().item<bool>(), "sonic::save: an integer encoding cannot store NaN samples.");
     Series scaled = (x.to(ScalarType::Float64) * scale).round().clamp(-scale, scale - 1.0);
     if (encoding == Encoding::Pcm8) x = (scaled + scale).to(ScalarType::UInt8);
     else if (encoding == Encoding::Pcm16) x = scaled.to(ScalarType::Int16);

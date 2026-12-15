@@ -3,12 +3,13 @@
 PlussAI is organized by public framework first, so you can enter through the exact
 namespace you are using in code.
 
-- `classic` is the public classical-ML framework over the internal `nodej` substrate.
-- `nn` is the public neural-module framework over the internal `NodeK` implementation.
-- `nlp` is the public text/NLP framework over the internal `nodeb` layer.
+- `classic` is the classical machine learning framework.
+- `nn` is the neural-module framework.
+- `nlp` is the text and language framework.
 - `lymph` is the high-level model/workflow framework built mostly over `classic`.
 - `ice` is the training/runtime framework built around `nn`.
 - `procedure` is the execution/persistence framework that coordinates artifacts across frameworks.
+- `sonic` is the audio framework.
 
 ```{toctree}
 :maxdepth: 4
@@ -19,4 +20,5 @@ plussai_nlp
 plussai_lymph
 plussai_ice
 plussai_procedure
+plussai_sonic
 ```
