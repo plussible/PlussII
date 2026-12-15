@@ -136,6 +136,11 @@ int main() {
   require(said("Series::average").find("average_precision") == std::string::npos, "a name inside a longer one is not a misspelling");
   require(said("Series::sun").find("Did you mean:\n") != std::string::npos, "a misspelling is asked back");
   require(said("DataFrame::movmean").find("movmean is a method of:\n") != std::string::npos, "a method of another type is said to be one");
+  // The likeliest slip comes first.
+  require(search("Series::sun").front().title == "Series::sum", "a neighbouring key on the commonest name");
+  require(search("Series::cumsun").front().title == "Series::cumsum", "a neighbouring key before two mistakes");
+  require(search("movmena").front().title == "Series::StatAccessor::movmean", "swapped letters are one slip");
+  require(search("cumsun").front().title == "Series::cumsum", "between equals, the type with the most pages");
   require(said("xyzzyq").find("pluss ask \"xyzzyq\"") != std::string::npos, "with nothing close, the command to search with is given");
 
   // A name that matches nothing has close ones.

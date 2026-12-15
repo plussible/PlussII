@@ -44,6 +44,9 @@ The command says that no page has the name, and then suggests what it can:
 | `Did you mean, on another type:` | the method is misspelled and the type you named does not have it |
 | `Related:` | the spelling is fine, and these are the pages the words point to |
 
+The likeliest one is listed first: two letters swapped or a neighbouring key counts as a smaller mistake than any other,
+and between equal mistakes the name that more types have wins.
+
 It always ends with the `pluss ask` command that searches for what you typed.
 
 ## Options
@@ -216,10 +219,10 @@ pluss doc Series::sun
 pluss doc: no page is called 'Series::sun'.
 
 Did you mean:
-  Series::sgn
-  Series::sin
-  Series::sub
   Series::sum
+  Series::sub
+  Series::sin
+  Series::sgn
   Series::min
 
 Read one with: pluss doc <name>

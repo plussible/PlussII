@@ -119,19 +119,68 @@ const Index& index() {
   return instance;
 }
 
-std::size_t edit_distance(std::string_view a, std::string_view b) {
-  std::vector<std::size_t> row(b.size() + 1);
-  for (std::size_t j = 0; j <= b.size(); ++j) row[j] = j;
-  for (std::size_t i = 1; i <= a.size(); ++i) {
-    std::size_t diagonal = row[0];
-    row[0] = i;
-    for (std::size_t j = 1; j <= b.size(); ++j) {
-      const std::size_t above = row[j];
-      row[j] = std::min({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
-      diagonal = above;
+// Where a letter sits on a QWERTY keyboard, in quarter keys; {-1, -1} for anything that is not a letter.
+std::pair<int, int> key_of(char c) {
+  static constexpr std::array<std::string_view, 3> rows{"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+  static constexpr std::array<int, 3> stagger{0, 1, 3};
+  for (int row = 0; row < 3; ++row) {
+    if (const auto at = rows[row].find(c); at != std::string_view::npos) return {static_cast<int>(at) * 4 + stagger[row], row};
+  }
+  return {-1, -1};
+}
+
+// What the typing mistakes cost, in tenths of an ordinary one: the likelier the slip, the cheaper. Two letters swapped,
+// a letter typed twice or once too few in a double, a neighbouring key, one vowel for another.
+std::size_t substitution(char a, char b) {
+  if (a == b) return 0;
+  const auto x = key_of(a), y = key_of(b);
+  if (x.first >= 0 && y.first >= 0 && std::abs(x.first - y.first) <= 4 && std::abs(x.second - y.second) <= 1) return 7;
+  constexpr std::string_view vowels = "aeiou";
+  return vowels.find(a) != std::string_view::npos && vowels.find(b) != std::string_view::npos ? 8 : 10;
+}
+
+// The number of single mistakes between two names (a swap of neighbouring letters is one), and what they cost.
+struct Difference {
+  std::size_t edits = 0, cost = 0;
+};
+
+Difference difference(std::string_view a, std::string_view b) {
+  const std::size_t n = a.size(), m = b.size();
+  std::vector<std::vector<Difference>> at(n + 1, std::vector<Difference>(m + 1));
+  for (std::size_t i = 1; i <= n; ++i) at[i][0] = {i, i * 10};
+  for (std::size_t j = 1; j <= m; ++j) at[0][j] = {j, j * 10};
+  const auto better = [](Difference x, Difference y) { return x.edits != y.edits ? x.edits < y.edits : x.cost < y.cost; };
+  const auto after = [](Difference from, std::size_t cost) { return Difference{from.edits + (cost != 0 ? 1 : 0), from.cost + cost}; };
+  for (std::size_t i = 1; i <= n; ++i) {
+    for (std::size_t j = 1; j <= m; ++j) {
+      const bool doubled_a = i > 1 && a[i - 1] == a[i - 2], doubled_b = j > 1 && b[j - 1] == b[j - 2];
+      Difference best = after(at[i - 1][j - 1], substitution(a[i - 1], b[j - 1]));
+      best = std::min(best, after(at[i - 1][j], doubled_a ? 6 : 10), better);
+      best = std::min(best, after(at[i][j - 1], doubled_b ? 6 : 10), better);
+      if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] && a[i - 1] != a[i - 2])
+        best = std::min(best, after(at[i - 2][j - 2], 6), better);
+      at[i][j] = best;
     }
   }
-  return row[b.size()];
+  return at[n][m];
+}
+
+// How many pages end in each name and how many each owner has: the more there are, the likelier it is the one meant.
+struct Common {
+  std::unordered_map<std::string_view, std::size_t> names, owners;
+  Common() {
+    for (const std::string& title : index().titles) {
+      const auto at = title.rfind("::");
+      if (at == std::string::npos) continue;
+      ++names[std::string_view(title).substr(at + 2)];
+      ++owners[std::string_view(title).substr(0, at)];
+    }
+  }
+};
+
+const Common& common() {
+  static const Common instance;
+  return instance;
 }
 
 fs::path cache_folder() {
@@ -401,9 +450,14 @@ std::vector<DocPage> search(std::string_view name, std::size_t limit) {
                                                                   head[head.size() - wanted_head.size() - 1] == ':'))) {
         continue;
       }
-      const std::size_t distance = edit_distance(wanted_tail, tail);
-      if (distance > std::max<std::size_t>(2, wanted_tail.size() / 3)) continue;
-      score = 1000 + distance * 10 + (at == std::string::npos && wat == std::string::npos ? 0 : tail.size());
+      const Difference far = difference(wanted_tail, tail);
+      if (far.edits > std::max<std::size_t>(2, wanted_tail.size() / 3)) continue;
+      // The likeliest typing mistake first; between equals, the name more types have, then the type with more pages.
+      const auto count = [](const auto& table, std::string_view key) {
+        const auto found = table.find(key);
+        return std::min<std::size_t>(found == table.end() ? 0 : found->second, 99999);
+      };
+      score = (far.cost + 1) * 10'000'000'000ULL + (99999 - count(common().names, tail)) * 100'000 + (99999 - count(common().owners, head));
     }
     scored.emplace_back(score, i);
   }
@@ -415,15 +469,15 @@ std::vector<DocPage> search(std::string_view name, std::size_t limit) {
 
 std::vector<std::string> types_like(std::string_view name, std::size_t limit) {
   const std::string wanted = normal(name);
-  std::vector<std::pair<std::size_t, std::string>> scored;  // (distance, the owner as its pages write it)
+  std::vector<std::pair<std::size_t, std::string>> scored;  // (typing cost, the owner as its pages write it)
   std::unordered_set<std::string> seen;
   for (std::size_t i = 0; i < kRowCount; ++i) {
     const std::string& title = index().titles[i];
     const auto at = title.find("::");
     if (at == std::string::npos || !seen.insert(title.substr(0, at)).second) continue;
-    const std::size_t distance = edit_distance(wanted, title.substr(0, at));
+    const Difference far = difference(wanted, std::string_view(title).substr(0, at));
     const std::string written = page_of(i).title;
-    if (distance <= 2) scored.emplace_back(distance, written.substr(0, written.find("::")));
+    if (far.edits <= 2) scored.emplace_back(far.cost, written.substr(0, written.find("::")));
   }
   std::sort(scored.begin(), scored.end());
   std::vector<std::string> out;
