@@ -38,7 +38,7 @@ pluss ask --provider ollama --model MODEL "question"
 pluss ask --provider openai --model MODEL "question"
 ```
 
-`pluss ask` without a question prompts in a terminal. Use `pluss ask -` to read the question from standard input.
+`pluss ask` needs a question: without one it says so and ends with exit code 2. Use `pluss ask -` to read the question from standard input.
 `--search` explicitly keeps the search-only mode even if a provider was configured. `--top` controls how many pages
 the answer may draw from; the default is five. All modes print the documentation revision and source URLs.
 

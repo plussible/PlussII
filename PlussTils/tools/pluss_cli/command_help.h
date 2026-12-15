@@ -1,0 +1,643 @@
+// pluss help: the one-screen list of commands, and a full page for each command, enough to use it without looking
+// anywhere else. A page states what the parsers in this folder (and tools/notebook) accept; change them together.
+#pragma once
+
+#include <ostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace pluss_cli::help {
+
+struct Topic {
+  std::string_view name;      // what follows `pluss help`, for example "run" or "kernel install"
+  std::string_view overview;  // its lines in the list of commands; empty for a page that is not listed there
+  std::string_view page;
+};
+
+inline constexpr Topic kTopics[] = {
+    {"run",
+     "  pluss run [--target name] [-- args]               build and run a program of the project here: pluss.toml, or\n"
+     "                                                     with no file at all, src/ lib/ include/ tests/\n"
+     "  pluss run program.cpp [more.cpp ...] [-- args]     build each program (a file with main) and run it; the\n"
+     "                                                     .cpp beside each local header it includes is built in\n",
+     R"(pluss run - build a program and run it, in one step
+
+USAGE
+  pluss run program.cpp [more.cpp ...] [options] [-- arguments]     source files
+  pluss run [folder] [--target name] [options] [-- arguments]       a project
+
+SOURCE FILES
+  Each file you name is a program of its own and needs its own int main(). Files end in .cpp, .cc or .cxx.
+  Do not name the files that only implement a header: for every local header a program includes, the .cpp that
+  implements it (beside the header, or at the same place under src/) is compiled and linked for you.
+  Several programs are built and run one after another, stopping at the first that fails.
+  The first argument that is neither an option nor a source file starts your program's arguments; so does "--".
+  Use "--" whenever an argument looks like an option or a source file.
+
+  --release             optimise fully, no debug information
+  --debug               no optimisation, debug information
+                        (without either: optimised, keeping readable stack traces)
+  --jobs N              files compiled at once, 1 to 256 (default: the cores, up to 8)
+  --clean               discard the cached build and compile everything again
+  --verbose             show the build as it happens
+  --parallel            with several programs, run them at the same time; each one's output is printed whole, in order
+  --report              also write <program>-report.html here: everything printed, with its tables and plots
+  --report=page.html    the same, under a name you choose (one program only). Tables and plots go into the page
+                        instead of opening windows.
+
+A PROJECT
+  With no source file, pluss runs the program of the project here: a pluss.toml in this folder or above, or else a
+  folder laid out as src/ lib/ include/ tests/ (see: pluss help pluss.toml). A folder with only a CMakeLists.txt is
+  built with CMake.
+
+  folder                the project's folder, when it is not the current one
+  --target name         which program to run; needed when the project has more than one
+  --release, --debug    as above
+  --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of pluss.toml
+  --with name           turn an [option.name] of pluss.toml on
+  --without name        turn it off
+  --jobs N              files compiled at once, 1 to 999
+  --build-dir path      put the build in this folder instead of the cache
+  --clean               discard the build first
+  --verbose             show every command as it runs
+  -k, --keep-going      carry on past a failed step and report every failure
+  -- arguments          everything after it is given to your program, after the target's "args"
+
+  A CMake folder takes only --target, --build-dir, --jobs (1 to 256), --release, --debug, --clean and --verbose.
+
+WHAT IT WRITES
+  Objects and programs go into a cache folder, not beside your sources; only what changed is rebuilt.
+  PLUSS_CACHE_DIR moves the cache (see: pluss help environment).
+
+EXIT CODE
+  Your program's exit code. 1 when the build fails; 2 when the command line is wrong.
+
+WHEN IT FAILS
+  pluss chronicle explains the last failure. pluss doctor checks that this machine can build.
+
+EXAMPLES
+  pluss run hello.cpp
+  pluss run hello.cpp -- --rows 10 data.csv
+  pluss run first.cpp second.cpp --parallel
+  pluss run analysis.cpp --release --report=analysis.html
+  pluss run                                   the project's program
+  pluss run --target till --profile release
+)"},
+    {"build",
+     "  pluss build [target ...]                          build the project's targets\n",
+     R"(pluss build - compile and link a project without running it
+
+USAGE
+  pluss build [folder] [target ...] [options]
+
+  The project is a pluss.toml in this folder or above, or else a folder laid out as src/ lib/ include/ tests/
+  (see: pluss help pluss.toml). A folder with only a CMakeLists.txt is built with CMake.
+  With no target named, every library and program is built. Tests are built by pluss test, and a target marked
+  "default = false" only when you name it. A named target is built together with everything it depends on.
+
+OPTIONS
+  folder                the project's folder, when it is not the current one
+  target ...            build only these targets (--target name does the same)
+  --release             optimise fully
+  --debug               debug information, no optimisation
+  --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of pluss.toml
+  --with name           turn an [option.name] of pluss.toml on
+  --without name        turn it off
+  --jobs N              files compiled at once, 1 to 999
+  --build-dir path      put the results in this folder instead of the cache
+  --clean               discard what was built and start again
+  --verbose             show every command as it runs
+  -k, --keep-going      carry on past a failed step and report every failure
+
+  A CMake folder takes only --target, --build-dir, --jobs (1 to 256), --release, --debug, --clean and --verbose.
+
+WHAT IT WRITES
+  Without --build-dir the results go to a cache folder and nothing is written beside your sources. Each profile and
+  set of options is kept apart, so switching back does not rebuild. --clean deletes only folders pluss built into.
+
+EXIT CODE
+  0 built; 1 a step failed; 2 the command line or pluss.toml is wrong.
+
+EXAMPLES
+  pluss build
+  pluss build prices till
+  pluss build --release --jobs 8
+  pluss build --build-dir out --verbose
+)"},
+    {"package",
+     "  pluss package [--out folder] [--suffix name]       lay out and zip the download [package] describes\n",
+     R"(pluss package - make a zip to hand to others, as [package] in pluss.toml describes
+
+USAGE
+  pluss package [--out folder] [--suffix name] [options]
+
+  Builds the targets [package] names (a release build), lays them out and zips them. The result is
+  <name>-<version>-<system>-<processor>.zip, and its path is printed.
+
+OPTIONS
+  --out folder          where the zip goes (default: dist/ in the project)
+  --suffix name         add -name to the zip's name, to tell two flavours of one version apart
+  --with name, --without name, --profile name, --jobs N, --build-dir path, --clean, --verbose
+                        as for pluss build. Targets cannot be named: [package] names them.
+
+THE [package] TABLE
+  name, version         the name of the zip
+  targets               what to build and include: programs go to bin/, libraries to lib/
+  include               folders of headers the users of your libraries need
+  rename                a different file name for a program, for example rename = { report_cli = "report" }
+  [package.files]       other files: "folder in the zip" = ["patterns that fill it"]
+
+EXIT CODE
+  0 the zip was written; 1 the build failed; 2 there is no [package] or the command line is wrong.
+
+EXAMPLE
+  In pluss.toml:
+    [package]
+    name = "shop"
+    version = "1.0.0"
+    targets = ["till"]
+
+    [package.files]
+    "licenses" = ["LICENSE"]
+
+  pluss package --out ../releases --suffix preview
+)"},
+    {"test",
+     "  pluss test [name ...]                             build and run the project's tests, several at once\n",
+     R"(pluss test - build the project's tests and run them, several at once
+
+USAGE
+  pluss test [folder] [name ...] [options]
+
+WHAT A TEST IS
+  An ordinary program that passes when it ends with exit code 0. No test framework is needed, and one you already
+  use works as it is. In pluss.toml it is a target with type = "test"; in a folder without one, a .cpp with a main()
+  under tests/. Other files there are helpers shared by the tests.
+
+OPTIONS
+  name ...              run only the tests whose names contain one of these words
+                        (this also runs tests marked "default = false")
+  --release, --debug, --profile name, --with name, --without name, --build-dir path, --clean, --verbose, -k
+                        as for pluss build
+  --jobs N              files compiled at once, and tests run at once, 1 to 999
+
+OUTPUT AND EXIT CODE
+  One line per test: passed or FAILED. A failed test's output is shown under its line. A test the system stops for
+  lack of memory is run again on its own. The last line counts the tests that passed.
+  0 every test passed; 1 one failed, or the build did; 2 there are no tests, none matches, or the command line is wrong.
+
+EXAMPLES
+  pluss test
+  pluss test parser              only tests with "parser" in the name
+  pluss test --debug -k
+)"},
+    {"check",
+     "  pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)\n",
+     R"(pluss check - find out whether a program compiles and links, without running it
+
+USAGE
+  pluss check file.cpp [more.cpp ...] [options]
+  pluss check - [options]                            the program comes on standard input
+
+  Each file is checked on its own, as pluss run would build it: the .cpp beside each local header it includes is
+  built with it.
+
+OPTIONS
+  -                     read the source from standard input
+  --json                answer as JSON, for editors and other tools
+  --release, --debug    build type (default: optimised, keeping readable stack traces)
+  --jobs N              files compiled at once, 1 to 256
+  --clean               discard the cached build first
+  --verbose             show the build
+
+OUTPUT
+  "ok: file.cpp compiles and links ..." or one line per problem: file:line:column: severity: message.
+  With --json: {"file", "ok", "stage", "diagnostics": [{"file", "line", "column", "severity", "message"}]}; "advice"
+  is added for a missing or second main(), and "output" when no diagnostic could be read. Several files give a list.
+
+  If this download links libraries installed somewhere else (a conda environment, say), set CMAKE_PREFIX_PATH to
+  that folder.
+
+EXIT CODE
+  0 everything builds; 1 something does not; 2 the command line is wrong.
+
+EXAMPLES
+  pluss check main.cpp
+  pluss check main.cpp --json
+  cat snippet.cpp | pluss check -
+)"},
+    {"ask",
+     "  pluss ask [--search | --provider ollama|openai --model name] question\n"
+     "                                                     compose supported code, find docs, or ask your model\n"
+     "      --offline | --refresh    use bundled docs only | check the published docs now\n",
+     R"(pluss ask - ask how to do something with PlussII
+
+USAGE
+  pluss ask [options] "question"
+  pluss ask [options] -                   the question comes on standard input
+
+WHAT ANSWERS
+  By default no model and no account is used. pluss first tries to write the program itself from documented
+  operations (some Series and DataFrame tasks); if it cannot do the whole request safely, it lists the matching
+  documentation pages with their signatures and links. It never claims a program was compiled: check it with
+  pluss check or pluss run.
+
+OPTIONS
+  --search              only list matching pages; never compose or call a model
+  --example             print one complete documented program on the topic, copied from its page
+  --top N               how many pages the answer may draw from, 1 to 8 (default 5)
+  --offline             use only the documentation in this download; contact nothing on plussible.org
+  --refresh             check for newer published documentation now (otherwise every six hours)
+                        --offline and --refresh cannot be used together
+  --provider ollama|openai
+                        have a model answer. Your question and the matching pages are sent to it.
+  --model name          which model; required with --provider
+
+SETTING UP A MODEL
+  ollama   runs on your machine. Address: PLUSS_ASK_OLLAMA_URL (default http://127.0.0.1:11434/api/chat; it must be
+           a local address).
+  openai   needs your own key in OPENAI_API_KEY.
+  PLUSS_ASK_PROVIDER and PLUSS_ASK_MODEL set the two options once for every call.
+
+EXIT CODE
+  0 answered; 1 the download or the model could not be used; 2 the command line or settings are wrong.
+
+EXAMPLES
+  pluss ask "mean of the squares of [1, 4, 9]"
+  pluss ask --search "rolling window"
+  pluss ask --example --offline "Series cumsum"
+  pluss ask --provider ollama --model MODEL "how do I join two DataFrames?"
+)"},
+    {"chronicle",
+     "  pluss chronicle [N] [--include-source] [--stdout]  explain the last failure: what, where, and where to begin\n"
+     "  pluss chronicle -                                  the same for text piped in: program 2>&1 | pluss chronicle -\n"
+     "  pluss chronicle --list | --clear                   the failures kept on this machine (only here) | delete them\n",
+     R"(pluss chronicle - explain a failure: what happened, where to look first, and what to do
+
+USAGE
+  pluss chronicle [N] [--out file] [--stdout] [--include-source]
+  pluss chronicle - [--out file] [--stdout]
+  pluss chronicle --list
+  pluss chronicle --clear
+
+  With no arguments it explains the newest failure: it prints what happened, the place to open first and the first
+  two steps, and writes the full page to pluss-chronicle.md here. Read the page, then attach it to an issue if you
+  want help. Nothing is sent anywhere.
+
+OPTIONS
+  N                     which kept failure, as --list numbers them; 1 is the newest and the default
+  -                     explain text from standard input: a log from any compiler, CMake, a test run or a program
+  --out file            write the page to this file (an existing file is replaced)
+  --stdout              print the page; write no file
+  --include-source      add the text of the program's main file to the page (never included otherwise)
+  --list                every kept failure, newest first
+  --clear               delete them all
+
+WHAT IS KEPT
+  When pluss run or pluss check fails, the command and what it printed are kept on this machine (the newest 25).
+  A failed pluss build or pluss test keeps only the command and its exit code: pipe its output in with "-" for the
+  details. Set PLUSS_NO_CHRONICLE=1 to keep nothing.
+
+EXIT CODE
+  0 explained, listed or cleared, or nothing to explain; 1 the page cannot be written; 2 the command line is wrong.
+
+EXAMPLES
+  pluss run main.cpp            fails
+  pluss chronicle
+  pluss chronicle --list
+  pluss chronicle 2 --include-source
+  make 2>&1 | pluss chronicle -
+)"},
+    {"new",
+     "  pluss new name                                     start a project in a new folder\n",
+     R"(pluss new - start a project in a new folder
+
+USAGE
+  pluss new name
+
+  name                  letters, digits, '_' and '-'. The folder must not exist, or be empty.
+
+WHAT IT CREATES
+  name/main.cpp             a small program that loads a built-in dataset and prints it
+  name/pluss.toml           the project: one program, linked with PlussII
+  name/CMakeLists.txt       the same for CMake, for editors and other build tools
+  name/CMakePresets.json    points CMake at this download
+  name/.gitignore, name/README.md
+
+EXIT CODE
+  0 created; 1 the folder is not empty; 2 the name is missing or not allowed.
+
+EXAMPLE
+  pluss new sales-report
+  cd sales-report
+  pluss run
+)"},
+    {"init",
+     "  pluss init [folder]                                write the pluss.toml that a folder's layout stands for\n",
+     R"(pluss init - write out the pluss.toml that your folder already stands for
+
+USAGE
+  pluss init [folder]                     default: the current folder
+
+  A folder with sources in src/ or lib/ can be built with no file at all. Run pluss init when you want to change
+  something (a flag, a dependency, an option): it writes the pluss.toml describing what was being built, for you to
+  edit. See: pluss help pluss.toml
+
+EXIT CODE
+  0 written; 1 there is already a pluss.toml, or there are no sources in src/ or lib/; 2 more than one folder given.
+
+EXAMPLE
+  pluss init
+  pluss build
+)"},
+    {"pluss.toml", "",
+     R"(pluss.toml - the file that describes a project
+
+WITHOUT THE FILE
+  A folder laid out like this builds with no file: src/ (the program), lib/<name>/ (libraries), include/ (headers),
+  tests/ (one test per file with a main()). pluss init writes out the matching pluss.toml.
+
+A SMALL ONE
+  [project]
+  name = "shop"
+
+  [target.prices]                  # a library
+  type = "static"
+  sources = ["src/prices.cpp"]
+  public-include = ["include"]
+
+  [target.till]                    # a program using it and PlussII
+  sources = ["src/till.cpp"]
+  deps = ["prices", "pluss"]
+
+  [target.prices_test]             # run by pluss test
+  type = "test"
+  sources = ["tests/prices.cpp"]
+  deps = ["prices"]
+
+TABLES
+  [project]            name, and standard (the C++ standard, 20 unless said)
+  [all]                settings added to every target
+  [target.name]        one library, program or test
+  [programs.name]      one program or test for every file that matches
+  [dependency.name]    something not built here: libraries to link, or a pkg-config name
+  [generate.name]      a file made before compiling, from a template or by a command
+  [profile.name]       a way of building, chosen with --profile name
+  [option.name]        a part that can be left out, chosen with --with and --without
+  [pack]               a download of ready-made third-party libraries
+  [package]            what pluss package puts in a zip (see: pluss help package)
+
+KEYS OF A TARGET
+  type                 executable (the default), static, shared or test
+  sources, exclude     file patterns: * stays within a folder, ** crosses folders
+  deps                 other targets, dependencies, and "pluss" for PlussII
+  include, define, flags, link
+                       settings for this target; the public- forms also reach whatever depends on it
+  args, cwd            what pluss run and pluss test give the program, and where they run it
+  needs                the [generate.name] tables to run first
+  default              false: built only when named
+
+  [target.name.macos], .linux and .windows add to a target on that system only.
+  In values, ${project}, ${build}, ${gen}, ${env:NAME}, ${env:NAME:-fallback}, ${pack} and ${target:name} are filled in.
+
+A PROFILE                            AN OPTION
+  [profile.checked]                    [option.colour]
+  flags = ["-O1", "-g"]                default = ["macos", "linux"]     # systems where it starts on
+  link = []                            [target.app.colour]              # added when on
+                                       define = ["COLOUR=1"]
+  pluss run --profile checked          pluss run --without colour
+
+A mistake in the file is reported with its line number before anything is built.
+)"},
+    {"kernel",
+     "  pluss kernel install [options]                     add the PlussII C++ kernel to Jupyter and VS Code\n"
+     "  pluss kernel install name                          another kernel beside the others, named (and shown as) name\n"
+     "  pluss kernel check [--fix] [notebook ...]          check the kernel and VS Code, and the notebooks named\n"
+     "  pluss kernel list                                  the installed kernels: name and path\n"
+     "  pluss kernel rename old new                        give a kernel another name\n"
+     "  pluss kernel remove name [name ...]                unregister kernels and delete their libraries\n"
+     "  pluss kernel clean [--yes]                         remove kernels whose download is gone, after asking\n"
+     "  pluss kernel purge [--yes]                         remove every PlussII kernel, after asking\n",
+     R"(pluss kernel - run C++ cells with PlussII in Jupyter and VS Code (macOS and Linux)
+
+USAGE
+  pluss kernel install [name]            register a kernel                      (pluss help kernel install)
+  pluss kernel check                     say what is wrong, and can fix it      (pluss help kernel check)
+  pluss kernel list                      the installed kernels                  (pluss help kernel list)
+  pluss kernel rename old new            give a kernel another name             (pluss help kernel rename)
+  pluss kernel remove name [name ...]    remove the ones named                  (pluss help kernel remove)
+  pluss kernel clean                     remove what can no longer start        (pluss help kernel clean)
+  pluss kernel purge                     remove them all                        (pluss help kernel purge)
+
+FIRST TIME
+  1. pluss kernel install
+  2. pluss kernel check --fix            sets up VS Code; reload its window afterwards
+  3. open a .ipynb notebook and choose the kernel "pluss"
+
+NEEDS
+  Python 3 with jupyter_client (PLUSS_PYTHON picks which Python), and clang-repl.
+)"},
+    {"kernel install", "",
+     R"(pluss kernel install - register a PlussII kernel with Jupyter and VS Code
+
+USAGE
+  pluss kernel install [name] [--clang-repl path] [--sysroot path] [--extra-flags flags] [--yes]
+
+  It builds the kernel's shared library into ~/.pluss/kernels/<name> (the first time takes the longest), registers
+  the kernel with Jupyter, and then runs the same checks as pluss kernel check.
+
+OPTIONS
+  name                  the kernel's name, shown by Jupyter and VS Code (default: pluss; lower-cased).
+                        Different names keep kernels side by side, for example one per download. --name name is the same.
+  --clang-repl path     the clang-repl to use, when it is not found by itself
+  --sysroot path        the SDK to compile against (macOS), when clang-repl cannot read the default one
+  --extra-flags flags   extra compiler flags for the kernel
+  --yes                 also add the VS Code setting that turns on completions, without asking
+
+EXAMPLES
+  pluss kernel install
+  pluss kernel install research --yes
+)"},
+    {"kernel check", "",
+     R"(pluss kernel check - say what is wrong with a kernel or the editor, and fix it
+
+USAGE
+  pluss kernel check [--name name] [--fix] [notebook.ipynb ...]
+
+  Checks that the kernel is installed, belongs to the download you are running, that clang-repl and the shared
+  library work, and that VS Code is set up. Each line is [ok] or [FAIL] with what to run.
+
+OPTIONS
+  --name name           which kernel (default: pluss; see pluss kernel list)
+  --fix                 make the repairs: add the VS Code extension and setting, and clean the notebooks named
+                        (each original is saved beside it). Without --fix nothing is changed.
+  notebook.ipynb ...    also look in these for tags an older kernel left, which stop cells running
+
+EXIT CODE
+  0 everything is fine; 1 there is something to fix.
+
+EXAMPLES
+  pluss kernel check
+  pluss kernel check --fix analysis.ipynb
+)"},
+    {"kernel list", "",
+     R"(pluss kernel list - show the installed PlussII kernels
+
+USAGE
+  pluss kernel list
+
+  Prints each kernel's name and the download it runs, and marks one that cannot start.
+)"},
+    {"kernel rename", "",
+     R"(pluss kernel rename - give a kernel another name, without building anything again
+
+USAGE
+  pluss kernel rename old new
+
+  A notebook that used the old name asks for its kernel when it is opened again: pick the new one.
+
+EXAMPLE
+  pluss kernel rename research finance
+)"},
+    {"kernel remove", "",
+     R"(pluss kernel remove - remove kernels by name
+
+USAGE
+  pluss kernel remove name [name ...]
+
+  Unregisters each kernel and deletes the shared library built for it. Your download and your notebooks are not
+  touched. See pluss kernel list for the names.
+
+EXAMPLE
+  pluss kernel remove research reports
+)"},
+    {"kernel clean", "",
+     R"(pluss kernel clean - remove what is left behind
+
+USAGE
+  pluss kernel clean [--yes]
+
+  Removes kernels whose download or library is gone, and library folders no kernel uses. It lists them and asks
+  first; --yes does it without asking.
+)"},
+    {"kernel purge", "",
+     R"(pluss kernel purge - remove every PlussII kernel
+
+USAGE
+  pluss kernel purge [--yes]
+
+  Removes all of them and their libraries, after asking; --yes does it without asking. Your download and notebooks
+  are not touched.
+)"},
+    {"setup",
+     "  pluss setup [--dir folder] [--remove]              make `pluss` a command in every new terminal, or undo that\n",
+     R"(pluss setup - type `pluss` in any terminal
+
+USAGE
+  <download>/bin/pluss setup [--dir folder] [--no-path]
+  pluss setup --remove
+
+  Run it once from the download, by its path. It puts a link to this pluss (on Windows a pluss.cmd) in
+  ~/.pluss/bin and adds that folder to your PATH: on macOS and Linux by a marked line in your shell's startup file,
+  on Windows in your user PATH. Then open a new terminal. Running setup from a newer download moves the link to it.
+
+OPTIONS
+  --dir folder          use folder/bin instead of ~/.pluss/bin
+  --no-path             make the link only; you add the folder to PATH yourself
+  --remove              take the link and the PATH line away again; the download is not touched
+
+EXIT CODE
+  0 done; 1 something could not be written (the message says what to do by hand); 2 the command line is wrong.
+
+EXAMPLES
+  ~/Downloads/PlussII/bin/pluss setup
+  pluss setup --remove
+)"},
+    {"doctor",
+     "  pluss doctor                                       check that this machine can build\n",
+     R"(pluss doctor - check that this machine can build and run PlussII programs
+
+USAGE
+  pluss doctor
+
+  Finds the download and the C++ compiler, then builds and runs a small program against it. Each step is [ok] or
+  [FAIL] with what to do. Run it after installing, and whenever a build fails for no clear reason.
+  For notebooks use pluss kernel check.
+
+  CMake is checked (3.28 or newer) only when programs are set to be built with it; otherwise it is needed just for
+  folders with a CMakeLists.txt. The compiler is found by itself; CXX names another.
+
+EXIT CODE
+  0 everything needed is in place; 1 something is missing.
+)"},
+    {"environment", "",
+     R"(Environment variables pluss reads
+
+BUILDING
+  CXX, CXXFLAGS, LDFLAGS     the C++ compiler and extra flags (on Windows the compiler is clang++)
+  PLUSS_CACHE_DIR            where builds, documentation and kept failures are cached
+                             (default: ~/Library/Caches/pluss on macOS, ~/.cache/pluss on Linux,
+                             %LOCALAPPDATA%\pluss\cache on Windows)
+  PLUSS_DEPS                 a folder of third-party libraries to use instead of the project's [pack]
+  CMAKE_PREFIX_PATH          where libraries installed elsewhere are, such as a conda environment
+  PLUSS_USE_CMAKE=1          build programs with CMake
+  PLUSS_CMAKE_ARGS           extra arguments for the CMake configure step (also selects CMake)
+
+ASK
+  PLUSS_ASK_PROVIDER         ollama or openai
+  PLUSS_ASK_MODEL            the model
+  PLUSS_ASK_OLLAMA_URL       a local Ollama address
+  OPENAI_API_KEY             your key, for the openai provider
+
+OTHER
+  PLUSS_PYTHON               the Python used by pluss kernel
+  PLUSS_NO_CHRONICLE=1       keep no record of failures
+  PLUSS_RELEASE_CHANNEL      the channel name pluss package records
+)"},
+    {"version",
+     "  pluss version                                      print the version\n",
+     R"(pluss version - print the version and release channel of this download
+
+USAGE
+  pluss version
+  pluss --version
+)"},
+    {"help",
+     "  pluss help [command]                               show all commands or help for one command\n",
+     R"(pluss help - the list of commands, or everything about one
+
+USAGE
+  pluss help                         every command, in brief
+  pluss help <command>               one command in full
+  pluss help kernel <subcommand>     one kernel command in full
+  pluss <command> --help             the same as pluss help <command>
+
+ALSO
+  pluss help pluss.toml              the project file
+  pluss help environment             the environment variables
+)"},
+};
+
+inline const Topic* find(std::string_view name) {
+  for (const auto& topic : kTopics) {
+    if (topic.name == name) return &topic;
+  }
+  return nullptr;
+}
+
+// Says whether the arguments after a command ask for its page: --help or -h first, or right after a kernel subcommand.
+inline bool asked(const std::string& command, const std::vector<std::string>& args, std::string& topic) {
+  const auto is_flag = [](const std::string& arg) { return arg == "--help" || arg == "-h"; };
+  if (!args.empty() && is_flag(args[0])) {
+    topic = command;
+    return true;
+  }
+  if (command == "kernel" && args.size() > 1 && is_flag(args[1])) {
+    topic = command + " " + args[0];
+    return true;
+  }
+  return false;
+}
+
+}  // namespace pluss_cli::help
