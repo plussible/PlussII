@@ -33,6 +33,13 @@ title = "color"
 maxdepth = 2
 children = ["color/grayscale", "color/adjust_brightness", "color/adjust_contrast", "color/adjust_saturation", "color/adjust_hue"]
 
+[[family]]
+path = "insight/geometry"
+page = "api/insight/geometry.md"
+title = "geometry"
+maxdepth = 2
+children = ["geometry/InterpolationMode", "geometry/PadMode", "geometry/pad", "geometry/ResizeOptions", "geometry/WarpOptions", "geometry/Boxes", "geometry/resize", "geometry/crop", "geometry/center_crop", "geometry/resized_crop", "geometry/hflip", "geometry/vflip", "geometry/rotate", "geometry/affine"]
+
 [[symbol]]
 qualname = "pluss::ai::insight::ImageReadMode"
 kind = "options"
@@ -129,3 +136,92 @@ qualname = "pluss::ai::insight::adjust_hue"
 kind = "function"
 family = "insight/color"
 page = "api/insight/color/adjust_hue.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::InterpolationMode"
+kind = "options"
+family = "insight/geometry"
+page = "api/insight/geometry/InterpolationMode.md"
+fields = ["Nearest", "NearestExact", "Bilinear", "Bicubic"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::PadMode"
+kind = "options"
+family = "insight/geometry"
+page = "api/insight/geometry/PadMode.md"
+fields = ["Constant", "Reflect", "Replicate", "Circular"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::pad"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/pad.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ResizeOptions"
+kind = "options"
+family = "insight/geometry"
+page = "api/insight/geometry/ResizeOptions.md"
+fields = ["mode", "antialias"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::WarpOptions"
+kind = "options"
+family = "insight/geometry"
+page = "api/insight/geometry/WarpOptions.md"
+fields = ["mode", "expand", "fill", "center"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::Boxes"
+kind = "options"
+family = "insight/geometry"
+page = "api/insight/geometry/Boxes.md"
+fields = ["xyxy", "height", "width"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::resize"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/resize.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::crop"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/crop.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::center_crop"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/center_crop.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::resized_crop"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/resized_crop.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::hflip"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/hflip.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::vflip"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/vflip.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::rotate"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/rotate.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::affine"
+kind = "function"
+family = "insight/geometry"
+page = "api/insight/geometry/affine.md"

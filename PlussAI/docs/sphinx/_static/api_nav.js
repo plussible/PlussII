@@ -104,6 +104,83 @@ window.APIREF_NAV = {
           "page": "api/insight/color/adjust_hue.html"
         }
       ]
+    },
+    {
+      "type": "family",
+      "label": "geometry",
+      "page": "api/insight/geometry.html",
+      "children": [
+        {
+          "type": "options",
+          "label": "InterpolationMode",
+          "page": "api/insight/geometry/InterpolationMode.html"
+        },
+        {
+          "type": "options",
+          "label": "PadMode",
+          "page": "api/insight/geometry/PadMode.html"
+        },
+        {
+          "type": "function",
+          "label": "pad",
+          "page": "api/insight/geometry/pad.html"
+        },
+        {
+          "type": "options",
+          "label": "ResizeOptions",
+          "page": "api/insight/geometry/ResizeOptions.html"
+        },
+        {
+          "type": "options",
+          "label": "WarpOptions",
+          "page": "api/insight/geometry/WarpOptions.html"
+        },
+        {
+          "type": "options",
+          "label": "Boxes",
+          "page": "api/insight/geometry/Boxes.html"
+        },
+        {
+          "type": "function",
+          "label": "resize",
+          "page": "api/insight/geometry/resize.html"
+        },
+        {
+          "type": "function",
+          "label": "crop",
+          "page": "api/insight/geometry/crop.html"
+        },
+        {
+          "type": "function",
+          "label": "center_crop",
+          "page": "api/insight/geometry/center_crop.html"
+        },
+        {
+          "type": "function",
+          "label": "resized_crop",
+          "page": "api/insight/geometry/resized_crop.html"
+        },
+        {
+          "type": "function",
+          "label": "hflip",
+          "page": "api/insight/geometry/hflip.html"
+        },
+        {
+          "type": "function",
+          "label": "vflip",
+          "page": "api/insight/geometry/vflip.html"
+        },
+        {
+          "type": "function",
+          "label": "rotate",
+          "page": "api/insight/geometry/rotate.html"
+        },
+        {
+          "type": "function",
+          "label": "affine",
+          "page": "api/insight/geometry/affine.html"
+        }
+      ]
     }
   ]
 };
@@ -212,6 +289,83 @@ window.APIREF_NAV_ALL = [
             "type": "function",
             "label": "adjust_hue",
             "page": "api/insight/color/adjust_hue.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "geometry",
+        "page": "api/insight/geometry.html",
+        "children": [
+          {
+            "type": "options",
+            "label": "InterpolationMode",
+            "page": "api/insight/geometry/InterpolationMode.html"
+          },
+          {
+            "type": "options",
+            "label": "PadMode",
+            "page": "api/insight/geometry/PadMode.html"
+          },
+          {
+            "type": "function",
+            "label": "pad",
+            "page": "api/insight/geometry/pad.html"
+          },
+          {
+            "type": "options",
+            "label": "ResizeOptions",
+            "page": "api/insight/geometry/ResizeOptions.html"
+          },
+          {
+            "type": "options",
+            "label": "WarpOptions",
+            "page": "api/insight/geometry/WarpOptions.html"
+          },
+          {
+            "type": "options",
+            "label": "Boxes",
+            "page": "api/insight/geometry/Boxes.html"
+          },
+          {
+            "type": "function",
+            "label": "resize",
+            "page": "api/insight/geometry/resize.html"
+          },
+          {
+            "type": "function",
+            "label": "crop",
+            "page": "api/insight/geometry/crop.html"
+          },
+          {
+            "type": "function",
+            "label": "center_crop",
+            "page": "api/insight/geometry/center_crop.html"
+          },
+          {
+            "type": "function",
+            "label": "resized_crop",
+            "page": "api/insight/geometry/resized_crop.html"
+          },
+          {
+            "type": "function",
+            "label": "hflip",
+            "page": "api/insight/geometry/hflip.html"
+          },
+          {
+            "type": "function",
+            "label": "vflip",
+            "page": "api/insight/geometry/vflip.html"
+          },
+          {
+            "type": "function",
+            "label": "rotate",
+            "page": "api/insight/geometry/rotate.html"
+          },
+          {
+            "type": "function",
+            "label": "affine",
+            "page": "api/insight/geometry/affine.html"
           }
         ]
       }

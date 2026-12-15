@@ -20,6 +20,9 @@ in 0 to 1. Calls compute where the image is, on the CPU or a GPU.
 insight/io
 insight/convert
 insight/color
+insight/geometry
 insight/convert
 insight/color
+insight/geometry
+insight/geometry
 ```
