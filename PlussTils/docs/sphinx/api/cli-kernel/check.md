@@ -28,11 +28,11 @@ pluss kernel check
 PlussII notebook kernel 'pluss'
 
   [ok]   the kernel 'pluss' is installed (~/Library/Jupyter/kernels/pluss)
-  [ok]   it belongs to the download you are running (~/plussii)
+  [ok]   it follows the download you are running (~/plussii)
   [ok]   it declares the language 'cpp', the name editors ask for completions under
   [ok]   clang-repl works with the SDK /Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
+  [ok]   the shared library for this download is built (~/.pluss/libs/37eb1e5948a079c9)
   [ok]   the notebook engine is built (a cell that throws keeps the variables of earlier cells)
-  [ok]   the shared library is built (~/.pluss/kernels/pluss/libpluss_all.dylib)
   [FAIL] VS Code does not have the PlussII Notebook extension, so errors are only reported when a cell runs
          run  pluss kernel check --fix  to install it, then reload the window
   [FAIL] Code does not ask the kernel for completions: jupyter.completionTriggerCharacters has no 'cpp' entry
@@ -83,11 +83,11 @@ pluss kernel check old.ipynb
 PlussII notebook kernel 'pluss'
 
   [ok]   the kernel 'pluss' is installed (~/Library/Jupyter/kernels/pluss)
-  [ok]   it belongs to the download you are running (~/plussii)
+  [ok]   it follows the download you are running (~/plussii)
   [ok]   it declares the language 'cpp', the name editors ask for completions under
   [ok]   clang-repl works with the SDK /Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
+  [ok]   the shared library for this download is built (~/.pluss/libs/37eb1e5948a079c9)
   [ok]   the notebook engine is built (a cell that throws keeps the variables of earlier cells)
-  [ok]   the shared library is built (~/.pluss/kernels/pluss/libpluss_all.dylib)
   [FAIL] VS Code does not have the PlussII Notebook extension, so errors are only reported when a cell runs
          run  pluss kernel check --fix  to install it, then reload the window
   [FAIL] Code does not ask the kernel for completions: jupyter.completionTriggerCharacters has no 'cpp' entry

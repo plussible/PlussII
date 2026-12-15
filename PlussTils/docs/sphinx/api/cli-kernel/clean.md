@@ -2,7 +2,7 @@
 
 [Back to the command reference](../cli.md) · [pluss kernel](../cli-kernel.md) · [Notebooks guide](../../manual/tils-notebook.md)
 
-Removes what is left behind: kernels whose download or library is gone, and library folders that no kernel uses.
+Removes what is left behind: kernels pinned to a download that is gone, and notebook library folders that no kernel uses any more (the ones of downloads you have moved on from).
 Kernels that work are kept. It lists what it would remove and asks first.
 
 ```text
@@ -23,24 +23,10 @@ pluss kernel clean
 Nothing to clean: every PlussII kernel can start and every library folder belongs to one.
 ```
 
-### Example 2: a kernel that lost its library
+### Example 2: a pinned kernel whose download is gone
 
-```bash
-rm ~/.pluss/kernels/research/libpluss_all.dylib
-```
-
-```bash
-pluss kernel clean
-```
-
-```text
-These kernels cannot start, because what they run is gone:
-  name       path
-  research   ~/plussii   (library missing)
-Nothing was removed: there is no one to ask. Run  pluss kernel clean --yes  to remove them without asking.
-```
-
-The command ends with exit code 1.
+The kernel `frozen` was installed with `--pin` on a download that has since been deleted. Its notebook library folder is
+no longer used by any kernel either.
 
 ```bash
 pluss kernel clean --yes
@@ -48,11 +34,15 @@ pluss kernel clean --yes
 
 ```text
 These kernels cannot start, because what they run is gone:
-  name       path
-  research   ~/plussii   (library missing)
-removed the kernel 'research'
-deleted its shared library (~/.pluss/kernels/research)
+  name     path
+  frozen   ~/old-plussii   (missing)
+These library folders belong to no kernel:
+  ~/.pluss/libs/37eb1e5948a079c9
+removed the kernel 'frozen'
+deleted ~/.pluss/libs/37eb1e5948a079c9
 ```
+
+Without `--yes`, and where there is no one to ask, nothing is removed and the command ends with exit code 1.
 
 ### Example 3: a folder no kernel uses
 

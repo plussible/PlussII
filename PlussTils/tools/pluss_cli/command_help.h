@@ -256,8 +256,9 @@ OPTIONS
   --force               install even when this download is already the newest
 
 AFTER AN UPDATE
-  Notebook kernels made from the old download still run it. Make them again with pluss kernel install <name>;
-  pluss kernel clean removes kernels whose download is gone.
+  Notebook kernels follow the download that pluss setup chose, so the new one is what they run the next time they start;
+  update makes what they need from it before it ends. A kernel made by a version before that stays on its old download
+  until pluss kernel check --fix makes it follow; pluss kernel clean removes what is left.
 
   On Windows a running program cannot be replaced, so when this download is the one in <channel>, the new copy goes
   in <channel>-2 instead (and back again at the next update).
@@ -514,6 +515,7 @@ A mistake in the file is reported with its line number before anything is built.
      "  pluss kernel rename old new                        give a kernel another name\n"
      "  pluss kernel remove name [name ...]                unregister kernels and delete their libraries\n"
      "  pluss kernel clean [--yes]                         remove kernels whose download is gone, after asking\n"
+     "  pluss kernel prepare                               make what the kernels need from the download in use\n"
      "  pluss kernel purge [--yes]                         remove every PlussII kernel, after asking\n",
      R"(pluss kernel - run C++ cells with PlussII in Jupyter and VS Code (macOS and Linux)
 
@@ -524,6 +526,7 @@ USAGE
   pluss kernel rename old new            give a kernel another name             (pluss help kernel rename)
   pluss kernel remove name [name ...]    remove the ones named                  (pluss help kernel remove)
   pluss kernel clean                     remove what can no longer start        (pluss help kernel clean)
+  pluss kernel prepare                   build for the download in use          (pluss help kernel prepare)
   pluss kernel purge                     remove them all                        (pluss help kernel purge)
 
 FIRST TIME
@@ -538,14 +541,19 @@ NEEDS
      R"(pluss kernel install - register a PlussII kernel with Jupyter and VS Code
 
 USAGE
-  pluss kernel install [name] [--clang-repl path] [--sysroot path] [--extra-flags flags] [--yes]
+  pluss kernel install [name] [--pin] [--clang-repl path] [--sysroot path] [--extra-flags flags] [--yes]
 
-  It builds the kernel's shared library into ~/.pluss/kernels/<name> (the first time takes the longest), registers
-  the kernel with Jupyter, and then runs the same checks as pluss kernel check.
+  It registers the kernel with Jupyter, builds the shared library for the download in use into ~/.pluss/libs (the first
+  time takes the longest; every kernel that follows the same download shares it), and then runs the same checks as
+  pluss kernel check.
+
+  A kernel follows the download pluss setup chose: a newer download needs no new kernel, only to be set up. The first
+  start on a new download says so in the kernel's banner. --pin keeps one kernel on this download instead.
 
 OPTIONS
   name                  the kernel's name, shown by Jupyter and VS Code (default: pluss; lower-cased).
-                        Different names keep kernels side by side, for example one per download. --name name is the same.
+                        Different names keep kernels side by side. --name name is the same.
+  --pin                 keep this kernel on this download, whatever pluss setup chooses later
   --clang-repl path     the clang-repl to use, when it is not found by itself
   --sysroot path        the SDK to compile against (macOS), when clang-repl cannot read the default one
   --extra-flags flags   extra compiler flags for the kernel
@@ -616,6 +624,16 @@ USAGE
 
   Removes kernels whose download or library is gone, and library folders no kernel uses. It lists them and asks
   first; --yes does it without asking.
+)"},
+    {"kernel prepare", "",
+     R"(pluss kernel prepare - make what the kernels need from the download in use
+
+USAGE
+  pluss kernel prepare
+
+  Kernels follow the download pluss setup chose. This makes the shared library and the notebook engine that download
+  needs, so no kernel waits for them when it starts, and puts the program kernels start with in ~/.pluss/kernel. It
+  does nothing, and says nothing, when no kernel follows. pluss update runs it after installing.
 )"},
     {"kernel purge", "",
      R"(pluss kernel purge - remove every PlussII kernel

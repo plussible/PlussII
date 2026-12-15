@@ -44,7 +44,6 @@ pluss kernel remove reports
 
 ```text
 removed the kernel 'reports'
-deleted its shared library (~/.pluss/kernels/reports)
 ```
 
 ### Example 3: several at once
@@ -55,9 +54,7 @@ pluss kernel remove pluss research
 
 ```text
 removed the kernel 'pluss'
-deleted its shared library (~/.pluss/kernels/pluss)
 removed the kernel 'research'
-deleted its shared library (~/.pluss/kernels/research)
 ```
 
 ```bash

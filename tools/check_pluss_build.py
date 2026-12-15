@@ -246,6 +246,15 @@ if not WINDOWS:
 before = registry_path() if WINDOWS and not flags else ""
 r = subprocess.run([PLUSS, "setup", *flags], env=away, capture_output=True, text=True, errors="replace")
 check("pluss setup", r.returncode == 0 and pointer.exists(), r)
+# The one place that says which download is in use, which notebook kernels read when they start.
+current = home / ".pluss" / "current"
+download = Path(PLUSS).resolve().parent.parent
+_follow = download / "share" / "pluss" / "notebook" / "kernel_follow.py"
+if _follow.exists():  # a download made from this commit
+    check("setup records the download in use", current.exists() and Path(current.read_text().strip()).resolve() == download, current.read_text() if current.exists() else "no file")
+    r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import kernel_follow as k; print(k.current_download())", str(_follow.parent)],
+                       env=away, capture_output=True, text=True, errors="replace")
+    check("a kernel reads that download from it", r.returncode == 0 and Path(r.stdout.strip()).resolve() == download, r)
 if WINDOWS:
     r = subprocess.run(["cmd", "/c", str(pointer), "doctor"], cwd=TOP, env=away, capture_output=True, text=True, errors="replace")
 else:  # as a new terminal would: by name, from another folder, after reading the startup file
@@ -260,6 +269,8 @@ r = subprocess.run([PLUSS, "setup", "--remove", *flags], env=away, capture_outpu
 left = (home / ".zshrc").read_text() if not WINDOWS else ""
 check("setup --remove takes it all away", r.returncode == 0 and not pointer.exists() and (WINDOWS or left == "export MINE=1\n")
       and (not WINDOWS or flags != [] or registry_path() == before), r)
+if _follow.exists():
+    check("setup --remove forgets the download in use", not current.exists(), None)
 
 # a folder of the user's own choosing
 own = TOP / "my tools"
@@ -398,6 +409,9 @@ for name in ("doc", "update", "version", "ask", "setup", "plussmap.toml"):
     check("pluss help " + name, r.returncode == 0 and len(r.stdout.splitlines()) > 8, r)
 r = run("help", cwd=TOP)
 check("pluss help lists doc and update", r.returncode == 0 and "pluss doc" in r.stdout and "pluss update" in r.stdout, r)
+if _follow.exists():  # a download made from this commit
+    r = run("help", "kernel", "prepare", cwd=TOP)
+    check("pluss help kernel prepare", r.returncode == 0 and "prepare" in r.stdout, r)
 r = run("doc", "--help", cwd=TOP)
 check("pluss doc --help", r.returncode == 0 and "pluss doc" in r.stdout, r)
 

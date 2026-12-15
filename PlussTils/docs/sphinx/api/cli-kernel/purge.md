@@ -47,7 +47,6 @@ These PlussII kernels will be removed:
   name    path
   pluss   ~/plussii
 removed the kernel 'pluss'
-deleted its shared library (~/.pluss/kernels/pluss)
 ```
 
 ```bash

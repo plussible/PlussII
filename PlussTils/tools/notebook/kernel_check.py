@@ -209,14 +209,19 @@ def check_kernel(report, prefix, name=KERNEL_NAME):
         return None
     report.ok("the kernel '%s' is installed (%s)" % (name, spec.resource_dir))
     env = spec.env or {}
-    include = os.path.realpath(env.get("PLUSS_INCLUDE", ""))
-    script = os.path.realpath(spec.argv[1]) if len(spec.argv) > 1 else ""
-    mine = os.path.realpath(os.path.join(prefix, "include"))
-    if include == mine and script.startswith(os.path.realpath(prefix) + os.sep):
-        report.ok("it belongs to the download you are running (%s)" % prefix)
+    legacy = bool(env.get("PLUSS_INCLUDE")) and not env.get("PLUSS_PIN")
+    download = installer.download_of(spec)
+    if legacy:
+        report.bad("it is tied to the download it was made from (%s) and will not follow a newer one" % (download or "unknown"),
+                   "run  pluss kernel check --fix%s  to make it follow the download in use" % ("" if name == KERNEL_NAME else " --name " + name))
+    elif not download:
+        report.bad("it follows the download `pluss setup` chose, and none is set up (or it is gone)",
+                   "run  %s setup  from the download you want" % os.path.join(prefix, "bin", "pluss"))
+    elif os.path.realpath(download) == os.path.realpath(prefix):
+        report.ok("it %s the download you are running (%s)" % ("is kept on" if env.get("PLUSS_PIN") else "follows", prefix))
     else:
-        report.bad("it belongs to another download: %s" % (os.path.dirname(include) or "unknown"),
-                   "run  pluss kernel install  from the download you want to use (%s)" % prefix)
+        report.bad("it %s another download: %s" % ("is kept on" if env.get("PLUSS_PIN") else "follows", download),
+                   "run  %s setup  to follow this one, or  pluss kernel install --pin  to keep a kernel on it" % os.path.join(prefix, "bin", "pluss"))
     if spec.language == KERNEL_LANGUAGE:
         report.ok("it declares the language '%s', the name editors ask for completions under" % KERNEL_LANGUAGE)
     else:
@@ -233,17 +238,26 @@ def check_kernel(report, prefix, name=KERNEL_NAME):
     else:
         report.bad("clang-repl was not found at %s" % (clang or "(not recorded)"),
                    "install LLVM (macOS: brew install llvm; Ubuntu: sudo apt install clang) and run  pluss kernel install")
-    engine = env.get("PLUSS_ENGINE", "")
-    if engine and os.path.exists(engine):
-        report.ok("the notebook engine is built (a cell that throws keeps the variables of earlier cells)")
-    else:
-        report.bad("the notebook engine is not built, so a cell that throws restarts clang-repl and earlier cells are lost",
-                   "install clang's development files (%s) and run  pluss kernel install" % installer.ENGINE_PACKAGES)
-    library = env.get("PLUSS_LIBRARY", "")
-    if library and os.path.exists(library):
-        report.ok("the shared library is built (%s)" % library)
-    else:
-        report.bad("the shared library is missing (%s)" % (library or "not recorded"), "run  pluss kernel install  to build it")
+    if legacy:
+        engine = env.get("PLUSS_ENGINE", "")
+        library = env.get("PLUSS_LIBRARY", "")
+        report.ok("the shared library is built (%s)" % library) if library and os.path.exists(library) else \
+            report.bad("the shared library is missing (%s)" % (library or "not recorded"), "run  pluss kernel install  to build it")
+        report.ok("the notebook engine is built") if engine and os.path.exists(engine) else \
+            report.bad("the notebook engine is not built, so a cell that throws restarts clang-repl and earlier cells are lost",
+                       "install clang's development files (%s) and run  pluss kernel install" % installer.ENGINE_PACKAGES)
+    elif download:
+        import kernel_follow
+        folder = kernel_follow.made_folder(download)
+        if kernel_follow.ready(download):
+            report.ok("the shared library for this download is built (%s)" % folder)
+            if os.path.exists(os.path.join(folder, kernel_follow.ENGINE)):
+                report.ok("the notebook engine is built (a cell that throws keeps the variables of earlier cells)")
+            else:
+                report.bad("the notebook engine is not built, so a cell that throws restarts clang-repl and earlier cells are lost",
+                           "install clang's development files (%s) and run  pluss kernel install" % installer.ENGINE_PACKAGES)
+        else:
+            report.note("the shared library for this download is not built yet; the kernel builds it the first time it starts (or run  pluss kernel install)")
     return spec
 
 
@@ -320,11 +334,26 @@ def check_notebooks(report, paths, fix, names=(KERNEL_NAME,)):
                        "run  pluss kernel check --fix %s" % path)
 
 
+def convert_legacy(name, spec, prefix):
+    """Replace a kernel made before kernels followed with one that does, under the same name and with the same tools."""
+    import kernel_follow
+    env = spec.env or {}
+    target = kernel_follow.current_download() or prefix
+    new = installer.kernel_spec(name, target, env.get("PLUSS_CLANG_REPL", ""), env.get("PLUSS_SYSROOT", ""), env.get("PLUSS_EXTRA_FLAGS", ""), False)
+    installer.register(name, new)
+    old_folder = os.path.dirname(installer.kernel_library(name))
+    if os.path.isdir(old_folder):
+        shutil.rmtree(old_folder, ignore_errors=True)
+
+
 def run_checks(prefix, fix=False, notebooks=(), name=KERNEL_NAME):
     """Prints the report and returns the number of problems."""
     report = Report()
     print("PlussII notebook kernel '%s'\n" % name)
-    check_kernel(report, prefix, name)
+    spec = check_kernel(report, prefix, name)
+    if fix and spec is not None and installer.is_legacy(spec):
+        convert_legacy(name, spec, prefix)
+        print("Made '%s' follow the download in use; run the check again to see it.\n" % name)
     check_editors(report, fix)
     names = {name} | ({other for other, _ in installer.pluss_kernels()} if notebooks else set())
     check_notebooks(report, notebooks, fix, names)

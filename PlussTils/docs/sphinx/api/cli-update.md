@@ -56,8 +56,10 @@ one. A Linux copy that is the `cuda` download stays on `cuda`. `--cpu` asks for 
 
 ## After an update
 
-Notebook kernels made from the old download still run it. Make them again from the new one with
-`pluss kernel install <name>`; `pluss kernel clean` removes kernels whose download is gone.
+Notebook kernels follow the download that `pluss setup` chose, and the update runs it, so every kernel runs the new
+download the next time it starts. The update first makes what they need from it ([`pluss kernel prepare`](cli-kernel/prepare.md)),
+so no kernel waits for it. A kernel made by a version before this one stays on its old download until
+`pluss kernel check --fix` makes it follow; `pluss kernel clean` removes what is left.
 
 On Windows a running program cannot be replaced. When the copy you are running is the one in `<channel>`, the new copy
 goes in `<channel>-2` instead, and the next update puts it back. The download is checked with `certutil` and unpacked

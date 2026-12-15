@@ -3,7 +3,7 @@
 [Back to the command reference](cli.md) · [Notebooks guide](../manual/tils-notebook.md)
 
 A notebook kernel lets Jupyter and VS Code run C++ cells that use PlussII. The `pluss kernel` commands install kernels
-and look after them. You can have several, each under its own name. Available on macOS and Linux.
+and look after them. You can have several, each under its own name. A kernel follows the download that `pluss setup` chose, so a newer download needs no new kernel. Available on macOS and Linux.
 
 | Command | What it does |
 |---|---|
@@ -13,6 +13,7 @@ and look after them. You can have several, each under its own name. Available on
 | [`pluss kernel rename old new`](cli-kernel/rename.md) | gives one another name |
 | [`pluss kernel remove name ...`](cli-kernel/remove.md) | removes the ones named |
 | [`pluss kernel clean`](cli-kernel/clean.md) | removes what can no longer start |
+| [`pluss kernel prepare`](cli-kernel/prepare.md) | makes what the kernels need from the download in use |
 | [`pluss kernel purge`](cli-kernel/purge.md) | removes them all |
 
 ## Examples
@@ -24,19 +25,21 @@ pluss kernel install research
 ```
 
 ```text
-wrote ~/.pluss/kernels/research/libpluss_all.dylib
+PlussII: preparing the notebook library for 0.0.6 transient (once for this download)
+the notebook library for this download is ready (~/.pluss/libs/37eb1e5948a079c9/libpluss_all.dylib)
 built the notebook engine (a cell that throws keeps the variables of earlier cells)
 installed the kernel 'research' at ~/Library/Jupyter/kernels/research
+It follows the download `pluss setup` chose (a newer download needs no new kernel).
 Open Jupyter or VS Code and pick the kernel 'research'.
 
 PlussII notebook kernel 'research'
 
   [ok]   the kernel 'research' is installed (~/Library/Jupyter/kernels/research)
-  [ok]   it belongs to the download you are running (~/plussii)
+  [ok]   it follows the download you are running (~/plussii)
   [ok]   it declares the language 'cpp', the name editors ask for completions under
   [ok]   clang-repl works with the SDK /Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
+  [ok]   the shared library for this download is built (~/.pluss/libs/37eb1e5948a079c9)
   [ok]   the notebook engine is built (a cell that throws keeps the variables of earlier cells)
-  [ok]   the shared library is built (~/.pluss/kernels/research/libpluss_all.dylib)
   [FAIL] VS Code does not have the PlussII Notebook extension, so errors are only reported when a cell runs
          run  pluss kernel check --fix  to install it, then reload the window
   [FAIL] Code does not ask the kernel for completions: jupyter.completionTriggerCharacters has no 'cpp' entry
@@ -75,7 +78,6 @@ pluss kernel remove reports
 
 ```text
 removed the kernel 'reports'
-deleted its shared library (~/.pluss/kernels/reports)
 ```
 
 ### Example 3: remove what can no longer start
@@ -102,5 +104,6 @@ cli-kernel/list
 cli-kernel/rename
 cli-kernel/remove
 cli-kernel/clean
+cli-kernel/prepare
 cli-kernel/purge
 ```

@@ -2044,13 +2044,14 @@ int command_kernel(const std::vector<std::string>& args) {
   // sharing the checks, and both stay in the download beside the kernel.
   const std::string what = args.empty() ? "" : args[0];
   if (what != "install" && what != "check" && what != "list" && what != "remove" &&
-      what != "rename" && what != "clean" && what != "purge") {
-    std::cerr << "usage: pluss kernel install [name] [--clang-repl path] [--sysroot path] [--yes]\n"
+      what != "rename" && what != "clean" && what != "purge" && what != "prepare") {
+    std::cerr << "usage: pluss kernel install [name] [--pin] [--clang-repl path] [--sysroot path] [--yes]\n"
                  "       pluss kernel check [--name name] [--fix] [notebook.ipynb ...]\n"
                  "       pluss kernel list\n"
                  "       pluss kernel rename old new\n"
                  "       pluss kernel remove name [name ...]\n"
                  "       pluss kernel clean [--yes]\n"
+                 "       pluss kernel prepare\n"
                  "       pluss kernel purge [--yes]\n";
     return 2;
   }
@@ -2690,8 +2691,16 @@ int command_update(const std::vector<std::string>& args) {
   if (!dir.empty()) { setup.push_back("--dir"); setup.push_back(fs::absolute(dir).string()); }
   if (no_path) setup.push_back("--no-path");
   const int code = run_program(setup, false).code;
-  std::cout << "\nNotebook kernels made from the old download still run it. Make them again from this one with:\n  pluss kernel install <name>\n"
-               "and `pluss kernel clean` removes kernels whose download is gone.\n";
+  if (code == 0) {
+    // Kernels follow the download `setup` just chose; make what the new one needs for them now, so none waits for it.
+#if defined(_WIN32)
+    run_program({(target / "bin" / "pluss.exe").string(), "kernel", "prepare"}, false);
+#else
+    run_program({(target / "bin" / "pluss").string(), "kernel", "prepare"}, false);
+#endif
+    std::cout << "\nNotebook kernels installed by this version follow the download in use. A kernel made before that keeps its old\n"
+                 "download until `pluss kernel check --fix` makes it follow; `pluss kernel clean` removes what is left.\n";
+  }
   return code;
 }
 

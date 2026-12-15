@@ -39,6 +39,7 @@ The command finds everything from where it sits, so it works wherever the downlo
 | `pluss kernel rename old new` | gives a kernel another name, without building anything again |
 | `pluss kernel remove name [name ...]` | unregisters the kernels named and deletes their shared libraries; nothing is removed if one is not installed |
 | `pluss kernel clean [--yes]` | removes, after asking, the kernels whose download or library is gone and the library folders no kernel uses |
+| `pluss kernel prepare` | makes what the kernels need from the download in use |
 | `pluss kernel purge [--yes]` | removes every PlussII kernel, after asking |
 | `pluss version` | prints the version and channel |
 

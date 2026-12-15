@@ -241,6 +241,7 @@ inline int command(const fs::path& program, const std::vector<std::string>& args
       }
     }
 #endif
+    if (fs::remove(*home / ".pluss" / "current", ec)) std::cout << "Removed " << (*home / ".pluss" / "current").string() << "\n";
     std::cout << "pluss is no longer set up. The download itself was not touched.\n";
     return 0;
   }
@@ -267,6 +268,13 @@ inline int command(const fs::path& program, const std::vector<std::string>& args
     return 1;
   }
 #endif
+  // The one place that says which download is in use, whatever folder the pointer is in: a notebook kernel reads it at
+  // each start, so a newer download needs no kernel to be made again.
+  fs::create_directories(*home / ".pluss", ec);
+  if (!write_text(*home / ".pluss" / "current", program.parent_path().parent_path().string() + "\n")) {
+    std::cerr << "pluss setup: could not write " << (*home / ".pluss" / "current").string() << "\n";
+    return 1;
+  }
   std::cout << "pluss now means " << program.string() << "\n";
   if (!edit_path) {
     std::cout << "Add " << folder.string() << " to your PATH to type `pluss` from anywhere.\n";

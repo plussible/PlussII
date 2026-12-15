@@ -53,8 +53,40 @@ def pluss_kernels():
 
 def download_of(spec):
     """The PlussII download a kernel was installed from (the folder that holds its include folder)."""
-    include = (spec.env or {}).get("PLUSS_INCLUDE", "")
-    return os.path.dirname(include.rstrip("/\\")) if include else ""
+    env = spec.env or {}
+    if env.get("PLUSS_PIN"):  # a kernel kept on one download
+        return env["PLUSS_PIN"]
+    include = env.get("PLUSS_INCLUDE", "")  # a kernel made before kernels followed: its own paths
+    if include:
+        return os.path.dirname(include.rstrip("/\\"))
+    import kernel_follow  # a following kernel runs whatever `pluss setup` chose
+    return kernel_follow.current_download()
+
+
+def is_legacy(spec):
+    """A kernel made before kernels followed: it names the download's paths itself."""
+    env = spec.env or {}
+    return bool(env.get("PLUSS_INCLUDE")) and not env.get("PLUSS_PIN")
+
+
+def register(name, spec):
+    """Write `spec` as the kernel `name` for this user."""
+    from jupyter_client.kernelspec import KernelSpecManager
+    work = tempfile.mkdtemp(prefix="pluss_kernel_")
+    try:
+        folder = os.path.join(work, name)
+        os.makedirs(folder)
+        with open(os.path.join(folder, "kernel.json"), "w") as handle:
+            json.dump(spec, handle, indent=2)
+        return KernelSpecManager().install_kernel_spec(folder, kernel_name=name, user=True)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def follows(spec):
+    """Whether the kernel runs the download in use now (the default), as opposed to one it was kept on."""
+    env = spec.env or {}
+    return not env.get("PLUSS_PIN") and not env.get("PLUSS_INCLUDE")
 
 
 def find_clang_repl():
@@ -229,12 +261,57 @@ def find_sysroot(clang_repl):
     return ""
 
 
+def kernel_follow_current():
+    import kernel_follow
+    folder = kernel_follow.current_download()
+    return os.path.realpath(folder) if folder else ""
+
+
+def stable_launcher():
+    """Copy kernel_follow.py to ~/.pluss/kernel/pluss_kernel.py, the one program every following kernel runs, and give back
+    its path. It holds no path into a download (it asks which one is in use each time it starts), so a newer copy of it
+    only ever replaces an older one."""
+    folder = os.path.join(os.path.expanduser("~"), ".pluss", "kernel")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, KERNEL_SCRIPT)
+    shutil.copyfile(os.path.join(HERE, "kernel_follow.py"), target)
+    return target
+
+
+def kernel_spec(name, prefix, clang_repl, sysroot, extra_flags, pin):
+    """What kernel.json holds. A following kernel names no download: only the tools it needs (clang-repl, the SDK and flags),
+    which belong to the machine and not to a download. A pinned one adds PLUSS_PIN, the download it stays on."""
+    import kernel_follow
+    env = {
+        "PLUSS_CLANG_REPL": clang_repl,
+        "PLUSS_SYSROOT": sysroot,
+        "PLUSS_EXTRA_FLAGS": extra_flags,
+        "PLUSS_KERNEL_NAME": name,
+    }
+    if pin:
+        env["PLUSS_PIN"] = os.path.realpath(prefix)
+    # Built here, now, so the first cell does not wait for it (and a failure is shown by the installer, not by an editor).
+    library, engine = kernel_follow.make(prefix, clang_repl)
+    print("the notebook library for this download is ready (%s)" % library)
+    if engine:
+        print("built the notebook engine (a cell that throws keeps the variables of earlier cells)")
+    else:
+        print("could not build the notebook engine, so clang-repl runs the cells and a cell that throws restarts it (%s)" % ENGINE_PACKAGES)
+    return {
+        "argv": [sys.executable, stable_launcher(), "-f", "{connection_file}"],
+        "display_name": name,  # one name: the one Jupyter knows the kernel by is the one it shows
+        "language": KERNEL_LANGUAGE,
+        "env": env,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--prefix", default=os.path.abspath(os.path.join(HERE, "..", "..", "..")), help="the extracted PlussII download (default: the one this script came with)")
     parser.add_argument("--clang-repl", default=find_clang_repl(), help="path to clang-repl")
     parser.add_argument("--sysroot", default=None, help="SDK to compile against (macOS)")
     parser.add_argument("--extra-flags", default="-DACCELERATE_NEW_LAPACK" if sys.platform == "darwin" else "")
+    parser.add_argument("--pin", action="store_true", help="keep this kernel on this download; by default a kernel follows the download `pluss setup` chose")
     parser.add_argument("--user", action="store_true", help="install for the current user (default)")
     parser.add_argument("--yes", action="store_true", help="also add the VS Code setting that turns on completions, without asking")
     parser.add_argument("name", nargs="?", default=None, help="the kernel's name, which Jupyter and VS Code also show; to keep several side by side (default: %s)" % KERNEL_NAME)
@@ -260,34 +337,16 @@ def main():
     work = tempfile.mkdtemp(prefix="pluss_kernel_")
     spec_dir = os.path.join(work, args.name)
     os.makedirs(spec_dir)
-    library = kernel_library(args.name)
-    os.makedirs(os.path.dirname(library), exist_ok=True)
-    subprocess.run([sys.executable, os.path.join(HERE, "make_library.py"), args.prefix, library], check=True)
-    engine = os.path.join(os.path.dirname(library), ENGINE_NAME)
-    built, why = build_engine(args.clang_repl, engine)
-    if built:
-        print("built the notebook engine (a cell that throws keeps the variables of earlier cells)")
-    else:
-        print("could not build the notebook engine, so clang-repl runs the cells and a cell that throws restarts it: " + why)
-        engine = ""
-    spec = {
-        "argv": [sys.executable, os.path.join(HERE, "pluss_kernel.py"), "-f", "{connection_file}"],
-        "display_name": args.name,  # one name: the one Jupyter knows the kernel by is the one it shows
-        "language": KERNEL_LANGUAGE,
-        "env": {
-            "PLUSS_CLANG_REPL": args.clang_repl,
-            "PLUSS_ENGINE": engine,
-            "PLUSS_SYSROOT": args.sysroot,
-            "PLUSS_INCLUDE": os.path.join(args.prefix, "include"),
-            "PLUSS_LIBRARY": library,
-            "PLUSS_EXTRA_FLAGS": args.extra_flags,
-        },
-    }
+    spec = kernel_spec(args.name, args.prefix, args.clang_repl, args.sysroot, args.extra_flags, args.pin)
     with open(os.path.join(spec_dir, "kernel.json"), "w") as handle:
         json.dump(spec, handle, indent=2)
     path = KernelSpecManager().install_kernel_spec(spec_dir, kernel_name=args.name, user=True)
     print("installed the kernel '%s' at %s" % (args.name, path))
-    print("Open Jupyter or VS Code and pick the kernel '%s'.\n" % args.name)
+    print("It %s.\nOpen Jupyter or VS Code and pick the kernel '%s'.\n"
+          % ("stays on this download" if args.pin else "follows the download `pluss setup` chose (a newer download needs no new kernel)", args.name))
+    if not args.pin and kernel_follow_current() != os.path.realpath(args.prefix):
+        print("Note: `pluss setup` has not chosen this download%s, so this kernel runs %s. Run  %s setup  to follow this one.\n"
+              % ("" if kernel_follow_current() else " yet", kernel_follow_current() or "nothing", os.path.join(args.prefix, "bin", "pluss")))
     # Earlier installers kept one library for every kernel in ~/.pluss; once no kernel uses it, it is only taking room.
     in_use = {(spec.env or {}).get("PLUSS_LIBRARY") for _, spec in pluss_kernels()}
     for suffix in (".dylib", ".so"):

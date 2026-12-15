@@ -677,6 +677,8 @@ class PlussKernel(Kernel):
         # The engine inherits these: tables and plots go back to the notebook instead of opening a window,
         # and hover help finds the documentation that came with the download.
         os.environ["PLUSS_NOTEBOOK"] = "1"
+        if os.environ.get("PLUSS_NOTE"):  # kernel_follow.py: this start is on another download than the last one
+            self.banner = PlussKernel.banner + "\n" + os.environ["PLUSS_NOTE"]
         include = os.environ.get("PLUSS_INCLUDE", "")
         if include and not os.environ.get("PLUSS_PREFIX"):
             os.environ["PLUSS_PREFIX"] = os.path.dirname(include.rstrip("/"))

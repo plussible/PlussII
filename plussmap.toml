@@ -963,6 +963,7 @@ templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md
   "PlussTils/tools/notebook/install_kernel.py",
   "PlussTils/tools/notebook/kernel_check.py",
   "PlussTils/tools/notebook/kernel_manage.py",
+  "PlussTils/tools/notebook/kernel_follow.py",
   "PlussTils/tools/notebook/engine.cpp",
   "PlussTils/tools/notebook/cell_check.py",
   "PlussTils/tools/notebook/make_library.py",

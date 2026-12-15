@@ -163,6 +163,13 @@ def clean_kernels(yes):
             path = os.path.join(folder, entry)
             if os.path.isdir(path) and path not in used and entry not in broken_names:
                 left.append(path)
+    import kernel_follow
+    wanted = {kernel_follow.stamp(installer.download_of(spec)) for _, spec in kernels if not missing_part(spec) and installer.download_of(spec)}
+    libs = kernel_follow.libs_folder()
+    if os.path.isdir(libs):
+        for entry in sorted(os.listdir(libs)):
+            if entry.split(".")[0] not in wanted and os.path.isdir(os.path.join(libs, entry)) and not entry.endswith(".building"):
+                left.append(os.path.join(libs, entry))
     if not broken and not left:
         print("Nothing to clean: every PlussII kernel can start and every library folder belongs to one.")
         return 0
@@ -217,6 +224,8 @@ def rename_kernel(old, new):
         if isinstance(value, str) and (value == old_folder or value.startswith(old_folder + os.sep)):
             env[key] = new_folder + value[len(old_folder):]
     spec["display_name"] = new
+    if "PLUSS_KERNEL_NAME" in env:
+        env["PLUSS_KERNEL_NAME"] = new
     moved = os.path.isdir(old_folder)
     if moved:
         shutil.move(old_folder, new_folder)
@@ -239,16 +248,40 @@ def rename_kernel(old, new):
     return 0
 
 
+def prepare_kernels():
+    """Make what the download in use needs for the kernels that follow it, so no kernel waits for it when it starts.
+    Nothing is done (and nothing is said) when there is no kernel, or no Jupyter."""
+    try:
+        kernels = installer.pluss_kernels()
+    except ImportError:
+        return 0
+    followers = [(name, spec) for name, spec in kernels if installer.follows(spec)]
+    if not followers:
+        return 0
+    import kernel_follow
+    prefix = kernel_follow.current_download()
+    if not prefix:
+        return 0
+    clang = (followers[0][1].env or {}).get("PLUSS_CLANG_REPL", "")
+    kernel_follow.make(prefix, clang)
+    installer.stable_launcher()  # the one program every following kernel starts, kept as new as the download in use
+    print("Your %d notebook kernel%s follow%s %s; no kernel needs to be made again." %
+          (len(followers), "" if len(followers) == 1 else "s", "s" if len(followers) == 1 else "", kernel_follow.label(prefix)))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="List, rename and remove the PlussII notebook kernels.")
     parser.add_argument("--prefix", default=None, help=argparse.SUPPRESS)  # passed by the pluss command; not needed here
-    parser.add_argument("action", choices=["list", "rename", "remove", "clean", "purge"])
+    parser.add_argument("action", choices=["list", "rename", "remove", "clean", "purge", "prepare"])
     parser.add_argument("names", nargs="*", help="remove: the kernels to remove; rename: the kernel and its new name")
     parser.add_argument("--yes", action="store_true", help="clean or purge without asking")
     args = parser.parse_args()
     names = kernel_names(args.names)
     if args.action in ("list", "purge", "clean") and names:
         parser.error("%s takes no kernel names" % args.action)
+    if args.action == "prepare":
+        return prepare_kernels()
     need_jupyter()
     if args.action == "list":
         return list_kernels()

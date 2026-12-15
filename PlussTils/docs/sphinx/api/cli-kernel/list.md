@@ -25,25 +25,17 @@ pluss kernel list
 
 ### Example 2: a kernel that cannot start
 
-Here the library of one kernel has been deleted by hand.
-
-```bash
-mv ~/.pluss/kernels/reports/libpluss_all.dylib ~/reports.saved
-```
+The kernel `frozen` was installed with `--pin` on a download that has since been moved away. A kernel that follows the
+download in use cannot end up here, because it asks which one is in use each time it starts.
 
 ```bash
 pluss kernel list
 ```
 
 ```text
-  name       path
-  pluss      ~/plussii
-  reports    ~/plussii   (library missing)
-  research   ~/plussii
-```
-
-```bash
-mv ~/reports.saved ~/.pluss/kernels/reports/libpluss_all.dylib
+  name     path
+  frozen   ~/old-plussii   (missing)
+  pluss    ~/plussii
 ```
 
 ### Example 3: using the list in a script

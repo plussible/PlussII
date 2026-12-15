@@ -309,7 +309,7 @@ s;                                               // shows nothing
 pluss kernel check
 ```
 
-checks that the kernel belongs to the download you are running, that it declares the language editors ask for suggestions under, that clang-repl can read the SDK and the shared library is built, and, in VS Code, that the setting above is present. It changes nothing unless you add `--fix`, which adds the VS Code setting. Name notebooks after it to scan them:
+checks that the kernel follows the download you are running, that it declares the language editors ask for suggestions under, that clang-repl can read the SDK and the shared library is built, and, in VS Code, that the setting above is present. It changes nothing unless you add `--fix`, which adds the VS Code setting. Name notebooks after it to scan them:
 
 ```text
 pluss kernel check --fix analysis.ipynb
