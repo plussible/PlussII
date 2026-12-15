@@ -264,6 +264,9 @@ struct DenseFeatureMatrix {
   if (!std::isfinite(options.learning_rate) || options.learning_rate <= 0.0) {
     return Status::invalid_argument("EnsembleFamilyOptions.learning_rate must be finite and > 0.");
   }
+  if (options.max_depth < -1 && options.max_depth != kMethodTreeDepth) {
+    return Status::invalid_argument("EnsembleFamilyOptions.max_depth must be kMethodTreeDepth, -1 (unlimited) or >= 0.");
+  }
   return Status::success();
 }
 
@@ -1740,6 +1743,7 @@ public:
     learning_rate_ = options_.learning_rate;
     initial_score_ = 0.0;
     gb_newton_leaf_updates_ = false;
+    const std::int64_t tree_depth = ensemble_tree_depth(options_, false);
     const Platform platform = matrix.x_rows.platform();
     const Series x_train = matrix.x_rows.contiguous();
     // The rows one member trains on, with their targets, where the features are.
@@ -1798,6 +1802,7 @@ public:
         const LabeledBatch sub_batch = member_batch(row_ids, y_sub);
 
         auto tree = std::make_unique<TreeClassifier>(TreeFamilyOptions{
+            .max_depth = tree_depth,
             .max_features = mtry < feature_count_ ? mtry : -1,
             .feature_seed = base_seed + static_cast<std::uint64_t>(learner_index) * 131ULL + static_cast<std::uint64_t>(attempt),
         });
@@ -1841,7 +1846,7 @@ public:
         StatusOr<std::unique_ptr<RegressorBase>> tree_or = make_regressor(ModelSpec{
             .task = TaskKind::Regression,
             .family = ModelFamily::Tree,
-            .options = TreeFamilyOptions{.criterion = TreeCriterion::Mse},
+            .options = TreeFamilyOptions{.criterion = TreeCriterion::Mse, .max_depth = tree_depth},
         });
         if (!tree_or.ok()) return tree_or.status();
         std::unique_ptr<RegressorBase> tree = tree_or.move_value();
@@ -1893,7 +1898,7 @@ public:
           const Series row_ids = trees::weighted_draw(rng, sample_weights, sample_count_);
           const LabeledBatch sub_batch = member_batch(row_ids, y_dev.index_select(0, row_ids));
 
-          auto tree = std::make_unique<TreeClassifier>(TreeFamilyOptions{});
+          auto tree = std::make_unique<TreeClassifier>(TreeFamilyOptions{.max_depth = tree_depth});
           Status tree_status = tree->learn(sub_batch, member_options);
           if (!tree_status.ok()) continue;
 

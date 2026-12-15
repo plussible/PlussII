@@ -2,8 +2,8 @@
 
 `EnsembleFamilyOptions` configures an ensemble of trees: `method` picks the
 combination strategy (bagging, random forest, gradient boosting, AdaBoost),
-and the remaining three fields tune how many base learners are combined and
-how aggressively boosting proceeds.
+and the remaining four fields tune how many base learners are combined, how
+aggressively boosting proceeds and how deep each tree grows.
 
 ## Fields
 
@@ -48,6 +48,20 @@ larger values fit faster (fewer learners needed) but overfit more easily.
 Ignored by `Bagging` / `RandomForest`, which do not have a sequential
 correction step to shrink.
 
+### `max_depth`
+
+`std::int64_t max_depth = pluss::ai::classic::kMethodTreeDepth`
+
+The depth of every tree in the ensemble. `kMethodTreeDepth` (the default)
+lets the method choose its usual depth: unlimited for `Bagging` and
+`RandomForest`, 3 for `GradientBoost` and for the AdaBoost regressor, and 1
+(a one-split stump) for the AdaBoost classifier. `-1` means unlimited and any
+value `>= 0` is that depth. Boosting needs shallow trees: every tree is a
+small correction to the ones before it, and trees grown until they fit their
+residuals exactly stop correcting and start copying the noise. Raise it when
+the target depends on interactions of more than three columns; lower it to 1
+for an additive model.
+
 ## Guidance
 
 Start with `RandomForest` and its defaults — it is the most forgiving method
@@ -56,7 +70,7 @@ often provides and are willing to tune `learners` and `learning_rate`
 together (they trade off directly: halving `learning_rate` roughly doubles
 the `learners` needed for a comparable fit).
 
-## Practical Example
+## Practical Example 1
 
 `learners` and `method` together — a random forest's accuracy improving with
 more trees, on a pattern a single tree under-fits.
@@ -107,9 +121,64 @@ learners = 1   train accuracy: 0.625
 learners = 100 train accuracy: 0.75
 ```
 
+## Practical Example 2
+
+`max_depth` on a gradient-boosted regressor: stumps, depth 3, unlimited and
+the default, which equals depth 3 for this method.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/ai/ml.h>
+
+#include <iostream>
+
+// max_depth sets how deep every tree of a boosted ensemble grows; the default of three keeps each tree a rough correction.
+int main() {
+  namespace cls = pluss::ai::classic;
+  const pluss::Config f64 =
+      pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU);
+
+  const cls::Series x = pluss::make_series(
+      {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}, {12, 1}, f64);
+  const cls::Series y = pluss::make_series(
+      {0.0, 1.5, 1.0, 3.5, 3.0, 5.5, 5.0, 7.5, 7.0, 9.5, 9.0, 11.5}, {12}, f64);
+  cls::LabeledBatch batch{};
+  batch.features.x = x;
+  batch.y = y;
+
+  auto train_mse = [&](std::int64_t depth) {
+    cls::EnsembleFamilyOptions opts{};
+    opts.method = cls::EnsembleMethod::GradientBoost;
+    opts.learners = 5;
+    opts.max_depth = depth;
+    auto made = cls::make_regressor(cls::ModelSpec{cls::TaskKind::Regression, cls::ModelFamily::Ensemble, opts});
+    made.value()->learn(batch);
+    cls::AssessOptions assess{};
+    assess.metrics = {cls::MetricKind::Mse};
+    return made.value()->assess(batch, assess).value().items<double>().front();
+  };
+
+  std::cout << "max_depth = 1 (stumps)       train MSE: " << train_mse(1) << "\n";
+  std::cout << "max_depth = 3                train MSE: " << train_mse(3) << "\n";
+  std::cout << "max_depth = -1 (unlimited)   train MSE: " << train_mse(-1) << "\n";
+  std::cout << "default (method's own depth) train MSE: " << train_mse(cls::kMethodTreeDepth) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+max_depth = 1 (stumps)       train MSE: 6.02284
+max_depth = 3                train MSE: 4.30329
+max_depth = -1 (unlimited)   train MSE: 4.27615
+default (method's own depth) train MSE: 4.30329
+```
+
 ## Changelog
 
 - **0.1** — `method`, `learners`, `subsample`, `learning_rate`.
+- **0.0.7** — `max_depth`. Gradient boosting trees are depth 3 and the AdaBoost classifier uses stumps by default; earlier they were grown without a limit.
 
 ## See Also
 

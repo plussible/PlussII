@@ -1,0 +1,55 @@
+machine: macOS-27.2.1-arm64-arm-64bit arm; cores 10; sklearn 1.8.0, numpy 2.4.3
+blas: [('openblas', 10), ('openmp', 10)]
+| case | library | fit ms | predict ms | quality | quality measure |
+|---|---|---:|---:|---:|---|
+| linear_reg | pluss classic | 1.737 | 0.266 | 0.99917 | test R2 |
+| linear_reg | sklearn | 7.831 | 0.06888 | 0.99917 | test R2 |
+| logistic_clf | pluss classic | 10.41 | 0.2982 | 0.7682 | test accuracy |
+| logistic_clf | sklearn | 14.39 | 0.09217 | 0.7684 | test accuracy |
+| tree_clf | pluss classic | 143.1 | 0.807 | 0.8772 | test accuracy |
+| tree_clf | sklearn | 398.7 | 0.4403 | 0.8784 | test accuracy |
+| tree_reg | pluss classic | 161.4 | 1.047 | 0.70285 | test R2 |
+| tree_reg | sklearn | 306.1 | 0.8132 | 0.70538 | test R2 |
+| forest_clf | pluss classic | 1075 | 11.02 | 0.9502 | test accuracy |
+| forest_clf | sklearn n_jobs=-1 | 637.9 | 13.48 | 0.9476 | test accuracy |
+| forest_clf | sklearn n_jobs=1 | 4823 | 41.87 | 0.9476 | test accuracy |
+| forest_reg | pluss classic | 1328 | 19.68 | 0.90247 | test R2 |
+| forest_reg | sklearn n_jobs=-1 | 2348 | 25.98 | 0.90635 | test R2 |
+| forest_reg | sklearn n_jobs=1 | 1.842e+04 | 95.76 | 0.90635 | test R2 |
+| boost_clf | pluss classic | 1524 | 6.74 | 0.8938 | test accuracy |
+| boost_clf | sklearn GradientBoosting | 9693 | 5.262 | 0.8938 | test accuracy |
+| boost_clf | sklearn HistGradientBoosting | 2681 | 19.38 | 0.943 | test accuracy |
+| boost_reg | pluss classic | 1449 | 4.232 | 0.95956 | test R2 |
+| boost_reg | sklearn GradientBoosting | 9457 | 6.542 | 0.95956 | test R2 |
+| boost_reg | sklearn HistGradientBoosting | 3263 | 22.14 | 0.98257 | test R2 |
+| adaboost_clf | pluss classic | 820.8 | 2.436 | 0.8076 | test accuracy |
+| adaboost_clf | sklearn | 1974 | 17.92 | 0.8032 | test accuracy |
+| bagging_clf | pluss classic | 2204 | 5.945 | 0.9376 | test accuracy |
+| bagging_clf | sklearn n_jobs=-1 | 2354 | 38.74 | 0.934 | test accuracy |
+| bagging_clf | sklearn n_jobs=1 | 1.293e+04 | 26.7 | 0.934 | test accuracy |
+| knn_clf | pluss classic | 2.885 | 1939 | 0.9376 | test accuracy |
+| knn_clf | sklearn | 3.369 | 59.04 | 0.9376 | test accuracy |
+| knn_reg | pluss classic | 1.614 | 2005 | 0.76058 | test R2 |
+| knn_reg | sklearn | 3.034 | 59.53 | 0.76058 | test R2 |
+| bayes_clf | pluss classic | 4.403 | 0.8037 | 0.7978 | test accuracy |
+| bayes_clf | sklearn | 4.191 | 1.289 | 0.7978 | test accuracy |
+| svm_clf | pluss classic | 32.22 | 20.07 | 0.963 | test accuracy |
+| svm_clf | sklearn | 37.56 | 27.85 | 0.963 | test accuracy |
+| kmeans | pluss classic | 545.8 | 1.485 | 7.9646e+05 | inertia (lower is better) |
+| kmeans | sklearn | 33.16 | 0.3474 | 7.9646e+05 | inertia (lower is better) |
+| pca | pluss classic | 3.891 | 0.6683 | 0.76498 | variance kept by 5 components |
+| pca | sklearn | 1.033 | 0.9572 | 0.76498 | variance kept by 5 components |
+| standard_scaler | pluss classic | 8.758 | 2.373 | 0 | max |diff| vs sklearn |
+| standard_scaler | sklearn | 4.162 | 1.07 | 0 | max |diff| vs sklearn |
+| minmax_scaler | pluss classic | 12.55 | 5.196 | 2.2204e-16 | max |diff| vs sklearn |
+| minmax_scaler | sklearn | 2.311 | 0.9913 | 0 | max |diff| vs sklearn |
+| robust_scaler | pluss classic | 139.5 | 2.454 | 1.4211e-14 | max |diff| vs sklearn |
+| robust_scaler | sklearn | 21.07 | 1.083 | 0 | max |diff| vs sklearn |
+| maxabs_scaler | pluss classic | 6.387 | 2.241 | 0 | max |diff| vs sklearn |
+| maxabs_scaler | sklearn | 2.1 | 0.7859 | 0 | max |diff| vs sklearn |
+| quantile_map | pluss classic | 515.9 | 469.6 | 0.011909 | max |diff| vs sklearn |
+| quantile_map | sklearn | 86.71 | 76.8 | 0 | max |diff| vs sklearn |
+| power_map | pluss classic | 4765 | 19.97 | 0.069718 | max |diff| vs sklearn |
+| power_map | sklearn | 454.5 | 20.09 | 0 | max |diff| vs sklearn |
+| polynomial_lift | pluss classic | 15.22 | 15.31 | 0 | max |diff| vs sklearn |
+| polynomial_lift | sklearn | 24.43 | 25.35 | 0 | max |diff| vs sklearn |

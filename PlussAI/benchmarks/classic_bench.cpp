@@ -146,10 +146,11 @@ cls::ModelSpec tree(cls::TaskKind t, cls::TreeCriterion c) {
   o.criterion = c;
   return {t, cls::ModelFamily::Tree, o};
 }
-cls::ModelSpec ensemble(cls::TaskKind t, cls::EnsembleMethod m, std::int64_t learners) {
+cls::ModelSpec ensemble(cls::TaskKind t, cls::EnsembleMethod m, std::int64_t learners, double learning_rate = 0.1) {
   cls::EnsembleFamilyOptions o{};
   o.method = m;
   o.learners = learners;
+  o.learning_rate = learning_rate;
   return {t, cls::ModelFamily::Ensemble, o};
 }
 
@@ -176,7 +177,7 @@ int main(int argc, char **argv) {
   if (want("forest_reg")) regressor(out, "forest_reg", reg, 3, ensemble(T::Regression, cls::EnsembleMethod::RandomForest, 100));
   if (want("boost_clf")) classifier(out, "boost_clf", clf, 3, ensemble(T::Classification, cls::EnsembleMethod::GradientBoost, 100));
   if (want("boost_reg")) regressor(out, "boost_reg", reg, 3, ensemble(T::Regression, cls::EnsembleMethod::GradientBoost, 100));
-  if (want("adaboost_clf")) classifier(out, "adaboost_clf", clf, 3, ensemble(T::Classification, cls::EnsembleMethod::AdaBoost, 50));
+  if (want("adaboost_clf")) classifier(out, "adaboost_clf", clf, 3, ensemble(T::Classification, cls::EnsembleMethod::AdaBoost, 50, 1.0));
   if (want("bagging_clf")) classifier(out, "bagging_clf", clf, 3, ensemble(T::Classification, cls::EnsembleMethod::Bagging, 50));
   if (want("knn_clf")) classifier(out, "knn_clf", clf, 5, cls::ModelSpec{T::Classification, cls::ModelFamily::Neighbor, cls::NeighborFamilyOptions{}});
   if (want("knn_reg")) regressor(out, "knn_reg", reg, 5, cls::ModelSpec{T::Regression, cls::ModelFamily::Neighbor, cls::NeighborFamilyOptions{}});

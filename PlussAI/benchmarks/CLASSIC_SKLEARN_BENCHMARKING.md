@@ -9,7 +9,7 @@ way. Speed parity is not claimed.
 | Item | Value |
 |---|---|
 | Date | 2026-12-15 |
-| Source revision | `2517c7382` plus the uncommitted work of other sessions in the shared checkout (this report's programs are the only change measured here) |
+| Source revision | `2517c7382` plus the uncommitted work of other sessions in the shared checkout (this report's programs are the only change measured here); the boosting rows were re-measured on `0acf2d6f7` plus the boosting depth fix |
 | Machine | Apple M1 Pro, 10 cores (8 performance + 2 efficiency), 16 GB, macOS 27.2.1 |
 | Build | `build_cpp_env`, Release (`-O3 -DNDEBUG`), Apple clang 21.0.0, arm64; CPU only |
 | Python side | `cpp_env` python 3.12: scikit-learn 1.8.0, numpy 2.4.3, scipy 1.17.1 (OpenBLAS and OpenMP with 10 threads); classic: library defaults |
@@ -35,7 +35,7 @@ Data (float64, seed 0 for every generator):
 - `prep`: 50 000 rows by 12 standard-normal columns, 4 of them exponentiated (skewed), 4 scaled by 50 and shifted by 10.
 
 Settings are each library's defaults unless stated. classic: linear (no regularisation), tree (Gini or MSE, unlimited depth),
-ensemble (100 learners for forest and boosting, 50 for bagging and AdaBoost), neighbour (k = 5, standardised), Gaussian Bayes,
+ensemble (100 learners for forest and boosting, 50 for bagging and AdaBoost; AdaBoost with learning rate 1.0, as in scikit-learn), neighbour (k = 5, standardised), Gaussian Bayes,
 RBF kernel machine, k-means (8 clusters, 4 restarts, 300 iterations), PCA (5 components). scikit-learn: `LinearRegression`,
 `LogisticRegression(C=inf)`, `DecisionTree*`, `RandomForest*(100)`, `GradientBoosting*(100)` and `HistGradientBoosting*(100)`,
 `AdaBoostClassifier(50)` (its default depth-1 base learner), `BaggingClassifier(50)`, `StandardScaler` + `KNeighbors*(5)`,
@@ -64,14 +64,14 @@ Raw output: [`classic_vs_sklearn_darwin_arm64_2026-12-15.txt`](classic_vs_sklear
 | forest_reg | pluss classic | 1337 | 21.49 | 0.90247 | test R2 |
 | forest_reg | sklearn n_jobs=-1 | 2661 | 24.97 | 0.90635 | test R2 |
 | forest_reg | sklearn n_jobs=1 | 1.9e+04 | 103.7 | 0.90635 | test R2 |
-| boost_clf | pluss classic | 1.425e+04 | 18.01 | 0.8772 | test accuracy |
-| boost_clf | sklearn GradientBoosting | 9848 | 5.709 | 0.8938 | test accuracy |
-| boost_clf | sklearn HistGradientBoosting | 3112 | 20.87 | 0.943 | test accuracy |
-| boost_reg | pluss classic | 1.69e+04 | 23.66 | 0.72133 | test R2 |
-| boost_reg | sklearn GradientBoosting | 9567 | 6.245 | 0.95956 | test R2 |
-| boost_reg | sklearn HistGradientBoosting | 3158 | 21.62 | 0.98257 | test R2 |
-| adaboost_clf | pluss classic | 8278 | 7.754 | 0.952 | test accuracy |
-| adaboost_clf | sklearn | 1955 | 12.41 | 0.8032 | test accuracy |
+| boost_clf | pluss classic | 1524 | 6.74 | 0.8938 | test accuracy |
+| boost_clf | sklearn GradientBoosting | 9693 | 5.262 | 0.8938 | test accuracy |
+| boost_clf | sklearn HistGradientBoosting | 2681 | 19.38 | 0.943 | test accuracy |
+| boost_reg | pluss classic | 1449 | 4.232 | 0.95956 | test R2 |
+| boost_reg | sklearn GradientBoosting | 9457 | 6.542 | 0.95956 | test R2 |
+| boost_reg | sklearn HistGradientBoosting | 3263 | 22.14 | 0.98257 | test R2 |
+| adaboost_clf | pluss classic | 820.8 | 2.436 | 0.8076 | test accuracy |
+| adaboost_clf | sklearn | 1955 | 8.528 | 0.8032 | test accuracy |
 | bagging_clf | pluss classic | 2251 | 8.105 | 0.9376 | test accuracy |
 | bagging_clf | sklearn n_jobs=-1 | 1868 | 38.67 | 0.934 | test accuracy |
 | bagging_clf | sklearn n_jobs=1 | 1.269e+04 | 27.67 | 0.934 | test accuracy |
@@ -114,13 +114,26 @@ Slower:
 - Neighbour prediction is about 30 times slower (2.0 s against 66 ms for 5 000 queries on 20 000 rows); fit is level.
 - k-means fit is 16 times slower (534 ms against 34 ms) for the identical inertia.
 - PCA fit is 3.5 times slower; the scalers are 1.5 to 4 times slower (the robust scaler 6.7); the quantile map 5.9 and the power map 9.2 times slower.
-- Gradient boosting fit is 1.4 times slower than scikit-learn's `GradientBoosting` and 4.6 times slower than `HistGradientBoosting`.
+- Gradient boosting fit is now faster than scikit-learn's `GradientBoosting` (1.5 s against 9.7 s for classification, 1.4 s against 9.5 s for regression) and level with `HistGradientBoosting` (2.7 s and 3.3 s).
 - Tiny predicts (linear, logistic) cost 0.3 ms against 0.07 to 0.1 ms: fixed call overhead.
 
-Quality gaps that are not only speed:
-- Gradient boosting scores lower than scikit-learn on this data: regression R2 0.721 against 0.960 (`GradientBoosting`) and 0.983 (`HistGradientBoosting`); classification accuracy 0.877 against 0.894 and 0.943. The base learner of the boosting family is shallower or otherwise weaker than scikit-learn's; this is an open defect, not a settings difference to document away.
-- The quantile map and power map outputs differ from scikit-learn's (largest difference 0.012 and 0.070), so those two are not drop-in equivalents.
-- AdaBoost reaches 0.952 against scikit-learn's 0.803, but scikit-learn's default base learner is a one-split stump, so this is not a like-for-like comparison.
+Quality: after the boosting fix, gradient boosting matches scikit-learn's `GradientBoosting` (regression R2 0.95956 against 0.95956, classification accuracy 0.8938 against 0.8938). `HistGradientBoosting` still scores higher (R2 0.983, accuracy 0.943) because it bins features into 255 histogram bins and grows leaf-wise trees of up to 31 leaves; classic has no histogram booster, so that gap remains. AdaBoost reaches 0.8076 against scikit-learn's 0.8032 with the same stump base learner and learning rate 1.0.
+
+Not equivalent to scikit-learn's output (conventions, not defects):
+- Quantile map: classic ranks against every training row, so it equals the exact mid-rank to 1e-5. scikit-learn's `QuantileTransformer` fits 1000 landmarks on a random subsample of at most 10 000 rows by default; with `subsample` raised to all 50 000 rows the difference falls from 0.0119 to 0.0008, and with a landmark for every row to 1e-5. The 0.012 gap is scikit-learn's approximation.
+- Power map: classic picks the Yeo-Johnson exponent from a grid with step 0.05 between -5 and 5; scikit-learn refines it continuously. The exponents agree to within 0.017 (for example -0.85 on the grid against -0.846 to -0.857 from scikit-learn for the skewed columns), and that is what produces the 0.07 largest output difference. It is a precision difference of the exponent search, not a wrong transform.
+
+## History: measured before the boosting fix
+
+Same data, same machine, source revision `0acf2d6f7`. The raw output is in [`classic_vs_sklearn_darwin_arm64_2026-12-15.txt`](classic_vs_sklearn_darwin_arm64_2026-12-15.txt).
+
+| case | library | fit ms | predict ms | quality |
+|---|---|---:|---:|---:|
+| boost_clf | pluss classic | 1.425e+04 | 18.01 | 0.8772 |
+| boost_reg | pluss classic | 1.69e+04 | 23.66 | 0.72133 |
+| adaboost_clf | pluss classic | 8278 | 7.754 | 0.952 |
+
+Cause: gradient boosting grew every tree without a depth limit (scikit-learn: depth 3), so each tree reproduced its residuals, noise included, and the sum of 100 such trees behaved like one deep tree (R2 0.721 is a single tree's score on this data). AdaBoost's 0.952 came from the same unlimited-depth base trees, against scikit-learn's one-split stumps; the benchmark also used learning rate 0.1 where scikit-learn's AdaBoost default is 1.0. The fix gives `EnsembleFamilyOptions` a `max_depth` that defaults to each method's usual depth (3 for gradient boosting, 1 for the AdaBoost classifier, 3 for the AdaBoost regressor, unlimited for forests), and the benchmark now passes learning rate 1.0 to AdaBoost. After the fix: raw output [`classic_vs_sklearn_darwin_arm64_2026-12-15_after_boosting_fix.txt`](classic_vs_sklearn_darwin_arm64_2026-12-15_after_boosting_fix.txt) (the adaboost row of that file was re-measured alone after the benchmark's learning-rate setting changed).
 
 ## Not measured
 

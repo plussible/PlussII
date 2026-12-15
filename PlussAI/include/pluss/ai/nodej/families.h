@@ -110,12 +110,29 @@ struct TreeFamilyOptions {
   std::uint64_t feature_seed = 0;
 };
 
+// EnsembleFamilyOptions.max_depth value that lets the method choose its own tree depth.
+inline constexpr std::int64_t kMethodTreeDepth = -2;
+
 struct EnsembleFamilyOptions {
   EnsembleMethod method = EnsembleMethod::RandomForest;
   std::int64_t learners = 100;
   double subsample = 1.0;
   double learning_rate = 0.1;
+  // Depth of every tree in the ensemble. kMethodTreeDepth (the default) uses the method's usual depth: unlimited for
+  // Bagging and RandomForest, 3 for GradientBoost and for the AdaBoost regressor, 1 (a stump) for the AdaBoost
+  // classifier. -1 means unlimited; any value >= 0 is that depth.
+  std::int64_t max_depth = kMethodTreeDepth;
 };
+
+// The tree depth an ensemble of this method grows; `regression` tells the AdaBoost regressor from the classifier.
+[[nodiscard]] inline std::int64_t ensemble_tree_depth(const EnsembleFamilyOptions &o, bool regression) {
+  if (o.max_depth != kMethodTreeDepth) return o.max_depth;
+  switch (o.method) {
+  case EnsembleMethod::GradientBoost: return 3;
+  case EnsembleMethod::AdaBoost: return regression ? 3 : 1;
+  default: return -1;
+  }
+}
 
 struct NeighborFamilyOptions {
   std::int64_t k = 5;

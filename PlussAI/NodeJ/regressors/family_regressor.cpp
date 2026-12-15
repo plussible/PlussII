@@ -691,6 +691,9 @@ struct LinearPenalty {
   if (!std::isfinite(options.learning_rate) || options.learning_rate <= 0.0) {
     return Status::invalid_argument("EnsembleFamilyOptions.learning_rate must be finite and > 0.");
   }
+  if (options.max_depth < -1 && options.max_depth != kMethodTreeDepth) {
+    return Status::invalid_argument("EnsembleFamilyOptions.max_depth must be kMethodTreeDepth, -1 (unlimited) or >= 0.");
+  }
   return Status::success();
 }
 
@@ -1882,6 +1885,7 @@ public:
 
       auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
           .criterion = TreeCriterion::Mse,
+          .max_depth = ensemble_tree_depth(options_, true),
           .max_features = mtry < feature_count_ ? mtry : -1,
           .feature_seed = base_seed + static_cast<std::uint64_t>(learner_index),
       });
@@ -1899,6 +1903,7 @@ public:
       return StatusOr<EnsembleMember>(std::move(member));
     };
 
+    const std::int64_t tree_depth = ensemble_tree_depth(options_, true);
     if (options_.method == EnsembleMethod::GradientBoost) {
       initial_prediction_ = value_of(y_dev.mean());
       Series running_prediction = pluss::series::full_like(y_dev, initial_prediction_);
@@ -1914,6 +1919,7 @@ public:
 
         auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
             .criterion = TreeCriterion::Mse,
+            .max_depth = tree_depth,
         });
         Status tree_status = tree->learn(sub_batch, options);
         if (!tree_status.ok()) {
@@ -1949,6 +1955,7 @@ public:
 
         auto tree = std::make_unique<TreeRegressor>(TreeFamilyOptions{
             .criterion = TreeCriterion::Mse,
+            .max_depth = tree_depth,
         });
         Status tree_status = tree->learn(sub_batch, options);
         if (!tree_status.ok()) {
