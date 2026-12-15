@@ -212,6 +212,7 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/test/core_doc_tests.cpp
     )
     target_link_libraries(plusstils_core_doc_tests PRIVATE PlussTilsCore)
+    target_include_directories(plusstils_core_doc_tests PRIVATE ${CMAKE_SOURCE_DIR}/PlussQit/include)
     target_compile_features(plusstils_core_doc_tests PRIVATE cxx_std_20)
     add_test(NAME plusstils_core_doc COMMAND plusstils_core_doc_tests)
 

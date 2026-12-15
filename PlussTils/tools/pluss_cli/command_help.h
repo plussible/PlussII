@@ -244,7 +244,8 @@ WHAT IT SHOWS
   A method     its signatures, what it does and its first example with the output
   A type       what it is and every member, one line each
   Anything else (a guide)  the whole page
-  A name that matches nothing lists the closest names.
+  A name that matches nothing says so and suggests: "Did you mean" for a misspelling, the other types that have the
+  method, related pages, and the pluss ask command to search with.
 
 OPTIONS
   --full       the whole page: parameters, returns, errors and every example

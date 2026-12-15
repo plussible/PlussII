@@ -31,7 +31,20 @@ A name is the title of a page: `Series::cumsum`, `DataFrame::head`, `Note`. Case
 | a type | what it is, then every member on one line |
 | a method name that several types have | the list of them |
 | a guide page | the whole page |
-| something no page is called | the closest names |
+| something no page is called | [suggestions](#when-nothing-matches) |
+
+## When nothing matches
+
+The command says that no page has the name, and then suggests what it can:
+
+| Heading | When it appears |
+|---|---|
+| `Did you mean:` | the name is a misspelling of a method or a type |
+| `<method> is a method of:` | the method exists, but not on the type you named |
+| `Did you mean, on another type:` | the method is misspelled and the type you named does not have it |
+| `Related:` | the spelling is fine, and these are the pages the words point to |
+
+It always ends with the `pluss ask` command that searches for what you typed.
 
 ## Options
 
@@ -193,7 +206,7 @@ Several pages are called 'mean':
 
 ### Example 6: a misspelled name
 
-No page is called this, so the nearest ones are listed, and the exit code is 1.
+No page is called this, so it asks what you meant, and the exit code is 1.
 
 ```bash
 pluss doc Series::sun
@@ -201,16 +214,42 @@ pluss doc Series::sun
 
 ```text
 pluss doc: no page is called 'Series::sun'.
-The closest names:
+
+Did you mean:
   Series::sgn
   Series::sin
   Series::sub
   Series::sum
   Series::min
-  Series::mul
+
+Read one with: pluss doc <name>
+Or search by what it does: pluss ask "Series sun"
 ```
 
-### Example 7: a link to the page
+### Example 7: a method the type does not have
+
+`DataFrame` has no `movmean`. The types that do are named, with related pages.
+
+```bash
+pluss doc DataFrame::movmean
+```
+
+```text
+pluss doc: no page is called 'DataFrame::movmean'.
+
+movmean is a method of:
+  Series::StatAccessor::movmean
+
+Related:
+  DataFrameTsWindowAccessor::mean
+  DataFrameTsAccessor::rolling
+  DataFrameTsAccessor::window
+
+Read one with: pluss doc <name>
+Or search by what it does: pluss ask "DataFrame movmean"
+```
+
+### Example 8: a link to the page
 
 The cache folder is set here to keep the path short; normally it is the one your system uses for caches.
 

@@ -15,6 +15,7 @@
 #include <regex>
 #include <sstream>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -402,13 +403,31 @@ std::vector<DocPage> search(std::string_view name, std::size_t limit) {
       }
       const std::size_t distance = edit_distance(wanted_tail, tail);
       if (distance > std::max<std::size_t>(2, wanted_tail.size() / 3)) continue;
-      score = 1000 + distance * 10 + tail.size();
+      score = 1000 + distance * 10 + (at == std::string::npos && wat == std::string::npos ? 0 : tail.size());
     }
     scored.emplace_back(score, i);
   }
   std::sort(scored.begin(), scored.end());
   std::vector<DocPage> out;
   for (std::size_t k = 0; k < scored.size() && out.size() < limit; ++k) out.push_back(page_of(scored[k].second));
+  return out;
+}
+
+std::vector<std::string> types_like(std::string_view name, std::size_t limit) {
+  const std::string wanted = normal(name);
+  std::vector<std::pair<std::size_t, std::string>> scored;  // (distance, the owner as its pages write it)
+  std::unordered_set<std::string> seen;
+  for (std::size_t i = 0; i < kRowCount; ++i) {
+    const std::string& title = index().titles[i];
+    const auto at = title.find("::");
+    if (at == std::string::npos || !seen.insert(title.substr(0, at)).second) continue;
+    const std::size_t distance = edit_distance(wanted, title.substr(0, at));
+    const std::string written = page_of(i).title;
+    if (distance <= 2) scored.emplace_back(distance, written.substr(0, written.find("::")));
+  }
+  std::sort(scored.begin(), scored.end());
+  std::vector<std::string> out;
+  for (std::size_t k = 0; k < scored.size() && out.size() < limit; ++k) out.push_back(scored[k].second);
   return out;
 }
 

@@ -29,6 +29,9 @@ struct DocPage {
 // The pages whose titles are closest to `name`, best first.
 [[nodiscard]] std::vector<DocPage> search(std::string_view name, std::size_t limit = 8);
 
+// Types whose names are spelled like `name`, closest first: the owners of pages ("Series" for "Seris").
+[[nodiscard]] std::vector<std::string> types_like(std::string_view name, std::size_t limit = 3);
+
 // The pages whose titles end "::member", of any owner, or of `owner` alone (through its accessors too):
 // ("Series", "movmean") finds Series::StatAccessor::movmean.
 [[nodiscard]] std::vector<DocPage> named(std::string_view owner, std::string_view member);

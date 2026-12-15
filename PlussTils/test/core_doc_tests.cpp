@@ -123,6 +123,21 @@ int main() {
   std::ostringstream none;
   require(!pluss_cli::doc::brief(pluss_cli::doc::lines_of("# A guide\n\nWords.\n"), none), "a guide has no short view");
 
+  // What is said when there is no page: spellings, other owners of the method, and the next command to run.
+  require(!types_like("Seris").empty() && types_like("Seris").front() == "Series", "a misspelled type is suggested");
+  const auto said = [](const std::string& name) {
+    std::ostringstream out;
+    pluss_cli::doc::suggest(name, "", out);
+    return out.str();
+  };
+  require(said("DataFrame::movmean").find("Series::StatAccessor::movmean") != std::string::npos, "another type's method is offered");
+  require(said("DataFrame::movmena").find("Series::StatAccessor::movmean") != std::string::npos, "and when it is misspelled too");
+  require(said("Series::average").find("Series::mean\n") == std::string::npos, "meaning needs the download's index");
+  require(said("Series::average").find("average_precision") == std::string::npos, "a name inside a longer one is not a misspelling");
+  require(said("Series::sun").find("Did you mean:\n") != std::string::npos, "a misspelling is asked back");
+  require(said("DataFrame::movmean").find("movmean is a method of:\n") != std::string::npos, "a method of another type is said to be one");
+  require(said("xyzzyq").find("pluss ask \"xyzzyq\"") != std::string::npos, "with nothing close, the command to search with is given");
+
   // A name that matches nothing has close ones.
   require(!find("Series::sun"), "a near miss is not a page");
   const auto near = search("Series::sun");

@@ -2541,6 +2541,7 @@ each = [
 ]
 name = "plusstils_{file}"
 deps = ["PlussTilsCore"]
+include = ["PlussQit/include"]  # core_doc: the ranking header behind the doc command's suggestions
 pch = "none"
 
 [programs.plusstils_tests_3]

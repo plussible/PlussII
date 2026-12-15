@@ -2,9 +2,11 @@
 #pragma once
 
 #include "../../src/doc/doc.h"
+#include "ask_search.h"
 
 #include <algorithm>
 #include <cctype>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -170,6 +172,58 @@ inline int show(const DocPage& page, std::string_view prefix, bool full, std::os
   return 0;
 }
 
+// What to say when no page has the name: "did you mean" for a misspelling, the other types that have the method, the
+// pages the words point to
+// (the ranking pluss ask uses), and the pluss ask command to search further.
+inline void suggest(const std::string& name, std::string_view prefix, std::ostream& out) {
+  out << "pluss doc: no page is called '" << name << "'.\n";
+  std::vector<std::string> shown;
+  const auto group = [&](std::string_view heading, const std::vector<std::string>& titles, std::size_t limit) {
+    std::size_t count = 0;
+    for (const auto& title : titles) {
+      if (count == limit) break;
+      if (std::find(shown.begin(), shown.end(), title) != shown.end()) continue;
+      if (count++ == 0) out << '\n' << heading << '\n';
+      out << "  " << title << '\n';
+      shown.push_back(title);
+    }
+  };
+  const auto split = name.rfind("::");
+  const std::string member = split == std::string::npos ? name : name.substr(split + 2);
+  // A name alone that is near a type's name is most likely that type.
+  std::vector<std::string> titles = split == std::string::npos ? pages::types_like(name) : std::vector<std::string>{};
+  for (const auto& page : pages::search(name, 5)) titles.push_back(page.title);
+  group("Did you mean:", titles, 5);
+  bool misspelled = !shown.empty();
+  if (split != std::string::npos) {
+    titles.clear();
+    for (const auto& page : pages::named("", member)) titles.push_back(page.title);
+    group(member + " is a method of:", titles, 5);
+    if (titles.empty() && !misspelled) {  // the method misspelled, on a type that does not have it
+      // Only a name of about the same length is a misspelling: "average" inside "average_precision" is not.
+      for (const auto& page : pages::search(member, 24)) {
+        const auto at = page.title.rfind("::");
+        if (at == std::string::npos) continue;
+        const std::size_t length = page.title.size() - at - 2;
+        if (length + 2 >= member.size() && member.size() + 2 >= length) titles.push_back(page.title);
+      }
+      group("Did you mean, on another type:", titles, 3);
+      misspelled = !titles.empty();
+    }
+  }
+  std::string words = name;
+  for (std::size_t at = words.find("::"); at != std::string::npos; at = words.find("::")) words.replace(at, 2, " ");
+  std::replace(words.begin(), words.end(), '_', ' ');
+  pluss_cli::ask::SearchIndex index;
+  if (!misspelled && index.load(std::filesystem::path(prefix) / "share/pluss/docs/ask-index.bin")) {  // a typo has no meaning
+    titles.clear();
+    for (const auto* page : index.rank(words, 4)) titles.push_back(page->title);
+    group("Related:", titles, 3);
+  }
+  words.erase(std::remove(words.begin(), words.end(), '"'), words.end());
+  out << "\nRead one with: pluss doc <name>\nOr search by what it does: pluss ask \"" << words << "\"\n";
+}
+
 inline int command(std::string_view prefix, const std::vector<std::string>& args) {
   bool full = false, link = false, open = false;
   std::string name;
@@ -222,13 +276,7 @@ inline int command(std::string_view prefix, const std::vector<std::string>& args
       std::cout << "\nName one, for example: pluss doc " << several.front().title << '\n';
       return 1;
     }
-    std::cerr << "pluss doc: no page is called '" << name << "'.\n";
-    if (const auto near = pages::search(name, 6); !near.empty()) {
-      std::cerr << "The closest names:\n";
-      for (const auto& each : near) std::cerr << "  " << each.title << '\n';
-    } else {
-      std::cerr << "To find it by what it does: pluss ask \"...\"\n";
-    }
+    suggest(name, prefix, std::cerr);
     return 1;
   }
 
