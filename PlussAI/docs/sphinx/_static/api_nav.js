@@ -402,6 +402,55 @@ window.APIREF_NAV = {
           "page": "api/insight/draw/grid.html"
         }
       ]
+    },
+    {
+      "type": "family",
+      "label": "metrics",
+      "page": "api/insight/metrics.html",
+      "children": [
+        {
+          "type": "function",
+          "label": "psnr",
+          "page": "api/insight/metrics/psnr.html"
+        },
+        {
+          "type": "function",
+          "label": "ssim",
+          "page": "api/insight/metrics/ssim.html"
+        },
+        {
+          "type": "options",
+          "label": "SsimOptions",
+          "page": "api/insight/metrics/SsimOptions.html"
+        },
+        {
+          "type": "class",
+          "label": "DetectionMetric",
+          "page": "api/insight/metrics/DetectionMetric.html",
+          "children": [
+            {
+              "type": "page",
+              "label": "Introduction",
+              "page": "api/insight/metrics/DetectionMetric/Introduction.html"
+            },
+            {
+              "type": "method",
+              "label": "add",
+              "page": "api/insight/metrics/DetectionMetric/add.html"
+            },
+            {
+              "type": "method",
+              "label": "compute",
+              "page": "api/insight/metrics/DetectionMetric/compute.html"
+            }
+          ]
+        },
+        {
+          "type": "options",
+          "label": "Result",
+          "page": "api/insight/metrics/Result.html"
+        }
+      ]
     }
   ]
 };
@@ -808,6 +857,55 @@ window.APIREF_NAV_ALL = [
             "type": "function",
             "label": "grid",
             "page": "api/insight/draw/grid.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "metrics",
+        "page": "api/insight/metrics.html",
+        "children": [
+          {
+            "type": "function",
+            "label": "psnr",
+            "page": "api/insight/metrics/psnr.html"
+          },
+          {
+            "type": "function",
+            "label": "ssim",
+            "page": "api/insight/metrics/ssim.html"
+          },
+          {
+            "type": "options",
+            "label": "SsimOptions",
+            "page": "api/insight/metrics/SsimOptions.html"
+          },
+          {
+            "type": "class",
+            "label": "DetectionMetric",
+            "page": "api/insight/metrics/DetectionMetric.html",
+            "children": [
+              {
+                "type": "page",
+                "label": "Introduction",
+                "page": "api/insight/metrics/DetectionMetric/Introduction.html"
+              },
+              {
+                "type": "method",
+                "label": "add",
+                "page": "api/insight/metrics/DetectionMetric/add.html"
+              },
+              {
+                "type": "method",
+                "label": "compute",
+                "page": "api/insight/metrics/DetectionMetric/compute.html"
+              }
+            ]
+          },
+          {
+            "type": "options",
+            "label": "Result",
+            "page": "api/insight/metrics/Result.html"
           }
         ]
       }

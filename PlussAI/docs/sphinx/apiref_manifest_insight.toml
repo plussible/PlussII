@@ -61,6 +61,13 @@ title = "draw"
 maxdepth = 2
 children = ["draw/Point", "draw/Style", "draw/paint", "draw/polygon", "draw/line", "draw/ellipse", "draw/boxes", "draw/text", "draw/text_size", "draw/labelled_boxes", "draw/masks", "draw/grid"]
 
+[[family]]
+path = "insight/metrics"
+page = "api/insight/metrics.md"
+title = "metrics"
+maxdepth = 2
+children = ["metrics/psnr", "metrics/ssim", "metrics/SsimOptions", "metrics/DetectionMetric", "metrics/Result"]
+
 [[symbol]]
 qualname = "pluss::ai::insight::ImageReadMode"
 kind = "options"
@@ -494,3 +501,36 @@ qualname = "pluss::ai::insight::draw::grid"
 kind = "function"
 family = "insight/draw"
 page = "api/insight/draw/grid.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::psnr"
+kind = "function"
+family = "insight/metrics"
+page = "api/insight/metrics/psnr.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ssim"
+kind = "function"
+family = "insight/metrics"
+page = "api/insight/metrics/ssim.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::SsimOptions"
+kind = "options"
+family = "insight/metrics"
+page = "api/insight/metrics/SsimOptions.md"
+fields = ["peak", "window", "sigma", "k1", "k2"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::DetectionMetric"
+kind = "class"
+family = "insight/metrics"
+page = "api/insight/metrics/DetectionMetric.md"
+methods = ["add", "compute"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::DetectionMetric::Result"
+kind = "options"
+family = "insight/metrics"
+page = "api/insight/metrics/Result.md"
+fields = ["map", "map50", "map75", "per_class"]
