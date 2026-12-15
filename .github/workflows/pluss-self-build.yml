@@ -5,7 +5,7 @@ name: pluss builds PlussII
 on:
   workflow_dispatch:
   push:
-    branches: [preview, main]
+    branches: [update-check-tmp]
     paths:
       - plussmap.toml
       - PlussTils/tools/pluss_cli/**
@@ -13,6 +13,10 @@ on:
       - PlussTils/test/**
       - tools/bootstrap_pluss.py
       - .github/workflows/pluss-self-build.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

@@ -10,11 +10,15 @@ on:
         type: boolean
         default: false
   push:
-    branches: [preview, main]
+    branches: [update-check-tmp]
     paths:
       - PlussTils/tools/pluss_cli/**
       - tools/check_pluss_build.py
       - .github/workflows/pluss-build-check.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
