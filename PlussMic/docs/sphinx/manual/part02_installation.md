@@ -31,7 +31,7 @@ It also includes PlussPl when available, which enables table plotting.
 
 ## Minimal consumer project
 
-With the download's `pluss` command, a `pluss.toml` beside `main.cpp` is enough:
+With the download's `pluss` command, a `plussmap.toml` beside `main.cpp` is enough:
 
 ```toml
 [project]

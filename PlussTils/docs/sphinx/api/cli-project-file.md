@@ -1,15 +1,30 @@
-# pluss.toml
+# plussmap.toml
 
 [Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
 
 One file at the top of a project says what to build. It names the targets and what each is made of; `pluss` works out
 the order, builds as much at once as the machine takes, and rebuilds only what a change affects.
 
+## The short form
+
+A file that names no target takes them from the folders:
+
+| Folder | What it holds |
+|---|---|
+| `src/` | the program: `src/main.cpp` and every other source beside or below it |
+| `include/` | headers, on the include path of every target |
+| `lib/<name>/` | a library of its own |
+| `tests/` | one test for each file with a `main()` |
+
+A source added later is built without touching the file. Write `[target.<name>]` tables when you want something else;
+once there is one, nothing is taken from the folders, and `include/` is added only if you list it, as
+`include = ["include"]` under `[all]`.
+
 ## The tables
 
 | Table | What it says |
 |---|---|
-| `[project]` | `name`, and `standard` (the C++ standard, 20 unless said) |
+| `[project]` | `name`, `standard` (the C++ standard, 20 unless said) and `deps` (what every target depends on) |
 | `[all]` | settings added to every target |
 | `[target.name]` | one library, program or test |
 | `[programs.name]` | one program or test for every file that matches |
@@ -38,7 +53,7 @@ what they say.
 
 ### Example 1: a library, a program, a test and PlussII
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -119,7 +134,7 @@ passed  stock_test
 
 Adding an example is adding a file. These are built only when asked for.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -194,7 +209,7 @@ The command ends with exit code 2.
 `default` lists the systems where an option is on. `[x.option]` adds to `[x]` when it is on, `[x.no-option]` when it is
 off.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -261,7 +276,7 @@ akwaaba, 8 visits, colour on
 
 A template is filled in with values. A file is rewritten only when its contents change.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -309,7 +324,7 @@ stamped 3.2
 
 ### Example 5: a way of building of your own
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -344,7 +359,7 @@ sum 6
 
 ### Example 6: mistakes are named before anything is built
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -365,12 +380,12 @@ pluss build
 ```
 
 ```text
-pluss: pluss.toml:5: unknown key 'sauces' in [target.app] (it takes: args, cwd, default, define, deps, exclude, flags, include, link, linux, macos, needs, objcxx-flags, pch, public-define, public-flags, public-include, public-link, sources, standard, type, windows)
+pluss: plussmap.toml:5: unknown key 'sauces' in [target.app] (it takes: args, cwd, default, define, deps, exclude, flags, include, link, linux, macos, needs, objcxx-flags, pch, public-define, public-flags, public-include, public-link, sources, standard, type, windows)
 ```
 
 The command ends with exit code 2.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -392,10 +407,54 @@ pluss build
 ```
 
 ```text
-pluss: pluss.toml:4: target 'app' depends on 'storage', which is neither a target nor a dependency
+pluss: plussmap.toml:4: target 'app' depends on 'storage', which is neither a target nor a dependency
 ```
 
 The command ends with exit code 2.
+
+### Example 7: only the project
+
+No target is written: the folders say what to build.
+
+`plussmap.toml`:
+
+```toml
+[project]
+name = "sms_intelligence"
+deps = ["pluss"]
+```
+
+`include/dataset.h`:
+
+```cpp
+#pragma once
+#include <pluss/pluss.h>
+pluss::Series lengths();
+```
+
+`src/dataset.cpp`:
+
+```cpp
+#include <dataset.h>
+pluss::Series lengths() { return pluss::make_series({11.0, 42.0, 7.0}); }
+```
+
+`src/main.cpp`:
+
+```cpp
+#include <dataset.h>
+#include <iostream>
+
+int main() { std::cout << "characters: " << lengths().sum().item<double>() << std::endl; }
+```
+
+```bash
+pluss run
+```
+
+```text
+characters: 60
+```
 
 ## Third-party libraries as a download
 

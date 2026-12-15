@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class AskPackageTests(unittest.TestCase):
     def test_native_ask_assets_only(self):
-        package = tomllib.loads((ROOT / "pluss.toml").read_text())["package"]
+        package = tomllib.loads((ROOT / "plussmap.toml").read_text())["package"]
         files = package["files"]
         for destination in ("share/pluss/docs", "share/pluss/ask/algorithms"):
             self.assertIn(destination, files)

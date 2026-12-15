@@ -1,4 +1,4 @@
-// A project with no build file: what its folders mean, written out as the pluss.toml that would say the same.
+// A project with no build file: what its folders mean, written out as the plussmap.toml that would say the same.
 //
 //   src/          the program. Each file there with a main() is a program; the other files are shared by them and the tests.
 //   lib/<name>/   a library of its own (files directly in lib/ are one library too).
@@ -147,8 +147,8 @@ inline std::string unused_name(std::string wanted, std::set<std::string>& taken,
   return name;
 }
 
-// The pluss.toml that describes the folder's layout.
-inline std::string describe(const fs::path& root) {
+// The plussmap.toml that describes the folder's layout. `named` is the project's name; the folder's when empty.
+inline std::string describe(const fs::path& root, const std::string& named = "") {
   const auto relative = [&](const fs::path& file) { return file.lexically_relative(root).generic_string(); };
   // One pattern per kind of source present, so that a file added later is picked up without touching anything.
   const auto patterns = [&](const std::string& folder, const std::vector<fs::path>& files, const std::string& depth) {
@@ -162,7 +162,7 @@ inline std::string describe(const fs::path& root) {
   };
 
   std::error_code ec;
-  const std::string project = fs::weakly_canonical(root, ec).filename().string();
+  const std::string project = !named.empty() ? named : fs::weakly_canonical(root, ec).filename().string();
   const auto src = files_in(root / "src"), lib = files_in(root / "lib"), tests = files_in(root / "tests"), headers = files_in(root / "include");
   bool pluss = false;
   for (const auto* group : {&src, &lib, &tests, &headers}) {

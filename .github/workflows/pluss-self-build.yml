@@ -1,13 +1,13 @@
 name: pluss builds PlussII
 
-# PlussII built, tested and packaged by `pluss` from the repository's pluss.toml, on a machine CMake is removed from. The
+# PlussII built, tested and packaged by `pluss` from the repository's plussmap.toml, on a machine CMake is removed from. The
 # third-party libraries are the ready-made pack pluss downloads. The download it makes is then used as a user would.
 on:
   workflow_dispatch:
   push:
     branches: [preview, main]
     paths:
-      - pluss.toml
+      - plussmap.toml
       - PlussTils/tools/pluss_cli/**
       - PlussTils/include/**
       - PlussTils/test/**

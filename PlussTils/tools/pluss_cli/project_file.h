@@ -1,6 +1,8 @@
-// pluss.toml: what a project is made of. A reader for the part of TOML a project file needs (tables, strings, numbers,
+// plussmap.toml: what a project is made of. A reader for the part of TOML a project file needs (tables, strings, numbers,
 // booleans, arrays, inline tables) and the checks that turn it into a project, with every mistake named by its line.
 #pragma once
+
+#include "project_layout.h"
 
 #include <algorithm>
 #include <cctype>
@@ -352,8 +354,10 @@ class ProjectReader {
     project.root = file.parent_path();
     reader.only(root, {"project", "all", "option", "target", "programs", "dependency", "generate", "profile", "pack", "package"}, "the file");
     reader.options_of(root, chosen, project);
+    std::vector<std::string> everywhere;  // [project] deps: what every target depends on
     if (const Value* head = root.get("project")) {
-      reader.only(*head, {"name", "standard"}, "[project]");
+      reader.only(*head, {"name", "standard", "deps"}, "[project]");
+      reader.list_into(*head, "deps", everywhere);
       project.name = reader.string_of(*head, "name", "");
       project.standard = reader.standard_of(*head, project.standard);
     }
@@ -372,7 +376,27 @@ class ProjectReader {
     });
     if (const Value* pack = root.get("pack")) project.pack = reader.pack_of(*pack);
     if (const Value* package = root.get("package")) project.package = reader.package_of(*package, project);
-    if (project.targets.empty()) throw Mistake{reader.name_ + ": the project has no [target.<name>] or [programs.<name>]"};
+    // A file that names no target takes them from the folders, as a folder with no file at all does.
+    if (project.targets.empty() && root.get("target") == nullptr && root.get("programs") == nullptr &&
+        (pluss_cli::layout::has_sources(project.root / "src") || pluss_cli::layout::has_sources(project.root / "lib"))) {
+      const Value found = TomlReader(pluss_cli::layout::describe(project.root, project.name), reader.name_).read();
+      reader.each(found, "target", [&](const std::string& name, const Value& table) { project.targets.push_back(reader.target_of(name, table)); });
+      if (const Value* all = found.get("all")) {
+        std::vector<std::string> folders;
+        reader.list_into(*all, "include", folders);
+        for (const auto& folder : folders) {
+          if (std::find(project.all.include.begin(), project.all.include.end(), folder) == project.all.include.end()) project.all.include.push_back(folder);
+        }
+      }
+    }
+    if (project.targets.empty()) {
+      throw Mistake{reader.name_ + ": the project has no [target.<name>] or [programs.<name>], and no source files in src/ or lib/ to make them from"};
+    }
+    for (Target& target : project.targets) {
+      for (const auto& dep : everywhere) {
+        if (dep != target.name && std::find(target.deps.begin(), target.deps.end(), dep) == target.deps.end()) target.deps.push_back(dep);
+      }
+    }
     reader.check(project);
     return project;
   }

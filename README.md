@@ -146,7 +146,7 @@ field is the most useful contribution there is; see
 ## Build PlussII from source
 
 With a PlussII distribution's `pluss` command installed, this repository's
-`pluss.toml` defines its build:
+`plussmap.toml` defines its build:
 
 ```bash
 pluss build .

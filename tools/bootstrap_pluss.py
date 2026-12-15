@@ -26,7 +26,7 @@ compiler = os.environ.get("CXX") or ("clang++" if WINDOWS else "c++")
 described = subprocess.run([compiler, "--version"], capture_output=True, text=True, check=True).stdout.splitlines()[0]
 
 # pluss/version.h, filled in from the same template and values the project file uses.
-with open(ROOT / "pluss.toml", "rb") as project:
+with open(ROOT / "plussmap.toml", "rb") as project:
     version = tomllib.load(project)["generate"]["version"]
 values = dict(version["values"])
 values["PLUSS_RELEASE_CHANNEL"] = os.environ.get("PLUSS_RELEASE_CHANNEL") or "development"

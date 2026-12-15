@@ -100,7 +100,7 @@
 </div>
 </div>
 
-A downstream project built with the download's `pluss` command names PlussII in its `pluss.toml`:
+A downstream project built with the download's `pluss` command names PlussII in its `plussmap.toml`:
 
 ```toml
 [target.my_app]

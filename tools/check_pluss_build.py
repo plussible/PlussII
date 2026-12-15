@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the `pluss` of a PlussII download builds programs and pluss.toml projects on this system, without CMake.
+"""Check that the `pluss` of a PlussII download builds programs and plussmap.toml projects on this system, without CMake.
 
     python3 tools/check_pluss_build.py path/to/download/bin/pluss
 
@@ -79,7 +79,7 @@ check("a program using PlussII", r.returncode == 0 and last_line(r) == "6.5", r)
 
 # ---- a project ---------------------------------------------------------------------------------------
 shop = TOP / "my project"
-write(shop, "pluss.toml", '''[project]
+write(shop, "plussmap.toml", '''[project]
 name = "shop"
 
 [all]
@@ -155,7 +155,7 @@ check("a passing test", r.returncode == 0 and "1 of 1 tests passed" in r.stdout,
 
 # a source saved while it is being compiled must not be taken as built
 slow = TOP / "slow"
-write(slow, "pluss.toml", '[project]\nname = "slow"\n[target.app]\nsources = ["*.cpp"]\ndeps = ["pluss"]\n')
+write(slow, "plussmap.toml", '[project]\nname = "slow"\n[target.app]\nsources = ["*.cpp"]\ndeps = ["pluss"]\n')
 write(slow, "main.cpp", "#include <cstdio>\nint value();\nint main() { std::printf(\"%d\\n\", value()); }\n")
 write(slow, "value.cpp", "#include <pluss/pluss.h>\n#include <regex>\nint value() { std::regex r(\"a+\"); return std::regex_match(\"aa\", r) ? 1 : 0; }\n")
 first = subprocess.Popen([PLUSS, "build", "--verbose"], cwd=slow, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
@@ -188,18 +188,30 @@ write(plain, "lib/fruit/more.cpp", "int more() { return 1; }\n")
 r = run("build", cwd=plain)
 check("no build file: a new source is picked up", r.returncode == 0 and "more.cpp" in r.stderr, r)
 r = run("init", cwd=plain)
-made = (plain / "pluss.toml").read_text() if (plain / "pluss.toml").is_file() else ""
+made = (plain / "plussmap.toml").read_text() if (plain / "plussmap.toml").is_file() else ""
 check("pluss init writes the project file", r.returncode == 0 and "[target.orchard]" in made and "[target.fruit]" in made, r)
 r = run("run", cwd=plain)
 check("and it builds the same", r.returncode == 0 and last_line(r) == "hello 12 9", r)
+# ---- a project file that names no target takes them from the folders -------------------------------------
+sms = TOP / "conventions"
+write(sms, "include/classify.h", "#pragma once\nint classify(int);\n")
+write(sms, "src/classify.cpp", '#include "classify.h"\nint classify(int n) { return n > 2; }\n')
+write(sms, "src/main.cpp", '#include <pluss/pluss.h>\n#include <iostream>\n#include "classify.h"\nint main() { std::cout << classify(5) << " " << pluss::make_series({1.0, 2.0}).sum().item<double>() << std::endl; }\n')
+write(sms, "plussmap.toml", '[project]\nname = "sms"\ndeps = ["pluss"]\n')
+r = run("run", cwd=sms)
+check("only [project]: src/, include/ and its deps", r.returncode == 0 and last_line(r) == "1 3", r)
+(sms / "plussmap.toml").rename(sms / "pluss.toml")
+r = run("run", cwd=sms)
+check("the old name pluss.toml is refused by name", r.returncode == 2 and "Rename" in r.stderr, r)
+
 cm = TOP / "with cmake"
 write(cm, "CMakeLists.txt", "cmake_minimum_required(VERSION 3.20)\nproject(x CXX)\nadd_executable(x src/main.cpp)\n")
 write(cm, "src/main.cpp", "int main() {}\n")
 r = run("test", cwd=cm)
-check("a folder with CMakeLists.txt and no pluss.toml is left to CMake", r.returncode != 0 and "no pluss.toml" in r.stderr, r)
+check("a folder with CMakeLists.txt and no plussmap.toml is left to CMake", r.returncode != 0 and "no plussmap.toml" in r.stderr, r)
 r = run("init", cwd=cm)
 r2 = run("run", cwd=cm)
-check("beside CMakeLists.txt, a pluss.toml gives pluss its own path", r.returncode == 0 and r2.returncode == 0 and "link with_cmake" in r2.stderr, r2)
+check("beside CMakeLists.txt, a plussmap.toml gives pluss its own path", r.returncode == 0 and r2.returncode == 0 and "link with_cmake" in r2.stderr, r2)
 
 # ---- setup: `pluss` as a command anywhere, in a home folder made for the test -------------------------
 home = TOP / "a home"
@@ -258,7 +270,7 @@ for n in ("one", "two"):
     write(many, "examples/%s.cpp" % n, '#include <iostream>\n#include "greet.h"\nint main() { std::cout << "%s " << answer() + SEEN << std::endl; }\n' % n)
 write(many, "checks/ok.cpp", '#include "greet.h"\nint main() { return answer() == 42 ? 0 : 1; }\n')
 write(many, "checks/slow.cpp", "int main() { return 1; }\n")
-write(many, "pluss.toml", """[project]
+write(many, "plussmap.toml", """[project]
 name = "many"
 
 [target.greet]
@@ -310,7 +322,7 @@ if zips:
 # ---- options: --with and --without -----------------------------------------------------------------------------
 opts = TOP / "options"
 write(opts, "main.cpp", '#include <iostream>\n#ifndef FAST\n#define FAST 0\n#endif\nint main() { std::cout << WORD << " " << FAST << std::endl; }\n')
-write(opts, "pluss.toml", """[project]
+write(opts, "plussmap.toml", """[project]
 name = "opts"
 [option.fast]
 default = ["macos", "linux", "windows"]
@@ -346,7 +358,7 @@ ENV.update(kept)
 lent = TOP / "main from a library"
 write(lent, "runner.cpp", "int body();\nint main() { return body(); }\n")
 write(lent, "body.cpp", "int body() { return 0; }\n")
-write(lent, "pluss.toml", """[project]
+write(lent, "plussmap.toml", """[project]
 name = "lent"
 [target.runner]
 type = "static"
@@ -364,7 +376,7 @@ if not WINDOWS:
     tight = TOP / "killed once"
     write(tight, "big.cpp", '#include <csignal>\n#include <fstream>\nint main() {\n  if (std::ifstream("been here")) return 0;\n  std::ofstream("been here") << 1;\n  std::raise(SIGKILL);\n}\n')
     write(tight, "small.cpp", "int main() { return 0; }\n")
-    write(tight, "pluss.toml", '[project]\nname = "tight"\n[target.big]\ntype = "test"\nsources = ["big.cpp"]\n[target.small]\ntype = "test"\nsources = ["small.cpp"]\n')
+    write(tight, "plussmap.toml", '[project]\nname = "tight"\n[target.big]\ntype = "test"\nsources = ["big.cpp"]\n[target.small]\ntype = "test"\nsources = ["small.cpp"]\n')
     r = run("test", "--jobs", "2", cwd=tight)
     check("a killed test runs again on its own", r.returncode == 0 and "will run again" in r.stdout and "2 of 2 tests passed" in r.stdout, r)
 

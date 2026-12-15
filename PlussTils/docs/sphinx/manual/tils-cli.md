@@ -22,7 +22,7 @@ The command finds everything from where it sits, so it works wherever the downlo
 | `pluss run program.cpp [more.cpp ...] [-- arguments]` | builds each program (a file with `int main()`) against this PlussII and runs them one after another; the implementation of each local header a program includes, with quotes or angle brackets (beside the header, or in the `src/` folder that mirrors `include/`), is built with it |
 | `pluss run --parallel a.cpp b.cpp` | builds the programs, then runs them at the same time; each one's output is printed whole, in the order named, under its name and exit code |
 | `pluss test [name ...]` | builds and runs the tests of the project here |
-| `pluss init [folder]` | writes the `pluss.toml` that a folder's layout stands for |
+| `pluss init [folder]` | writes the `plussmap.toml` that a folder's layout stands for |
 | `pluss package` | lays out and zips a download of your own |
 | `pluss setup` | makes `pluss` a command in every new terminal |
 | `pluss run --report file.cpp` | runs the program and also writes `file-report.html`: everything it printed, and every table and plot it showed, in order, with its source (`--report=page.html` names the page) |
@@ -30,7 +30,7 @@ The command finds everything from where it sits, so it works wherever the downlo
 | `pluss doc name` | prints a method's signatures, what it does and an example, or every member of a type, with no network (see [`pluss doc`](../api/cli-doc.md)) |
 | `pluss ask "question"` | finds documented methods and examples; with your configured model, generates a sourced answer ([details](../api/cli-ask.md)) |
 | `pluss chronicle [N]` | explains the last failed `run`, `check`, `build` or `test` (or text piped in with `-`): what happened, where to look first, whose problem it is, and where to begin; writes it to `pluss-chronicle.md`; nothing is sent anywhere (see [`pluss chronicle`](../api/cli-chronicle.md)) |
-| `pluss new name` | creates a project folder with a `pluss.toml`, a `main.cpp`, a `.gitignore`, a short README, and a `CMakeLists.txt` with a preset that points at this download for those who build with CMake |
+| `pluss new name` | creates a project folder with a `plussmap.toml`, a `main.cpp`, a `.gitignore`, a short README, and a `CMakeLists.txt` with a preset that points at this download for those who build with CMake |
 | `pluss doctor` | builds and runs a test program against this download, and says what is missing if it cannot |
 | `pluss kernel install [name]` | registers a notebook kernel for Jupyter and VS Code, under a name of your own if you give one (the name is also what they show) (see "Notebooks (preview)") |
 | `pluss kernel check [--name name] [--fix] [notebook ...]` | checks a kernel and VS Code, and the notebooks named |
@@ -59,7 +59,7 @@ What `run` does for you:
 - **No work when nothing changed.** A program that has not changed since it was last built runs at once, without calling the build tool. A program that has changed is compiled again; the decision is made from the content of the files, not only their times, so a file you save and run again within the same second is never mistaken for an unchanged one.
 - **The program is yours.** It runs in your current folder, receives the arguments after the file (or after `--`), and its exit code is `pluss`'s exit code.
 
-For a project directory, the command reads the project's declared targets, selects an executable, builds its dependencies, and finds the output path from the build system's target graph. If there are several executable targets, it lists their names and asks for `--target`; it does not choose one silently. `pluss build .` can build libraries and generated targets that have no `main()`. Project builds have a separate cache per project, download, and build type. This applies to a folder that has a `CMakeLists.txt` and no `pluss.toml`: the build rules are the ones declared there, and CMake must be installed. Projects described by `pluss.toml` (below) need no CMake.
+For a project directory, the command reads the project's declared targets, selects an executable, builds its dependencies, and finds the output path from the build system's target graph. If there are several executable targets, it lists their names and asks for `--target`; it does not choose one silently. `pluss build .` can build libraries and generated targets that have no `main()`. Project builds have a separate cache per project, download, and build type. This applies to a folder that has a `CMakeLists.txt` and no `plussmap.toml`: the build rules are the ones declared there, and CMake must be installed. Projects described by `plussmap.toml` (below) need no CMake.
 Project builds stream compiler progress and diagnostics as they happen. Use `--jobs N` to adjust concurrency and `--verbose` to see full build commands. Native dependencies still need to be available to the project; if one is installed under a separate prefix, pass its location through `PLUSS_CMAKE_ARGS`.
 For an existing large build, `pluss build . --build-dir build_cpp_env --target my_target` can reuse its compiled objects. The directory must belong to the selected source tree. Select the same build type that it was configured with, such as `--release`, so changing profiles does not trigger a full rebuild.
 
@@ -103,7 +103,7 @@ To keep the pointer somewhere other than `~/.pluss`, name a folder of your own. 
 
 ## Projects with no build file
 
-A folder laid out as below needs no `pluss.toml` and no `CMakeLists.txt`. `pluss run`, `pluss build` and
+A folder laid out as below needs no `plussmap.toml` and no `CMakeLists.txt`. `pluss run`, `pluss build` and
 `pluss test` work in it as they are.
 
 | Folder | What `pluss` takes it to be |
@@ -163,15 +163,15 @@ sources = ["tests/temperature_test.cpp"]
 deps = ["convert", "pluss"]
 ```
 
-From then on `pluss.toml` is what is built, and the folders no longer decide anything: a new library or test gets its own
+From then on `plussmap.toml` is what is built, and the folders no longer decide anything: a new library or test gets its own
 table. New source files inside a folder that a pattern covers are still picked up.
 
-A folder that has a `CMakeLists.txt` and no `pluss.toml` is built with CMake, as before. The two files can also sit side
-by side: `pluss` reads `pluss.toml`, and CMake reads `CMakeLists.txt`.
+A folder that has a `CMakeLists.txt` and no `plussmap.toml` is built with CMake, as before. The two files can also sit side
+by side: `pluss` reads `plussmap.toml`, and CMake reads `CMakeLists.txt`.
 
-## Projects: pluss.toml
+## Projects: plussmap.toml
 
-A project of any size is described by one file, `pluss.toml`, at its top. It says what the targets are and what each is made of; `pluss` works out the order, builds as much at once as the machine takes, and rebuilds only what a change affects. No CMake is involved, on macOS, Linux and Windows.
+A project of any size is described by one file, `plussmap.toml`, at its top. It says what the targets are and what each is made of; `pluss` works out the order, builds as much at once as the machine takes, and rebuilds only what a change affects. No CMake is involved, on macOS, Linux and Windows.
 
 | Command | What it does |
 |---|---|
@@ -180,7 +180,7 @@ A project of any size is described by one file, `pluss.toml`, at its top. It say
 | `pluss test [name ...]` | builds the targets of type `test` (those whose name contains one of the words) and runs them, several at once; one the system kills for lack of memory runs again on its own |
 | `pluss package [--out folder] [--suffix name]` | builds what `[package]` names, in the release profile, and zips it with its headers and files, into `dist/` unless told otherwise |
 
-The commands find `pluss.toml` in the current folder or any folder above it. After `build` and `test`, a bare word is a target or test name; write a folder as a path, such as `./tools`. `--release`, `--debug` and `--profile name` choose the build; `--with name` and `--without name` turn the project's options on and off; `--jobs N`, `--build-dir path`, `--clean`, `--verbose` and `-k` (carry on after a failure) do what they say.
+The commands find `plussmap.toml` in the current folder or any folder above it. After `build` and `test`, a bare word is a target or test name; write a folder as a path, such as `./tools`. `--release`, `--debug` and `--profile name` choose the build; `--with name` and `--without name` turn the project's options on and off; `--jobs N`, `--build-dir path`, `--clean`, `--verbose` and `-k` (carry on after a failure) do what they say.
 
 ```toml
 [project]
@@ -510,7 +510,7 @@ $ ./build/research_app
 [8 cs x 3 feat]
 ```
 
-The generated `main.cpp` reads the built-in sales data and prints its first rows and summary statistics. Once the project grows, add sources and targets to its `pluss.toml` (see Projects: pluss.toml above), or to its `CMakeLists.txt` if you build with CMake.
+The generated `main.cpp` reads the built-in sales data and prints its first rows and summary statistics. Once the project grows, add sources and targets to its `plussmap.toml` (see Projects: plussmap.toml above), or to its `CMakeLists.txt` if you build with CMake.
 
 ### Example 7
 
@@ -561,7 +561,7 @@ $ pluss help
 0.0.6 development
 pluss 0.0.6 (development)
 
-  pluss run [--target name] [-- args]               build and run a program of the project here: pluss.toml, or
+  pluss run [--target name] [-- args]               build and run a program of the project here: plussmap.toml, or
                                                      with no file at all, src/ lib/ include/ tests/
   pluss build [target ...]                          build the project's targets
 ```

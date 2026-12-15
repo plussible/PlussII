@@ -311,10 +311,10 @@ summary-report.html
 
 ### Example 6: the program of a project
 
-In a folder with a `pluss.toml`, or laid out as `src/` and `lib/`, `pluss run` needs no file name. With several
+In a folder with a `plussmap.toml`, or laid out as `src/` and `lib/`, `pluss run` needs no file name. With several
 programs, say which.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -426,4 +426,4 @@ To list errors without running anything, use [`pluss check`](cli-check.md).
 
 ## See also
 
-[`pluss build`](cli-build.md) · [`pluss check`](cli-check.md) · [`pluss.toml`](cli-project-file.md)
+[`pluss build`](cli-build.md) · [`pluss check`](cli-check.md) · [`plussmap.toml`](cli-project-file.md)

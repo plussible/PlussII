@@ -45,7 +45,7 @@ A failure is kept at the moment the command that failed ends. A command that suc
 |---|---|
 | `pluss run file.cpp` | A build that could not be set up (stage `configure`), a build that failed (stage `build`) and a program that ended with a non-zero exit code (stage `run`). The compiler's output is kept, and so is what the program wrote to standard error, except on Windows. |
 | `pluss check file.cpp` | A failed build, with the compiler's and linker's output. |
-| `pluss build`, `pluss test` in a project (a folder with `pluss.toml`, or with a `src/` or `lib/` folder) | The fact of the failure: the command, its exit code and the stage. The build's own output is not kept; read it as it was printed, or pipe it in. Outside a project nothing is kept. |
+| `pluss build`, `pluss test` in a project (a folder with `plussmap.toml`, or with a `src/` or `lib/` folder) | The fact of the failure: the command, its exit code and the stage. The build's own output is not kept; read it as it was printed, or pipe it in. Outside a project nothing is kept. |
 | `pluss run --verbose` | The failure and the exit code, without the output: `--verbose` prints the build to the terminal as it happens, so it is not kept. |
 | any other failure of `pluss run`, such as a wrong argument | The exit code alone. |
 
@@ -816,7 +816,7 @@ cmake -S . -B build 2>&1 | pluss chronicle - --stdout
 
 1. Run `pluss doctor`. It builds and runs a small program and says which part of the setup is missing.
 2. If it reports a missing compiler or CMake, install it and run your command again.
-3. If `pluss doctor` passes and this still fails, the problem is in this project's CMake or pluss.toml: attach this report.
+3. If `pluss doctor` passes and this still fails, the problem is in this project's CMake or plussmap.toml: attach this report.
 
 ## The lines that matter
 

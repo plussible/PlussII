@@ -17,7 +17,7 @@ struct Topic {
 
 inline constexpr Topic kTopics[] = {
     {"run",
-     "  pluss run [--target name] [-- args]               build and run a program of the project here: pluss.toml, or\n"
+     "  pluss run [--target name] [-- args]               build and run a program of the project here: plussmap.toml, or\n"
      "                                                     with no file at all, src/ lib/ include/ tests/\n"
      "  pluss run program.cpp [more.cpp ...] [-- args]     build each program (a file with main) and run it; the\n"
      "                                                     .cpp beside each local header it includes is built in\n",
@@ -47,15 +47,15 @@ SOURCE FILES
                         instead of opening windows.
 
 A PROJECT
-  With no source file, pluss runs the program of the project here: a pluss.toml in this folder or above, or else a
-  folder laid out as src/ lib/ include/ tests/ (see: pluss help pluss.toml). A folder with only a CMakeLists.txt is
+  With no source file, pluss runs the program of the project here: a plussmap.toml in this folder or above, or else a
+  folder laid out as src/ lib/ include/ tests/ (see: pluss help plussmap.toml). A folder with only a CMakeLists.txt is
   built with CMake.
 
   folder                the project's folder, when it is not the current one
   --target name         which program to run; needed when the project has more than one
   --release, --debug    as above
-  --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of pluss.toml
-  --with name           turn an [option.name] of pluss.toml on
+  --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of plussmap.toml
+  --with name           turn an [option.name] of plussmap.toml on
   --without name        turn it off
   --jobs N              files compiled at once, 1 to 999
   --build-dir path      put the build in this folder instead of the cache
@@ -91,8 +91,8 @@ EXAMPLES
 USAGE
   pluss build [folder] [target ...] [options]
 
-  The project is a pluss.toml in this folder or above, or else a folder laid out as src/ lib/ include/ tests/
-  (see: pluss help pluss.toml). A folder with only a CMakeLists.txt is built with CMake.
+  The project is a plussmap.toml in this folder or above, or else a folder laid out as src/ lib/ include/ tests/
+  (see: pluss help plussmap.toml). A folder with only a CMakeLists.txt is built with CMake.
   With no target named, every library and program is built. Tests are built by pluss test, and a target marked
   "default = false" only when you name it. A named target is built together with everything it depends on.
 
@@ -101,8 +101,8 @@ OPTIONS
   target ...            build only these targets (--target name does the same)
   --release             optimise fully
   --debug               debug information, no optimisation
-  --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of pluss.toml
-  --with name           turn an [option.name] of pluss.toml on
+  --profile name        relwithdebinfo (the default), release, debug, or a [profile.name] of plussmap.toml
+  --with name           turn an [option.name] of plussmap.toml on
   --without name        turn it off
   --jobs N              files compiled at once, 1 to 999
   --build-dir path      put the results in this folder instead of the cache
@@ -117,7 +117,7 @@ WHAT IT WRITES
   set of options is kept apart, so switching back does not rebuild. --clean deletes only folders pluss built into.
 
 EXIT CODE
-  0 built; 1 a step failed; 2 the command line or pluss.toml is wrong.
+  0 built; 1 a step failed; 2 the command line or plussmap.toml is wrong.
 
 EXAMPLES
   pluss build
@@ -127,7 +127,7 @@ EXAMPLES
 )"},
     {"package",
      "  pluss package [--out folder] [--suffix name]       lay out and zip the download [package] describes\n",
-     R"(pluss package - make a zip to hand to others, as [package] in pluss.toml describes
+     R"(pluss package - make a zip to hand to others, as [package] in plussmap.toml describes
 
 USAGE
   pluss package [--out folder] [--suffix name] [options]
@@ -152,7 +152,7 @@ EXIT CODE
   0 the zip was written; 1 the build failed; 2 there is no [package] or the command line is wrong.
 
 EXAMPLE
-  In pluss.toml:
+  In plussmap.toml:
     [package]
     name = "shop"
     version = "1.0.0"
@@ -172,7 +172,7 @@ USAGE
 
 WHAT A TEST IS
   An ordinary program that passes when it ends with exit code 0. No test framework is needed, and one you already
-  use works as it is. In pluss.toml it is a target with type = "test"; in a folder without one, a .cpp with a main()
+  use works as it is. In plussmap.toml it is a target with type = "test"; in a folder without one, a .cpp with a main()
   under tests/. Other files there are helpers shared by the tests.
 
 OPTIONS
@@ -362,7 +362,7 @@ USAGE
 
 WHAT IT CREATES
   name/main.cpp             a small program that loads a built-in dataset and prints it
-  name/pluss.toml           the project: one program, linked with PlussII
+  name/plussmap.toml           the project: one program, linked with PlussII
   name/CMakeLists.txt       the same for CMake, for editors and other build tools
   name/CMakePresets.json    points CMake at this download
   name/.gitignore, name/README.md
@@ -376,29 +376,36 @@ EXAMPLE
   pluss run
 )"},
     {"init",
-     "  pluss init [folder]                                write the pluss.toml that a folder's layout stands for\n",
-     R"(pluss init - write out the pluss.toml that your folder already stands for
+     "  pluss init [folder]                                write the plussmap.toml that a folder's layout stands for\n",
+     R"(pluss init - write out the plussmap.toml that your folder already stands for
 
 USAGE
   pluss init [folder]                     default: the current folder
 
   A folder with sources in src/ or lib/ can be built with no file at all. Run pluss init when you want to change
-  something (a flag, a dependency, an option): it writes the pluss.toml describing what was being built, for you to
-  edit. See: pluss help pluss.toml
+  something (a flag, a dependency, an option): it writes the plussmap.toml describing what was being built, for you to
+  edit. See: pluss help plussmap.toml
 
 EXIT CODE
-  0 written; 1 there is already a pluss.toml, or there are no sources in src/ or lib/; 2 more than one folder given.
+  0 written; 1 there is already a plussmap.toml, or there are no sources in src/ or lib/; 2 more than one folder given.
 
 EXAMPLE
   pluss init
   pluss build
 )"},
-    {"pluss.toml", "",
-     R"(pluss.toml - the file that describes a project
+    {"plussmap.toml", "",
+     R"(plussmap.toml - the file that describes a project
 
 WITHOUT THE FILE
   A folder laid out like this builds with no file: src/ (the program), lib/<name>/ (libraries), include/ (headers),
-  tests/ (one test per file with a main()). pluss init writes out the matching pluss.toml.
+  tests/ (one test per file with a main()). pluss init writes out the matching plussmap.toml.
+
+THE SHORT FORM
+  A file that names no target takes them from those folders, so this is a whole project file:
+
+  [project]
+  name = "shop"
+  deps = ["pluss"]                 # what every target depends on
 
 A SMALL ONE
   [project]
@@ -419,7 +426,7 @@ A SMALL ONE
   deps = ["prices"]
 
 TABLES
-  [project]            name, and standard (the C++ standard, 20 unless said)
+  [project]            name, standard (the C++ standard, 20 unless said) and deps (given to every target)
   [all]                settings added to every target
   [target.name]        one library, program or test
   [programs.name]      one program or test for every file that matches
@@ -658,7 +665,7 @@ USAGE
   pluss <command> --help             the same as pluss help <command>
 
 ALSO
-  pluss help pluss.toml              the project file
+  pluss help plussmap.toml              the project file
   pluss help environment             the environment variables
 )"},
 };

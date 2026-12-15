@@ -1,4 +1,4 @@
-// Builds a project described by pluss.toml: generated files, compiles, libraries, programs and tests, as one graph of steps
+// Builds a project described by plussmap.toml: generated files, compiles, libraries, programs and tests, as one graph of steps
 // run as many at once as the machine takes, the longest chain first, each step skipped when nothing it was made from
 // changed. Nothing is written beside the sources; everything goes to the build folder.
 #pragma once

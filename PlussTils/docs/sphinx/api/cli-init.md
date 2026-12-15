@@ -2,7 +2,7 @@
 
 [Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
 
-A folder laid out as below builds with no build file at all. `pluss init` writes out the `pluss.toml` that the layout
+A folder laid out as below builds with no build file at all. `pluss init` writes out the `plussmap.toml` that the layout
 stands for, so you can start changing it.
 
 ## Usage
@@ -18,7 +18,7 @@ pluss init [folder]
 | `include/` | headers every part can include |
 | `tests/` | each file with a `main()` is a test, the others are helpers |
 
-It does not overwrite: a folder that already has a `pluss.toml` is left alone.
+It does not overwrite: a folder that already has a `plussmap.toml` is left alone.
 
 ## Examples
 
@@ -62,11 +62,11 @@ pluss init
 ```
 
 ```text
-Wrote ~/init1/pluss.toml
+Wrote ~/init1/plussmap.toml
 ```
 
 ```bash
-cat pluss.toml
+cat plussmap.toml
 ```
 
 ```text
@@ -141,11 +141,11 @@ pluss init
 ```
 
 ```text
-Wrote ~/init2/pluss.toml
+Wrote ~/init2/plussmap.toml
 ```
 
 ```bash
-cat pluss.toml
+cat plussmap.toml
 ```
 
 ```text
@@ -203,7 +203,7 @@ pluss init tool
 ```
 
 ```text
-Wrote ~/init3/tool/pluss.toml
+Wrote ~/init3/tool/plussmap.toml
 ```
 
 ```bash
@@ -211,7 +211,7 @@ pluss init tool
 ```
 
 ```text
-pluss init: ~/init3/tool/pluss.toml is already there
+pluss init: ~/init3/tool/plussmap.toml is already there
 ```
 
 The command ends with exit code 1.
@@ -228,4 +228,4 @@ The command ends with exit code 1.
 
 ## See also
 
-[`pluss new`](cli-new.md) · [`pluss.toml`](cli-project-file.md)
+[`pluss new`](cli-new.md) · [`plussmap.toml`](cli-project-file.md)

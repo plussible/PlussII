@@ -145,7 +145,7 @@
         { label: "new", path: "api/cli-new.html" },
         { label: "init", path: "api/cli-init.html" },
         { label: "package", path: "api/cli-package.html" },
-        { label: "pluss.toml", path: "api/cli-project-file.html" },
+        { label: "plussmap.toml", path: "api/cli-project-file.html" },
         { label: "setup", path: "api/cli-setup.html" },
         { label: "doctor", path: "api/cli-doctor.html" },
         { label: "version and help", path: "api/cli-version.html" },

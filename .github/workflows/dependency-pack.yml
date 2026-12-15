@@ -1,7 +1,7 @@
 name: dependency pack
 
 # The third-party libraries PlussII is built against, built once per system and published as ready-made archives that
-# `pluss` downloads (see [pack] in pluss.toml). These libraries are other projects' CMake builds; PlussII itself is not.
+# `pluss` downloads (see [pack] in plussmap.toml). These libraries are other projects' CMake builds; PlussII itself is not.
 # A pack is never changed in place: change PACK to publish a new one.
 on:
   workflow_dispatch:

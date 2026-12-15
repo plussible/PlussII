@@ -70,7 +70,7 @@ int main() {
 
 ### With pluss
 
-Add `pluss.toml` beside it:
+Add `plussmap.toml` beside it:
 
 ```toml
 [project]

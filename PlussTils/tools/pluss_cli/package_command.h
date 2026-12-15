@@ -1,4 +1,4 @@
-// pluss package: lay a download out from what was built, as [package] in pluss.toml says.
+// pluss package: lay a download out from what was built, as [package] in plussmap.toml says.
 //
 //   bin/ lib/              the programs and libraries named in 'targets'
 //   lib/pluss-native/      the static third-party libraries they link, taken from the pack

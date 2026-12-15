@@ -1,6 +1,6 @@
 name: pluss build check
 
-# Compiles the `pluss` command from this commit and has it build programs and pluss.toml projects against the published
+# Compiles the `pluss` command from this commit and has it build programs and plussmap.toml projects against the published
 # Transient download, on each system, without CMake. Minutes instead of the full archive build.
 on:
   workflow_dispatch:

@@ -2,7 +2,7 @@
 
 [Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
 
-`pluss new` makes a folder holding a small, working project: a program, its `pluss.toml`, and files for those who build
+`pluss new` makes a folder holding a small, working project: a program, its `plussmap.toml`, and files for those who build
 with CMake or open the folder in an editor that reads them.
 
 ## Usage
@@ -17,7 +17,7 @@ name becomes `_`.
 | File | What it is |
 |---|---|
 | `main.cpp` | a program that reads a built-in dataset |
-| `pluss.toml` | the project, as `pluss` reads it |
+| `plussmap.toml` | the project, as `pluss` reads it |
 | `CMakeLists.txt`, `CMakePresets.json` | the same program for CMake, pointing at this download |
 | `README.md`, `.gitignore` | the usual two |
 
@@ -46,11 +46,11 @@ CMakeLists.txt
 CMakePresets.json
 README.md
 main.cpp
-pluss.toml
+plussmap.toml
 ```
 
 ```bash
-cat orders/pluss.toml
+cat orders/plussmap.toml
 ```
 
 ```text
@@ -95,7 +95,7 @@ max   | 177          41.6         4
 
 ### Example 2: growing it
 
-Add a header and its source, list the source in `pluss.toml`, and use it.
+Add a header and its source, list the source in `plussmap.toml`, and use it.
 
 ```bash
 pluss new tax-tool
@@ -109,10 +109,10 @@ created ~/new2/tax-tool
 ```
 
 With `tax.h`, `tax.cpp` and a `main.cpp` that prints `tax_on(80)` added, and `sources = ["main.cpp", "tax.cpp"]` in
-`pluss.toml`:
+`plussmap.toml`:
 
 ```bash
-cd tax-tool && cat pluss.toml
+cd tax-tool && cat plussmap.toml
 ```
 
 ```text
@@ -174,4 +174,4 @@ The command ends with exit code 1.
 
 ## See also
 
-[`pluss init`](cli-init.md) · [`pluss.toml`](cli-project-file.md)
+[`pluss init`](cli-init.md) · [`plussmap.toml`](cli-project-file.md)

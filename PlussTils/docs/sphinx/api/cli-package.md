@@ -2,7 +2,7 @@
 
 [Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
 
-`pluss package` builds what the `[package]` table of your [`pluss.toml`](cli-project-file.md) names, lays it out as a
+`pluss package` builds what the `[package]` table of your [`plussmap.toml`](cli-project-file.md) names, lays it out as a
 download and zips it. This is how PlussII's own downloads are made.
 
 ## Usage
@@ -26,7 +26,7 @@ command prints its path. The build is a release build.
 
 ### Example 1: a program, a library and its header
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -123,7 +123,7 @@ cd dist/unpacked && ./*/bin/till
 
 `--suffix` tells two flavours of one version apart. `rename` changes what the program is called in the download.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -182,11 +182,11 @@ pluss package
 ```
 
 ```text
-pluss package: pluss.toml has no [package]
+pluss package: plussmap.toml has no [package]
 ```
 
 The command ends with exit code 2.
 
 ## See also
 
-[`pluss.toml`](cli-project-file.md) · [`pluss build`](cli-build.md)
+[`plussmap.toml`](cli-project-file.md) · [`pluss build`](cli-build.md)

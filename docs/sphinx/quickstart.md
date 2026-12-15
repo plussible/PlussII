@@ -54,7 +54,7 @@ int main() {
 ### Build and run it with pluss
 
 The download's `pluss` command builds the program itself; all it needs besides the download is a C++20 compiler (on
-Windows, `clang++` with the Visual Studio C++ build tools). Add `pluss.toml` beside `main.cpp`:
+Windows, `clang++` with the Visual Studio C++ build tools). Add `plussmap.toml` beside `main.cpp`:
 
 ```toml
 [project]

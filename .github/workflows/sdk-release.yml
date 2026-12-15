@@ -186,7 +186,7 @@ jobs:
         with:
           sparse-checkout: |
             CMakeLists.txt
-            pluss.toml
+            plussmap.toml
             docs/releases
 
       - name: Check release version
@@ -198,8 +198,8 @@ jobs:
             echo "Release tag ${GITHUB_REF_NAME} does not match CMake version v${version}."
             exit 1
           fi
-          if ! grep -qx "version = \"${version}\"" pluss.toml; then
-            echo "pluss.toml's [package] version does not match v${version}."
+          if ! grep -qx "version = \"${version}\"" plussmap.toml; then
+            echo "plussmap.toml's [package] version does not match v${version}."
             exit 1
           fi
 

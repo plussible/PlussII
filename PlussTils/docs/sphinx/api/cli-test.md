@@ -14,7 +14,7 @@ pluss test [name ...] [options]
 Give words to run only the tests whose names contain one of them. The options are those of
 [`pluss build`](cli-build.md).
 
-A test is a target with `type = "test"` in [`pluss.toml`](cli-project-file.md), or, in a folder without one, a file
+A test is a target with `type = "test"` in [`plussmap.toml`](cli-project-file.md), or, in a folder without one, a file
 with a `main()` under `tests/`. Each test's output is kept apart and shown only if it fails. The command ends with exit
 code 0 when every test passed. A test the system stops for lack of memory is run again on its own.
 
@@ -178,7 +178,7 @@ The command ends with exit code 2.
 
 A test target says what to give the program and where to run it.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -230,4 +230,4 @@ passed  reads_prices
 
 ## See also
 
-[`pluss build`](cli-build.md) · [`pluss.toml`](cli-project-file.md)
+[`pluss build`](cli-build.md) · [`plussmap.toml`](cli-project-file.md)

@@ -3,7 +3,7 @@
 [Back to the command reference](cli.md) · [The pluss command guide](../manual/tils-cli.md)
 
 `pluss build` compiles and links a project without running it: every library and program, or only the targets you name,
-with whatever they depend on. The project is a [`pluss.toml`](cli-project-file.md), or a folder laid out as `src/`,
+with whatever they depend on. The project is a [`plussmap.toml`](cli-project-file.md), or a folder laid out as `src/`,
 `lib/`, `include/` and `tests/`.
 
 ## Usage
@@ -71,7 +71,7 @@ pluss build
 
 `--build-dir` puts the results where you can look at them.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -231,7 +231,7 @@ checks are on, sum 6
 
 Normally a build stops at the first file that fails. `-k` carries on, which is useful after a large change.
 
-`pluss.toml`:
+`plussmap.toml`:
 
 ```toml
 [project]
@@ -280,4 +280,4 @@ The command ends with exit code 1.
 
 ## See also
 
-[`pluss run`](cli-run.md) · [`pluss test`](cli-test.md) · [`pluss.toml`](cli-project-file.md)
+[`pluss run`](cli-run.md) · [`pluss test`](cli-test.md) · [`plussmap.toml`](cli-project-file.md)

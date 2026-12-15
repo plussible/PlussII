@@ -373,7 +373,7 @@ void usage() {
   std::cout << "pluss " << PLUSS_VERSION_STRING << " (" << PLUSS_RELEASE_CHANNEL << ")\n\n";
   for (const auto& topic : pluss_cli::help::kTopics) std::cout << topic.overview;
   std::cout << '\n'
-            << "pluss builds programs and pluss.toml projects itself with the C++ compiler (CXX, CXXFLAGS and LDFLAGS are\n"
+            << "pluss builds programs and plussmap.toml projects itself with the C++ compiler (CXX, CXXFLAGS and LDFLAGS are\n"
             << "honoured; on Windows it is clang++); no CMake is needed. A folder with only a CMakeLists.txt is built with CMake,\n"
             << "and PLUSS_USE_CMAKE=1 builds programs with CMake too.\n"
             << "Set PLUSS_CMAKE_ARGS to add arguments to the CMake configure step.\n\n"
@@ -1244,13 +1244,22 @@ std::optional<std::vector<ProjectTarget>> project_targets(const fs::path& build,
   return result;
 }
 
-// ---- projects described by pluss.toml -----------------------------------------------------------------
+// ---- projects described by plussmap.toml -----------------------------------------------------------------
 
 // The project file named by a folder argument, or the nearest one at or above the current folder. Where the words after a
 // command are names (targets for build, tests for test), only one written as a path, such as ./part, means a folder: a
 // project's targets are often called what its folders are called.
-// The project to build: a pluss.toml, or the pluss.toml that would stand in a folder laid out as a project (src/, lib/)
+// The project to build: a plussmap.toml, or the plussmap.toml that would stand in a folder laid out as a project (src/, lib/)
 // that has neither one nor a CMakeLists.txt. Such a path names no file; its text comes from the folder.
+// The project file of a folder: plussmap.toml, or the pluss.toml it was once called, which is then refused by name.
+std::optional<fs::path> file_in(const fs::path& folder) {
+  std::error_code ec;
+  for (const char* name : {"plussmap.toml", "pluss.toml"}) {
+    if (fs::is_regular_file(folder / name, ec)) return folder / name;
+  }
+  return std::nullopt;
+}
+
 std::optional<fs::path> project_file_for(const std::vector<std::string>& args, bool words_are_names = false) {
   std::error_code ec;
   const auto laid_out = [](const fs::path& folder) {
@@ -1259,7 +1268,7 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
   };
   bool in_a_project = false;
   for (fs::path folder = fs::current_path(); words_are_names && !folder.empty(); folder = folder.parent_path()) {
-    in_a_project = fs::is_regular_file(folder / "pluss.toml", ec);
+    in_a_project = file_in(folder).has_value();
     if (in_a_project || fs::is_regular_file(folder / "CMakeLists.txt", ec) || folder == folder.root_path()) break;
   }
   in_a_project = in_a_project || (words_are_names && laid_out(fs::current_path()));
@@ -1271,17 +1280,18 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
     }
     const bool path = args[i] == "." || args[i] == ".." || args[i].find_first_of("/\\") != std::string::npos;
     if (args[i].rfind("-", 0) != 0 && (path || !in_a_project) && fs::is_directory(args[i], ec)) {
-      const fs::path file = fs::weakly_canonical(fs::path(args[i])) / "pluss.toml";
-      return fs::is_regular_file(file, ec) || laid_out(file.parent_path()) ? std::optional<fs::path>(file) : std::nullopt;
+      const fs::path folder = fs::weakly_canonical(fs::path(args[i]));
+      if (const auto file = file_in(folder)) return file;
+      return laid_out(folder) ? std::optional<fs::path>(folder / "plussmap.toml") : std::nullopt;
     }
   }
   for (fs::path folder = fs::current_path(); !folder.empty(); folder = folder.parent_path()) {
-    if (fs::is_regular_file(folder / "pluss.toml", ec)) return folder / "pluss.toml";
+    if (const auto file = file_in(folder)) return file;
     if (fs::is_regular_file(folder / "CMakeLists.txt", ec)) return std::nullopt;
     if (folder == folder.root_path()) break;
   }
   // Only the folder itself is taken by its layout: a folder far above with a src/ of its own is not this project.
-  if (laid_out(fs::current_path())) return fs::current_path() / "pluss.toml";
+  if (laid_out(fs::current_path())) return fs::current_path() / "plussmap.toml";
   return std::nullopt;
 }
 
@@ -1341,10 +1351,14 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       }
       options.jobs = static_cast<unsigned>(std::stoul(value));
     }
-    else if (arg.rfind("-", 0) != 0 && fs::is_directory(arg, ec) && fs::weakly_canonical(fs::path(arg)) / "pluss.toml" == file) continue;
+    else if (arg.rfind("-", 0) != 0 && fs::is_directory(arg, ec) && fs::weakly_canonical(fs::path(arg)) == file.parent_path()) continue;
     else if (arg.rfind("-", 0) != 0 && test) filters.push_back(arg);
     else if (arg.rfind("-", 0) != 0 && command == "build") wanted.push_back(arg);
     else { std::cerr << "pluss " << command << ": unexpected argument '" << arg << "' (put program arguments after --)\n"; return 2; }
+  }
+  if (file.filename() == "pluss.toml") {
+    std::cerr << "pluss " << command << ": the project file is now called plussmap.toml. Rename " << file.string() << "\n";
+    return 2;
   }
   if (!program_args.empty() && !run) { std::cerr << "pluss " << command << ": program arguments are only for pluss run\n"; return 2; }
   try {
@@ -1357,7 +1371,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
 #endif
     std::error_code missing;
     const bool by_layout = !fs::is_regular_file(file, missing);
-    if (by_layout && options.verbose) std::cerr << "pluss: no pluss.toml; building by the folder layout (pluss init writes it out)\n";
+    if (by_layout && options.verbose) std::cerr << "pluss: no plussmap.toml; building by the folder layout (pluss init writes it out)\n";
     const project::Project loaded =
         project::ProjectReader::read(file, by_layout ? pluss_cli::layout::describe(file.parent_path()) : read_text(file), platform, chosen);
     options.prefix = prefix;
@@ -1422,7 +1436,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       }
     }
     if (packaging) {
-      if (!loaded.package) { std::cerr << "pluss package: pluss.toml has no [package]\n"; return 2; }
+      if (!loaded.package) { std::cerr << "pluss package: plussmap.toml has no [package]\n"; return 2; }
       if (!wanted.empty()) { std::cerr << "pluss package: the targets are the ones [package] names\n"; return 2; }
       wanted = loaded.package->targets;
       if (request.out.empty()) request.out = loaded.root / "dist";
@@ -1799,13 +1813,13 @@ int command_check(const std::vector<std::string>& args) {
   return std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isalnum(c) != 0 || c == '_' || c == '-'; });
 }
 
-// pluss init: write out the pluss.toml a folder's layout stands for, as the place to start departing from it.
+// pluss init: write out the plussmap.toml a folder's layout stands for, as the place to start departing from it.
 int command_init(const std::vector<std::string>& args) {
   if (args.size() > 1) { std::cerr << "pluss init: give at most one folder\n"; return 2; }
   const fs::path folder = fs::weakly_canonical(args.empty() ? fs::current_path() : fs::absolute(args[0]));
-  const fs::path file = folder / "pluss.toml";
+  const fs::path file = folder / "plussmap.toml";
   std::error_code ec;
-  if (fs::exists(file, ec)) { std::cerr << "pluss init: " << file.string() << " is already there\n"; return 1; }
+  if (const auto there = file_in(folder)) { std::cerr << "pluss init: " << there->string() << " is already there\n"; return 1; }
   if (!pluss_cli::layout::is_project(folder)) {
     std::cerr << "pluss init: " << folder.string() << " has no source files in src/ or lib/\n";
     return 1;
@@ -1872,9 +1886,9 @@ int command_new(const std::vector<std::string>& args) {
                    "  \"buildPresets\": [ { \"name\": \"default\", \"configurePreset\": \"default\" } ]\n"
                    "}\n");
   write_if_changed(dir / ".gitignore", "build/\n");
-  write_if_changed(dir / "pluss.toml", "[project]\nname = \"" + target + "\"\n\n[target." + target + "]\nsources = [\"main.cpp\"]\ndeps = [\"pluss\"]\n");
+  write_if_changed(dir / "plussmap.toml", "[project]\nname = \"" + target + "\"\n\n[target." + target + "]\nsources = [\"main.cpp\"]\ndeps = [\"pluss\"]\n");
   write_if_changed(dir / "README.md",
-                   "# " + name + "\n\nA PlussII project, described by pluss.toml. From this folder, run:\n\n```sh\npluss run\n```\n\n"
+                   "# " + name + "\n\nA PlussII project, described by plussmap.toml. From this folder, run:\n\n```sh\npluss run\n```\n\n"
                    "To compile without running, use `pluss build .`. The command finds the PlussII download beside its own executable. "
                    "The CMake files are available for other build tools and editors.\n");
   std::cout << "created " << dir.string() << "\n\n  cd " << name << "\n  pluss run\n";
@@ -2463,7 +2477,7 @@ int main(int argc, char** argv) {
   if (command == "package") {
     const fs::path prefix = sdk_prefix();
     if (const auto file = project_file_for(args, true)) return command_native_project(prefix, *file, args, command);
-    std::cerr << "pluss package: there is no pluss.toml here or above\n";
+    std::cerr << "pluss package: there is no plussmap.toml here or above\n";
     return 2;
   }
   if (command == "build" || command == "test") {
@@ -2474,7 +2488,7 @@ int main(int argc, char** argv) {
       if (code != 0 && !g_failure_kept) keep_failure(command, args, command, code, "", false);
       return code;
     }
-    if (command == "test") { std::cerr << "pluss test: there is no pluss.toml here or above, and no src/ or lib/ folder here\n"; return 2; }
+    if (command == "test") { std::cerr << "pluss test: there is no plussmap.toml here or above, and no src/ or lib/ folder here\n"; return 2; }
     if (prefix.empty()) { std::cerr << "pluss: this program must stay in the extracted PlussII download.\n"; return 2; }
     return command_project(prefix, args, false);
   }

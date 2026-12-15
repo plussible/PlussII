@@ -503,7 +503,7 @@ inline Finding analyse(const Record& record) {
     }
     finding.steps.push_back("Run `pluss doctor`. It builds and runs a small program and says which part of the setup is missing.");
     finding.steps.push_back("If it reports a missing compiler or CMake, install it and run your command again.");
-    finding.steps.push_back("If `pluss doctor` passes and this still fails, the problem is in this project's CMake or pluss.toml: "
+    finding.steps.push_back("If `pluss doctor` passes and this still fails, the problem is in this project's CMake or plussmap.toml: "
                             "attach this report.");
     return finding;
   }
