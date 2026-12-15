@@ -4,6 +4,7 @@
 #include "pluss/ai/nodeb/vectorize.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -71,17 +72,30 @@ public:
 
 private:
   struct Posting {
-    std::int64_t document = 0;
-    std::int64_t frequency = 0;
+    std::int32_t document = 0;
+    std::int32_t frequency = 0;
+  };
+  struct Entry {  // one distinct word of one document
+    std::int32_t term = 0;
+    std::int32_t frequency = 0;
+  };
+  struct TermHash {
+    using is_transparent = void;
+    std::size_t operator()(std::string_view text) const noexcept { return std::hash<std::string_view>{}(text); }
   };
 
   std::vector<Doc> docs_{};
-  std::unordered_map<std::string, std::vector<Posting>> postings_{};
+  std::unordered_map<std::string, std::int32_t, TermHash, std::equal_to<>> dictionary_{};
+  std::vector<std::string> names_{};                // word of each term id
+  std::vector<std::vector<Posting>> postings_{};    // by term id
+  std::vector<std::vector<Entry>> doc_terms_{};     // by document: lets a filter reuse the index work
   std::vector<std::int64_t> lengths_{};
   std::int64_t total_terms_ = 0;
 
+  std::int32_t term_id_(std::string_view word);
   void index_document_(std::int64_t index);
   void rebuild_index_();
+  [[nodiscard]] Chord subset_(const std::vector<std::int64_t>& positions) const;
 };
 
 } // namespace pluss::ai::nodeb

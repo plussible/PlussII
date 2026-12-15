@@ -70,6 +70,24 @@ bool run_chord_checks(std::ostream& err) {
     err << "Chord should retain search and annotations after processing\n";
     return false;
   }
+  // A filtered Chord searches exactly like one built from the same documents.
+  {
+    Chord kept = chord.where_label("");
+    kept = Chord(chord.docs());
+    std::vector<Doc> half;
+    for (std::int64_t i = 0; i < chord.size(); i += 2) half.push_back(chord.at(i));
+    Chord fresh(half);
+    for (auto& d : half) d.doc_label = "k";
+    Chord labelled(half);
+    const auto a1 = fresh.search("options risk");
+    const auto a2 = labelled.where_label("k").search("options risk");
+    bool same = a1.size() == a2.size();
+    for (std::size_t i = 0; same && i < a1.size(); ++i) same = a1[i].index == a2[i].index && a1[i].score == a2[i].score;
+    if (!same) {
+      err << "a filtered Chord should search like a fresh one\n";
+      return false;
+    }
+  }
   // Looping over the documents of a temporary Chord must not dangle.
   std::int64_t seen = 0;
   for (const auto& doc : Chord(chord.docs()).docs()) seen += doc.text.empty() ? 0 : 1;
