@@ -47,6 +47,13 @@ title = "random"
 maxdepth = 2
 children = ["random/CropRange", "random/AffineRange", "random/Jitter", "random/crop", "random/hflip", "random/vflip", "random/resized_crop", "random/rotate", "random/affine", "random/color_jitter"]
 
+[[family]]
+path = "insight/ops"
+page = "api/insight/ops.md"
+title = "ops"
+maxdepth = 2
+children = ["ops/BoxFormat", "ops/Overlap", "ops/Objects", "ops/box_convert", "ops/box_area", "ops/box_iou", "ops/box_loss", "ops/clip_boxes", "ops/keep_large", "ops/mask_boxes", "ops/nms", "ops/batched_nms", "ops/grid_points", "ops/grid_anchors", "ops/encode_boxes", "ops/decode_boxes", "ops/match_boxes", "ops/connected_components"]
+
 [[symbol]]
 qualname = "pluss::ai::insight::ImageReadMode"
 kind = "options"
@@ -295,3 +302,114 @@ qualname = "pluss::ai::insight::random::color_jitter"
 kind = "function"
 family = "insight/random"
 page = "api/insight/random/color_jitter.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::BoxFormat"
+kind = "options"
+family = "insight/ops"
+page = "api/insight/ops/BoxFormat.md"
+fields = ["Xyxy", "Xywh", "Cxcywh"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::Overlap"
+kind = "options"
+family = "insight/ops"
+page = "api/insight/ops/Overlap.md"
+fields = ["Plain", "Generalized", "Distance", "Complete"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::Objects"
+kind = "options"
+family = "insight/ops"
+page = "api/insight/ops/Objects.md"
+fields = ["boxes", "labels", "scores"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::box_convert"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/box_convert.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::box_area"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/box_area.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::box_iou"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/box_iou.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::box_loss"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/box_loss.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::clip_boxes"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/clip_boxes.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::keep_large"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/keep_large.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::mask_boxes"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/mask_boxes.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::nms"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/nms.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::batched_nms"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/batched_nms.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::grid_points"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/grid_points.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::grid_anchors"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/grid_anchors.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::encode_boxes"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/encode_boxes.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::decode_boxes"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/decode_boxes.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::match_boxes"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/match_boxes.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::ops::connected_components"
+kind = "function"
+family = "insight/ops"
+page = "api/insight/ops/connected_components.md"

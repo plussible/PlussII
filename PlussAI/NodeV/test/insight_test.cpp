@@ -605,3 +605,11 @@ TEST_CASE("layers read inputs that start partway into their memory, on every dev
     for (std::size_t i = 0; i < got.size(); ++i) CHECK(got[i] == Approx(expected[i]).margin(1e-4));
   }
 }
+
+TEST_CASE("box operations refuse a zero-sized picture and mismatched counts") {
+  const auto boxes = pluss::make_series({0.0f, 0.0f, 4.0f, 4.0f, 1.0f, 1.0f, 3.0f, 3.0f}).reshape({2, 4});
+  const auto one = boxes.slice(0, 0, 1);
+  CHECK_THROWS_AS(insight::ops::clip_boxes(boxes, 0, 5), pluss::Error);
+  CHECK_THROWS_AS(insight::ops::encode_boxes(boxes, one), pluss::Error);
+  CHECK_THROWS_AS(insight::ops::decode_boxes(boxes, one), pluss::Error);
+}

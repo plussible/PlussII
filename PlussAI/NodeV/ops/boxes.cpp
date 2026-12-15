@@ -115,6 +115,7 @@ Series box_loss(const Series& predicted, const Series& target, Overlap kind) {
 
 Series clip_boxes(const Series& boxes, std::int64_t height, std::int64_t width) {
   check_boxes(boxes, "clip_boxes");
+  PLUSS_CHECK(height > 0 && width > 0, "insight::ops::clip_boxes: the picture's size must be positive");
   const Corners b = corners(boxes);
   const auto across = static_cast<double>(width), down = static_cast<double>(height);
   return stack4(b.x1.clamp(0.0, across), b.y1.clamp(0.0, down), b.x2.clamp(0.0, across), b.y2.clamp(0.0, down));
@@ -182,6 +183,7 @@ Series grid_anchors(std::int64_t rows, std::int64_t columns, double stride, cons
 Series encode_boxes(const Series& boxes, const Series& anchors, std::array<double, 4> weights) {
   check_boxes(boxes, "encode_boxes");
   check_boxes(anchors, "encode_boxes");
+  PLUSS_CHECK(boxes.size(0) == anchors.size(0), "insight::ops::encode_boxes: one anchor for each box");
   const Series box = box_convert(floating(boxes), BoxFormat::Xyxy, BoxFormat::Cxcywh);
   const Series anchor = box_convert(floating(anchors), BoxFormat::Xyxy, BoxFormat::Cxcywh);
   const Corners b = corners(box), a = corners(anchor);  // centre x, centre y, width, height
@@ -192,6 +194,7 @@ Series encode_boxes(const Series& boxes, const Series& anchors, std::array<doubl
 Series decode_boxes(const Series& offsets, const Series& anchors, std::array<double, 4> weights) {
   check_boxes(offsets, "decode_boxes");
   check_boxes(anchors, "decode_boxes");
+  PLUSS_CHECK(offsets.size(0) == anchors.size(0), "insight::ops::decode_boxes: one anchor for each set of offsets");
   const Corners d = corners(offsets);
   const Corners a = corners(box_convert(floating(anchors), BoxFormat::Xyxy, BoxFormat::Cxcywh));
   const Series x = d.x1 / weights[0] * a.x2 + a.x1;

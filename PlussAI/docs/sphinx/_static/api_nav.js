@@ -238,6 +238,103 @@ window.APIREF_NAV = {
           "page": "api/insight/random/color_jitter.html"
         }
       ]
+    },
+    {
+      "type": "family",
+      "label": "ops",
+      "page": "api/insight/ops.html",
+      "children": [
+        {
+          "type": "options",
+          "label": "BoxFormat",
+          "page": "api/insight/ops/BoxFormat.html"
+        },
+        {
+          "type": "options",
+          "label": "Overlap",
+          "page": "api/insight/ops/Overlap.html"
+        },
+        {
+          "type": "options",
+          "label": "Objects",
+          "page": "api/insight/ops/Objects.html"
+        },
+        {
+          "type": "function",
+          "label": "box_convert",
+          "page": "api/insight/ops/box_convert.html"
+        },
+        {
+          "type": "function",
+          "label": "box_area",
+          "page": "api/insight/ops/box_area.html"
+        },
+        {
+          "type": "function",
+          "label": "box_iou",
+          "page": "api/insight/ops/box_iou.html"
+        },
+        {
+          "type": "function",
+          "label": "box_loss",
+          "page": "api/insight/ops/box_loss.html"
+        },
+        {
+          "type": "function",
+          "label": "clip_boxes",
+          "page": "api/insight/ops/clip_boxes.html"
+        },
+        {
+          "type": "function",
+          "label": "keep_large",
+          "page": "api/insight/ops/keep_large.html"
+        },
+        {
+          "type": "function",
+          "label": "mask_boxes",
+          "page": "api/insight/ops/mask_boxes.html"
+        },
+        {
+          "type": "function",
+          "label": "nms",
+          "page": "api/insight/ops/nms.html"
+        },
+        {
+          "type": "function",
+          "label": "batched_nms",
+          "page": "api/insight/ops/batched_nms.html"
+        },
+        {
+          "type": "function",
+          "label": "grid_points",
+          "page": "api/insight/ops/grid_points.html"
+        },
+        {
+          "type": "function",
+          "label": "grid_anchors",
+          "page": "api/insight/ops/grid_anchors.html"
+        },
+        {
+          "type": "function",
+          "label": "encode_boxes",
+          "page": "api/insight/ops/encode_boxes.html"
+        },
+        {
+          "type": "function",
+          "label": "decode_boxes",
+          "page": "api/insight/ops/decode_boxes.html"
+        },
+        {
+          "type": "function",
+          "label": "match_boxes",
+          "page": "api/insight/ops/match_boxes.html"
+        },
+        {
+          "type": "function",
+          "label": "connected_components",
+          "page": "api/insight/ops/connected_components.html"
+        }
+      ]
     }
   ]
 };
@@ -480,6 +577,103 @@ window.APIREF_NAV_ALL = [
             "type": "function",
             "label": "color_jitter",
             "page": "api/insight/random/color_jitter.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "ops",
+        "page": "api/insight/ops.html",
+        "children": [
+          {
+            "type": "options",
+            "label": "BoxFormat",
+            "page": "api/insight/ops/BoxFormat.html"
+          },
+          {
+            "type": "options",
+            "label": "Overlap",
+            "page": "api/insight/ops/Overlap.html"
+          },
+          {
+            "type": "options",
+            "label": "Objects",
+            "page": "api/insight/ops/Objects.html"
+          },
+          {
+            "type": "function",
+            "label": "box_convert",
+            "page": "api/insight/ops/box_convert.html"
+          },
+          {
+            "type": "function",
+            "label": "box_area",
+            "page": "api/insight/ops/box_area.html"
+          },
+          {
+            "type": "function",
+            "label": "box_iou",
+            "page": "api/insight/ops/box_iou.html"
+          },
+          {
+            "type": "function",
+            "label": "box_loss",
+            "page": "api/insight/ops/box_loss.html"
+          },
+          {
+            "type": "function",
+            "label": "clip_boxes",
+            "page": "api/insight/ops/clip_boxes.html"
+          },
+          {
+            "type": "function",
+            "label": "keep_large",
+            "page": "api/insight/ops/keep_large.html"
+          },
+          {
+            "type": "function",
+            "label": "mask_boxes",
+            "page": "api/insight/ops/mask_boxes.html"
+          },
+          {
+            "type": "function",
+            "label": "nms",
+            "page": "api/insight/ops/nms.html"
+          },
+          {
+            "type": "function",
+            "label": "batched_nms",
+            "page": "api/insight/ops/batched_nms.html"
+          },
+          {
+            "type": "function",
+            "label": "grid_points",
+            "page": "api/insight/ops/grid_points.html"
+          },
+          {
+            "type": "function",
+            "label": "grid_anchors",
+            "page": "api/insight/ops/grid_anchors.html"
+          },
+          {
+            "type": "function",
+            "label": "encode_boxes",
+            "page": "api/insight/ops/encode_boxes.html"
+          },
+          {
+            "type": "function",
+            "label": "decode_boxes",
+            "page": "api/insight/ops/decode_boxes.html"
+          },
+          {
+            "type": "function",
+            "label": "match_boxes",
+            "page": "api/insight/ops/match_boxes.html"
+          },
+          {
+            "type": "function",
+            "label": "connected_components",
+            "page": "api/insight/ops/connected_components.html"
           }
         ]
       }
