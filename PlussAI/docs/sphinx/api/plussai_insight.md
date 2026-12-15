@@ -21,8 +21,12 @@ insight/io
 insight/convert
 insight/color
 insight/geometry
+insight/random
 insight/convert
 insight/color
 insight/geometry
+insight/random
 insight/geometry
+insight/random
+insight/random
 ```

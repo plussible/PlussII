@@ -40,6 +40,13 @@ title = "geometry"
 maxdepth = 2
 children = ["geometry/InterpolationMode", "geometry/PadMode", "geometry/pad", "geometry/ResizeOptions", "geometry/WarpOptions", "geometry/Boxes", "geometry/resize", "geometry/crop", "geometry/center_crop", "geometry/resized_crop", "geometry/hflip", "geometry/vflip", "geometry/rotate", "geometry/affine"]
 
+[[family]]
+path = "insight/random"
+page = "api/insight/random.md"
+title = "random"
+maxdepth = 2
+children = ["random/CropRange", "random/AffineRange", "random/Jitter", "random/crop", "random/hflip", "random/vflip", "random/resized_crop", "random/rotate", "random/affine", "random/color_jitter"]
+
 [[symbol]]
 qualname = "pluss::ai::insight::ImageReadMode"
 kind = "options"
@@ -225,3 +232,66 @@ qualname = "pluss::ai::insight::affine"
 kind = "function"
 family = "insight/geometry"
 page = "api/insight/geometry/affine.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::CropRange"
+kind = "options"
+family = "insight/random"
+page = "api/insight/random/CropRange.md"
+fields = ["scale", "ratio"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::AffineRange"
+kind = "options"
+family = "insight/random"
+page = "api/insight/random/AffineRange.md"
+fields = ["degrees", "translate", "scale", "shear"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::Jitter"
+kind = "options"
+family = "insight/random"
+page = "api/insight/random/Jitter.md"
+fields = ["brightness", "contrast", "saturation", "hue"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::random::crop"
+kind = "function"
+family = "insight/random"
+page = "api/insight/random/crop.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::random::hflip"
+kind = "function"
+family = "insight/random"
+page = "api/insight/random/hflip.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::random::vflip"
+kind = "function"
+family = "insight/random"
+page = "api/insight/random/vflip.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::random::resized_crop"
+kind = "function"
+family = "insight/random"
+page = "api/insight/random/resized_crop.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::random::rotate"
+kind = "function"
+family = "insight/random"
+page = "api/insight/random/rotate.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::random::affine"
+kind = "function"
+family = "insight/random"
+page = "api/insight/random/affine.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::random::color_jitter"
+kind = "function"
+family = "insight/random"
+page = "api/insight/random/color_jitter.md"

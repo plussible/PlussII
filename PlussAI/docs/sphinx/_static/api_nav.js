@@ -181,6 +181,63 @@ window.APIREF_NAV = {
           "page": "api/insight/geometry/affine.html"
         }
       ]
+    },
+    {
+      "type": "family",
+      "label": "random",
+      "page": "api/insight/random.html",
+      "children": [
+        {
+          "type": "options",
+          "label": "CropRange",
+          "page": "api/insight/random/CropRange.html"
+        },
+        {
+          "type": "options",
+          "label": "AffineRange",
+          "page": "api/insight/random/AffineRange.html"
+        },
+        {
+          "type": "options",
+          "label": "Jitter",
+          "page": "api/insight/random/Jitter.html"
+        },
+        {
+          "type": "function",
+          "label": "crop",
+          "page": "api/insight/random/crop.html"
+        },
+        {
+          "type": "function",
+          "label": "hflip",
+          "page": "api/insight/random/hflip.html"
+        },
+        {
+          "type": "function",
+          "label": "vflip",
+          "page": "api/insight/random/vflip.html"
+        },
+        {
+          "type": "function",
+          "label": "resized_crop",
+          "page": "api/insight/random/resized_crop.html"
+        },
+        {
+          "type": "function",
+          "label": "rotate",
+          "page": "api/insight/random/rotate.html"
+        },
+        {
+          "type": "function",
+          "label": "affine",
+          "page": "api/insight/random/affine.html"
+        },
+        {
+          "type": "function",
+          "label": "color_jitter",
+          "page": "api/insight/random/color_jitter.html"
+        }
+      ]
     }
   ]
 };
@@ -366,6 +423,63 @@ window.APIREF_NAV_ALL = [
             "type": "function",
             "label": "affine",
             "page": "api/insight/geometry/affine.html"
+          }
+        ]
+      },
+      {
+        "type": "family",
+        "label": "random",
+        "page": "api/insight/random.html",
+        "children": [
+          {
+            "type": "options",
+            "label": "CropRange",
+            "page": "api/insight/random/CropRange.html"
+          },
+          {
+            "type": "options",
+            "label": "AffineRange",
+            "page": "api/insight/random/AffineRange.html"
+          },
+          {
+            "type": "options",
+            "label": "Jitter",
+            "page": "api/insight/random/Jitter.html"
+          },
+          {
+            "type": "function",
+            "label": "crop",
+            "page": "api/insight/random/crop.html"
+          },
+          {
+            "type": "function",
+            "label": "hflip",
+            "page": "api/insight/random/hflip.html"
+          },
+          {
+            "type": "function",
+            "label": "vflip",
+            "page": "api/insight/random/vflip.html"
+          },
+          {
+            "type": "function",
+            "label": "resized_crop",
+            "page": "api/insight/random/resized_crop.html"
+          },
+          {
+            "type": "function",
+            "label": "rotate",
+            "page": "api/insight/random/rotate.html"
+          },
+          {
+            "type": "function",
+            "label": "affine",
+            "page": "api/insight/random/affine.html"
+          },
+          {
+            "type": "function",
+            "label": "color_jitter",
+            "page": "api/insight/random/color_jitter.html"
           }
         ]
       }
