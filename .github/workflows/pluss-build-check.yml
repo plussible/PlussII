@@ -35,6 +35,7 @@ jobs:
         with:
           sparse-checkout: |
             PlussTils/tools/pluss_cli
+            PlussTils/src/doc
             tools
 
       - name: Set up Python
@@ -71,7 +72,13 @@ jobs:
           compiler=c++
           if [ "$RUNNER_OS" = "Windows" ]; then compiler=clang++; fi
           $compiler --version
-          $compiler $flags -I "$prefix/include" PlussTils/tools/pluss_cli/main.cpp -o "$out"
+          # pluss doc is compiled in with an empty page list: this check has no documentation, so its documentation cases are
+          # skipped here and run on the packaged download by the full build
+          mkdir -p stub && : > stub/doc_index.inc
+          if ! $compiler $flags -I "$prefix/include" -I stub PlussTils/src/doc/doc.cpp PlussTils/tools/pluss_cli/main.cpp -o "$out" 2> compile.log; then
+            grep -m 12 -E "error|undefined" compile.log | while IFS= read -r line; do echo "::error::${line:0:400}"; done
+            exit 1
+          fi
           echo "PLUSS=$out" >> "$GITHUB_ENV"
 
       - name: Build programs and projects with it
