@@ -3,7 +3,7 @@
 
     python3 bundle_docs.py <source root> <output docs.pack>
 
-pluss::tils::doc reads pages from this file when there is no network. Layout, little-endian:
+`pluss doc` reads pages from this file when there is no network. Layout, little-endian:
 
     8 bytes   "PLDOCPK1"
     u32       number of pages

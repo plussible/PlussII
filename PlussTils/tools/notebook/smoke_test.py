@@ -158,9 +158,6 @@ def main():
         check("the PlussTils umbrella includes without an error", r["error"] is None, r)
         r = run('std::cout << pluss::timeline::make("2024-03-05").strftime("%Y") << std::endl;')
         check("a Timeline method is available in a cell", "2024" in r["text"], r)
-        run("#include <pluss/tils/doc.h>")
-        r = run('pluss::tils::doc("DataFrame");')
-        check("doc() answers offline from the download", len(r["text"].strip()) > 50 and "not found" not in r["text"].lower(), r)
         run("int kept_through_an_error = 41;")
         # A cell run again that defines many names again (a simulation re-run with a new seed) runs and prints.
         many = "".join("double v%d = %d;\n" % (i, i) for i in range(30)) + "std::cout << v29 + SEED << std::endl;"

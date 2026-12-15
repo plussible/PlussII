@@ -5,9 +5,9 @@ include(GNUInstallDirs)
 add_subdirectory(view)
 add_subdirectory(src/PlussBI)
 
-# The table of documentation pages that pluss::tils::doc searches, written from the documentation
+# The table of documentation pages that `pluss doc` searches, written from the documentation
 # sources when this is configured. Without Python, or without the sources (a source archive),
-# it is empty and doc() says no page was found.
+# it is empty and `pluss doc` says no page was found.
 find_package(Python3 COMPONENTS Interpreter QUIET)
 set(PLUSS_DOC_INDEX_DIR ${CMAKE_BINARY_DIR}/generated/pluss/tils)
 file(MAKE_DIRECTORY ${PLUSS_DOC_INDEX_DIR})
@@ -18,7 +18,7 @@ if(Python3_Interpreter_FOUND AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_do
         OUTPUT_QUIET ERROR_QUIET
     )
     if(NOT _pluss_doc_index_result EQUAL 0)
-        message(WARNING "Could not write the documentation index; doc() will find no pages")
+        message(WARNING "Could not write the documentation index; pluss doc will find no pages")
     endif()
 endif()
 if(NOT EXISTS ${PLUSS_DOC_INDEX_DIR}/doc_index.inc)
@@ -32,8 +32,8 @@ add_library(PlussTilsCore STATIC
 )
 target_include_directories(PlussTilsCore PRIVATE ${PLUSS_DOC_INDEX_DIR} ${CMAKE_SOURCE_DIR}/PlussQit/include)
 
-# The documentation, packed into one file beside the libraries, so doc() works with no network.
-option(PLUSS_BUNDLE_DOCS "Install the documentation with the libraries for pluss::tils::doc" ON)
+# The documentation, packed into one file beside the libraries, so `pluss doc` works with no network.
+option(PLUSS_BUNDLE_DOCS "Install the documentation with the libraries for pluss doc" ON)
 if(PLUSS_BUNDLE_DOCS AND Python3_Interpreter_FOUND AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tools/bundle_docs.py)
     execute_process(
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bundle_docs.py ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/docs/docs.pack
@@ -48,7 +48,7 @@ if(PLUSS_BUNDLE_DOCS AND Python3_Interpreter_FOUND AND EXISTS ${CMAKE_CURRENT_SO
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/dataframe_cases.json
                 DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pluss/docs)
     else()
-        message(WARNING "Could not pack the documentation; doc() will download pages instead")
+        message(WARNING "Could not pack the documentation; pluss doc will download pages instead")
     endif()
 endif()
 add_library(Pluss::TilsCore ALIAS PlussTilsCore)
@@ -66,7 +66,8 @@ set_target_properties(PlussTilsCore PROPERTIES
 # version header, so it stays small and is installed beside the libraries in bin/.
 option(PLUSS_BUILD_CLI "Build the pluss command-line tool" ON)
 if(PLUSS_BUILD_CLI)
-    add_executable(pluss_cli ${CMAKE_CURRENT_SOURCE_DIR}/tools/pluss_cli/main.cpp)
+    add_executable(pluss_cli ${CMAKE_CURRENT_SOURCE_DIR}/tools/pluss_cli/main.cpp
+                             ${CMAKE_CURRENT_SOURCE_DIR}/src/doc/doc.cpp)
     set_target_properties(pluss_cli PROPERTIES
         OUTPUT_NAME pluss
         PDB_NAME pluss_cli
@@ -74,7 +75,7 @@ if(PLUSS_BUILD_CLI)
         CXX_STANDARD_REQUIRED ON
         CXX_EXTENSIONS OFF
     )
-    target_include_directories(pluss_cli PRIVATE ${CMAKE_BINARY_DIR}/generated ${CMAKE_SOURCE_DIR}/PlussQit/include)
+    target_include_directories(pluss_cli PRIVATE ${CMAKE_BINARY_DIR}/generated ${PLUSS_DOC_INDEX_DIR} ${CMAKE_SOURCE_DIR}/PlussQit/include)
     # The staged download must not carry the build machine's paths. The trace-friendly Release flags
     # keep line tables, which record the source path, and the command has no use for them.
     if(NOT MSVC)

@@ -33,7 +33,6 @@
 #include <pluss/pl/style.h>
 #include <pluss/pl/views.h>
 #include <pluss/pl/flash.h>
-#include <pluss/tils/doc.h>
 #include <pluss/tils/kit/datastore.h>
 #include <pluss/tils/let.h>
 #include <pluss/tils/flow.h>
@@ -54,7 +53,6 @@
 #include <pluss/ai/lymph.h>
 #include <pluss/ai/nlp.h>
 #include <pluss/tils/cache.h>
-#include <pluss/tils/doc.h>
 #include <pluss/tils/env.h>
 #include <pluss/tils/flow.h>
 #include <pluss/tils/info.h>
@@ -102,6 +100,5 @@ int main() {
   // Something from each part, so a header that compiles but links to nothing is noticed.
   pluss::tils::Settings settings;
   settings.set("n", 3);
-  const auto page = pluss::tils::doc_find("Series::sum");
-  return settings.get<int>("n") == 3 && pluss::tils::info::build().platforms.size() >= 1 && (page || true) ? 0 : 1;
+  return settings.get<int>("n") == 3 && pluss::tils::info::build().platforms.size() >= 1 ? 0 : 1;
 }

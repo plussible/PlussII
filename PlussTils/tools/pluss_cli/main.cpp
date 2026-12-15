@@ -12,6 +12,7 @@
 #include "cmake_file_api.h"
 #include "chronicle.h"
 #include "command_help.h"
+#include "doc_command.h"
 #include "native_build.h"
 #include "package_command.h"
 #include "project_build.h"
@@ -2380,6 +2381,7 @@ int command_ask(const std::vector<std::string>& args) {
       std::string line;
       while (std::getline(lines, line)) if (!line.empty()) std::cout << "   " << line << '\n';
     }
+    if (!pages.empty()) std::cout << "\nRead one here: pluss doc \"" << pages.front()->title << "\"\n";
   } else {
     if (model.empty()) { std::cerr << "pluss ask: set --model or PLUSS_ASK_MODEL.\n"; return 2; }
     std::string context;
@@ -2478,6 +2480,7 @@ int main(int argc, char** argv) {
   }
   if (command == "check") return command_check(args);
   if (command == "ask") return command_ask(args);
+  if (command == "doc") return pluss_cli::doc::command(sdk_prefix().string(), args);
   if (command == "new") return command_new(args);
   if (command == "init") return command_init(args);
   if (command == "setup") return pluss_cli::setup::command(self_path(), args);

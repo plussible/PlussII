@@ -227,6 +227,47 @@ EXAMPLES
   pluss check main.cpp --json
   cat snippet.cpp | pluss check -
 )"},
+    {"doc",
+     "  pluss doc name [--full] [--link | --open]          a method's or type's documentation, here in the terminal\n",
+     R"(pluss doc - read the documentation of a method or a type in the terminal, with no network
+
+USAGE
+  pluss doc <name> [--full]
+  pluss doc <name> --link | --open
+
+WHAT A NAME IS
+  The title of a page: Series::cumsum, DataFrame::head, Series, flash::histplot. Case does not matter, and "." or
+  "::" may be used. An accessor's method needs no accessor: Series::movmean finds Series::StatAccessor::movmean.
+  A method named alone (movmean) is shown when only one type has it, and otherwise the types that have it are listed.
+
+WHAT IT SHOWS
+  A method     its signatures, what it does and its first example with the output
+  A type       what it is and every member, one line each
+  Anything else (a guide)  the whole page
+  A name that matches nothing lists the closest names.
+
+OPTIONS
+  --full       the whole page: parameters, returns, errors and every example
+  --link       where the page is: a file with a line number (a link in most editors' terminals) and its web address
+  --open       open that file, in VS Code when run from its terminal
+
+WHERE PAGES COME FROM
+  The documentation in this download, so no network is needed. PLUSS_DOCS_DIR reads a folder of documentation sources
+  instead. A page that is in neither is fetched from plussible.org once and kept in your cache folder.
+
+WHICH COMMAND
+  You know the name:            pluss doc
+  You know only what you want:  pluss ask
+
+EXIT CODE
+  0 shown; 1 no page, several pages, or the page cannot be read; 2 the command line is wrong.
+
+EXAMPLES
+  pluss doc Series::cumsum
+  pluss doc DataFrame
+  pluss doc DataFrame::head --full
+  pluss doc Series::movmean --open
+)"},
     {"ask",
      "  pluss ask [--search | --provider ollama|openai --model name] question\n"
      "                                                     compose supported code, find docs, or ask your model\n"
@@ -591,6 +632,8 @@ ASK
   OPENAI_API_KEY             your key, for the openai provider
 
 OTHER
+  PLUSS_DOCS_DIR             a folder of documentation sources for pluss doc to read
+  PLUSS_PREFIX               the PlussII download to read, when pluss is not inside one
   PLUSS_PYTHON               the Python used by pluss kernel
   PLUSS_NO_CHRONICLE=1       keep no record of failures
   PLUSS_RELEASE_CHANNEL      the channel name pluss package records

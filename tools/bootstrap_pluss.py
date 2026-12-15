@@ -40,8 +40,14 @@ generated = OUT / "include" / version["output"]
 generated.parent.mkdir(parents=True, exist_ok=True)
 generated.write_text(header, encoding="utf-8")
 
+# The list of documentation pages that `pluss doc` looks names up in.
+index_folder = OUT / "include" / "pluss" / "tils"
+subprocess.run([sys.executable, str(ROOT / "PlussTils" / "tools" / "gen_doc_index.py"), str(ROOT),
+                str(index_folder / "doc_index.inc")], check=True)
+
 program = OUT / ("pluss.exe" if WINDOWS else "pluss")
 command = [compiler, "-std=c++20", "-O2", "-I", str(OUT / "include"), "-I", str(ROOT / "PlussQit" / "include"),
+           "-I", str(index_folder), str(ROOT / "PlussTils" / "src" / "doc" / "doc.cpp"),
            str(ROOT / "PlussTils" / "tools" / "pluss_cli" / "main.cpp"), "-o", str(program)]
 if sys.platform.startswith("linux"):
     command.insert(3, "-pthread")

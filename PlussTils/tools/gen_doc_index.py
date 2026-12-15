@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the table of documentation pages that pluss::tils::doc searches.
+"""Write the table of documentation pages that `pluss doc` searches.
 
     python3 gen_doc_index.py <source root> <output .inc>
 

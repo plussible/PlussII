@@ -82,7 +82,6 @@ manual/tils-env
 manual/tils-info
 manual/tils-settings
 manual/tils-cache
-manual/tils-doc
 manual/tils-datastore
 manual/tils-parallel
 manual/tils-cli

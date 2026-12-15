@@ -1,7 +1,7 @@
 """Which documentation pages are public and what their public text is.
 
 The rules mirror the website's page sync (scripts/sync-docs.py in the website repository): the same
-files, the same addresses and the same wording changes, so the pages that doc() prints are the pages
+files, the same addresses and the same wording changes, so the pages that `pluss doc` prints are the pages
 the website shows. Keep the two in step.
 """
 import re

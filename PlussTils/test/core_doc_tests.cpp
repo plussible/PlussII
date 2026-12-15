@@ -1,5 +1,7 @@
-#include <pluss/tils/doc.h>
+#include "../src/doc/doc.h"
+#include "../tools/pluss_cli/doc_command.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -23,18 +25,11 @@ void write(const std::filesystem::path& path, const std::string& text) {
   std::ofstream(path, std::ios::binary) << text;
 }
 
-// A type whose name is the name of a documented type.
-namespace fake {
-struct Series {};
-template <class T>
-struct DataFrame {};
-}  // namespace fake
-
 }  // namespace
 
 int main() {
   namespace fs = std::filesystem;
-  using namespace pluss::tils;
+  using namespace pluss::tils::doc_detail;
 
   // The cache folder is a temporary one, so the test neither reads nor leaves anything in the user's.
   const fs::path home = fs::temp_directory_path() / "pluss_doc_home";
@@ -69,17 +64,17 @@ int main() {
     fs::remove_all(prefix, ignored);
     const std::string pack = std::string("\x50\x4c\x44\x4f\x43\x50\x4b\x31\x01\x00\x00\x00\x26\x00\x50\x6c\x75\x73\x73\x51\x69\x74\x2f\x64\x6f\x63\x73\x2f\x73\x70\x68\x69\x6e\x78\x2f\x61\x70\x69\x2f\x73\x65\x72\x69\x65\x73\x2f\x73\x75\x6d\x2e\x6d\x64\x44\x00\x00\x00\x00\x00\x00\x00\x35\x00\x00\x00\x36\x00\x00\x00\x53\x56\x08\x4e\x2d\xca\x4c\x2d\xb6\xb2\x2a\x2e\xcd\xe5\xe2\x72\x2b\xca\xcf\x55\x28\xc9\x48\x55\x48\x2a\xcd\x4b\xc9\x49\xb5\x52\x48\x4c\x49\x29\x56\x28\x2d\x00\x8b\xa5\xe6\xa4\xe6\xa6\xe6\x95\x14\xeb\x71\x01\x00", 121);
     write(prefix / "share/pluss/docs/docs.pack", pack);
-    const auto page = doc_find("Series::sum");
+    const auto page = find("Series::sum");
     std::string why;
 #if defined(_WIN32)
     _putenv_s("PLUSS_DOCS_DIR", "");
 #else
     unsetenv("PLUSS_DOCS_DIR");
 #endif
-    const std::string text = doc_detail::text_in(*page, &why, prefix.string());
+    const std::string text = *markdown(*page, prefix.string(), &why);
     require(text.find("From the bundle: adds up the elements.") != std::string::npos, "a page is read from the bundled documentation: " + why);
-    const std::string file = doc_detail::file_in(*page, &why, prefix.string());
-    require(!file.empty() && file.find("sum.md:1") != std::string::npos, "a bundled page can be written out for an editor");
+    const std::string file = file_of(*page, prefix.string(), &why);
+    require(!file.empty() && file.find("sum.md") != std::string::npos, "a bundled page can be written out for an editor");
     fs::remove_all(prefix, ignored);
 #if defined(_WIN32)
     _putenv_s("PLUSS_DOCS_DIR", docs.string().c_str());
@@ -89,52 +84,51 @@ int main() {
   }
 
   // Finding pages by name: exact, case-insensitive, dotted, and a type by its bare name.
-  const auto sum = doc_find("Series::sum");
+  const auto sum = find("Series::sum");
   require(sum && sum->title == "Series::sum" && sum->slug == "qit/api/series/sum", "a method page is found by its title");
   require(sum && sum->url == "https://plussible.org/docs/qit/api/series/sum", "the website address is the page's slug");
-  require(doc_find("series.SUM") && doc_find("series.SUM")->slug == sum->slug, "case and '.' do not matter");
-  const auto type = doc_find("Series");
+  require(find("series.SUM") && find("series.SUM")->slug == sum->slug, "case and '.' do not matter");
+  const auto type = find("Series");
   require(type && type->title == "Series API Reference", "a bare type name finds the type's own page");
-  require(!doc_find("Series::nonexistentmember"), "an unknown name finds nothing");
-  require(!doc_find(""), "an empty name finds nothing");
+  require(!find("Series::nonexistentmember"), "an unknown name finds nothing");
+  require(!find(""), "an empty name finds nothing");
 
   // Reading a page: the site's navigation and raw HTML are removed, blank runs collapsed.
-  std::ostringstream printed;
-  doc("Series::sum", printed);
-  const std::string text = printed.str();
-  require(text.find("Series::sum  -  https://plussible.org/docs/qit/api/series/sum") == 0, "the page starts with its title and address");
-  require(text.find("Adds up the elements.") != std::string::npos && text.find("auto s = x.sum();") != std::string::npos, "the body and its code are printed");
+  const std::string text = terminal_text(*markdown(*sum, ""));
+  require(text.find("Adds up the elements.") != std::string::npos && text.find("auto s = x.sum();") != std::string::npos, "the body and its code are kept");
   require(text.find("Back to") == std::string::npos && text.find("<meta") == std::string::npos, "navigation and raw HTML are removed");
   require(text.find("\n\n\n") == std::string::npos, "runs of blank lines are collapsed");
 
-  // From a value or a type: the name is the type's last name.
-  std::ostringstream from_value;
-  doc(fake::Series{}, "sum", from_value);
-  require(from_value.str().find("Adds up the elements.") != std::string::npos, "doc(value, member) reads Type::member");
-  std::ostringstream from_type;
-  doc<fake::Series>("sum", from_type);
-  require(from_type.str() == from_value.str(), "doc<Type>(member) is the same page");
-  std::ostringstream whole;
-  doc(fake::Series{}, {}, whole);
-  require(whole.str().find("The tensor type.") != std::string::npos, "doc(value) reads the type's page");
-  std::ostringstream templated;
-  doc(fake::DataFrame<int>{}, "show", templated);
-  require(templated.str().find("Shows a frame.") != std::string::npos, "template arguments are not part of the name");
-  require(doc_detail::last_name("const pluss::table::DataFrame &") == "DataFrame", "qualifiers and references are dropped");
-  require(doc_detail::last_name("pluss::codem::Series") == "Series", "namespaces are dropped");
+  // A method through its accessor, and the members of a type.
+  require(named("Series", "movmean").size() == 1 && named("", "movmean").size() == 1, "an accessor's method needs no accessor");
+  require(named("DataFrame", "movmean").empty(), "another type's method is not taken");
+  const auto held = members("Series");
+  require(held.size() > 100 && std::all_of(held.begin(), held.end(), [](const DocPage& page) { return page.title.starts_with("Series::"); }),
+          "the members of a type");
 
-  // A link: the file with :1, and the web address.
-  std::ostringstream link;
-  doc_link("Series::sum", link);
-  require(link.str().find("sum.md:1") != std::string::npos && link.str().find("web:  https://plussible.org/docs/qit/api/series/sum") != std::string::npos,
-          "doc_link prints the file with a line and the web address");
+  // The short view of pluss doc: signatures, what it does and the first example, however the page labels it.
+  const auto shown = [](const std::string& page) {
+    std::ostringstream out;
+    require(pluss_cli::doc::brief(pluss_cli::doc::lines_of(page), out), "a page with signatures has a short view");
+    return out.str();
+  };
+  for (const std::string heading : {"## Examples\n\nExample 1. Plain.\n", "## Practical Examples\n\n### Example 1\n\nExample 1 shows it.\n",
+                                    "## Example 1: Titled\n", "## Example: Unnumbered\n", "## Examples\n"}) {
+    const std::string view = shown("# X::f\n\n## Signature\n\n```cpp\nint X::f() const\n```\n\n## What It Does\n\n`f()` returns one.\n\n" + heading +
+                                   "\n```cpp\nfirst_code();\n```\n\n```text\nfirst output\n```\n\n## Example 2: Later\n\n```cpp\nsecond_code();\n```\n");
+    require(view.find("int X::f() const") != std::string::npos && view.find("f() returns one.") != std::string::npos, "signatures and summary: " + heading);
+    require(view.find("first_code();") != std::string::npos && view.find("first output") != std::string::npos, "the first example and its output: " + heading);
+    require(view.find("second_code();") == std::string::npos, "only the first example: " + heading);
+  }
+  std::ostringstream none;
+  require(!pluss_cli::doc::brief(pluss_cli::doc::lines_of("# A guide\n\nWords.\n"), none), "a guide has no short view");
 
-  // A name that matches nothing lists the closest pages.
-  std::ostringstream near;
-  doc("Series::sun", near);
-  require(near.str().find("No documentation page is called 'Series::sun'") != std::string::npos && near.str().find("Series::sum") != std::string::npos,
+  // A name that matches nothing has close ones.
+  require(!find("Series::sun"), "a near miss is not a page");
+  const auto near = search("Series::sun");
+  require(std::any_of(near.begin(), near.end(), [](const DocPage& page) { return page.title == "Series::sum"; }),
           "a near miss lists the page that was meant");
-  require(!doc_search("sum", 5).empty() && doc_search("sum", 3).size() <= 3, "doc_search returns at most the limit");
+  require(!search("sum", 5).empty() && search("sum", 3).size() <= 3, "search returns at most the limit");
 
   fs::remove_all(docs, ignored);
   fs::remove_all(home, ignored);

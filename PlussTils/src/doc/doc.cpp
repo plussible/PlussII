@@ -1,4 +1,4 @@
-#include "pluss/tils/doc.h"
+#include "doc.h"
 
 #include "pluss/detail/inflate.h"
 
@@ -19,7 +19,7 @@
 
 namespace fs = std::filesystem;
 
-namespace pluss::tils {
+namespace pluss::tils::doc_detail {
 namespace {
 
 struct Row {
@@ -134,6 +134,7 @@ std::size_t edit_distance(std::string_view a, std::string_view b) {
 }
 
 fs::path cache_folder() {
+  if (const char* base = std::getenv("PLUSS_CACHE_DIR"); base != nullptr && *base != '\0') return fs::path(base) / "docs";
 #if defined(_WIN32)
   if (const char* base = std::getenv("LOCALAPPDATA")) return fs::path(base) / "pluss" / "cache" / "docs";
 #elif defined(__APPLE__)
@@ -276,14 +277,16 @@ fs::path page_file(const DocPage& page, std::string_view prefix, std::string* wh
     if (fs::is_regular_file(local, ignored)) return local;
   }
   const fs::path cached = cache_folder() / page.source;
-  if (fs::is_regular_file(cached, ignored)) return cached;
-  if (auto text = bundled(page, prefix)) {
+  if (auto text = bundled(page, prefix)) {  // the download's own page, over one kept from an earlier download
     fs::create_directories(cached.parent_path(), ignored);
     std::ofstream(cached, std::ios::binary | std::ios::trunc) << *text;
     return cached;
   }
+  if (fs::is_regular_file(cached, ignored)) return cached;
   return download(page, why);
 }
+
+}  // namespace
 
 // The page as a terminal shows it best: the site's navigation and raw HTML blocks removed, runs of
 // blank lines collapsed.
@@ -323,191 +326,6 @@ std::string terminal_text(const std::string& markdown) {
   return out.str();
 }
 
-}  // namespace
-
-namespace doc_detail {
-
-std::string last_name(std::string_view type) {
-  std::string text(type);
-  // Remove template arguments, leaving the template's own name.
-  std::string flat;
-  int depth = 0;
-  for (const char c : text) {
-    if (c == '<') {
-      ++depth;
-    } else if (c == '>') {
-      if (depth > 0) --depth;
-    } else if (depth == 0) {
-      flat += c;
-    }
-  }
-  // Qualifiers, references and pointers are not part of the name.
-  for (const char* word : {"const", "volatile", "struct", "class", "enum"}) {
-    std::size_t at;
-    const std::string w = word;
-    while ((at = flat.find(w)) != std::string::npos) {
-      const bool left = at == 0 || !(std::isalnum(static_cast<unsigned char>(flat[at - 1])) != 0 || flat[at - 1] == '_');
-      const bool right = at + w.size() >= flat.size() || !(std::isalnum(static_cast<unsigned char>(flat[at + w.size()])) != 0 || flat[at + w.size()] == '_');
-      if (left && right) flat.erase(at, w.size());
-      else break;
-    }
-  }
-  std::string name;
-  for (const char c : flat) {
-    if (c == '&' || c == '*' || std::isspace(static_cast<unsigned char>(c)) != 0) continue;
-    name += c;
-  }
-  const auto at = name.rfind("::");
-  return at == std::string::npos ? name : name.substr(at + 2);
-}
-
-}  // namespace doc_detail
-
-std::optional<DocPage> doc_find(std::string_view name) {
-  const std::string wanted = normal(name);
-  if (wanted.empty()) return std::nullopt;
-  const auto range = index().keys.equal_range(wanted);
-  std::vector<std::size_t> hits;
-  for (auto it = range.first; it != range.second; ++it) hits.push_back(it->second);
-  if (hits.empty()) return std::nullopt;
-  std::sort(hits.begin(), hits.end());
-  hits.erase(std::unique(hits.begin(), hits.end()), hits.end());
-  // The page whose whole title is the name, then the shortest address (the type's own page).
-  std::size_t best = hits.front();
-  for (const std::size_t i : hits) {
-    const bool exact_i = index().titles[i] == wanted;
-    const bool exact_best = index().titles[best] == wanted;
-    if (exact_i != exact_best ? exact_i : std::string_view(kRows[i].slug).size() < std::string_view(kRows[best].slug).size()) best = i;
-  }
-  return page_of(best);
-}
-
-std::vector<DocPage> doc_search(std::string_view name, std::size_t limit) {
-  const std::string wanted = normal(name);
-  std::vector<std::pair<std::size_t, std::size_t>> scored;  // (score, row): lower is closer
-  for (std::size_t i = 0; i < kRowCount; ++i) {
-    const std::string& title = index().titles[i];
-    std::size_t score;
-    if (title == wanted) score = 0;
-    else if (title.find(wanted) != std::string::npos) score = 1 + (title.size() - wanted.size());
-    else {
-      const auto at = title.rfind("::");
-      const std::string tail = at == std::string::npos ? title : title.substr(at + 2);
-      const std::string head = at == std::string::npos ? std::string() : title.substr(0, at);
-      const auto wat = wanted.rfind("::");
-      const std::string wanted_tail = wat == std::string::npos ? wanted : wanted.substr(wat + 2);
-      const std::string wanted_head = wat == std::string::npos ? std::string() : wanted.substr(0, wat);
-      // "Series::sun" means a page of Series: the part before the last "::" must match the page's own.
-      if (!wanted_head.empty() && !(head == wanted_head || (head.size() > wanted_head.size() && head.compare(head.size() - wanted_head.size(), wanted_head.size(), wanted_head) == 0 &&
-                                                                  head[head.size() - wanted_head.size() - 1] == ':'))) {
-        continue;
-      }
-      const std::size_t distance = edit_distance(wanted_tail, tail);
-      if (distance > std::max<std::size_t>(2, wanted_tail.size() / 3)) continue;
-      score = 1000 + distance * 10 + tail.size();
-    }
-    scored.emplace_back(score, i);
-  }
-  std::sort(scored.begin(), scored.end());
-  std::vector<DocPage> out;
-  for (std::size_t k = 0; k < scored.size() && out.size() < limit; ++k) out.push_back(page_of(scored[k].second));
-  return out;
-}
-
-namespace doc_detail {
-
-std::string text_in(const DocPage& page, std::string* why, std::string_view prefix) {
-  const auto raw = page_text(page, prefix, why);
-  return raw ? terminal_text(*raw) : std::string();
-}
-
-std::string file_in(const DocPage& page, std::string* why, std::string_view prefix) {
-  const fs::path file = page_file(page, prefix, why);
-  return file.empty() ? std::string() : fs::absolute(file).string() + ":1";
-}
-
-}  // namespace doc_detail
-
-namespace {
-
-void not_found(std::string_view name, std::ostream& out) {
-  out << "No documentation page is called '" << name << "'.\n";
-  const auto near = doc_search(name, 6);
-  if (near.empty()) {
-    out << "Try a type or a member, for example doc(\"Series::sum\") or doc(\"DataFrame\").\n";
-    return;
-  }
-  out << "The closest pages:\n";
-  for (const auto& page : near) out << "  " << page.title << "\n";
-}
-
-}  // namespace
-
-namespace doc_detail {
-
-void print_in(std::string_view name, std::ostream& out, std::string_view prefix) {
-  const auto page = doc_find(name);
-  if (!page) {
-    not_found(name, out);
-    return;
-  }
-  out << page->title << "  -  " << page->url << "\n\n";
-  std::string why;
-  const std::string text = text_in(*page, &why, prefix);
-  if (text.empty()) {
-    out << "(The page could not be read: " << why << ".)\nOpen " << page->url << " instead.\n";
-    return;
-  }
-  out << text;
-}
-
-void link_in(std::string_view name, std::ostream& out, std::string_view prefix) {
-  const auto page = doc_find(name);
-  if (!page) {
-    not_found(name, out);
-    return;
-  }
-  std::string why;
-  const std::string file = file_in(*page, &why, prefix);
-  out << page->title << "\n";
-  if (!file.empty()) out << "  file: " << file << "\n";
-  else out << "  file: (not available: " << why << ")\n";
-  out << "  web:  " << page->url << "\n";
-}
-
-bool open_in(std::string_view name, std::ostream& out, std::string_view prefix) {
-  const auto page = doc_find(name);
-  if (!page) {
-    not_found(name, out);
-    return false;
-  }
-  std::string why;
-  std::string file = file_in(*page, &why, prefix);
-  out << page->title << "\n";
-  if (file.empty()) {
-    out << "  web:  " << page->url << "\n  (the file could not be fetched: " << why << ")\n";
-    return false;
-  }
-  out << "  file: " << file << "\n  web:  " << page->url << "\n";
-  file.resize(file.size() - 2);  // the ":1"
-  if (file.find('\'') != std::string::npos || file.find('"') != std::string::npos) return false;  // cannot be quoted safely
-  const char* terminal = std::getenv("TERM_PROGRAM");
-  std::string command;
-#if defined(_WIN32)
-  command = (terminal != nullptr && std::string_view(terminal) == "vscode") ? "code -r \"" + file + "\"" : "start \"\" \"" + file + "\"";
-#elif defined(__APPLE__)
-  command = (terminal != nullptr && std::string_view(terminal) == "vscode") ? "code -r '" + file + "' >/dev/null 2>&1 || open '" + file + "'" : "open '" + file + "'";
-#else
-  command = (terminal != nullptr && std::string_view(terminal) == "vscode") ? "code -r '" + file + "' >/dev/null 2>&1 || xdg-open '" + file + "' >/dev/null 2>&1" : "xdg-open '" + file + "' >/dev/null 2>&1";
-#endif
-  return std::system(command.c_str()) == 0;
-}
-
-}  // namespace doc_detail
-
-
-namespace {
-
 // Inline markup out of one line of a page: `code`, **bold**, [text](address) and {role}`text` become their text.
 std::string plain_line(std::string text) {
   static const std::regex role(R"(\{[a-z]+\}`([^`]*)`)");
@@ -543,12 +361,105 @@ std::string first_paragraph(const std::vector<std::string>& lines, std::size_t f
   return paragraph;
 }
 
-}  // namespace
+std::optional<DocPage> find(std::string_view name) {
+  const std::string wanted = normal(name);
+  if (wanted.empty()) return std::nullopt;
+  const auto range = index().keys.equal_range(wanted);
+  std::vector<std::size_t> hits;
+  for (auto it = range.first; it != range.second; ++it) hits.push_back(it->second);
+  if (hits.empty()) return std::nullopt;
+  std::sort(hits.begin(), hits.end());
+  hits.erase(std::unique(hits.begin(), hits.end()), hits.end());
+  // The page whose whole title is the name, then the shortest address (the type's own page).
+  std::size_t best = hits.front();
+  for (const std::size_t i : hits) {
+    const bool exact_i = index().titles[i] == wanted;
+    const bool exact_best = index().titles[best] == wanted;
+    if (exact_i != exact_best ? exact_i : std::string_view(kRows[i].slug).size() < std::string_view(kRows[best].slug).size()) best = i;
+  }
+  return page_of(best);
+}
 
-namespace doc_detail {
+std::vector<DocPage> search(std::string_view name, std::size_t limit) {
+  const std::string wanted = normal(name);
+  std::vector<std::pair<std::size_t, std::size_t>> scored;  // (score, row): lower is closer
+  for (std::size_t i = 0; i < kRowCount; ++i) {
+    const std::string& title = index().titles[i];
+    std::size_t score;
+    if (title == wanted) score = 0;
+    else if (title.find(wanted) != std::string::npos) score = 1 + (title.size() - wanted.size());
+    else {
+      const auto at = title.rfind("::");
+      const std::string tail = at == std::string::npos ? title : title.substr(at + 2);
+      const std::string head = at == std::string::npos ? std::string() : title.substr(0, at);
+      const auto wat = wanted.rfind("::");
+      const std::string wanted_tail = wat == std::string::npos ? wanted : wanted.substr(wat + 2);
+      const std::string wanted_head = wat == std::string::npos ? std::string() : wanted.substr(0, wat);
+      // "Series::sun" means a page of Series: the part before the last "::" must match the page's own.
+      if (!wanted_head.empty() && !(head == wanted_head || (head.size() > wanted_head.size() && head.compare(head.size() - wanted_head.size(), wanted_head.size(), wanted_head) == 0 &&
+                                                                  head[head.size() - wanted_head.size() - 1] == ':'))) {
+        continue;
+      }
+      const std::size_t distance = edit_distance(wanted_tail, tail);
+      if (distance > std::max<std::size_t>(2, wanted_tail.size() / 3)) continue;
+      score = 1000 + distance * 10 + tail.size();
+    }
+    scored.emplace_back(score, i);
+  }
+  std::sort(scored.begin(), scored.end());
+  std::vector<DocPage> out;
+  for (std::size_t k = 0; k < scored.size() && out.size() < limit; ++k) out.push_back(page_of(scored[k].second));
+  return out;
+}
 
-std::string brief_in(std::string_view name, std::string_view prefix) {
-  const auto page = doc_find(name);
+std::vector<DocPage> named(std::string_view owner, std::string_view member) {
+  const std::string head = owner.empty() ? std::string() : normal(owner) + "::";
+  const std::string tail = "::" + normal(member);
+  std::vector<DocPage> out;
+  for (std::size_t i = 0; i < kRowCount; ++i) {
+    const std::string& title = index().titles[i];
+    if (title.ends_with(tail) && title.starts_with(head)) out.push_back(page_of(i));
+  }
+  return out;
+}
+
+std::vector<DocPage> members(std::string_view name) {
+  const std::string head = normal(name) + "::";
+  std::vector<std::size_t> rows;
+  for (std::size_t i = 0; i < kRowCount; ++i) {
+    if (index().titles[i].starts_with(head)) rows.push_back(i);
+  }
+  std::sort(rows.begin(), rows.end(), [](std::size_t a, std::size_t b) { return index().titles[a] < index().titles[b]; });
+  std::vector<DocPage> out;
+  for (const std::size_t i : rows) out.push_back(page_of(i));
+  return out;
+}
+
+std::optional<std::string> markdown(const DocPage& page, std::string_view prefix, std::string* why) {
+  return page_text(page, prefix, why);
+}
+
+std::string file_of(const DocPage& page, std::string_view prefix, std::string* why) {
+  const fs::path file = page_file(page, prefix, why);
+  return file.empty() ? std::string() : fs::absolute(file).string();
+}
+
+bool open_file(const std::string& file) {
+  if (file.empty() || file.find('\'') != std::string::npos || file.find('"') != std::string::npos) return false;  // cannot be quoted safely
+  const char* terminal = std::getenv("TERM_PROGRAM");
+  const bool code = terminal != nullptr && std::string_view(terminal) == "vscode";
+#if defined(_WIN32)
+  const std::string command = code ? "code -r \"" + file + "\"" : "start \"\" \"" + file + "\"";
+#elif defined(__APPLE__)
+  const std::string command = code ? "code -r '" + file + "' >/dev/null 2>&1 || open '" + file + "'" : "open '" + file + "'";
+#else
+  const std::string command = code ? "code -r '" + file + "' >/dev/null 2>&1 || xdg-open '" + file + "' >/dev/null 2>&1" : "xdg-open '" + file + "' >/dev/null 2>&1";
+#endif
+  return std::system(command.c_str()) == 0;
+}
+
+std::string brief(std::string_view name, std::string_view prefix) {
+  const auto page = find(name);
   if (!page) return {};
   const auto raw = page_text(*page, prefix, nullptr);
   if (!raw) return {};
@@ -584,9 +495,7 @@ std::string brief_in(std::string_view name, std::string_view prefix) {
   return (signature.empty() ? page->title : signature) + (summary.empty() ? "" : "\n\n" + summary) + "\n\n" + page->url;
 }
 
-}  // namespace doc_detail
-
-}  // namespace pluss::tils
+}  // namespace pluss::tils::doc_detail
 
 #if defined(_WIN32)
 #define PLUSS_TILS_C_EXPORT __declspec(dllexport)
@@ -597,7 +506,7 @@ std::string brief_in(std::string_view name, std::string_view prefix) {
 // For the notebook kernel, which reads the hover text from the shared library without going through the user's session.
 // The string is the caller's to release with pluss_tils_free.
 extern "C" PLUSS_TILS_C_EXPORT char* pluss_tils_doc_brief(const char* name, const char* prefix) {
-  const std::string text = pluss::tils::doc_detail::brief_in(name != nullptr ? name : "", prefix != nullptr ? prefix : "");
+  const std::string text = pluss::tils::doc_detail::brief(name != nullptr ? name : "", prefix != nullptr ? prefix : "");
   char* out = static_cast<char*>(std::malloc(text.size() + 1));
   if (out != nullptr) std::memcpy(out, text.c_str(), text.size() + 1);
   return out;

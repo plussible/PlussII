@@ -25,4 +25,4 @@ You need Python with `ipykernel` and `jupyter_client`, a clang-repl, and a Pluss
 A spike, tried on macOS arm64 only, with Homebrew's LLVM 19 clang-repl and an SDK that LLVM 19 can
 read (Xcode's newest SDK is too new for it: it fails on `INFINITY` in `<cmath>`). In that setup the
 engine starts and runs cells; the first cell, which compiles the PlussII headers, takes several
-seconds and later cells are quick. Cells can be re-run (names are rebound), interrupt and crashes restart the engine, `.show()` goes inline, Tab completes and help uses `pluss::tils::doc`. Not done: a precompiled header for the first cell, Linux and Windows.
+seconds and later cells are quick. Cells can be re-run (names are rebound), interrupt and crashes restart the engine, `.show()` goes inline, Tab completes and hover help reads the bundled documentation. Not done: a precompiled header for the first cell, Linux and Windows.

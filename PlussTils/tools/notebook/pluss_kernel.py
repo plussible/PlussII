@@ -675,7 +675,7 @@ class PlussKernel(Kernel):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         # The engine inherits these: tables and plots go back to the notebook instead of opening a window,
-        # and doc() finds the documentation that came with the download.
+        # and hover help finds the documentation that came with the download.
         os.environ["PLUSS_NOTEBOOK"] = "1"
         include = os.environ.get("PLUSS_INCLUDE", "")
         if include and not os.environ.get("PLUSS_PREFIX"):

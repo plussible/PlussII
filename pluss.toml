@@ -1026,8 +1026,9 @@ sources = ["PlussMa/NatSci/physics/thermo/bench/species_bench.cpp"]
 deps = ["pluss"]
 
 [target.pluss_cli]
-sources = ["PlussTils/tools/pluss_cli/main.cpp"]
-include = ["${gen}", "PlussQit/include"]
+sources = ["PlussTils/tools/pluss_cli/main.cpp", "PlussTils/src/doc/doc.cpp"]
+include = ["${gen}", "${gen}/pluss/tils", "PlussQit/include"]
+needs = ["doc_index"]
 
 [target.pluss_ask_native_tests]
 type = "test"

@@ -58,6 +58,7 @@ pluss 0.0.6 (development)
   pluss package [--out folder] [--suffix name]       lay out and zip the download [package] describes
   pluss test [name ...]                             build and run the project's tests, several at once
   pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)
+  pluss doc name [--full] [--link | --open]          a method's or type's documentation, here in the terminal
   pluss ask [--search | --provider ollama|openai --model name] question
                                                      compose supported code, find docs, or ask your model
       --offline | --refresh    use bundled docs only | check the published docs now

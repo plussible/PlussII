@@ -8,7 +8,7 @@ You can include PlussII at three levels of detail, from the most convenient to t
 
 1. **`<pluss/pluss.h>`**: the one to use. It gives you PlussQit, PlussMic and PlussPl, and it is what almost every program, guide and example in this documentation includes. One line, nothing to order, and no "why is this type not found" to chase. Reach for the others only when you have a reason.
 2. **One header for each space**: `<pluss/core.h>`, `<pluss/mic.h>`, `<pluss/pl.h>`, `<pluss/ma.h>`, `<pluss/ai.h>`, `<pluss/tils.h>`. `<pluss/pluss.h>` is exactly the first three of these.
-3. **A single header for a single piece**: `<pluss/io.h>`, `<pluss/pl/flash.h>`, `<pluss/tils/doc.h>` and the others listed below. Each one stands alone: it includes what it needs, so you can include it first, last or by itself.
+3. **A single header for a single piece**: `<pluss/io.h>`, `<pluss/pl/flash.h>`, `<pluss/tils/settings.h>` and the others listed below. Each one stands alone: it includes what it needs, so you can include it first, last or by itself.
 
 `<pluss/pluss.h>` gives you PlussQit, PlussMic and PlussPl. PlussMa, PlussAI and PlussTils are not in it: add `<pluss/ma.h>`, `<pluss/ai.h>` or `<pluss/tils.h>` when you want them. Linking is separate: one CMake target, `Pluss::PlussII`, links every library, so the header you include decides what is compiled, not what is linked.
 
@@ -95,7 +95,6 @@ Finer includes compile faster and show exactly what a file depends on. The price
 
 | Header | What it gives you |
 |---|---|
-| `<pluss/tils/doc.h>` | reading the documentation from a program |
 | `<pluss/tils/kit/datastore.h>` | ready-made data in every container shape (needs PlussMic) |
 | `<pluss/tils/settings.h>` | settings from defaults, a file, the environment and the command line |
 | `<pluss/tils/cache.h>` | keeping results between runs |

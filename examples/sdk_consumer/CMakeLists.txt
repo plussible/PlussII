@@ -21,7 +21,6 @@ set(PLUSS_SDK_CHECKS
     core_info:PlussTils/test/core_info_tests.cpp
     core_settings:PlussTils/test/core_settings_tests.cpp
     core_cache:PlussTils/test/core_cache_tests.cpp
-    core_doc:PlussTils/test/core_doc_tests.cpp
     array_file:PlussQit/tests/array_file_tests.cpp
     datastore:PlussTils/test/datastore_tests.cpp
     umbrellas:examples/sdk_consumer/umbrellas.cpp)
