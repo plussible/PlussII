@@ -173,6 +173,23 @@ by side: `pluss` reads `plussmap.toml`, and CMake reads `CMakeLists.txt`.
 
 A project of any size is described by one file, `plussmap.toml`, at its top. It says what the targets are and what each is made of; `pluss` works out the order, builds as much at once as the machine takes, and rebuilds only what a change affects. No CMake is involved, on macOS, Linux and Windows.
 
+The shortest one names the project and what it depends on. The targets then come from the folders:
+
+```toml
+[project]
+name = "sms_intelligence"
+deps = ["pluss"]
+```
+
+`src/main.cpp` and the other sources under `src/` make the program, `lib/<name>/` makes a library and each file with a
+`main()` under `tests/` makes a test. `deps` under `[project]` is given to every target.
+
+`include/` is on the include path, in this form and when you write the targets yourself. Folders below it need no entry:
+a header at `include/text/clean/words.h` is included as `#include <text/clean/words.h>`.
+
+The [project file page](../api/cli-project-file.md) has a complete example of this form. Write `[target.<name>]` tables,
+as below, when a project needs more than its folders say.
+
 | Command | What it does |
 |---|---|
 | `pluss run [--target name] [-- arguments]` | builds a program and what it needs, then runs it; `--target` is needed when there are several |

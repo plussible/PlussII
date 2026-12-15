@@ -200,6 +200,14 @@ write(sms, "src/main.cpp", '#include <pluss/pluss.h>\n#include <iostream>\n#incl
 write(sms, "plussmap.toml", '[project]\nname = "sms"\ndeps = ["pluss"]\n')
 r = run("run", cwd=sms)
 check("only [project]: src/, include/ and its deps", r.returncode == 0 and last_line(r) == "1 3", r)
+# include/ is found under targets written by hand too, at any depth
+deep = TOP / "nested headers"
+write(deep, "include/folder1/subfolder1/subsubfolder1/one.h", '#pragma once\n#include "folder1/subfolder2/two.h"\ninline int one() { return two() - 1; }\n')
+write(deep, "include/folder1/subfolder2/two.h", "#pragma once\ninline int two() { return 2; }\n")
+write(deep, "src/app/main.cpp", '#include <folder1/subfolder1/subsubfolder1/one.h>\n#include <iostream>\nint main() { std::cout << one() << " " << two() << std::endl; }\n')
+write(deep, "plussmap.toml", '[project]\nname = "deep"\n[target.deep]\nsources = ["src/**/*.cpp"]\n')
+r = run("run", cwd=deep)
+check("written targets: include/ at any depth", r.returncode == 0 and last_line(r) == "1 2", r)
 (sms / "plussmap.toml").rename(sms / "pluss.toml")
 r = run("run", cwd=sms)
 check("the old name pluss.toml is refused by name", r.returncode == 2 and "Rename" in r.stderr, r)

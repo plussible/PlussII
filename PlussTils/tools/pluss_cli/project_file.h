@@ -389,6 +389,12 @@ class ProjectReader {
         }
       }
     }
+    // include/ is the project's headers, however the file names its targets: one entry reaches every folder below it.
+    std::error_code no_folder;
+    if (fs::is_directory(project.root / "include", no_folder) &&
+        std::find(project.all.include.begin(), project.all.include.end(), "include") == project.all.include.end()) {
+      project.all.include.push_back("include");
+    }
     if (project.targets.empty()) {
       throw Mistake{reader.name_ + ": the project has no [target.<name>] or [programs.<name>], and no source files in src/ or lib/ to make them from"};
     }

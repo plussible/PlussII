@@ -17,8 +17,11 @@ A file that names no target takes them from the folders:
 | `tests/` | one test for each file with a `main()` |
 
 A source added later is built without touching the file. Write `[target.<name>]` tables when you want something else;
-once there is one, nothing is taken from the folders, and `include/` is added only if you list it, as
-`include = ["include"]` under `[all]`.
+once there is one, no target is taken from the folders.
+
+`include/` is on the include path in both forms. One entry reaches every folder below it: write the path from
+`include/`, so `include/folder1/subfolder1/one.h` is `#include <folder1/subfolder1/one.h>`. To write `<one.h>` alone,
+list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]`.
 
 ## The tables
 

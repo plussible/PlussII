@@ -407,6 +407,9 @@ THE SHORT FORM
   name = "shop"
   deps = ["pluss"]                 # what every target depends on
 
+  include/ is on the include path whether or not the file writes targets. Headers in folders below it are
+  named from there: #include <folder1/subfolder1/one.h>.
+
 A SMALL ONE
   [project]
   name = "shop"
