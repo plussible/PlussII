@@ -20,6 +20,7 @@ enum class ImageReadMode { Unchanged, Gray, GrayAlpha, Rgb, Rgba };
 ::pluss::Series load(const std::string& path, ImageReadMode mode = ImageReadMode::Unchanged);
 
 // Encodes a [1 or 3, height, width] UInt8 image. The result is the one-dimensional UInt8 Series of the file's bytes.
+// PNG and TIFF also take UInt16 (16 bits a value), and TIFF Float32, so that what decode reads can be written back.
 ::pluss::Series encode_jpeg(const ::pluss::Series& image, int quality = 75);
 ::pluss::Series encode_png(const ::pluss::Series& image, int compression = 6);
 // quality applies to the lossy form; lossless keeps every value.

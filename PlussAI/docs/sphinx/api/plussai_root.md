@@ -10,6 +10,7 @@ namespace you are using in code.
 - `ice` is the training/runtime framework built around `nn`.
 - `procedure` is the execution/persistence framework that coordinates artifacts across frameworks.
 - `sonic` is the audio framework.
+- `insight` is the computer vision framework.
 
 ```{toctree}
 :maxdepth: 4
@@ -21,4 +22,5 @@ plussai_lymph
 plussai_ice
 plussai_procedure
 plussai_sonic
+plussai_insight
 ```

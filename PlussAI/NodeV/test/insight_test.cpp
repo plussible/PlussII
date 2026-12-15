@@ -92,6 +92,27 @@ TEST_CASE("TIFF and lossless WebP round trip, and lossy WebP keeps the shape") {
   }
 }
 
+TEST_CASE("16-bit PNG and TIFF and floating-point TIFF round trip with their type") {
+  const Series wide = (bytes_image().to(ScalarType::UInt16) * 257).to(ScalarType::UInt16);
+  const Series colour = wide.expand({3, 4, 5}).contiguous();
+  const Series real = bytes_image().to(ScalarType::Float32) / 255.0f;
+  const Series real_colour = real.expand({3, 4, 5}).contiguous();
+  for (const Series& image : {wide, colour}) {
+    for (const auto& file : {insight::encode_png(image), insight::encode_tiff(image)}) {
+      const Series back = insight::decode(file);
+      CHECK(back.scalar_type() == ScalarType::UInt16);
+      CHECK(back.equal(image));
+    }
+  }
+  for (const Series& image : {real, real_colour}) {
+    const Series back = insight::decode(insight::encode_tiff(image));
+    CHECK(back.scalar_type() == ScalarType::Float32);
+    CHECK(back.equal(image));
+  }
+  CHECK_THROWS_AS(insight::encode_png(real), pluss::Error);
+  CHECK_THROWS_AS(insight::encode_jpeg(wide), pluss::Error);
+}
+
 TEST_CASE("an animated GIF gives one picture per frame") {
   // Two 2 by 1 frames: red and blue, then only the left pixel changed to blue, the right one left as it was.
   const std::vector<double> file{

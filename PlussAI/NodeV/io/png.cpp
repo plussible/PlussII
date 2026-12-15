@@ -136,7 +136,8 @@ Series write_png(const Series& image, int compression) {
   const std::int64_t width = image.size(2);
   Failure failure;
   std::vector<std::uint8_t> encoded;
-  std::vector<std::uint8_t> line(static_cast<std::size_t>(width * channels));
+  const bool wide = image.scalar_type() == ScalarType::UInt16;
+  std::vector<std::uint8_t> line(static_cast<std::size_t>(width * channels) * (wide ? 2 : 1));
 
   png_structp codec = png_create_write_struct(PNG_LIBPNG_VER_STRING, &failure, on_error, on_warning);
   PLUSS_CHECK(codec, "insight::encode_png: could not start the PNG writer");
@@ -146,14 +147,19 @@ Series write_png(const Series& image, int compression) {
     PLUSS_FAIL(std::string("insight::encode_png: ") + failure.message);
   }
   png_set_write_fn(codec, &encoded, write_bytes, nullptr);
-  png_set_IHDR(codec, info, static_cast<png_uint_32>(width), static_cast<png_uint_32>(height), 8,
+  png_set_IHDR(codec, info, static_cast<png_uint_32>(width), static_cast<png_uint_32>(height), wide ? 16 : 8,
                channels == 1 ? PNG_COLOR_TYPE_GRAY : PNG_COLOR_TYPE_RGB, PNG_INTERLACE_NONE,
                PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
   png_set_compression_level(codec, compression);
   png_write_info(codec, info);
-  const std::uint8_t* planes = reinterpret_cast<const std::uint8_t*>(image.raw_data());
+  if (wide && std::endian::native == std::endian::little) png_set_swap(codec);  // PNG stores 16-bit values big-endian
   for (std::int64_t y = 0; y < height; ++y) {
-    merge_row(planes, line.data(), y, channels, height, width);
+    if (wide) {
+      merge_row(reinterpret_cast<const std::uint16_t*>(image.raw_data()), reinterpret_cast<std::uint16_t*>(line.data()),
+                y, channels, height, width);
+    } else {
+      merge_row(reinterpret_cast<const std::uint8_t*>(image.raw_data()), line.data(), y, channels, height, width);
+    }
     png_write_row(codec, line.data());
   }
   png_write_end(codec, info);

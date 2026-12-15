@@ -21,7 +21,8 @@ inline constexpr std::int64_t kMostPixelBytes = std::int64_t{1} << 31;
 // Colour ([..., 1 or 3, height, width]) and alpha ([..., 1, height, width], or undefined) as `mode` asks for them.
 ::pluss::Series as_mode(const ::pluss::Series& color, const ::pluss::Series& alpha, ImageReadMode mode);
 
-// `image` has been checked: contiguous UInt8, [1 or 3, height, width], on the CPU.
+// `image` has been checked: contiguous, [1 or 3, height, width], on the CPU; UInt8, and for PNG and TIFF also UInt16
+// (TIFF also Float32).
 ::pluss::Series write_jpeg(const ::pluss::Series& image, int quality);
 ::pluss::Series write_png(const ::pluss::Series& image, int compression);
 ::pluss::Series write_webp(const ::pluss::Series& image, int quality, bool lossless);

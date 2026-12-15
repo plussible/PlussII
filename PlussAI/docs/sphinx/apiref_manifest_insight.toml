@@ -1,0 +1,131 @@
+# apiref_manifest_insight.toml -- the `pluss::ai::insight` public framework (computer vision).
+# Drive the toolchain at this file with
+#   python3 apiref.py <cmd> --manifest apiref_manifest_insight.toml
+# Example programs live in PlussAI/examples/NodeV/reference/ and are spliced into
+# the pages, with their real output, by render_examples.py.
+
+[framework.insight]
+title = "insight"
+summary = "Computer vision on Series: image files, transforms, augmentation, drawing, box and mask operations, datasets and metrics."
+include = "<pluss/ai/insight.h>"
+header = "PlussAI/include/pluss/ai/insight"
+
+
+[[family]]
+path = "insight/io"
+page = "api/insight/io.md"
+title = "io"
+maxdepth = 2
+children = ["io/ImageReadMode", "io/decode", "io/load", "io/encode_jpeg", "io/encode_png", "io/encode_webp", "io/encode_gif", "io/encode_tiff", "io/save"]
+
+
+[[family]]
+path = "insight/convert"
+page = "api/insight/convert.md"
+title = "convert"
+maxdepth = 2
+children = ["convert/to_dtype", "convert/normalize"]
+
+[[family]]
+path = "insight/color"
+page = "api/insight/color.md"
+title = "color"
+maxdepth = 2
+children = ["color/grayscale", "color/adjust_brightness", "color/adjust_contrast", "color/adjust_saturation", "color/adjust_hue"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::ImageReadMode"
+kind = "options"
+family = "insight/io"
+page = "api/insight/io/ImageReadMode.md"
+fields = ["Unchanged", "Gray", "GrayAlpha", "Rgb", "Rgba"]
+
+[[symbol]]
+qualname = "pluss::ai::insight::decode"
+kind = "function"
+family = "insight/io"
+page = "api/insight/io/decode.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::load"
+kind = "function"
+family = "insight/io"
+page = "api/insight/io/load.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::encode_jpeg"
+kind = "function"
+family = "insight/io"
+page = "api/insight/io/encode_jpeg.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::encode_png"
+kind = "function"
+family = "insight/io"
+page = "api/insight/io/encode_png.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::encode_webp"
+kind = "function"
+family = "insight/io"
+page = "api/insight/io/encode_webp.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::encode_gif"
+kind = "function"
+family = "insight/io"
+page = "api/insight/io/encode_gif.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::encode_tiff"
+kind = "function"
+family = "insight/io"
+page = "api/insight/io/encode_tiff.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::save"
+kind = "function"
+family = "insight/io"
+page = "api/insight/io/save.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::to_dtype"
+kind = "function"
+family = "insight/convert"
+page = "api/insight/convert/to_dtype.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::normalize"
+kind = "function"
+family = "insight/convert"
+page = "api/insight/convert/normalize.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::grayscale"
+kind = "function"
+family = "insight/color"
+page = "api/insight/color/grayscale.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::adjust_brightness"
+kind = "function"
+family = "insight/color"
+page = "api/insight/color/adjust_brightness.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::adjust_contrast"
+kind = "function"
+family = "insight/color"
+page = "api/insight/color/adjust_contrast.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::adjust_saturation"
+kind = "function"
+family = "insight/color"
+page = "api/insight/color/adjust_saturation.md"
+
+[[symbol]]
+qualname = "pluss::ai::insight::adjust_hue"
+kind = "function"
+family = "insight/color"
+page = "api/insight/color/adjust_hue.md"

@@ -45,6 +45,23 @@ target_link_libraries(plussai_train_shapes PRIVATE pluss_insight $<TARGET_NAME_I
 add_executable(plussai_classify_folder ${CMAKE_CURRENT_SOURCE_DIR}/../examples/NodeV/classify_folder.cpp)
 target_link_libraries(plussai_classify_folder PRIVATE pluss_insight $<TARGET_NAME_IF_EXISTS:PlussMic>)
 
+# One program per API reference example; docs/sphinx/render_examples.py builds and runs them.
+file(GLOB_RECURSE reference_examples CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../examples/NodeV/reference/*.cpp)
+foreach(source ${reference_examples})
+    file(RELATIVE_PATH name ${CMAKE_CURRENT_SOURCE_DIR}/../examples/NodeV/reference ${source})
+    string(REGEX REPLACE "\\.cpp$" "" name ${name})
+    string(REPLACE "/" "_" name ${name})
+    add_executable(plussai_ref_insight_${name} EXCLUDE_FROM_ALL ${source})
+    target_link_libraries(plussai_ref_insight_${name} PRIVATE pluss_insight)
+endforeach()
+
+file(GLOB guide_examples CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../examples/NodeV/guide/*.cpp)
+foreach(source ${guide_examples})
+    get_filename_component(name ${source} NAME_WE)
+    add_executable(plussai_ref_insight_guide_${name} EXCLUDE_FROM_ALL ${source})
+    target_link_libraries(plussai_ref_insight_guide_${name} PRIVATE pluss_insight)
+endforeach()
+
 if(BUILD_TESTING)
     find_package(Catch2 3 QUIET)
     if(Catch2_FOUND)

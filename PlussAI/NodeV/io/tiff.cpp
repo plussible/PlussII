@@ -263,12 +263,23 @@ Series write_tiff(const Series& image, int level) {
   const std::int64_t channels = image.size(0);
   const std::int64_t height = image.size(1);
   const std::int64_t width = image.size(2);
-  PLUSS_CHECK(height * width * channels <= kMostPixelBytes, "insight::encode_tiff: the image is too large");
+  const ScalarType type = image.scalar_type();
+  const std::int64_t item = type == ScalarType::UInt8 ? 1 : type == ScalarType::UInt16 ? 2 : 4;
+  const std::int64_t format = type == ScalarType::Float32 ? 3 : 1;  // TIFF's SampleFormat: unsigned integer or float
+  PLUSS_CHECK(height * width * channels * item <= kMostPixelBytes, "insight::encode_tiff: the image is too large");
 
-  std::vector<std::uint8_t> pixels(static_cast<std::size_t>(height * width * channels));
-  const std::uint8_t* planes = reinterpret_cast<const std::uint8_t*>(image.raw_data());
+  std::vector<std::uint8_t> pixels(static_cast<std::size_t>(height * width * channels * item));
   for (std::int64_t y = 0; y < height; ++y) {
-    merge_row(planes, pixels.data() + y * width * channels, y, channels, height, width);
+    std::uint8_t* row = pixels.data() + y * width * channels * item;
+    if (item == 1) {
+      merge_row(reinterpret_cast<const std::uint8_t*>(image.raw_data()), row, y, channels, height, width);
+    } else if (item == 2) {
+      merge_row(reinterpret_cast<const std::uint16_t*>(image.raw_data()), reinterpret_cast<std::uint16_t*>(row), y,
+                channels, height, width);
+    } else {
+      merge_row(reinterpret_cast<const float*>(image.raw_data()), reinterpret_cast<float*>(row), y, channels, height,
+                width);
+    }
   }
   if (level > 0) {
     uLongf length = compressBound(static_cast<uLong>(pixels.size()));
@@ -279,16 +290,18 @@ Series write_tiff(const Series& image, int level) {
     pixels.swap(packed);
   }
 
-  // Header, pixels, the three bit depths of a colour picture, then the directory.
+  // Header, pixels, the per-channel bit depths and sample formats of a colour picture, then the directory.
   std::vector<std::uint8_t> out{'I', 'I', 42, 0};
   const std::size_t stored = pixels.size() + (pixels.size() % 2);
   const std::uint32_t depths_at = static_cast<std::uint32_t>(8 + stored);
-  const std::uint32_t directory_at = depths_at + (channels == 3 ? 6 : 0);
+  const std::uint32_t formats_at = depths_at + (channels == 3 ? 6 : 0);
+  const std::uint32_t directory_at = formats_at + (channels == 3 ? 6 : 0);
   put32(out, directory_at);
   out.insert(out.end(), pixels.begin(), pixels.end());
   out.resize(8 + stored);
   if (channels == 3) {
-    for (int c = 0; c < 3; ++c) put16(out, 8);
+    for (int c = 0; c < 3; ++c) put16(out, static_cast<std::uint32_t>(8 * item));
+    for (int c = 0; c < 3; ++c) put16(out, static_cast<std::uint32_t>(format));
   }
   const auto entry = [&](int which, int kind, std::int64_t count, std::int64_t value) {
     put16(out, which);
@@ -296,16 +309,17 @@ Series write_tiff(const Series& image, int level) {
     put32(out, static_cast<std::uint32_t>(count));
     put32(out, static_cast<std::uint32_t>(value));
   };
-  put16(out, 9);
+  put16(out, 10);
   entry(tag::kWidth, type::kLong, 1, width);
   entry(tag::kHeight, type::kLong, 1, height);
-  entry(tag::kBits, type::kShort, channels, channels == 3 ? depths_at : 8);
+  entry(tag::kBits, type::kShort, channels, channels == 3 ? depths_at : 8 * item);
   entry(tag::kCompression, type::kShort, 1, level > 0 ? compression::kDeflate : compression::kNone);
   entry(tag::kPhotometric, type::kShort, 1, channels == 3 ? 2 : 1);
   entry(tag::kStripOffsets, type::kLong, 1, 8);
   entry(tag::kSamples, type::kShort, 1, channels);
   entry(tag::kRowsPerStrip, type::kLong, 1, height);
   entry(tag::kStripBytes, type::kLong, 1, static_cast<std::int64_t>(pixels.size()));
+  entry(tag::kSampleFormat, type::kShort, channels, channels == 3 ? formats_at : format);
   put32(out, 0);  // no further page
   return file_bytes(out.data(), out.size());
 }

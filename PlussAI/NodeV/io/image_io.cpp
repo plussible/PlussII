@@ -21,12 +21,17 @@ bool starts_with(const std::uint8_t* data, std::size_t size, std::size_t at, con
   return size >= at + length && std::memcmp(data + at, magic, length) == 0;
 }
 
-Series ready_to_encode(const Series& image, const char* op) {
+// `wide` also accepts UInt16 and `floats` also Float32, for the formats that store them.
+Series ready_to_encode(const Series& image, const char* op, bool wide = false, bool floats = false) {
   PLUSS_CHECK(image.defined() && image.dim() == 3 && (image.size(0) == 1 || image.size(0) == 3),
               std::string("insight::") + op + ": expected an image shaped [1 or 3, height, width]");
-  PLUSS_CHECK(image.scalar_type() == ScalarType::UInt8,
-              std::string("insight::") + op + ": expected a UInt8 image; convert it with to_dtype");
-  return (image.is_cpu() ? image : image.to(::pluss::pCPU, ScalarType::UInt8)).contiguous();
+  const ScalarType type = image.scalar_type();
+  const bool fits = type == ScalarType::UInt8 || (wide && type == ScalarType::UInt16) ||
+                    (floats && type == ScalarType::Float32);
+  PLUSS_CHECK(fits, std::string("insight::") + op + ": expected a " +
+                        (floats ? "UInt8, UInt16 or Float32" : wide ? "UInt8 or UInt16" : "UInt8") +
+                        " image; convert it with to_dtype");
+  return (image.is_cpu() ? image : image.to(::pluss::pCPU, type)).contiguous();
 }
 
 }  // namespace
@@ -124,7 +129,7 @@ Series encode_jpeg(const Series& image, int quality) {
 
 Series encode_png(const Series& image, int compression) {
   PLUSS_CHECK(compression >= 0 && compression <= 9, "insight::encode_png: compression must be between 0 and 9");
-  return detail::write_png(ready_to_encode(image, "encode_png"), compression);
+  return detail::write_png(ready_to_encode(image, "encode_png", true), compression);
 }
 
 Series encode_webp(const Series& image, int quality, bool lossless) {
@@ -145,7 +150,7 @@ Series encode_gif(const Series& image, int delay) {
 
 Series encode_tiff(const Series& image, int compression) {
   PLUSS_CHECK(compression >= 0 && compression <= 9, "insight::encode_tiff: compression must be between 0 and 9");
-  return detail::write_tiff(ready_to_encode(image, "encode_tiff"), compression);
+  return detail::write_tiff(ready_to_encode(image, "encode_tiff", true, true), compression);
 }
 
 void save(const std::string& path, const Series& image, int quality) {
