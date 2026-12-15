@@ -402,7 +402,10 @@ r = run("doc", "--help", cwd=TOP)
 check("pluss doc --help", r.returncode == 0 and "pluss doc" in r.stdout, r)
 
 # ---- the documentation commands, when this download carries its documentation ---------------------------------------
-if (pathlib.Path(PLUSS).parent.parent / "share" / "pluss" / "docs" / "docs.pack").exists():
+# They need the documentation of the same build as this pluss: a download made from this commit has plot_knowledge.json
+# beside its pages, an older published one does not and is skipped.
+_docs = pathlib.Path(PLUSS).parent.parent / "share" / "pluss" / "docs"
+if (_docs / "docs.pack").exists() and (_docs / "plot_knowledge.json").exists():
     r = run("doc", "Series::sum", cwd=TOP)
     check("pluss doc prints a method's signatures", r.returncode == 0 and "Series Series::sum() const" in r.stdout and "Example 1" in r.stdout, r)
     r = run("doc", "Series::sumn", cwd=TOP)
