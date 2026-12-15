@@ -96,4 +96,16 @@ jobs:
           chmod +x unpacked/*/bin/* 2>/dev/null || true
           prefix="$(echo unpacked/*)"
           "$prefix/bin/pluss" doctor
-          python tools/check_pluss_build.py "$prefix/bin/pluss"
+          # each failed check is also written as an annotation, with the first lines of what the command printed
+          status=0
+          PLUSS_CHECK_UPDATE=1 python tools/check_pluss_build.py "$prefix/bin/pluss" > check.log 2>&1 || status=$?
+          cat check.log
+          python - <<'PY'
+          import re
+          text = open("check.log", errors="replace").read()
+          bad = [m.start() for m in re.finditer(r"^FAIL ", text, re.M)]
+          message = "%0A".join(text[i:i + 1400].replace("%", "%25").replace("\r", "").replace("\n", "%0A") for i in bad[:4])
+          if message:
+              print("::error::" + message[:6000])
+          PY
+          exit $status
