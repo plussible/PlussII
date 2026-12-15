@@ -2398,10 +2398,8 @@ int command_ask(const std::vector<std::string>& args) {
       // The question wants a program and none could be written: say so, say what can be, and what to do instead.
       std::cout << "pluss ask could not write a program for this.\n";
       if (!plot_reason.empty()) std::cout << "  Why: " << plot_reason << ".\n";
-      std::cout << "  So far it writes programs for:\n";
-      for (const auto& area : pluss_cli::ask::coverage(prefix)) std::cout << "    - " << area << '\n';
-      std::cout << "  Other areas of PlussII are not covered yet. Below are the documentation pages that match; for code in other\n"
-                   "  areas, read an example on those pages, or use --provider ollama|openai with your own model.\n";
+      std::cout << "  Writing programs for this is not implemented yet. Below are the documentation pages that match; read an\n"
+                   "  example on those pages, or use --provider ollama|openai with your own model.\n";
     }
     if (const auto* suggestion = selected_index.suggest(question))
       std::cout << "Did you mean " << suggestion->title << "? https://plussible.org/docs/" << suggestion->slug << '\n';

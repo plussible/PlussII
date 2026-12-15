@@ -282,8 +282,8 @@ USAGE
 WHAT ANSWERS
   By default no model and no account is used. pluss first tries to write the program itself from documented
   operations (Series operations on numbers in [ ], DataFrame work on a CSV file, charts of a CSV file's columns, and
-  one finite-difference option algorithm). If it cannot do the whole request safely, it says why and what it covers so
-  far, and lists the matching documentation pages with their signatures and links. It never claims a program was compiled: check it with
+  one finite-difference option algorithm). If it cannot do the whole request safely, it says why or that it is not
+  implemented yet, and lists the matching documentation pages with their signatures and links. It never claims a program was compiled: check it with
   pluss check or pluss run.
 
 OPTIONS

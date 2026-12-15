@@ -154,13 +154,8 @@ before the matching documentation pages:
 
 ```text
 pluss ask could not write a program for this.
-  So far it writes programs for:
-    - operations on a Series of numbers written in [ ]
-    - DataFrame work on a CSV file: a new column and saving
-    - charts of a data file's columns (line, scatter, histogram, box and bar)
-    - the algorithm American vanilla option under GBM by implicit finite differences
-  Other areas of PlussII are not covered yet. Below are the documentation pages that match; for code in other
-  areas, read an example on those pages, or use --provider ollama|openai with your own model.
+  Writing programs for this is not implemented yet. Below are the documentation pages that match; read an
+  example on those pages, or use --provider ollama|openai with your own model.
 ```
 
 When the question is about a chart and the reason is known (a missing data file, a scatter plot with one column, a

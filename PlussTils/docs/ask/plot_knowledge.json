@@ -1,7 +1,6 @@
 {
  "version": 2,
  "description": "How pluss ask writes a program that charts the columns of a data file. Nothing about a chart is in the program: a chart kind, its phrasings, the roles of its columns, the call each shape of request uses, the files it can read and the images it can save are all rows here. To teach pluss ask another chart, add a row to kinds (and, if its call is new, a rule to checks). A rule is used only while the page it names still documents its signature. In a role, side says whether the columns come before or after a connector word (against, vs, by); in a form, when gives the number of columns each role must have: 0, 1, 2+ or 1+, and an option that was or was not given as 1 or 0. In an expression, {role} is one column in quotes, {role[]} the columns as a braced list; in a title they are plain words.",
- "covers": "charts of a data file's columns ({kinds})",
  "request_words": [
   "plot",
   "plots",

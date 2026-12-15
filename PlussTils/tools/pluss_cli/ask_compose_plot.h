@@ -133,35 +133,6 @@ inline bool asks_for_code(const fs::path& prefix, const std::string& question) {
   return std::regex_search(lower(question), std::regex(plot_detail::any_of(words)));
 }
 
-// What pluss ask writes programs for, one phrase each, from the knowledge files that are installed.
-inline std::vector<std::string> coverage(const fs::path& prefix) {
-  namespace d = plot_detail;
-  std::vector<std::string> out;
-  for (const char* name : {"series_knowledge.json", "dataframe_knowledge.json", "plot_knowledge.json"}) {
-    const auto file = json_file(prefix / "share/pluss/docs" / name);
-    if (!file) continue;
-    std::string covers = value(*file, "covers");
-    if (covers.empty()) continue;
-    if (const auto at = covers.find("{kinds}"); at != std::string::npos) {
-      std::vector<std::string> labels;
-      if (const Json* kinds = file->get("kinds"); kinds && kinds->kind == Json::Kind::Array) {
-        for (const Json& kind : kinds->array) labels.push_back(value(kind, "label").empty() ? value(kind, "name") : value(kind, "label"));
-      }
-      covers.replace(at, 7, d::listed(labels));
-    }
-    out.push_back(covers);
-  }
-  if (const auto algorithms = json_file(prefix / "share/pluss/ask/algorithms/index.json"); algorithms && algorithms->kind == Json::Kind::Array) {
-    for (const Json& entry : algorithms->array) {
-      if (entry.kind != Json::Kind::String) continue;
-      if (const auto card = json_file(prefix / "share/pluss/ask/algorithms" / entry.scalar)) {
-        if (const std::string title = value(*card, "title"); !title.empty()) out.push_back("the algorithm " + title);
-      }
-    }
-  }
-  return out;
-}
-
 inline PlotOutcome compose_plot(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
   namespace d = plot_detail;
   PlotOutcome outcome;
