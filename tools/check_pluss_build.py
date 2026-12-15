@@ -443,7 +443,8 @@ if os.environ.get("PLUSS_CHECK_UPDATE") == "1":
     r = subprocess.run([str(installed), "version"], capture_output=True, text=True, errors="replace", env=dict(ENV, PLUSS_NO_UPDATE_CHECK="1"))
     check("the installed pluss runs", r.returncode == 0 and "transient" in r.stdout, r)
     # updating from the copy that is installed: replaced in place, or beside it where a running program cannot be replaced
-    shutil.copy2(PLUSS, installed)  # the published Transient has no `update` yet: run the build under test from that place
+    under_test = PLUSS if os.path.exists(PLUSS) else PLUSS + ".exe"  # Windows runs "pluss" as pluss.exe; a file copy does not
+    shutil.copy2(under_test, installed)  # the published Transient has no `update` yet: run the build under test from that place
     r = subprocess.run([str(installed), "update", *flags, "--yes", "--force"], cwd=TOP, env=ENV, capture_output=True, text=True, errors="replace", timeout=1500)
     after = where / "sdk" / ("transient-2" if WINDOWS else "transient") / "bin" / exe
     check("update from the installed copy", r.returncode == 0 and after.exists(), r)
