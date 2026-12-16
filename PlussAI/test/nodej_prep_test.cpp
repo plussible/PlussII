@@ -2,6 +2,7 @@
 #include <pluss/table/table.h>
 
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -146,6 +147,33 @@ bool run_nodej_prep_checks(std::ostream* err = nullptr) {
         if (err) *err << "PowerMap with lambda=1 and no standardization should be identity\n";
         return false;
       }
+    }
+  }
+  {
+    // The exponent is settled past the grid: a coarse grid and a fine one end at the same maximum of the likelihood.
+    std::vector<double> values(2000);
+    std::uint64_t state = 12345;
+    for (double& v : values) {
+      double z = -6.0;
+      for (int k = 0; k < 12; ++k) {
+        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+        z += static_cast<double>(state >> 11) / 9007199254740992.0;
+      }
+      v = std::exp(0.8 * z) + 0.3 * z;
+    }
+    const Series x = pluss::make_series(values, {2000, 1}, f64());
+    const FeatureBatch batch{.x = x, .layout = ObservationLayout::Rows};
+    auto mapped = [&](std::int64_t grid) {
+      prep::PowerMap map(prep::PowerMapOptions{.lambda_grid = grid});
+      return vec_f64(map.learn_map(batch).value());
+    };
+    const auto coarse = mapped(6);
+    const auto fine = mapped(2001);
+    double worst = 0.0;
+    for (std::size_t i = 0; i < coarse.size(); ++i) worst = std::max(worst, std::abs(coarse[i] - fine[i]));
+    if (!(worst < 1e-3)) {
+      if (err) *err << "PowerMap exponent should not depend on the grid resolution, largest difference " << worst << "\n";
+      return false;
     }
   }
 

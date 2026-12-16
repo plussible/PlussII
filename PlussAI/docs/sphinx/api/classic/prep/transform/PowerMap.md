@@ -36,8 +36,9 @@ has succeeded yet.
 `learn(batch, options = {})`
 : For each feature, if `lambda` was supplied explicitly, uses it directly;
   otherwise searches `lambda_grid` evenly-spaced candidates between
-  `lambda_min` and `lambda_max`, picking whichever maximizes the profile
-  log-likelihood for the chosen `mode`. `mode = BoxCox` additionally
+  `lambda_min` and `lambda_max`, then refines the best candidate inside
+  the two grid cells around it, so the chosen λ maximizes the profile
+  log-likelihood for the chosen `mode` to well below the grid step. `mode = BoxCox` additionally
   requires every non-`NaN` training (and, later, `map`) value to be
   **strictly positive** — Box-Cox is undefined otherwise; `mode =
   YeoJohnson` has no such requirement (it branches internally on the
@@ -112,13 +113,13 @@ Output
 
 ```text
 reshaped = pluss::Series(shape=[7,1], strides=[1,1], dtype=float64, platform=cpu, numel=7, contiguous=true)
-data=[[-1.4282765],
-  [-1.0302276],
-  [-0.55118288],
-  [-0.02940899],
-  [0.50165736],
-  [1.0206945],
-  [1.5167441]]
+data=[[-1.4359154],
+  [-1.0312636],
+  [-0.5468605],
+  [-0.022612241],
+  [0.50718463],
+  [1.0210778],
+  [1.5083893]]
 ```
 
 ### Example 2

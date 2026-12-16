@@ -97,8 +97,8 @@ Raw output: [`classic_vs_sklearn_darwin_arm64_2026-12-15.txt`](classic_vs_sklear
 | maxabs_scaler | sklearn | 2.071 | 0.8462 | 0 | max |diff| vs sklearn |
 | quantile_map | pluss classic | 519.5 | 473.7 | 0.011909 | max |diff| vs sklearn |
 | quantile_map | sklearn | 87.84 | 75.81 | 0 | max |diff| vs sklearn |
-| power_map | pluss classic | 4228 | 17.1 | 0.069718 | max |diff| vs sklearn |
-| power_map | sklearn | 459.4 | 18.82 | 0 | max |diff| vs sklearn |
+| power_map | pluss classic | 7051 | 21.88 | 5.5748e-07 | max |diff| vs sklearn |
+| power_map | sklearn | 370.5 | 14.88 | 0 | max |diff| vs sklearn |
 | polynomial_lift | pluss classic | 15.09 | 15.08 | 0 | max |diff| vs sklearn |
 | polynomial_lift | sklearn | 21.61 | 22 | 0 | max |diff| vs sklearn |
 
@@ -119,9 +119,9 @@ Slower:
 
 Quality: after the boosting fix, gradient boosting matches scikit-learn's `GradientBoosting` (regression R2 0.95956 against 0.95956, classification accuracy 0.8938 against 0.8938). `HistGradientBoosting` still scores higher (R2 0.983, accuracy 0.943) because it bins features into 255 histogram bins and grows leaf-wise trees of up to 31 leaves; classic has no histogram booster, so that gap remains. AdaBoost reaches 0.8076 against scikit-learn's 0.8032 with the same stump base learner and learning rate 1.0.
 
-Not equivalent to scikit-learn's output (conventions, not defects):
+Not equivalent to scikit-learn's output (a convention):
 - Quantile map: classic ranks against every training row, so it equals the exact mid-rank to 1e-5. scikit-learn's `QuantileTransformer` fits 1000 landmarks on a random subsample of at most 10 000 rows by default; with `subsample` raised to all 50 000 rows the difference falls from 0.0119 to 0.0008, and with a landmark for every row to 1e-5. The 0.012 gap is scikit-learn's approximation.
-- Power map: classic picks the Yeo-Johnson exponent from a grid with step 0.05 between -5 and 5; scikit-learn refines it continuously. The exponents agree to within 0.017 (for example -0.85 on the grid against -0.846 to -0.857 from scikit-learn for the skewed columns), and that is what produces the 0.07 largest output difference. It is a precision difference of the exponent search, not a wrong transform.
+- Power map: it used to pick the Yeo-Johnson exponent from a grid with step 0.05 only, which put the exponents up to 0.017 off the continuous maximum and gave a largest output difference of 0.0697. The grid is now followed by a golden-section refinement of the likelihood inside the two cells around the best point; the largest difference is 5.6e-7 (re-measured alone, fit 7.1 s against 0.37 s).
 
 ## History: measured before the boosting fix
 

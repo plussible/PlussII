@@ -2102,6 +2102,34 @@ Status PowerMap::learn(const FeatureBatch& batch, const TrainOptions& options) {
       best_lambda = pluss::series::where(better, ones * l, best_lambda);
       best_score = pluss::series::where(better, score, best_score);
     }
+
+    // The grid only locates the exponent to within one step: a golden-section search over the two grid cells around
+    // each column's best point settles it to the continuous maximum of the same likelihood.
+    const Series found = best_score.gt(-std::numeric_limits<double>::infinity());
+    const auto likelihood = [&](const Series& l) {
+      const Series moved = pluss::series::where(seen, transform(l), zero);
+      const Series mean = moved.sum(0, false) / kept;
+      const Series spread = pluss::series::where(seen, moved - mean, zero);
+      const Series var = spread.square().sum(0, false) / kept;
+      const Series valid = var.gt(0.0).logical_and(var.isfinite()).logical_and(any);
+      const Series value = count * var.clamp_min(std::numeric_limits<double>::min()).log() * -0.5 + log_sum * l.add(-1.0);
+      return pluss::series::where(valid, value, pluss::series::full_like(value, -std::numeric_limits<double>::infinity()));
+    };
+    constexpr std::int64_t refine_steps = 40;
+    const double golden = 0.5 * (std::sqrt(5.0) - 1.0);
+    Series lo = (best_lambda - step).clamp_min(options_.lambda_min);
+    Series hi = (best_lambda + step).clamp(options_.lambda_min, options_.lambda_max);
+    for (std::int64_t it = 0; it < refine_steps; ++it) {
+      const Series width = hi - lo;
+      const Series c = hi - width * golden;
+      const Series d = lo + width * golden;
+      const Series left = likelihood(c).gt(likelihood(d));
+      hi = pluss::series::where(left, d, hi);
+      lo = pluss::series::where(left, lo, c);
+    }
+    const Series refined = (lo + hi) * 0.5;
+    const Series improves = found.logical_and(likelihood(refined).ge(best_score));
+    best_lambda = pluss::series::where(improves, refined, best_lambda);
   }
   best_lambda = pluss::series::where(any, best_lambda, ones);
 
