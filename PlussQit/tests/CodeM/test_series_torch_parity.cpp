@@ -186,3 +186,17 @@ TEST_CASE("series parity: in-place scatter_add_ broadcasts a source with size-1 
   m.scatter_add_(1, idx, src);
   CHECK(m.host<double>() == std::vector<double>{1, 2, 3, 4, 1, 2, 3, 4});
 }
+
+TEST_CASE("series parity: relu passes NaN through and zeroes negatives for float32 and float64", "[series][parity]") {
+  const float nanf = std::numeric_limits<float>::quiet_NaN();
+  const auto f = pluss::make_series(std::vector<float>{nanf, -1.0f, 2.0f, -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()}, {5}).relu().host<float>();
+  CHECK(std::isnan(f[0]));
+  CHECK(f[1] == 0.0f);
+  CHECK(f[2] == 2.0f);
+  CHECK(f[3] == 0.0f);
+  CHECK(std::isinf(f[4]));
+  const auto d = pluss::make_series(std::vector<double>{std::numeric_limits<double>::quiet_NaN(), -1.0, 2.0}, {3}).relu().host<double>();
+  CHECK(std::isnan(d[0]));
+  CHECK(d[1] == 0.0);
+  CHECK(d[2] == 2.0);
+}
