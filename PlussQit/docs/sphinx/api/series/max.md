@@ -367,8 +367,42 @@ reduce: dim out of range
 This is one of the easiest mistakes to make when working with dynamic ranks, so
 it is worth treating as part of the normal usage story.
 
+Example 12. An empty lane has no maximum, so the call raises `pluss::Error`.
+Reducing a dimension that has elements still works, even when the result is empty.
+
+```cpp
+auto none = pluss::series::empty({0});
+
+try {
+  std::cout << none.max() << "\n";
+} catch (const pluss::Error& e) {
+  std::cout << e.message() << "\n";
+}
+
+auto rows = pluss::series::empty({2, 0});  // two rows, no columns
+
+try {
+  std::cout << rows.max(1) << "\n";
+} catch (const pluss::Error& e) {
+  std::cout << e.message() << "\n";
+}
+
+std::cout << rows.max(0).numel() << "\n";  // the rows have elements; there are no columns to report
+```
+
+### Output
+
+```text
+amax: an empty Series has no maximum. Check numel() before asking for one.
+amax: the dimension has size 0, so it has no maximum. Check size(dim) before asking for one.
+0
+```
+
 ## Gotchas And Failure Modes
 
+- An empty lane has no maximum: `max()` on an empty `Series`, and `max(dim)`
+  on a dimension of size `0`, raise `pluss::Error`. Check `numel()` or
+  `size(dim)` first.
 - `max()` and `max(other)` are not the same kind of operation. One reduces,
   the other compares elementwise.
 - `dim = 0` and `dim = 1` can produce different shapes and different winners

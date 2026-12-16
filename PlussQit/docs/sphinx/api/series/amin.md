@@ -168,8 +168,42 @@ try {
 reduce: dim out of range
 ```
 
+Example 7. An empty lane has no minimum, so the call raises `pluss::Error`.
+Reducing a dimension that has elements still works, even when the result is empty.
+
+```cpp
+auto none = pluss::series::empty({0});
+
+try {
+  std::cout << none.amin() << "\n";
+} catch (const pluss::Error& e) {
+  std::cout << e.message() << "\n";
+}
+
+auto rows = pluss::series::empty({2, 0});  // two rows, no columns
+
+try {
+  std::cout << rows.amin(1) << "\n";
+} catch (const pluss::Error& e) {
+  std::cout << e.message() << "\n";
+}
+
+std::cout << rows.amin(0).numel() << "\n";  // the rows have elements; there are no columns to report
+```
+
+### Output
+
+```text
+amin: an empty Series has no minimum. Check numel() before asking for one.
+amin: the dimension has size 0, so it has no minimum. Check size(dim) before asking for one.
+0
+```
+
 ## Gotchas And Failure Modes
 
+- An empty lane has no minimum: `amin()` on an empty `Series`, and `amin(dim)`
+  on a dimension of size `0`, raise `pluss::Error`. Check `numel()` or
+  `size(dim)` first.
 - `amin()` is reduction-only.
 - `keepdim` preserves geometry, not values.
 - Tied minima split backward sensitivity evenly.

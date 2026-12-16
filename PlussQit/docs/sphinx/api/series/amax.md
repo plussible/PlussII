@@ -187,8 +187,42 @@ try {
 reduce: dim out of range
 ```
 
+Example 7. An empty lane has no maximum, so the call raises `pluss::Error`.
+Reducing a dimension that has elements still works, even when the result is empty.
+
+```cpp
+auto none = pluss::series::empty({0});
+
+try {
+  std::cout << none.amax() << "\n";
+} catch (const pluss::Error& e) {
+  std::cout << e.message() << "\n";
+}
+
+auto rows = pluss::series::empty({2, 0});  // two rows, no columns
+
+try {
+  std::cout << rows.amax(1) << "\n";
+} catch (const pluss::Error& e) {
+  std::cout << e.message() << "\n";
+}
+
+std::cout << rows.amax(0).numel() << "\n";  // the rows have elements; there are no columns to report
+```
+
+### Output
+
+```text
+amax: an empty Series has no maximum. Check numel() before asking for one.
+amax: the dimension has size 0, so it has no maximum. Check size(dim) before asking for one.
+0
+```
+
 ## Gotchas And Failure Modes
 
+- An empty lane has no maximum: `amax()` on an empty `Series`, and `amax(dim)`
+  on a dimension of size `0`, raise `pluss::Error`. Check `numel()` or
+  `size(dim)` first.
 - `amax()` is reduction-only. If you want elementwise pairwise maxima, use
   [`max(other)`](max.md) or [`maximum()`](maximum.md).
 - `keepdim` changes shape only.

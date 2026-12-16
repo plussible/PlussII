@@ -3180,6 +3180,7 @@ Series amax(const Series& a) {
     maybe_link_unary_op_(out, a, "amax", [](const Series& g) { return g; });
     return out;
   }
+  PLUSS_CHECK(a.numel() > 0, "amax: an empty Series has no maximum. Check numel() before asking for one.");
   PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
               "amax: complex dtype not supported for ordered reduction");
   if (mps_exact_int_(a) && a.numel() > 0 && !series_tape::tracks_slope(a)) {
@@ -3230,6 +3231,12 @@ Series amax(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "amax: undefined");
   if (a.dim() == 0) return a.clone();
   auto aa = a.contiguous();
+  {
+    const std::int64_t rank = aa.dim();
+    const std::int64_t axis = dim < 0 ? dim + rank : dim;
+    PLUSS_CHECK(axis < 0 || axis >= rank || aa.size(axis) > 0,
+                "amax: the dimension has size 0, so it has no maximum. Check size(dim) before asking for one.");
+  }
   if (mps_exact_int_(aa) && aa.numel() > 0 && !series_tape::tracks_slope(aa)) {
     return mps_int_reduce_dim_(aa, dim, keepdim, [](const Series& l, const Series& r) { return maximum(l, r); });
   }
@@ -3294,6 +3301,7 @@ Series amin(const Series& a) {
     maybe_link_unary_op_(out, a, "amin", [](const Series& g) { return g; });
     return out;
   }
+  PLUSS_CHECK(a.numel() > 0, "amin: an empty Series has no minimum. Check numel() before asking for one.");
   PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
               "amin: complex dtype not supported for ordered reduction");
   if (mps_exact_int_(a) && a.numel() > 0 && !series_tape::tracks_slope(a)) {
@@ -3343,6 +3351,12 @@ Series amin(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "amin: undefined");
   if (a.dim() == 0) return a.clone();
   auto aa = a.contiguous();
+  {
+    const std::int64_t rank = aa.dim();
+    const std::int64_t axis = dim < 0 ? dim + rank : dim;
+    PLUSS_CHECK(axis < 0 || axis >= rank || aa.size(axis) > 0,
+                "amin: the dimension has size 0, so it has no minimum. Check size(dim) before asking for one.");
+  }
   if (mps_exact_int_(aa) && aa.numel() > 0 && !series_tape::tracks_slope(aa)) {
     return mps_int_reduce_dim_(aa, dim, keepdim, [](const Series& l, const Series& r) { return minimum(l, r); });
   }
@@ -4092,6 +4106,10 @@ static bool softmax_rows_native_(const Series& a, std::int64_t d) {
   return a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64) &&
          a.dim() >= 1 && d == a.dim() - 1 && a.size(d) >= 2;
 }
+// The shift that keeps exp() in range: the maximum along `d`. An empty lane has no maximum; its sum (zero) is the shift.
+static Series lane_shift_(const Series& a, std::int64_t d) {
+  return d >= 0 && d < a.dim() && a.size(d) == 0 ? sum(a, d, true) : amax(a, d, true);
+}
 Series softmax(const Series& a, std::int64_t dim) {
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
@@ -4105,7 +4123,7 @@ Series softmax(const Series& a, std::int64_t dim) {
       out = native::cpu::softmax(a, d);  // one fused pass per row
     } else {
     const Series aa = a.contiguous();
-    const Series m = amax(aa, d, true);
+    const Series m = lane_shift_(aa, d);
     const Series z = sub(aa, m);
     const Series e = exp(z);
     const Series s = sum(e, d, true);
@@ -4130,7 +4148,7 @@ Series log_softmax(const Series& a, std::int64_t dim) {
       out = native::cpu::log_softmax(a, d);
     } else {
     const Series aa = a.contiguous();
-    const Series m = amax(aa, d, true);
+    const Series m = lane_shift_(aa, d);
     const Series z = sub(aa, m);
     const Series lse = log(sum(exp(z), d, true));
     out = sub(z, lse);
@@ -4154,7 +4172,7 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
       out = native::cpu::logsumexp(a, d, keepdim);
     } else {
     const Series aa = a.contiguous();
-    const Series m0 = amax(aa, d, true);
+    const Series m0 = lane_shift_(aa, d);
     const Series m = where(isinf(m0), scalar_like_(m0, 0.0), m0);  // an infinite maximum must not shift the terms to inf - inf
     out = add(log(sum(exp(sub(aa, m)), d, true)), m);
     if (!keepdim) out = out.squeeze(d);

@@ -218,3 +218,21 @@ TEST_CASE("series parity: MPS follows the CPU dtype rules and accepts a longer m
   t.masked_scatter_(mask, f);
   CHECK(t.to(pluss::Platform::CPU).host<float>() == std::vector<float>{1.0f, 0.0f, 2.0f});
 }
+
+TEST_CASE("series parity: an empty Series has no maximum or minimum, and the softmax family still accepts it", "[series][parity]") {
+  const auto e = pluss::series::empty({0}, pluss::ScalarType::Float32);
+  CHECK_THROWS_AS(e.max(), pluss::Error);
+  CHECK_THROWS_AS(e.min(), pluss::Error);
+  CHECK_THROWS_AS(e.amax(), pluss::Error);
+  CHECK_THROWS_AS(e.amin(0), pluss::Error);
+  CHECK_THROWS_AS(e.norm(std::numeric_limits<double>::infinity()), pluss::Error);
+  const auto m = pluss::series::empty({2, 0}, pluss::ScalarType::Float64);
+  CHECK_THROWS_AS(m.max(1), pluss::Error);
+  CHECK(m.amax(0).numel() == 0);  // the reduced dimension has elements; there are just no lanes
+  CHECK(m.softmax(1).sizes() == m.sizes());
+  CHECK(m.log_softmax(1).sizes() == m.sizes());
+  const auto l = m.logsumexp(1).host<double>();
+  CHECK(l == std::vector<double>(2, -std::numeric_limits<double>::infinity()));
+  CHECK(std::isinf(e.logsumexp(0).item<float>()));
+  CHECK(pluss::make_series(std::vector<float>{3.0f}, {}).max(0).item<float>() == 3.0f);
+}
