@@ -8,7 +8,7 @@ import re
 import sys
 
 report, api = sys.argv[1], sys.argv[2]
-all_ops = set(re.findall(r"^\| (\S+) \|", open(report).read(), re.M))
+all_ops = set(open(report + ".entries").read().split())  # harness entry names, written next to the report
 fac_ops = {o[4:] if o.startswith("fac_") else o[6:] for o in all_ops if o.startswith("fac_") or o.startswith("rnd_f_")}
 ops = {o for o in all_ops if not (o.startswith("fac_") or o.startswith("rnd_f_"))}
 ops = {o[4:] + "_" if o.startswith("rnd_") and o[4:] not in ("rrelu", "rrelu_eval", "multinomial", "multinomial_wo") else (o[4:] if o.startswith("rnd_") else o) for o in ops} | {o[4:] for o in ops if o.startswith("rnd_")}

@@ -17,10 +17,36 @@ python3 PlussQit/benchmarks/diff/series_diff.py build_cpp_env/bench/series_diff 
 python3 PlussQit/benchmarks/diff/checklist.py report.md PlussQit/docs/sphinx/api > checklist.md
 ```
 
-"Series cases" counts every generated case; "matches torch" counts the cases whose dtype, shape and values agree. Cases that torch itself
-rejects (for example `mean` of an integer tensor) are the difference when Mismatches is 0. Status `open` would list a method with an
-unexplained mismatch; known torch quirks and documented Series choices are counted as matching and named in the Note column (the list
-with reasons is `EXPECTED` in `series_diff.py`).
+## How to read the results
+
+Each row of the table below is one method, or one form of a method. The harness builds a set of test inputs for it, gives the same
+inputs to torch and to Series, and compares the answers. A **case** is one such input: one dtype, one shape and one set of
+arguments. Every case ends in exactly one of five outcomes, and the columns are those outcomes, so the five add up to Cases.
+
+| Column | What it counts |
+|---|---|
+| **Method** | The method. |
+| **Form** | Which overload or call form the row covers. Empty when the method has one form. `number as second operand` is the form where the second argument is a plain number rather than a Series, for example `add(x, 2.5)` next to `add(x, y)`. `along a dim` is the form that takes a `dim` argument, for example `sum(x, dim)` next to `sum(x)`. |
+| **Cases** | The number of test inputs run for this row. |
+| **Same as torch** | Cases where torch returned an answer and Series returned the same dtype, the same shape and the same values, within a tolerance scaled to the dtype. |
+| **Known differences** | Cases where torch returned an answer and Series returned a different one on purpose, or because torch itself is inconsistent there. Each is listed with its reason in the next section; for example a float32 sum over values from 1e-30 to 1e30 adds them in a different order, so the last digits differ. These are the only cases where the two libraries are known to disagree, and each one is reviewed, not hidden. |
+| **Torch rejects** | Cases where torch refuses the input and raises an error, such as a `dim` that does not exist for the shape (`sum` along `dim=1` of a 0-d tensor) or an integer division by zero. There is no torch answer to compare with, so these are not counted as matches or as mismatches. |
+| **Series also rejects** | Of the torch-rejected cases, those where Series refuses too, with a `pluss::Error`. |
+| **Series returns a result** | Of the torch-rejected cases, those where Series returns a result instead of an error. This is not a failure, because torch gave nothing to disagree with, but it shows where Series is more permissive than torch. The two columns add up to Torch rejects. |
+| **Mismatches** | Cases where torch returned an answer and Series gave a different one with no reason on the known list, or crashed. Zero means Series agrees with torch wherever torch gives an answer, apart from the known differences. A method with any mismatch has the status `open`. |
+| **Status** | `pass` when Mismatches is 0. |
+
+For every row: Cases = Same as torch + Known differences + Torch rejects + Mismatches.
+
+### Known differences
+
+These are every known difference the harness accepts (the list is `EXPECTED` in `diff/series_diff.py`).
+
+- **Different infinity and NaN conventions.** Complex `exp`, `cosh`, `sinh`, `div`, `pow` and `prod` with infinite or NaN parts; `pow(-inf, -0.5)` (torch gives NaN, Series follows C99 and gives 0); `hardswish(-inf)` (torch computes -inf * 0 = NaN, the limit and Series give 0); `fmod` and `remainder` of -3e38 by 1e-30 (torch gives NaN, the exact result is finite); `igamma`/`igammac` at 3e38 (torch gives NaN from a failed series, the value is 0 or 1); the quantile through an infinity; `cumprod` with 0 times infinity.
+- **Order of summation.** Float32 and complex64 sums, means and prefix sums over values spanning 1e-30 to 1e30 round differently. Series accumulates a float32 prefix sum in double.
+- **Documented Series choices.** `bool + bool` is arithmetic and returns int64 (torch gives logical or); `heaviside(NaN, v)` is NaN (torch gives 0); `unique` merges all NaNs into one (torch keeps each); integer `fmod`, `remainder` and `floor_divide` by a float zero on an empty tensor return float; an integer `addcmul` with a fractional value computes in float; `count(false)` is defined for boolean Series only.
+- **Torch is more permissive.** `cummax` and `cummin` along `dim=1` of a 0-d input: torch accepts it with no range check, Series requires `dim` in [-1, 0].
+- **Reference limitation.** `nanvar` and `nanstd` of a lane that holds an infinity: the independent reference drops the NaN that `inf - inf` produces, and Series reports NaN.
 
 Documented choices (compared by value only): integer true-division returns float64; `bool + bool` is arithmetic (int64);
 an integer-valued C++ double scalar keeps an integer tensor's dtype; `heaviside(NaN)` is NaN; `unique` merges NaNs (numpy), torch keeps each.
@@ -32,456 +58,458 @@ Temme/Steed expansions (J, Y, I, K) and the Hankel expansion past x = 2000.
 
 ## Per-method results
 
-| Method | Series cases | Series matches torch | Mismatches | Status | Note |
-|---|---:|---:|---:|---|---|
-| abs | 49 | 42 | 0 | pass |  |
-| acos | 28 | 28 | 0 | pass |  |
-| acosh | 28 | 28 | 0 | pass |  |
-| asin | 28 | 28 | 0 | pass |  |
-| asinh | 28 | 28 | 0 | pass |  |
-| atan | 28 | 28 | 0 | pass |  |
-| atanh | 28 | 28 | 0 | pass |  |
-| ceil | 28 | 28 | 0 | pass |  |
-| cos | 42 | 42 | 0 | pass |  |
-| cosh | 42 | 42 | 0 | pass | (2 expected torch-quirk cases) |
-| deg2rad | 28 | 28 | 0 | pass |  |
-| digamma | 14 | 14 | 0 | pass |  |
-| erf | 28 | 28 | 0 | pass |  |
-| erfc | 28 | 28 | 0 | pass |  |
-| erfinv | 14 | 14 | 0 | pass |  |
-| exp | 42 | 42 | 0 | pass | (2 expected torch-quirk cases) |
-| exp2 | 28 | 28 | 0 | pass |  |
-| expm1 | 28 | 28 | 0 | pass |  |
-| floor | 28 | 28 | 0 | pass |  |
-| frac | 14 | 14 | 0 | pass |  |
-| i0 | 28 | 28 | 0 | pass |  |
-| lgamma | 28 | 28 | 0 | pass |  |
-| log | 42 | 42 | 0 | pass |  |
-| log10 | 42 | 42 | 0 | pass |  |
-| log1p | 28 | 28 | 0 | pass |  |
-| log2 | 42 | 42 | 0 | pass |  |
-| neg | 42 | 42 | 0 | pass |  |
-| rad2deg | 28 | 28 | 0 | pass |  |
-| reciprocal | 42 | 42 | 0 | pass |  |
-| round | 28 | 28 | 0 | pass |  |
-| rsqrt | 42 | 42 | 0 | pass |  |
-| sgn | 42 | 42 | 0 | pass |  |
-| sigmoid | 28 | 28 | 0 | pass |  |
-| sign | 35 | 35 | 0 | pass |  |
-| signbit | 28 | 28 | 0 | pass |  |
-| sin | 42 | 42 | 0 | pass |  |
-| sinc | 28 | 28 | 0 | pass |  |
-| sinh | 42 | 42 | 0 | pass | (2 expected torch-quirk cases) |
-| sqrt | 42 | 42 | 0 | pass |  |
-| square | 49 | 49 | 0 | pass |  |
-| tan | 42 | 42 | 0 | pass |  |
-| tanh | 42 | 42 | 0 | pass |  |
-| trunc | 28 | 28 | 0 | pass |  |
-| positive | 42 | 42 | 0 | pass |  |
-| isnan | 49 | 49 | 0 | pass |  |
-| isinf | 49 | 49 | 0 | pass |  |
-| isfinite | 49 | 49 | 0 | pass |  |
-| isneginf | 28 | 28 | 0 | pass |  |
-| isposinf | 28 | 28 | 0 | pass |  |
-| isreal | 42 | 42 | 0 | pass |  |
-| logical_not | 35 | 35 | 0 | pass |  |
-| angle | 42 | 42 | 0 | pass |  |
-| relu | 28 | 28 | 0 | pass |  |
-| cbrt | 14 | 14 | 0 | pass |  |
-| bitwise_not | 21 | 21 | 0 | pass |  |
-| conj | 42 | 42 | 0 | pass |  |
-| real | 28 | 28 | 0 | pass |  |
-| imag | 14 | 14 | 0 | pass |  |
-| gelu | 14 | 14 | 0 | pass |  |
-| silu | 14 | 14 | 0 | pass |  |
-| mish | 14 | 14 | 0 | pass |  |
-| selu | 14 | 14 | 0 | pass |  |
-| hardswish | 14 | 14 | 0 | pass | (2 expected torch-quirk cases) |
-| hardsigmoid | 14 | 14 | 0 | pass |  |
-| softplus | 14 | 14 | 0 | pass |  |
-| add | 63 | 63 | 0 | pass | bool + bool is int64 (documented) (7 expected torch-quirk cases) |
-| sub | 54 | 54 | 0 | pass |  |
-| mul | 63 | 63 | 0 | pass |  |
-| div | 54 | 54 | 0 | pass | integer true-divide returns float64 (documented); values match (1 expected torch-quirk cases) |
-| floor_divide | 36 | 31 | 0 | pass |  |
-| remainder | 36 | 30 | 0 | pass | (1 expected torch-quirk cases) |
-| fmod | 36 | 31 | 0 | pass | (1 expected torch-quirk cases) |
-| pow | 54 | 54 | 0 | pass | (2 expected torch-quirk cases) |
-| atan2 | 27 | 27 | 0 | pass |  |
-| hypot | 18 | 18 | 0 | pass |  |
-| maximum | 45 | 45 | 0 | pass |  |
-| minimum | 45 | 45 | 0 | pass |  |
-| fmax | 27 | 27 | 0 | pass |  |
-| fmin | 27 | 27 | 0 | pass |  |
-| copysign | 27 | 27 | 0 | pass |  |
-| logaddexp | 18 | 18 | 0 | pass |  |
-| logaddexp2 | 18 | 18 | 0 | pass |  |
-| xlogy | 27 | 27 | 0 | pass |  |
-| heaviside | 36 | 36 | 0 | pass | (4 expected torch-quirk cases) |
-| nextafter | 18 | 18 | 0 | pass |  |
-| float_power | 36 | 36 | 0 | pass |  |
-| eq | 63 | 63 | 0 | pass |  |
-| ne | 63 | 63 | 0 | pass |  |
-| lt | 45 | 45 | 0 | pass |  |
-| le | 45 | 45 | 0 | pass |  |
-| gt | 45 | 45 | 0 | pass |  |
-| ge | 45 | 45 | 0 | pass |  |
-| logical_and | 45 | 45 | 0 | pass |  |
-| logical_or | 45 | 45 | 0 | pass |  |
-| logical_xor | 45 | 45 | 0 | pass |  |
-| bitwise_and | 27 | 27 | 0 | pass |  |
-| bitwise_or | 27 | 27 | 0 | pass |  |
-| bitwise_xor | 27 | 27 | 0 | pass |  |
-| gcd | 18 | 18 | 0 | pass |  |
-| lcm | 18 | 18 | 0 | pass |  |
-| igamma | 18 | 18 | 0 | pass | (1 expected torch-quirk cases) |
-| igammac | 18 | 18 | 0 | pass | (1 expected torch-quirk cases) |
-| add_s | 75 | 75 | 0 | pass |  |
-| sub_s | 60 | 60 | 0 | pass |  |
-| mul_s | 75 | 75 | 0 | pass |  |
-| div_s | 60 | 60 | 0 | pass |  |
-| floor_divide_s | 60 | 56 | 0 | pass | (2 expected torch-quirk cases) |
-| remainder_s | 60 | 56 | 0 | pass | (2 expected torch-quirk cases) |
-| fmod_s | 60 | 56 | 0 | pass | (2 expected torch-quirk cases) |
-| pow_s | 60 | 54 | 0 | pass | (2 expected torch-quirk cases) |
-| maximum_s | 75 | 75 | 0 | pass |  |
-| minimum_s | 75 | 75 | 0 | pass |  |
-| eq_s | 75 | 75 | 0 | pass |  |
-| ne_s | 75 | 75 | 0 | pass |  |
-| lt_s | 75 | 75 | 0 | pass |  |
-| le_s | 75 | 75 | 0 | pass |  |
-| gt_s | 75 | 75 | 0 | pass |  |
-| ge_s | 75 | 75 | 0 | pass |  |
-| sum_dim | 294 | 266 | 0 | pass | (4 expected torch-quirk cases) |
-| mean_dim | 168 | 152 | 0 | pass | (4 expected torch-quirk cases) |
-| amax_dim | 168 | 144 | 0 | pass |  |
-| amin_dim | 168 | 144 | 0 | pass |  |
-| all_dim | 210 | 190 | 0 | pass |  |
-| any_dim | 210 | 190 | 0 | pass |  |
-| cumsum_dim | 84 | 76 | 0 | pass | (1 expected torch-quirk cases) |
-| cumprod_dim | 84 | 76 | 0 | pass | (1 expected torch-quirk cases) |
-| var_dim | 112 | 112 | 0 | pass |  |
-| std_dim | 112 | 112 | 0 | pass |  |
-| mean_all | 14 | 14 | 0 | pass |  |
-| var_all | 28 | 28 | 0 | pass |  |
-| std_all | 28 | 28 | 0 | pass |  |
-| norm_dim | 168 | 168 | 0 | pass |  |
-| where_gt | 36 | 36 | 0 | pass |  |
-| where_scalar | 28 | 28 | 0 | pass |  |
-| clamp_mm | 42 | 42 | 0 | pass |  |
-| clamp_min_s | 28 | 28 | 0 | pass |  |
-| masked_fill_gt | 28 | 28 | 0 | pass |  |
-| sort_dim | 84 | 76 | 0 | pass |  |
-| argsort_dim | 84 | 76 | 0 | pass |  |
-| topk_dim | 112 | 88 | 0 | pass |  |
-| argmax_dim | 84 | 72 | 0 | pass |  |
-| argmin_dim | 84 | 72 | 0 | pass |  |
-| argmax_all | 28 | 24 | 0 | pass |  |
-| argmin_all | 28 | 24 | 0 | pass |  |
-| prod_dim | 126 | 114 | 0 | pass | (1 expected torch-quirk cases) |
-| prod_all | 28 | 28 | 0 | pass |  |
-| sum_all | 49 | 49 | 0 | pass | (2 expected torch-quirk cases) |
-| median_all | 28 | 28 | 0 | pass |  |
-| median_dim | 84 | 72 | 0 | pass |  |
-| nanmedian_all | 14 | 14 | 0 | pass |  |
-| quantile_q | 70 | 60 | 0 | pass |  |
-| softmax_dim | 42 | 38 | 0 | pass |  |
-| log_softmax_dim | 42 | 38 | 0 | pass |  |
-| logsumexp_dim | 42 | 38 | 0 | pass |  |
-| flip_dim | 147 | 133 | 0 | pass |  |
-| roll_dim | 252 | 216 | 0 | pass |  |
-| tril_d | 84 | 60 | 0 | pass |  |
-| triu_d | 84 | 60 | 0 | pass |  |
-| cummax_dim | 84 | 80 | 0 | pass | (4 expected torch-quirk cases) |
-| cummin_dim | 84 | 80 | 0 | pass | (4 expected torch-quirk cases) |
-| logcumsumexp_dim | 42 | 38 | 0 | pass |  |
-| diff_dim | 112 | 96 | 0 | pass |  |
-| count_nonzero_dim | 105 | 95 | 0 | pass |  |
-| nansum_dim | 42 | 38 | 0 | pass | (1 expected torch-quirk cases) |
-| nanmean_dim | 42 | 38 | 0 | pass | (1 expected torch-quirk cases) |
-| kthvalue_dim | 112 | 88 | 0 | pass |  |
-| mode_dim | 84 | 72 | 0 | pass |  |
-| unique_all | 35 | 35 | 0 | pass | (2 expected torch-quirk cases) |
-| trace_all | 28 | 12 | 0 | pass |  |
-| diag_d | 84 | 48 | 0 | pass |  |
-| matmul_s | 60 | 60 | 0 | pass |  |
-| dot_s | 12 | 12 | 0 | pass |  |
-| outer_s | 8 | 8 | 0 | pass |  |
-| tensordot_s | 4 | 2 | 0 | pass |  |
-| cross_dim | 4 | 4 | 0 | pass |  |
-| kron_s | 4 | 4 | 0 | pass |  |
-| fft_n | 252 | 252 | 0 | pass |  |
-| ifft_n | 112 | 112 | 0 | pass |  |
-| rfft_n | 84 | 84 | 0 | pass |  |
-| irfft_n | 84 | 80 | 0 | pass |  |
-| transpose_d | 147 | 119 | 0 | pass |  |
-| permute_s | 21 | 21 | 0 | pass |  |
-| flatten_s | 49 | 49 | 0 | pass |  |
-| squeeze_s | 21 | 21 | 0 | pass |  |
-| unsqueeze_d | 147 | 140 | 0 | pass |  |
-| select_d | 294 | 217 | 0 | pass |  |
-| repeat_s | 28 | 28 | 0 | pass |  |
-| index_select_d | 42 | 42 | 0 | pass |  |
-| take_s | 21 | 21 | 0 | pass |  |
-| gather_d | 14 | 14 | 0 | pass |  |
-| addcmul_s | 48 | 48 | 0 | pass | (8 expected torch-quirk cases) |
-| addcdiv_s | 24 | 24 | 0 | pass |  |
-| addmm_s | 12 | 12 | 0 | pass |  |
-| addmv_s | 6 | 6 | 0 | pass |  |
-| addr_s | 6 | 6 | 0 | pass |  |
-| bmm_s | 8 | 8 | 0 | pass |  |
-| baddbmm_s | 6 | 6 | 0 | pass |  |
-| addbmm_s | 6 | 6 | 0 | pass |  |
-| lerp_w | 72 | 72 | 0 | pass |  |
-| nan_to_num_s | 14 | 14 | 0 | pass |  |
-| logit_eps | 14 | 14 | 0 | pass |  |
-| celu_a | 28 | 28 | 0 | pass |  |
-| leaky_relu_a | 28 | 28 | 0 | pass |  |
-| threshold_s | 14 | 14 | 0 | pass |  |
-| hardshrink_l | 28 | 28 | 0 | pass |  |
-| clamp_max_s | 14 | 14 | 0 | pass |  |
-| diag_embed_d | 24 | 24 | 0 | pass |  |
-| diagflat_d | 24 | 24 | 0 | pass |  |
-| diagonal_d | 24 | 24 | 0 | pass |  |
-| dist_p | 6 | 6 | 0 | pass |  |
-| ediff1d_s | 28 | 28 | 0 | pass |  |
-| fliplr_s | 10 | 10 | 0 | pass |  |
-| flipud_s | 10 | 10 | 0 | pass |  |
-| inner_s | 2 | 2 | 0 | pass |  |
-| isclose_s | 36 | 36 | 0 | pass |  |
-| ldexp_s | 2 | 2 | 0 | pass |  |
-| moveaxis_s | 8 | 8 | 0 | pass |  |
-| swapaxes_s | 8 | 8 | 0 | pass |  |
-| t_s | 12 | 12 | 0 | pass |  |
-| ravel_s | 28 | 28 | 0 | pass |  |
-| narrow_copy_s | 56 | 40 | 0 | pass |  |
-| nonzero_s | 28 | 28 | 0 | pass |  |
-| masked_select_gt | 28 | 28 | 0 | pass |  |
-| polygamma_n | 28 | 28 | 0 | pass |  |
-| renorm_s | 4 | 4 | 0 | pass |  |
-| repeat_interleave_s | 56 | 48 | 0 | pass |  |
-| rot90_k | 40 | 40 | 0 | pass |  |
-| take_along_dim_s | 4 | 4 | 0 | pass |  |
-| unfold_s | 12 | 12 | 0 | pass |  |
-| zeta_s | 2 | 2 | 0 | pass |  |
-| bincount_s | 4 | 4 | 0 | pass |  |
-| cov_c | 8 | 8 | 0 | pass |  |
-| corrcoef_s | 2 | 2 | 0 | pass |  |
-| nanquantile_q | 56 | 48 | 0 | pass | (4 expected torch-quirk cases) |
-| index_add_d | 8 | 8 | 0 | pass |  |
-| index_fill_d | 4 | 4 | 0 | pass |  |
-| index_copy_d | 4 | 4 | 0 | pass |  |
-| select_scatter_d | 4 | 4 | 0 | pass |  |
-| slice_scatter_d | 4 | 4 | 0 | pass |  |
-| erfcinv_s | 4 | 4 | 0 | pass |  |
-| mvlgamma_p | 6 | 6 | 0 | pass |  |
-| broadcast_to_s | 12 | 12 | 0 | pass |  |
-| max_dim | 84 | 72 | 0 | pass |  |
-| min_dim | 84 | 72 | 0 | pass |  |
-| max_all | 28 | 24 | 0 | pass |  |
-| min_all | 28 | 24 | 0 | pass |  |
-| bitwise_left_shift_s | 2 | 2 | 0 | pass |  |
-| is_prime_s | 1 | 0 | 0 | pass |  |
-| beta_s | 2 | 2 | 0 | pass |  |
-| abs2_s | 36 | 36 | 0 | pass |  |
-| adjoint_s | 12 | 12 | 0 | pass |  |
-| airy_s | 12 | 12 | 0 | pass |  |
-| besseli_o | 36 | 36 | 0 | pass |  |
-| besselj_o | 36 | 36 | 0 | pass |  |
-| besselk_o | 36 | 36 | 0 | pass |  |
-| bessely_o | 36 | 36 | 0 | pass |  |
-| betaln_s | 4 | 4 | 0 | pass |  |
-| betaln_d | 2 | 2 | 0 | pass |  |
-| bitwise_right_shift_s | 2 | 2 | 0 | pass |  |
-| block_s | 8 | 8 | 0 | pass |  |
-| cartprod_s | 4 | 4 | 0 | pass |  |
-| cartprod_3 | 4 | 4 | 0 | pass |  |
-| conj_physical_s | 36 | 36 | 0 | pass |  |
-| dct_d | 12 | 12 | 0 | pass |  |
-| idct_d | 12 | 12 | 0 | pass |  |
-| dst_d | 12 | 12 | 0 | pass |  |
-| idst_d | 12 | 12 | 0 | pass |  |
-| diagonal_scatter_d | 4 | 4 | 0 | pass |  |
-| elu_a | 28 | 28 | 0 | pass |  |
-| equal_s | 12 | 12 | 0 | pass |  |
-| allclose_s | 12 | 12 | 0 | pass |  |
-| expand_s | 12 | 12 | 0 | pass |  |
-| expand_as_s | 4 | 4 | 0 | pass |  |
-| factorial_s | 2 | 2 | 0 | pass |  |
-| fftshift_s | 12 | 12 | 0 | pass |  |
-| ifftshift_s | 12 | 12 | 0 | pass |  |
-| fftshift_dims | 12 | 12 | 0 | pass |  |
-| ifftshift_dims | 12 | 12 | 0 | pass |  |
-| frexp_s | 14 | 14 | 0 | pass |  |
-| ger_s | 4 | 4 | 0 | pass |  |
-| histc_s | 12 | 12 | 0 | pass |  |
-| histogram_s | 2 | 2 | 0 | pass |  |
-| layer_norm_s | 4 | 4 | 0 | pass |  |
-| mT_s | 8 | 8 | 0 | pass |  |
-| masked_scatter_s | 4 | 4 | 0 | pass |  |
-| max_pair_d | 24 | 24 | 0 | pass |  |
-| min_pair_d | 24 | 24 | 0 | pass |  |
-| aminmax_all | 12 | 12 | 0 | pass |  |
-| aminmax_d | 24 | 24 | 0 | pass |  |
-| sort_pair_d | 32 | 0 | 0 | pass |  |
-| topk_pair_d | 16 | 16 | 0 | pass |  |
-| movedim_s | 8 | 8 | 0 | pass |  |
-| swapdims_s | 8 | 8 | 0 | pass |  |
-| nanstd_all | 14 | 14 | 0 | pass |  |
-| nanvar_all | 14 | 14 | 0 | pass |  |
-| nanvar_d | 24 | 24 | 0 | pass | (12 expected torch-quirk cases) |
-| nanstd_d | 24 | 24 | 0 | pass | (12 expected torch-quirk cases) |
-| prelu_w | 28 | 28 | 0 | pass |  |
-| prelu_t | 2 | 2 | 0 | pass |  |
-| reshape_s | 12 | 12 | 0 | pass |  |
-| scatter_d | 4 | 4 | 0 | pass |  |
-| scatter_add_d | 4 | 4 | 0 | pass |  |
-| scatter_reduce_d | 40 | 40 | 0 | pass |  |
-| scatter_reduce_sum_d | 8 | 8 | 0 | pass |  |
-| scatter_reduce_amax_d | 8 | 8 | 0 | pass |  |
-| scatter_reduce_amin_d | 8 | 8 | 0 | pass |  |
-| index_reduce_d | 16 | 16 | 0 | pass |  |
-| sum_to_size_s | 8 | 8 | 0 | pass |  |
-| unflatten_s | 8 | 8 | 0 | pass |  |
-| unbind_d | 8 | 8 | 0 | pass |  |
-| chunk_d | 24 | 24 | 0 | pass |  |
-| split_d | 24 | 24 | 0 | pass |  |
-| split_sizes_d | 8 | 8 | 0 | pass |  |
-| tensor_split_n | 24 | 24 | 0 | pass |  |
-| hsplit_n | 8 | 8 | 0 | pass |  |
-| vsplit_n | 8 | 8 | 0 | pass |  |
-| dsplit_n | 8 | 8 | 0 | pass |  |
-| pile_d | 12 | 12 | 0 | pass |  |
-| unite_d | 8 | 8 | 0 | pass |  |
-| tril_inplace | 12 | 12 | 0 | pass |  |
-| triu_inplace | 12 | 12 | 0 | pass |  |
-| where_inplace | 16 | 16 | 0 | pass |  |
-| zero_inplace | 28 | 28 | 0 | pass |  |
-| fill_inplace | 28 | 28 | 0 | pass |  |
-| fill_diagonal_inplace | 24 | 24 | 0 | pass |  |
-| logical_not_inplace | 35 | 35 | 0 | pass |  |
-| put_inplace | 8 | 8 | 0 | pass |  |
-| masked_scatter_inplace | 4 | 4 | 0 | pass |  |
-| scatter_inplace | 4 | 4 | 0 | pass |  |
-| scatter_add_inplace | 4 | 4 | 0 | pass |  |
-| scatter_reduce_inplace | 16 | 16 | 0 | pass |  |
-| abs2_inplace | 24 | 24 | 0 | pass |  |
-| conj_physical_inplace | 24 | 24 | 0 | pass |  |
-| bitwise_right_shift_inplace | 2 | 2 | 0 | pass |  |
-| elu_inplace | 28 | 28 | 0 | pass |  |
-| swapdims_inplace | 4 | 4 | 0 | pass |  |
-| index_reduce_inplace | 8 | 8 | 0 | pass |  |
-| kurtosis_all | 8 | 8 | 0 | pass |  |
-| kurtosis_d | 24 | 22 | 0 | pass |  |
-| skewness_all | 8 | 8 | 0 | pass |  |
-| skewness_d | 24 | 22 | 0 | pass |  |
-| center_all | 8 | 8 | 0 | pass |  |
-| center_d | 24 | 22 | 0 | pass |  |
-| standardize_all | 2 | 2 | 0 | pass |  |
-| standardize_d | 6 | 6 | 0 | pass |  |
-| count_s | 20 | 20 | 0 | pass | (8 expected torch-quirk cases) |
-| comp_s | 32 | 0 | 0 | pass |  |
-| setdiff1d_s | 32 | 0 | 0 | pass |  |
-| intersect1d_s | 32 | 0 | 0 | pass |  |
-| union1d_s | 32 | 0 | 0 | pass |  |
-| setxor1d_s | 32 | 0 | 0 | pass |  |
-| comp_s_u | 16 | 0 | 0 | pass |  |
-| intersection_n | 32 | 24 | 0 | pass |  |
-| unionize_n | 32 | 32 | 0 | pass |  |
-| isin_s | 24 | 24 | 0 | pass |  |
-| intersection_along_d | 32 | 32 | 0 | pass |  |
-| setdiff_along_d | 32 | 32 | 0 | pass |  |
-| setxor_along_d | 32 | 32 | 0 | pass |  |
-| unionize_along_d | 32 | 32 | 0 | pass |  |
-| cplxpair_s | 8 | 8 | 0 | pass |  |
-| hilbert_d | 16 | 16 | 0 | pass |  |
-| unwrap_d | 48 | 48 | 0 | pass |  |
-| stft_s | 12 | 12 | 0 | pass |  |
-| istft_s | 8 | 8 | 0 | pass |  |
-| grouped_sum_s | 8 | 8 | 0 | pass |  |
-| grouped_count_s | 8 | 8 | 0 | pass |  |
-| grouped_mean_s | 8 | 8 | 0 | pass |  |
-| grouped_var_s | 24 | 24 | 0 | pass |  |
-| grouped_std_s | 24 | 24 | 0 | pass |  |
-| grouped_min_s | 8 | 8 | 0 | pass |  |
-| grouped_max_s | 8 | 8 | 0 | pass |  |
-| grouped_median_s | 8 | 8 | 0 | pass |  |
-| grouped_mode_s | 8 | 8 | 0 | pass |  |
-| extract_m | 24 | 24 | 0 | pass |  |
-| index_m | 24 | 24 | 0 | pass |  |
-| extract_put_m | 24 | 24 | 0 | pass |  |
-| slice_s | 64 | 64 | 0 | pass |  |
-| pos_1 | 15 | 15 | 0 | pass |  |
-| pos_2 | 30 | 30 | 0 | pass |  |
-| pos_3 | 8 | 8 | 0 | pass |  |
-| index_put_s | 8 | 8 | 0 | pass |  |
-| index_put_inplace | 8 | 8 | 0 | pass |  |
-| factor_s | 2 | 2 | 0 | pass |  |
-| prime_s | 2 | 2 | 0 | pass |  |
-| invalid_s | 35 | 35 | 0 | pass |  |
-| invalid_index_s | 28 | 28 | 0 | pass |  |
-| op_not | 21 | 21 | 0 | pass |  |
-| op_and | 27 | 27 | 0 | pass |  |
-| op_or | 27 | 27 | 0 | pass |  |
-| op_and_inplace | 6 | 6 | 0 | pass |  |
-| op_or_inplace | 6 | 6 | 0 | pass |  |
-| threshold_inplace | 14 | 14 | 0 | pass |  |
-| traverse_slice_m | 20 | 20 | 0 | pass |  |
-| traverse_put_m | 20 | 20 | 0 | pass |  |
-| traverse_put_inplace | 20 | 20 | 0 | pass |  |
-| extract_put_inplace | 24 | 24 | 0 | pass |  |
-| rnd_bernoulli_p | 4 | 4 | 0 | pass |  |
-| rnd_bernoulli_t | 2 | 2 | 0 | pass |  |
-| rnd_bernoulli_pm | 4 | 4 | 0 | pass |  |
-| rnd_cauchy | 4 | 4 | 0 | pass |  |
-| rnd_exponential | 4 | 4 | 0 | pass |  |
-| rnd_geometric | 4 | 4 | 0 | pass |  |
-| rnd_log_normal | 4 | 4 | 0 | pass |  |
-| rnd_normal | 4 | 4 | 0 | pass |  |
-| rnd_random | 4 | 4 | 0 | pass |  |
-| rnd_uniform | 4 | 4 | 0 | pass |  |
-| rnd_rrelu | 4 | 4 | 0 | pass |  |
-| rnd_rrelu_eval | 28 | 28 | 0 | pass |  |
-| rnd_multinomial | 2 | 2 | 0 | pass |  |
-| rnd_multinomial_wo | 2 | 2 | 0 | pass |  |
-| rnd_f_rand | 4 | 4 | 0 | pass |  |
-| rnd_f_randn | 4 | 4 | 0 | pass |  |
-| rnd_f_rand_btw | 2 | 2 | 0 | pass |  |
-| rnd_f_rand_like | 4 | 4 | 0 | pass |  |
-| rnd_f_randn_like | 4 | 4 | 0 | pass |  |
-| rnd_f_normal | 4 | 4 | 0 | pass |  |
-| rnd_f_randint | 2 | 2 | 0 | pass |  |
-| rnd_f_randint_like | 2 | 2 | 0 | pass |  |
-| rnd_f_randperm | 2 | 2 | 0 | pass |  |
-| rnd_f_bernoulli | 4 | 4 | 0 | pass |  |
-| rnd_f_poisson | 4 | 4 | 0 | pass |  |
-| rnd_f_multinomial | 2 | 2 | 0 | pass |  |
-| fac_arange | 15 | 12 | 0 | pass |  |
-| fac_linspace | 16 | 16 | 0 | pass |  |
-| fac_logspace | 8 | 8 | 0 | pass |  |
-| fac_eye | 12 | 12 | 0 | pass |  |
-| fac_eye_like | 2 | 2 | 0 | pass |  |
-| fac_full | 6 | 6 | 0 | pass |  |
-| fac_full_like | 6 | 6 | 0 | pass |  |
-| fac_ones | 4 | 4 | 0 | pass |  |
-| fac_ones_like | 4 | 4 | 0 | pass |  |
-| fac_zeros | 4 | 4 | 0 | pass |  |
-| fac_zeros_like | 4 | 4 | 0 | pass |  |
-| fac_empty | 3 | 3 | 0 | pass |  |
-| fac_empty_like | 2 | 2 | 0 | pass |  |
-| fac_inf | 2 | 2 | 0 | pass |  |
-| fac_nan | 2 | 2 | 0 | pass |  |
-| fac_complex | 4 | 4 | 0 | pass |  |
-| fac_polar | 4 | 4 | 0 | pass |  |
-| fac_where | 16 | 16 | 0 | pass |  |
-| fac_branch | 6 | 6 | 0 | pass |  |
-| fac_einsum | 320 | 44 | 0 | pass |  |
-| fac_pile | 12 | 12 | 0 | pass |  |
-| fac_unite | 8 | 8 | 0 | pass |  |
-| fac_make | 3 | 3 | 0 | pass |  |
-| fac_undefined | 1 | 1 | 0 | pass |  |
-| fac_print | 2 | 2 | 0 | pass |  |
-| fac_from_host | 1 | 1 | 0 | pass |  |
+In all, 448 rows and 14 533 cases: 13 207 are the same as torch, 103 are known differences, 1 223 are rejected by torch (Series also rejects 841 of those and returns a result for 382), and there are 0 mismatches.
+
+| Method | Form | Cases | Same as torch | Known differences | Torch rejects | Series also rejects | Series returns a result | Mismatches | Status |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| abs |  | 49 | 42 | 0 | 7 | 7 | 0 | 0 | pass |
+| acos |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| acosh |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| asin |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| asinh |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| atan |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| atanh |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| ceil |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| cos |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| cosh |  | 42 | 40 | 2 | 0 | 0 | 0 | 0 | pass |
+| deg2rad |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| digamma |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| erf |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| erfc |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| erfinv |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| exp |  | 42 | 40 | 2 | 0 | 0 | 0 | 0 | pass |
+| exp2 |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| expm1 |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| floor |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| frac |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| i0 |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| lgamma |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| log |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| log10 |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| log1p |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| log2 |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| neg |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| rad2deg |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| reciprocal |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| round |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| rsqrt |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| sgn |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| sigmoid |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| sign |  | 35 | 35 | 0 | 0 | 0 | 0 | 0 | pass |
+| signbit |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| sin |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| sinc |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| sinh |  | 42 | 40 | 2 | 0 | 0 | 0 | 0 | pass |
+| sqrt |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| square |  | 49 | 49 | 0 | 0 | 0 | 0 | 0 | pass |
+| tan |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| tanh |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| trunc |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| positive |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| isnan |  | 49 | 49 | 0 | 0 | 0 | 0 | 0 | pass |
+| isinf |  | 49 | 49 | 0 | 0 | 0 | 0 | 0 | pass |
+| isfinite |  | 49 | 49 | 0 | 0 | 0 | 0 | 0 | pass |
+| isneginf |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| isposinf |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| isreal |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| logical_not |  | 35 | 35 | 0 | 0 | 0 | 0 | 0 | pass |
+| angle |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| relu |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| cbrt |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| bitwise_not |  | 21 | 21 | 0 | 0 | 0 | 0 | 0 | pass |
+| conj |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| real |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| imag |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| gelu |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| silu |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| mish |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| selu |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| hardswish |  | 14 | 12 | 2 | 0 | 0 | 0 | 0 | pass |
+| hardsigmoid |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| softplus |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| add |  | 63 | 56 | 7 | 0 | 0 | 0 | 0 | pass |
+| sub |  | 54 | 54 | 0 | 0 | 0 | 0 | 0 | pass |
+| mul |  | 63 | 63 | 0 | 0 | 0 | 0 | 0 | pass |
+| div |  | 54 | 53 | 1 | 0 | 0 | 0 | 0 | pass |
+| floor_divide |  | 36 | 31 | 0 | 5 | 0 | 5 | 0 | pass |
+| remainder |  | 36 | 29 | 1 | 6 | 0 | 6 | 0 | pass |
+| fmod |  | 36 | 30 | 1 | 5 | 0 | 5 | 0 | pass |
+| pow |  | 54 | 52 | 2 | 0 | 0 | 0 | 0 | pass |
+| atan2 |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| hypot |  | 18 | 18 | 0 | 0 | 0 | 0 | 0 | pass |
+| maximum |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| minimum |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| fmax |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| fmin |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| copysign |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| logaddexp |  | 18 | 18 | 0 | 0 | 0 | 0 | 0 | pass |
+| logaddexp2 |  | 18 | 18 | 0 | 0 | 0 | 0 | 0 | pass |
+| xlogy |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| heaviside |  | 36 | 32 | 4 | 0 | 0 | 0 | 0 | pass |
+| nextafter |  | 18 | 18 | 0 | 0 | 0 | 0 | 0 | pass |
+| float_power |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| eq |  | 63 | 63 | 0 | 0 | 0 | 0 | 0 | pass |
+| ne |  | 63 | 63 | 0 | 0 | 0 | 0 | 0 | pass |
+| lt |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| le |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| gt |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| ge |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| logical_and |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| logical_or |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| logical_xor |  | 45 | 45 | 0 | 0 | 0 | 0 | 0 | pass |
+| bitwise_and |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| bitwise_or |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| bitwise_xor |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| gcd |  | 18 | 18 | 0 | 0 | 0 | 0 | 0 | pass |
+| lcm |  | 18 | 18 | 0 | 0 | 0 | 0 | 0 | pass |
+| igamma |  | 18 | 17 | 1 | 0 | 0 | 0 | 0 | pass |
+| igammac |  | 18 | 17 | 1 | 0 | 0 | 0 | 0 | pass |
+| add | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| sub | number as second operand | 60 | 60 | 0 | 0 | 0 | 0 | 0 | pass |
+| mul | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| div | number as second operand | 60 | 60 | 0 | 0 | 0 | 0 | 0 | pass |
+| floor_divide | number as second operand | 60 | 54 | 2 | 4 | 0 | 4 | 0 | pass |
+| remainder | number as second operand | 60 | 54 | 2 | 4 | 0 | 4 | 0 | pass |
+| fmod | number as second operand | 60 | 54 | 2 | 4 | 0 | 4 | 0 | pass |
+| pow | number as second operand | 60 | 52 | 2 | 6 | 0 | 6 | 0 | pass |
+| maximum | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| minimum | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| eq | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| ne | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| lt | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| le | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| gt | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| ge | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
+| sum | along a dim | 294 | 262 | 4 | 28 | 14 | 14 | 0 | pass |
+| mean | along a dim | 168 | 148 | 4 | 16 | 8 | 8 | 0 | pass |
+| amax | along a dim | 168 | 144 | 0 | 24 | 8 | 16 | 0 | pass |
+| amin | along a dim | 168 | 144 | 0 | 24 | 8 | 16 | 0 | pass |
+| all | along a dim | 210 | 190 | 0 | 20 | 10 | 10 | 0 | pass |
+| any | along a dim | 210 | 190 | 0 | 20 | 10 | 10 | 0 | pass |
+| cumsum | along a dim | 84 | 75 | 1 | 8 | 8 | 0 | 0 | pass |
+| cumprod | along a dim | 84 | 75 | 1 | 8 | 8 | 0 | 0 | pass |
+| var | along a dim | 112 | 112 | 0 | 0 | 0 | 0 | 0 | pass |
+| std | along a dim | 112 | 112 | 0 | 0 | 0 | 0 | 0 | pass |
+| mean_all |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| var_all |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| std_all |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| norm | along a dim | 168 | 168 | 0 | 0 | 0 | 0 | 0 | pass |
+| where_gt |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| where_scalar |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| clamp_mm |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| clamp_min |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| masked_fill_gt |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| sort | along a dim | 84 | 76 | 0 | 8 | 8 | 0 | 0 | pass |
+| argsort | along a dim | 84 | 76 | 0 | 8 | 8 | 0 | 0 | pass |
+| topk | along a dim | 112 | 88 | 0 | 24 | 24 | 0 | 0 | pass |
+| argmax | along a dim | 84 | 72 | 0 | 12 | 8 | 4 | 0 | pass |
+| argmin | along a dim | 84 | 72 | 0 | 12 | 8 | 4 | 0 | pass |
+| argmax_all |  | 28 | 24 | 0 | 4 | 4 | 0 | 0 | pass |
+| argmin_all |  | 28 | 24 | 0 | 4 | 4 | 0 | 0 | pass |
+| prod | along a dim | 126 | 113 | 1 | 12 | 6 | 6 | 0 | pass |
+| prod_all |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| sum_all |  | 49 | 47 | 2 | 0 | 0 | 0 | 0 | pass |
+| median_all |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| median | along a dim | 84 | 72 | 0 | 12 | 12 | 0 | 0 | pass |
+| nanmedian_all |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| quantile_q |  | 70 | 60 | 0 | 10 | 10 | 0 | 0 | pass |
+| softmax | along a dim | 42 | 38 | 0 | 4 | 2 | 2 | 0 | pass |
+| log_softmax | along a dim | 42 | 38 | 0 | 4 | 2 | 2 | 0 | pass |
+| logsumexp | along a dim | 42 | 38 | 0 | 4 | 4 | 0 | 0 | pass |
+| flip | along a dim | 147 | 133 | 0 | 14 | 14 | 0 | 0 | pass |
+| roll | along a dim | 252 | 216 | 0 | 36 | 36 | 0 | 0 | pass |
+| tril_d |  | 84 | 60 | 0 | 24 | 24 | 0 | 0 | pass |
+| triu_d |  | 84 | 60 | 0 | 24 | 24 | 0 | 0 | pass |
+| cummax | along a dim | 84 | 76 | 4 | 4 | 4 | 0 | 0 | pass |
+| cummin | along a dim | 84 | 76 | 4 | 4 | 4 | 0 | 0 | pass |
+| logcumsumexp | along a dim | 42 | 38 | 0 | 4 | 4 | 0 | 0 | pass |
+| diff | along a dim | 112 | 96 | 0 | 16 | 16 | 0 | 0 | pass |
+| count_nonzero | along a dim | 105 | 95 | 0 | 10 | 10 | 0 | 0 | pass |
+| nansum | along a dim | 42 | 37 | 1 | 4 | 2 | 2 | 0 | pass |
+| nanmean | along a dim | 42 | 37 | 1 | 4 | 2 | 2 | 0 | pass |
+| kthvalue | along a dim | 112 | 88 | 0 | 24 | 24 | 0 | 0 | pass |
+| mode | along a dim | 84 | 72 | 0 | 12 | 12 | 0 | 0 | pass |
+| unique_all |  | 35 | 33 | 2 | 0 | 0 | 0 | 0 | pass |
+| trace_all |  | 28 | 12 | 0 | 16 | 8 | 8 | 0 | pass |
+| diag_d |  | 84 | 48 | 0 | 36 | 36 | 0 | 0 | pass |
+| matmul |  | 60 | 60 | 0 | 0 | 0 | 0 | 0 | pass |
+| dot |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| outer |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| tensordot |  | 4 | 2 | 0 | 2 | 2 | 0 | 0 | pass |
+| cross | along a dim | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| kron |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| fft_n |  | 252 | 252 | 0 | 0 | 0 | 0 | 0 | pass |
+| ifft_n |  | 112 | 112 | 0 | 0 | 0 | 0 | 0 | pass |
+| rfft_n |  | 84 | 84 | 0 | 0 | 0 | 0 | 0 | pass |
+| irfft_n |  | 84 | 80 | 0 | 4 | 4 | 0 | 0 | pass |
+| transpose_d |  | 147 | 119 | 0 | 28 | 28 | 0 | 0 | pass |
+| permute |  | 21 | 21 | 0 | 0 | 0 | 0 | 0 | pass |
+| flatten |  | 49 | 49 | 0 | 0 | 0 | 0 | 0 | pass |
+| squeeze |  | 21 | 21 | 0 | 0 | 0 | 0 | 0 | pass |
+| unsqueeze_d |  | 147 | 140 | 0 | 7 | 7 | 0 | 0 | pass |
+| select_d |  | 294 | 217 | 0 | 77 | 77 | 0 | 0 | pass |
+| repeat |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| index_select_d |  | 42 | 42 | 0 | 0 | 0 | 0 | 0 | pass |
+| take |  | 21 | 21 | 0 | 0 | 0 | 0 | 0 | pass |
+| gather_d |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| addcmul |  | 48 | 40 | 8 | 0 | 0 | 0 | 0 | pass |
+| addcdiv |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| addmm |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| addmv |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| addr |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| bmm |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| baddbmm |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| addbmm |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| lerp_w |  | 72 | 72 | 0 | 0 | 0 | 0 | 0 | pass |
+| nan_to_num |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| logit_eps |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| celu_a |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| leaky_relu_a |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| threshold |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| hardshrink_l |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| clamp_max |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| diag_embed_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| diagflat_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| diagonal_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| dist_p |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| ediff1d |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| fliplr |  | 10 | 10 | 0 | 0 | 0 | 0 | 0 | pass |
+| flipud |  | 10 | 10 | 0 | 0 | 0 | 0 | 0 | pass |
+| inner |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| isclose |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| ldexp |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| moveaxis |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| swapaxes |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| t |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| ravel |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| narrow_copy |  | 56 | 40 | 0 | 16 | 16 | 0 | 0 | pass |
+| nonzero |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| masked_select_gt |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| polygamma_n |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| renorm |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| repeat_interleave |  | 56 | 48 | 0 | 8 | 8 | 0 | 0 | pass |
+| rot90_k |  | 40 | 40 | 0 | 0 | 0 | 0 | 0 | pass |
+| take_along_dim |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| unfold |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| zeta |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| bincount |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| cov_c |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| corrcoef |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| nanquantile_q |  | 56 | 44 | 4 | 8 | 8 | 0 | 0 | pass |
+| index_add_d |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| index_fill_d |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| index_copy_d |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| select_scatter_d |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| slice_scatter_d |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| erfcinv |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| mvlgamma_p |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| broadcast_to |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| max | along a dim | 84 | 72 | 0 | 12 | 4 | 8 | 0 | pass |
+| min | along a dim | 84 | 72 | 0 | 12 | 4 | 8 | 0 | pass |
+| max_all |  | 28 | 24 | 0 | 4 | 0 | 4 | 0 | pass |
+| min_all |  | 28 | 24 | 0 | 4 | 0 | 4 | 0 | pass |
+| bitwise_left_shift |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| is_prime |  | 1 | 0 | 0 | 1 | 0 | 1 | 0 | pass |
+| beta |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| abs2 |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| adjoint |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| airy |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| besseli_o |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| besselj_o |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| besselk_o |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| bessely_o |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| betaln |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| betaln_d |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| bitwise_right_shift |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| block |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| cartprod |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| cartprod_3 |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| conj_physical |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
+| dct_d |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| idct_d |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| dst_d |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| idst_d |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| diagonal_scatter_d |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| elu_a |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| equal |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| allclose |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| expand |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| expand_as |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| factorial |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| fftshift |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| ifftshift |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| fftshift_dims |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| ifftshift_dims |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| frexp |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| ger |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| histc |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| histogram |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| layer_norm |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| mT |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| masked_scatter |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| max_pair_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| min_pair_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| aminmax_all |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| aminmax_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| sort_pair_d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
+| topk_pair_d |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
+| movedim |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| swapdims |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| nanstd_all |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| nanvar_all |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| nanvar_d |  | 24 | 12 | 12 | 0 | 0 | 0 | 0 | pass |
+| nanstd_d |  | 24 | 12 | 12 | 0 | 0 | 0 | 0 | pass |
+| prelu_w |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| prelu_t |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| reshape |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_d |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_add_d |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_reduce_d |  | 40 | 40 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_reduce_sum_d |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_reduce_amax_d |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_reduce_amin_d |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| index_reduce_d |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
+| sum_to_size |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| unflatten |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| unbind_d |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| chunk_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| split_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| split_sizes_d |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| tensor_split_n |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| hsplit_n |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| vsplit_n |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| dsplit_n |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| pile_d |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| unite_d |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| tril_inplace |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| triu_inplace |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| where_inplace |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
+| zero_inplace |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| fill_inplace |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| fill_diagonal_inplace |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| logical_not_inplace |  | 35 | 35 | 0 | 0 | 0 | 0 | 0 | pass |
+| put_inplace |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| masked_scatter_inplace |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_inplace |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_add_inplace |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| scatter_reduce_inplace |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
+| abs2_inplace |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| conj_physical_inplace |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| bitwise_right_shift_inplace |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| elu_inplace |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| swapdims_inplace |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| index_reduce_inplace |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| kurtosis_all |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| kurtosis_d |  | 24 | 22 | 0 | 2 | 2 | 0 | 0 | pass |
+| skewness_all |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| skewness_d |  | 24 | 22 | 0 | 2 | 2 | 0 | 0 | pass |
+| center_all |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| center_d |  | 24 | 22 | 0 | 2 | 2 | 0 | 0 | pass |
+| standardize_all |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| standardize_d |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| count |  | 20 | 12 | 8 | 0 | 0 | 0 | 0 | pass |
+| comp |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
+| setdiff1d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
+| intersect1d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
+| union1d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
+| setxor1d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
+| comp_s_u |  | 16 | 0 | 0 | 16 | 0 | 16 | 0 | pass |
+| intersection_n |  | 32 | 24 | 0 | 8 | 0 | 8 | 0 | pass |
+| unionize_n |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| isin |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| intersection_along_d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| setdiff_along_d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| setxor_along_d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| unionize_along_d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| cplxpair |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| hilbert_d |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
+| unwrap_d |  | 48 | 48 | 0 | 0 | 0 | 0 | 0 | pass |
+| stft |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| istft |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_sum |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_count |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_mean |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_var |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_std |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_min |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_max |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_median |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| grouped_mode |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| extract_m |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| index_m |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| extract_put_m |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| slice |  | 64 | 64 | 0 | 0 | 0 | 0 | 0 | pass |
+| pos_1 |  | 15 | 15 | 0 | 0 | 0 | 0 | 0 | pass |
+| pos_2 |  | 30 | 30 | 0 | 0 | 0 | 0 | 0 | pass |
+| pos_3 |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| index_put |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| index_put_inplace |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| factor |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| prime |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| invalid |  | 35 | 35 | 0 | 0 | 0 | 0 | 0 | pass |
+| invalid_index |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| op_not |  | 21 | 21 | 0 | 0 | 0 | 0 | 0 | pass |
+| op_and |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| op_or |  | 27 | 27 | 0 | 0 | 0 | 0 | 0 | pass |
+| op_and_inplace |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| op_or_inplace |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| threshold_inplace |  | 14 | 14 | 0 | 0 | 0 | 0 | 0 | pass |
+| traverse_slice_m |  | 20 | 20 | 0 | 0 | 0 | 0 | 0 | pass |
+| traverse_put_m |  | 20 | 20 | 0 | 0 | 0 | 0 | 0 | pass |
+| traverse_put_inplace |  | 20 | 20 | 0 | 0 | 0 | 0 | 0 | pass |
+| extract_put_inplace |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_bernoulli_p |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_bernoulli_t |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_bernoulli_pm |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_cauchy |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_exponential |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_geometric |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_log_normal |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_normal |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_random |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_uniform |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_rrelu |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_rrelu_eval |  | 28 | 28 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_multinomial |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_multinomial_wo |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_rand |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_randn |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_rand_btw |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_rand_like |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_randn_like |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_normal |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_randint |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_randint_like |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_randperm |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_bernoulli |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_poisson |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| rnd_f_multinomial |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_arange |  | 15 | 12 | 0 | 3 | 0 | 3 | 0 | pass |
+| fac_linspace |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_logspace |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_eye |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_eye_like |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_full |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_full_like |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_ones |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_ones_like |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_zeros |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_zeros_like |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_empty |  | 3 | 3 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_empty_like |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_inf |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_nan |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_complex |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_polar |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_where |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_branch |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_einsum |  | 320 | 44 | 0 | 276 | 276 | 0 | 0 | pass |
+| fac_pile |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_unite |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_make |  | 3 | 3 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_undefined |  | 1 | 1 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_print |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
+| fac_from_host |  | 1 | 1 | 0 | 0 | 0 | 0 | 0 | pass |
 
 ## Checklist of the documented surface
 

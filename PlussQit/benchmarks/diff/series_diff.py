@@ -1053,13 +1053,28 @@ def main():
         elif msgs: st["bad"].append((tag, msgs[0]))
         else: st["ok"] += 1
 
-    lines = ["| Method | Series cases | Series matches torch | Mismatches | Status | Note |", "|---|---:|---:|---:|---|---|"]
+    scalar_forms = {"add", "sub", "mul", "div", "pow", "remainder", "fmod", "floor_divide", "eq", "ne", "lt", "le", "gt", "ge", "maximum", "minimum"}
+
+    def public_name(op):
+        # The harness names its entries add_s (a number as the second operand) and sum_dim (a dim argument);
+        # the report shows the method name and the form.
+        if op.endswith("_s") and op[:-2] in scalar_forms: return op[:-2], "number as second operand"
+        if op.endswith("_s"): return op[:-2], ""
+        if op.endswith("_dim"): return op[:-4], "along a dim"
+        return op, ""
+
+    lines = ["| Method | Form | Cases | Same as torch | Known differences | Torch rejects | Series also rejects | Series returns a result | Mismatches | Status |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|---|"]
+    entries = []
     for op, st in per_op.items():
         if st.get("unreg") and not st["total"]:
             continue
         status = "pass" if not st["bad"] else "open"
-        note = NOTES.get(op, "") + (f" ({st['expected']} expected torch-quirk cases)" if st.get("expected") else "")
-        lines.append(f"| {op} | {st['total']} | {st['ok']} | {len(st['bad'])} | {status} | {note.strip()} |")
+        known = st.get("expected", 0)
+        name, form = public_name(op)
+        entries.append(op)
+        lines.append(f"| {name} | {form} | {st['total']} | {st['ok'] - known} | {known} | {st['tref']} | {st['tref'] - st['lenient']} | {st['lenient']} | {len(st['bad'])} | {status} |")
+    if opt("--out"): open(opt("--out") + ".entries", "w").write("\n".join(entries) + "\n")
     detail = ["", "## Mismatches", ""]
     for op, st in per_op.items():
         if st["bad"]:
