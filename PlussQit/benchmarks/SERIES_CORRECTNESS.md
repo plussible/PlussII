@@ -60,7 +60,7 @@ Temme/Steed expansions (J, Y, I, K) and the Hankel expansion past x = 2000.
 
 ## Per-method results
 
-In all, 448 rows and 14 257 cases: 13 424 are the same as torch, 103 are known differences, 730 are rejected by torch (Series also rejects 565 of those and returns a result for 165), and there are 0 mismatches.
+In all, 448 rows and 14 257 cases: 13 424 are the same as torch, 103 are known differences, 730 are rejected by torch (Series also rejects 597 of those and returns a result for 133), and there are 0 mismatches.
 
 | Method | Form | Cases | Same as torch | Known differences | Torch rejects | Series also rejects | Series returns a result | Mismatches | Status |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -184,8 +184,8 @@ In all, 448 rows and 14 257 cases: 13 424 are the same as torch, 103 are known d
 | ge | number as second operand | 75 | 75 | 0 | 0 | 0 | 0 | 0 | pass |
 | sum | along a dim | 294 | 262 | 4 | 28 | 14 | 14 | 0 | pass |
 | mean | along a dim | 168 | 148 | 4 | 16 | 8 | 8 | 0 | pass |
-| amax | along a dim | 168 | 144 | 0 | 24 | 8 | 16 | 0 | pass |
-| amin | along a dim | 168 | 144 | 0 | 24 | 8 | 16 | 0 | pass |
+| amax | along a dim | 168 | 144 | 0 | 24 | 16 | 8 | 0 | pass |
+| amin | along a dim | 168 | 144 | 0 | 24 | 16 | 8 | 0 | pass |
 | all | along a dim | 210 | 190 | 0 | 20 | 10 | 10 | 0 | pass |
 | any | along a dim | 210 | 190 | 0 | 20 | 10 | 10 | 0 | pass |
 | cumsum | along a dim | 84 | 75 | 1 | 8 | 8 | 0 | 0 | pass |
@@ -306,10 +306,10 @@ In all, 448 rows and 14 257 cases: 13 424 are the same as torch, 103 are known d
 | erfcinv |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
 | mvlgamma_p |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
 | broadcast_to |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
-| max | along a dim | 84 | 72 | 0 | 12 | 4 | 8 | 0 | pass |
-| min | along a dim | 84 | 72 | 0 | 12 | 4 | 8 | 0 | pass |
-| max_all |  | 28 | 24 | 0 | 4 | 0 | 4 | 0 | pass |
-| min_all |  | 28 | 24 | 0 | 4 | 0 | 4 | 0 | pass |
+| max | along a dim | 84 | 72 | 0 | 12 | 8 | 4 | 0 | pass |
+| min | along a dim | 84 | 72 | 0 | 12 | 8 | 4 | 0 | pass |
+| max_all |  | 28 | 24 | 0 | 4 | 4 | 0 | 0 | pass |
+| min_all |  | 28 | 24 | 0 | 4 | 4 | 0 | 0 | pass |
 | bitwise_left_shift |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
 | is_prime |  | 1 | 1 | 0 | 0 | 0 | 0 | 0 | pass |
 | beta |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
