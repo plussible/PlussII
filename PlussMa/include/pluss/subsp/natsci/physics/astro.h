@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 #include <string>
@@ -200,7 +201,10 @@ inline Series dot(const Series &lhs, const Series &rhs) {
 inline Series wrap(const Series &angle) {
   constexpr double tau = 2.0 * std::numbers::pi;
   const Series reduced = angle.remainder(tau);
-  return pluss::series::where(reduced.lt(0.0), reduced.add(tau), reduced);
+  const Series turned = pluss::series::where(reduced.lt(0.0), reduced.add(tau), reduced);
+  // An angle a rounding error below a full turn is the start of the turn, so that the result stays in [0, tau).
+  constexpr double full_turn = tau * (1.0 - 4.0 * std::numeric_limits<double>::epsilon());
+  return pluss::series::where(turned.lt(full_turn), turned, pluss::series::zeros_like(turned));
 }
 
 inline Series safe_den(const Series &value, const Series &valid) {
