@@ -200,3 +200,21 @@ TEST_CASE("series parity: relu passes NaN through and zeroes negatives for float
   CHECK(d[1] == 0.0);
   CHECK(d[2] == 2.0);
 }
+
+TEST_CASE("series parity: MPS follows the CPU dtype rules and accepts a longer masked_scatter_ source", "[series][parity][mps]") {
+  if (!pluss::mps::is_ready()) { SUCCEED("MPS runtime unavailable"); return; }
+  const auto i = pluss::make_series(std::vector<std::int32_t>{1, 2, 3, 2}, {2, 2}).to(pluss::Platform::MPS);
+  CHECK(std::string(i.sum().dtype().name) == "int64");
+  CHECK(std::string(i.sum(1).dtype().name) == "int64");
+  CHECK(std::string(i.prod(1).dtype().name) == "int64");
+  CHECK(std::string(i.unique().dtype().name) == "int32");
+  const auto f = pluss::make_series(std::vector<float>{1.0f, 2.0f, 2.0f, 5.0f}, {4}).to(pluss::Platform::MPS);
+  CHECK(std::string(f.quantile(0.5).dtype().name) == "float32");
+  CHECK(std::string(f.nanquantile(0.5).dtype().name) == "float32");
+  CHECK(f.mode(0).platform() == pluss::Platform::MPS);
+  CHECK(f.mode(0).to(pluss::Platform::CPU).item<float>() == 2.0f);
+  auto t = pluss::make_series(std::vector<float>{0.0f, 0.0f, 0.0f}, {3}).to(pluss::Platform::MPS);
+  const auto mask = pluss::make_series(std::vector<float>{1.0f, 0.0f, 1.0f}, {3}).to(pluss::Platform::MPS).gt(0.5);
+  t.masked_scatter_(mask, f);
+  CHECK(t.to(pluss::Platform::CPU).host<float>() == std::vector<float>{1.0f, 0.0f, 2.0f});
+}

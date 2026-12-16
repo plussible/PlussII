@@ -2655,7 +2655,7 @@ Series mps_int_floor_divide(const Series& a, const Series& b) {
 
 Series sum(const Series& a) {
   PLUSS_CHECK(a.defined(), "sum: undefined");
-  if (a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+  if (a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
     return sum(a.to(ScalarType::Int64));  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
@@ -2738,7 +2738,7 @@ Series sum(const Series& a) {
 Series sum(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "sum: undefined");
   if (a.dim() == 0) {
-    const bool widen_int = a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool ||
+    const bool widen_int = a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool ||
                            (dtype_of(a.scalar_type()).is_integral() && a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64));
     Series out = widen_int ? a.to(ScalarType::Int64) : a.clone();
     maybe_link_unary_op_(out, a, [](const Series& g) { return g; });
@@ -2748,7 +2748,7 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
   if (aa.scalar_type() == ScalarType::Bool) {
     // Bool sum is a count reduction.
     aa = aa.to(ScalarType::Int64);
-  } else if (aa.platform() == Platform::CPU && dtype_of(aa.scalar_type()).is_integral() && aa.scalar_type() != ScalarType::Int64 &&
+  } else if (aa.platform() != Platform::CUDA && dtype_of(aa.scalar_type()).is_integral() && aa.scalar_type() != ScalarType::Int64 &&
              aa.scalar_type() != ScalarType::UInt64) {
     aa = aa.to(ScalarType::Int64);  // integer sums accumulate and return int64, as in ATen
   }
@@ -2875,7 +2875,7 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
 
 Series prod(const Series& a) {
   PLUSS_CHECK(a.defined(), "prod: undefined");
-  if (a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+  if (a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
     return prod(a.to(ScalarType::Int64));  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
@@ -2919,7 +2919,7 @@ Series prod(const Series& a) {
 
 Series prod(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "prod: undefined");
-  if (a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+  if (a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
     return prod(a.to(ScalarType::Int64), dim, keepdim);  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
@@ -5618,7 +5618,9 @@ Series& masked_scatter_(Series& a, const Series& mask, const Series& src) {
     }
     const Series idx = nz2d.to(Platform::CPU).squeeze(-1).contiguous().to(Platform::MPS);
     const std::array<std::int64_t, 1> src_shape{{count}};
-    const Series ss = src.contiguous().to(a.scalar_type()).reshape(std::span<const std::int64_t>(src_shape.data(), src_shape.size()));
+    const std::array<std::int64_t, 1> all_shape{{src.numel()}};  // a longer source gives its first `count` elements
+    const Series ss = src.contiguous().reshape(std::span<const std::int64_t>(all_shape.data(), all_shape.size()))
+                          .slice(0, 0, count).contiguous().to(a.scalar_type()).reshape(std::span<const std::int64_t>(src_shape.data(), src_shape.size()));
     Series a_flat = a.reshape(std::span<const std::int64_t>(flat_shape.data(), flat_shape.size()));
     a_flat = scatter(a_flat, 0, idx, ss);
     (void)static_cast<const Series&>(a_flat).raw_data();
@@ -5686,7 +5688,7 @@ static std::int64_t read_i64_element(const Series& x, std::int64_t i) {
 }
 
 Series unique(const Series& a, bool sorted) {
-  if (a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+  if (a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64)))  // the values keep the input's integer dtype (as ATen)
     return unique(a.to(ScalarType::Int64), sorted).to(a.scalar_type());
   if (a.platform() == Platform::CUDA) {

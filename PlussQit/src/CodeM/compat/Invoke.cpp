@@ -7231,6 +7231,15 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
         return r.scalar_type() == ScalarType::Float64 ? r.to(self.scalar_type()) : r;
       }
     }
+    // quantile and mode select with a float64 sort, which not every device has: run on the host and move the result back.
+    if (self.defined() && self.platform() != Platform::CPU && (op == "quantile" || op == "nanquantile" || op == "mode")) {
+      Series r = pluss::series::undefined();
+      {
+        ops_internal::PlatformScope host_scope(Platform::CPU);
+        r = invoke_any(op, self.to(Platform::CPU), args);
+      }
+      return r.to(self.platform());
+    }
     // Integer median and mode select an existing element: compute in double, return the integer dtype (exact below 2^53).
     if (self.defined() && dtype_of(self.scalar_type()).is_integral() && self.platform() == Platform::CPU) {
       static const std::unordered_set<std::string_view> int_select = {"median", "mode"};
