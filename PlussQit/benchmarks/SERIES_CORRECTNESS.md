@@ -1,12 +1,14 @@
 # Series correctness against torch
 
+These results are for the **CPU**, measured on macOS. The GPU platforms (MPS, CUDA) are not covered by this report.
+
 Differential check of `pluss::Series` against torch (ATen semantics are the reference; where torch and numpy disagree Series follows torch).
 Identical inputs (generated once in numpy) go to both; result dtype, shape and values are compared with tolerances scaled to the dtype.
 Inputs per method and dtype (float32, float64, int32/int64, bool, complex where supported): random normal values, an edge set
 (NaN, +-inf, +-0, 1e+-30, negatives into sqrt/log/pow), empty, single element, 0-d, broadcasting, transposed and stride-2 views;
 reductions and scans also run every dim (0, 1, -1) with keepdim on and off, var/std both ddof values, and the ordering ops use a stable reference.
 
-**Status: complete for the documented surface.** 448 harness entries (14 533 cases) cover unary, binary, scalar-operand, reduction, scan, ordering, selection, linear-algebra, transform, signal, set, grouped, indexing, in-place, factory and random-generation methods; none has an unexplained mismatch. Random generators are checked against their distributions (Kolmogorov-Smirnov for continuous laws, chi-square for discrete ones) rather than element by element. The checklist at the end lists every documented page and how it was checked. Totals: n/a 51, pass 391, unverified 2 (of 444 pages)
+**Status: complete for the documented surface.** 448 harness entries (14 257 cases) cover unary, binary, scalar-operand, reduction, scan, ordering, selection, linear-algebra, transform, signal, set, grouped, indexing, in-place, factory and random-generation methods; none has an unexplained mismatch. Random generators are checked against their distributions (Kolmogorov-Smirnov for continuous laws, chi-square for discrete ones) rather than element by element. The checklist at the end lists every documented page and how it was checked. Totals: n/a 51, pass 391, unverified 2 (of 444 pages)
 
 Reproduce:
 
@@ -58,7 +60,7 @@ Temme/Steed expansions (J, Y, I, K) and the Hankel expansion past x = 2000.
 
 ## Per-method results
 
-In all, 448 rows and 14 533 cases: 13 207 are the same as torch, 103 are known differences, 1 223 are rejected by torch (Series also rejects 841 of those and returns a result for 382), and there are 0 mismatches.
+In all, 448 rows and 14 257 cases: 13 424 are the same as torch, 103 are known differences, 730 are rejected by torch (Series also rejects 565 of those and returns a result for 165), and there are 0 mismatches.
 
 | Method | Form | Cases | Same as torch | Known differences | Torch rejects | Series also rejects | Series returns a result | Mismatches | Status |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -309,7 +311,7 @@ In all, 448 rows and 14 533 cases: 13 207 are the same as torch, 103 are known d
 | max_all |  | 28 | 24 | 0 | 4 | 0 | 4 | 0 | pass |
 | min_all |  | 28 | 24 | 0 | 4 | 0 | 4 | 0 | pass |
 | bitwise_left_shift |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
-| is_prime |  | 1 | 0 | 0 | 1 | 0 | 1 | 0 | pass |
+| is_prime |  | 1 | 1 | 0 | 0 | 0 | 0 | 0 | pass |
 | beta |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
 | abs2 |  | 36 | 36 | 0 | 0 | 0 | 0 | 0 | pass |
 | adjoint |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
@@ -351,7 +353,7 @@ In all, 448 rows and 14 533 cases: 13 207 are the same as torch, 103 are known d
 | min_pair_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
 | aminmax_all |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
 | aminmax_d |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
-| sort_pair_d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
+| sort_pair_d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
 | topk_pair_d |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
 | movedim |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
 | swapdims |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
@@ -408,13 +410,13 @@ In all, 448 rows and 14 533 cases: 13 207 are the same as torch, 103 are known d
 | standardize_all |  | 2 | 2 | 0 | 0 | 0 | 0 | 0 | pass |
 | standardize_d |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
 | count |  | 20 | 12 | 8 | 0 | 0 | 0 | 0 | pass |
-| comp |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
-| setdiff1d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
-| intersect1d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
-| union1d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
-| setxor1d |  | 32 | 0 | 0 | 32 | 0 | 32 | 0 | pass |
-| comp_s_u |  | 16 | 0 | 0 | 16 | 0 | 16 | 0 | pass |
-| intersection_n |  | 32 | 24 | 0 | 8 | 0 | 8 | 0 | pass |
+| comp |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| setdiff1d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| intersect1d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| union1d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| setxor1d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
+| comp_s_u |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
+| intersection_n |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
 | unionize_n |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
 | isin |  | 24 | 24 | 0 | 0 | 0 | 0 | 0 | pass |
 | intersection_along_d |  | 32 | 32 | 0 | 0 | 0 | 0 | 0 | pass |
@@ -503,7 +505,7 @@ In all, 448 rows and 14 533 cases: 13 207 are the same as torch, 103 are known d
 | fac_polar |  | 4 | 4 | 0 | 0 | 0 | 0 | 0 | pass |
 | fac_where |  | 16 | 16 | 0 | 0 | 0 | 0 | 0 | pass |
 | fac_branch |  | 6 | 6 | 0 | 0 | 0 | 0 | 0 | pass |
-| fac_einsum |  | 320 | 44 | 0 | 276 | 276 | 0 | 0 | pass |
+| fac_einsum |  | 44 | 44 | 0 | 0 | 0 | 0 | 0 | pass |
 | fac_pile |  | 12 | 12 | 0 | 0 | 0 | 0 | 0 | pass |
 | fac_unite |  | 8 | 8 | 0 | 0 | 0 | 0 | 0 | pass |
 | fac_make |  | 3 | 3 | 0 | 0 | 0 | 0 | 0 | pass |

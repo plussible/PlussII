@@ -389,7 +389,7 @@ spec("min_dim", lambda x, dim: torch.min(x, dim).values, FLOATS + INTS, fam_redu
 spec("max_all", lambda x: torch.max(x), FLOATS + INTS, fam_reduce)
 spec("min_all", lambda x: torch.min(x), FLOATS + INTS, fam_reduce)
 spec("bitwise_left_shift_s", lambda a, b: torch.bitwise_left_shift(a, b), INTS, lambda dt: [("s", [np.arange(6).reshape(2, 3).astype(NP[dt]), np.array([[0, 1, 2], [3, 1, 0]]).astype(NP[dt])], ["none"] * 2)])
-spec("is_prime_s", lambda x: torch.tensor([all(int(v) % d for d in range(2, int(int(v) ** 0.5) + 1)) and int(v) > 1 for v in x.flatten().tolist()]).reshape(x.shape), ["int64"], lambda dt: [("v", [np.arange(-2, 40).astype(np.int64)], ["none"])])
+spec("is_prime_s", lambda x: torch.tensor([int(v) > 1 and all(int(v) % d for d in range(2, int(int(v) ** 0.5) + 1)) for v in x.flatten().tolist()]).reshape(x.shape), ["int64"], lambda dt: [("v", [np.arange(-2, 40).astype(np.int64)], ["none"])])
 spec("beta_s", lambda a, b: torch.from_numpy(sps.beta(a.double().numpy(), b.double().numpy())).to(a.dtype), FLOATS, lambda dt: [("p", [np.abs(make(dt, (3, 4))) + 0.5, np.abs(make(dt, (3, 4))) + 0.5], ["none"] * 2)], tol=40)
 
 
@@ -454,7 +454,7 @@ spec("max_pair_d", lambda x, dim, keep: tuple(torch.max(x, dim, bool(keep))), FL
 spec("min_pair_d", lambda x, dim, keep: tuple(torch.min(x, dim, bool(keep))), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"])], params=tuple({"dim": d, "keep": k} for d in (0, 1, -1) for k in (0, 1)))
 spec("aminmax_all", lambda x: tuple(torch.aminmax(x)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"]), ("edge", [make(dt, (3, 4, 5), "edge")], ["none"]), ("single", [make(dt, (1,))], ["none"])])
 spec("aminmax_d", lambda x, dim, keep: tuple(torch.aminmax(x, dim=dim, keepdim=bool(keep))), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"])], params=tuple({"dim": d, "keep": k} for d in (0, 1, -1) for k in (0, 1)))
-spec("sort_pair_d", lambda x, dim, desc: tuple(torch.sort(x, dim, bool(desc), stable=True)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"]), ("ties", [np.array([[3, 1, 3, 1, 2]] * 2, dtype=NP[dt])], ["none"])], params=tuple({"dim": d, "desc": k} for d in (0, -1) for k in (0, 1)))
+spec("sort_pair_d", lambda x, dim, desc: tuple(torch.sort(x, dim=dim, descending=bool(desc), stable=True)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"]), ("ties", [np.array([[3, 1, 3, 1, 2]] * 2, dtype=NP[dt])], ["none"])], params=tuple({"dim": d, "desc": k} for d in (0, -1) for k in (0, 1)))
 spec("topk_pair_d", lambda x, dim, k, largest: tuple(torch.topk(x, k, dim, bool(largest), True)), FLOATS + INTS, lambda dt: [("m", [np.random.default_rng(5).permutation(18).reshape(3, 6).astype(NP[dt])], ["none"])], params=tuple({"dim": d, "k": 2, "largest": l} for d in (0, -1) for l in (0, 1)))
 spec("movedim_s", lambda x, src, dst: torch.movedim(x, src, dst).contiguous(), FLOATS + INTS, lambda dt: [("t3", [make(dt, (2, 3, 4))], ["none"])], params=({"src": 0, "dst": -1}, {"src": 2, "dst": 0}))
 spec("swapdims_s", lambda x, a, b: torch.swapdims(x, a, b).contiguous(), FLOATS + INTS, lambda dt: [("t3", [make(dt, (2, 3, 4))], ["none"])], params=({"a": 0, "b": 2}, {"a": 1, "b": -1}))
@@ -543,13 +543,13 @@ def ordered_unique(a):
 def finish(vals, a, sorted_):
     out = sorted(vals) if sorted_ else list(vals)
     return torch.tensor(out, dtype=a.dtype)
-def s_comp(a, u, sorted, uniq): return finish([v for v in ordered_unique(u) if v not in set(a.tolist())], a, sorted)
-def s_setdiff(a, b, sorted, uniq): return finish([v for v in ordered_unique(a) if v not in set(b.tolist())], a, sorted)
-def s_inter(a, b, sorted, uniq): return finish([v for v in ordered_unique(a) if v in set(b.tolist())], a, sorted)
+def s_comp(a, u, sorted, uniq): return finish([v for v in ordered_unique(u) if v not in set(a.flatten().tolist())], a, sorted)
+def s_setdiff(a, b, sorted, uniq): return finish([v for v in ordered_unique(a.flatten()) if v not in set(b.flatten().tolist())], a, sorted)
+def s_inter(a, b, sorted, uniq): return finish([v for v in ordered_unique(a.flatten()) if v in set(b.flatten().tolist())], a, sorted)
 def s_union(a, b, sorted): return finish(ordered_unique(torch.cat([a.flatten(), b.flatten()])), a, sorted)
 def s_xor(a, b, sorted, uniq):
-    sa, sb = set(a.tolist()), set(b.tolist())
-    return finish([v for v in ordered_unique(a) if v not in sb] + [v for v in ordered_unique(b) if v not in sa], a, sorted)
+    sa, sb = set(a.flatten().tolist()), set(b.flatten().tolist())
+    return finish([v for v in ordered_unique(a.flatten()) if v not in sb] + [v for v in ordered_unique(b.flatten()) if v not in sa], a, sorted)
 def fam_set(dt):
     mk = lambda *v: np.array(v, dtype=NP[dt])
     return [("dup", [mk(5, 1, 3, 3, 7, 1), mk(3, 8, 1, 1, 9), mk(1, 3, 3, 2)], ["none"] * 3), ("disjoint", [mk(1, 2, 3), mk(4, 5, 6), mk(7)], ["none"] * 3),
@@ -560,18 +560,18 @@ def fam_set_u(dt):
 SORT = ({"sorted": 1}, {"sorted": 0})
 SU = ({"sorted": 1, "uniq": 0}, {"sorted": 0, "uniq": 0})
 SD = ({"sorted": 1}, {"sorted": 0})
-spec("comp_s", s_comp, FLOATS + INTS, fam_set, params=SU)
-spec("setdiff1d_s", s_setdiff, FLOATS + INTS, fam_set, params=SU)
-spec("intersect1d_s", s_inter, FLOATS + INTS, fam_set, params=SU)
-spec("union1d_s", s_union, FLOATS + INTS, fam_set, params=SORT)
-spec("setxor1d_s", s_xor, FLOATS + INTS, fam_set, params=SU)
-spec("comp_s_u", lambda a, u, sorted: s_comp(a, u, sorted, 1), FLOATS + INTS, fam_set_u, params=SD)
+spec("comp_s", lambda a, u, c, sorted, uniq: s_comp(a, u, sorted, uniq), FLOATS + INTS, fam_set, params=SU)
+spec("setdiff1d_s", lambda a, b, c, sorted, uniq: s_setdiff(a, b, sorted, uniq), FLOATS + INTS, fam_set, params=SU)
+spec("intersect1d_s", lambda a, b, c, sorted, uniq: s_inter(a, b, sorted, uniq), FLOATS + INTS, fam_set, params=SU)
+spec("union1d_s", lambda a, b, c, sorted: s_union(a, b, sorted), FLOATS + INTS, fam_set, params=SORT)
+spec("setxor1d_s", lambda a, b, c, sorted, uniq: s_xor(a, b, sorted, uniq), FLOATS + INTS, fam_set, params=SU)
+spec("comp_s_u", lambda a, u, c, sorted: s_comp(a, u, sorted, 1), FLOATS + INTS, fam_set_u, params=SD)
 spec("setdiff1d_s_u", lambda a, b, c, sorted: s_setdiff(a, b, sorted, 1), FLOATS + INTS, fam_set_u, params=SD) if False else None
 def multi(f):
     def g(a, b, c, sorted, uniq=0):
         r = f(a, b, sorted, uniq); return f(r, c, sorted, uniq)
     return g
-spec("intersection_n", lambda a, b, c, sorted, uniq: finish([v for v in ordered_unique(a) if v in set(b.tolist()) and v in set(c.tolist())], a, sorted), FLOATS + INTS, fam_set, params=SU)
+spec("intersection_n", lambda a, b, c, sorted, uniq: finish([v for v in ordered_unique(a.flatten()) if v in set(b.flatten().tolist()) and v in set(c.flatten().tolist())], a, sorted), FLOATS + INTS, fam_set, params=SU)
 spec("unionize_n", lambda a, b, c, sorted: finish(ordered_unique(torch.cat([a.flatten(), b.flatten(), c.flatten()])), a, sorted), FLOATS + INTS, fam_set, params=SORT)
 spec("isin_s", lambda a, b, uniq, invert: torch.isin(a, b, assume_unique=bool(uniq), invert=bool(invert)), FLOATS + INTS, lambda dt: [("m", [np.array([[3, 1], [2, 3]], dtype=NP[dt]), np.array([3, 9, 1], dtype=NP[dt])], ["none"] * 2), ("empty", [np.array([], dtype=NP[dt]), np.array([1], dtype=NP[dt])], ["none"] * 2)], params=({"uniq": 0, "invert": 0}, {"uniq": 0, "invert": 1}, {"uniq": 1, "invert": 0}))
 def rows_of(a, dim): return [tuple(r) for r in (a if dim == 0 else a.T).tolist()]
@@ -861,6 +861,8 @@ def build_cases(selected):
                         err = None
                     except Exception as e:  # torch rejects the input
                         ref, err = None, str(e).split("\n")[0][:100]
+                    if err is not None and sp.op == "fac_einsum":
+                        continue  # every equation is crossed with every input set; only the matching pairs are cases
                     cases.append((cid, sp, dt, label, arrays, dts, views, params, ref, err))
                     cid += 1
     return cases
