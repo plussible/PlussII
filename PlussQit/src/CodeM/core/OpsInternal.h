@@ -43,6 +43,7 @@ inline ScalarType scalar_operand_dtype(ScalarType tensor_dt, double v) noexcept 
       tensor_dt == ScalarType::Bool || pluss::codem::dtype_of(tensor_dt).is_integral();
   if (integral_tensor && (!std::isfinite(v) || std::trunc(v) != v))
     return ScalarType::Float32;
+  if (tensor_dt == ScalarType::Bool) return ScalarType::Int64;  // bool tensor with an integer scalar: int64, as in ATen
   return tensor_dt;
 }
 

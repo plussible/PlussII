@@ -52,6 +52,8 @@ void log2(const Series& a, const Series& out) {
     case ScalarType::Float32: unary_apply<float>(a, out, [](float x){ return std::log2(x); }); return;
     case ScalarType::Float16: unary_half<Float16>(a,out,[](float x){ return std::log2(x); }, float16_to_float, float16_from_float); return;
     case ScalarType::BFloat16: unary_half<BFloat16>(a,out,[](float x){ return std::log2(x); }, bfloat16_to_float, bfloat16_from_float); return;
+    case ScalarType::Complex64: unary_apply<Complex64>(a, out, [](Complex64 x){ return std::log(x) / (float)0.6931471805599453094; }); return;
+    case ScalarType::Complex128: unary_apply<Complex128>(a, out, [](Complex128 x){ return std::log(x) / 0.6931471805599453094; }); return;
     default: throw_error("log2: dtype not implemented");
   }
 }
@@ -62,6 +64,8 @@ void log10(const Series& a, const Series& out) {
     case ScalarType::Float32: unary_apply<float>(a, out, [](float x){ return std::log10(x); }); return;
     case ScalarType::Float16: unary_half<Float16>(a,out,[](float x){ return std::log10(x); }, float16_to_float, float16_from_float); return;
     case ScalarType::BFloat16: unary_half<BFloat16>(a,out,[](float x){ return std::log10(x); }, bfloat16_to_float, bfloat16_from_float); return;
+    case ScalarType::Complex64: unary_apply<Complex64>(a, out, [](Complex64 x){ return std::log(x) / (float)2.3025850929940456840; }); return;
+    case ScalarType::Complex128: unary_apply<Complex128>(a, out, [](Complex128 x){ return std::log(x) / 2.3025850929940456840; }); return;
     default: throw_error("log10: dtype not implemented");
   }
 }

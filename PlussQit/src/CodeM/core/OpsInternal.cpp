@@ -608,6 +608,14 @@ static Series cmp_op_(native::cpu::BinaryOpId op, const Series& a0, const Series
 }
 
 static Series unary_op_(native::cpu::UnaryOpId op, const Series& a) {
+  {
+    using Id = native::cpu::UnaryOpId;
+    const bool keeps_dtype = op == Id::Neg || op == Id::Abs || op == Id::Floor || op == Id::Ceil || op == Id::Round || op == Id::Trunc;
+    if (!keeps_dtype && (a.scalar_type() == ScalarType::Bool || dtype_of(a.scalar_type()).is_integral())) {
+      // Float-valued functions of an integer or boolean operand return the default float type (float32), as in ATen.
+      return unary_op_(op, a.to(ScalarType::Float32));
+    }
+  }
   Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
   if (a.platform() == Platform::MPS) {
     if (native::mps::supports_unary(op, a.scalar_type())) {
@@ -715,9 +723,25 @@ Series unary_cpu_with_platform_dispatch_policy_(
   return out;
 }
 
+// Operations whose result is floating point even for an integer or boolean operand (torch's int-to-float promotion: the result is
+// the default float type, float32).
+static bool promotes_integral_to_float_(std::string_view op_name) {
+  static const std::unordered_set<std::string_view> names = {
+      "acos", "acosh", "asin", "asinh", "atan", "atanh", "cos", "cosh", "deg2rad", "digamma", "erf", "erfc", "erfinv", "exp", "exp2",
+      "expm1", "i0", "lgamma", "log", "log10", "log1p", "log2", "rad2deg", "reciprocal", "rsqrt", "sigmoid", "sin", "sinc", "sinh",
+      "sqrt", "tan", "tanh"};
+  return names.count(op_name) != 0;
+}
+
 template <typename CpuUnaryFn>
 Series unary_cpu_with_platform_dispatch_policy_(const Series& a, std::string_view op_name, CpuUnaryFn cpu_fn) {
-  return unary_cpu_with_platform_dispatch_policy_(a, op_name, cpu_fn, a.scalar_type());
+  const ScalarType st = a.scalar_type();
+  const bool integral_or_bool = st == ScalarType::Bool || a.dtype().is_integral();
+  if (integral_or_bool && promotes_integral_to_float_(op_name)) {
+    const Series promoted = a.to(ScalarType::Float32);
+    return unary_cpu_with_platform_dispatch_policy_(promoted, op_name, cpu_fn, ScalarType::Float32);
+  }
+  return unary_cpu_with_platform_dispatch_policy_(a, op_name, cpu_fn, st);
 }
 
 static bool same_shape_(const Series& a, const Series& b) {
@@ -1183,11 +1207,9 @@ Series pow(const Series& a, const Series& b) {
       b.scalar_type() == ScalarType::Int32 ||
       b.scalar_type() == ScalarType::Int64;
 
-  const bool needs_fractional_promotion =
-      base_is_int &&
-      exp_is_int &&
-      exp_is_signed_int &&
-      lt(b, pluss::codem::factory::full({1}, 0.0, b.scalar_type()).to(b.platform())).any().item<bool>();
+  // Integer base and exponent stay integral whatever the exponent values: the dtype never depends on the data.
+  const bool needs_fractional_promotion = false;
+  (void)base_is_int; (void)exp_is_int; (void)exp_is_signed_int;
 
   const bool on_mps = a.platform() == Platform::MPS;
   ScalarType out_dt = needs_fractional_promotion
@@ -1316,12 +1338,13 @@ Series pow(const Series& a, double s) {
       (s >= static_cast<double>(std::numeric_limits<std::int64_t>::min())) &&
       (s <= static_cast<double>(std::numeric_limits<std::int64_t>::max()));
   if (base_is_int && exponent_is_integer && s >= 0.0) {
-    return pow(a, pluss::codem::factory::full({}, s, ScalarType::Int64).to(a.platform()));
+    return pow(a, pluss::codem::factory::full({}, s, a.scalar_type() == ScalarType::Bool ? ScalarType::Int64 : a.scalar_type()).to(a.platform()));
   }
   // A scalar exponent never widens a floating base (float32.pow(0.5) stays float32), as for mul and div.
   if (!base_is_int) return pow(a, scalar_like_(a, s));
-  const ScalarType scalar_dt = (a.platform() == Platform::MPS) ? ScalarType::Float32 : ScalarType::Float64;
-  return pow(a, pluss::codem::factory::full({}, s, scalar_dt).to(a.platform()));
+  // Integer base with a fractional exponent: the result is the default float type (float32), as in ATen.
+  const ScalarType scalar_dt = ScalarType::Float32;
+  return pow(a.to(ScalarType::Float32), pluss::codem::factory::full({}, s, scalar_dt).to(a.platform()));
 }
 
 Series& add_(Series& a, double s) { a = add(a, s); return a; }
@@ -1527,6 +1550,11 @@ Series angle(const Series& a) {
       (a.scalar_type() == ScalarType::Float64) ? ScalarType::Float64 : ScalarType::Float32;
   auto aa = a.contiguous().to(out_dt);
   const Series zero = scalar_like_(aa, 0.0);
+  if (a.platform() == Platform::CPU) {
+    // pi for negative values, 0 otherwise (-0.0 included), NaN stays NaN.
+    const Series pi = scalar_like_(aa, 3.14159265358979323846);
+    return where(isnan(aa), aa, where(lt(aa, zero), pi, zero));
+  }
   return atan2(zero, aa);
 }
 
@@ -2706,7 +2734,9 @@ Series sum(const Series& a) {
 Series sum(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "sum: undefined");
   if (a.dim() == 0) {
-    Series out = a.clone();
+    const bool widen_int = a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool ||
+                           (dtype_of(a.scalar_type()).is_integral() && a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64));
+    Series out = widen_int ? a.to(ScalarType::Int64) : a.clone();
     maybe_link_unary_op_(out, a, [](const Series& g) { return g; });
     return out;
   }
@@ -2714,6 +2744,9 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
   if (aa.scalar_type() == ScalarType::Bool) {
     // Bool sum is a count reduction.
     aa = aa.to(ScalarType::Int64);
+  } else if (aa.platform() == Platform::CPU && dtype_of(aa.scalar_type()).is_integral() && aa.scalar_type() != ScalarType::Int64 &&
+             aa.scalar_type() != ScalarType::UInt64) {
+    aa = aa.to(ScalarType::Int64);  // integer sums accumulate and return int64, as in ATen
   }
   if (mps_exact_int_(aa) && aa.numel() > 0 && !series_tape::tracks_slope(aa)) {
     return mps_int_reduce_dim_(aa, dim, keepdim, [](const Series& l, const Series& r) { return add(l, r); });
@@ -3694,6 +3727,7 @@ Series& relu_(Series& a) {
 }
 
 Series sigmoid(const Series& a) {
+  if (a.scalar_type() == ScalarType::Bool || dtype_of(a.scalar_type()).is_integral()) return sigmoid(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   {
     // The forward is a short elementwise composition whose intermediates
@@ -3953,7 +3987,7 @@ Series hardswish(const Series& a0) {
     const Series hi = scalar_like_(a, 3.0);
     const Series zero = scalar_like_(a, 0.0);
     const Series mid = mul(mul(a, add(a, 3.0)), 1.0 / 6.0);
-    out = where(le(a, lo), zero, where(ge(a, hi), a, mid));
+    out = where(isnan(a), a, where(le(a, lo), zero, where(ge(a, hi), a, mid)));
   }
   maybe_link_unary_op_(out, a, "hardswish", [a](const Series& g) {
     const Series lo = scalar_like_(a, -3.0);
@@ -4812,6 +4846,8 @@ Series gather(const Series& input, std::int64_t dim, const Series& index) {
 
 Series maximum(const Series& a, const Series& b) {
   require_same_platform(a, b, "maximum");
+  if (a.scalar_type() == ScalarType::Bool && b.scalar_type() == ScalarType::Bool)
+    return maximum(a.to(ScalarType::UInt8), b.to(ScalarType::UInt8)).to(ScalarType::Bool);
   auto out = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(a.sizes(), b.sizes()), promote_types(a.scalar_type(), b.scalar_type()), a.platform());
   auto aa = a.contiguous().to(out.scalar_type());
   auto bb = b.contiguous().to(out.scalar_type());
@@ -4855,6 +4891,8 @@ Series maximum(const Series& a, const Series& b) {
 
 Series minimum(const Series& a, const Series& b) {
   require_same_platform(a, b, "minimum");
+  if (a.scalar_type() == ScalarType::Bool && b.scalar_type() == ScalarType::Bool)
+    return minimum(a.to(ScalarType::UInt8), b.to(ScalarType::UInt8)).to(ScalarType::Bool);
   auto out = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(a.sizes(), b.sizes()), promote_types(a.scalar_type(), b.scalar_type()), a.platform());
   auto aa = a.contiguous().to(out.scalar_type());
   auto bb = b.contiguous().to(out.scalar_type());
@@ -4898,6 +4936,10 @@ Series minimum(const Series& a, const Series& b) {
 
 Series atan2(const Series& a, const Series& b) {
   require_same_platform(a, b, "atan2");
+  {
+    const auto integral = [](ScalarType t) { return t == ScalarType::Bool || dtype_of(t).is_integral(); };
+    if (integral(a.scalar_type()) && integral(b.scalar_type())) return atan2(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
+  }
   if (a.platform() == Platform::MPS) {
     auto aa = a.contiguous().to(ScalarType::Float32);
     auto bb = b.contiguous().to(ScalarType::Float32);
@@ -5229,6 +5271,7 @@ Series cbrt(const Series& a) {
   return out;
 }
 Series square(const Series& a) {
+  if (a.scalar_type() == ScalarType::Bool) return square(a.to(ScalarType::Int64));  // bool squares as integers (as ATen)
   Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
   if (a.platform() == Platform::MPS && (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Complex64 ||
                                           is_int_value_dtype_(a.scalar_type()))) {
@@ -7321,20 +7364,23 @@ Series Series::var(bool unbiased) const {
   check_float_for_var(*this, "var");
   auto aa = contiguous();
   const auto n = aa.numel();
-  PLUSS_CHECK(n > 0, "var: empty");
+  if (n == 0) {  // variance of nothing is NaN, as in ATen
+    return pluss::codem::factory::full({}, std::numeric_limits<double>::quiet_NaN(), scalar_type()).to(platform());
+  }
 
   // Backend-agnostic formulation that keeps computation on the active platform.
   ScalarType acc_dt = aa.scalar_type();
   if (acc_dt == ScalarType::Float16 || acc_dt == ScalarType::BFloat16) {
     acc_dt = ScalarType::Float32;
   }
+  // Float32 data accumulates in double on the CPU so that squares of large values do not overflow (as ATen).
+  if (acc_dt == ScalarType::Float32 && platform() == Platform::CPU) acc_dt = ScalarType::Float64;
   auto x = aa.to(acc_dt);
   auto mu = x.mean();
   auto centered = x.sub(mu);
   auto v = centered.mul(centered).mean();
 
-  if (unbiased) {
-    PLUSS_CHECK(n > 1, "var(unbiased): n must be > 1");
+  if (unbiased) {  // n == 1 divides by zero: NaN, as in ATen
     const double corr = static_cast<double>(n) / static_cast<double>(n - 1);
     v = v.mul(corr);
   }
@@ -7343,23 +7389,25 @@ Series Series::var(bool unbiased) const {
 
 Series Series::var(std::int64_t dim_, bool unbiased, bool keepdim) const {
   check_float_for_var(*this, "var(dim)");
+  if (dim() == 0 && (dim_ == 0 || dim_ == -1)) {  // a 0-d input is one element (as ATen)
+    return this->reshape(std::vector<std::int64_t>{1}).var(0, unbiased, false);
+  }
   const std::int64_t rank = dim();
   const std::int64_t normalized_dim = dim_ < 0 ? dim_ + rank : dim_;
   PLUSS_CHECK(normalized_dim >= 0 && normalized_dim < rank, "var(dim): dim out of range");
   const double n = static_cast<double>(sizes()[static_cast<std::size_t>(normalized_dim)]);
-  if (unbiased) {
-    PLUSS_CHECK(n > 1.0, "var(dim, unbiased): reduced dimension must have more than one element");
-  }
-  auto m = mean(dim_, true);
-  auto diff = this->sub(m);
+  // Float32 data accumulates in double on the CPU so that squares of large values do not overflow (as ATen).
+  const bool widen = scalar_type() == ScalarType::Float32 && platform() == Platform::CPU;
+  const Series src = widen ? this->to(ScalarType::Float64) : *this;
+  auto m = src.mean(dim_, true);
+  auto diff = src.sub(m);
   auto v = diff.mul(diff).mean(dim_, keepdim);
   if (unbiased) {
-    const std::array<std::int64_t, 1> one{1};
-    auto corr = pluss::codem::factory::full(std::span<const std::int64_t>(one.data(), one.size()), n / (n - 1.0), v.scalar_type())
+    auto corr = pluss::codem::factory::full(std::span<const std::int64_t>{}, n / (n - 1.0), v.scalar_type())
                     .to(v.platform());
     v = v.mul(corr);
   }
-  return v;
+  return widen ? v.to(ScalarType::Float32) : v;
 }
 
 Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const Series& weight,
@@ -7455,10 +7503,14 @@ Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const 
 }
 
 Series Series::std(bool unbiased) const {
+  if (scalar_type() == ScalarType::Float32 && platform() == Platform::CPU)  // the root is taken in double: var may exceed float range
+    return to(ScalarType::Float64).var(unbiased).sqrt().to(ScalarType::Float32);
   return var(unbiased).sqrt();
 }
 
 Series Series::std(std::int64_t dim_, bool unbiased, bool keepdim) const {
+  if (scalar_type() == ScalarType::Float32 && platform() == Platform::CPU)
+    return to(ScalarType::Float64).var(dim_, unbiased, keepdim).sqrt().to(ScalarType::Float32);
   return var(dim_, unbiased, keepdim).sqrt();
 }
 Series Series::clone() const {
@@ -9960,6 +10012,12 @@ Series Series::cumsum(std::int64_t dim, bool keepdim) const {
   PLUSS_CALL_GUARD();
   ops_internal::PlatformScope platform_scope{platform()};
   (void)keepdim; // same shape output; keepdim for API parity
+  if (platform() == Platform::CPU && (scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
+      scalar_type() != ScalarType::Int64 && scalar_type() != ScalarType::UInt64)))  // integer scans return int64, as in ATen
+    return this->to(ScalarType::Int64).cumsum(dim, keepdim);
+  if (this->dim() == 0 && (dim == 0 || dim == -1)) {  // a 0-d input scans as one element (as ATen)
+    return this->reshape(std::vector<std::int64_t>{1}).cumsum(0, keepdim).reshape(std::vector<std::int64_t>{});
+  }
   Series a = is_contiguous() ? *this : contiguous();
   if (platform() == Platform::MPS && a.scalar_type() == ScalarType::Complex64) {
     // No native complex scan: the sum is linear, so scan the real and imaginary parts separately and recombine.
@@ -10173,6 +10231,12 @@ Series Series::cumprod(std::int64_t dim, bool keepdim) const {
   PLUSS_CALL_GUARD();
   ops_internal::PlatformScope platform_scope{platform()};
   (void)keepdim;
+  if (platform() == Platform::CPU && (scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
+      scalar_type() != ScalarType::Int64 && scalar_type() != ScalarType::UInt64)))  // integer scans return int64, as in ATen
+    return this->to(ScalarType::Int64).cumprod(dim, keepdim);
+  if (this->dim() == 0 && (dim == 0 || dim == -1)) {  // a 0-d input scans as one element (as ATen)
+    return this->reshape(std::vector<std::int64_t>{1}).cumprod(0, keepdim).reshape(std::vector<std::int64_t>{});
+  }
   if (dim < 0) dim += this->dim();
   PLUSS_CHECK(dim >= 0 && dim < this->dim(), "cumprod: dim out of range");
   Series a = is_contiguous() ? *this : contiguous();

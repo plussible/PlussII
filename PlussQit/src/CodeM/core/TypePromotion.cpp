@@ -100,6 +100,7 @@ ScalarType promote_types(ScalarType a, ScalarType b) {
     const ScalarType cb = is_complex(b) ? b : ScalarType::Complex64;
 
     // float64 promotes to complex128, else complex64; complex128 dominates.
+    if (a == ScalarType::Complex128 || b == ScalarType::Complex128) return ScalarType::Complex128;
     if (a == ScalarType::Float64 || b == ScalarType::Float64) return ScalarType::Complex128;
     if (a == ScalarType::Float32 || b == ScalarType::Float32) return ScalarType::Complex64;
     return higher_complex(ca, cb);

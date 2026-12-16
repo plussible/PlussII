@@ -1365,6 +1365,7 @@ if (PLUSSQIT_BUILD_TESTS)
       tests/CodeM/test_patch172_series_set_ops.cpp
       tests/CodeM/test_patch173_series_set_number_ops.cpp
       tests/CodeM/test_patch174_torch_inplace_parity_aliases.cpp
+      tests/CodeM/test_series_torch_parity.cpp
     )
     target_link_libraries(plussqit_codem_optim_tests PRIVATE PlussQit::CodeM Catch2::Catch2WithMain)
     target_compile_features(plussqit_codem_optim_tests PRIVATE cxx_std_20)

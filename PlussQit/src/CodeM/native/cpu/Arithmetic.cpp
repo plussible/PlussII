@@ -426,7 +426,11 @@ void pow(const Series& a, const Series& b, const Series& out_) {
       return;
     case ScalarType::Int8:
       binary_apply<std::int8_t>(a, b, out, [&](std::int8_t x, std::int8_t y) {
-        PLUSS_CHECK(y >= 0, "pow: Integers to negative integer powers are not allowed");
+        if (y < 0) {  // integer power of a negative exponent: 1 -> 1, -1 -> +-1, everything else truncates to 0 (as ATen)
+          if (x == 1) return static_cast<decltype(x)>(1);
+          if (x == -1) return static_cast<decltype(x)>((y & 1) ? -1 : 1);
+          return static_cast<decltype(x)>(0);
+        }
         std::int8_t acc = 1;
         std::int8_t base = x;
         std::uint64_t exp = static_cast<std::uint64_t>(y);
@@ -440,7 +444,11 @@ void pow(const Series& a, const Series& b, const Series& out_) {
       return;
     case ScalarType::Int16:
       binary_apply<std::int16_t>(a, b, out, [&](std::int16_t x, std::int16_t y) {
-        PLUSS_CHECK(y >= 0, "pow: Integers to negative integer powers are not allowed");
+        if (y < 0) {  // integer power of a negative exponent: 1 -> 1, -1 -> +-1, everything else truncates to 0 (as ATen)
+          if (x == 1) return static_cast<decltype(x)>(1);
+          if (x == -1) return static_cast<decltype(x)>((y & 1) ? -1 : 1);
+          return static_cast<decltype(x)>(0);
+        }
         std::int16_t acc = 1;
         std::int16_t base = x;
         std::uint64_t exp = static_cast<std::uint64_t>(y);
@@ -454,7 +462,11 @@ void pow(const Series& a, const Series& b, const Series& out_) {
       return;
     case ScalarType::Int32:
       binary_apply<std::int32_t>(a, b, out, [&](std::int32_t x, std::int32_t y) {
-        PLUSS_CHECK(y >= 0, "pow: Integers to negative integer powers are not allowed");
+        if (y < 0) {  // integer power of a negative exponent: 1 -> 1, -1 -> +-1, everything else truncates to 0 (as ATen)
+          if (x == 1) return static_cast<decltype(x)>(1);
+          if (x == -1) return static_cast<decltype(x)>((y & 1) ? -1 : 1);
+          return static_cast<decltype(x)>(0);
+        }
         std::int32_t acc = 1;
         std::int32_t base = x;
         std::uint64_t exp = static_cast<std::uint64_t>(y);
@@ -468,7 +480,11 @@ void pow(const Series& a, const Series& b, const Series& out_) {
       return;
     case ScalarType::Int64:
       binary_apply<std::int64_t>(a, b, out, [&](std::int64_t x, std::int64_t y) {
-        PLUSS_CHECK(y >= 0, "pow: Integers to negative integer powers are not allowed");
+        if (y < 0) {  // integer power of a negative exponent: 1 -> 1, -1 -> +-1, everything else truncates to 0 (as ATen)
+          if (x == 1) return static_cast<decltype(x)>(1);
+          if (x == -1) return static_cast<decltype(x)>((y & 1) ? -1 : 1);
+          return static_cast<decltype(x)>(0);
+        }
         std::int64_t acc = 1;
         std::int64_t base = x;
         std::uint64_t exp = static_cast<std::uint64_t>(y);

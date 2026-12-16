@@ -1,3 +1,4 @@
+#include <unordered_set>
 #include <pluss/detail/result_read.h>
 #include "CodeM/compat/Invoke.h"
 #include "CodeM/compat/Fourier.h"
@@ -4045,7 +4046,17 @@ static Series lcm_impl(const Series& self, const Series& other) {
   const auto* ap = reinterpret_cast<const std::int64_t*>(aa.raw_data());
   const auto* bp = reinterpret_cast<const std::int64_t*>(bb.raw_data());
   auto* op = reinterpret_cast<std::int64_t*>(out.raw_data());
-  for (std::int64_t i = 0; i < n; ++i) op[i] = std::lcm(ap[i], bp[i]);
+  for (std::int64_t i = 0; i < n; ++i) {
+    // |a / gcd * b| with two's-complement wrap on overflow (as ATen); std::lcm would be undefined there.
+    const std::uint64_t ua = ap[i] < 0 ? 0 - static_cast<std::uint64_t>(ap[i]) : static_cast<std::uint64_t>(ap[i]);
+    const std::uint64_t ub = bp[i] < 0 ? 0 - static_cast<std::uint64_t>(bp[i]) : static_cast<std::uint64_t>(bp[i]);
+    std::uint64_t x = ua, y = ub;
+    while (y != 0) { const std::uint64_t t = x % y; x = y; y = t; }
+    const std::uint64_t g = x;
+    std::int64_t r = g == 0 ? 0 : static_cast<std::int64_t>((ua / g) * ub);
+    if (r < 0) r = static_cast<std::int64_t>(0 - static_cast<std::uint64_t>(r));  // |a / gcd * b| after the wrap, as ATen
+    op[i] = r;
+  }
   return out.to(promote_types(self.scalar_type(), other.scalar_type()));
 }
 
@@ -4096,9 +4107,44 @@ static Series floor_divide_impl_(const Series& a, const Series& b) {
     return ops_internal::floor(ops_internal::div(a, b));
   }
   if (ops_internal::mps_exact_int_pair(a, b)) return ops_internal::mps_int_floor_divide(a, b);
-  Series q = ops_internal::floor(ops_internal::div(a, b));
   const bool ai = !is_floating_dtype(a.scalar_type()) && !is_complex_dtype(a.scalar_type());
   const bool bi = !is_floating_dtype(b.scalar_type()) && !is_complex_dtype(b.scalar_type());
+  if (!(ai && bi) && !is_complex_dtype(a.scalar_type()) && !is_complex_dtype(b.scalar_type()) &&
+      a.platform() == Platform::CPU && b.platform() == Platform::CPU &&
+      (promote_types(a.scalar_type(), b.scalar_type()) == ScalarType::Float32 ||
+       promote_types(a.scalar_type(), b.scalar_type()) == ScalarType::Float64)) {
+    // ATen's floating floor division: fmod-based so that +-inf // y is NaN and the quotient rounds the way fmod implies.
+    const ScalarType dt = promote_types(a.scalar_type(), b.scalar_type());
+    const Series aa0 = a.to(dt), bb0 = b.to(dt);
+    const auto shape = SeriesIterator::broadcast_shape(aa0.sizes(), bb0.sizes());
+    const Series aa = expand_impl(aa0, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
+    const Series bb = expand_impl(bb0, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
+    Series out = pluss::codem::factory::empty(shape, dt);
+    auto run = [&](auto tag) {
+      using T = decltype(tag);
+      const T* ap = reinterpret_cast<const T*>(aa.raw_data());
+      const T* bp = reinterpret_cast<const T*>(bb.raw_data());
+      T* op = reinterpret_cast<T*>(out.raw_data());
+      for (std::int64_t i = 0, n = out.numel(); i < n; ++i) {
+        const T x = ap[i], y = bp[i];
+        if (y == 0) { op[i] = x / y; continue; }
+        T mod = std::fmod(x, y);
+        T div = (x - mod) / y;
+        if (mod != 0 && ((y < 0) != (mod < 0))) div -= T(1);
+        T fd;
+        if (div != 0) {
+          fd = std::floor(div);
+          if (div - fd > T(0.5)) fd += T(1);
+        } else {
+          fd = std::copysign(T(0), x / y);
+        }
+        op[i] = fd;
+      }
+    };
+    if (dt == ScalarType::Float32) run(float{}); else run(double{});
+    return out;
+  }
+  Series q = ops_internal::floor(ops_internal::div(a, b));
   if (ai && bi) return q.to(promote_types(a.scalar_type(), b.scalar_type()));
   return q;
 }
@@ -5855,37 +5901,39 @@ static Series factorial_impl(const Series& self) {
   return plat == Platform::CPU ? out : out.to(plat);
 }
 
-static double i0_scalar(double x) {
+// Modified Bessel function of the first kind, order 0 or 1, to double precision: the power series for |x| <= 30 (all terms positive,
+// so no cancellation) and the large-argument asymptotic expansion beyond.
+static double bessel_i01_scalar_(int nu, double x) {
+  if (std::isnan(x)) return x;
   const double ax = std::abs(x);
-  if (ax < 3.75) {
-    const double t = x / 3.75;
-    const double t2 = t * t;
-    return 1.0 + t2 * (3.5156229 + t2 * (3.0899424 + t2 * (1.2067492 +
-           t2 * (0.2659732 + t2 * (0.0360768 + t2 * 0.0045813)))));
+  double r;
+  if (ax <= 30.0) {
+    const double q = 0.25 * x * x;
+    double term = nu == 0 ? 1.0 : 0.5 * ax;
+    double sum = term;
+    for (int k = 1; k < 300; ++k) {
+      term *= q / (static_cast<double>(k) * (k + nu));
+      sum += term;
+      if (term < sum * 1e-17) break;
+    }
+    r = sum;
+  } else {
+    const double mu = 4.0 * nu * nu;
+    double term = 1.0, sum = 1.0;
+    for (int k = 1; k < 60; ++k) {
+      const double odd = 2.0 * k - 1.0;
+      term *= -(mu - odd * odd) / (static_cast<double>(k) * 8.0 * ax);
+      sum += term;
+      if (std::abs(term) < 1e-17 * std::abs(sum)) break;
+    }
+    r = std::exp(ax) / std::sqrt(2.0 * 3.14159265358979323846 * ax) * sum;
   }
-  const double t = 3.75 / ax;
-  return (std::exp(ax) / std::sqrt(ax)) *
-         (0.39894228 + t * (0.01328592 + t * (0.00225319 + t * (-0.00157565 +
-         t * (0.00916281 + t * (-0.02057706 + t * (0.02635537 +
-         t * (-0.01647633 + t * 0.00392377))))))));
+  return (nu == 1 && x < 0) ? -r : r;
 }
 
-static double i1_scalar(double x) {
-  const double ax = std::abs(x);
-  double value;
-  if (ax < 3.75) {
-    const double y = (x / 3.75) * (x / 3.75);
-    value = ax * (0.5 + y * (0.87890594 + y * (0.51498869 + y *
-            (0.15084934 + y * (0.02658733 + y * (0.00301532 + y * 0.00032411))))));
-  } else {
-    const double y = 3.75 / ax;
-    value = (std::exp(ax) / std::sqrt(ax)) *
-            (0.39894228 + y * (-0.03988024 + y * (-0.00362018 + y *
-            (0.00163801 + y * (-0.01031555 + y * (0.02282967 + y *
-            (-0.02895312 + y * (0.01787654 - y * 0.00420059))))))));
-  }
-  return std::copysign(value, x);
-}
+static double i0_scalar(double x) { return bessel_i01_scalar_(0, x); }
+
+static double i1_scalar(double x) { return bessel_i01_scalar_(1, x); }
 
 static double integer_bessel_i_scalar_(std::int64_t n, double x) {
   PLUSS_CHECK(n >= 0, "integer Bessel I: order must be non-negative");
@@ -6179,9 +6227,10 @@ static Series multinomial_impl(const Series& self, std::int64_t num_samples, boo
 }
 
 static double igamma_p_scalar(double a, double x) {
-  if (!(a > 0.0) || x < 0.0 || std::isnan(a) || std::isnan(x)) {
+  if (a < 0.0 || x < 0.0 || std::isnan(a) || std::isnan(x)) {
     return std::numeric_limits<double>::quiet_NaN();
   }
+  if (a == 0.0) return x > 0.0 ? 1.0 : std::numeric_limits<double>::quiet_NaN();  // P(0, x) = 1 for x > 0
   if (x == 0.0) return 0.0;
   if (std::isinf(x)) return 1.0;
   if (std::isinf(a)) return 0.0;
@@ -6951,6 +7000,16 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
     ops_internal::PlatformScope platform_scope(self.platform());
     validate_series_arg_platforms(op, self, args);
 
+    // Float-valued functions of an integer or boolean operand return the default float type (float32), as in ATen.
+    if (args.empty() && self.defined() &&
+        (self.scalar_type() == ScalarType::Bool || dtype_of(self.scalar_type()).is_integral())) {
+      static const std::unordered_set<std::string_view> promoting = {
+          "acos", "acosh", "asin", "asinh", "atan", "atanh", "cos", "cosh", "deg2rad", "digamma", "erf", "erfc", "erfinv", "exp",
+          "exp2", "expm1", "i0", "lgamma", "log", "log10", "log1p", "log2", "rad2deg", "reciprocal", "rsqrt", "sigmoid", "sin",
+          "sinc", "sinh", "sqrt", "tan", "tanh", "softplus"};
+      if (promoting.count(op) != 0) return invoke_any(op, self.to(ScalarType::Float32), args);
+    }
+
   if (op == "_backward" || op == "reverse") {
     std::optional<Series> seed;
     std::size_t index = 0;
@@ -7225,7 +7284,7 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
     if (op == "_neg_view") return ops_internal::neg(self);
     if (op == "to_dense") return self.clone();
     if (op == "fix") return ops_internal::trunc(self);
-    if (op == "frac") return ops_internal::sub(self, ops_internal::floor(self));
+    if (op == "frac") return ops_internal::sub(self, ops_internal::trunc(self));
     if (op == "deg2rad" || op == "rad2deg") {
       // Degrees/radians conversion always produces non-integers; promote an
       // integral or boolean input so the constant is not truncated to 0.
@@ -7445,8 +7504,10 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
         // keeps the result integral; a fractional scalar makes it floating.
         const bool keep_int = !is_floating_dtype(self.scalar_type()) &&
                               !is_complex_dtype(self.scalar_type()) && s == std::trunc(s);
+        const bool self_integral = !is_floating_dtype(self.scalar_type()) && !is_complex_dtype(self.scalar_type());
         return floor_divide_impl_(
-            self, keep_int ? scalar_like(self, s) : pluss::codem::factory::full({}, s, ScalarType::Float64));
+            self, (keep_int || !self_integral) ? scalar_like(self, s)
+                                              : pluss::codem::factory::full({}, s, ScalarType::Float32));
       }
       if (op == "pow") return pow_scalar(self, s);
       if (op == "norm") return self.norm(s);
@@ -7700,9 +7761,11 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
       if (op == "atan2") return ops_internal::atan2(self, other);
       if (op == "float_power") return float_power_impl_(self, other);
       if (op == "copysign") {
-        Series mag = ops_internal::abs(self);
-        Series pos = ops_internal::ge(other, scalar_like(other, 0.0));
-        return ops_internal::where(pos, mag, ops_internal::neg(mag));
+        // Float result (int operands promote to float32); the sign comes from the sign bit, so -0.0 counts as negative.
+        const bool integral = self.scalar_type() == ScalarType::Bool || dtype_of(self.scalar_type()).is_integral();
+        Series mag = ops_internal::abs(integral ? self.to(ScalarType::Float32) : self);
+        Series neg_sign = ops_internal::signbit(other);
+        return ops_internal::where(neg_sign, ops_internal::neg(mag), mag);
       }
       if (op == "logaddexp") return ops_internal::logaddexp(self, other);
       if (op == "logaddexp2") return ops_internal::logaddexp2(self, other);
@@ -8692,7 +8755,7 @@ Series& invoke_any_(std::string_view op, Series& self, const Args& args) {
       return inplace_result_(self, ops_internal::sub(pos, neg).to(self.scalar_type()));
     }
     if (op == "fix_") { return inplace_result_(self, ops_internal::trunc(self)); }
-    if (op == "frac_") { return inplace_result_(self, ops_internal::sub(self, ops_internal::floor(self))); }
+    if (op == "frac_") { return inplace_result_(self, ops_internal::sub(self, ops_internal::trunc(self))); }
     if (op == "deg2rad_") { return inplace_result_(self, mul_scalar(self, kPi / 180.0)); }
     if (op == "rad2deg_") { return inplace_result_(self, mul_scalar(self, 180.0 / kPi)); }
     if (op == "positive_") return self;

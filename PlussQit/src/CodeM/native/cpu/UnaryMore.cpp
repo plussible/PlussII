@@ -68,14 +68,16 @@ static double digamma_real_(double x) {
   }
   double acc = 0.0;
   double y = x;
-  while (y < 6.0) {
+  while (y < 12.0) {
     acc -= 1.0 / y;
     y += 1.0;
   }
   const double inv = 1.0 / y;
   const double inv2 = inv * inv;
+  // Bernoulli tail through B14: full double precision from y >= 12.
   acc += std::log(y) - 0.5 * inv -
-      inv2 * (1.0 / 12.0 - inv2 * (1.0 / 120.0 - inv2 * (1.0 / 252.0)));
+      inv2 * (1.0 / 12.0 - inv2 * (1.0 / 120.0 - inv2 * (1.0 / 252.0 - inv2 * (1.0 / 240.0 - inv2 * (1.0 / 132.0 -
+      inv2 * (691.0 / 32760.0 - inv2 * (1.0 / 12.0)))))));
   return acc;
 }
 
