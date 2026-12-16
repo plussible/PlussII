@@ -4,6 +4,7 @@
 #include <pluss/pluss.h>
 
 #include <cmath>
+#include <string>
 #include <cstdint>
 #include <limits>
 #include <vector>
@@ -78,4 +79,48 @@ TEST_CASE("series parity: lcm of wrapping products is non-negative", "[series][p
   CHECK(h[0] == 12);
   CHECK(h[1] == 12);
   CHECK(h[2] == 0);
+}
+
+TEST_CASE("series parity: where covers contiguous, scalar and broadcast operands", "[series][parity][where]") {
+  const auto x = pluss::make_series(std::vector<float>{1, -2, 3, -4, 5, -6}, {2, 3});
+  const auto y = pluss::make_series(std::vector<float>{10, 20, 30, 40, 50, 60}, {2, 3});
+  const auto cond = x.gt(0.0);
+  const auto same = x.where(cond, y).host<float>();
+  CHECK(same == std::vector<float>{1, 20, 3, 40, 5, 60});
+  const auto row = pluss::make_series(std::vector<float>{7, 8, 9}, {3});
+  CHECK(x.where(cond, row).host<float>() == std::vector<float>{1, 8, 3, 7, 5, 9});
+  const auto one = pluss::make_series(std::vector<float>{0.5f}, {1}).sum();  // rank 0
+  CHECK(x.where(cond, one).host<float>() == std::vector<float>{1, 0.5f, 3, 0.5f, 5, 0.5f});
+  const auto big = pluss::series::arange(0.0, 1.5e6, 1.0);
+  const auto picked = big.where(big.remainder(2.0).eq(0.0), big.neg()).host<double>();
+  CHECK(picked[10] == 10.0);
+  CHECK(picked[11] == -11.0);
+  CHECK(picked.back() == -(1.5e6 - 1.0));
+}
+
+TEST_CASE("series parity: lerp, threshold and hardshrink follow ATen at the edges", "[series][parity]") {
+  const float inf = std::numeric_limits<float>::infinity();
+  const auto a = pluss::make_series(std::vector<float>{-inf, 1.0f}, {2});
+  const auto b = pluss::make_series(std::vector<float>{2.0f, 3.0f}, {2});
+  const auto l = a.lerp(b, 1.0).host<float>();
+  CHECK(std::isnan(l[0]));  // -inf start: (b - a) * 0 is NaN in ATen's form too
+  CHECK(l[1] == 3.0f);       // weight 1 gives exactly the end point
+  CHECK(a.lerp(b, 0.75).host<float>()[1] == 2.5f);
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const auto n = pluss::make_series(std::vector<float>{nan, 0.1f, 2.0f}, {3});
+  CHECK(std::isnan(n.threshold(0.5, -2.0).host<float>()[0]));
+  CHECK(std::isnan(n.hardshrink(0.5).host<float>()[0]));
+  CHECK(n.hardshrink(0.5).host<float>()[1] == 0.0f);
+}
+
+TEST_CASE("series parity: empty inner dimension and 0-d inputs", "[series][parity]") {
+  const auto a = pluss::make_series(std::vector<float>{}, {3, 0});
+  const auto b = pluss::make_series(std::vector<float>{}, {0, 4});
+  const auto c = a.matmul(b);
+  REQUIRE(c.numel() == 12);
+  for (const float v : c.host<float>()) CHECK(v == 0.0f);
+  const auto s = pluss::make_series(std::vector<float>{2.0f, 3.0f}, {2}).sum();
+  CHECK(s.cummax(0).dim() == 0);
+  CHECK(s.flip(0).dim() == 0);
+  CHECK(s.transpose(0, -1).dim() == 0);
 }

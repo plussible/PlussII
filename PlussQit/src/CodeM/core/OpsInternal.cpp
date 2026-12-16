@@ -2654,6 +2654,9 @@ Series mps_int_floor_divide(const Series& a, const Series& b) {
 
 Series sum(const Series& a) {
   PLUSS_CHECK(a.defined(), "sum: undefined");
+  if (a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+      a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
+    return sum(a.to(ScalarType::Int64));  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
     Series out = a.clone();
     maybe_link_unary_op_(out, a, [](const Series& g) { return g; });
@@ -2871,6 +2874,9 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
 
 Series prod(const Series& a) {
   PLUSS_CHECK(a.defined(), "prod: undefined");
+  if (a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+      a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
+    return prod(a.to(ScalarType::Int64));  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
     Series out = a.clone();
     maybe_link_unary_op_(out, a, [](const Series& g) { return g; });
@@ -2912,6 +2918,9 @@ Series prod(const Series& a) {
 
 Series prod(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "prod: undefined");
+  if (a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+      a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
+    return prod(a.to(ScalarType::Int64), dim, keepdim);  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
     Series out = a.clone();
     maybe_link_unary_op_(out, a, [](const Series& g) { return g; });
@@ -3674,7 +3683,7 @@ Series clamp(const Series& a, double min, double max) {
 
 Series& clamp_(Series& a, double min, double max) {
   PLUSS_CHECK(a.defined(), "clamp_: undefined");
-  PLUSS_CHECK(min <= max, "clamp_: min must be <= max");
+  // min > max is allowed: every element becomes max, as in ATen.
   PLUSS_CHECK(a.scalar_type() != ScalarType::Complex64 && a.scalar_type() != ScalarType::Complex128,
               "clamp_: complex dtype not supported");
   if (a.platform() == Platform::MPS) {
@@ -4053,7 +4062,7 @@ Series threshold(const Series& a, double threshold_val, double value) {
                                : a.to(ScalarType::Float64);
     const Series thr = scalar_like_(compare, threshold_val);
     const Series val = scalar_like_(a, value);
-    out = where(gt(compare, thr), a, val);
+    out = where(le(compare, thr), val, a);  // NaN is not <= threshold: it passes through
   }
   maybe_link_unary_op_(out, a, "threshold", [a, threshold_val](const Series& g) {
     const Series compare = dtype_of(a.scalar_type()).is_floating()
@@ -4122,7 +4131,8 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   {
     series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
     const Series aa = a.contiguous();
-    const Series m = amax(aa, d, true);
+    const Series m0 = amax(aa, d, true);
+    const Series m = where(isinf(m0), scalar_like_(m0, 0.0), m0);  // an infinite maximum must not shift the terms to inf - inf
     out = add(log(sum(exp(sub(aa, m)), d, true)), m);
     if (!keepdim) out = out.squeeze(d);
   }
@@ -5643,6 +5653,9 @@ static std::int64_t read_i64_element(const Series& x, std::int64_t i) {
 }
 
 Series unique(const Series& a, bool sorted) {
+  if (a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+      a.scalar_type() != ScalarType::Int64)))  // the values keep the input's integer dtype (as ATen)
+    return unique(a.to(ScalarType::Int64), sorted).to(a.scalar_type());
   if (a.platform() == Platform::CUDA) {
     const bool native_enabled = native::cuda::native_counting_enabled();
     const bool native_strict = native::cuda::native_counting_strict();
@@ -7135,6 +7148,7 @@ Series Series::reshape(pluss::msharp::RangeView::Int requested) const {
 
 Series Series::transpose(std::int64_t d0, std::int64_t d1) const {
   if (!defined()) PLUSS_FAIL("transpose: undefined");
+  if (dim() == 0 && (d0 == 0 || d0 == -1) && (d1 == 0 || d1 == -1)) return *this;  // a 0-d input has one (trivial) dimension, as in ATen
   const auto nd = dim();
   if (d0 < 0) d0 += nd;
   if (d1 < 0) d1 += nd;
@@ -9952,7 +9966,7 @@ Series Series::where(const Series& condition, double other) const {
   // non-finite) one, instead of truncating the replacement.
   ScalarType dt = scalar_type();
   if ((dt == ScalarType::Bool || dtype_of(dt).is_integral()) && std::trunc(other) != other) {
-    dt = ScalarType::Float64;
+    dt = ScalarType::Float32;  // default float type, as in ATen
   }
   Series b = pluss::codem::factory::full({}, other, dt).expand_as(*this);
   return where(condition, b);

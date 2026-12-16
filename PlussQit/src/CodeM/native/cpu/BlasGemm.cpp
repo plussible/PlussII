@@ -84,6 +84,8 @@ bool gemm_f32(const float* a, const float* b, float* c,
               std::int64_t m, std::int64_t n, std::int64_t k) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
+  if (m == 0 || n == 0) return true;
+  if (k == 0) { for (std::int64_t i = 0; i < m * n; ++i) c[i] = 0; return true; }  // empty inner dimension: the product is zero (BLAS rejects lda = 0)
   cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
               1.0f, a, static_cast<int>(k), b, static_cast<int>(n),
@@ -104,6 +106,8 @@ bool gemm_f64(const double* a, const double* b, double* c,
               std::int64_t m, std::int64_t n, std::int64_t k) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
+  if (m == 0 || n == 0) return true;
+  if (k == 0) { for (std::int64_t i = 0; i < m * n; ++i) c[i] = 0; return true; }  // empty inner dimension: the product is zero (BLAS rejects lda = 0)
   cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
               1.0, a, static_cast<int>(k), b, static_cast<int>(n),
@@ -124,6 +128,8 @@ bool gemm(const float* a, bool transpose_a, const float* b, bool transpose_b, fl
           std::int64_t m, std::int64_t n, std::int64_t k, float beta) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
+  if (m == 0 || n == 0) return true;
+  if (k == 0) { for (std::int64_t i = 0; i < m * n; ++i) c[i] = beta == 0 ? 0 : beta * c[i]; return true; }
   cblas_sgemm(CblasRowMajor, transpose_a ? CblasTrans : CblasNoTrans, transpose_b ? CblasTrans : CblasNoTrans,
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
               1.0f, a, static_cast<int>(transpose_a ? m : k), b, static_cast<int>(transpose_b ? k : n),
@@ -139,6 +145,8 @@ bool gemm(const double* a, bool transpose_a, const double* b, bool transpose_b, 
           std::int64_t m, std::int64_t n, std::int64_t k, double beta) noexcept {
 #if PLUSSQIT_HAS_CBLAS_BACKEND
   if (!in_int_range_(m) || !in_int_range_(n) || !in_int_range_(k)) return false;
+  if (m == 0 || n == 0) return true;
+  if (k == 0) { for (std::int64_t i = 0; i < m * n; ++i) c[i] = beta == 0 ? 0 : beta * c[i]; return true; }
   cblas_dgemm(CblasRowMajor, transpose_a ? CblasTrans : CblasNoTrans, transpose_b ? CblasTrans : CblasNoTrans,
               static_cast<int>(m), static_cast<int>(n), static_cast<int>(k),
               1.0, a, static_cast<int>(transpose_a ? m : k), b, static_cast<int>(transpose_b ? k : n),

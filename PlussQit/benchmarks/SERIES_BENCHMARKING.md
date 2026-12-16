@@ -43,7 +43,7 @@ Raw output: [`series_bench_darwin_arm64_2026-12-15.txt`](series_bench_darwin_arm
 | exp | 1000 | 0.002083 | 0.001708 | 0.00125 | 0.73 | 0.60 |
 | sin | 1000 | 0.002333 | 0.002167 | 0.002958 | 1.37 | 1.27 |
 | relu | 1000 | 0.001 | 0.001958 | 0.003375 | 1.72 | 3.37 |
-| where | 1000 | 0.001208 | 0.001584 | 0.007541 | 4.76 | 6.24 |
+| where | 1000 | 0.001125 | 0.001583 | 0.001709 | 1.08 | 1.52 |
 | sum | 1000 | 0.000958 | 0.001208 | 0.000292 | 0.24 | 0.30 |
 | mean | 1000 | 0.003167 | 0.002542 | 0.000459 | 0.18 | 0.14 |
 | std | 1000 | 0.007792 | 0.005208 | 0.006 | 1.15 | 0.77 |
@@ -56,7 +56,7 @@ Raw output: [`series_bench_darwin_arm64_2026-12-15.txt`](series_bench_darwin_arm
 | exp | 100000 | 0.1681 | 0.07112 | 0.04546 | 0.64 | 0.27 |
 | sin | 100000 | 0.1935 | 0.0795 | 0.5442 | 6.85 | 2.81 |
 | relu | 100000 | 0.03604 | 0.07812 | 0.1605 | 2.05 | 4.45 |
-| where | 100000 | 0.04333 | 0.05738 | 0.5718 | 9.97 | 13.20 |
+| where | 100000 | 0.04467 | 0.06092 | 0.03771 | 0.62 | 0.84 |
 | sum | 100000 | 0.01821 | 0.04288 | 0.005083 | 0.12 | 0.28 |
 | mean | 100000 | 0.02017 | 0.04713 | 0.005292 | 0.11 | 0.26 |
 | std | 100000 | 0.05654 | 0.133 | 0.07421 | 0.56 | 1.31 |
@@ -69,7 +69,7 @@ Raw output: [`series_bench_darwin_arm64_2026-12-15.txt`](series_bench_darwin_arm
 | exp | 10000000 | 19.25 | 3.187 | 0.8284 | 0.26 | 0.04 |
 | sin | 10000000 | 22.02 | 4.16 | 7.525 | 1.81 | 0.34 |
 | relu | 10000000 | 6.381 | 3.024 | 5.237 | 1.73 | 0.82 |
-| where | 10000000 | 7.274 | 2.323 | 13.89 | 5.98 | 1.91 |
+| where | 10000000 | 6.801 | 2 | 1.396 | 0.70 | 0.21 |
 | sum | 10000000 | 1.895 | 0.4573 | 0.3897 | 0.85 | 0.21 |
 | mean | 10000000 | 1.91 | 0.4687 | 0.3826 | 0.82 | 0.20 |
 | std | 10000000 | 8.958 | 2.72 | 2.203 | 0.81 | 0.25 |
@@ -90,6 +90,8 @@ Raw output: [`series_bench_darwin_arm64_2026-12-15.txt`](series_bench_darwin_arm
 | fft | 1048576 | 22.79 | 8.065 | 7.534 | 0.93 | 0.33 |
 | rfft | 1048576 | 11.08 | 8.509 | 6.019 | 0.71 | 0.54 |
 
+**Update after the `where` kernel change (same session, same machine):** `where` now takes a typed fast path when the condition, both branches and the result are contiguous or a single broadcast value, and runs in parallel above one million elements. The three `where` rows above are re-measured after that change (before it: 7.5, 570 and 13 890 microseconds for 1 000, 100 000 and 10 000 000 elements). The other rows are from the earlier run.
+
 ## Reading the table
 
 Series is faster than torch on:
@@ -98,13 +100,13 @@ Series is faster than torch on:
 - `matmul` (0.71 to 0.98) and `fft`/`rfft` (0.69 to 0.93).
 
 Series is slower than torch on:
-- `where` (4.8 at 1 000 elements, 10 at 100 000, 6 at 10 million) and the comparison feeding it;
+- the comparison feeding `where` (`where` itself is now 1.1 times torch's time at 1 000 elements and faster than torch at 100 000 and 10 million);
 - `sin` (1.4 at 1 000, 6.9 at 100 000, 1.8 at 10 million) and `relu` (1.7 to 2.1);
 - `sort` and `argsort` (1.1 to 1.6, except `sort` at 1 000 elements, 0.88; both are well behind numpy's `sort` at 100 000 and 10 million elements, 4.8 and 5.1 times slower);
 - reductions along an axis: `sum(dim)` on a 1000 x 1000 matrix (12.5), `softmax` (4.4) and `logsumexp` (3.7);
 - `add`/`mul` on 1 000 elements (1.7), which is call overhead, about a microsecond.
 
-Against numpy, Series is slower at 1 000 elements for the cheap elementwise operations (3 times) and for `where` (6 times, 13 at 100 000).
+Against numpy, Series is slower at 1 000 elements for the cheap elementwise operations (3 times); `where` is now faster than numpy at 100 000 and 10 million elements.
 
 ## Not measured
 

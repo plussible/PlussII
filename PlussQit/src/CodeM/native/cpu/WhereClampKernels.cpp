@@ -6,6 +6,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cstring>
+#include "MSharp/Parallel.h"
 
 namespace pluss::codem::native::cpu {
 
@@ -141,11 +142,73 @@ void relu_inplace(const Series& a) {
 
 
 
+namespace {
+// Element step of an operand against a contiguous output: 1 when it is laid out like the output, 0 when it is one value
+// broadcast everywhere, -1 when neither (the general iterator handles it).
+int where_step_(const Series& x, const Series& out) {
+  if (x.numel() == out.numel() && x.is_contiguous()) return 1;
+  const auto st = x.strides();
+  bool all_zero = true;
+  for (const auto v : st) all_zero = all_zero && v == 0;
+  return all_zero ? 0 : -1;
+}
+
+template <class T>
+void where_loop_(const std::uint8_t* m, const T* a, const T* b, T* o, std::int64_t n, int sm, int sa, int sb) {
+  if (sm == 1 && sa == 1 && sb == 1) {
+    for (std::int64_t i = 0; i < n; ++i) o[i] = m[i] ? a[i] : b[i];
+  } else if (sm == 1 && sa == 1 && sb == 0) {
+    const T bv = b[0];
+    for (std::int64_t i = 0; i < n; ++i) o[i] = m[i] ? a[i] : bv;
+  } else if (sm == 1 && sa == 0 && sb == 1) {
+    const T av = a[0];
+    for (std::int64_t i = 0; i < n; ++i) o[i] = m[i] ? av : b[i];
+  } else if (sm == 1 && sa == 0 && sb == 0) {
+    const T av = a[0], bv = b[0];
+    for (std::int64_t i = 0; i < n; ++i) o[i] = m[i] ? av : bv;
+  } else {
+    for (std::int64_t i = 0; i < n; ++i) o[i] = m[i * sm] ? a[i * sa] : b[i * sb];
+  }
+}
+
+template <class T>
+void where_run_(const Series& c, const Series& a, const Series& b, Series& out, int sm, int sa, int sb) {
+  const auto* m = reinterpret_cast<const std::uint8_t*>(c.raw_data());
+  const T* ap = reinterpret_cast<const T*>(a.raw_data());
+  const T* bp = reinterpret_cast<const T*>(b.raw_data());
+  T* op = reinterpret_cast<T*>(out.raw_data());
+  const std::int64_t n = out.numel();
+  constexpr std::int64_t kParallel = 1LL << 20;
+  if (n < kParallel) {
+    where_loop_<T>(m, ap, bp, op, n, sm, sa, sb);
+    return;
+  }
+  const std::int64_t grain = std::max<std::int64_t>(1LL << 17, n / 32);
+  pluss::msharp::parallel_for(0, n, grain, [&](std::int64_t b0, std::int64_t b1) {
+    where_loop_<T>(m + b0 * sm, ap + b0 * sa, bp + b0 * sb, op + b0, b1 - b0, sm, sa, sb);
+  });
+}
+
+bool where_fast_(const Series& c, const Series& a, const Series& b, Series& out) {
+  if (!out.is_contiguous() || out.numel() == 0) return false;
+  const int sm = where_step_(c, out), sa = where_step_(a, out), sb = where_step_(b, out);
+  if (sm < 0 || sa < 0 || sb < 0) return false;
+  switch (dtype_of(out.scalar_type()).itemsize) {
+    case 4: where_run_<std::uint32_t>(c, a, b, out, sm, sa, sb); return true;
+    case 8: where_run_<std::uint64_t>(c, a, b, out, sm, sa, sb); return true;
+    case 2: where_run_<std::uint16_t>(c, a, b, out, sm, sa, sb); return true;
+    case 1: where_run_<std::uint8_t>(c, a, b, out, sm, sa, sb); return true;
+    default: return false;
+  }
+}
+}  // namespace
+
 void where(const Series& cond, const Series& a, const Series& b, Series& out) {
   PLUSS_CHECK(a.scalar_type() == out.scalar_type() && b.scalar_type() == out.scalar_type(),
               "where: current kernel requires a,b,out have same dtype (promotion handled at Series level)");
 
   Series cond_bool = (cond.scalar_type() == ScalarType::Bool) ? cond : cond.to(ScalarType::Bool);
+  if (where_fast_(cond_bool, a, b, out)) return;
   SeriesIterator it = SeriesIterator::ternary(cond_bool, a, b, out);
   const auto* mp = reinterpret_cast<const std::uint8_t*>(cond_bool.raw_data());
   const auto itemsize = dtype_of(out.scalar_type()).itemsize;

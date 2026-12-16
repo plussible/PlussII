@@ -3856,10 +3856,16 @@ static Series vdot_impl(const Series& self, const Series& other) {
 }
 
 static Series logit_impl(const Series& self, std::optional<double> eps = std::nullopt) {
-  auto x = self.to(ScalarType::Float64);
+  // Computed in the input's floating dtype (float32 for integers), with the clamp bounds rounded to it, as in ATen.
+  auto x = dtype_of(self.scalar_type()).is_floating() ? self : self.to(ScalarType::Float32);
   if (eps.has_value()) {
     const double e = std::clamp(*eps, 0.0, 0.5);
-    x = ops_internal::clamp(x, e, 1.0 - e);
+    if (x.scalar_type() == ScalarType::Float32) {
+      const float ef = static_cast<float>(e);
+      x = ops_internal::clamp(x, static_cast<double>(ef), static_cast<double>(1.0f - ef));
+    } else {
+      x = ops_internal::clamp(x, e, 1.0 - e);
+    }
   }
   return ops_internal::log(ops_internal::div(x, ops_internal::sub(scalar_like(x, 1.0), x)));
 }
@@ -4155,6 +4161,13 @@ static Series sinc_impl(const Series& self) {
   });
 }
 
+// ATen's lerp: a + w (b - a) for |w| < 0.5, otherwise b - (b - a)(1 - w), so that w = 1 gives exactly b even when a is infinite.
+static Series lerp_weight_scalar_(const Series& a, const Series& b, double w) {
+  const Series diff = ops_internal::sub(b, a);
+  if (std::abs(w) < 0.5) return ops_internal::add(a, mul_scalar(diff, w));
+  return ops_internal::sub(b, mul_scalar(diff, 1.0 - w));
+}
+
 static Series hardshrink_impl(const Series& self, double lambda) {
   const double l = std::abs(lambda);
   // where(|x| > lambda, x, 0): vectorized, and differentiable via `where` so the
@@ -4163,8 +4176,8 @@ static Series hardshrink_impl(const Series& self, double lambda) {
   const Series x = dtype_of(self.scalar_type()).is_floating()
                        ? self
                        : self.to(compat_real_dtype_for_(self));
-  const Series keep = ops_internal::gt(ops_internal::abs(x), scalar_like(x, l));
-  return ops_internal::where(keep, x, scalar_like(x, 0.0));
+  const Series inside = ops_internal::le(ops_internal::abs(x), scalar_like(x, l));  // NaN is not inside: it passes through
+  return ops_internal::where(inside, scalar_like(x, 0.0), x);
 }
 
 static Series hardshrink_backward_impl(const Series& grad_out, const Series& input, double lambda) {
@@ -4227,7 +4240,22 @@ static Series logcumsumexp_impl(const Series& self, std::int64_t dim) {
   // Stable form: M + log(cumsum(exp(x - M))) with M the max along `dim`. The
   // shift makes exp() unable to overflow; the M terms cancel in the backward,
   // leaving the exact cumulative-softmax gradient.
-  const Series m = ops_internal::amax(x, d, /*keepdim=*/true);
+  if (!ops_internal::all(ops_internal::isfinite(x)).item<bool>()) {
+    // A NaN or infinity must only affect the positions at and after it, so scan with logaddexp instead of a global shift.
+    const std::int64_t len = x.sizes()[static_cast<std::size_t>(d)];
+    std::vector<Series> cols;
+    cols.reserve(static_cast<std::size_t>(len));
+    Series run = x.select(d, 0);
+    cols.push_back(run);
+    for (std::int64_t i = 1; i < len; ++i) {
+      run = ops_internal::logaddexp(run, x.select(d, i));
+      cols.push_back(run);
+    }
+    std::vector<Series> rest(cols.begin() + 1, cols.end());
+    return (rest.empty() ? cols[0].unsqueeze(d) : cols[0].pile(rest, d)).to(self.scalar_type());
+  }
+  const Series m0 = ops_internal::amax(x, d, /*keepdim=*/true);
+  const Series m = ops_internal::where(ops_internal::isinf(m0), scalar_like(m0, 0.0), m0);
   const Series c = ops_internal::exp(ops_internal::sub(x, m)).cumsum(d, /*keepdim=*/false);
   return ops_internal::add(ops_internal::log(c), m).to(self.scalar_type());
 }
@@ -4364,7 +4392,7 @@ static Series median_flat_impl(const Series& self, bool ignore_nan) {
   const Series x = self.to(ScalarType::Float64).flatten(0, -1);
   const Series host = x.contiguous();
   const auto n = host.numel();
-  PLUSS_CHECK(n > 0, "median: input must be non-empty");
+  if (n == 0) return pluss::codem::factory::full({}, std::numeric_limits<double>::quiet_NaN(), ScalarType::Float64);  // median of nothing is NaN
   const auto* values = reinterpret_cast<const double*>(host.raw_data());
   std::int64_t valid = 0;
   bool saw_nan = false;
@@ -5722,7 +5750,7 @@ static Series cum_extrema_impl(const Series& self, std::int64_t dim, bool is_max
 static Series kron_impl(const Series& a, const Series& b) {
   // Kronecker product as a broadcast-multiply of interleaved shapes, so it
   // stays differentiable through `mul` + `reshape` (no host loop).
-  const ScalarType rt = compat_real_dtype_for_(a);
+  const ScalarType rt = promote_types(a.scalar_type(), b.scalar_type());  // the product keeps the operands' dtype (as ATen)
   if (a.dim() == 2 && b.dim() == 2) {
     const auto m = a.sizes()[0], n = a.sizes()[1];
     const auto p = b.sizes()[0], q = b.sizes()[1];
@@ -7000,6 +7028,30 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
     ops_internal::PlatformScope platform_scope(self.platform());
     validate_series_arg_platforms(op, self, args);
 
+    // Selection statistics compute in double; the result keeps the input's floating dtype (as in ATen).
+    if (self.defined() && (self.scalar_type() == ScalarType::Float32 || self.scalar_type() == ScalarType::Float16 ||
+                           self.scalar_type() == ScalarType::BFloat16) && self.platform() == Platform::CPU) {
+      static const std::unordered_set<std::string_view> keep_dtype = {"median", "nanmedian", "quantile", "nanquantile", "nanmean", "mode", "cov", "corrcoef", "erfcinv", "ldexp"};
+      if (keep_dtype.count(op) != 0) {
+        const Series r = invoke_any(op, self.to(ScalarType::Float64), args);
+        return r.scalar_type() == ScalarType::Float64 ? r.to(self.scalar_type()) : r;
+      }
+    }
+    // Integer median and mode select an existing element: compute in double, return the integer dtype (exact below 2^53).
+    if (self.defined() && dtype_of(self.scalar_type()).is_integral() && self.platform() == Platform::CPU) {
+      static const std::unordered_set<std::string_view> int_select = {"median", "mode"};
+      if (int_select.count(op) != 0) return invoke_any(op, self.to(ScalarType::Float64), args).to(self.scalar_type());
+    }
+    // A 0-d input is one element for the dimension-taking selections and scans (as ATen): run on shape [1], return rank 0.
+    if (self.defined() && self.dim() == 0 && !args.empty()) {
+      static const std::unordered_set<std::string_view> zero_d = {"flip", "cummax", "cummin", "count_nonzero", "topk", "kthvalue",
+                                                                  "mode", "logcumsumexp", "logsumexp", "sort", "argsort", "median", "nanmedian"};
+      if (zero_d.count(op) != 0) {
+        const Series r = invoke_any(op, self.reshape(std::vector<std::int64_t>{1}), args);
+        return (r.dim() == 1 && r.numel() == 1) ? r.reshape(std::vector<std::int64_t>{}) : r;
+      }
+    }
+
     // Float-valued functions of an integer or boolean operand return the default float type (float32), as in ATen.
     if (args.empty() && self.defined() &&
         (self.scalar_type() == ScalarType::Bool || dtype_of(self.scalar_type()).is_integral())) {
@@ -7443,15 +7495,20 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
     }
 
     if (op == "unique") {
-      if (args.empty()) return ops_internal::unique(self, true);
+      // The values keep the input's integer dtype (as ATen).
+      const auto keep = [&](Series r) {
+        const bool integral = self.scalar_type() == ScalarType::Bool || dtype_of(self.scalar_type()).is_integral();
+        return (integral && self.platform() == Platform::CPU && r.scalar_type() != self.scalar_type()) ? r.to(self.scalar_type()) : r;
+      };
+      if (args.empty()) return keep(ops_internal::unique(self, true));
       if (args.size() == 1) {
         if (std::holds_alternative<bool>(args[0].v)) {
-          return ops_internal::unique(self, as_bool(args[0]));
+          return keep(ops_internal::unique(self, as_bool(args[0])));
         }
-        return ops_internal::unique(self, as_i64(args[0]), /*sorted=*/true);
+        return keep(ops_internal::unique(self, as_i64(args[0]), /*sorted=*/true));
       }
       if (args.size() == 2) {
-        return ops_internal::unique(self, as_i64(args[0]), as_bool(args[1]));
+        return keep(ops_internal::unique(self, as_i64(args[0]), as_bool(args[1])));
       }
       PLUSS_CHECK(false, "unique: expected 0, 1, or 2 args");
     }
@@ -7808,13 +7865,13 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
       if (op == "dot") {
         PLUSS_CHECK(self.dim() == 1 && other.dim() == 1, "dot: expected two 1D Series");
         PLUSS_CHECK(self.numel() == other.numel(), "dot: inputs must have the same length");
-        return ops_internal::sum(ops_internal::mul(self, other));
+        return ops_internal::sum(ops_internal::mul(self, other)).to(promote_types(self.scalar_type(), other.scalar_type()));
       }
       if (op == "inner") {
         auto a1 = self.flatten(0, -1);
         auto b1 = other.flatten(0, -1);
         PLUSS_CHECK(a1.numel() == b1.numel(), "inner: flattened inputs must have same numel");
-        return ops_internal::sum(ops_internal::mul(a1, b1));
+        return ops_internal::sum(ops_internal::mul(a1, b1)).to(promote_types(a1.scalar_type(), b1.scalar_type()));
       }
       if (op == "outer") {
         check_outer_contract_(self, other, "outer");
@@ -7910,7 +7967,7 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
       if (op == "rrelu") return rrelu_impl_(self, x, y, /*training=*/false);
       if (op == "softplus") return ops_internal::softplus(self, x, y);
       if (op == "nan_to_num") return ops_internal::nan_to_num(self, x, y, y);
-      if (op == "lerp") return ops_internal::add(self, mul_scalar(ops_internal::sub(scalar_like(self, x), self), y));
+      if (op == "lerp") return lerp_weight_scalar_(self, scalar_like(self, x), y);
       if (op == "leaky_relu") return ops_internal::leaky_relu(self, x);
       if (op == "squeeze") return ops_internal::squeeze(self, (std::int64_t)x);
       if (op == "unsqueeze") return self.unsqueeze((std::int64_t)x);
@@ -8102,7 +8159,7 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
       if (op == "cholesky_solve") return pluss::subsp::linearalg::cholesky_solve(other, self, s != 0.0);
       if (op == "triangular_solve") return pluss::subsp::linearalg::triangular_solve(other, self, s != 0.0, /*unitriangular=*/false);
       if (op == "lu_solve") return pluss::subsp::linearalg::lu_solve(other, self);
-      if (op == "lerp") return ops_internal::add(self, mul_scalar(ops_internal::sub(other, self), s));
+      if (op == "lerp") return lerp_weight_scalar_(self, other, s);
       if (op == "take_along_dim") return self.gather((std::int64_t)s, other);
       if (op == "masked_fill") return ops_internal::masked_fill(self, other, s);
       if (op == "beta") return beta_impl(self, scalar_like(self, s));
@@ -8160,7 +8217,11 @@ if (is_numeric_scalar_arg(args[0]) &&
         check_bmm_contract_(m, s, "baddbmm");
         return combine_beta_alpha(self, matmul_with_tape_(m, s), /*beta=*/1.0, /*alpha=*/1.0);
       }
-      if (op == "lerp") return ops_internal::add(self, ops_internal::mul(ops_internal::sub(m, self), s));
+      if (op == "lerp") {
+        const Series diff = ops_internal::sub(m, self);
+        return ops_internal::where(ops_internal::lt(ops_internal::abs(s), scalar_like(s, 0.5)), ops_internal::add(self, ops_internal::mul(diff, s)),
+                                   ops_internal::sub(m, ops_internal::mul(diff, ops_internal::sub(scalar_like(s, 1.0), s))));
+      }
       if (op == "masked_scatter") return self.masked_scatter(m, s);
       if (op == "where") return ops_internal::where(self, m, s);
       if (op == "index_put") return put_dispatch_copy_(self, m, s, /*accumulate=*/false);
