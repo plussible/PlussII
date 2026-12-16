@@ -7,39 +7,183 @@
 
 ## Signature
 
-```pluss-reference
-std::int64_t Slot::nnull() const;
+```cpp
+std::int64_t pluss::scribble::Slot::nnull() const
 ```
 
 ## What It Does
 
-Counts explicit null cells in this one-dimensional object. Each Slot cell holds one scalar Pluss value or null. Homogeneous cells use the Stream/Shelf path; mixed cells are checked by kind without coercion.
+Counts the positions whose value is missing (null). It is the number of true values `isnull` gives, without building the result. A NaN or an infinity is a value and is not counted. Each cell of a slot that mixes kinds is counted on its own.
+
+## Parameters
+
+None.
 
 ## Returns
 
-`std::int64_t` — the number of Slot cells matching this category.
+The number of positions, as `std::int64_t`.
 
-## Examples
+## Errors
 
-Example 1. Count explicit null cells.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The count of each kind of special value in six positions.
+
+<!-- example: scribble/reference/slot/nnull_1.cpp -->
 ```cpp
-auto values = pluss::scribble::Slot({pluss::make_series(1.0),
-                                      std::monostate{}, pluss::make_note("text")});
-std::cout << values.nnull();
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <limits>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Slot(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.nnull() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 1
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Null, NaN, positive infinity, and negative infinity are distinct categories.
-- An undefined Slot raises `pluss::Error`.
+No special values gives zero.
+
+<!-- example: scribble/reference/slot/nnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0, 3.0}));
+  std::cout << data.nnull() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 3
+
+Text and times are counted too (a missing value is the only thing they can lack).
+
+<!-- example: scribble/reference/slot/nnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto words = Slot(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  const auto times = Slot(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}), pluss::make_series({true, false, true}));
+  std::cout << words.nnull() << " " << times.nnull() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2 1
+```
+<!-- /example -->
+
+### Example 4
+
+A slot that mixes kinds is counted cell by cell.
+
+<!-- example: scribble/reference/slot/nnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <limits>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto mixed = Slot::mix({1.5, "pear", nan, inf, pluss::series::null, 9.0});
+  std::cout << mixed.nnull() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+1
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a slot declared without a value cannot be counted.
+
+<!-- example: scribble/reference/slot/nnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  Slot nothing;
+  try {
+    std::cout << nothing.nnull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nnull: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [nnan](./nnan.md), [nposinf](./nposinf.md), [nneginf](./nneginf.md).
+- [`isnull`](isnull.md): the same test, one answer per position
+- [`nnan`](nnan.md): NaN count
+- [`dropnull`](dropnull.md): remove them
+- [`fillnull`](fillnull.md): fill them
+
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="nneginf.html">
+    <span class="label">Previous</span>
+    <span class="title">nneginf</span>
+  </a>
+  <a class="next-link" href="notinf.html">
+    <span class="label">Next</span>
+    <span class="title">notinf</span>
+  </a>
+</div>

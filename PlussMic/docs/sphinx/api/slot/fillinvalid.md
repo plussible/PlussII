@@ -8,57 +8,52 @@
 ## Signature
 
 ```cpp
-Slot Slot::fillinvalid(double value) const
+pluss::scribble::Slot pluss::scribble::Slot::fillinvalid(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every `NULL`, `NaN` and infinity cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillinvalid(value)` does to each kind of cell:
-
-| A cell holding | After `fillinvalid(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | `value` |
-| `+inf` | `value` |
-| `-inf` | `value` |
-| `NULL` (missing) | `value` |
-
-`fillinvalid` is the **all-in-one** filler: it puts the same value everywhere. If a missing reading, an invalid computation and an unbounded one should become different values, chain the single-kind fills instead: `x.fillnull(a).fillnan(b).fillposinf(c).fillneginf(d)`.
-
-`Slot` holds the rule for scribble. Each Slot cell contains one scalar Pluss value or an explicit null. Numeric cells follow the same nonfinite rules as individual Stream records.
+Replaces every unusable value with one number: the missing values, NaN and both infinities. Use it as the last step before arithmetic that cannot accept any of them. It is `fillnull`, `fillnan` and `fillinf` in one call with the same fill.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The number that replaces each unusable value: any C++ number type, or a series that holds exactly one number. |
 
 ## Returns
 
-`Slot`
-    A slot of the same size; matching numeric cells hold `value`.
+A new `Slot` of the same length with no missing, NaN or infinite values.
 
-## Examples
+## Errors
 
-Example 1. Replace every NULL, NaN and infinity with `0.0`.
+Raises `pluss::Error` when the slot holds text, times or durations (there is no number to fill with), when `value` is not a number, and when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Every kind of unusable value in six positions becomes the fill: NaN, both infinities and the missing value.
+
+<!-- example: scribble/reference/slot/fillinvalid_1.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
+#include <limits>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
+using pluss::scribble::Slot;
 
-auto out = x.fillinvalid(0.0);
-std::cout << out << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Slot(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.fillinvalid(0.0).tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
@@ -66,85 +61,177 @@ std::cout << out << "\n";
 2  0
 3  0
 4  0
-5  5
+5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every matching position now holds `0.0`; the result is [1, 0, 0, 0, 0, 5]. The `NULL` is filled too, because `fillinvalid` covers all three kinds.
+### Example 2
 
-Example 2. A different value for each kind: chain the single-kind fills instead.
+A series that holds one number is a fill too.
 
+<!-- example: scribble/reference/slot/fillinvalid_2.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
+#include <limits>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
+using pluss::scribble::Slot;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Slot(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.fillinvalid(pluss::make_series(-1.0)).tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  -1
-2  100
-3  -100
-4  0
-5  5
+2  -1
+3  -1
+4  -1
+5  6
 ptype: Series
 ```
+<!-- /example -->
 
-`fillinvalid(value)` puts the **same** value everywhere, which is rarely what an analysis wants: a missing reading, an invalid computation and an unbounded one mean different things. Chaining `fillnull`, `fillnan`, `fillposinf` and `fillneginf` lets each kind get its own value: here `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100.
+### Example 3
 
-Example 3. Integer data holds nothing to fill (and has no NULL here), so it is unchanged.
+Nothing unusable gives the same values back.
 
+<!-- example: scribble/reference/slot/fillinvalid_3.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-auto x = Slot({
-    pluss::make_series(std::vector<std::int64_t>{1}), pluss::make_series(std::vector<std::int64_t>{2}), pluss::make_series(std::vector<std::int64_t>{3}),
-    pluss::make_series(std::vector<std::int64_t>{4}), pluss::make_series(std::vector<std::int64_t>{5}), pluss::make_series(std::vector<std::int64_t>{6})});
+#include <iostream>
 
-auto out = x.fillinvalid(0.0);
-std::cout << out << "\n";
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0, 3.0}));
+  std::cout << data.fillinvalid(0.0).tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  2
 2  3
-3  4
-4  5
-5  6
 ptype: Series
 ```
+<!-- /example -->
 
-An integer cell cannot be `NaN` or infinite, and this data has no missing entries, so the call changes nothing.
+### Example 4
 
+A slot that mixes kinds repairs its number cells and its missing cells; text cells stay.
 
-## Notes
+<!-- example: scribble/reference/slot/fillinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Each cell contains one scalar Pluss value or null. Text, timestamp and duration cells cannot hold `NaN` or an infinity and are never flagged.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+#include <iostream>
+#include <limits>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto mixed = Slot::mix({1.5, "pear", nan, inf, pluss::series::null, 9.0});
+  std::cout << mixed.fillinvalid(0.0);
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1.5
+1  pear
+2  0
+3  0
+4  0
+5  9
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: text has no numbers, so it cannot be repaired with one.
+
+<!-- example: scribble/reference/slot/fillinvalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto words = Slot(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  try {
+    std::cout << words.fillinvalid(0.0).tabelize().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillinvalid: Slot::fillinvalid is only valid for Series payload
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the fill must be a number.
+
+<!-- example: scribble/reference/slot/fillinvalid_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.fillinvalid("none").tabelize().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillinvalid: Slot::fillinvalid: this fill needs a number, not text
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::invalid`](invalid.md)
-- [`Slot::dropinvalid`](dropinvalid.md)
-- [`Slot::fillnull`](fillnull.md)
-- [`Slot::fillnan`](fillnan.md)
-- [`Slot::fillinf`](fillinf.md)
+- [`fillnull`](fillnull.md): missing values only
+- [`fillnan`](fillnan.md): NaN only
+- [`fillinf`](fillinf.md): infinities only
+- [`isfinite`](isfinite.md): which positions are usable
+- [`dropnull`](dropnull.md): remove instead of filling
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillinf.html">

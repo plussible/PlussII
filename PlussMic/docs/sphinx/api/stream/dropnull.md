@@ -8,86 +8,161 @@
 ## Signature
 
 ```cpp
-Stream Stream::dropnull() const
+pluss::kindle::Stream pluss::kindle::Stream::dropnull() const
 ```
 
 ## What It Does
 
-Returns a new stream with every row that has an explicit **validity-mask** `NULL` removed,
-preserving order for the remaining rows.
-
-```{important} dropnull() removes missing records only — a NaN is a value and stays
-`dropnull()` removes exactly the records [`isnull()`](isnull.md) flags: the ones the validity
-mask marks missing. A `NaN` or an infinity is a value, so it stays. Use
-[`dropnan()`](dropnan.md), [`dropinf()`](dropinf.md) or [`dropinvalid()`](dropinvalid.md) to
-remove those.
-```
+Removes every position whose value is missing (null). NaN and infinities are values and stay; use `dropnan` or `dropinf` for those. The result is shorter, so it no longer lines up position by position with the original; filter with the true/false results instead when you need to keep the length.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A new stream with mask-marked `NULL` rows removed.
+A new `Stream` without the matching positions, in the original order and numbered again from 0. The name is kept.
 
-## Examples
+## Errors
 
-Example 1. A stream with an explicit validity mask: `dropnull()` removes the masked row.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Six positions; the ones that match are removed and the others keep their order and are numbered again from 0.
+
+<!-- example: kindle/reference/stream/dropnull_1.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true});
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.dropnull();
+#include <iostream>
+#include <limits>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.dropnull().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  10
-1  30
+0  1
+1  NaN
+2  inf
+3  -inf
+4  6
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. A `NaN` is *not* removed by `dropnull()`, because it is a value and not a missing
-record; [`isnull()`](isnull.md) is `false` for it too.
+### Example 2
 
+Text and times drop the same way.
+
+<!-- example: kindle/reference/stream/dropnull_2.cpp -->
 ```cpp
-const double nan = std::numeric_limits<double>::quiet_NaN();
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, nan, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << "isnull is false for the NaN: " << stream.isnull();
-std::cout << "dropnull size (unchanged): " << stream.dropnull().size();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto words = Stream(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  const auto times = Stream(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}), pluss::make_series({true, false, true}));
+  std::cout << words.dropnull().to_string() << "\n";
+  std::cout << times.dropnull().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-isnull is false for the NaN: 0  false
-1  false
-2  false
-ptype: Series
-dropnull size (unchanged): 3
+0  apple
+1  fig
+ptype: Note
+0  2025-01-01
+1  2025-03-01
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 3
+
+Nothing to remove gives the same values back.
+
+<!-- example: kindle/reference/stream/dropnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}));
+  std::cout << data.dropnull().to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `dropnull` removes missing cells only; a `NaN` or an infinity is a value and stays. Use [`dropnan`](dropnan.md), [`dropinf`](dropinf.md) or [`dropinvalid`](dropinvalid.md) for those. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Only removes records that [`isnull()`](isnull.md) flags; it agrees with `isnull()` in every
-  case (a `NaN` is neither flagged nor removed).
-- Preserves the relative order of the remaining rows.
-- Requires a defined stream; throws `"Stream: undefined handle"` on a default-constructed
-  `Stream()`.
+```text
+0  1
+1  2
+2  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value has nothing to drop from.
+
+<!-- example: kindle/reference/stream/dropnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  Stream nothing;
+  try {
+    std::cout << nothing.dropnull().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropnull: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::isnull`](isnull.md): flags exactly the records this method removes;
-  [`Stream::invalid`](invalid.md) is the broader check that also flags `NaN` and infinities.
-- [`Stream::dropinvalid`](dropinvalid.md): remove missing records, `NaN` and infinities together.
-- [`Stream::fillnull`](fillnull.md) / [`Stream::ffill`](ffill.md) / [`Stream::bfill`](bfill.md):
-  fill mask-marked `NULL`s instead of removing their rows.
+- [`isnull`](isnull.md): the per-position test
+- [`dropnan`](dropnan.md): another way to remove
+- [`dropinf`](dropinf.md): another way to remove
+- [`dropposinf`](dropposinf.md): another way to remove
+- [`dropneginf`](dropneginf.md): another way to remove
+- [`fillnull`](fillnull.md): fill instead of removing
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropneginf.html">

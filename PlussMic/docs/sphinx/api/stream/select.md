@@ -41,9 +41,9 @@ keeps the matching row labels too.
 - [`Catalog::select`](../catalog/select.md): the whole-catalog coordinator built on this.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="scribbelize.html">
+  <a class="prev-link" href="se.html">
     <span class="label">Previous</span>
-    <span class="title">scribbelize</span>
+    <span class="title">se</span>
   </a>
   <a class="next-link" href="shape.html">
     <span class="label">Next</span>

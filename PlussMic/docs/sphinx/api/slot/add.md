@@ -164,5 +164,12 @@ add: Slot::add(Slot): positional operation requires identical lengths
 - [`radd`](radd.md): the same operation with the operands swapped
 
 <div class="pluss-inline-prev-next">
-  <a class="next-link" href="astype.html"><span class="label">Next</span><span class="title">astype</span></a>
+  <a class="prev-link" href="abs.html">
+    <span class="label">Previous</span>
+    <span class="title">abs</span>
+  </a>
+  <a class="next-link" href="all.html">
+    <span class="label">Next</span>
+    <span class="title">all</span>
+  </a>
 </div>

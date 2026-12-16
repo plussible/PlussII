@@ -879,7 +879,11 @@ void test_slot_methods() {
   expect(hetero.ptype() == "Mixed", "heterogeneous Slot ptype should be Mixed");
   expect(hetero.kind() == SlotKind::Mixed, "heterogeneous Slot kind should be Mixed");
   expect_throw([&]() { (void)hetero.kindelize(); }, "heterogeneous slot kindelize should throw");
-  expect_throw([&]() { (void)hetero.fillnull(0.0); }, "Slot::fillnull(double) should reject non-Series values");
+  // A slot that mixes kinds has no single kind to keep, so its missing cells take a fill of any kind (see the stream/slot
+  // error-name tests for the cells themselves); a slot of one kind still refuses a fill of another kind.
+  expect(hetero.fillnull(0.0).size() == 2, "Slot::fillnull(double) should accept a mixed slot");
+  expect_throw([&]() { (void)Slot({as_series_i64(1), as_series_i64(2)}).fillnull("x"); },
+              "Slot::fillnull(string) should reject a Series slot");
   expect_throw([&]() { (void)hetero.nt().lower(); }, "Slot::nt() should reject heterogeneous slots");
 
   const Slot all_null({

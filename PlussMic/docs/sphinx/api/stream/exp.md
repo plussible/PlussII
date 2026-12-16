@@ -125,12 +125,12 @@ exp: Stream::exp is only valid for Series payload
 - [`log`](log.md): the natural logarithm
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="empty.html">
+  <a class="prev-link" href="eq.html">
     <span class="label">Previous</span>
-    <span class="title">empty</span>
+    <span class="title">eq</span>
   </a>
-  <a class="next-link" href="ffill.html">
+  <a class="next-link" href="extract.html">
     <span class="label">Next</span>
-    <span class="title">ffill</span>
+    <span class="title">extract</span>
   </a>
 </div>

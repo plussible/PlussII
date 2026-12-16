@@ -57,9 +57,9 @@ std::cout << stream.max().to_dbl();
 - [`Stream::sum`](sum.md) / [`Stream::mean`](mean.md): the other reductions in this family.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="map.html">
+  <a class="prev-link" href="matmul.html">
     <span class="label">Previous</span>
-    <span class="title">map</span>
+    <span class="title">matmul</span>
   </a>
   <a class="next-link" href="mean.html">
     <span class="label">Next</span>

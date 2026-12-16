@@ -69,3 +69,14 @@ std::cout << mixed.value(0).to_int() << " " << mixed.value(1).to_str();
 - `at()` and `values()` remain available for code that uses the raw variant.
 - Invalid index, null scalar extraction, and wrong-kind extraction raise
   `pluss::Error`.
+
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="unname.html">
+    <span class="label">Previous</span>
+    <span class="title">unname</span>
+  </a>
+  <a class="next-link" href="var.html">
+    <span class="label">Next</span>
+    <span class="title">var</span>
+  </a>
+</div>

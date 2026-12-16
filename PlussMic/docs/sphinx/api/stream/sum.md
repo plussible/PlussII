@@ -78,9 +78,9 @@ Shelf::sum is only valid for Series payload
   in this family.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="std.html">
+  <a class="prev-link" href="sub.html">
     <span class="label">Previous</span>
-    <span class="title">std</span>
+    <span class="title">sub</span>
   </a>
   <a class="next-link" href="tabelize.html">
     <span class="label">Next</span>

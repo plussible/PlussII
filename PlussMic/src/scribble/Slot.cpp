@@ -408,8 +408,10 @@ pluss::table::Shelf slot_numeric_shelf(const Slot& slot, std::string_view where)
                                pluss::series::zeros({n}, pluss::codem::ScalarType::Bool));
   }
   PLUSS_CHECK(detail::slot_state(slot) == CellKind::Series,
-              std::string(where) + ": every non-null cell must be numeric Series "
-              "(pass pluss::scribble::Policy::series_only to use only the number cells of a mixed Slot)");
+              std::string(where) + ": every non-null cell must be numeric Series" +
+                  (detail::slot_state(slot) == CellKind::Mixed
+                       ? " (pass pluss::scribble::Policy::series_only to use only the number cells of a mixed Slot)"
+                       : ""));
   return slot_family_shelf(slot, CellKind::Series, where);
 }
 
@@ -418,6 +420,28 @@ pluss::table::Shelf slot_numeric_shelf(const Slot& slot, std::string_view where)
 pluss::table::Shelf slot_arith_shelf(const Slot& slot, std::string_view where) {
   if (slot.defined() && detail::slot_state(slot) == CellKind::Note) return slot_family_shelf(slot, CellKind::Note, where);
   return slot_numeric_shelf(slot, where);
+}
+
+// The shelf a typed replace works on: the cells of the slot are all of `kind` (or null). A mixed slot is refused, naming the
+// policy that selects the cells of that kind.
+pluss::table::Shelf slot_typed_shelf(const Slot& slot, CellKind kind, std::string_view where) {
+  PLUSS_CHECK(slot.defined(), "Slot: undefined handle");
+  if (kind == CellKind::Series) return slot_numeric_shelf(slot, where);
+  const char* what = kind == CellKind::Note ? "text" : kind == CellKind::Timeline ? "time" : "duration";
+  const char* policy = kind == CellKind::Note ? "note_only" : kind == CellKind::Timeline ? "timeline_only" : "duration_only";
+  PLUSS_CHECK(detail::slot_state(slot) == kind,
+              std::string(where) + ": every non-null cell must be " + what +
+                  (detail::slot_state(slot) == CellKind::Mixed
+                       ? std::string(" (pass pluss::scribble::Policy::") + policy + " to use only the " + what + " cells of a mixed Slot)"
+                       : std::string()));
+  return slot_family_shelf(slot, kind, where);
+}
+
+// True when the slot has no cell at all or only null cells, so a replace of a value finds nothing to change.
+bool slot_has_no_values(const Slot& slot) {
+  PLUSS_CHECK(slot.defined(), "Slot: undefined handle");
+  const auto state = detail::slot_state(slot);
+  return state == CellKind::Null || state == CellKind::Empty;
 }
 
 pluss::table::Shelf shelf_from_slot_value(const detail::SlotCell& value) {
@@ -656,8 +680,10 @@ Slot fill_slot_nulls(const Slot& slot,
   PLUSS_CHECK(slot.defined(), "Slot: undefined handle");
   std::vector<detail::SlotCell> out;
   out.reserve(detail::slot_cells(slot).size());
+  // A mixed slot holds cells of every kind, so a missing cell can take a fill of any kind; a slot of one kind keeps its kind.
+  const bool mixed = detail::slot_state(slot) == CellKind::Mixed;
   for (const auto& value : detail::slot_cells(slot)) {
-    if (!slot_value_matches_target(value, target)) {
+    if (!mixed && !slot_value_matches_target(value, target)) {
       throw pluss::Error(std::string(where) + ": non-null Slot values must match fill payload type");
     }
     if (std::holds_alternative<std::monostate>(value)) {

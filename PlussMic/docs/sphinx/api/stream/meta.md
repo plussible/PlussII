@@ -97,9 +97,9 @@ count: 2
 - [`Stream::drop_meta`](drop_meta.md) / [`Stream::drop_meta_`](drop_meta_.md): remove a key.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="mean.html">
+  <a class="prev-link" href="median.html">
     <span class="label">Previous</span>
-    <span class="title">mean</span>
+    <span class="title">median</span>
   </a>
   <a class="next-link" href="min.html">
     <span class="label">Next</span>

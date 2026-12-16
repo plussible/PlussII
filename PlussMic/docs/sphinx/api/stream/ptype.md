@@ -78,12 +78,12 @@ timeline: Timeline
   `Series` streams.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="plot.html">
+  <a class="prev-link" href="prod.html">
     <span class="label">Previous</span>
-    <span class="title">plot</span>
+    <span class="title">prod</span>
   </a>
-  <a class="next-link" href="reduce_groups.html">
+  <a class="next-link" href="put.html">
     <span class="label">Next</span>
-    <span class="title">reduce_groups</span>
+    <span class="title">put</span>
   </a>
 </div>

@@ -87,12 +87,12 @@ Stream: undefined handle
 - [`Stream::empty`](empty.md): `size() == 0`, as a direct boolean check.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="show.html">
+  <a class="prev-link" href="shuffle.html">
     <span class="label">Previous</span>
-    <span class="title">show</span>
+    <span class="title">shuffle</span>
   </a>
-  <a class="next-link" href="slice.html">
+  <a class="next-link" href="skew.html">
     <span class="label">Next</span>
-    <span class="title">slice</span>
+    <span class="title">skew</span>
   </a>
 </div>

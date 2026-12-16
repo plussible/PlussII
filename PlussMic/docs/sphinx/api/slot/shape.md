@@ -62,12 +62,12 @@ std::cout << "(" << sh.first << ", " << sh.second << ")";
   `shape()` mirrors.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="push_.html">
+  <a class="prev-link" href="select.html">
     <span class="label">Previous</span>
-    <span class="title">push_</span>
+    <span class="title">select</span>
   </a>
-  <a class="next-link" href="show.html">
+  <a class="next-link" href="shift.html">
     <span class="label">Next</span>
-    <span class="title">show</span>
+    <span class="title">shift</span>
   </a>
 </div>

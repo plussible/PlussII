@@ -44,6 +44,12 @@ std::cout << totals.value(2).to_dbl();
 Mixed numeric and text cells raise `pluss::Error`.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="concat.html"><span class="label">Previous</span><span class="title">concat</span></a>
-  <a class="next-link" href="defined.html"><span class="label">Next</span><span class="title">defined</span></a>
+  <a class="prev-link" href="cumprod.html">
+    <span class="label">Previous</span>
+    <span class="title">cumprod</span>
+  </a>
+  <a class="next-link" href="defined.html">
+    <span class="label">Next</span>
+    <span class="title">defined</span>
+  </a>
 </div>

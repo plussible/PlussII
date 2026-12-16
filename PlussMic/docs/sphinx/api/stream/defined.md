@@ -86,8 +86,8 @@ Stream: undefined handle
     <span class="label">Previous</span>
     <span class="title">cumsum</span>
   </a>
-  <a class="next-link" href="distinct.html">
+  <a class="next-link" href="describe.html">
     <span class="label">Next</span>
-    <span class="title">distinct</span>
+    <span class="title">describe</span>
   </a>
 </div>

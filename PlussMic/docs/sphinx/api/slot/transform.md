@@ -72,12 +72,12 @@ std::cout << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0] << ","
   don't cover what's needed.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="to_string.html">
+  <a class="prev-link" href="top.html">
     <span class="label">Previous</span>
-    <span class="title">to_string</span>
+    <span class="title">top</span>
   </a>
-  <a class="next-link" href="type_counts.html">
+  <a class="next-link" href="truediv.html">
     <span class="label">Next</span>
-    <span class="title">type_counts</span>
+    <span class="title">truediv</span>
   </a>
 </div>

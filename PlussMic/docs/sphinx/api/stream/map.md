@@ -30,12 +30,12 @@ to.
 - [`Catalog::transform`](../catalog/transform.md): catalog-level coordinator built on this.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="log.html">
+  <a class="prev-link" href="lxor.html">
     <span class="label">Previous</span>
-    <span class="title">log</span>
+    <span class="title">lxor</span>
   </a>
-  <a class="next-link" href="max.html">
+  <a class="next-link" href="matmul.html">
     <span class="label">Next</span>
-    <span class="title">max</span>
+    <span class="title">matmul</span>
   </a>
 </div>

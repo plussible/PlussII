@@ -97,8 +97,8 @@ ptype: Note
     <span class="label">Previous</span>
     <span class="title">isposinf</span>
   </a>
-  <a class="next-link" href="label.html">
+  <a class="next-link" href="kindelize.html">
     <span class="label">Next</span>
-    <span class="title">label</span>
+    <span class="title">kindelize</span>
   </a>
 </div>

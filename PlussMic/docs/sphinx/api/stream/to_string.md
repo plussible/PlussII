@@ -91,8 +91,8 @@ operator<< length: 29
     <span class="label">Previous</span>
     <span class="title">to_shelf</span>
   </a>
-  <a class="next-link" href="ts.html">
+  <a class="next-link" href="top.html">
     <span class="label">Next</span>
-    <span class="title">ts</span>
+    <span class="title">top</span>
   </a>
 </div>

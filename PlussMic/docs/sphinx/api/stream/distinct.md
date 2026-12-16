@@ -91,12 +91,12 @@ ptype: Series
 - [`Stream::dropnull`](dropnull.md): removes `NULL` rows without deduplicating.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="defined.html">
+  <a class="prev-link" href="describe.html">
     <span class="label">Previous</span>
-    <span class="title">defined</span>
+    <span class="title">describe</span>
   </a>
-  <a class="next-link" href="drop_meta.html">
+  <a class="next-link" href="div.html">
     <span class="label">Next</span>
-    <span class="title">drop_meta</span>
+    <span class="title">div</span>
   </a>
 </div>

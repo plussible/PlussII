@@ -104,9 +104,9 @@ ptype: Series
   values) back out.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="fingerprint.html">
+  <a class="prev-link" href="fold.html">
     <span class="label">Previous</span>
-    <span class="title">fingerprint</span>
+    <span class="title">fold</span>
   </a>
   <a class="next-link" href="from_shelf.html">
     <span class="label">Next</span>

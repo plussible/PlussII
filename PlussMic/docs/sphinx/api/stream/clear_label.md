@@ -79,9 +79,9 @@ std::cout << stream.clear_label().has_label();
 - [`Stream::lbl`](lbl.md)`.reset()`: the accessor-surface equivalent.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="cast.html">
+  <a class="prev-link" href="catify.html">
     <span class="label">Previous</span>
-    <span class="title">cast</span>
+    <span class="title">catify</span>
   </a>
   <a class="next-link" href="clear_label_.html">
     <span class="label">Next</span>

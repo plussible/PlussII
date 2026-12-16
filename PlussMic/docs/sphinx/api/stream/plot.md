@@ -71,12 +71,12 @@ auto chart = revenue.plot().line();
 - [`Stream::to_shelf`](to_shelf.md): the conversion every plotting method runs first.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="nt.html">
+  <a class="prev-link" href="percentiles.html">
     <span class="label">Previous</span>
-    <span class="title">nt</span>
+    <span class="title">percentiles</span>
   </a>
-  <a class="next-link" href="ptype.html">
+  <a class="next-link" href="pow.html">
     <span class="label">Next</span>
-    <span class="title">ptype</span>
+    <span class="title">pow</span>
   </a>
 </div>

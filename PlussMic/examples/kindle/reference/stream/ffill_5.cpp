@@ -1,0 +1,14 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <limits>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, 3.0, 4.0}), pluss::make_series({true, true, false, true}));
+  std::cout << data.ffill().to_string() << "\n";
+  return 0;
+}

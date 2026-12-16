@@ -78,12 +78,12 @@ std::cout << stream.var(false).to_dbl();
 - [`Stream::mean`](mean.md): the center this method measures dispersion around.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="unique.html">
+  <a class="prev-link" href="value.html">
     <span class="label">Previous</span>
-    <span class="title">unique</span>
+    <span class="title">value</span>
   </a>
-  <a class="next-link" href="with_label.html">
+  <a class="next-link" href="view.html">
     <span class="label">Next</span>
-    <span class="title">with_label</span>
+    <span class="title">view</span>
   </a>
 </div>

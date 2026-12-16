@@ -8,160 +8,217 @@
 ## Signature
 
 ```cpp
-Stream Stream::fillposinf(double value) const
+pluss::kindle::Stream pluss::kindle::Stream::fillposinf(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every +inf cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillposinf(value)` does to each kind of cell:
-
-| A cell holding | After `fillposinf(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | unchanged |
-| `+inf` | `value` |
-| `-inf` | unchanged |
-| `NULL` (missing) | `NULL` (unchanged) |
-
-A missing cell is never filled by this method, because a missing cell holds no +inf to replace; use `fillnull` for that.
-
-`Stream` is a `Shelf` with an optional label, so it asks the question of its shelf and carries the label (and any metadata) across to the result.
+Replaces positive infinity with a number and returns the result. Negative infinity, NaN and missing values are left alone. Use it with `fillneginf` when the two infinities need different values; `fillinf` replaces both with the same one.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The number that replaces each match: any C++ number type, or a series that holds exactly one number. Text, times and durations are refused. |
 
 ## Returns
 
-`Stream`
-    A stream of the same length; label and mask are kept.
+A new `Stream` of the same length. Positions that do not match, including missing ones, are unchanged.
 
-## Examples
+## Errors
 
-Example 1. Replace every +inf with `1000.0`.
+Raises `pluss::Error` when `value` is text, a time or a duration, when a series fill does not hold exactly one number, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Six positions; only the matching values change, and the missing position stays missing.
+
+<!-- example: kindle/reference/stream/fillposinf_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
+#include <limits>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto out = x.fillposinf(1000.0);
-std::cout << out << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.fillposinf(0.0).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  NaN
-2  1000
+2  0
 3  -inf
 4  NULL
-5  5
+5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every matching position now holds `1000.0`; the result is [1, NaN, 1000, -inf, NULL, 5]. The `NULL` position is not touched: it is still `NULL`.
+### Example 2
 
-Example 2. A fill never invents a value for a missing cell.
+A series that holds one number is a fill too, and so is any C++ number type.
 
+<!-- example: kindle/reference/stream/fillposinf_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
+#include <limits>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto out = x.fillposinf(1000.0);
-auto still_null = out.isnull();
-std::cout << out << "\n";
-std::cout << "isnull\n";
-std::cout << still_null << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  const float level = 0.5f;
+  std::cout << data.fillposinf(pluss::make_series(100.0)).to_string() << "\n";
+  std::cout << data.fillposinf(level).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  NaN
-2  1000
-3  -inf
-4  NULL
-5  5
-ptype: Series
-
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-```
-
-`fillposinf` only touches +inf cells. The `isnull` check on the result still reports the `NULL` at position 4 (`true` there and `false` elsewhere); filling `NULL` is the job of `fillnull`.
-
-Example 3. Give each kind its own value by chaining the fills.
-
-```cpp
-using namespace pluss::kindle;
-
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
-
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
-
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out << "\n";
-```
-
-### Output
-
-```text
-0  1
-1  -1
 2  100
-3  -100
-4  0
-5  5
+3  -inf
+4  NULL
+5  6
+ptype: Series
+0  1
+1  NaN
+2  0.5
+3  -inf
+4  NULL
+5  6
 ptype: Series
 ```
+<!-- /example -->
 
-`fillposinf` is one link of this chain. Chained, `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100, so every cell ends up an ordinary number with a value chosen for what it was.
+### Example 3
 
-## Notes
+Nothing to replace gives the same values back; text is returned unchanged too.
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: kindle/reference/stream/fillposinf_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}));
+  const auto words = Stream(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  std::cout << data.fillposinf(0.0).to_string() << "\n";
+  std::cout << words.fillposinf(0.0).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  2
+2  3
+ptype: Series
+0  apple
+1  NULL
+2  fig
+3  NULL
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the fill must be a number.
+
+<!-- example: kindle/reference/stream/fillposinf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.fillposinf("none").to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillposinf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillposinf: Stream::fillposinf: this fill needs a number, not text
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a series fill must hold exactly one number.
+
+<!-- example: kindle/reference/stream/fillposinf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.fillposinf(pluss::make_series({1.0, 2.0})).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillposinf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillposinf: fill value: a Series fill must hold exactly one value (it has 2)
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::isposinf`](isposinf.md)
-- [`Stream::dropposinf`](dropposinf.md)
-- [`Stream::fillneginf`](fillneginf.md)
-- [`Stream::fillinf`](fillinf.md)
+- [`isposinf`](isposinf.md): find them first
+- [`nposinf`](nposinf.md): count them
+- [`fillnull`](fillnull.md): replace missing values
+- [`fillneginf`](fillneginf.md): only -infinity
+- [`fillinf`](fillinf.md): both infinities
+- [`dropposinf`](dropposinf.md): remove +infinity positions instead
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="fillnull.html">
+  <a class="prev-link" href="fillnull_.html">
     <span class="label">Previous</span>
-    <span class="title">fillnull</span>
+    <span class="title">fillnull_</span>
   </a>
   <a class="next-link" href="filter.html">
     <span class="label">Next</span>

@@ -5,146 +5,302 @@
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Stream Stream::fillnull(double value) const
-Stream Stream::fillnull(std::string_view value) const
-Stream Stream::fillnull(const char* value) const
-Stream Stream::fillnull(const pluss::Timeline& value) const
-Stream Stream::fillnull(const pluss::Duration& value) const
+pluss::kindle::Stream pluss::kindle::Stream::fillnull(double value) const
+pluss::kindle::Stream pluss::kindle::Stream::fillnull(const pluss::mic::FillValue& value) const
+pluss::kindle::Stream pluss::kindle::Stream::fillnull(std::string_view value) const
+pluss::kindle::Stream pluss::kindle::Stream::fillnull(const char* value) const
+pluss::kindle::Stream pluss::kindle::Stream::fillnull(const pluss::Timeline& value) const
+pluss::kindle::Stream pluss::kindle::Stream::fillnull(const pluss::Duration& value) const
 ```
 
 ## What It Does
 
-Replaces every `NULL` cell in the stream with `value`, returning a new stream. `value`'s
-C++ type must match the stream's own payload kind exactly — `double` for `Series`,
-`std::string_view`/`const char*` for `Note`, `pluss::Timeline` for `Timeline`,
-`pluss::Duration` for `Duration`. Delegates straight to `Shelf::fillnull()`.
-
-```{important} Kind mismatch throws here — unlike Catalog::fillnull()'s silent skip
-`Stream::fillnull()` operates on a single, already-typed stream, so a kind mismatch throws
-immediately (e.g. calling the `string_view` overload on a `Series`-kind stream throws
-`"Shelf::fillnull(string) is only valid for Note payload"`). This is the opposite of
-[`Catalog::fillnull()`](../catalog/fillnull.md), which silently skips any stream whose kind
-doesn't match `value`'s type across the whole collection — there, kind selection is the
-point; here, on a single stream, a mismatch is a caller error worth surfacing.
-```
+Replaces every missing (null) value with a fill value and returns the result. Use it when a later step cannot accept gaps. NaN and the infinities are values, so `fillnull` leaves them alone; `fillnan`, `fillinf` or `fillinvalid` handle those. The fill must be the kind the stream holds: a number for numbers, text for text, a `pluss::Timeline` for times and a `pluss::Duration` for durations. A stream keeps the kind it was made with even when every value is missing, so a fill of another kind is refused. `fillnull_` does the same in place.
 
 ## Parameters
 
-**value** (`double` / `std::string_view` / `const char*` / `const pluss::Timeline&` /
-`const pluss::Duration&`)
-
-The fill value. Its C++ type must match the stream's payload kind — see the important
-callout above.
+| Parameter | Meaning |
+|---|---|
+| `value` | The fill. A number (any C++ number type, or a series that holds exactly one number), text (a string literal or `std::string_view`), a `pluss::Timeline` or a `pluss::Duration` that holds exactly one value. |
 
 ## Returns
 
-`Stream`
-    A new stream, same kind and length as the receiver, with every `NULL` cell replaced by
-    `value`.
+A new `Stream` of the same length with every missing position holding `value`.
 
-## Examples
+## Errors
 
-Example 1. Fill `NULL` cells in a numeric stream with `0.0`.
+Raises `pluss::Error` when `value` is not the kind the stream holds, when a series, text, time or duration fill holds more or fewer than one value, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A number fills the missing positions of a number stream; NaN and infinities are values and stay.
+
+<!-- example: kindle/reference/stream/fillnull_1.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.fillnull(0.0);
-```
+#include <iostream>
+#include <limits>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-0  1
-1  0
-2  3
-ptype: Series
-```
-
-Example 2. Fill `NULL` cells in a `Note`-kind stream with a placeholder string.
-
-```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true});
-auto stream = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}), mask);
-
-std::cout << stream.fillnull("Unknown");
-```
-
-### Output
-
-```text
-0  Accra
-1  Unknown
-2  Kumasi
-ptype: Note
-```
-
-Example 3. Fill a `Duration`-kind stream with a fixed replacement, same delegation
-pattern as the `double`/`Note`/`Timeline` overloads above.
-
-```cpp
-auto stream = pluss::kindle::Stream(
-    pluss::duration::nanos({1'000'000'000LL, pluss::Duration::kNaT, -2'000'000'000LL}));
-
-auto out = stream.fillnull(pluss::duration::nanos(9));
-assert(out.to_shelf().as_duration().host() ==
-       std::vector<std::int64_t>({1'000'000'000LL, 9, -2'000'000'000LL}));
-```
-
-Same mechanics as [`Shelf::fillnull(Duration)`](../shelf/fillnull.md) — it also clears
-intrinsic `NaT` lanes, not just validity-mask-flagged ones.
-
-Example 4. Calling the `string_view` overload on a `Series`-kind stream throws — a kind
-mismatch is a hard error here, not a silent no-op.
-
-```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}), mask);
-
-try {
-  auto out = stream.fillnull("nope");
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 51);
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.fillnull(0.0).to_string() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::fillnull(string) is only valid for Note payl
+0  1
+1  NaN
+2  inf
+3  -inf
+4  0
+5  6
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Text fills a text stream. A string literal and a `std::string_view` both work.
+
+<!-- example: kindle/reference/stream/fillnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto words = Stream(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  std::cout << words.fillnull("none").to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `fillnull` fills missing cells only; a `NaN` or an infinity is a value and is left as it is. Use [`fillnan`](fillnan.md), [`fillinf`](fillinf.md) / [`fillposinf`](fillposinf.md) / [`fillneginf`](fillneginf.md) or [`fillinvalid`](fillinvalid.md) for those, and chain them to give each kind its own value. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- `value`'s C++ type selects both the overload and the required payload kind — see the
-  important callout above for what happens on a mismatch.
-- Requires a defined stream; throws `"Stream: undefined handle"` on a default-constructed
-  `Stream()`.
-- Calling `fillnull()` on a stream with no `NULL` cells is a harmless no-op — it returns an
-  equivalent stream unchanged.
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+0  apple
+1  none
+2  fig
+3  none
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+A time fills a time stream.
+
+<!-- example: kindle/reference/stream/fillnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto times = Stream(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}), pluss::make_series({true, false, true}));
+  std::cout << times.fillnull(pluss::make_timeline({"2000-01-01"})).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2025-01-01
+1  2000-01-01
+2  2025-03-01
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 4
+
+A duration fills a duration stream.
+
+<!-- example: kindle/reference/stream/fillnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto spans = Stream(pluss::make_duration({"PT1H", "PT2H", "PT3H"}), pluss::make_series({true, false, true}));
+  std::cout << spans.fillnull(pluss::make_duration({"PT9H"})).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  PT1H
+1  PT9H
+2  PT3H
+ptype: Duration
+```
+<!-- /example -->
+
+### Example 5
+
+Any number type works, and so does a series that holds one number; this is the form that takes a general fill value.
+
+<!-- example: kindle/reference/stream/fillnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}));
+  const int count = 7;
+  std::cout << data.fillnull(count).to_string() << "\n";
+  std::cout << data.fillnull(pluss::make_series(0.5)).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  7
+2  3
+ptype: Series
+0  1
+1  0.5
+2  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 6
+
+Nothing missing gives the same values back.
+
+<!-- example: kindle/reference/stream/fillnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}));
+  std::cout << data.fillnull(0.0).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  2
+2  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 7
+
+An error: the fill must be the kind the stream holds.
+
+<!-- example: kindle/reference/stream/fillnull_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}));
+  try {
+    std::cout << data.fillnull("none").to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: Stream::fillnull(string) is only valid for Note payload
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a series fill must hold exactly one number.
+
+<!-- example: kindle/reference/stream/fillnull_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}));
+  try {
+    std::cout << data.fillnull(pluss::make_series({1.0, 2.0})).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: fill value: a Series fill must hold exactly one value (it has 2)
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::ffill`](ffill.md) / [`Stream::bfill`](bfill.md): fill using neighboring values
-  instead of a fixed scalar.
-- [`Stream::dropnull`](dropnull.md): remove `NULL` rows instead of filling them.
-- [`Catalog::fillnull`](../catalog/fillnull.md): the whole-collection counterpart, which
-  silently skips kind-mismatched streams instead of throwing.
+- [`fillnull_`](fillnull_.md): the same fill, in place
+- [`fillnan`](fillnan.md): replace NaN values
+- [`fillinf`](fillinf.md): replace infinities
+- [`fillinvalid`](fillinvalid.md): replace missing, NaN and infinite values
+- [`ffill`](ffill.md): carry the previous value forward
+- [`bfill`](bfill.md): carry the next value backward
+- [`interp`](interp.md): interpolate numbers
+- [`dropnull`](dropnull.md): remove the missing positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillneginf.html">
     <span class="label">Previous</span>
     <span class="title">fillneginf</span>
   </a>
-  <a class="next-link" href="fillposinf.html">
+  <a class="next-link" href="fillnull_.html">
     <span class="label">Next</span>
-    <span class="title">fillposinf</span>
+    <span class="title">fillnull_</span>
   </a>
 </div>

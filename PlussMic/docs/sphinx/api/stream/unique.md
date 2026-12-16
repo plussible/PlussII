@@ -117,8 +117,8 @@ after s2 destroyed: 1
     <span class="label">Previous</span>
     <span class="title">ts</span>
   </a>
-  <a class="next-link" href="var.html">
+  <a class="next-link" href="unname.html">
     <span class="label">Next</span>
-    <span class="title">var</span>
+    <span class="title">unname</span>
   </a>
 </div>

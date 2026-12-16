@@ -451,6 +451,18 @@ PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, interp, (std::int64_t limit, const
 PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (double from, double to, const Policy::Kinds& kinds), (from, to))
 PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (double from, pluss::null_t to, const Policy::Kinds& kinds), (from, to))
 PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (pluss::null_t from, double to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (const pluss::Series& from, const pluss::Series& to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (const pluss::Series& from, pluss::null_t to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (pluss::null_t from, const pluss::Series& to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (const pluss::Note& from, const pluss::Note& to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (const pluss::Note& from, pluss::null_t to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (pluss::null_t from, const pluss::Note& to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (const pluss::Timeline& from, const pluss::Timeline& to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (const pluss::Timeline& from, pluss::null_t to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (pluss::null_t from, const pluss::Timeline& to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (const pluss::Duration& from, const pluss::Duration& to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (const pluss::Duration& from, pluss::null_t to, const Policy::Kinds& kinds), (from, to))
+PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, replace, (pluss::null_t from, const pluss::Duration& to, const Policy::Kinds& kinds), (from, to))
 PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, cumsum, (bool skip_nulls, const Policy::Kinds& kinds),
                        (skip_nulls))
 PLUSS_SLOT_KINDS_UNARY(SlotFamily::Transform, cumprod, (bool skip_nulls, const Policy::Kinds& kinds),

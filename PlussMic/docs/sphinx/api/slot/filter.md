@@ -87,8 +87,8 @@ Slot::filter: predicate is empty
     <span class="label">Previous</span>
     <span class="title">fillposinf</span>
   </a>
-  <a class="next-link" href="freq.html">
+  <a class="next-link" href="floordiv.html">
     <span class="label">Next</span>
-    <span class="title">freq</span>
+    <span class="title">floordiv</span>
   </a>
 </div>

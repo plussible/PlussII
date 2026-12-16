@@ -233,12 +233,12 @@ ptype: Series
   this accessor's `align()` follows.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="label.html">
+  <a class="prev-link" href="land.html">
     <span class="label">Previous</span>
-    <span class="title">label</span>
+    <span class="title">land</span>
   </a>
-  <a class="next-link" href="log.html">
+  <a class="next-link" href="le.html">
     <span class="label">Next</span>
-    <span class="title">log</span>
+    <span class="title">le</span>
   </a>
 </div>

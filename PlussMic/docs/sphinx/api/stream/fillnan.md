@@ -8,156 +8,211 @@
 ## Signature
 
 ```cpp
-Stream Stream::fillnan(double value) const
+pluss::kindle::Stream pluss::kindle::Stream::fillnan(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every NaN cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillnan(value)` does to each kind of cell:
-
-| A cell holding | After `fillnan(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | `value` |
-| `+inf` | unchanged |
-| `-inf` | unchanged |
-| `NULL` (missing) | `NULL` (unchanged) |
-
-A missing cell is never filled by this method, because a missing cell holds no NaN to replace; use `fillnull` for that.
-
-`Stream` is a `Shelf` with an optional label, so it asks the question of its shelf and carries the label (and any metadata) across to the result.
+Replaces every NaN with a number and returns the result. Missing values and infinities are left as they are, because they are different things: use `fillnull` for the first and `fillinf` for the second, or `fillinvalid` for all of them at once. A NaN is a value, so it is not "missing" in the sense of `isnull`.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The number that replaces each match: any C++ number type, or a series that holds exactly one number. Text, times and durations are refused. |
 
 ## Returns
 
-`Stream`
-    A stream of the same length; label and mask are kept.
+A new `Stream` of the same length. Positions that do not match, including missing ones, are unchanged.
 
-## Examples
+## Errors
 
-Example 1. Replace every NaN with `-1.0`.
+Raises `pluss::Error` when `value` is text, a time or a duration, when a series fill does not hold exactly one number, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Six positions; only the matching values change, and the missing position stays missing.
+
+<!-- example: kindle/reference/stream/fillnan_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
+#include <limits>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto out = x.fillnan(-1.0);
-std::cout << out << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.fillnan(0.0).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
-1  -1
+1  0
 2  inf
 3  -inf
 4  NULL
-5  5
+5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every matching position now holds `-1.0`; the result is [1, -1, inf, -inf, NULL, 5]. The `NULL` position is not touched: it is still `NULL`.
+### Example 2
 
-Example 2. A fill never invents a value for a missing cell.
+A series that holds one number is a fill too, and so is any C++ number type.
 
+<!-- example: kindle/reference/stream/fillnan_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
+#include <limits>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto out = x.fillnan(-1.0);
-auto still_null = out.isnull();
-std::cout << out << "\n";
-std::cout << "isnull\n";
-std::cout << still_null << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  const float level = 0.5f;
+  std::cout << data.fillnan(pluss::make_series(100.0)).to_string() << "\n";
+  std::cout << data.fillnan(level).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
-1  -1
+1  100
 2  inf
 3  -inf
 4  NULL
-5  5
+5  6
 ptype: Series
-
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
+0  1
+1  0.5
+2  inf
+3  -inf
+4  NULL
+5  6
 ptype: Series
 ```
+<!-- /example -->
 
-`fillnan` only touches NaN cells. The `isnull` check on the result still reports the `NULL` at position 4 (`true` there and `false` elsewhere); filling `NULL` is the job of `fillnull`.
+### Example 3
 
-Example 3. Give each kind its own value by chaining the fills.
+Nothing to replace gives the same values back; text is returned unchanged too.
 
+<!-- example: kindle/reference/stream/fillnan_3.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out << "\n";
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}));
+  const auto words = Stream(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  std::cout << data.fillnan(0.0).to_string() << "\n";
+  std::cout << words.fillnan(0.0).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
-1  -1
-2  100
-3  -100
-4  0
-5  5
+1  2
+2  3
 ptype: Series
+0  apple
+1  NULL
+2  fig
+3  NULL
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the fill must be a number.
+
+<!-- example: kindle/reference/stream/fillnan_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.fillnan("none").to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnan: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`fillnan` is one link of this chain. Chained, `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100, so every cell ends up an ordinary number with a value chosen for what it was.
+Output
 
-## Notes
+```text
+fillnan: Stream::fillnan: this fill needs a number, not text
+```
+<!-- /example -->
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+An error: a series fill must hold exactly one number.
+
+<!-- example: kindle/reference/stream/fillnan_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.fillnan(pluss::make_series({1.0, 2.0})).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnan: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnan: fill value: a Series fill must hold exactly one value (it has 2)
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::isnan`](isnan.md)
-- [`Stream::dropnan`](dropnan.md)
-- [`Stream::fillnull`](fillnull.md)
-- [`Stream::fillinf`](fillinf.md)
-- [`Stream::fillinvalid`](fillinvalid.md)
+- [`isnan`](isnan.md): find them first
+- [`nnan`](nnan.md): count them
+- [`fillnull`](fillnull.md): replace missing values
+- [`fillinvalid`](fillinvalid.md): replace missing, NaN and infinite values
+- [`dropnan`](dropnan.md): remove NaN positions instead
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillinvalid.html">

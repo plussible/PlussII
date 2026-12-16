@@ -75,12 +75,12 @@ size: 0
   row count.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="dtype.html">
+  <a class="prev-link" href="duplicated.html">
     <span class="label">Previous</span>
-    <span class="title">dtype</span>
+    <span class="title">duplicated</span>
   </a>
-  <a class="next-link" href="exp.html">
+  <a class="next-link" href="eq.html">
     <span class="label">Next</span>
-    <span class="title">exp</span>
+    <span class="title">eq</span>
   </a>
 </div>

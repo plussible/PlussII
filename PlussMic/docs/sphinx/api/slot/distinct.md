@@ -63,12 +63,12 @@ size=2 vals=1,2
   than the values.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="defined.html">
+  <a class="prev-link" href="describe.html">
     <span class="label">Previous</span>
-    <span class="title">defined</span>
+    <span class="title">describe</span>
   </a>
-  <a class="next-link" href="dropinf.html">
+  <a class="next-link" href="div.html">
     <span class="label">Next</span>
-    <span class="title">dropinf</span>
+    <span class="title">div</span>
   </a>
 </div>

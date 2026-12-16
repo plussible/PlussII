@@ -796,11 +796,38 @@ Slot Slot::replace(double from, pluss::null_t to) const try {
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
-Slot Slot::replace(pluss::null_t from, double to) const try {
-  return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::replace").replace(from, to));
+Slot Slot::replace(pluss::null_t, double to) const try {
+  return fillnull(to);
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
+
+// replace(from, to), replace(from, null) and replace(null, to) for one cell kind. A slot of that kind (nulls allowed) is
+// replaced through its shelf; a slot with only nulls has nothing to change; replacing the nulls is fillnull.
+#define PLUSS_SLOT_REPLACE_TYPED(TYPE, KIND, TO_SLOT, FILL_ARG)                                                        \
+  Slot Slot::replace(const TYPE& from, const TYPE& to) const try {                                                      \
+    if (slot_has_no_values(*this)) return *this;                                                                        \
+    return TO_SLOT(slot_typed_shelf(*this, KIND, "Slot::replace").replace(from, to));                                   \
+  } catch (const pluss::Error& e) {                                                                                      \
+    pluss::mic::rethrow_as(e, "Slot");                                                                                  \
+  }                                                                                                                      \
+  Slot Slot::replace(const TYPE& from, pluss::null_t to) const try {                                                    \
+    if (slot_has_no_values(*this)) return *this;                                                                        \
+    return TO_SLOT(slot_typed_shelf(*this, KIND, "Slot::replace").replace(from, to));                                   \
+  } catch (const pluss::Error& e) {                                                                                      \
+    pluss::mic::rethrow_as(e, "Slot");                                                                                  \
+  }                                                                                                                      \
+  Slot Slot::replace(pluss::null_t, const TYPE& to) const try {                                                         \
+    return fillnull(FILL_ARG);                                                                                           \
+  } catch (const pluss::Error& e) {                                                                                      \
+    pluss::mic::rethrow_as(e, "Slot");                                                                                  \
+  }
+
+PLUSS_SLOT_REPLACE_TYPED(pluss::Series, CellKind::Series, slot_from_numeric_shelf, pluss::mic::FillValue(to))
+PLUSS_SLOT_REPLACE_TYPED(pluss::Note, CellKind::Note, slot_from_shelf, pluss::mic::FillValue(to))
+PLUSS_SLOT_REPLACE_TYPED(pluss::Timeline, CellKind::Timeline, slot_from_shelf, pluss::mic::FillValue(to))
+PLUSS_SLOT_REPLACE_TYPED(pluss::Duration, CellKind::Duration, slot_from_shelf, pluss::mic::FillValue(to))
+#undef PLUSS_SLOT_REPLACE_TYPED
 
 Slot Slot::ffill(std::int64_t limit) const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
@@ -1177,6 +1204,10 @@ Slot Slot::dropinvalid() const try {
 
 Slot Slot::fillinvalid(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Slot::fillinvalid");
+  PLUSS_CHECK(defined(), "Slot: undefined handle");
+  const auto family = state();
+  PLUSS_CHECK(family == CellKind::Series || family == CellKind::Mixed || family == CellKind::Null || family == CellKind::Empty,
+              "Slot::fillinvalid is only valid for Series payload");
   return fillnull(value).fillnan(value).fillinf(value);
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");

@@ -58,8 +58,8 @@ std::cout << out.to_dbl();
     <span class="label">Previous</span>
     <span class="title">max</span>
   </a>
-  <a class="next-link" href="min.html">
+  <a class="next-link" href="median.html">
     <span class="label">Next</span>
-    <span class="title">min</span>
+    <span class="title">median</span>
   </a>
 </div>

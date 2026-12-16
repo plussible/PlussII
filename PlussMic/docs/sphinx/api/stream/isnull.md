@@ -8,38 +8,84 @@
 ## Signature
 
 ```cpp
-Stream Stream::isnull() const
+pluss::kindle::Stream pluss::kindle::Stream::isnull() const
 ```
 
 ## What It Does
 
-Returns a new `Bool`-dtype `Series` stream, same length as the receiver, marking which
-rows are `NULL` (validity-masked as invalid, or an unmarked `NaN` in a numeric payload).
-Delegates to `Shelf::isnull()`; works uniformly across all four payload kinds — unlike the
-elementwise math family, `isnull()` never throws based on kind.
+Marks, at every position, whether the value is missing (null). Use it to find the gaps before deciding to drop or fill them, or as a filter. A NaN or an infinity is a value, not a missing value, so it is not null here; `isnan`, `isinf` and `isfinite` look for those. Numbers, text, times and durations are all judged the same way.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A new `Series`-kind stream of `bool` values: `true` where the row is `NULL`, `false`
-    where it has a value.
+A new `Stream` of true and false values with the length of the stream. The result has no nulls.
 
-## Examples
+## Errors
 
-Example 1. Rows marked invalid via a validity mask.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Six positions: a normal number, a NaN, the two infinities, a missing value and another number.
+
+<!-- example: kindle/reference/stream/isnull_1.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true, false});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.isnull();
+#include <iostream>
+#include <limits>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.isnull().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+0  false
+1  false
+2  false
+3  false
+4  true
+5  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Text and times have gaps too, and are judged the same way.
+
+<!-- example: kindle/reference/stream/isnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto words = Stream(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  const auto times = Stream(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}), pluss::make_series({true, false, true}));
+  std::cout << words.isnull().to_string() << "\n";
+  std::cout << times.isnull().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 0  false
@@ -47,41 +93,54 @@ std::cout << stream.isnull();
 2  false
 3  true
 ptype: Series
-```
-
-Example 2. Works identically for a `Note`-kind stream — no kind restriction.
-
-```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false});
-auto notes = pluss::kindle::Stream(pluss::make_note({"a", "b"}), mask);
-
-std::cout << notes.isnull();
-```
-
-### Output
-
-```text
 0  false
 1  true
+2  false
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `isnull` finds missing cells only. A `NaN` or an infinity is a **value**, so it is not flagged here: ask [`isnan`](isnan.md) or [`isinf`](isinf.md) for those, and [`invalid`](invalid.md) for all three at once. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Works on every payload kind — no `Series`-only restriction, unlike
-  [`abs()`](abs.md)/[`clip()`](clip.md)/[`log()`](log.md)/[`exp()`](exp.md).
-- The result is always `Series`-kind (`Series[bool]`), regardless of the receiver's own
-  kind.
-- In every case tested here, produces the same result as [`invalid()`](invalid.md) — the
-  two call different underlying `Shelf` methods but agree in ordinary use.
+An error: a stream declared without a value has nothing to test.
+
+<!-- example: kindle/reference/stream/isnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  Stream nothing;
+  try {
+    std::cout << nothing.isnull().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnull: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::notnull`](notnull.md): the exact logical complement of this method.
-- [`Stream::invalid`](invalid.md): a closely related check with the same practical result.
-- [`Stream::fillnull`](fillnull.md) / [`Stream::dropnull`](dropnull.md): act on the rows
-  this method identifies.
+- [`notnull`](notnull.md): positions that have a value
+- [`isnan`](isnan.md): values that are not a number
+- [`notnan`](notnan.md): values that are not NaN
+- [`isinf`](isinf.md): either infinity
+- [`notinf`](notinf.md): values that are not infinite
+- [`isfinite`](isfinite.md): ordinary numbers only
+- [`nnull`](nnull.md): how many are missing
+- [`dropnull`](dropnull.md): remove the missing positions
+- [`fillnull`](fillnull.md): fill the missing positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="isneginf.html">

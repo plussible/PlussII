@@ -107,9 +107,9 @@ ptype: Series
   clear the label this method reports on.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="gather.html">
+  <a class="prev-link" href="gt.html">
     <span class="label">Previous</span>
-    <span class="title">gather</span>
+    <span class="title">gt</span>
   </a>
   <a class="next-link" href="has_meta.html">
     <span class="label">Next</span>

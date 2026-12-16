@@ -1,104 +1,183 @@
+<!-- pluss-hand-authored -->
+
 # Stream::fillnull_
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Stream& Stream::fillnull_(const pluss::Duration& value)
-
-Stream& Stream::fillnull_(const pluss::mic::FillValue& value)
-
-Stream& Stream::fillnull_(const pluss::Timeline& value)
-
-Stream& Stream::fillnull_(double value)
-
-Stream& Stream::fillnull_(std::string_view value)
+pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(double value)
+pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(const pluss::mic::FillValue& value)
+pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(std::string_view value)
+pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(const char* value)
+pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(const pluss::Timeline& value)
+pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(const pluss::Duration& value)
 ```
 
 ## What It Does
 
-This is part of the missing-data cleanup path and is usually applied before summaries, grouping, or export.
+The in-place form of `fillnull`: replaces every missing value of this stream with the fill and returns the stream itself, so the call can be chained. Use it when the original is no longer needed. The rules for the kind of the fill are those of `fillnull`; when the fill is refused the stream is left unchanged.
 
 ## Parameters
 
-**value**
-
-Replacement, fill, or write value used by mutation-style methods such as `put(...)`, `fillnull(...)`, or `replace(...)`.
+| Parameter | Meaning |
+|---|---|
+| `value` | The fill, as for `fillnull`: a number (or a series that holds one number), text, a `pluss::Timeline` or a `pluss::Duration`. |
 
 ## Returns
 
-`Stream&`
-    Value produced by this call.
+A reference to this `Stream`, now without missing values.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when `value` is not the kind the stream holds or does not hold exactly one value, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The object itself changes: the missing positions now hold the fill.
+
+<!-- example: kindle/reference/stream/fillnull__1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.fillnull_();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}));
+  data.fillnull_(0.0);
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-Series([10.0, 20.0, 30.0])
+0  1
+1  0
+2  3
+ptype: Series
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+The call returns the object, so it chains and can be printed directly.
+
+<!-- example: kindle/reference/stream/fillnull__2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.fillnull_();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto words = Stream(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  std::cout << words.fillnull_("none").to_string() << "\n";
+  std::cout << words.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-Series([10.0, 20.0, 30.0])
+0  apple
+1  none
+2  fig
+3  none
+ptype: Note
+0  apple
+1  none
+2  fig
+3  none
+ptype: Note
 ```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 3
+
+Times and durations fill the same way.
+
+<!-- example: kindle/reference/stream/fillnull__3.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.fillnull_();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto times = Stream(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}), pluss::make_series({true, false, true}));
+  auto spans = Stream(pluss::make_duration({"PT1H", "PT2H", "PT3H"}), pluss::make_series({true, false, true}));
+  times.fillnull_(pluss::make_timeline({"2000-01-01"}));
+  spans.fillnull_(pluss::make_duration({"PT9H"}));
+  std::cout << times.to_string() << "\n";
+  std::cout << spans.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-Series([10.0, 20.0, 30.0])
+0  2025-01-01
+1  2000-01-01
+2  2025-03-01
+ptype: Timeline
+0  PT1H
+1  PT9H
+2  PT3H
+ptype: Duration
 ```
-Example 4. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 4
+
+An error: a fill of another kind is refused, and the stream is left as it was.
+
+<!-- example: kindle/reference/stream/fillnull__4.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.fillnull_();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}));
+  try {
+    data.fillnull_("none");
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull_: " << e.message() << "\n";
+  }
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-Series([10.0, 20.0, 30.0])
+fillnull_: Stream::fillnull(string) is only valid for Note payload
+0  1
+1  NULL
+2  3
+ptype: Series
 ```
-Example 5. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+## See Also
 
-auto out = stream.fillnull_();
-```
-
-### Output
-
-```text
-Series([10.0, 20.0, 30.0])
-```
-
+- [`fillnull`](fillnull.md): the same fill, as a new stream
+- [`fillnan`](fillnan.md): replace NaN values
+- [`ffill`](ffill.md): carry the previous value forward
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillnull.html">

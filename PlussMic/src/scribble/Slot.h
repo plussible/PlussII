@@ -311,6 +311,19 @@ public:
   Slot replace(double from, double to) const;
   Slot replace(double from, pluss::null_t to) const;
   Slot replace(pluss::null_t from, double to) const;
+  // The same for a slot of Series (one number), Note, Timeline or Duration cells: each `from` and `to` holds one value.
+  Slot replace(const pluss::Series& from, const pluss::Series& to) const;
+  Slot replace(const pluss::Series& from, pluss::null_t to) const;
+  Slot replace(pluss::null_t from, const pluss::Series& to) const;
+  Slot replace(const pluss::Note& from, const pluss::Note& to) const;
+  Slot replace(const pluss::Note& from, pluss::null_t to) const;
+  Slot replace(pluss::null_t from, const pluss::Note& to) const;
+  Slot replace(const pluss::Timeline& from, const pluss::Timeline& to) const;
+  Slot replace(const pluss::Timeline& from, pluss::null_t to) const;
+  Slot replace(pluss::null_t from, const pluss::Timeline& to) const;
+  Slot replace(const pluss::Duration& from, const pluss::Duration& to) const;
+  Slot replace(const pluss::Duration& from, pluss::null_t to) const;
+  Slot replace(pluss::null_t from, const pluss::Duration& to) const;
   Slot ffill(std::int64_t limit = -1) const;
   Slot bfill(std::int64_t limit = -1) const;
   Slot filter(const std::function<bool(const SlotValue&)>& predicate) const;
@@ -383,6 +396,7 @@ public:
   Slot& fillnull_(double value);
   Slot& fillnull_(const pluss::mic::FillValue& value) { return value.dispatch([&](const auto& v) -> Slot& { return fillnull_(v); }); }
   Slot& fillnull_(std::string_view value);
+  Slot& fillnull_(const char* value) { return fillnull_(std::string_view{value != nullptr ? value : ""}); }
   Slot& fillnull_(const pluss::Timeline& value);
   Slot& fillnull_(const pluss::Duration& value);
   Slot dropnull() const;
@@ -551,6 +565,18 @@ public:
   Slot replace(double from, double to, const Policy::Kinds& kinds) const;
   Slot replace(double from, pluss::null_t to, const Policy::Kinds& kinds) const;
   Slot replace(pluss::null_t from, double to, const Policy::Kinds& kinds) const;
+  Slot replace(const pluss::Series& from, const pluss::Series& to, const Policy::Kinds& kinds) const;
+  Slot replace(const pluss::Series& from, pluss::null_t to, const Policy::Kinds& kinds) const;
+  Slot replace(pluss::null_t from, const pluss::Series& to, const Policy::Kinds& kinds) const;
+  Slot replace(const pluss::Note& from, const pluss::Note& to, const Policy::Kinds& kinds) const;
+  Slot replace(const pluss::Note& from, pluss::null_t to, const Policy::Kinds& kinds) const;
+  Slot replace(pluss::null_t from, const pluss::Note& to, const Policy::Kinds& kinds) const;
+  Slot replace(const pluss::Timeline& from, const pluss::Timeline& to, const Policy::Kinds& kinds) const;
+  Slot replace(const pluss::Timeline& from, pluss::null_t to, const Policy::Kinds& kinds) const;
+  Slot replace(pluss::null_t from, const pluss::Timeline& to, const Policy::Kinds& kinds) const;
+  Slot replace(const pluss::Duration& from, const pluss::Duration& to, const Policy::Kinds& kinds) const;
+  Slot replace(const pluss::Duration& from, pluss::null_t to, const Policy::Kinds& kinds) const;
+  Slot replace(pluss::null_t from, const pluss::Duration& to, const Policy::Kinds& kinds) const;
   Slot cumsum(bool skip_nulls, const Policy::Kinds& kinds) const;
   Slot cumprod(bool skip_nulls, const Policy::Kinds& kinds) const;
   Slot cummin(bool skip_nulls, const Policy::Kinds& kinds) const;

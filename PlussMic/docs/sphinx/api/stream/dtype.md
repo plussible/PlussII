@@ -82,8 +82,8 @@ ptype: Note
     <span class="label">Previous</span>
     <span class="title">dropposinf</span>
   </a>
-  <a class="next-link" href="empty.html">
+  <a class="next-link" href="duplicated.html">
     <span class="label">Next</span>
-    <span class="title">empty</span>
+    <span class="title">duplicated</span>
   </a>
 </div>

@@ -781,7 +781,10 @@ Shelf Shelf::dropinvalid() const {
 }
 
 Shelf Shelf::fillinvalid(const pluss::mic::FillValue& fill_value) const {
-  const double value = fill_value.number("Shelf::fillinvalid"); return fillnull(value).fillnan(value).fillinf(value); }
+  const double value = fill_value.number("Shelf::fillinvalid");
+  PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::fillinvalid is only valid for Series payload");
+  return fillnull(value).fillnan(value).fillinf(value);
+}
 
 Shelf Shelf::dropinf() const { return shelf_drop_nonfinite(*this, nonfinite::Kind::Inf); }
 Shelf Shelf::dropposinf() const { return shelf_drop_nonfinite(*this, nonfinite::Kind::PosInf); }
@@ -2462,14 +2465,16 @@ Shelf Shelf::replace(std::string_view from, std::string_view to) const {
 
 Shelf Shelf::replace(double from, double to) const {
   PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::replace(double, double) is only valid for Series payload");
-  auto mask = compare(from, ShelfBinaryCompareOp::Eq).as_series();
+  // NaN is never equal to anything, so a NaN `from` selects the NaN values instead.
+  auto mask = std::isnan(from) ? isnan().as_series() : compare(from, ShelfBinaryCompareOp::Eq).as_series();
   return Shelf(pluss::series::where(mask, to, as_series()), validity_mask());
 }
 
 Shelf Shelf::replace(double from, pluss::null_t) const {
   PLUSS_CHECK(kind() == ShelfKind::Series, "Shelf::replace(double, null) is only valid for Series payload");
   bool changed = false;
-  const auto new_mask = nullify_matches_mask(*this, compare(from, ShelfBinaryCompareOp::Eq).as_series(), changed);
+  const auto matches = std::isnan(from) ? isnan().as_series() : compare(from, ShelfBinaryCompareOp::Eq).as_series();
+  const auto new_mask = nullify_matches_mask(*this, matches, changed);
   if (!changed) {
     return *this;
   }

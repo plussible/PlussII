@@ -107,9 +107,9 @@ threw (message starts): Stream: label axis length must match payload length
   rejecting them outright.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="var.html">
+  <a class="prev-link" href="window.html">
     <span class="label">Previous</span>
-    <span class="title">var</span>
+    <span class="title">window</span>
   </a>
   <a class="next-link" href="with_label_.html">
     <span class="label">Next</span>

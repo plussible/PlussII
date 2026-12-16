@@ -76,12 +76,12 @@ std::cout << stream.ndistinct(pluss::kindle::DistinctOptions{.dropnull = false})
 - [`Stream::freq`](freq.md): each distinct value paired with its own occurrence count.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="min.html">
+  <a class="prev-link" href="ncases.html">
     <span class="label">Previous</span>
-    <span class="title">min</span>
+    <span class="title">ncases</span>
   </a>
-  <a class="next-link" href="notinf.html">
+  <a class="next-link" href="ne.html">
     <span class="label">Next</span>
-    <span class="title">notinf</span>
+    <span class="title">ne</span>
   </a>
 </div>

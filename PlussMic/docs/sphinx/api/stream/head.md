@@ -104,8 +104,8 @@ With no argument the stream keeps its first five entries, positions 0 to 4.
     <span class="label">Previous</span>
     <span class="title">has_meta</span>
   </a>
-  <a class="next-link" href="invalid.html">
+  <a class="next-link" href="info.html">
     <span class="label">Next</span>
-    <span class="title">invalid</span>
+    <span class="title">info</span>
   </a>
 </div>

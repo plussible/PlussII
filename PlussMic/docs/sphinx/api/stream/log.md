@@ -126,12 +126,12 @@ log: Stream::log is only valid for Series payload
 - [`exp`](exp.md): the exponential
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="lbl.html">
+  <a class="prev-link" href="le.html">
     <span class="label">Previous</span>
-    <span class="title">lbl</span>
+    <span class="title">le</span>
   </a>
-  <a class="next-link" href="map.html">
+  <a class="next-link" href="lor.html">
     <span class="label">Next</span>
-    <span class="title">map</span>
+    <span class="title">lor</span>
   </a>
 </div>

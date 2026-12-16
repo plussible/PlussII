@@ -182,6 +182,7 @@ public:
   Stream& fillnull_(double value);
   Stream& fillnull_(const pluss::mic::FillValue& value) { return value.dispatch([&](const auto& v) -> Stream& { return fillnull_(v); }); }
   Stream& fillnull_(std::string_view value);
+  Stream& fillnull_(const char* value) { return fillnull_(std::string_view{value != nullptr ? value : ""}); }
   Stream& fillnull_(const pluss::Timeline& value);
   Stream& fillnull_(const pluss::Duration& value);
   Stream abs() const;

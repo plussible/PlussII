@@ -132,8 +132,8 @@ clip: Stream::clip: min_value must not be above max_value
     <span class="label">Previous</span>
     <span class="title">clear_label_</span>
   </a>
-  <a class="next-link" href="cumsum.html">
+  <a class="next-link" href="compare.html">
     <span class="label">Next</span>
-    <span class="title">cumsum</span>
+    <span class="title">compare</span>
   </a>
 </div>

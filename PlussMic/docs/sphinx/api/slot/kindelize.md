@@ -61,8 +61,8 @@ std::cout << stream.as_series().numel();
     <span class="label">Previous</span>
     <span class="title">kind</span>
   </a>
-  <a class="next-link" href="max.html">
+  <a class="next-link" href="kurtosis.html">
     <span class="label">Next</span>
-    <span class="title">max</span>
+    <span class="title">kurtosis</span>
   </a>
 </div>

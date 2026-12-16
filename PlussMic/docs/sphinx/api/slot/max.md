@@ -53,9 +53,9 @@ std::cout << out.to_int();
 - [`Slot::sum`](sum.md), [`Slot::mean`](mean.md): the other reductions.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="kindelize.html">
+  <a class="prev-link" href="matmul.html">
     <span class="label">Previous</span>
-    <span class="title">kindelize</span>
+    <span class="title">matmul</span>
   </a>
   <a class="next-link" href="mean.html">
     <span class="label">Next</span>

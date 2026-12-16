@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -380,4 +381,126 @@ TEST_CASE("Slot: comparing a mixed slot with text points at the text cells", "[s
   REQUIRE(message.rfind("Slot::compare: every non-null cell must be text", 0) == 0);
   REQUIRE(message.find("Policy::note_only") != std::string::npos);
   REQUIRE(flags_of(mixed.eq("pear")) == std::vector<bool>{false, true, false});
+}
+
+TEST_CASE("Stream and Slot: replace takes NaN as the value to replace", "[stream][slot][replace]") {
+  const double nan = std::nan("");
+  const Stream s(pluss::make_series({1.0, nan, 3.0, nan}));
+  REQUIRE(s.replace(nan, 0.0).to_string() == Stream(pluss::make_series({1.0, 0.0, 3.0, 0.0})).to_string());
+  REQUIRE(s.replace(nan, pluss::series::null).nnull() == 2);
+  REQUIRE(s.replace(nan, pluss::series::null).nnan() == 0);
+  const Slot t(pluss::make_series({1.0, nan, 3.0, nan}));
+  REQUIRE(t.replace(nan, 0.0).nnan() == 0);
+  REQUIRE(t.replace(nan, pluss::series::null).nnull() == 2);
+  // A value that is not NaN leaves the NaN values alone.
+  REQUIRE(s.replace(1.0, 7.0).nnan() == 2);
+}
+
+TEST_CASE("Slot: replace takes the same values as Stream (text, time, duration, one-number series)", "[slot][replace]") {
+  const auto sn = pluss::make_note({"ab"});
+  const auto zn = pluss::make_note({"zz"});
+  const Slot text(pluss::make_note({"ab", "cd", "ab"}), pluss::make_series({true, true, false}));
+  REQUIRE(cells_of(text.replace(sn, zn)) == std::vector<std::string>{"zz", "cd", "NULL"});
+  REQUIRE(cells_of(text.replace(sn, pluss::series::null)) == std::vector<std::string>{"NULL", "cd", "NULL"});
+  REQUIRE(cells_of(text.replace(pluss::series::null, zn)) == std::vector<std::string>{"ab", "cd", "zz"});
+  const Stream stream_text(pluss::make_note({"ab", "cd", "ab"}), pluss::make_series({true, true, false}));
+  REQUIRE(texts_of(stream_text.replace(sn, zn)).size() == 3);
+
+  const Slot times(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}));
+  const auto from = pluss::make_timeline({"2025-02-01"});
+  const auto to = pluss::make_timeline({"1999-01-01"});
+  REQUIRE(flags_of(times.replace(from, to).eq("1999-01-01")) == std::vector<bool>{false, true, false});
+  REQUIRE(times.replace(from, pluss::series::null).nnull() == 1);
+  REQUIRE(Slot(pluss::make_timeline({"2025-01-01"}), pluss::make_series({false})).replace(pluss::series::null, to).nnull() == 0);
+
+  const Slot spans(pluss::make_duration({"PT1H", "PT2H", "PT1H"}));
+  const auto hour = pluss::make_duration({"PT1H"});
+  REQUIRE(spans.replace(hour, pluss::series::null).nnull() == 2);
+  REQUIRE(spans.replace(hour, pluss::make_duration({"PT5H"})).replace(pluss::make_duration({"PT5H"}), pluss::series::null).nnull() == 2);
+
+  const Slot nums(pluss::make_series({1.0, 2.0, 1.0}));
+  REQUIRE(flags_of(nums.replace(pluss::make_series({1.0}), pluss::make_series({9.0})).eq(9.0)) == std::vector<bool>{true, false, true});
+  REQUIRE(nums.replace(pluss::make_series({1.0}), pluss::series::null).nnull() == 2);
+  REQUIRE(failure_of([&] { (void)nums.replace(pluss::make_series({1.0, 2.0}), pluss::make_series({9.0})); })
+              .find("Shelf") == std::string::npos);
+
+  // A slot with no values has nothing to replace; replacing its nulls fills it.
+  const Slot empty(pluss::make_series(std::vector<double>{}));
+  REQUIRE(empty.replace(sn, zn).size() == 0);
+  const Slot only_null = Slot::mix({pluss::series::null, pluss::series::null});
+  REQUIRE(only_null.replace(sn, zn).nnull() == 2);
+  REQUIRE(cells_of(only_null.replace(pluss::series::null, zn)) == std::vector<std::string>{"zz", "zz"});
+}
+
+TEST_CASE("Slot: replace on a mixed slot names the cells to use, and the policy forms replace those cells", "[slot][replace][errors]") {
+  const auto mixed = Slot::mix({1.5, "ab", 9.0, "ab"});
+  const auto sn = pluss::make_note({"ab"});
+  const auto zn = pluss::make_note({"zz"});
+  const auto message = failure_of([&] { (void)mixed.replace(sn, zn); });
+  REQUIRE(message.rfind("Slot::replace: every non-null cell must be text", 0) == 0);
+  REQUIRE(message.find("Policy::note_only") != std::string::npos);
+  REQUIRE(failure_of([&] { (void)mixed.replace(1.5, 2.0); }).find("Policy::series_only") != std::string::npos);
+  REQUIRE(cells_of(mixed.replace(sn, zn, Policy::note_only)) ==
+          std::vector<std::string>{"1.500000", "zz", "9.000000", "zz"});
+  REQUIRE(cells_of(mixed.replace(1.5, 2.0, Policy::series_only)) ==
+          std::vector<std::string>{"2.000000", "ab", "9.000000", "ab"});
+  REQUIRE(cells_of(mixed.replace(sn, pluss::series::null, Policy::note_only)) ==
+          std::vector<std::string>{"1.500000", "NULL", "9.000000", "NULL"});
+}
+
+TEST_CASE("Slot: a mixed slot takes a fill of any kind in its missing cells, a slot of one kind keeps its kind", "[slot][fill]") {
+  const auto mixed = Slot::mix({1.5, pluss::series::null, "ab", pluss::series::null});
+  REQUIRE(cells_of(mixed.fillnull(0.0)) == std::vector<std::string>{"1.500000", "0.000000", "ab", "0.000000"});
+  REQUIRE(cells_of(mixed.fillnull("zz")) == std::vector<std::string>{"1.500000", "zz", "ab", "zz"});
+  REQUIRE(mixed.fillnull("zz").nnull() == 0);
+  Slot in_place = mixed;
+  in_place.fillnull_(7.0);
+  REQUIRE(in_place.nnull() == 0);
+  REQUIRE(cells_of(mixed.replace(pluss::series::null, pluss::make_series({3.0}))) ==
+          std::vector<std::string>{"1.500000", "3.000000", "ab", "3.000000"});
+
+  const double nan = std::nan("");
+  const auto bad = Slot::mix({1.5, nan, "ab", pluss::series::null, std::numeric_limits<double>::infinity()});
+  REQUIRE(cells_of(bad.fillinvalid(0.0)) == std::vector<std::string>{"1.500000", "0.000000", "ab", "0.000000", "0.000000"});
+
+  // One kind: a fill of another kind is still refused, on both types.
+  const Slot numbers_with_gap(pluss::make_series({1.0, 2.0}), pluss::make_series({true, false}));
+  REQUIRE(failure_of([&] { (void)numbers_with_gap.fillnull("zz"); }).rfind("Slot::fillnull(string)", 0) == 0);
+  const Stream stream_with_gap(pluss::make_series({1.0, 2.0}), pluss::make_series({true, false}));
+  REQUIRE(failure_of([&] { (void)stream_with_gap.fillnull("zz"); }).rfind("Stream::fillnull(string)", 0) == 0);
+}
+
+TEST_CASE("Stream and Slot: fillinvalid on text, times or durations says it needs numbers, under its own name", "[stream][slot][fill][errors]") {
+  const Stream text(pluss::make_note({"a", "b"}), pluss::make_series({true, false}));
+  REQUIRE(failure_of([&] { (void)text.fillinvalid(0.0); }) == "Stream::fillinvalid is only valid for Series payload");
+  const Slot slot_text(pluss::make_note({"a", "b"}), pluss::make_series({true, false}));
+  REQUIRE(failure_of([&] { (void)slot_text.fillinvalid(0.0); }) == "Slot::fillinvalid is only valid for Series payload");
+  const Slot times(pluss::make_timeline({"2025-01-01", "2025-02-01"}));
+  REQUIRE(failure_of([&] { (void)times.fillinvalid(0.0); }) == "Slot::fillinvalid is only valid for Series payload");
+  // A slot of numbers still fills every invalid value.
+  const Slot numbers_with_gap(pluss::make_series({1.0, std::nan("")}), pluss::make_series({true, true}));
+  REQUIRE(numbers_with_gap.fillinvalid(0.0).nnan() == 0);
+}
+
+TEST_CASE("Stream and Slot: fillnull_ takes a string literal", "[stream][slot][fill]") {
+  Stream stream_text(pluss::make_note({"a", "b"}), pluss::make_series({true, false}));
+  stream_text.fillnull_("zz");
+  REQUIRE(stream_text.nnull() == 0);
+  REQUIRE(stream_text.as_note().at(1) == "zz");
+  Slot slot_text(pluss::make_note({"a", "b"}), pluss::make_series({true, false}));
+  slot_text.fillnull_("zz");
+  REQUIRE(slot_text.nnull() == 0);
+  REQUIRE(cells_of(slot_text) == std::vector<std::string>{"a", "zz"});
+}
+
+TEST_CASE("Slot: the Policy hint appears only for a slot that mixes kinds", "[slot][errors]") {
+  const Slot text = words<Slot>({"a", "b"});
+  const auto plain = failure_of([&] { (void)text.replace(1.0, 2.0); });
+  REQUIRE(plain == "Slot::replace: every non-null cell must be numeric Series");
+  const Slot nums = numbers<Slot>({1.0, 2.0});
+  REQUIRE(failure_of([&] { (void)nums.replace(pluss::make_note({"a"}), pluss::make_note({"b"})); }) ==
+          "Slot::replace: every non-null cell must be text");
+  const auto mixed = Slot::mix({1.0, "a"});
+  REQUIRE(failure_of([&] { (void)mixed.replace(1.0, 2.0); }).find("Policy::series_only") != std::string::npos);
+  REQUIRE(failure_of([&] { (void)text.isfinite(); }) == "Slot::isfinite: every non-null cell must be numeric Series");
 }

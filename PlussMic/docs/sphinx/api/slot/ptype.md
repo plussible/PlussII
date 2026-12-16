@@ -81,9 +81,9 @@ Mixed
 - [`Slot::type_counts`](type_counts.md): a full per-value type tally.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="nt.html">
+  <a class="prev-link" href="prod.html">
     <span class="label">Previous</span>
-    <span class="title">nt</span>
+    <span class="title">prod</span>
   </a>
   <a class="next-link" href="push.html">
     <span class="label">Next</span>

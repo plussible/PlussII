@@ -62,12 +62,12 @@ false true true
   missing values (not non-finite ones) after identifying them.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="head.html">
+  <a class="prev-link" href="interp.html">
     <span class="label">Previous</span>
-    <span class="title">head</span>
+    <span class="title">interp</span>
   </a>
-  <a class="next-link" href="isinf.html">
+  <a class="next-link" href="isfinite.html">
     <span class="label">Next</span>
-    <span class="title">isinf</span>
+    <span class="title">isfinite</span>
   </a>
 </div>

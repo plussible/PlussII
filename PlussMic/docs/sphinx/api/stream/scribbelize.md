@@ -170,12 +170,12 @@ Stream::scribbelize: stream undefined
   bridge from Kindle into the table model, instead of the scribble model.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="reduce_groups.html">
+  <a class="prev-link" href="scan.html">
     <span class="label">Previous</span>
-    <span class="title">reduce_groups</span>
+    <span class="title">scan</span>
   </a>
-  <a class="next-link" href="select.html">
+  <a class="next-link" href="se.html">
     <span class="label">Next</span>
-    <span class="title">select</span>
+    <span class="title">se</span>
   </a>
 </div>

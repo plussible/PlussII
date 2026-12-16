@@ -8,164 +8,252 @@
 ## Signature
 
 ```cpp
-Slot Slot::fillinf(double value) const
+pluss::scribble::Slot pluss::scribble::Slot::fillinf(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every infinity cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillinf(value)` does to each kind of cell:
-
-| A cell holding | After `fillinf(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | unchanged |
-| `+inf` | `value` |
-| `-inf` | `value` |
-| `NULL` (missing) | `NULL` (unchanged) |
-
-A missing cell is never filled by this method, because a missing cell holds no infinity to replace; use `fillnull` for that.
-
-`Slot` holds the rule for scribble. Each Slot cell contains one scalar Pluss value or an explicit null. Numeric cells follow the same nonfinite rules as individual Stream records.
+Replaces both positive and negative infinity with one number and returns the result. NaN and missing values are left alone. `fillposinf` and `fillneginf` replace one infinity at a time, when the two need different values.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The number that replaces each match: any C++ number type, or a series that holds exactly one number. Text, times and durations are refused. |
 
 ## Returns
 
-`Slot`
-    A slot of the same size; matching numeric cells hold `value`.
+A new `Slot` of the same length. Positions that do not match, including missing ones, are unchanged.
 
-## Examples
+## Errors
 
-Example 1. Replace every infinity with `999.0`.
+Raises `pluss::Error` when `value` is text, a time or a duration, when a series fill does not hold exactly one number, and when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Six positions; only the matching values change, and the missing position stays missing.
+
+<!-- example: scribble/reference/slot/fillinf_1.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
+#include <limits>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
+using pluss::scribble::Slot;
 
-auto out = x.fillinf(999.0);
-std::cout << out << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Slot(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.fillinf(0.0).tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  NaN
-2  999
-3  999
+2  0
+3  0
 4  NULL
-5  5
+5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every matching position now holds `999.0`; the result is [1, NaN, 999, 999, NULL, 5]. The `NULL` position is not touched: it is still `NULL`.
+### Example 2
 
-Example 2. A fill never invents a value for a missing cell.
+A series that holds one number is a fill too, and so is any C++ number type.
 
+<!-- example: scribble/reference/slot/fillinf_2.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
+#include <limits>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
+using pluss::scribble::Slot;
 
-auto out = x.fillinf(999.0);
-auto still_null = out.isnull();
-std::cout << out << "\n";
-std::cout << "isnull\n";
-std::cout << still_null << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Slot(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  const float level = 0.5f;
+  std::cout << data.fillinf(pluss::make_series(100.0)).tabelize().to_string() << "\n";
+  std::cout << data.fillinf(level).tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  NaN
-2  999
-3  999
-4  NULL
-5  5
-ptype: Series
-
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-```
-
-`fillinf` only touches infinity cells. The `isnull` check on the result still reports the `NULL` at position 4 (`true` there and `false` elsewhere); filling `NULL` is the job of `fillnull`.
-
-Example 3. Give each kind its own value by chaining the fills.
-
-```cpp
-using namespace pluss::scribble;
-
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
-
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out << "\n";
-```
-
-### Output
-
-```text
-0  1
-1  -1
 2  100
-3  -100
-4  0
-5  5
+3  100
+4  NULL
+5  6
+ptype: Series
+0  1
+1  NaN
+2  0.5
+3  0.5
+4  NULL
+5  6
 ptype: Series
 ```
+<!-- /example -->
 
-`fillinf` is one link of this chain. Chained, `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100, so every cell ends up an ordinary number with a value chosen for what it was.
+### Example 3
 
+Nothing to replace gives the same values back; text is returned unchanged too.
 
-## Notes
+<!-- example: scribble/reference/slot/fillinf_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Each cell contains one scalar Pluss value or null. Text, timestamp and duration cells cannot hold `NaN` or an infinity and are never flagged.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0, 3.0}));
+  const auto words = Slot(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  std::cout << data.fillinf(0.0).tabelize().to_string() << "\n";
+  std::cout << words.fillinf(0.0).tabelize().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  2
+2  3
+ptype: Series
+0  apple
+1  NULL
+2  fig
+3  NULL
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+A slot that mixes kinds is filled cell by cell; text cells stay as they are.
+
+<!-- example: scribble/reference/slot/fillinf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <limits>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto mixed = Slot::mix({1.5, "pear", nan, inf, pluss::series::null, 9.0});
+  std::cout << mixed.fillinf(0.0);
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1.5
+1  pear
+2  NaN
+3  0
+4  NULL
+5  9
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the fill must be a number.
+
+<!-- example: scribble/reference/slot/fillinf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.fillinf("none").tabelize().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillinf: Slot::fillinf: this fill needs a number, not text
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a series fill must hold exactly one number.
+
+<!-- example: scribble/reference/slot/fillinf_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0}));
+  try {
+    std::cout << data.fillinf(pluss::make_series({1.0, 2.0})).tabelize().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillinf: fill value: a Series fill must hold exactly one value (it has 2)
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::isinf`](isinf.md)
-- [`Slot::dropinf`](dropinf.md)
-- [`Slot::fillposinf`](fillposinf.md)
-- [`Slot::fillneginf`](fillneginf.md)
-- [`Slot::fillnan`](fillnan.md)
-- [`Slot::fillinvalid`](fillinvalid.md)
+- [`isinf`](isinf.md): find them first
+- [`nposinf`](nposinf.md): count them
+- [`fillnull`](fillnull.md): replace missing values
+- [`fillposinf`](fillposinf.md): only +infinity
+- [`fillneginf`](fillneginf.md): only -infinity
+- [`dropinf`](dropinf.md): remove infinities instead
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="empty.html">
+  <a class="prev-link" href="ffill.html">
     <span class="label">Previous</span>
-    <span class="title">empty</span>
+    <span class="title">ffill</span>
   </a>
   <a class="next-link" href="fillinvalid.html">
     <span class="label">Next</span>

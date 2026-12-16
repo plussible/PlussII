@@ -63,8 +63,8 @@ divisor is `4` (non-`NULL` count), not `5` (total row count).
     <span class="label">Previous</span>
     <span class="title">max</span>
   </a>
-  <a class="next-link" href="meta.html">
+  <a class="next-link" href="median.html">
     <span class="label">Next</span>
-    <span class="title">meta</span>
+    <span class="title">median</span>
   </a>
 </div>

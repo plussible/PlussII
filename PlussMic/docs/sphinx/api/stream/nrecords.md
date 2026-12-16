@@ -68,9 +68,9 @@ nrecords: 5  size: 5
 - [`Stream::shape`](shape.md): returns `(nrecords(), 1)` as a pair.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="notnull.html">
+  <a class="prev-link" href="nposinf.html">
     <span class="label">Previous</span>
-    <span class="title">notnull</span>
+    <span class="title">nposinf</span>
   </a>
   <a class="next-link" href="nt.html">
     <span class="label">Next</span>

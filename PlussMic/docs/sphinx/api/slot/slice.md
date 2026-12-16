@@ -81,12 +81,12 @@ size=1 val=2
   positions instead of a range.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="size.html">
+  <a class="prev-link" href="skew.html">
     <span class="label">Previous</span>
-    <span class="title">size</span>
+    <span class="title">skew</span>
   </a>
-  <a class="next-link" href="sum.html">
+  <a class="next-link" href="sort.html">
     <span class="label">Next</span>
-    <span class="title">sum</span>
+    <span class="title">sort</span>
   </a>
 </div>

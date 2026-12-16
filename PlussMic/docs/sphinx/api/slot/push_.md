@@ -79,8 +79,8 @@ slot.size=2 copy.size=3
     <span class="label">Previous</span>
     <span class="title">push</span>
   </a>
-  <a class="next-link" href="shape.html">
+  <a class="next-link" href="put.html">
     <span class="label">Next</span>
-    <span class="title">shape</span>
+    <span class="title">put</span>
   </a>
 </div>

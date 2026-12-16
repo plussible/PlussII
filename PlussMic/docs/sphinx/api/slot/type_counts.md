@@ -58,9 +58,9 @@ Series=2 Note=1
   classification, rather than a per-type breakdown.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="transform.html">
+  <a class="prev-link" href="ts.html">
     <span class="label">Previous</span>
-    <span class="title">transform</span>
+    <span class="title">ts</span>
   </a>
   <a class="next-link" href="unique.html">
     <span class="label">Next</span>

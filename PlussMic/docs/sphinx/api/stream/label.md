@@ -100,12 +100,12 @@ no label set
 - [`Stream::with_label`](with_label.md): sets the value this method returns.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="kind.html">
+  <a class="prev-link" href="kurtosis.html">
     <span class="label">Previous</span>
-    <span class="title">kind</span>
+    <span class="title">kurtosis</span>
   </a>
-  <a class="next-link" href="lbl.html">
+  <a class="next-link" href="land.html">
     <span class="label">Next</span>
-    <span class="title">lbl</span>
+    <span class="title">land</span>
   </a>
 </div>

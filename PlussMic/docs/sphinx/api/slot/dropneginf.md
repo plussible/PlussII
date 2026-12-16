@@ -8,152 +8,199 @@
 ## Signature
 
 ```cpp
-Slot Slot::dropneginf() const
+pluss::scribble::Slot pluss::scribble::Slot::dropneginf() const
 ```
 
 ## What It Does
 
-Removes every cell that holds `-inf` and returns the rest, in their original order. Nothing is repaired or replaced: the offending cells are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropneginf()` does to each kind of cell:
-
-| A cell holding | After `dropneginf()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | kept |
-| `+inf` | kept |
-| `-inf` | removed |
-| `NULL` (missing) | kept |
-
-It is the exact counterpart of the matching `is...` method: `x.dropneginf()` keeps the positions where `x.isneginf()` is `false`.
-
-`Slot` holds the rule for scribble. Each Slot cell contains one scalar Pluss value or an explicit null. Numeric cells follow the same nonfinite rules as individual Stream records.
+Removes every position whose value is negative infinity. Positive infinity, NaN and missing values stay. The result is shorter, so it no longer lines up position by position with the original; filter with the true/false results instead when you need to keep the length.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Slot`
-    A new, shorter slot holding the cells that were kept, in order.
+A new `Slot` without the matching positions, in the original order and numbered again from 0. The name is kept.
 
-## Examples
+## Errors
 
-Example 1. Remove the cells that hold -inf.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Six positions; the ones that match are removed and the others keep their order and are numbered again from 0.
+
+<!-- example: scribble/reference/slot/dropneginf_1.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
+#include <limits>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
+using pluss::scribble::Slot;
 
-auto out = x.dropneginf();
-std::cout << out << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Slot(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.dropneginf().tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  NaN
 2  inf
 3  NULL
-4  5
+4  6
 ptype: Series
 ```
+<!-- /example -->
 
-The original position 3 is removed; the other positions remain, in their original order, and the result is numbered again from 0.
+### Example 2
 
-Example 2. `dropnull` and `dropneginf` remove different things.
+Text and times drop the same way.
 
+<!-- example: scribble/reference/slot/dropneginf_2.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
+using pluss::scribble::Slot;
 
-auto without_missing = x.dropnull();
-auto without_this = x.dropneginf();
-std::cout << "dropnull\n";
-std::cout << without_missing << "\n";
-std::cout << "dropneginf\n";
-std::cout << without_this << "\n";
+int main() {
+  const auto words = Slot(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  const auto times = Slot(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}), pluss::make_series({true, false, true}));
+  std::cout << words.dropneginf().tabelize().to_string() << "\n";
+  std::cout << times.dropneginf().tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull
-0  1
-1  NaN
-2  inf
-3  -inf
-4  5
-ptype: Series
-
-dropneginf
-0  1
-1  NaN
-2  inf
+0  apple
+1  NULL
+2  fig
 3  NULL
-4  5
-ptype: Series
+ptype: Note
+0  2025-01-01
+1  NULL
+2  2025-03-01
+ptype: Timeline
 ```
+<!-- /example -->
 
-`dropnull()` removes only the `NULL` position (4) and leaves the `NaN` and the infinities where they are. `dropneginf()` removes only the -inf positions and leaves the `NULL` in place. Neither one is a replacement for the other.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+Nothing to remove gives the same values back.
 
+<!-- example: scribble/reference/slot/dropneginf_3.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({2.0}), pluss::make_series({3.0}),
-    pluss::make_series({4.0}), pluss::make_series({5.0}), pluss::make_series({6.0})});
+#include <iostream>
 
-auto out = x.dropneginf();
-std::cout << out << "\n";
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0, 3.0}));
+  std::cout << data.dropneginf().tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
 1  2
 2  3
-3  4
-4  5
-5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+### Example 4
 
+A slot that mixes kinds drops cell by cell; the cells that stay keep their kinds.
 
-## Notes
+<!-- example: scribble/reference/slot/dropneginf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each cell contains one scalar Pluss value or null. Text, timestamp and duration cells cannot hold `NaN` or an infinity and are never flagged.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+#include <iostream>
+#include <limits>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto mixed = Slot::mix({1.5, "pear", nan, inf, pluss::series::null, 9.0});
+  std::cout << mixed.dropneginf();
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1.5
+1  pear
+2  NaN
+3  inf
+4  NULL
+5  9
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a slot declared without a value has nothing to drop from.
+
+<!-- example: scribble/reference/slot/dropneginf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  Slot nothing;
+  try {
+    std::cout << nothing.dropneginf().tabelize().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropneginf: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::isneginf`](isneginf.md)
-- [`Slot::fillneginf`](fillneginf.md)
-- [`Slot::dropposinf`](dropposinf.md)
-- [`Slot::dropinf`](dropinf.md)
+- [`isneginf`](isneginf.md): the per-position test
+- [`dropnull`](dropnull.md): another way to remove
+- [`dropnan`](dropnan.md): another way to remove
+- [`dropinf`](dropinf.md): another way to remove
+- [`dropposinf`](dropposinf.md): another way to remove
+- [`fillnull`](fillnull.md): fill instead of removing
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropnan.html">

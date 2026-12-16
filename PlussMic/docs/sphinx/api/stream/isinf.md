@@ -8,62 +8,50 @@
 ## Signature
 
 ```cpp
-Stream Stream::isinf() const
+pluss::kindle::Stream pluss::kindle::Stream::isinf() const
 ```
 
 ## What It Does
 
-Returns a Bool result of the same shape as the input that is `true` wherever a cell holds an infinity (`+inf` or `-inf`). The answer is about the **value** in the cell: a missing cell has no value, so it is never a `NaN` and never infinite.
-
-Three different things can sit in a numeric cell, and PlussMic keeps them apart on purpose:
-
-| A cell can be | It means | Ask about it with |
-|---|---|---|
-| `NULL` | no value was recorded (the validity mask says so) | `isnull`, `notnull`, `dropnull`, `fillnull` |
-| `NaN` | a value that is not a number: `0/0`, `x % 0`, `sqrt(-1)` | `isnan`, `notnan`, `dropnan`, `fillnan` |
-| `+inf` / `-inf` | a value that is unbounded: `5/0`, `log(0)`, overflow | `isinf`, `notinf`, `isposinf`, `isneginf`, `dropinf`, `dropposinf`, `dropneginf`, `fillinf`, `fillposinf`, `fillneginf` |
-| any of the three | not an ordinary number | `invalid`, `dropinvalid`, `fillinvalid` |
-
-`isinf()` answers one precise question. Here is what it says for each kind of cell:
-
-| A cell holding | `isinf()` |
-|---|---|
-| An ordinary number (`1`, `5`) | `false` |
-| `NaN` | `false` |
-| `+inf` | `true` |
-| `-inf` | `true` |
-| `NULL` (missing) | `false` |
-
-`Stream` is a `Shelf` with an optional label, so it asks the question of its shelf and carries the label (and any metadata) across to the result.
+Marks, at every position, whether the value is positive or negative infinity. A missing value gives false. `isposinf` and `isneginf` tell the two apart.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A Bool stream with one record per record of the input; the label is kept. It never has a validity mask.
+A new `Stream` of true and false values with the length of the stream. The result has no nulls.
 
-## Examples
+## Errors
 
-Example 1. Mark every record that holds an infinity (`+inf` or `-inf`), in data that holds all four kinds of cell.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Six positions: a normal number, a NaN, the two infinities, a missing value and another number.
+
+<!-- example: kindle/reference/stream/isinf_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
+#include <limits>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto out = x.isinf();
-std::cout << out << "\n";
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.isinf().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
@@ -74,112 +62,91 @@ std::cout << out << "\n";
 5  false
 ptype: Series
 ```
+<!-- /example -->
 
-Position 0 and 5 are ordinary numbers, position 1 is a `NaN`, positions 2 and 3 are `+inf` and `-inf`, and position 4 is `NULL`. `isinf` gives [false, false, true, true, false, false].
+### Example 2
 
-Example 2. Ask the three questions on the same data, side by side.
+Text and times have gaps too, and are judged the same way.
 
+<!-- example: kindle/reference/stream/isinf_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto missing = x.isnull();
-auto asked = x.isinf();
-auto either = x.invalid();
-std::cout << "isnull\n";
-std::cout << missing << "\n";
-std::cout << "isinf\n";
-std::cout << asked << "\n";
-std::cout << "invalid\n";
-std::cout << either << "\n";
+int main() {
+  const auto words = Stream(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  const auto times = Stream(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}), pluss::make_series({true, false, true}));
+  std::cout << words.isinf().to_string() << "\n";
+  std::cout << times.isinf().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
-
-```text
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-
-isinf
-0  false
-1  false
-2  true
-3  true
-4  false
-5  false
-ptype: Series
-
-invalid
-0  false
-1  true
-2  true
-3  true
-4  true
-5  false
-ptype: Series
-```
-
-`isnull` is `true` only for the `NULL` position. `isinf` answers the question about an infinity and is never `true` for `NULL`. `invalid` is `true` for all three kinds of not-an-ordinary-number at once: `NULL`, `NaN` and the infinities. The three are different questions; none of them is a synonym for another.
-
-Example 3. Data that cannot hold NaN or infinity: integers give the same answer everywhere.
-
-```cpp
-using namespace pluss::kindle;
-
-auto x = Stream(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}));
-
-auto out = x.isinf();
-std::cout << out << "\n";
-```
-
-### Output
+Output
 
 ```text
 0  false
 1  false
 2  false
 3  false
-4  false
-5  false
+ptype: Series
+0  false
+1  false
+2  false
 ptype: Series
 ```
+<!-- /example -->
 
-An integer record is never a `NaN` and never infinite, so `isinf` is `false` for all of them. There is no error and no conversion to a floating type: the question simply has the answer "no".
+### Example 3
 
-## Notes
+An error: a stream declared without a value has nothing to test.
 
-- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: kindle/reference/stream/isinf_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  Stream nothing;
+  try {
+    std::cout << nothing.isinf().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isinf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isinf: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::notinf`](notinf.md)
-- [`Stream::isposinf`](isposinf.md)
-- [`Stream::isneginf`](isneginf.md)
-- [`Stream::isnan`](isnan.md)
-- [`Stream::isnull`](isnull.md)
-- [`Stream::dropinf`](dropinf.md)
-- [`Stream::fillinf`](fillinf.md)
+- [`isnull`](isnull.md): missing values
+- [`notnull`](notnull.md): positions that have a value
+- [`isnan`](isnan.md): values that are not a number
+- [`notnan`](notnan.md): values that are not NaN
+- [`notinf`](notinf.md): values that are not infinite
+- [`isfinite`](isfinite.md): ordinary numbers only
+- [`isposinf`](isposinf.md): only +infinity
+- [`isneginf`](isneginf.md): only -infinity
+- [`dropinf`](dropinf.md): remove either infinity
+- [`fillinf`](fillinf.md): replace either infinity
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="invalid.html">
+  <a class="prev-link" href="isfinite.html">
     <span class="label">Previous</span>
-    <span class="title">invalid</span>
+    <span class="title">isfinite</span>
   </a>
   <a class="next-link" href="isnan.html">
     <span class="label">Next</span>

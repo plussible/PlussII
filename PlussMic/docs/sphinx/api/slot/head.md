@@ -98,12 +98,12 @@ The first five cells come back with their kinds unchanged, so the footer still r
   `head()` is built on.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="freq.html">
+  <a class="prev-link" href="gt.html">
     <span class="label">Previous</span>
-    <span class="title">freq</span>
+    <span class="title">gt</span>
   </a>
-  <a class="next-link" href="invalid.html">
+  <a class="next-link" href="info.html">
     <span class="label">Next</span>
-    <span class="title">invalid</span>
+    <span class="title">info</span>
   </a>
 </div>

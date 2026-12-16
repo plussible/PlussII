@@ -78,8 +78,8 @@ std::cout << "(" << rows << ", " << cols << ")";
     <span class="label">Previous</span>
     <span class="title">select</span>
   </a>
-  <a class="next-link" href="show.html">
+  <a class="next-link" href="shift.html">
     <span class="label">Next</span>
-    <span class="title">show</span>
+    <span class="title">shift</span>
   </a>
 </div>

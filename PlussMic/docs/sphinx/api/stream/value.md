@@ -45,3 +45,14 @@ std::cout << numbers.mean().value().to_dbl();
 - A null is distinct from NaN and infinity. A masked null cannot be extracted
   as a host scalar.
 - Invalid scalar extraction raises `pluss::Error`.
+
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="unname.html">
+    <span class="label">Previous</span>
+    <span class="title">unname</span>
+  </a>
+  <a class="next-link" href="var.html">
+    <span class="label">Next</span>
+    <span class="title">var</span>
+  </a>
+</div>

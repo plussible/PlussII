@@ -63,12 +63,12 @@ size=5 last_two=4,5
   at the `Registry` level.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="cast.html">
+  <a class="prev-link" href="compare.html">
     <span class="label">Previous</span>
-    <span class="title">cast</span>
+    <span class="title">compare</span>
   </a>
-  <a class="next-link" href="cumsum.html">
+  <a class="next-link" href="corr.html">
     <span class="label">Next</span>
-    <span class="title">cumsum</span>
+    <span class="title">corr</span>
   </a>
 </div>

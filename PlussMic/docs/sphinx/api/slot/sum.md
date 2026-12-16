@@ -52,9 +52,9 @@ std::cout << out.to_int();
   the sibling reduction methods.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="slice.html">
+  <a class="prev-link" href="sub.html">
     <span class="label">Previous</span>
-    <span class="title">slice</span>
+    <span class="title">sub</span>
   </a>
   <a class="next-link" href="tabelize.html">
     <span class="label">Next</span>

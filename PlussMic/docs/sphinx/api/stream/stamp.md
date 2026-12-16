@@ -46,9 +46,9 @@ rebuilt stamp equal: 0
 ```
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="slice.html">
+  <a class="prev-link" href="sort.html">
     <span class="label">Previous</span>
-    <span class="title">slice</span>
+    <span class="title">sort</span>
   </a>
   <a class="next-link" href="std.html">
     <span class="label">Next</span>

@@ -106,8 +106,8 @@ Shelf::strip is only valid for Note payload
     <span class="label">Previous</span>
     <span class="title">nrecords</span>
   </a>
-  <a class="next-link" href="plot.html">
+  <a class="next-link" href="percentiles.html">
     <span class="label">Next</span>
-    <span class="title">plot</span>
+    <span class="title">percentiles</span>
   </a>
 </div>

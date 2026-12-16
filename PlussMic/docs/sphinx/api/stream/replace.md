@@ -1,258 +1,412 @@
+<!-- pluss-hand-authored -->
+
 # Stream::replace
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Stream Stream::replace(const pluss::Duration& from, const pluss::Duration& to)
-
-Stream Stream::replace(const pluss::Duration& from, pluss::null_t to)
-
-Stream Stream::replace(const pluss::Note& from, const pluss::Note& to)
-
-Stream Stream::replace(const pluss::Note& from, pluss::null_t to)
-
-Stream Stream::replace(const pluss::Series& from, const pluss::Series& to)
-
-Stream Stream::replace(const pluss::Series& from, pluss::null_t to)
-
-Stream Stream::replace(const pluss::Timeline& from, const pluss::Timeline& to)
-
-Stream Stream::replace(const pluss::Timeline& from, pluss::null_t to)
-
-Stream Stream::replace(double from, double to)
-
-Stream Stream::replace(double from, pluss::null_t to)
-
-Stream Stream::replace(pluss::null_t from, const pluss::Duration& to)
-
-Stream Stream::replace(pluss::null_t from, const pluss::Note& to)
-
-Stream Stream::replace(pluss::null_t from, const pluss::Series& to)
-
-Stream Stream::replace(pluss::null_t from, const pluss::Timeline& to)
-
-Stream Stream::replace(pluss::null_t from, double to)
+pluss::kindle::Stream pluss::kindle::Stream::replace(double from, double to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(double from, pluss::null_t to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(pluss::null_t from, double to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(const pluss::Series& from, const pluss::Series& to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(const pluss::Series& from, pluss::null_t to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(pluss::null_t from, const pluss::Series& to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(const pluss::Note& from, const pluss::Note& to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(const pluss::Note& from, pluss::null_t to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(pluss::null_t from, const pluss::Note& to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(const pluss::Timeline& from, const pluss::Timeline& to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(const pluss::Timeline& from, pluss::null_t to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(pluss::null_t from, const pluss::Timeline& to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(const pluss::Duration& from, const pluss::Duration& to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(const pluss::Duration& from, pluss::null_t to) const
+pluss::kindle::Stream pluss::kindle::Stream::replace(pluss::null_t from, const pluss::Duration& to) const
 ```
 
 ## What It Does
 
-This is part of the text-processing surface for note-backed or text-oriented data.
+Replaces every value equal to `from` with `to` and returns the result. Use it to clean a code that stands for something else, such as -999 for "no reading", or to rename a category. The comparison is on whole values: the text "apple" matches "apple" and not "pineapple". A missing position is never equal to a number or text; name it with `pluss::series::null` as `from` to treat the gaps (that is `fillnull`), and as `to` to make matches missing. A NaN `from` matches the NaN values. The forms for text, times, durations and one-number series each need a stream of that kind.
 
 ## Parameters
 
-**from**
-
-Boundary or replacement value used by this overload. Its type determines which payload family participates.
-
-**to**
-
-Boundary or replacement value used by this overload. Its type determines which payload family participates.
+| Parameter | Meaning |
+|---|---|
+| `from` | The value to find: a number, a series that holds one number, a note, a timeline or a duration that holds one value, or `pluss::series::null` for the missing positions. |
+| `to` | The value to write in its place, of the same type as `from`, or `pluss::series::null` to make the matches missing. |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A new `Stream` of the same length and kind.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when `from` is not the kind the stream holds, when a series, text, time or duration holds more or fewer than one value, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A number becomes another number.
+
+<!-- example: kindle/reference/stream/replace_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 1.0, 3.0}));
+  std::cout << data.replace(1.0, 100.0).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  100
+1  2
+2  100
+3  3
+ptype: Series
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+A missing value `to` makes the matches missing.
+
+<!-- example: kindle/reference/stream/replace_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, -999.0, 3.0, -999.0}));
+  std::cout << data.replace(-999.0, pluss::series::null).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+1  NULL
+2  3
+3  NULL
+ptype: Series
 ```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 3
+
+A missing value `from` is the same as `fillnull`: the gaps get the value.
+
+<!-- example: kindle/reference/stream/replace_3.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}));
+  std::cout << data.replace(pluss::series::null, 0.0).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+1  0
+2  3
+ptype: Series
 ```
-Example 4. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 4
+
+NaN can be named as the value to replace, although it is never equal to itself.
+
+<!-- example: kindle/reference/stream/replace_4.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+#include <limits>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Stream(pluss::make_series({1.0, nan, 3.0, nan}));
+  std::cout << data.replace(nan, 0.0).to_string() << "\n";
+  std::cout << data.replace(nan, pluss::series::null).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+1  0
+2  3
+3  0
+ptype: Series
+0  1
+1  NULL
+2  3
+3  NULL
+ptype: Series
 ```
-Example 5. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 5
+
+A value that is not there changes nothing, and a missing position is never a match for a number.
+
+<!-- example: kindle/reference/stream/replace_5.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}));
+  std::cout << data.replace(2.0, 9.0).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+1  NULL
+2  3
+ptype: Series
 ```
-Example 6. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 6
+
+Text is replaced by whole values; each of `from` and `to` is a note that holds one text.
+
+<!-- example: kindle/reference/stream/replace_6.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto words = Stream(pluss::make_note({"apple", "pear", "apple", "fig"}));
+  std::cout << words.replace(pluss::make_note({"apple"}), pluss::make_note({"plum"})).to_string() << "\n";
+  std::cout << words.replace(pluss::make_note({"apple"}), pluss::series::null).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  plum
+1  pear
+2  plum
+3  fig
+ptype: Note
+0  NULL
+1  pear
+2  NULL
+3  fig
+ptype: Note
 ```
-Example 7. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 7
+
+A time is replaced by a time that holds one value.
+
+<!-- example: kindle/reference/stream/replace_7.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto times = Stream(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}));
+  std::cout << times.replace(pluss::make_timeline({"2025-02-01"}), pluss::make_timeline({"1999-01-01"})).to_string() << "\n";
+  std::cout << times.replace(pluss::make_timeline({"2025-02-01"}), pluss::series::null).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  2025-01-01
+1  1999-01-01
+2  2025-03-01
+ptype: Timeline
+0  2025-01-01
+1  NULL
+2  2025-03-01
+ptype: Timeline
 ```
-Example 8. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 8
+
+A duration is replaced by a duration that holds one value.
+
+<!-- example: kindle/reference/stream/replace_8.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto spans = Stream(pluss::make_duration({"PT1H", "PT2H", "PT1H"}));
+  std::cout << spans.replace(pluss::make_duration({"PT1H"}), pluss::make_duration({"PT5H"})).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  PT5H
+1  PT2H
+2  PT5H
+ptype: Duration
 ```
-Example 9. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 9
+
+A series that holds one number works like the number forms, for code that already has its values as series.
+
+<!-- example: kindle/reference/stream/replace_9.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 1.0}));
+  std::cout << data.replace(pluss::make_series(1.0), pluss::make_series(7.0)).to_string() << "\n";
+  std::cout << data.replace(pluss::make_series(1.0), pluss::series::null).to_string() << "\n";
+  std::cout << data.replace(pluss::series::null, pluss::make_series(7.0)).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  7
+1  2
+2  7
+ptype: Series
+0  NULL
+1  2
+2  NULL
+ptype: Series
+0  1
+1  2
+2  1
+ptype: Series
 ```
-Example 10. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 10
+
+An error: the kind of `from` must be the kind the stream holds.
+
+<!-- example: kindle/reference/stream/replace_10.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto words = Stream(pluss::make_note({"apple", "pear"}));
+  try {
+    std::cout << words.replace(1.0, 2.0).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+replace: Stream::replace(double, double) is only valid for Series payload
 ```
-Example 11. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 11
+
+An error: a series, text, time or duration value must hold exactly one value.
+
+<!-- example: kindle/reference/stream/replace_11.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.replace();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, 2.0, 3.0}));
+  try {
+    std::cout << data.replace(pluss::make_series({1.0, 2.0}), pluss::make_series({0.0})).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+replace: Stream::replace(Series, Series): from Series must be scalar
 ```
-Example 12. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+## See Also
 
-auto out = stream.replace();
-```
-
-### Output
-
-```text
-The call completes and returns the contract described under Output.
-```
-Example 13. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-
-auto out = stream.replace();
-```
-
-### Output
-
-```text
-The call completes and returns the contract described under Output.
-```
-Example 14. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-
-auto out = stream.replace();
-```
-
-### Output
-
-```text
-The call completes and returns the contract described under Output.
-```
-Example 15. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-
-auto out = stream.replace();
-```
-
-### Output
-
-```text
-The call completes and returns the contract described under Output.
-```
-
+- [`fillnull`](fillnull.md): fill the missing positions
+- [`fillnan`](fillnan.md): replace NaN values
+- [`fillinf`](fillinf.md): replace infinities
+- [`ffill`](ffill.md): carry the previous value forward
+- [`eq`](eq.md): find the positions equal to a value
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="repeated.html">

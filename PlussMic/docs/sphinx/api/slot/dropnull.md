@@ -8,55 +8,195 @@
 ## Signature
 
 ```cpp
-Slot Slot::dropnull() const
+pluss::scribble::Slot pluss::scribble::Slot::dropnull() const
 ```
 
 ## What It Does
 
-Returns a new slot with every null (`std::monostate`) value removed,
-shortening the slot.
+Removes every position whose value is missing (null). NaN and infinities are values and stay; use `dropnan` or `dropinf` for those. The result is shorter, so it no longer lines up position by position with the original; filter with the true/false results instead when you need to keep the length.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Slot`
-    A new slot, holding only the non-null values, in their original order.
+A new `Slot` without the matching positions, in the original order and numbered again from 0. The name is kept.
 
-## Examples
+## Errors
 
-Example 1. Drop the null in the middle of a slot.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Six positions; the ones that match are removed and the others keep their order and are numbered again from 0.
+
+<!-- example: scribble/reference/slot/dropnull_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::scribble::Slot::Value{std::monostate{}}, pluss::make_series(3)});
-auto out = slot.dropnull();
-std::cout << "size=" << out.size() << " vals="
-          << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(1)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <limits>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto data = Slot(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
+  std::cout << data.dropnull().tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-size=2 vals=1,3
+0  1
+1  NaN
+2  inf
+3  -inf
+4  6
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Text and times drop the same way.
+
+<!-- example: scribble/reference/slot/dropnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto words = Slot(pluss::make_note({"apple", "pear", "fig", "kiwi"}), pluss::make_series({true, false, true, false}));
+  const auto times = Slot(pluss::make_timeline({"2025-01-01", "2025-02-01", "2025-03-01"}), pluss::make_series({true, false, true}));
+  std::cout << words.dropnull().tabelize().to_string() << "\n";
+  std::cout << times.dropnull().tabelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `dropnull` removes missing cells only; a `NaN` or an infinity is a value and stays. Use [`dropnan`](dropnan.md), [`dropinf`](dropinf.md) or [`dropinvalid`](dropinvalid.md) for those. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Unlike [`fillnull()`](fillnull.md), `dropnull()` has no kind-matching
-  requirement on the rest of the slot — it works on any slot regardless of
-  what non-null values it holds.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  apple
+1  fig
+ptype: Note
+0  2025-01-01
+1  2025-03-01
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 3
+
+Nothing to remove gives the same values back.
+
+<!-- example: scribble/reference/slot/dropnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0, 3.0}));
+  std::cout << data.dropnull().tabelize().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  2
+2  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+A slot that mixes kinds drops cell by cell; the cells that stay keep their kinds.
+
+<!-- example: scribble/reference/slot/dropnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <limits>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const auto mixed = Slot::mix({1.5, "pear", nan, inf, pluss::series::null, 9.0});
+  std::cout << mixed.dropnull();
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1.5
+1  pear
+2  NaN
+3  inf
+4  9
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a slot declared without a value has nothing to drop from.
+
+<!-- example: scribble/reference/slot/dropnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  Slot nothing;
+  try {
+    std::cout << nothing.dropnull().tabelize().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropnull: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::isnull`](isnull.md): identify nulls without removing them.
-- [`Slot::fillnull`](fillnull.md): replace nulls instead of dropping them,
-  keeping the slot's original length.
+- [`isnull`](isnull.md): the per-position test
+- [`dropnan`](dropnan.md): another way to remove
+- [`dropinf`](dropinf.md): another way to remove
+- [`dropposinf`](dropposinf.md): another way to remove
+- [`dropneginf`](dropneginf.md): another way to remove
+- [`fillnull`](fillnull.md): fill instead of removing
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropneginf.html">
