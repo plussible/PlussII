@@ -1235,6 +1235,17 @@ Series pow(const Series& a, const Series& b) {
       base = mul(base, base);
       e = next;
     }
+    // A negative exponent truncates to 0, except for bases 1 and -1 (the CPU rule).
+    const Series e0 = add(bb, mul(aa, scalar_like_(aa, 0.0)));
+    const Series negative = lt(e0, zero);
+    if (negative.any().item<bool>()) {
+      const Series one = add(mul(base0, scalar_like_(base0, 0.0)), scalar_like_(base0, 1.0));
+      const Series odd = ne(sub(e0, mul(mps_int_truncating_divide(e0, two), two)), zero);
+      const Series minus = eq(base0, scalar_like_(base0, -1.0));
+      const Series reciprocal = where(eq(base0, one), one,
+                                      where(minus, where(odd, base0, one), mul(base0, scalar_like_(base0, 0.0))));
+      res = where(negative, reciprocal, res);
+    }
     out = res;
   } else {
     out = binary_op_(native::cpu::BinaryOpId::Pow, aa, bb);
@@ -4705,6 +4716,13 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
         native::mps::scatter_reduce_(out_f, dim, idx, ss_f, rop);
         out = out_f.to(out_dt);
       }
+    }
+    if (!include_self && idx.numel() > 0 && out.defined()) {
+      // The reduction started from an identity value; a slot that no source element reached keeps its own value.
+      series_tape::DisableGrad no_grad;
+      const Series reached = scatter_add(pluss::codem::factory::zeros(a.sizes(), ScalarType::Float32).to(a.platform()), dim, idx,
+                                         pluss::codem::factory::ones(idx.sizes(), ScalarType::Float32).to(a.platform()));
+      out = where(gt(reached, scalar_like_(reached, 0.5)), out, a.to(out_dt));
     }
   } else if (a.platform() == Platform::CUDA) {
     out = cuda_scatter_reduce_(a, dim, index, src, reduce, include_self, false, 0.0);

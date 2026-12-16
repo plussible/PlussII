@@ -376,6 +376,15 @@ static Series matmul_dispatch_(const Series& a, const Series& b) {
       };
       return eq_lit("1") || eq_lit("true") || eq_lit("yes") || eq_lit("on");
     }();
+    if (aa.numel() == 0 || bb.numel() == 0) {
+      // An empty factor makes an empty or all-zero product; the device kernel leaves it unwritten.
+      Series host = pluss::series::undefined();
+      {
+        ops_internal::PlatformScope host_scope(Platform::CPU);
+        host = aa.to(Platform::CPU).matmul(bb.to(Platform::CPU));
+      }
+      return host.to(Platform::MPS);
+    }
     if (mps_matmul_cpu_bridge_enabled &&
         aa.dim() == 2 &&
         bb.dim() == 2 &&

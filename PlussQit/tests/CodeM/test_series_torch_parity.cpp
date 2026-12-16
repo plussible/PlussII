@@ -236,3 +236,20 @@ TEST_CASE("series parity: an empty Series has no maximum or minimum, and the sof
   CHECK(std::isinf(e.logsumexp(0).item<float>()));
   CHECK(pluss::make_series(std::vector<float>{3.0f}, {}).max(0).item<float>() == 3.0f);
 }
+
+TEST_CASE("series parity: MPS integer pow, empty matmul and scatter_reduce without the input values", "[series][parity][mps]") {
+  if (!pluss::mps::is_ready()) { SUCCEED("MPS runtime unavailable"); return; }
+  const auto mps = pluss::Platform::MPS;
+  const auto cpu = pluss::Platform::CPU;
+  const auto b = pluss::make_series(std::vector<std::int32_t>{2, 1, -1, 3}, {4}).to(mps);
+  const auto e = pluss::make_series(std::vector<std::int32_t>{-1, -5, -3, 2}, {4}).to(mps);
+  CHECK(b.pow(e).to(cpu).host<std::int32_t>() == std::vector<std::int32_t>{0, 1, -1, 9});
+  const auto p = pluss::series::empty({2, 0}, pluss::ScalarType::Float32).to(mps)
+                     .matmul(pluss::series::empty({0, 3}, pluss::ScalarType::Float32).to(mps));
+  CHECK(p.to(cpu).host<float>() == std::vector<float>(6, 0.0f));
+  const auto a = pluss::make_series(std::vector<float>{7.0f, 8.0f, 9.0f}, {3}).to(mps);
+  const auto idx = pluss::make_series(std::vector<std::int64_t>{0, 0}, {2}).to(mps);
+  const auto src = pluss::make_series(std::vector<float>{1.0f, 2.0f}, {2}).to(mps);
+  CHECK(a.scatter_reduce(0, idx, src, "sum", false).to(cpu).host<float>() == std::vector<float>{3.0f, 8.0f, 9.0f});
+  CHECK(a.scatter_reduce(0, idx, src, "amax", false).to(cpu).host<float>() == std::vector<float>{2.0f, 8.0f, 9.0f});
+}
