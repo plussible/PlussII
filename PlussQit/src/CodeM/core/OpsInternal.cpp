@@ -51,6 +51,7 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 #include "CodeM/native/cpu/ReduceKernels.h"
 #include "CodeM/native/cpu/WhereClampKernels.h"
 #include "CodeM/native/cpu/ActivationKernels.h"
+#include "CodeM/native/cpu/UnaryFastOps.h"
 #include "CodeM/native/cpu/SoftmaxKernels.h"
 #include "CodeM/native/cpu/ScatterKernels.h"
 #include "CodeM/native/cpu/ScatterOps.h"
@@ -3722,6 +3723,13 @@ Series relu(const Series& a) {
       return out;
     }
   }
+  if (a.platform() == Platform::CPU && a.is_contiguous() &&
+      (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64)) {
+    Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
+    native::cpu::relu(a, out);  // one pass, no copy of the input first
+    maybe_link_unary_rule_(out, a, "relu", autodiff_unary::Rule::Relu);
+    return out;
+  }
   Series out = a.clone();
   relu_(out);
   maybe_link_unary_rule_(out, a, "relu", autodiff_unary::Rule::Relu);
@@ -4080,6 +4088,10 @@ Series& threshold_(Series& a, double threshold_val, double value) {
   return a;
 }
 
+static bool softmax_rows_native_(const Series& a, std::int64_t d) {
+  return a.platform() == Platform::CPU && (a.scalar_type() == ScalarType::Float32 || a.scalar_type() == ScalarType::Float64) &&
+         a.dim() >= 1 && d == a.dim() - 1 && a.size(d) >= 2;
+}
 Series softmax(const Series& a, std::int64_t dim) {
   const auto nd = a.dim();
   const std::int64_t d = dim < 0 ? dim + nd : dim;
@@ -4089,12 +4101,16 @@ Series softmax(const Series& a, std::int64_t dim) {
     // forward value; none of those intermediates feed the analytic reverse
     // rule below, so building their tape nodes would be pure waste.
     series_tape::DisableGrad no_grad;
+    if (softmax_rows_native_(a, d)) {
+      out = native::cpu::softmax(a, d);  // one fused pass per row
+    } else {
     const Series aa = a.contiguous();
     const Series m = amax(aa, d, true);
     const Series z = sub(aa, m);
     const Series e = exp(z);
     const Series s = sum(e, d, true);
     out = div(e, s);
+    }
   }
   // Standard softmax-Jacobian VJP: dL/dx = p * (dL/dp - sum(dL/dp * p, dim)).
   maybe_link_unary_op_(out, a, "softmax", [a, d](const Series& g) {
@@ -4110,11 +4126,15 @@ Series log_softmax(const Series& a, std::int64_t dim) {
   Series out = pluss::series::undefined();
   {
     series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
+    if (softmax_rows_native_(a, d)) {
+      out = native::cpu::log_softmax(a, d);
+    } else {
     const Series aa = a.contiguous();
     const Series m = amax(aa, d, true);
     const Series z = sub(aa, m);
     const Series lse = log(sum(exp(z), d, true));
     out = sub(z, lse);
+    }
   }
   // dL/dx = dL/dlogp - softmax(x) * sum(dL/dlogp, dim).
   maybe_link_unary_op_(out, a, "log_softmax", [a, d](const Series& g) {
@@ -4130,11 +4150,15 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   Series out = pluss::series::undefined();
   {
     series_tape::DisableGrad no_grad;  // see softmax() -- forward intermediates are throwaway
+    if (softmax_rows_native_(a, d)) {
+      out = native::cpu::logsumexp(a, d, keepdim);
+    } else {
     const Series aa = a.contiguous();
     const Series m0 = amax(aa, d, true);
     const Series m = where(isinf(m0), scalar_like_(m0, 0.0), m0);  // an infinite maximum must not shift the terms to inf - inf
     out = add(log(sum(exp(sub(aa, m)), d, true)), m);
     if (!keepdim) out = out.squeeze(d);
+    }
   }
   // d(logsumexp)/dx = softmax(x, dim); reinsert the reduced axis on the
   // incoming cotangent when the forward squeezed it away.
@@ -4601,6 +4625,15 @@ Series& scatter_add_(Series& a, std::int64_t dim, const Series& index, const Ser
     return a;
   }
   require_backend_dispatch_supported_(a.platform(), "scatter_add_");
+  // A source that broadcasts to the index shape (a size-1 dimension) is expanded first; a larger source is read as is.
+  bool broadcasts = src.dim() == index.dim() && src.sizes() != index.sizes();
+  for (std::int64_t d = 0; broadcasts && d < src.dim(); ++d) {
+    broadcasts = src.size(d) == index.size(d) || src.size(d) == 1;
+  }
+  if (broadcasts) {
+    native::cpu::scatter_add_inplace(a, dim, index, src.expand(index.sizes(), true).contiguous());
+    return a;
+  }
   native::cpu::scatter_add_inplace(a, dim, index, src);
   return a;
 }

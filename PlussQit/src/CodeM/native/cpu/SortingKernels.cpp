@@ -19,6 +19,37 @@ static std::int64_t wrap_dim(std::int64_t dim, std::int64_t nd) {
   return dim;
 }
 
+// Order the index array of one long row. A single long row is cut into runs that are sorted on separate threads and then
+// merged pairwise (stable, so equal keys keep their order); short rows and rows already spread over threads sort in place.
+template <class Cmp>
+static void sort_index_(std::vector<std::int64_t>& idx, Cmp cmp, bool stable, bool split) {
+  const std::int64_t n = (std::int64_t)idx.size();
+  constexpr std::int64_t kSplitMin = 1LL << 15;
+  if (!split || n < kSplitMin) {
+    if (stable) std::stable_sort(idx.begin(), idx.end(), cmp);
+    else std::sort(idx.begin(), idx.end(), cmp);
+    return;
+  }
+  std::int64_t runs = 1;
+  while (runs < 32 && n / (runs * 2) >= (kSplitMin / 4)) runs *= 2;
+  const std::int64_t len = (n + runs - 1) / runs;
+  pluss::msharp::parallel_for(0, runs, 1, [&](std::int64_t r0, std::int64_t r1) {
+    for (std::int64_t r = r0; r < r1; ++r) {
+      auto b = idx.begin() + std::min(n, r * len), e = idx.begin() + std::min(n, (r + 1) * len);
+      std::stable_sort(b, e, cmp);
+    }
+  });
+  for (std::int64_t width = len; width < n; width *= 2) {
+    const std::int64_t pairs = (n + 2 * width - 1) / (2 * width);
+    pluss::msharp::parallel_for(0, pairs, 1, [&](std::int64_t p0, std::int64_t p1) {
+      for (std::int64_t q = p0; q < p1; ++q) {
+        const std::int64_t lo = q * 2 * width, mid = std::min(n, lo + width), hi = std::min(n, lo + 2 * width);
+        if (mid < hi) std::inplace_merge(idx.begin() + lo, idx.begin() + mid, idx.begin() + hi, cmp);
+      }
+    });
+  }
+}
+
 template <class T>
 static void sort_rows(const T* in, T* out, std::int64_t* idx_out,
                       std::int64_t rows, std::int64_t cols,
@@ -38,8 +69,7 @@ static void sort_rows(const T* in, T* out, std::int64_t* idx_out,
         if (descending) return row[i] > row[j];
         return row[i] < row[j];
       };
-      if (stable) std::stable_sort(idx.begin(), idx.end(), cmp);
-      else std::sort(idx.begin(), idx.end(), cmp);
+      sort_index_(idx, cmp, stable, rows < 64);
       for (std::int64_t c = 0; c < cols; ++c) {
         const auto ii = idx[(std::size_t)c];
         out_row[c] = row[ii];
@@ -117,8 +147,7 @@ static void argsort_rows(const T* in, std::int64_t* idx_out,
         if (descending) return row[i] > row[j];
         return row[i] < row[j];
       };
-      if (stable) std::stable_sort(idx.begin(), idx.end(), cmp);
-      else std::sort(idx.begin(), idx.end(), cmp);
+      sort_index_(idx, cmp, stable, rows < 64);
       std::copy(idx.begin(), idx.end(), idx_out + r * cols);
     }
   };

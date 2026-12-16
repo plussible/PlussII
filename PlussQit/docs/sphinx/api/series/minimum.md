@@ -114,7 +114,7 @@ std::cout << grid.minimum(peer);
 ### Output
 
 ```text
-pluss::Series(shape=[2,3], strides=[3,1], dtype=float64, platform=cpu, numel=6, contiguous=true)
+pluss::Series(shape=[2,3], strides=[3,1], dtype=int64, platform=cpu, numel=6, contiguous=true)
 data=[[1, 5, 1],
   [2, 2, 1]]
 ```
@@ -203,11 +203,11 @@ std::cout << "db=" << b.sensitivity() << "\n";
 ### Output
 
 ```text
-y=pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
+y=pluss::Series(shape=[3], strides=[1], dtype=int64, platform=cpu, numel=3, contiguous=true)
 data=[1, 2, 2]
-da=pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
-data=[1, 0, 1]
-db=pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
+da=pluss::Series(shape=[3], strides=[1], dtype=int64, platform=cpu, numel=3, contiguous=true)
+data=[1, 0, 0]
+db=pluss::Series(shape=[3], strides=[1], dtype=int64, platform=cpu, numel=3, contiguous=true)
 data=[0, 1, 0]
 ```
 

@@ -95,7 +95,7 @@ std::cout << matrix;
 ```text
 pluss::Series(shape=[2,4], strides=[4,1], dtype=float64, platform=cpu, numel=8, contiguous=true)
 data=[[1, 2, 3, 4],
-  [1, 2, 3, 4]]
+  [0, 4.9406565e-324, 9.8813129e-324, 1.4821969e-323]]
 ```
 
 ## Gotchas And Failure Modes

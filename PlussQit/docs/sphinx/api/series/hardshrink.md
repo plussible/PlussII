@@ -124,7 +124,7 @@ pluss::series::print(
 
 ```text
 Series(shape=[3], strides=[1], dtype=float32, platform=cpu, numel=3, contiguous=true)
-data=[-2.0000, 0.0000, 0.0000]
+data=[-2.0000, 0.0000, 2.0000]
 ```
 
 ## Gotchas And Failure Modes

@@ -171,6 +171,57 @@ static double sum_real_fast_(const T* ap, std::int64_t n) {
   return total;
 }
 
+// Sum of floating-point data over one dimension: contiguous rows use the vector sum, a strided reduction adds whole
+// rows into the output so memory is read in order, and the independent outputs are split over threads.
+template <class T>
+static void sum_dim_float_(const Series& a, std::int64_t dim, Series& out) {
+  std::vector<std::int64_t> out_sz;
+  std::int64_t outer, reduce, inner;
+  shape_for_reduce(a, dim, out_sz, outer, reduce, inner);
+  const T* ap = reinterpret_cast<const T*>(a.raw_data());
+  T* op = reinterpret_cast<T*>(out.raw_data());
+  const std::int64_t work = outer * reduce * inner;
+  const bool par = work >= (1LL << 17);
+  if (inner == 1) {
+    auto rows = [&](std::int64_t o0, std::int64_t o1) {
+      for (std::int64_t o = o0; o < o1; ++o) {
+        const T* x = ap + o * reduce;
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+        T r;
+        if constexpr (std::is_same_v<T, float>) vDSP_sve(x, 1, &r, static_cast<vDSP_Length>(reduce));
+        else vDSP_sveD(x, 1, &r, static_cast<vDSP_Length>(reduce));
+        op[o] = r;
+#else
+        T c0 = 0, c1 = 0, c2 = 0, c3 = 0;
+        std::int64_t k = 0;
+        for (; k + 4 <= reduce; k += 4) { c0 += x[k]; c1 += x[k + 1]; c2 += x[k + 2]; c3 += x[k + 3]; }
+        T r = (c0 + c1) + (c2 + c3);
+        for (; k < reduce; ++k) r += x[k];
+        op[o] = r;
+#endif
+      }
+    };
+    if (par && outer > 1) pluss::msharp::parallel_for(0, outer, std::max<std::int64_t>(1, (1LL << 15) / std::max<std::int64_t>(reduce, 1)), rows);
+    else rows(0, outer);
+    return;
+  }
+  constexpr std::int64_t kBlock = 2048;
+  const std::int64_t blocks = (inner + kBlock - 1) / kBlock;
+  auto cols = [&](std::int64_t t0, std::int64_t t1) {
+    for (std::int64_t t = t0; t < t1; ++t) {
+      const std::int64_t o = t / blocks, j0 = (t % blocks) * kBlock, j1 = std::min(inner, j0 + kBlock);
+      T* dst = op + o * inner;
+      for (std::int64_t j = j0; j < j1; ++j) dst[j] = 0;
+      for (std::int64_t r = 0; r < reduce; ++r) {
+        const T* src = ap + (o * reduce + r) * inner;
+        for (std::int64_t j = j0; j < j1; ++j) dst[j] += src[j];
+      }
+    }
+  };
+  if (par && outer * blocks > 1) pluss::msharp::parallel_for(0, outer * blocks, 1, cols);
+  else cols(0, outer * blocks);
+}
+
 void sum_dim(const Series& a, std::int64_t dim, Series& out) {
   PLUSS_CHECK(a.is_contiguous(), "sum_dim: requires contiguous");
   switch (a.scalar_type()) {
@@ -185,9 +236,11 @@ void sum_dim(const Series& a, std::int64_t dim, Series& out) {
       );
       return;
     case ScalarType::Float64:
+      if (out.scalar_type() == ScalarType::Float64) { sum_dim_float_<double>(a, dim, out); return; }
       reduce_dim_impl<double,double,double>(a,dim,out,[](double x){return x;},[](double acc, std::int64_t){return acc;},[](){return 0.0;},[](double acc,double x){return acc+x;});
       return;
     case ScalarType::Float32:
+      if (out.scalar_type() == ScalarType::Float32) { sum_dim_float_<float>(a, dim, out); return; }
       reduce_dim_impl<float,float,float>(a,dim,out,[](float x){return x;},[](float acc, std::int64_t){return acc;},[](){return 0.0f;},[](float acc,float x){return acc+x;});
       return;
     case ScalarType::Float16:

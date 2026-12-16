@@ -91,7 +91,7 @@ std::cout << left.unite({right}, 0, true);
 ### Output
 
 ```text
-pluss::Series(shape=[4,2], strides=[2,1], dtype=float64, platform=cpu, numel=8, contiguous=true)
+pluss::Series(shape=[4,2], strides=[2,1], dtype=int64, platform=cpu, numel=8, contiguous=true)
 data=[[1, 2],
   [3, 4],
   [10, 20],

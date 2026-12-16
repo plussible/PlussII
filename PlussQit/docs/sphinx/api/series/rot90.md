@@ -54,9 +54,10 @@ pluss::series::print(std::cout, table.rot90());
 
 ```text
 Series(shape=[3,2], strides=[2,1], dtype=float64, platform=cpu, numel=6, contiguous=true)
-data=[[3, 6],
-  [2, 5],
-  [1, 4]]
+data=
+⎡ 3.0000 6.0000 ⎤
+⎢ 2.0000 5.0000 ⎥
+⎣ 1.0000 4.0000 ⎦
 ```
 
 The selected lengths change from `[2, 3]` to `[3, 2]` because the turn is odd.

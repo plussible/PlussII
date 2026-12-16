@@ -178,3 +178,11 @@ TEST_CASE("series parity: statistics and transforms of float32 return float32", 
   auto y = x.clone(); y.abs2_();
   CHECK(y.host<float>()[0] == 1.0f);
 }
+
+TEST_CASE("series parity: in-place scatter_add_ broadcasts a source with size-1 dimensions", "[series][parity]") {
+  auto m = pluss::make_series({{0.0, 0.0, 0.0, 0.0}, {0.0, 0.0, 0.0, 0.0}});
+  const auto idx = pluss::make_series({{0LL, 1LL, 2LL, 3LL}, {0LL, 1LL, 2LL, 3LL}});
+  const auto src = pluss::make_series({{1.0, 2.0, 3.0, 4.0}});
+  m.scatter_add_(1, idx, src);
+  CHECK(m.host<double>() == std::vector<double>{1, 2, 3, 4, 1, 2, 3, 4});
+}

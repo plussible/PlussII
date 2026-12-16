@@ -141,7 +141,7 @@ std::cout << "min=" << lo << "  max=" << hi << "  mean~" << sum / v.size() << " 
 ### Output
 
 ```text
-min=0  max=99  mean~49.466
+min=0  max=99  mean~49.466  (expect ~49.5)
 ```
 
 Example 5. The range must fit the dtype; complex receivers and a

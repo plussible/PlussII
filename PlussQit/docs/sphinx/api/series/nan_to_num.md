@@ -112,9 +112,10 @@ pluss::series::print(std::cout, messy.nan_to_num(-7.0, 500.0, -500.0));
 ### Output
 
 ```text
-pluss::Series(shape=[2,3], strides=[3,1], dtype=float64, platform=cpu, numel=6, contiguous=true)
-data=[[-7, 1.5, 500],
-  [-500, -2.5, 0]]
+Series(shape=[2,3], strides=[3,1], dtype=float64, platform=cpu, numel=6, contiguous=true)
+data=
+⎡   -7.0000  1.5000 500.0000 ⎤
+⎣ -500.0000 -2.5000   0.0000 ⎦
 ```
 
 ## Gotchas And Failure Modes

@@ -68,7 +68,7 @@ std::cout << pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}).unfold(0, 
 ### Output
 
 ```text
-pluss::Series(shape=[4,3], strides=[3,1], dtype=float64, platform=cpu, numel=12, contiguous=true)
+pluss::Series(shape=[4,3], strides=[1,1], dtype=float64, platform=cpu, numel=12, contiguous=false)
 data=[[10, 20, 30],
   [20, 30, 40],
   [30, 40, 50],

@@ -79,7 +79,7 @@ std::cout << left.pile({right}, 0);
 ### Output
 
 ```text
-pluss::Series(shape=[2,2,2], strides=[4,2,1], dtype=float64, platform=cpu, numel=8, contiguous=true)
+pluss::Series(shape=[2,2,2], strides=[4,2,1], dtype=int64, platform=cpu, numel=8, contiguous=true)
 data=[[[1, 2],
   [3, 4]],
   [[10, 20],

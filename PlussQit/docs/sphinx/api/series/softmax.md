@@ -202,7 +202,7 @@ std::cout << x.sensitivity();
 
 ```text
 pluss::Series(shape=[1,3], strides=[3,1], dtype=float64, platform=cpu, numel=3, contiguous=true)
-data=[[-1.5025235e-17, -4.0842823e-17, 5.5868057e-17]]
+data=[[0, 0, 0]]
 ```
 
 Zero up to floating-point rounding.

@@ -16,12 +16,12 @@ Series& Series::where_(const Series& condition, double other)
 
 `where_()` is the in-place sibling of [`where()`](where.md).
 
-It uses a condition mask to decide which positions in `self` should be replaced
-and which should be left alone. The public reading for the in-place form is the
-same as the common numeric-self reading of `where()`:
+It uses a condition mask to decide which positions in `self` should be kept
+and which should be replaced. The reading for the in-place form is the same as
+for `where()`:
 
-- where `condition` is true, write `other`
-- where `condition` is false, keep the existing value already stored in `self`
+- where `condition` is true, keep the existing value already stored in `self`
+- where `condition` is false, write `other`
 
 Because this is an in-place method, the important difference is not the branch
 math but the mutation behavior:
@@ -54,7 +54,7 @@ Verified behavior:
 
 **other** (`const Series&` or `double`)
 
-The replacement payload for the `true` positions.
+The replacement payload for the `false` positions.
 
 If it is a scalar, that one value is used for every selected position. If it is
 a `Series`, it follows the usual broadcast and dtype-promotion rules.
@@ -62,11 +62,11 @@ a `Series`, it follows the usual broadcast and dtype-promotion rules.
 ## Returns
 
 `Series&`
-    `self`, after the selected positions have been updated in place.
+    `self`, after the positions where the condition is false have been updated in place.
 
 ## Examples
 
-Example 1. Series-to-series replacement updates only the `true` positions.
+Example 1. Series-to-series replacement updates only the `false` positions.
 
 ```cpp
 auto values = pluss::make_series({10.0, 20.0, 30.0, 40.0});
@@ -80,8 +80,8 @@ pluss::series::print(std::cout, values);
 ### Output
 
 ```text
-pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
-data=[10.0000, 200.0000, 30.0000, 400.0000]
+Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
+data=[100.0000, 20.0000, 300.0000, 40.0000]
 ```
 
 Example 2. A broadcasted mask and scalar replacement let one expression update
@@ -102,8 +102,8 @@ std::cout << matrix;
 
 ```text
 pluss::Series(shape=[2,3], strides=[3,1], dtype=float64, platform=cpu, numel=6, contiguous=true)
-data=[[-1, 2, -1],
-  [-1, 5, -1]]
+data=[[1, -1, 3],
+  [4, -1, 6]]
 ```
 
 ## Gotchas And Failure Modes

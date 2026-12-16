@@ -3,10 +3,16 @@
 #include "CodeM/core/Half.h"
 #include "CodeM/core/ScalarType.h"
 #include "CodeM/core/SeriesIterator.h"
+#include "MSharp/Parallel.h"
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+#include <Accelerate/Accelerate.h>
+#endif
 
 #include <cmath>
 #include <algorithm>
 #include <limits>
+#include <type_traits>
+#include <vector>
 
 namespace pluss::codem::native::cpu {
 
@@ -19,6 +25,59 @@ static void check_softmax_dtype(const Series& a, const char* name) {
   PLUSS_CHECK(ok, std::string(name) + ": expects floating dtype");
 }
 
+
+
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+// Rows over the last dimension: vectorised max, shift, exp and sum per row, rows split over threads.
+// A row whose maximum is not finite is left to the scalar code so its special values behave as before.
+template <class T> struct RowVec;
+template <> struct RowVec<float> {
+  static void maxv(const float* a, float* m, std::int64_t n) { vDSP_maxv(a, 1, m, (vDSP_Length)n); }
+  static void shift(const float* a, float s, float* o, std::int64_t n) { vDSP_vsadd(a, 1, &s, o, 1, (vDSP_Length)n); }
+  static void expv(float* a, std::int64_t n) { int k = (int)n; vvexpf(a, a, &k); }
+  static float sumv(const float* a, std::int64_t n) { float r; vDSP_sve(a, 1, &r, (vDSP_Length)n); return r; }
+};
+template <> struct RowVec<double> {
+  static void maxv(const double* a, double* m, std::int64_t n) { vDSP_maxvD(a, 1, m, (vDSP_Length)n); }
+  static void shift(const double* a, double s, double* o, std::int64_t n) { vDSP_vsaddD(a, 1, &s, o, 1, (vDSP_Length)n); }
+  static void expv(double* a, std::int64_t n) { int k = (int)n; vvexp(a, a, &k); }
+  static double sumv(const double* a, std::int64_t n) { double r; vDSP_sveD(a, 1, &r, (vDSP_Length)n); return r; }
+};
+// mode 0: softmax, 1: log_softmax, 2: logsumexp (one value per row in `out`)
+template <class T>
+static bool rows_fast_(const T* ap, T* op, std::int64_t outer, std::int64_t dsize, int mode) {
+  if (dsize < 2 || dsize > (1LL << 30)) return false;
+  auto body = [&](std::int64_t r0, std::int64_t r1) {
+    std::vector<T> tmp((std::size_t)dsize);
+    for (std::int64_t r = r0; r < r1; ++r) {
+      const T* x = ap + r * dsize;
+      T mx; RowVec<T>::maxv(x, &mx, dsize);
+      if (!std::isfinite(mx)) {  // all -inf, +inf or NaN lanes: scalar rule
+        T m2 = -std::numeric_limits<T>::infinity();
+        for (std::int64_t d = 0; d < dsize; ++d) m2 = std::max(m2, x[d]);
+        const T shift = (mode == 2 && std::isinf(m2)) ? T(0) : m2;  // logsumexp: an infinite maximum must not make inf - inf
+        T sum = 0;
+        for (std::int64_t d = 0; d < dsize; ++d) sum += std::exp(x[d] - shift);
+        const T lse = shift + std::log(sum);
+        if (mode == 2) op[r] = lse;
+        else for (std::int64_t d = 0; d < dsize; ++d) op[r * dsize + d] = mode == 1 ? x[d] - lse : std::exp(x[d] - lse);
+        continue;
+      }
+      RowVec<T>::shift(x, -mx, tmp.data(), dsize);
+      RowVec<T>::expv(tmp.data(), dsize);
+      const T lse = mx + std::log(RowVec<T>::sumv(tmp.data(), dsize));
+      if (mode == 2) { op[r] = lse; continue; }
+      T* o = op + r * dsize;
+      RowVec<T>::shift(x, -lse, o, dsize);
+      if (mode == 0) RowVec<T>::expv(o, dsize);
+    }
+  };
+  const std::int64_t grain = std::max<std::int64_t>(1, (1LL << 15) / dsize);
+  if (outer * dsize < (1LL << 16)) body(0, outer);
+  else pluss::msharp::parallel_for(0, outer, grain, [&](std::int64_t r0, std::int64_t r1) { body(r0, r1); });
+  return true;
+}
+#endif
 
 template <class T, class AccT>
 static Series softmax_impl_contig(const Series& a, std::int64_t dim, bool is_log,
@@ -38,6 +97,11 @@ static Series softmax_impl_contig(const Series& a, std::int64_t dim, bool is_log
 
   const T* ap = reinterpret_cast<const T*>(aa.raw_data());
   T* op = reinterpret_cast<T*>(out.raw_data());
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+  if constexpr (std::is_same_v<T, AccT> && (std::is_same_v<T, float> || std::is_same_v<T, double>)) {
+    if (inner == 1 && rows_fast_<T>(ap, op, outer, dsize, is_log ? 1 : 0)) return out;
+  }
+#endif
 
   for (std::int64_t o=0; o<outer; ++o) {
     for (std::int64_t in=0; in<inner; ++in) {
@@ -199,6 +263,14 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
     }
   };
 
+#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
+  if (inner == 1) {
+    if (aa.scalar_type() == ScalarType::Float32 &&
+        rows_fast_<float>(reinterpret_cast<const float*>(aa.raw_data()), reinterpret_cast<float*>(out.raw_data()), outer, dsize, 2)) return out;
+    if (aa.scalar_type() == ScalarType::Float64 &&
+        rows_fast_<double>(reinterpret_cast<const double*>(aa.raw_data()), reinterpret_cast<double*>(out.raw_data()), outer, dsize, 2)) return out;
+  }
+#endif
   // out indexing: if keepdim, out has same outer/inner structure; else dim removed.
   for (std::int64_t o=0; o<outer; ++o) {
     for (std::int64_t in=0; in<inner; ++in) {

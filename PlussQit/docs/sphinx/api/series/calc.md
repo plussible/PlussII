@@ -80,7 +80,9 @@ std::cout << x.calc().diff(fn) << "\n";
 ### Output
 
 ```text
+pluss::Series(shape=[], strides=[], dtype=float64, platform=cpu, numel=1, contiguous=true)
 data=0.87758256
+pluss::Series(shape=[], strides=[], dtype=float64, platform=cpu, numel=1, contiguous=true)
 data=0.87758256
 ```
 
@@ -101,6 +103,7 @@ std::cout << "order=" << configured.options().order << "\n";
 ### Output
 
 ```text
+pluss::Series(shape=[], strides=[], dtype=float64, platform=cpu, numel=1, contiguous=true)
 data=-0.47942554
 order=2
 ```
@@ -118,6 +121,7 @@ std::cout << area << "\n";
 ### Output
 
 ```text
+pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
 data=[0.041666667, 0.33333333, 2.6666667]
 ```
 

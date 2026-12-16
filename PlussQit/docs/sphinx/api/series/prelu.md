@@ -116,8 +116,8 @@ pluss::series::print(std::cout, weight.sensitivity());
 ```text
 dx=Series(shape=[5], strides=[1], dtype=float64, platform=cpu, numel=5, contiguous=true)
 data=[0.2500, 0.2500, 0.2500, 1.0000, 1.0000]
-dweight=Series(shape=[], strides=[], dtype=float64, platform=cpu, numel=1, contiguous=true)
-data=-4.0000
+dweight=Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=[-4.0000]
 ```
 
 `dweight` is `(-3) + (-1) + 0 = -4`, the sum of the non-positive inputs.

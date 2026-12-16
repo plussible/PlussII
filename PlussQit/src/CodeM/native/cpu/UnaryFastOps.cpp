@@ -7,6 +7,7 @@
 #include "MSharp/Parallel.h"
 
 #include <algorithm>
+#include <cmath>
 #include <type_traits>
 #if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
 #include <Accelerate/Accelerate.h>
@@ -37,18 +38,6 @@ static void relu_loop(const Series& a, Series& out) {
     const auto n = out.numel();
     auto* op = reinterpret_cast<T*>(out.raw_data());
     const auto* ap = reinterpret_cast<const T*>(a.raw_data());
-#if defined(__APPLE__) && defined(PLUSS_HAS_ACCELERATE) && (PLUSS_HAS_ACCELERATE == 1)
-    if constexpr (std::is_same_v<T, float>) {
-      const float zero = 0.0f;
-      vDSP_vthres(ap, 1, &zero, op, 1, static_cast<vDSP_Length>(n));
-      return;
-    }
-    if constexpr (std::is_same_v<T, double>) {
-      const double zero = 0.0;
-      vDSP_vthresD(ap, 1, &zero, op, 1, static_cast<vDSP_Length>(n));
-      return;
-    }
-#endif
     for_each_chunk_(n, [&](std::int64_t b0, std::int64_t b1) {
 #if defined(__clang__)
 #pragma clang loop vectorize(enable)
@@ -56,7 +45,7 @@ static void relu_loop(const Series& a, Series& out) {
 #endif
       for (std::int64_t i = b0; i < b1; ++i) {
         const T x = ap[i];
-        op[i] = x > static_cast<T>(0) ? x : static_cast<T>(0);
+        op[i] = (x > static_cast<T>(0) || x != x) ? x : static_cast<T>(0);  // NaN passes through
       }
     });
     return;

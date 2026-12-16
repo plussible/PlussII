@@ -133,9 +133,9 @@ std::cout << "row1 var = " << x.slice(0, 1, 2).reshape({4}).var();
 
 ```text
 cov diag = pluss::Series(shape=[2], strides=[1], dtype=float64, platform=cpu, numel=2, contiguous=true)
-data=[1.6666667, 8.9166667]row0 var = pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
-data=[1.6666667]row1 var = pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
-data=[8.9166667]
+data=[1.6666667, 8.9166667]row0 var = pluss::Series(shape=[], strides=[], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=1.6666667row1 var = pluss::Series(shape=[], strides=[], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=8.9166667
 ```
 
 [`var`](var.md) also defaults to the `N - 1` divisor, so the numbers line up.

@@ -41,45 +41,45 @@ Raw output: [`series_bench_darwin_arm64_2026-12-15.txt`](series_bench_darwin_arm
 | add | 1000 | 0.0005 | 0.000875 | 0.001542 | 1.76 | 3.08 |
 | mul | 1000 | 0.0005 | 0.000875 | 0.001459 | 1.67 | 2.92 |
 | exp | 1000 | 0.002083 | 0.001708 | 0.00125 | 0.73 | 0.60 |
-| sin | 1000 | 0.002333 | 0.002167 | 0.002958 | 1.37 | 1.27 |
-| relu | 1000 | 0.001 | 0.001958 | 0.003375 | 1.72 | 3.37 |
+| sin | 1000 | 0.002417 | 0.002083 | 0.001125 | 0.54 | 0.47 |
+| relu | 1000 | 0.001042 | 0.001833 | 0.00075 | 0.41 | 0.72 |
 | where | 1000 | 0.001125 | 0.001583 | 0.001709 | 1.08 | 1.52 |
 | sum | 1000 | 0.000958 | 0.001208 | 0.000292 | 0.24 | 0.30 |
 | mean | 1000 | 0.003167 | 0.002542 | 0.000459 | 0.18 | 0.14 |
 | std | 1000 | 0.007792 | 0.005208 | 0.006 | 1.15 | 0.77 |
 | cumsum | 1000 | 0.0045 | 0.002 | 0.001459 | 0.73 | 0.32 |
 | cumprod | 1000 | 0.00475 | 0.002292 | 0.001833 | 0.80 | 0.39 |
-| sort | 1000 | 0.00975 | 0.01367 | 0.01208 | 0.88 | 1.24 |
-| argsort | 1000 | 0.01696 | 0.01379 | 0.02183 | 1.58 | 1.29 |
+| sort | 1000 | 0.00925 | 0.01321 | 0.01054 | 0.80 | 1.14 |
+| argsort | 1000 | 0.008916 | 0.01325 | 0.009916 | 0.75 | 1.11 |
 | add | 100000 | 0.01054 | 0.02963 | 0.006459 | 0.22 | 0.61 |
 | mul | 100000 | 0.01092 | 0.04113 | 0.005584 | 0.14 | 0.51 |
 | exp | 100000 | 0.1681 | 0.07112 | 0.04546 | 0.64 | 0.27 |
-| sin | 100000 | 0.1935 | 0.0795 | 0.5442 | 6.85 | 2.81 |
-| relu | 100000 | 0.03604 | 0.07812 | 0.1605 | 2.05 | 4.45 |
+| sin | 100000 | 0.1884 | 0.07913 | 0.03996 | 0.50 | 0.21 |
+| relu | 100000 | 0.03533 | 0.06875 | 0.009042 | 0.13 | 0.26 |
 | where | 100000 | 0.04467 | 0.06092 | 0.03771 | 0.62 | 0.84 |
 | sum | 100000 | 0.01821 | 0.04288 | 0.005083 | 0.12 | 0.28 |
 | mean | 100000 | 0.02017 | 0.04713 | 0.005292 | 0.11 | 0.26 |
 | std | 100000 | 0.05654 | 0.133 | 0.07421 | 0.56 | 1.31 |
 | cumsum | 100000 | 0.354 | 0.1016 | 0.09358 | 0.92 | 0.26 |
 | cumprod | 100000 | 0.3546 | 0.1311 | 0.1283 | 0.98 | 0.36 |
-| sort | 100000 | 1.581 | 6.837 | 7.583 | 1.11 | 4.80 |
-| argsort | 100000 | 7.224 | 6.849 | 7.52 | 1.10 | 1.04 |
+| sort | 100000 | 1.547 | 6.791 | 2.282 | 0.34 | 1.48 |
+| argsort | 100000 | 7.013 | 6.78 | 2.199 | 0.32 | 0.31 |
 | add | 10000000 | 4.023 | 1.946 | 1.153 | 0.59 | 0.29 |
 | mul | 10000000 | 4.172 | 1.968 | 1.162 | 0.59 | 0.28 |
 | exp | 10000000 | 19.25 | 3.187 | 0.8284 | 0.26 | 0.04 |
-| sin | 10000000 | 22.02 | 4.16 | 7.525 | 1.81 | 0.34 |
-| relu | 10000000 | 6.381 | 3.024 | 5.237 | 1.73 | 0.82 |
+| sin | 10000000 | 21.02 | 2.831 | 0.7219 | 0.26 | 0.03 |
+| relu | 10000000 | 5.838 | 2.389 | 0.6078 | 0.25 | 0.10 |
 | where | 10000000 | 6.801 | 2 | 1.396 | 0.70 | 0.21 |
 | sum | 10000000 | 1.895 | 0.4573 | 0.3897 | 0.85 | 0.21 |
 | mean | 10000000 | 1.91 | 0.4687 | 0.3826 | 0.82 | 0.20 |
 | std | 10000000 | 8.958 | 2.72 | 2.203 | 0.81 | 0.25 |
 | cumsum | 10000000 | 37.98 | 12.57 | 9.849 | 0.78 | 0.26 |
 | cumprod | 10000000 | 38.13 | 15.59 | 12.88 | 0.83 | 0.34 |
-| sort | 10000000 | 233.9 | 953.7 | 1187 | 1.24 | 5.08 |
-| argsort | 10000000 | 1149 | 950.5 | 1140 | 1.20 | 0.99 |
-| sum_dim1 | 1000000 | 0.1732 | 0.06642 | 0.8328 | 12.54 | 4.81 |
-| softmax_dim1 | 1000000 | 3.094 | 0.7865 | 3.437 | 4.37 | 1.11 |
-| logsumexp_dim1 | 1000000 | 2.68 | 0.8923 | 3.332 | 3.73 | 1.24 |
+| sort | 10000000 | 227 | 925.9 | 392.1 | 0.42 | 1.73 |
+| argsort | 10000000 | 1084 | 926.6 | 354.5 | 0.38 | 0.33 |
+| sum_dim1 | 1000000 | 0.1678 | 0.09725 | 0.05371 | 0.55 | 0.32 |
+| softmax_dim1 | 1000000 | 2.882 | 0.5092 | 0.2193 | 0.43 | 0.08 |
+| logsumexp_dim1 | 1000000 | 2.555 | 0.792 | 0.1471 | 0.19 | 0.06 |
 | matmul | 64 | 0.007083 | 0.001708 | 0.001209 | 0.71 | 0.17 |
 | matmul | 256 | 0.2252 | 0.02846 | 0.028 | 0.98 | 0.12 |
 | matmul | 1024 | 6.255 | 1.548 | 1.238 | 0.80 | 0.20 |
@@ -99,12 +99,15 @@ Series is faster than torch on:
 - `sum`, `mean`, `std`, `cumsum`, `cumprod` at every size (0.11 to 0.98; `std` at 1 000 elements is the exception, 1.15);
 - `matmul` (0.71 to 0.98) and `fft`/`rfft` (0.69 to 0.93).
 
+Series is also faster than torch on `sin`, `relu`, `sort`/`argsort` (except `sort` at 1 000 elements, 0.80, a tie within noise on a loaded machine; `argsort` at 100 000 elements is 0.32), `sum(dim)` on a 1000 x 1000 matrix (0.55), `softmax` (0.43) and `logsumexp` (0.19) after the kernel changes described below.
+
 Series is slower than torch on:
-- the comparison feeding `where` (`where` itself is now 1.1 times torch's time at 1 000 elements and faster than torch at 100 000 and 10 million);
-- `sin` (1.4 at 1 000, 6.9 at 100 000, 1.8 at 10 million) and `relu` (1.7 to 2.1);
-- `sort` and `argsort` (1.1 to 1.6, except `sort` at 1 000 elements, 0.88; both are well behind numpy's `sort` at 100 000 and 10 million elements, 4.8 and 5.1 times slower);
-- reductions along an axis: `sum(dim)` on a 1000 x 1000 matrix (12.5), `softmax` (4.4) and `logsumexp` (3.7);
-- `add`/`mul` on 1 000 elements (1.7), which is call overhead, about a microsecond.
+- the comparison feeding `where` (`where` itself is 1.2 times torch's time at 1 000 elements and faster than torch at 100 000 and 10 million);
+- `add`/`mul` on 1 000 elements (1.8), which is call overhead, about a microsecond.
+
+Series is still slower than numpy's `sort` at 100 000 and 10 million elements (1.5 and 1.7 times) and at 1 000 elements for `sort`/`argsort` (1.1).
+
+**Speed changes in this revision.** On macOS, contiguous float32 and float64 `sin`, `cos`, `tanh` and `log` call Apple's Accelerate vector maths functions (a system library, not part of pluss) and split large inputs over threads, as `exp` already did; other platforms keep the scalar loops. `relu` is one pass instead of a copy followed by a clamp. `sum` over a dimension adds whole rows, uses the vector sum for contiguous rows and splits independent outputs over threads. `softmax`, `log_softmax` and `logsumexp` over the last dimension are one fused kernel per row instead of five array passes (`logsumexp` of float64 data is also computed in double now). One long `sort`/`argsort` row is cut into runs sorted on separate threads and merged (stable). Rows for these operations were re-measured on the same machine with a load average of about 3.5; the other rows are unchanged from the earlier run.
 
 Against numpy, Series is slower at 1 000 elements for the cheap elementwise operations (3 times); `where` is now faster than numpy at 100 000 and 10 million elements.
 

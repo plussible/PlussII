@@ -76,7 +76,7 @@ std::cout << "after=" << x.storage_version() << "\n";
 
 ```text
 before=0
-after=2
+after=1
 ```
 
 The key fact is the increase, not the exact increment size on this particular

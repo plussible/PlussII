@@ -66,8 +66,8 @@ std::cout << square;
 ### Output
 
 ```text
-before=0
-after=1
+before=1
+after=2
 pluss::Series(shape=[3,3], strides=[3,1], dtype=int64, platform=cpu, numel=9, contiguous=true)
 data=[[1, 2, 0],
   [4, 5, 6],

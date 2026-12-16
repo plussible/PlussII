@@ -147,8 +147,8 @@ std::cout << general_vec.norm(3.0);
 ### Output
 
 ```text
-pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
-data=[2.5712816]
+pluss::Series(shape=[], strides=[], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=2.5712816
 ```
 
 Here the value is

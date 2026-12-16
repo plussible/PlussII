@@ -124,8 +124,8 @@ std::cout << values.std();
 ### Output
 
 ```text
-pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
-data=[1.8708287]
+pluss::Series(shape=[], strides=[], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=1.8708287
 ```
 
 Like `var()`, the current no-argument sample form returns shape `[1]`.

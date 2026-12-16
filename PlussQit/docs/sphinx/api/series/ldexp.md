@@ -128,7 +128,7 @@ pluss::series::print(std::cout, x.sensitivity());
 
 ```text
 Series(shape=[2], strides=[1], dtype=float64, platform=cpu, numel=2, contiguous=true)
-data=[2, 4]
+data=[2.0000, 4.0000]
 ```
 
 `d/dx (x * 2^1) = 2` and `d/dx (x * 2^2) = 4`.

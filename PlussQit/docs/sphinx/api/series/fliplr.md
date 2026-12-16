@@ -39,8 +39,9 @@ pluss::series::print(std::cout, table.fliplr());
 
 ```text
 Series(shape=[2,3], strides=[3,1], dtype=float64, platform=cpu, numel=6, contiguous=true)
-data=[[3, 2, 1],
-  [6, 5, 4]]
+data=
+⎡ 3.0000 2.0000 1.0000 ⎤
+⎣ 6.0000 5.0000 4.0000 ⎦
 ```
 
 Example 2. On a cube, the second axis is reversed in each outer slice.
