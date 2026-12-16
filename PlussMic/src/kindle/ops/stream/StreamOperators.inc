@@ -32,6 +32,21 @@ Stream Stream::compare(std::string_view other, pluss::table::ShelfBinaryCompareO
 
 Stream Stream::compare(const Stream& other, pluss::table::ShelfBinaryCompareOp op) const try {
   PLUSS_CHECK(defined() && other.defined(), "Stream::compare: undefined operand");
+  // Streams of different kinds (numbers against text, say) are never equal: eq is false and ne is true at every position that
+  // holds a value on both sides. Ordering them has no meaning and is refused below.
+  const bool equality = op == pluss::table::ShelfBinaryCompareOp::Eq || op == pluss::table::ShelfBinaryCompareOp::Ne;
+  if (equality && kind() != other.kind()) {
+    PLUSS_CHECK(size() == other.size(), "Stream::compare: positional alignment requires identical lengths");
+    auto flags = pluss::series::zeros({size()}, pluss::codem::ScalarType::Bool);
+    if (op == pluss::table::ShelfBinaryCompareOp::Ne) flags = pluss::series::ones({size()}, pluss::codem::ScalarType::Bool);
+    const auto& left = validity_mask();
+    const auto& right = other.validity_mask();
+    std::optional<pluss::Series> valid;
+    if (left.has_value() && right.has_value()) valid = left->logical_and(*right);
+    else if (left.has_value()) valid = left;
+    else if (right.has_value()) valid = right;
+    return wrap_flag_with_label(*this, pluss::table::Shelf(flags, valid), copy_label(other));
+  }
   return wrap_flag_with_label(*this, to_shelf().compare(other.to_shelf(), op), copy_label(other));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Stream");

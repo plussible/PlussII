@@ -2758,7 +2758,8 @@ Shelf Shelf::compare(double other, ShelfBinaryCompareOp op) const {
     } else if (parse_bool_like(text, bv)) {
       p[i] = compare_numbers(bv ? 1.0 : 0.0, other, op);
     } else {
-      p[i] = false;
+      // Text that is not a number is not equal to any number, so only "not equal" holds.
+      p[i] = (op == ShelfBinaryCompareOp::Ne);
     }
   }
   return carry_case_labels_for_alignment_(Shelf(out, validity_mask()), *this);

@@ -254,3 +254,130 @@ TEST_CASE("Results of the wrapped methods are unchanged", "[stream][slot]") {
   REQUIRE(slot_mod[0] == 1.0);
   REQUIRE(slot_mod[1] == 1.0);
 }
+
+// ---- text arithmetic: Stream and Slot behave as the table layer does -------------------------------------------------------
+
+namespace {
+
+std::vector<std::string> texts_of(const Stream& s) {
+  std::vector<std::string> out;
+  const auto& note = s.as_note();
+  for (std::int64_t i = 0; i < s.size(); ++i) out.emplace_back(note.at(i));
+  return out;
+}
+
+// The cells of a slot as text, "NULL" for a null cell and the number for a number cell.
+std::vector<std::string> cells_of(const Slot& s) {
+  std::vector<std::string> out;
+  for (std::int64_t i = 0; i < s.size(); ++i) {
+    const auto cell = s.slice(i, i + 1).value();
+    if (cell.is_null()) out.emplace_back("NULL");
+    else if (cell.kind() == pluss::scribble::SlotKind::Series) out.emplace_back(std::to_string(cell.to_dbl()));
+    else out.emplace_back(cell.to_str());
+  }
+  return out;
+}
+
+}  // namespace
+
+TEST_CASE("Stream and Slot: text joins with add and radd and repeats with mul and rmul", "[stream][slot][text]") {
+  const Stream sa = words<Stream>({"ab", "c"});
+  const Stream sb = words<Stream>({"x", "y"});
+  REQUIRE(texts_of(sa.add(sb)) == std::vector<std::string>{"abx", "cy"});
+  REQUIRE(texts_of(sa.radd(sb)) == std::vector<std::string>{"xab", "yc"});
+  REQUIRE(texts_of(sa.mul(2.0)) == std::vector<std::string>{"abab", "cc"});
+  REQUIRE(texts_of(sa.rmul(2.0)) == std::vector<std::string>{"abab", "cc"});
+  REQUIRE(texts_of(sa.mul(0.0)) == std::vector<std::string>{"", ""});
+
+  const Slot ta = words<Slot>({"ab", "c"});
+  const Slot tb = words<Slot>({"x", "y"});
+  REQUIRE(cells_of(ta.add(tb)) == std::vector<std::string>{"abx", "cy"});
+  REQUIRE(cells_of(ta.radd(tb)) == std::vector<std::string>{"xab", "yc"});
+  REQUIRE(cells_of(ta.mul(2.0)) == std::vector<std::string>{"abab", "cc"});
+  REQUIRE(cells_of(ta.rmul(2.0)) == std::vector<std::string>{"abab", "cc"});
+  REQUIRE(cells_of(ta.mul(0.0)) == std::vector<std::string>{"", ""});
+  REQUIRE(ta.add(tb).kind() == pluss::scribble::SlotKind::Note);
+}
+
+TEST_CASE("Slot: text arithmetic keeps nulls and refuses what Stream refuses", "[slot][text][errors]") {
+  const Slot with_null(pluss::make_note({"ab", "c"}), pluss::make_series({true, false}));
+  REQUIRE(cells_of(with_null.mul(2.0)) == std::vector<std::string>{"abab", "NULL"});
+  REQUIRE(cells_of(with_null.add(words<Slot>({"x", "y"}))) == std::vector<std::string>{"abx", "NULL"});
+
+  const Stream stream_with_null(pluss::make_note({"ab", "c"}), pluss::make_series({true, false}));
+  REQUIRE(stream_with_null.mul(2.0).as_note().at(0) == "abab");
+  REQUIRE(stream_with_null.mul(2.0).nnull() == 1);
+
+  for (const double count : {-1.0, 1.5}) {
+    const auto stream_message = failure_of([&] { (void)words<Stream>({"a"}).mul(count); });
+    const auto slot_message = failure_of([&] { (void)words<Slot>({"a"}).mul(count); });
+    REQUIRE(stream_message == "Stream::mul(double): Note repetition requires a non-negative integral scalar");
+    REQUIRE(slot_message == "Slot::mul(double): Note repetition requires a non-negative integral scalar");
+  }
+  const auto stream_plus_number = failure_of([] { (void)words<Stream>({"a"}).add(1.0); });
+  const auto slot_plus_number = failure_of([] { (void)words<Slot>({"a"}).add(1.0); });
+  REQUIRE(stream_plus_number == "Stream::add(double): unsupported payload for operator '+' (Note with scalar)");
+  REQUIRE(slot_plus_number == "Slot::add(double): unsupported payload for operator '+' (Note with scalar)");
+  const auto slot_text_plus_number_slot = failure_of([] { (void)words<Slot>({"a"}).add(numbers<Slot>({1.0})); });
+  REQUIRE(slot_text_plus_number_slot == "Slot::add(Slot): unsupported payload combination for operator '+' (Note vs Series)");
+  const auto slot_text_minus = failure_of([] { (void)words<Slot>({"a"}).sub(words<Slot>({"b"})); });
+  REQUIRE(slot_text_minus == "Slot::sub(Slot): unsupported payload combination for operator '-' (Note vs Note)");
+}
+
+TEST_CASE("Slot: text arithmetic works on the text cells of a mixed slot through Policy::note_only", "[slot][text]") {
+  const auto mixed = Slot::mix({"ab", 1.5, "c"});
+  const auto other = Slot::mix({"x", 2.5, "y"});
+  REQUIRE(cells_of(mixed.add(other, Policy::note_only)) == std::vector<std::string>{"abx", "1.500000", "cy"});
+  REQUIRE(cells_of(mixed.mul(2.0, Policy::note_only)) == std::vector<std::string>{"abab", "1.500000", "cc"});
+  REQUIRE(cells_of(mixed.mul(2.0, Policy::series_only)) == std::vector<std::string>{"ab", "3.000000", "c"});
+  const auto strict = failure_of([&] { (void)mixed.add(other); });
+  REQUIRE(strict.rfind("Slot::add: every non-null cell must be numeric Series", 0) == 0);
+}
+
+// ---- comparing text with numbers, and values of different kinds -------------------------------------------------------------
+
+namespace {
+
+std::vector<bool> flags_of(const Stream& s) { return s.as_series().host<bool>(); }
+std::vector<bool> flags_of(const Slot& s) { return s.tabelize().as_series().host<bool>(); }
+
+}  // namespace
+
+TEST_CASE("Stream and Slot: text that is not a number is never equal to a number, so ne is true", "[stream][slot][compare]") {
+  using Op = pluss::table::ShelfBinaryCompareOp;
+  const Stream text = words<Stream>({"apple", "3", "fig"});
+  REQUIRE(flags_of(text.eq(3.0)) == std::vector<bool>{false, true, false});
+  REQUIRE(flags_of(text.ne(3.0)) == std::vector<bool>{true, false, true});
+  REQUIRE(flags_of(text.lt(5.0)) == std::vector<bool>{false, true, false});
+  const Slot slot_text = words<Slot>({"apple", "3", "fig"});
+  REQUIRE(flags_of(slot_text.eq(3.0)) == std::vector<bool>{false, true, false});
+  REQUIRE(flags_of(slot_text.ne(3.0)) == std::vector<bool>{true, false, true});
+  REQUIRE(flags_of(slot_text.compare(3.0, Op::Le)) == std::vector<bool>{false, true, false});
+}
+
+TEST_CASE("Stream and Slot: values of different kinds are not equal, and ordering them is refused", "[stream][slot][compare][errors]") {
+  const Stream n = numbers<Stream>({1.0, 2.0});
+  const Stream t = words<Stream>({"a", "b"});
+  REQUIRE(flags_of(n.eq(t)) == std::vector<bool>{false, false});
+  REQUIRE(flags_of(n.ne(t)) == std::vector<bool>{true, true});
+  const Slot sn = numbers<Slot>({1.0, 2.0});
+  const Slot st = words<Slot>({"a", "b"});
+  REQUIRE(flags_of(sn.eq(st)) == std::vector<bool>{false, false});
+  REQUIRE(flags_of(sn.ne(st)) == std::vector<bool>{true, true});
+
+  REQUIRE(failure_of([&] { (void)n.lt(t); }) == "Stream::compare: unsupported payload combination for aligned compare");
+  REQUIRE(failure_of([&] { (void)sn.lt(st); }) == "Slot::compare: operands must have the same payload kind");
+
+  // A null on either side stays null, as for same-kind comparisons.
+  const Stream with_null(pluss::make_series({1.0, 2.0}), pluss::make_series({true, false}));
+  REQUIRE(with_null.eq(t).nnull() == 1);
+  REQUIRE(failure_of([&] { (void)numbers<Stream>({1.0}).eq(t); }) == "Stream::compare: positional alignment requires identical lengths");
+}
+
+TEST_CASE("Slot: comparing a mixed slot with text points at the text cells", "[slot][compare][errors]") {
+  const auto mixed = Slot::mix({1.5, "pear", 9.0});
+  const auto message = failure_of([&] { (void)mixed.lt("pear"); });
+  REQUIRE(message.rfind("Slot::compare: every non-null cell must be text", 0) == 0);
+  REQUIRE(message.find("Policy::note_only") != std::string::npos);
+  REQUIRE(flags_of(mixed.eq("pear")) == std::vector<bool>{false, true, false});
+}

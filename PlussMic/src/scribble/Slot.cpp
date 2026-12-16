@@ -413,6 +413,13 @@ pluss::table::Shelf slot_numeric_shelf(const Slot& slot, std::string_view where)
   return slot_family_shelf(slot, CellKind::Series, where);
 }
 
+// The shelf an arithmetic method works on: numbers for the numeric methods, and for a slot of text the text the shelf joins
+// (add) and repeats (mul), as the table and stream layers do. Any other mix of cells is refused as in slot_numeric_shelf.
+pluss::table::Shelf slot_arith_shelf(const Slot& slot, std::string_view where) {
+  if (slot.defined() && detail::slot_state(slot) == CellKind::Note) return slot_family_shelf(slot, CellKind::Note, where);
+  return slot_numeric_shelf(slot, where);
+}
+
 pluss::table::Shelf shelf_from_slot_value(const detail::SlotCell& value) {
   return std::visit(
       [](const auto& v) -> pluss::table::Shelf {

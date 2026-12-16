@@ -1608,27 +1608,27 @@ Slot Slot::exp() const try {
 }
 
 Slot Slot::add(double other) const try {
-  return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::add").add(other));
+  return slot_from_shelf(slot_arith_shelf(*this, "Slot::add").add(other));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
 
 Slot Slot::add(const Slot& other) const try {
-  return slot_from_numeric_shelf(
-      slot_numeric_shelf(*this, "Slot::add")
-          .add(slot_numeric_shelf(other, "Slot::add")));
+  return slot_from_shelf(
+      slot_arith_shelf(*this, "Slot::add")
+          .add(slot_arith_shelf(other, "Slot::add")));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
 
 #define PLUSS_SLOT_NUMERIC_BINARY(method)                                      \
   Slot Slot::method(double other) const try {  \
-    return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::" #method) \
+    return slot_from_shelf(slot_arith_shelf(*this, "Slot::" #method) \
                                        .method(other));                        \
   } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }  \
   Slot Slot::method(const Slot& other) const try {  \
-    return slot_from_numeric_shelf(slot_numeric_shelf(*this, "Slot::" #method) \
-                                       .method(slot_numeric_shelf(other, "Slot::" #method))); \
+    return slot_from_shelf(slot_arith_shelf(*this, "Slot::" #method) \
+                                       .method(slot_arith_shelf(other, "Slot::" #method))); \
   } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
 PLUSS_SLOT_NUMERIC_BINARY(sub)
@@ -1729,6 +1729,9 @@ Slot Slot::compare(double other, pluss::table::ShelfBinaryCompareOp op) const tr
   if (slot_is_equality(op) && state() == CellKind::Mixed)
     return slot_mixed_equality(*this, CellKind::Series, op == pluss::table::ShelfBinaryCompareOp::Ne,
                                [&](const Slot& part) { return part.compare(other, op); });
+  const auto family = state();
+  if (family == CellKind::Note || family == CellKind::Timeline || family == CellKind::Duration)
+    return slot_from_shelf(slot_family_shelf(*this, family, "Slot::compare").compare(other, op));
   return slot_from_shelf(slot_numeric_shelf(*this, "Slot::compare").compare(other, op));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
@@ -1739,6 +1742,8 @@ Slot Slot::compare(std::string_view other, pluss::table::ShelfBinaryCompareOp op
   if (slot_is_equality(op) && family == CellKind::Mixed)
     return slot_mixed_equality(*this, CellKind::Note, op == pluss::table::ShelfBinaryCompareOp::Ne,
                                [&](const Slot& part) { return part.compare(other, op); });
+  PLUSS_CHECK(family != CellKind::Mixed,
+              "Slot::compare: every non-null cell must be text (pass pluss::scribble::Policy::note_only to use only the text cells of a mixed Slot)");
   return slot_from_shelf(slot_family_shelf(*this, family, "Slot::compare").compare(other, op));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
