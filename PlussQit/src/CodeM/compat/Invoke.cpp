@@ -2089,17 +2089,20 @@ static void write_scalar_into_ptr(std::byte* dst, ScalarType st, double value) {
   PLUSS_CHECK(false, "fill_diagonal_: dtype not implemented");
 }
 
-static Series& fill_diagonal_impl(Series& self, double value, bool /*wrap*/) {
+static Series& fill_diagonal_impl(Series& self, double value, bool wrap) {
   PLUSS_CHECK(self.dim() == 2, "fill_diagonal_: expected a 2D tensor");
   auto x = self.contiguous();
   const auto rows = x.sizes()[0];
   const auto cols = x.sizes()[1];
-  const auto n = std::min(rows, cols);
   auto* base = reinterpret_cast<std::byte*>(x.raw_mutable_data());
   const auto item = x.dtype().itemsize;
-  for (std::int64_t i = 0; i < n; ++i) {
-    const auto off = (i * cols + i) * item;
-    write_scalar_into_ptr(base + off, x.scalar_type(), value);
+  // Flat positions 0, cols+1, 2(cols+1), ...; a tall matrix continues down the rows when wrap is set,
+  // with one skipped row between the wrapped diagonals (as in ATen).
+  const std::int64_t step = cols + 1;
+  const std::int64_t total = rows * cols;
+  const std::int64_t limit = (wrap || rows <= cols) ? total : cols * cols;
+  for (std::int64_t off = 0; off < limit; off += step) {
+    write_scalar_into_ptr(base + off * item, x.scalar_type(), value);
   }
   self = x;
   return self;
@@ -2896,6 +2899,202 @@ static Series airy_impl(const Series& self) {
   return unary_f64_impl(self, [](double x) { return airy_ai_scalar(x); });
 }
 
+
+// Bessel functions of real order for x > 0 and order >= 0: Temme's series below x = 2, Steed's continued fractions above
+// (J, Y and I, K together), and the Hankel expansion for very large x.
+namespace bessel_detail_ {
+constexpr double kEps = 1e-16;
+constexpr double kTiny = 1e-300;
+constexpr double kXmin = 2.0;
+constexpr int kMaxIt = 100000;
+
+// 1/Gamma(1 + mu) and 1/Gamma(1 - mu) and the two combinations that stay finite as mu -> 0 (|mu| <= 1/2).
+struct Gam { double gam1, gam2, gampl, gammi; };
+static Gam gam_pair_(double mu) {
+  Gam g;
+  g.gampl = 1.0 / std::tgamma(1.0 + mu);
+  g.gammi = 1.0 / std::tgamma(1.0 - mu);
+  g.gam2 = 0.5 * (g.gammi + g.gampl);
+  if (std::abs(mu) < 0.1) {  // coefficients of 1 / Gamma(z): c2, c4, c6, c8, c10, c12
+    const double m2 = mu * mu;
+    g.gam1 = -(0.57721566490153286061 + m2 * (-0.042002635034095235 + m2 * (-0.042197734555544337 + m2 * (0.0072189432466630995 +
+              m2 * (-0.00021524167411495097 + m2 * (-0.000020134854780788239))))));
+  } else {
+    g.gam1 = (g.gammi - g.gampl) / (2.0 * mu);
+  }
+  return g;
+}
+
+static void jy_(double x, double xnu, double& rj, double& ry) {
+  const double pi = 3.14159265358979323846;
+  if (x > std::max(2000.0, 4.0 * xnu * xnu)) {  // Hankel expansion
+    const double mu4 = 4.0 * xnu * xnu;
+    double term = 1.0, P = 1.0, Q = 0.0;
+    for (int k = 1; k < 60; ++k) {
+      const double odd = 2.0 * k - 1.0;
+      const double next = term * (mu4 - odd * odd) / (k * 8.0 * x);
+      if (std::abs(next) > std::abs(term) && k > 2) break;
+      term = next;
+      const int r = k % 4;  // powers of i
+      if (r == 1) Q += term; else if (r == 2) P -= term; else if (r == 3) Q -= term; else P += term;
+      if (std::abs(term) < kEps) break;
+    }
+    const double chi = x - (0.5 * xnu + 0.25) * pi;
+    const double amp = std::sqrt(2.0 / (pi * x));
+    rj = amp * (P * std::cos(chi) - Q * std::sin(chi));
+    ry = amp * (P * std::sin(chi) + Q * std::cos(chi));
+    return;
+  }
+  const int nl = (x < kXmin ? static_cast<int>(xnu + 0.5) : std::max(0, static_cast<int>(xnu - x + 1.5)));
+  const double xmu = xnu - nl, xmu2 = xmu * xmu;
+  const double xi = 1.0 / x, xi2 = 2.0 * xi, w = xi2 / pi;
+  int isign = 1;
+  double h = xnu * xi; if (h < kTiny) h = kTiny;
+  double b = xi2 * xnu, d = 0.0, c = h, del;
+  for (int i = 1; i <= kMaxIt; ++i) {
+    b += xi2; d = b - d; if (std::abs(d) < kTiny) d = kTiny;
+    c = b - 1.0 / c; if (std::abs(c) < kTiny) c = kTiny;
+    d = 1.0 / d; del = c * d; h = del * h; if (d < 0.0) isign = -isign;
+    if (std::abs(del - 1.0) < kEps) break;
+  }
+  double rjl = isign * kTiny, rjpl = h * rjl;
+  const double rjl1 = rjl;
+  double fact = xnu * xi;
+  for (int l = nl; l >= 1; --l) {
+    const double rjtemp = fact * rjl + rjpl; fact -= xi; rjpl = fact * rjtemp - rjl; rjl = rjtemp;
+  }
+  if (rjl == 0.0) rjl = kEps;
+  const double f = rjpl / rjl;
+  double rjmu, rymu, rymup, ry1;
+  if (x < kXmin) {
+    const double x2 = 0.5 * x, pimu = pi * xmu;
+    const double fct = (std::abs(pimu) < kEps ? 1.0 : pimu / std::sin(pimu));
+    double dd = -std::log(x2); double e = xmu * dd;
+    const double fact2 = (std::abs(e) < kEps ? 1.0 : std::sinh(e) / e);
+    const Gam g = gam_pair_(xmu);
+    double ff = 2.0 / pi * fct * (g.gam1 * std::cosh(e) + g.gam2 * fact2 * dd);
+    e = std::exp(e);
+    double p = e / (g.gampl * pi), q = 1.0 / (e * pi * g.gammi);
+    const double pimu2 = 0.5 * pimu;
+    const double fact3 = (std::abs(pimu2) < kEps ? 1.0 : std::sin(pimu2) / pimu2);
+    const double r = pi * pimu2 * fact3 * fact3;
+    double cc = 1.0; dd = -x2 * x2;
+    double sum = ff + r * q, sum1 = p;
+    for (int i = 1; i <= kMaxIt; ++i) {
+      ff = (i * ff + p + q) / (i * i - xmu2); cc *= (dd / i); p /= (i - xmu); q /= (i + xmu);
+      const double dl = cc * (ff + r * q); sum += dl;
+      const double dl1 = cc * p - i * dl; sum1 += dl1;
+      if (std::abs(dl) < (1.0 + std::abs(sum)) * kEps) break;
+    }
+    rymu = -sum; ry1 = -sum1 * xi2; rymup = xmu * xi * rymu - ry1;
+    rjmu = w / (rymup - f * rymu);
+  } else {
+    double a = 0.25 - xmu2, p = -0.5 * xi, q = 1.0;
+    const double br = 2.0 * x; double bi = 2.0;
+    double fct = a * xi / (p * p + q * q);
+    double cr = br + q * fct, ci = bi + p * fct, den = br * br + bi * bi;
+    double dr = br / den, di = -bi / den;
+    double dlr = cr * dr - ci * di, dli = cr * di + ci * dr;
+    double temp = p * dlr - q * dli; q = p * dli + q * dlr; p = temp;
+    for (int i = 2; i <= kMaxIt; ++i) {
+      a += 2 * (i - 1); bi += 2.0;
+      dr = a * dr + br; di = a * di + bi;
+      if (std::abs(dr) + std::abs(di) < kTiny) dr = kTiny;
+      fct = a / (cr * cr + ci * ci); cr = br + cr * fct; ci = bi - ci * fct;
+      if (std::abs(cr) + std::abs(ci) < kTiny) cr = kTiny;
+      den = dr * dr + di * di; dr /= den; di /= -den;
+      dlr = cr * dr - ci * di; dli = cr * di + ci * dr;
+      temp = p * dlr - q * dli; q = p * dli + q * dlr; p = temp;
+      if (std::abs(dlr - 1.0) + std::abs(dli) < kEps) break;
+    }
+    const double gam = (p - f) / q;
+    rjmu = std::sqrt(w / ((p - f) * gam + q));
+    rjmu = std::copysign(rjmu, rjl);
+    rymu = rjmu * gam; rymup = rymu * (p + q / gam); ry1 = xmu * xi * rymu - rymup;
+  }
+  rj = rjl1 * (rjmu / rjl);
+  for (int i = 1; i <= nl; ++i) { const double rytemp = (xmu + i) * xi2 * ry1 - rymu; rymu = ry1; ry1 = rytemp; }
+  ry = rymu;
+}
+
+static void ik_(double x, double xnu, double& ri, double& rk) {
+  const double pi = 3.14159265358979323846;
+  const int nl = static_cast<int>(xnu + 0.5);
+  const double xmu = xnu - nl, xmu2 = xmu * xmu;
+  const double xi = 1.0 / x, xi2 = 2.0 * xi;
+  double h = xnu * xi; if (h < kTiny) h = kTiny;
+  double b = xi2 * xnu, d = 0.0, c = h;
+  for (int i = 1; i <= kMaxIt; ++i) {
+    b += xi2; d = 1.0 / (b + d); c = b + 1.0 / c;
+    const double del = c * d; h = del * h;
+    if (std::abs(del - 1.0) < kEps) break;
+  }
+  double ril = kTiny, ripl = h * ril;
+  const double ril1 = ril;
+  double fact = xnu * xi;
+  for (int l = nl; l >= 1; --l) {
+    const double ritemp = fact * ril + ripl; fact -= xi; ripl = fact * ritemp + ril; ril = ritemp;
+  }
+  const double f = ripl / ril;
+  double rkmu, rk1;
+  if (x < kXmin) {
+    const double x2 = 0.5 * x, pimu = pi * xmu;
+    const double fct = (std::abs(pimu) < kEps ? 1.0 : pimu / std::sin(pimu));
+    double dd = -std::log(x2); double e = xmu * dd;
+    const double fact2 = (std::abs(e) < kEps ? 1.0 : std::sinh(e) / e);
+    const Gam g = gam_pair_(xmu);
+    double ff = fct * (g.gam1 * std::cosh(e) + g.gam2 * fact2 * dd);
+    double sum = ff; e = std::exp(e);
+    double p = 0.5 * e / g.gampl, q = 0.5 / (e * g.gammi), cc = 1.0; dd = x2 * x2;
+    double sum1 = p;
+    for (int i = 1; i <= kMaxIt; ++i) {
+      ff = (i * ff + p + q) / (i * i - xmu2); cc *= (dd / i); p /= (i - xmu); q /= (i + xmu);
+      const double dl = cc * ff; sum += dl;
+      sum1 += cc * (p - i * ff);
+      if (std::abs(dl) < std::abs(sum) * kEps) break;
+    }
+    rkmu = sum; rk1 = sum1 * xi2;
+  } else {
+    double bb = 2.0 * (1.0 + x), dd = 1.0 / bb, hh = dd, delh = dd, q1 = 0.0, q2 = 1.0;
+    const double a1 = 0.25 - xmu2;
+    double q = a1, cc = a1, a = -a1, s = 1.0 + q * delh;
+    for (int i = 2; i <= kMaxIt; ++i) {
+      a -= 2 * (i - 1); cc = -a * cc / i;
+      const double qnew = (q1 - bb * q2) / a; q1 = q2; q2 = qnew; q += cc * qnew;
+      bb += 2.0; dd = 1.0 / (bb + a * dd); delh = (bb * dd - 1.0) * delh; hh += delh;
+      const double dels = q * delh; s += dels;
+      if (std::abs(dels / s) < kEps) break;
+    }
+    hh = a1 * hh;
+    rkmu = std::sqrt(pi / (2.0 * x)) * std::exp(-x) / s;
+    rk1 = rkmu * (xmu + x + 0.5 - hh) * xi;
+  }
+  const double rkmup = xmu * xi * rkmu - rk1;
+  const double rimu = xi / (f * rkmu - rkmup);
+  ri = (rimu * ril1) / ril;
+  for (int i = 1; i <= nl; ++i) { const double rktemp = (xmu + i) * xi2 * rk1 + rkmu; rkmu = rk1; rk1 = rktemp; }
+  rk = rkmu;
+}
+}  // namespace bessel_detail_
+
+// J, Y, I, K of real order for x > 0; negative orders through the reflection formulas.
+static double bessel_real_order_(char kind, double nu, double x) {
+  const double pi = 3.14159265358979323846;
+  const double mu = std::abs(nu);
+  if (kind == 'j' || kind == 'y') {
+    double j, y;
+    bessel_detail_::jy_(x, mu, j, y);
+    if (nu >= 0.0) return kind == 'j' ? j : y;
+    const double c = std::cos(mu * pi), s = std::sin(mu * pi);
+    return kind == 'j' ? c * j - s * y : s * j + c * y;
+  }
+  double i, k;
+  bessel_detail_::ik_(x, mu, i, k);
+  if (kind == 'k') return k;
+  if (nu >= 0.0) return i;
+  return i + 2.0 / pi * std::sin(mu * pi) * k;
+}
+
 static double bessel_j_series(double nu, double x) {
   const double rounded = std::nearbyint(nu);
   if (std::abs(nu - rounded) <= 1e-12 &&
@@ -2903,17 +3102,10 @@ static double bessel_j_series(double nu, double x) {
       rounded <= static_cast<double>(std::numeric_limits<int>::max())) {
     return ::jn(static_cast<int>(rounded), x);
   }
-  if (x < 0.0) return std::numeric_limits<double>::quiet_NaN();
+  if (std::isnan(x) || x < 0.0) return std::numeric_limits<double>::quiet_NaN();
   if (x == 0.0) return nu == 0.0 ? 1.0 : (nu > 0.0 ? 0.0 : std::numeric_limits<double>::infinity());
-  double term = std::pow(0.5 * x, nu) / std::tgamma(nu + 1.0);
-  double acc = term;
-  const double quarter_x2 = 0.25 * x * x;
-  for (int m = 1; m < 512; ++m) {
-    term *= -quarter_x2 / (static_cast<double>(m) * (static_cast<double>(m) + nu));
-    acc += term;
-    if (std::abs(term) <= std::abs(acc) * 4.0 * std::numeric_limits<double>::epsilon()) break;
-  }
-  return acc;
+  if (std::isinf(x)) return 0.0;
+  return bessel_real_order_('j', nu, x);
 }
 
 static double bessel_i_series(double nu, double x) {
@@ -2924,6 +3116,12 @@ static double bessel_i_series(double nu, double x) {
   if (x == 0.0) return effective_order == 0.0 ? 1.0
       : (effective_order > 0.0 ? 0.0 : std::numeric_limits<double>::infinity());
   const double ax = std::abs(x);
+  if (std::isinf(ax)) return (x < 0.0 && (static_cast<long long>(std::llround(rounded)) & 1LL)) ? -std::numeric_limits<double>::infinity() : std::numeric_limits<double>::infinity();
+  if (ax >= 2.0) {
+    double r = bessel_real_order_('i', effective_order, ax);
+    if (x < 0.0 && (static_cast<long long>(std::llround(rounded)) & 1LL)) r = -r;
+    return r;
+  }
   double term = std::pow(0.5 * ax, effective_order) /
       std::tgamma(effective_order + 1.0);
   double acc = term;
@@ -2939,19 +3137,10 @@ static double bessel_i_series(double nu, double x) {
 }
 
 static double bessel_k_integral(double nu, double x) {
-  if (x < 0.0) return std::numeric_limits<double>::quiet_NaN();
+  if (std::isnan(x) || x < 0.0) return std::numeric_limits<double>::quiet_NaN();
   if (x == 0.0) return std::numeric_limits<double>::infinity();
-  constexpr int steps = 2048;
-  constexpr double limit = 12.0;
-  constexpr double h = limit / static_cast<double>(steps);
-  auto f = [nu, x](double t) {
-    const double log_cosh = std::log(std::cosh(nu * t));
-    const double exponent = -x * std::cosh(t) + log_cosh;
-    return exponent < -745.0 ? 0.0 : std::exp(exponent);
-  };
-  double sum = f(0.0) + f(limit);
-  for (int i = 1; i < steps; ++i) sum += (i & 1 ? 4.0 : 2.0) * f(h * i);
-  return sum * h / 3.0;
+  if (std::isinf(x)) return 0.0;
+  return bessel_real_order_('k', nu, x);
 }
 
 static Series cast_like_(const Series& value, const Series& like);
@@ -3012,8 +3201,10 @@ static Series bessel_impl(const Series& self, double order, std::string_view kin
           rounded <= static_cast<double>(std::numeric_limits<int>::max())) {
         return ::yn(static_cast<int>(rounded), x);
       }
-      const double s = std::sin(kPi * nu);
-      return (bessel_j_series(nu, x) * std::cos(kPi * nu) - bessel_j_series(-nu, x)) / s;
+      if (std::isnan(x) || x < 0.0) return std::numeric_limits<double>::quiet_NaN();
+      if (x == 0.0) return -std::numeric_limits<double>::infinity();
+      if (std::isinf(x)) return 0.0;
+      return bessel_real_order_('y', nu, x);
     });
   }
   if (kind == "i") {
@@ -6126,6 +6317,7 @@ static Series prelu_impl(const Series& self, const Series& weight) {
   Series out = ops_internal::where(pos, x, neg);
   // Keep a floating result for integral/bool input; a learnable fractional
   // slope on negatives is not representable as an integer.
+  if (self.dim() == 0 && out.dim() > 0) out = out.reshape(std::vector<std::int64_t>{});
   return dtype_of(self.scalar_type()).is_floating() ? out.to(self.scalar_type()) : out;
 }
 
@@ -7031,7 +7223,9 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
     // Selection statistics compute in double; the result keeps the input's floating dtype (as in ATen).
     if (self.defined() && (self.scalar_type() == ScalarType::Float32 || self.scalar_type() == ScalarType::Float16 ||
                            self.scalar_type() == ScalarType::BFloat16) && self.platform() == Platform::CPU) {
-      static const std::unordered_set<std::string_view> keep_dtype = {"median", "nanmedian", "quantile", "nanquantile", "nanmean", "mode", "cov", "corrcoef", "erfcinv", "ldexp"};
+      static const std::unordered_set<std::string_view> keep_dtype = {"median", "nanmedian", "quantile", "nanquantile", "nanmean", "mode", "cov", "corrcoef", "erfcinv", "ldexp",
+                                                                           "airy", "besseli", "besselj", "besselk", "bessely", "dct", "idct", "dst", "idst",
+                                                                           "nanvar", "nanstd", "unwrap"};
       if (keep_dtype.count(op) != 0) {
         const Series r = invoke_any(op, self.to(ScalarType::Float64), args);
         return r.scalar_type() == ScalarType::Float64 ? r.to(self.scalar_type()) : r;

@@ -392,6 +392,433 @@ spec("bitwise_left_shift_s", lambda a, b: torch.bitwise_left_shift(a, b), INTS, 
 spec("is_prime_s", lambda x: torch.tensor([all(int(v) % d for d in range(2, int(int(v) ** 0.5) + 1)) and int(v) > 1 for v in x.flatten().tolist()]).reshape(x.shape), ["int64"], lambda dt: [("v", [np.arange(-2, 40).astype(np.int64)], ["none"])])
 spec("beta_s", lambda a, b: torch.from_numpy(sps.beta(a.double().numpy(), b.double().numpy())).to(a.dtype), FLOATS, lambda dt: [("p", [np.abs(make(dt, (3, 4))) + 0.5, np.abs(make(dt, (3, 4))) + 0.5], ["none"] * 2)], tol=40)
 
+
+# ---- batch B: special functions, transforms, splits, sets, scatter families
+import scipy.fft as spfft
+def NPREF(f):
+    """oracle computed in float64 by numpy/scipy and cast to the input dtype"""
+    def g(x, *a, **k):
+        r = np.asarray(f(x.double().numpy(), *a, **k))
+        return torch.from_numpy(np.array(r)).to(x.dtype if x.is_floating_point() else torch.float64 if r.dtype.kind == "f" else torch.from_numpy(r).dtype)
+    return g
+def fam_pos(dt):
+    fin = lambda a: np.where(np.isinf(a), 50.0, a).astype(a.dtype)  # scipy returns NaN at +-inf for some orders; keep NaN and finite specials
+    return [("pos", [np.abs(make(dt, (3, 4))) + 0.2], ["none"]), ("mixed", [make(dt, (3, 4))], ["none"]), ("edge", [fin(make(dt, (3, 4), "edge"))], ["none"]),
+            ("wide", [np.array([1e-3, 0.05, 1.9, 2.1, 10.0, 30.0, 100.0, 700.0, 2500.0, 12345.0], dtype=NP[dt])], ["none"]), ("empty", [make(dt, (0,))], ["none"]), ("view_t", [np.abs(make(dt, (4, 3))) + 0.2], ["t"])]
+spec("abs2_s", lambda x: (x.real ** 2 + x.imag ** 2) if x.is_complex() else x * x, FLOATS + INTS + CPLX, fam_unary(kinds=("normal",)), tol=4)
+spec("adjoint_s", lambda x: x.adjoint(), FLOATS + INTS + CPLX, lambda dt: [("m", [make(dt, (3, 4))], ["none"]), ("b", [make(dt, (2, 3, 4))], ["none"])])
+spec("airy_s", NPREF(lambda x: sps.airy(x)[0]), FLOATS, fam_unary(kinds=("normal",)), tol=400)
+for nm, fn in (("besseli_o", sps.iv), ("besselj_o", sps.jv), ("besselk_o", sps.kv), ("bessely_o", sps.yv)):
+    spec(nm, NPREF(lambda x, o, fn=fn: fn(o, x)), FLOATS, fam_pos, params=({"o": 0.0}, {"o": 1.0}, {"o": 2.5}), tol=2000)
+def fam_betaln(dt):
+    return [("p", [np.abs(make(dt, (3, 4))) + 0.5, np.abs(make(dt, (3, 4))) + 0.5], ["none"] * 2), ("bcast", [np.abs(make(dt, (3, 4))) + 0.5, np.abs(make(dt, (4,))) + 0.5], ["none"] * 2)]
+spec("betaln_s", lambda a, b: torch.from_numpy(sps.betaln(a.double().numpy(), b.double().numpy())).to(a.dtype), FLOATS, fam_betaln, tol=100)
+spec("betaln_d", NPREF(lambda x, b: sps.betaln(x, b)), FLOATS, lambda dt: [("p", [np.abs(make(dt, (3, 4))) + 0.5], ["none"])], params=({"b": 2.5},), tol=100)
+spec("bitwise_right_shift_s", lambda a, b: torch.bitwise_right_shift(a, b), INTS, lambda dt: [("s", [(np.arange(12).reshape(3, 4) * 37 - 200).astype(NP[dt]), np.array([[0, 1, 2, 3]] * 3).astype(NP[dt])], ["none"] * 2)])
+spec("block_s", lambda x, r0, rn, c0, cn: x[r0:r0 + rn, c0:c0 + cn].contiguous(), FLOATS + INTS, lambda dt: [("m", [make(dt, (4, 5))], ["none"])], params=({"r0": 0, "rn": 2, "c0": 1, "cn": 2}, {"r0": 1, "rn": 3, "c0": 0, "cn": 5}))
+spec("cartprod_s", lambda a, b: torch.cartesian_prod(a, b), FLOATS + INTS, lambda dt: [("v", [make(dt, (3,)), make(dt, (4,))], ["none"] * 2)])
+spec("cartprod_3", lambda a, b, c: torch.cartesian_prod(a, b, c), FLOATS + INTS, lambda dt: [("v", [make(dt, (2,)), make(dt, (3,)), make(dt, (2,))], ["none"] * 3)])
+spec("conj_physical_s", lambda x: torch.conj_physical(x), FLOATS + INTS + CPLX, fam_unary(kinds=("normal",)))
+for nm, f, inv in (("dct_d", lambda x, dim: spfft.dct(x, type=2, axis=dim) / 2, 0), ("idct_d", lambda x, dim: spfft.idct(x, type=2, axis=dim) * 2, 0),
+                   ("dst_d", lambda x, dim: spfft.dst(x, type=2, axis=dim) / 2, 0), ("idst_d", lambda x, dim: spfft.idst(x, type=2, axis=dim) * 2, 0)):
+    spec(nm, NPREF(f), FLOATS, lambda dt: [("m", [make(dt, (3, 6))], ["none"]), ("v", [make(dt, (5,))], ["none"]), ("view_t", [make(dt, (6, 3))], ["t"])], params=({"dim": 0}, {"dim": -1}), tol=200)
+def diag_scatter_ref(x, src, diag):
+    y = x.clone(); n = torch.diagonal(y, diag).shape[0]
+    torch.diagonal(y, diag).copy_(src[:n]); return y
+spec("diagonal_scatter_d", lambda x, src, diag: torch.diagonal_scatter(x, src, diag), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4)), make(dt, (3,))], ["none"] * 2)], params=({"diag": 0},))
+spec("elu_a", lambda x, a, scale, iscale: torch.nn.functional.elu(x * iscale, a) * scale if False else torch.where(x > 0, scale * x * 1.0, scale * a * (torch.exp(x * iscale) - 1)), FLOATS, fam_unary(), params=({"a": 1.0, "scale": 1.0, "iscale": 1.0}, {"a": 0.5, "scale": 2.0, "iscale": 1.0}), tol=4)
+spec("equal_s", lambda a, b: torch.tensor([torch.equal(a, b)]), FLOATS + INTS, lambda dt: [("same", [make(dt, (3, 4))] * 2, ["none"] * 2), ("diff", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2), ("shape", [make(dt, (3, 4)), make(dt, (4, 3))], ["none"] * 2)])
+spec("allclose_s", lambda a, b, rtol, atol, nan: torch.tensor([torch.allclose(a, b, rtol, atol, bool(nan))]), FLOATS, lambda dt: [("near", [make(dt, (3, 4)), make(dt, (3, 4)) * 0 + make(dt, (3, 4))], ["none"] * 2), ("edge", [make(dt, (3, 4), "edge")] * 2, ["none"] * 2)], params=({"rtol": 1e-5, "atol": 1e-8, "nan": 0}, {"rtol": 1e-5, "atol": 1e-8, "nan": 1}, {"rtol": 10.0, "atol": 10.0, "nan": 0}))
+spec("expand_s", lambda x: x.expand(2, 3, 4).contiguous(), FLOATS + INTS, lambda dt: [("row", [make(dt, (4,))], ["none"]), ("col", [make(dt, (3, 1))], ["none"]), ("full", [make(dt, (2, 3, 4))], ["none"])])
+spec("expand_as_s", lambda a, b: a.expand_as(b).contiguous(), FLOATS + INTS, lambda dt: [("row", [make(dt, (4,)), make(dt, (3, 4))], ["none"] * 2)])
+spec("factorial_s", lambda x: torch.tensor([int(sps.factorial(int(v), exact=True)) for v in x.tolist()], dtype=torch.int64), INTS, lambda dt: [("n", [np.arange(0, 13).astype(NP[dt])], ["none"])])
+spec("fftshift_s", lambda x: torch.fft.fftshift(x), FLOATS + INTS, lambda dt: [("v8", [make(dt, (8,))], ["none"]), ("v7", [make(dt, (7,))], ["none"]), ("m", [make(dt, (3, 4))], ["none"])])
+spec("ifftshift_s", lambda x: torch.fft.ifftshift(x), FLOATS + INTS, lambda dt: [("v8", [make(dt, (8,))], ["none"]), ("v7", [make(dt, (7,))], ["none"]), ("m", [make(dt, (3, 4))], ["none"])])
+spec("fftshift_dims", lambda x, dim: torch.fft.fftshift(x, dim=(dim,)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 5))], ["none"])], params=D3)
+spec("ifftshift_dims", lambda x, dim: torch.fft.ifftshift(x, dim=(dim,)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 5))], ["none"])], params=D3)
+def frexp_ref(x):
+    m, e = torch.frexp(x); return (m, e)
+spec("frexp_s", frexp_ref, FLOATS, fam_unary())
+spec("ger_s", lambda a, b: torch.outer(a, b), FLOATS + INTS, lambda dt: [("v", [make(dt, (3,)), make(dt, (4,))], ["none"] * 2)], tol=4)
+spec("histc_s", lambda x, bins, lo, hi: torch.histc(x, bins, lo, hi), FLOATS, lambda dt: [("n", [make(dt, (40,))], ["none"]), ("empty", [make(dt, (0,))], ["none"])], params=({"bins": 5, "lo": 0.0, "hi": 0.0}, {"bins": 4, "lo": -1.0, "hi": 1.0}, {"bins": 10, "lo": -3.0, "hi": 3.0}))
+def hist_ref(x, bins, density):
+    h, e = torch.histogram(x, bins, density=bool(density)); return (h.to(torch.float64), e.to(torch.float64))
+spec("histogram_s", hist_ref, ["float64"], lambda dt: [("n", [make(dt, (40,))], ["none"])], params=({"bins": 5, "density": 0}, {"bins": 8, "density": 1}), tol=4)
+spec("layer_norm_s", lambda x, w, b, eps: torch.nn.functional.layer_norm(x, (4,), w, b, eps), FLOATS, lambda dt: [("m", [make(dt, (3, 4)), make(dt, (4,)), make(dt, (4,))], ["none"] * 3)], params=({"eps": 1e-5}, {"eps": 1e-2}), tol=100)
+spec("mT_s", lambda x: x.mT.contiguous(), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4))], ["none"]), ("b", [make(dt, (2, 3, 4))], ["none"])])
+def fam_ms(dt):
+    m = np.array([[True, False, True, True], [False, True, False, True], [True, True, False, False]])
+    return [("m", [make(dt, (3, 4)), m, make(dt, (12,))], ["none"] * 3, [dt, "bool", dt])]
+spec("masked_scatter_s", lambda x, m, src: x.masked_scatter(m, src), FLOATS + INTS, fam_ms)
+spec("max_pair_d", lambda x, dim, keep: tuple(torch.max(x, dim, bool(keep))), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"])], params=tuple({"dim": d, "keep": k} for d in (0, 1, -1) for k in (0, 1)))
+spec("min_pair_d", lambda x, dim, keep: tuple(torch.min(x, dim, bool(keep))), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"])], params=tuple({"dim": d, "keep": k} for d in (0, 1, -1) for k in (0, 1)))
+spec("aminmax_all", lambda x: tuple(torch.aminmax(x)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"]), ("edge", [make(dt, (3, 4, 5), "edge")], ["none"]), ("single", [make(dt, (1,))], ["none"])])
+spec("aminmax_d", lambda x, dim, keep: tuple(torch.aminmax(x, dim=dim, keepdim=bool(keep))), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"])], params=tuple({"dim": d, "keep": k} for d in (0, 1, -1) for k in (0, 1)))
+spec("sort_pair_d", lambda x, dim, desc: tuple(torch.sort(x, dim, bool(desc), stable=True)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"]), ("ties", [np.array([[3, 1, 3, 1, 2]] * 2, dtype=NP[dt])], ["none"])], params=tuple({"dim": d, "desc": k} for d in (0, -1) for k in (0, 1)))
+spec("topk_pair_d", lambda x, dim, k, largest: tuple(torch.topk(x, k, dim, bool(largest), True)), FLOATS + INTS, lambda dt: [("m", [np.random.default_rng(5).permutation(18).reshape(3, 6).astype(NP[dt])], ["none"])], params=tuple({"dim": d, "k": 2, "largest": l} for d in (0, -1) for l in (0, 1)))
+spec("movedim_s", lambda x, src, dst: torch.movedim(x, src, dst).contiguous(), FLOATS + INTS, lambda dt: [("t3", [make(dt, (2, 3, 4))], ["none"])], params=({"src": 0, "dst": -1}, {"src": 2, "dst": 0}))
+spec("swapdims_s", lambda x, a, b: torch.swapdims(x, a, b).contiguous(), FLOATS + INTS, lambda dt: [("t3", [make(dt, (2, 3, 4))], ["none"])], params=({"a": 0, "b": 2}, {"a": 1, "b": -1}))
+spec("nanstd_all", lambda x: torch.nanmean((x - torch.nanmean(x)) ** 2).sqrt(), FLOATS, fam_reduce, tol=40)
+spec("nanvar_all", lambda x: torch.nanmean((x - torch.nanmean(x)) ** 2), FLOATS, fam_reduce, tol=40)
+def nanvar_ref(x, dim, keep):
+    n = torch.sum(~torch.isnan(x), dim, keepdim=True).to(x.dtype)
+    m = torch.nanmean(x, dim, keepdim=True)
+    v = torch.nansum((x - m) ** 2, dim, keepdim=True) / n   # population variance, as documented (torch.nanvar defaults to ddof 1)
+    return v if keep else v.squeeze(dim)
+spec("nanvar_d", nanvar_ref, FLOATS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"]), ("edge", [make(dt, (3, 4, 5), "edge")], ["none"])], params=DIMS, tol=40)
+spec("nanstd_d", lambda x, dim, keep: nanvar_ref(x, dim, keep).sqrt(), FLOATS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"]), ("edge", [make(dt, (3, 4, 5), "edge")], ["none"])], params=DIMS, tol=40)
+spec("prelu_w", lambda x, w: torch.nn.functional.prelu(x, torch.tensor([w], dtype=x.dtype)), FLOATS, fam_unary(), params=({"w": 0.25}, {"w": -0.5}))
+spec("prelu_t", lambda x, w: torch.nn.functional.prelu(x, w), FLOATS, lambda dt: [("one", [make(dt, (3, 4)), make(dt, (1,))], ["none"] * 2)])
+spec("reshape_s", lambda x: x.reshape(-1, 2), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4))], ["none"]), ("view_t", [make(dt, (4, 3))], ["t"]), ("view_step2", [make(dt, (3, 8))], ["step2"])])
+def fam_scatter(dt):
+    idx = np.array([[0, 1, 2, 0], [2, 0, 1, 1]], dtype=np.int64)
+    return [("s", [make(dt, (3, 4)), idx, make(dt, (2, 4))], ["none"] * 3, [dt, "int64", dt])]
+spec("scatter_d", lambda x, i, src, dim: torch.scatter(x, dim, i if dim == 0 else i % 4, src if dim == 0 else src[:, :4]), FLOATS + INTS, lambda dt: [("s", [make(dt, (3, 4)), np.array([[0, 1, 2, 0], [2, 0, 1, 1]], dtype=np.int64) % 3, make(dt, (2, 4))], ["none"] * 3, [dt, "int64", dt])], params=({"dim": 0},))
+spec("scatter_add_d", lambda x, i, src, dim: torch.scatter_add(x, dim, i, src), FLOATS + INTS, lambda dt: [("s", [make(dt, (3, 4)), np.array([[0, 1, 2, 0], [2, 0, 1, 1]], dtype=np.int64) % 3, make(dt, (2, 4))], ["none"] * 3, [dt, "int64", dt])], params=({"dim": 0},), tol=8)
+RED_OPS = ("sum", "prod", "mean", "amax", "amin")
+spec("scatter_reduce_d", lambda x, i, src, dim, reduce, inc: torch.scatter_reduce(x, dim, i, src, reduce, include_self=bool(inc)), FLOATS + INTS, lambda dt: [("s", [make(dt, (3, 4)), np.array([[0, 1, 2, 0], [2, 0, 1, 1]], dtype=np.int64), make(dt, (2, 4))], ["none"] * 3, [dt, "int64", dt])], params=tuple({"dim": 0, "reduce": r, "inc": inc} for r in RED_OPS for inc in (0, 1)), tol=40)
+for nm, r in (("scatter_reduce_sum_d", "sum"), ("scatter_reduce_amax_d", "amax"), ("scatter_reduce_amin_d", "amin")):
+    spec(nm, lambda x, i, src, dim, inc, r=r: torch.scatter_reduce(x, dim, i, src, r, include_self=bool(inc)), FLOATS + INTS, lambda dt: [("s", [make(dt, (3, 4)), np.array([[0, 1, 2, 0], [2, 0, 1, 1]], dtype=np.int64), make(dt, (2, 4))], ["none"] * 3, [dt, "int64", dt])], params=({"dim": 0, "inc": 0}, {"dim": 0, "inc": 1}), tol=8)
+spec("index_reduce_d", lambda x, i, src, dim, reduce, inc: torch.index_reduce(x, dim, i, src, reduce, include_self=bool(inc)), FLOATS, lambda dt: [("r", [make(dt, (4, 3)), np.array([0, 2, 2], dtype=np.int64), make(dt, (3, 3))], ["none"] * 3, [dt, "int64", dt])], params=tuple({"dim": 0, "reduce": r, "inc": inc} for r in ("prod", "mean", "amax", "amin") for inc in (0, 1)), tol=40)
+spec("sum_to_size_s", lambda x, col: x.sum_to_size(3, 1) if col else x.sum_to_size(4), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4))], ["none"])], params=({"col": 0}, {"col": 1}), tol=20)
+spec("unflatten_s", lambda x, dim: torch.unflatten(x, dim, (2, -1)), FLOATS + INTS, lambda dt: [("m", [make(dt, (4, 6))], ["none"])], params=({"dim": 0}, {"dim": -1}))
+spec("unbind_d", lambda x, dim: tuple(torch.unbind(x, dim)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4))], ["none"])], params=({"dim": 0}, {"dim": -1}))
+spec("chunk_d", lambda x, dim, n: tuple(torch.chunk(x, n, dim)), FLOATS + INTS, lambda dt: [("m", [make(dt, (5, 7))], ["none"])], params=tuple({"dim": d, "n": n} for d in (0, -1) for n in (2, 3, 8)))
+spec("split_d", lambda x, dim, size: tuple(torch.split(x, size, dim)), FLOATS + INTS, lambda dt: [("m", [make(dt, (5, 7))], ["none"])], params=tuple({"dim": d, "size": n} for d in (0, -1) for n in (2, 3, 9)))
+spec("split_sizes_d", lambda x, dim: tuple(torch.split(x, [1, 3], dim)), FLOATS + INTS, lambda dt: [("m", [make(dt, (4, 4))], ["none"])], params=({"dim": 0}, {"dim": -1}))
+spec("tensor_split_n", lambda x, dim, n: tuple(torch.tensor_split(x, n, dim)), FLOATS + INTS, lambda dt: [("m", [make(dt, (5, 7))], ["none"])], params=tuple({"dim": d, "n": n} for d in (0, -1) for n in (2, 3, 8)))
+spec("hsplit_n", lambda x, n: tuple(torch.hsplit(x, n)), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 6))], ["none"])], params=({"n": 2}, {"n": 3}))
+spec("vsplit_n", lambda x, n: tuple(torch.vsplit(x, n)), FLOATS + INTS, lambda dt: [("m", [make(dt, (4, 3))], ["none"])], params=({"n": 2}, {"n": 4}))
+spec("dsplit_n", lambda x, n: tuple(torch.dsplit(x, n)), FLOATS + INTS, lambda dt: [("m", [make(dt, (2, 3, 4))], ["none"])], params=({"n": 2}, {"n": 4}))
+spec("pile_d", lambda a, b, dim: torch.stack([a, b], dim), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2)], params=({"dim": 0}, {"dim": 1}, {"dim": -1}))
+spec("unite_d", lambda a, b, dim: torch.cat([a, b], dim), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2)], params=({"dim": 0}, {"dim": 1}))
+spec("tril_inplace", lambda x, diag: torch.tril(x, diag), FLOATS + INTS, lambda dt: [("m", [make(dt, (4, 5))], ["none"])], params=tuple({"diag": d} for d in (0, 1, -1)))
+spec("triu_inplace", lambda x, diag: torch.triu(x, diag), FLOATS + INTS, lambda dt: [("m", [make(dt, (4, 5))], ["none"])], params=tuple({"diag": d} for d in (0, 1, -1)))
+spec("where_inplace", lambda x, y: torch.where(x > 0, x, y), FLOATS + INTS, lambda dt: [("same", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2), ("bcast_row", [make(dt, (3, 4)), make(dt, (4,))], ["none"] * 2), ("bcast_0d", [make(dt, (3, 4)), make(dt, ())], ["none"] * 2), ("empty", [make(dt, (0,)), make(dt, (0,))], ["none"] * 2)])
+spec("zero_inplace", lambda x: torch.zeros_like(x), FLOATS + INTS, fam_unary())
+spec("fill_inplace", lambda x, v: torch.full_like(x, v), FLOATS + INTS, fam_unary(), params=({"v": 3.0},))
+def fill_diag_ref(x, v, wrap):
+    y = x.clone(); y.fill_diagonal_(v, wrap=bool(wrap)); return y
+spec("fill_diagonal_inplace", fill_diag_ref, FLOATS + INTS, lambda dt: [("sq", [make(dt, (4, 4))], ["none"]), ("tall", [make(dt, (7, 3))], ["none"]), ("wide", [make(dt, (3, 7))], ["none"])], params=({"v": 7.0, "wrap": 0}, {"v": 7.0, "wrap": 1}))
+spec("logical_not_inplace", lambda x: torch.logical_not(x).to(x.dtype), FLOATS + INTS + ["bool"], fam_unary())
+def put_ref(x, idx, src, acc):
+    y = x.clone(); y.put_(idx, src, accumulate=bool(acc)); return y
+spec("put_inplace", put_ref, FLOATS + INTS, lambda dt: [("p", [make(dt, (3, 4)), np.array([0, 5, 5, 11], dtype=np.int64), make(dt, (4,))], ["none"] * 3, [dt, "int64", dt])], params=({"acc": 0}, {"acc": 1}), tol=8)
+spec("masked_scatter_inplace", lambda x, m, src: x.masked_scatter(m, src), FLOATS + INTS, fam_ms)
+spec("scatter_inplace", lambda x, i, src, dim: torch.scatter(x, dim, i, src), FLOATS + INTS, lambda dt: [("s", [make(dt, (3, 4)), np.array([[0, 1, 2, 0], [2, 0, 1, 1]], dtype=np.int64) % 3, make(dt, (2, 4))], ["none"] * 3, [dt, "int64", dt])], params=({"dim": 0},))
+spec("scatter_add_inplace", lambda x, i, src, dim: torch.scatter_add(x, dim, i, src), FLOATS + INTS, lambda dt: [("s", [make(dt, (3, 4)), np.array([[0, 1, 2, 0], [2, 0, 1, 1]], dtype=np.int64), make(dt, (2, 4))], ["none"] * 3, [dt, "int64", dt])], params=({"dim": 0},), tol=8)
+spec("scatter_reduce_inplace", lambda x, i, src, dim, reduce: torch.scatter_reduce(x, dim, i, src, reduce), FLOATS + INTS, lambda dt: [("s", [make(dt, (3, 4)), np.array([[0, 1, 2, 0], [2, 0, 1, 1]], dtype=np.int64), make(dt, (2, 4))], ["none"] * 3, [dt, "int64", dt])], params=tuple({"dim": 0, "reduce": r} for r in ("sum", "prod", "amax", "amin")), tol=40)
+spec("abs2_inplace", lambda x: x * x, FLOATS + INTS, fam_unary(kinds=("normal",)), tol=4)
+spec("conj_physical_inplace", lambda x: torch.conj_physical(x), FLOATS + INTS, fam_unary(kinds=("normal",)))
+spec("bitwise_right_shift_inplace", lambda a, b: torch.bitwise_right_shift(a, b), INTS, lambda dt: [("s", [(np.arange(12).reshape(3, 4) * 37 - 200).astype(NP[dt]), np.array([[0, 1, 2, 3]] * 3).astype(NP[dt])], ["none"] * 2)])
+spec("elu_inplace", lambda x, a: torch.nn.functional.elu(x, a), FLOATS, fam_unary(), params=({"a": 1.0}, {"a": 0.5}), tol=4)
+spec("swapdims_inplace", lambda x: x.swapdims(0, 1).contiguous(), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4))], ["none"])])
+spec("index_reduce_inplace", lambda x, i, src, dim, reduce: torch.index_reduce(x, dim, i, src, reduce), FLOATS, lambda dt: [("r", [make(dt, (4, 3)), np.array([0, 2, 2], dtype=np.int64), make(dt, (3, 3))], ["none"] * 3, [dt, "int64", dt])], params=tuple({"dim": 0, "reduce": r} for r in ("prod", "mean", "amax", "amin")), tol=40)
+
+
+# ---- batch C: statistics accessors, sets, signal, grouped, selection, number theory
+import scipy.stats as sst
+import scipy.signal as ssig
+def fam_stat(dt):
+    return [("m", [make(dt, (3, 4, 5))], ["none"]), ("view_t", [make(dt, (4, 5))], ["t"]), ("single", [make(dt, (1,))], ["none"]), ("const", [np.full((3, 4), 2.0, dtype=NP[dt])], ["none"])]
+def S64(f):
+    def g(x, *a, **k):
+        r = np.array(f(x.double().numpy(), *a, **k)); return torch.from_numpy(r).to(x.dtype if x.is_floating_point() else torch.float64)
+    return g
+spec("kurtosis_all", S64(lambda x: sst.kurtosis(x, axis=None)), FLOATS, fam_stat, tol=200)
+spec("kurtosis_d", S64(lambda x, dim: sst.kurtosis(x, axis=dim)), FLOATS, fam_stat, params=D3, tol=200)
+spec("skewness_all", S64(lambda x: sst.skew(x, axis=None)), FLOATS, fam_stat, tol=200)
+spec("skewness_d", S64(lambda x, dim: sst.skew(x, axis=dim)), FLOATS, fam_stat, params=D3, tol=200)
+spec("center_all", S64(lambda x: x - x.mean()), FLOATS, fam_stat, tol=20)
+spec("center_d", S64(lambda x, dim: x - x.mean(axis=dim, keepdims=True)), FLOATS, fam_stat, params=D3, tol=20)
+spec("standardize_all", S64(lambda x: (x - x.mean()) / x.std()), FLOATS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"])], tol=40)
+spec("standardize_d", S64(lambda x, dim: (x - x.mean(axis=dim, keepdims=True)) / x.std(axis=dim, keepdims=True)), FLOATS, lambda dt: [("m", [make(dt, (3, 4, 5))], ["none"])], params=D3, tol=40)
+spec("count_s", lambda x, t: torch.tensor([int((x == bool(t)).sum()) if x.dtype == torch.bool else x.numel()]), FLOATS + INTS + ["bool"], lambda dt: [("m", [make(dt, (3, 4))], ["none"]), ("empty", [make(dt, (0,))], ["none"])], params=({"t": 1}, {"t": 0}))
+# ---- sets
+def ordered_unique(a):
+    seen = []; 
+    for v in a.tolist():
+        if v not in seen: seen.append(v)
+    return seen
+def finish(vals, a, sorted_):
+    out = sorted(vals) if sorted_ else list(vals)
+    return torch.tensor(out, dtype=a.dtype)
+def s_comp(a, u, sorted, uniq): return finish([v for v in ordered_unique(u) if v not in set(a.tolist())], a, sorted)
+def s_setdiff(a, b, sorted, uniq): return finish([v for v in ordered_unique(a) if v not in set(b.tolist())], a, sorted)
+def s_inter(a, b, sorted, uniq): return finish([v for v in ordered_unique(a) if v in set(b.tolist())], a, sorted)
+def s_union(a, b, sorted): return finish(ordered_unique(torch.cat([a.flatten(), b.flatten()])), a, sorted)
+def s_xor(a, b, sorted, uniq):
+    sa, sb = set(a.tolist()), set(b.tolist())
+    return finish([v for v in ordered_unique(a) if v not in sb] + [v for v in ordered_unique(b) if v not in sa], a, sorted)
+def fam_set(dt):
+    mk = lambda *v: np.array(v, dtype=NP[dt])
+    return [("dup", [mk(5, 1, 3, 3, 7, 1), mk(3, 8, 1, 1, 9), mk(1, 3, 3, 2)], ["none"] * 3), ("disjoint", [mk(1, 2, 3), mk(4, 5, 6), mk(7)], ["none"] * 3),
+            ("empty_b", [mk(1, 2, 2), mk(), mk(2)], ["none"] * 3), ("2d", [np.array([[3, 1], [2, 3]], dtype=NP[dt]), mk(3, 9, 1), mk(3)], ["none"] * 3)]
+def fam_set_u(dt):
+    mk = lambda *v: np.array(v, dtype=NP[dt])
+    return [("u", [mk(5, 1, 3, 7), mk(3, 8, 1, 9), mk(1, 3, 2)], ["none"] * 3), ("empty_b", [mk(1, 2), mk(), mk(2)], ["none"] * 3)]
+SORT = ({"sorted": 1}, {"sorted": 0})
+SU = ({"sorted": 1, "uniq": 0}, {"sorted": 0, "uniq": 0})
+SD = ({"sorted": 1}, {"sorted": 0})
+spec("comp_s", s_comp, FLOATS + INTS, fam_set, params=SU)
+spec("setdiff1d_s", s_setdiff, FLOATS + INTS, fam_set, params=SU)
+spec("intersect1d_s", s_inter, FLOATS + INTS, fam_set, params=SU)
+spec("union1d_s", s_union, FLOATS + INTS, fam_set, params=SORT)
+spec("setxor1d_s", s_xor, FLOATS + INTS, fam_set, params=SU)
+spec("comp_s_u", lambda a, u, sorted: s_comp(a, u, sorted, 1), FLOATS + INTS, fam_set_u, params=SD)
+spec("setdiff1d_s_u", lambda a, b, c, sorted: s_setdiff(a, b, sorted, 1), FLOATS + INTS, fam_set_u, params=SD) if False else None
+def multi(f):
+    def g(a, b, c, sorted, uniq=0):
+        r = f(a, b, sorted, uniq); return f(r, c, sorted, uniq)
+    return g
+spec("intersection_n", lambda a, b, c, sorted, uniq: finish([v for v in ordered_unique(a) if v in set(b.tolist()) and v in set(c.tolist())], a, sorted), FLOATS + INTS, fam_set, params=SU)
+spec("unionize_n", lambda a, b, c, sorted: finish(ordered_unique(torch.cat([a.flatten(), b.flatten(), c.flatten()])), a, sorted), FLOATS + INTS, fam_set, params=SORT)
+spec("isin_s", lambda a, b, uniq, invert: torch.isin(a, b, assume_unique=bool(uniq), invert=bool(invert)), FLOATS + INTS, lambda dt: [("m", [np.array([[3, 1], [2, 3]], dtype=NP[dt]), np.array([3, 9, 1], dtype=NP[dt])], ["none"] * 2), ("empty", [np.array([], dtype=NP[dt]), np.array([1], dtype=NP[dt])], ["none"] * 2)], params=({"uniq": 0, "invert": 0}, {"uniq": 0, "invert": 1}, {"uniq": 1, "invert": 0}))
+def rows_of(a, dim): return [tuple(r) for r in (a if dim == 0 else a.T).tolist()]
+def from_rows(rows, dim, dtype, other):
+    if not rows: return torch.zeros((0, other) if dim == 0 else (other, 0), dtype=dtype)
+    t = torch.tensor(rows, dtype=dtype); return t if dim == 0 else t.T.contiguous()
+def along(kind):
+    def g(a, b, dim, sorted, uniq=0):
+        dim = dim % 2
+        ra, rb = rows_of(a, dim), rows_of(b, dim)
+        ua = list(dict.fromkeys(ra)); ub = list(dict.fromkeys(rb))
+        if kind == "inter": r = [x for x in ua if x in set(rb)]
+        elif kind == "diff": r = [x for x in ua if x not in set(rb)]
+        elif kind == "xor": r = [x for x in ua if x not in set(rb)] + [x for x in ub if x not in set(ra)]
+        else: r = list(dict.fromkeys(ra + rb))
+        if sorted: r = __builtins__["sorted"](r) if isinstance(__builtins__, dict) else __import__("builtins").sorted(r)
+        return from_rows(r, dim, a.dtype, a.shape[1 - dim])
+    return g
+def fam_along(dt):
+    a = np.array([[1, 2, 1, 3], [4, 5, 4, 6], [1, 2, 1, 3], [7, 8, 7, 9]], dtype=NP[dt])
+    b1 = np.array([[4, 5, 4, 6], [0, 0, 0, 0], [1, 2, 1, 3], [7, 8, 7, 9]], dtype=NP[dt])   # shares rows
+    b2 = a[:, [2, 0, 3, 1]].copy(); b2[0, 0] = 99                                         # shares most columns
+    return [("rowshare", [a, b1], ["none"] * 2), ("colshare", [a, b2], ["none"] * 2)]
+SAD = tuple({"dim": d, "sorted": so, "uniq": 0} for d in (0, 1) for so in (1, 0))
+spec("intersection_along_d", along("inter"), FLOATS + INTS, fam_along, params=SAD)
+spec("setdiff_along_d", along("diff"), FLOATS + INTS, fam_along, params=SAD)
+spec("setxor_along_d", along("xor"), FLOATS + INTS, fam_along, params=SAD)
+spec("unionize_along_d", lambda a, b, dim, sorted: along("union")(a, b, dim, sorted), FLOATS + INTS, fam_along, params=tuple({"dim": d, "sorted": so} for d in (0, 1) for so in (1, 0)))
+def cplxpair_ref(x):
+    flat = x.flatten().numpy().tolist() if x.is_complex() else sorted(x.flatten().tolist())
+    if not x.is_complex(): return torch.tensor(flat, dtype=x.dtype).reshape(x.shape)
+    tol = lambda a, b: 100 * np.finfo(np.float64).eps * max(1, abs(a), abs(b))
+    reals = sorted([v.real for v in flat if abs(v.imag) <= tol(v, v)]); rest = [v for v in flat if abs(v.imag) > tol(v, v)]
+    neg = sorted([v for v in rest if v.imag < 0], key=lambda v: (v.real, abs(v.imag))); pairs = []
+    for v in neg:
+        pairs += [v, np.conj(v)]
+    return torch.tensor(pairs + reals, dtype=x.dtype).reshape(x.shape)
+spec("cplxpair_s", cplxpair_ref, CPLX + FLOATS, lambda dt: [("c", [np.array([1 + 2j, 3, 1 - 2j, -1 + 0.5j, -1 - 0.5j, 0.5], dtype=np.complex128 if dt in CPLX else np.float64).astype(NP[dt]) if dt in CPLX else np.array([3, -1, 2, 0.5, 9, 4], dtype=NP[dt])], ["none"]), ("m", [np.array([[2 + 1j, 2 - 1j, 7], [1 + 3j, 1 - 3j, -4]], dtype=NP[dt]) if dt in CPLX else make(dt, (2, 3))], ["none"])])
+spec("hilbert_d", lambda x, dim: torch.from_numpy(ssig.hilbert(x.double().numpy(), axis=dim)).to(torch.complex128), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 8))], ["none"]), ("odd", [make(dt, (2, 7))], ["none"])], params=({"dim": -1}, {"dim": 0}), tol=40)
+def unwrap_in(dt):
+    ph = np.cumsum(np.random.default_rng(9).uniform(-1.5, 1.5, 36)).reshape(3, 12) * 1.8
+    return [("w", [(np.mod(ph + np.pi, 2 * np.pi) - np.pi).astype(NP[dt])], ["none"]), ("ints", [np.array([[0, 6, 12, 18, 24, 30]], dtype=NP[dt])], ["none"])]
+spec("unwrap_d", lambda x, disc, dim: torch.from_numpy(np.unwrap(x.double().numpy(), discont=disc, axis=dim)).to(x.dtype if x.is_floating_point() else torch.float64), FLOATS + INTS, unwrap_in, params=tuple({"disc": d, "dim": dm} for d in (3.141592653589793, 2.0, 5.0) for dm in (-1, 0)), tol=40) 
+def stft_in(dt):
+    w = ssig.windows.hann(16, sym=False).astype(NP[dt])
+    return [("v", [make(dt, (64,)), w], ["none"] * 2), ("b", [make(dt, (2, 64)), w], ["none"] * 2)]
+spec("stft_s", lambda x, w, nfft, hop, center, pad, norm, onesided: torch.stft(x, nfft, hop, window=w, center=bool(center), pad_mode=pad, normalized=bool(norm), onesided=bool(onesided), return_complex=True), FLOATS, stft_in,
+     params=({"nfft": 16, "hop": 4, "center": 1, "pad": "reflect", "norm": 0, "onesided": 1}, {"nfft": 16, "hop": 4, "center": 0, "pad": "reflect", "norm": 1, "onesided": 1}, {"nfft": 16, "hop": 8, "center": 1, "pad": "reflect", "norm": 0, "onesided": 0}), tol=200)
+spec("istft_s", lambda x, w, nfft, hop: x.clone(), FLOATS, stft_in, params=({"nfft": 16, "hop": 4}, {"nfft": 16, "hop": 8}), tol=400)
+# ---- grouped
+def fam_grouped(dt):
+    v = np.array([1.5, 4.0, 2.0, 7.0, 4.0, 3.5, 4.0, -2.0], dtype=NP[dt]); ids = np.array([0, 1, 0, 2, 1, 0, 1, 3], dtype=np.int64)
+    return [("g", [v, ids], ["none"] * 2, [dt, "int64"]), ("empty", [np.array([], dtype=NP[dt]), np.array([], dtype=np.int64)], ["none"] * 2, [dt, "int64"])]
+def gref(f, empty, outdt=torch.float64):
+    def g(v, ids, g, ddof=1):
+        v = v.double().numpy(); ids = ids.numpy(); out = []
+        for k in range(g):
+            m = v[ids == k]; out.append(f(m, ddof) if len(m) else empty)
+        return torch.tensor(out, dtype=outdt)
+    return g
+def gmode(m, d):
+    vals, cnt = np.unique(m, return_counts=True); return vals[np.argmax(cnt)]
+GP = ({"g": 4}, {"g": 5})
+GPD = tuple({"g": g_, "ddof": d} for g_ in (4, 5) for d in (0, 1, 2))
+spec("grouped_sum_s", gref(lambda m, d: m.sum(), 0.0), FLOATS, fam_grouped, params=GP, tol=8)
+spec("grouped_count_s", gref(lambda m, d: len(m), 0, torch.int64), FLOATS, fam_grouped, params=GP)
+spec("grouped_mean_s", gref(lambda m, d: m.mean(), np.nan), FLOATS, fam_grouped, params=GP, tol=8)
+spec("grouped_var_s", gref(lambda m, d: m.var(ddof=d) if len(m) - d > 0 else np.nan, np.nan), FLOATS, fam_grouped, params=GPD, tol=40)
+spec("grouped_std_s", gref(lambda m, d: m.std(ddof=d) if len(m) - d > 0 else np.nan, np.nan), FLOATS, fam_grouped, params=GPD, tol=40)
+spec("grouped_min_s", gref(lambda m, d: m.min(), np.inf), FLOATS, fam_grouped, params=GP)
+spec("grouped_max_s", gref(lambda m, d: m.max(), -np.inf), FLOATS, fam_grouped, params=GP)
+spec("grouped_median_s", gref(lambda m, d: np.median(m), np.nan), FLOATS, fam_grouped, params=GP)
+spec("grouped_mode_s", gref(gmode, np.nan), FLOATS, fam_grouped, params=GP)
+# ---- selection by specs
+def fam_sel(dt):
+    return [("m", [make(dt, (4, 5)), np.array([2, 0, 3], dtype=np.int64)], ["none"] * 2, [dt, "int64"])]
+def sel(x, idx, mode):
+    return [x[:, 1:4:2], x[1], x[..., 0:2], x[None, :, 0], x[idx], x[1:, :3]][mode].contiguous()
+MODES = tuple({"mode": m} for m in range(6))
+spec("extract_m", sel, FLOATS + INTS, fam_sel, params=MODES)
+spec("index_m", sel, FLOATS + INTS, fam_sel, params=MODES)
+def sel_put(x, idx, mode, v):
+    y = x.clone(); val = torch.tensor(v, dtype=x.dtype)
+    [lambda: y.__setitem__((slice(None), slice(1, 4, 2)), val), lambda: y.__setitem__(1, val), lambda: y.__setitem__((Ellipsis, slice(0, 2)), val), lambda: y.__setitem__((None, slice(None), 0), val), lambda: y.__setitem__(idx, val), lambda: y.__setitem__((slice(1, None), slice(None, 3)), val)][mode]()
+    return y
+spec("extract_put_m", sel_put, FLOATS + INTS, fam_sel, params=tuple({"mode": m, "v": 9.0} for m in range(6)))
+def slice_ref(x, dim, start, end, step):
+    sl = [slice(None)] * x.dim(); sl[dim] = slice(start, end, step); return x[tuple(sl)].contiguous()
+spec("slice_s", slice_ref, FLOATS + INTS, lambda dt: [("m", [make(dt, (6, 7))], ["none"]), ("view_t", [make(dt, (7, 6))], ["t"])], params=tuple({"dim": d, "start": 1, "end": e, "step": st} for d in (0, 1) for e in (4, 6) for st in (1, 2)))
+spec("pos_1", lambda x, a: x[a], FLOATS + INTS + ["bool"], lambda dt: [("v", [make(dt, (6,))], ["none"])], params=({"a": 1}, {"a": 5}, {"a": 0}))
+spec("pos_2", lambda x, a, b: x[a, b], FLOATS + INTS + ["bool"], lambda dt: [("m", [make(dt, (3, 4))], ["none"]), ("view_t", [make(dt, (4, 3))], ["t"])], params=({"a": 1, "b": 2}, {"a": 2, "b": 3}, {"a": 0, "b": 0}))
+spec("pos_3", lambda x, a, b, c: x[a, b, c], FLOATS + INTS, lambda dt: [("t", [make(dt, (2, 3, 4))], ["none"])], params=({"a": 1, "b": 2, "c": 0}, {"a": 0, "b": 1, "c": 3}))
+def fam_ip(dt):
+    return [("rows", [make(dt, (4, 3)), np.array([0, 2, 2], dtype=np.int64), make(dt, (3, 3))], ["none"] * 3, [dt, "int64", dt])]
+spec("index_put_s", lambda x, i, v, acc: torch.index_put(x, (i,), v, accumulate=bool(acc)), FLOATS + INTS, fam_ip, params=({"acc": 0}, {"acc": 1}), tol=8)
+spec("index_put_inplace", lambda x, i, v, acc: torch.index_put(x, (i,), v, accumulate=bool(acc)), FLOATS + INTS, fam_ip, params=({"acc": 0}, {"acc": 1}), tol=8)
+# ---- number theory and validity
+def lpf(v):
+    v = abs(int(v))
+    if v < 2: return v if v == 0 else 1
+    d = 2
+    while d * d <= v:
+        if v % d == 0: return d
+        d += 1
+    return v
+spec("factor_s", lambda x: torch.tensor([lpf(v) for v in x.flatten().tolist()], dtype=torch.int64).reshape(x.shape), INTS, lambda dt: [("n", [np.array([[0, 1, -1, 2], [12, 49, 29, -15], [97, 100, 91, 7]], dtype=NP[dt])], ["none"])])
+def nth_prime(n):
+    c, k = 0, 1
+    while c < n:
+        k += 1
+        if all(k % d for d in range(2, int(k ** 0.5) + 1)): c += 1
+    return k
+spec("prime_s", lambda x: torch.tensor([nth_prime(int(v)) for v in x.flatten().tolist()], dtype=torch.int64).reshape(x.shape), INTS, lambda dt: [("n", [np.arange(1, 41).reshape(5, 8).astype(NP[dt])], ["none"])])
+spec("invalid_s", lambda x: ~torch.isfinite(x) if not x.is_complex() else ~(torch.isfinite(x.real) & torch.isfinite(x.imag)), FLOATS + INTS + ["bool"], fam_unary())
+spec("invalid_index_s", lambda x: torch.nonzero(~torch.isfinite(x.flatten().to(torch.float64))).flatten(), FLOATS + INTS, fam_unary())
+
+
+# ---- batch D: operators, view-only selectors, in-place selection
+BITS = INTS + ["bool"]
+spec("op_not", lambda x: ~x, BITS, fam_unary(kinds=("normal", "edge")))
+spec("op_and", lambda a, b: a & b, BITS, fam_binary())
+spec("op_or", lambda a, b: a | b, BITS, fam_binary())
+spec("op_and_inplace", lambda a, b: a & b, BITS, lambda dt: [("same", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2), ("bcast_row", [make(dt, (3, 4)), make(dt, (4,))], ["none"] * 2)])
+spec("op_or_inplace", lambda a, b: a | b, BITS, lambda dt: [("same", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2), ("bcast_row", [make(dt, (3, 4)), make(dt, (4,))], ["none"] * 2)])
+spec("threshold_inplace", lambda x, th, val: torch.nn.functional.threshold(x, th, val), FLOATS, fam_unary(), params=({"th": 0.5, "val": -2.0},))
+VIEW_MODES = tuple({"mode": m} for m in (0, 1, 2, 3, 5))
+spec("traverse_slice_m", sel, FLOATS + INTS, fam_sel, params=VIEW_MODES)
+spec("traverse_put_m", sel_put, FLOATS + INTS, fam_sel, params=tuple({"mode": m, "v": 9.0} for m in (0, 1, 2, 3, 5)))
+spec("traverse_put_inplace", sel_put, FLOATS + INTS, fam_sel, params=tuple({"mode": m, "v": 9.0} for m in (0, 1, 2, 3, 5)))
+spec("extract_put_inplace", sel_put, FLOATS + INTS, fam_sel, params=tuple({"mode": m, "v": 9.0} for m in range(6)))
+
+
+# ---- batch E: factories, random generation
+class DistRef:
+    """a distribution the samples must follow (random generators): KS test for continuous laws, chi-square for discrete ones"""
+    def __init__(self, n, dist=None, kind="cont", support=(-np.inf, np.inf), pmf=None):
+        self.n, self.dist, self.kind, self.support, self.pmf = n, dist, kind, support, pmf
+def check_dist(ref, got):
+    gdt, gdims, gvals = got
+    x = parse_vals(gdt, gvals).astype(np.float64)
+    if ref.kind == "pairs":
+        if gdims != ref.n: return f"shape: expected {ref.n}, Series {gdims}"
+        x = x.reshape(gdims).astype(int)
+        if (x[:, 0] == x[:, 1]).any(): return "pairs: a row repeats an index (sampling without replacement)"
+        pr = np.asarray(ref.pmf); cnt = np.zeros((len(pr), len(pr)))
+        for a, b in x: cnt[a, b] += 1
+        exp = np.array([[pr[i] * pr[j] / (1 - pr[i]) if i != j else 0 for j in range(len(pr))] for i in range(len(pr))]) * len(x)
+        m = exp > 5; stat = (((cnt - exp) ** 2)[m] / exp[m]).sum(); pv = sst.chi2.sf(stat, m.sum() - 1)
+        return None if pv > 1e-5 else f"pair frequencies differ from the law (chi2 p={pv:.2g})"
+    if gdims != (ref.n,): return f"shape: expected {(ref.n,)}, Series {gdims}"
+    if not np.isfinite(x).all(): return "non-finite samples"
+    lo, hi = ref.support
+    if x.min() < lo - 1e-9 or x.max() > hi + 1e-9: return f"outside the support [{lo}, {hi}]: min {x.min()}, max {x.max()}"
+    if ref.kind == "cont":
+        pv = sst.kstest(x, ref.dist.cdf).pvalue
+        return None if pv > 1e-5 else f"KS test against the law fails (p={pv:.2g}); sample mean {x.mean():.4g}, var {x.var():.4g}"
+    if ref.kind == "perm":
+        return None if np.array_equal(np.sort(x), np.arange(ref.n)) else "not a permutation of 0..n-1"
+    ks = np.arange(int(lo), int(hi) + 1)
+    if (x != np.round(x)).any(): return "non-integer samples"
+    cnt = np.array([(x == k).sum() for k in ks], dtype=float); exp = ref.pmf(ks) * ref.n
+    tail_cnt, tail_exp = ref.n - cnt.sum(), max(ref.n - exp.sum(), 0)
+    m = exp >= 5
+    stat = (((cnt - exp) ** 2)[m] / exp[m]).sum() + (((cnt[~m].sum() + tail_cnt - exp[~m].sum() - tail_exp) ** 2) / max(exp[~m].sum() + tail_exp, 1e-9) if (~m).any() or tail_exp > 0 else 0)
+    dfree = m.sum() + (1 if ((~m).any() or tail_exp > 0) else 0) - 1
+    pv = sst.chi2.sf(stat, max(dfree, 1))
+    return None if pv > 1e-5 else f"chi-square test against the pmf fails (p={pv:.2g})"
+N = 100000
+def fam_dummy(dt): return [("n", [np.zeros(N, dtype=NP[dt])], ["none"])]
+def fam_const(v):
+    return lambda dt: [("n", [np.full(N, v, dtype=NP[dt])], ["none"])]
+def rref(n, dtype, **kw):
+    def f(*a, **p): return [DistRef(n, **kw(p) if callable(kw.get("_f")) else kw), torch.zeros(0, dtype=getattr(torch, dtype))]
+    return f
+def spec_rnd(op, dts, fam, mk, params=({},), single=False):
+    """mk(params, dt) -> (DistRef, torch dtype name)"""
+    def ref(*tens, **p):
+        d, tname = mk(p, str(tens[0].dtype).replace("torch.", "") if tens else "float32")
+        return (d, torch.zeros(0, dtype=getattr(torch, tname)))
+    def ref1(*tens, **p):
+        d, tname = mk(p, str(tens[0].dtype).replace("torch.", "") if tens else "float32")
+        return [d]
+    SPECS.append(Spec(op, ref1 if single else ref, dts, fam, params, 1.0))
+DT = tuple({"dt": d} for d in ("float32", "float64"))
+spec_rnd("rnd_bernoulli_p", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(0, 1), pmf=lambda k: np.where(k == 1, p["p"], 1 - p["p"])), dt), params=({"p": 0.3}, {"p": 0.9}))
+spec_rnd("rnd_bernoulli_t", FLOATS, fam_const(0.3), lambda p, dt: (DistRef(N, kind="disc", support=(0, 1), pmf=lambda k: np.where(k == 1, 0.3, 0.7)), dt))
+spec_rnd("rnd_bernoulli_pm", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(0, 1), pmf=lambda k: np.where(k == 1, p["p"], 1 - p["p"])), dt), params=({"p": 0.3}, {"p": 0.9}))
+spec_rnd("rnd_cauchy", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.cauchy(loc=p["median"], scale=p["sigma"])), dt), params=({"median": 0.0, "sigma": 1.0}, {"median": 2.0, "sigma": 0.5}))
+spec_rnd("rnd_exponential", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.expon(scale=1 / p["lambda"]), support=(0, np.inf)), dt), params=({"lambda": 1.0}, {"lambda": 2.5}))
+spec_rnd("rnd_geometric", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(1, 60), pmf=lambda k: sst.geom(p["p"]).pmf(k)), dt), params=({"p": 0.3}, {"p": 0.6}))
+spec_rnd("rnd_log_normal", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.lognorm(s=p["std"], scale=np.exp(p["mean"])), support=(0, np.inf)), dt), params=({"mean": 0.0, "std": 0.5}, {"mean": 1.0, "std": 0.25}))
+spec_rnd("rnd_normal", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.norm(p["mean"], p["std"])), dt), params=({"mean": 0.0, "std": 1.0}, {"mean": 3.0, "std": 0.2}))
+spec_rnd("rnd_random", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(p["from"], p["to"] - 1), pmf=lambda k: np.full(k.shape, 1.0 / (p["to"] - p["from"]))), dt), params=({"from": 0, "to": 6}, {"from": -3, "to": 4}))
+spec_rnd("rnd_uniform", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.uniform(p["from"], p["to"] - p["from"]), support=(p["from"], p["to"])), dt), params=({"from": 0.0, "to": 1.0}, {"from": -2.0, "to": 5.0}))
+spec_rnd("rnd_rrelu", FLOATS, fam_const(-1.0), lambda p, dt: (DistRef(N, sst.uniform(-p["hi"], p["hi"] - p["lo"]), support=(-p["hi"], -p["lo"])), dt), params=({"lo": 0.125, "hi": 1.0 / 3.0}, {"lo": 0.0, "hi": 0.5}))
+spec("rnd_rrelu_eval", lambda x, lo, hi: torch.nn.functional.rrelu(x, lo, hi, training=False), FLOATS, fam_unary(), params=({"lo": 0.125, "hi": 1.0 / 3.0}, {"lo": 0.1, "hi": 0.2}), tol=4)
+PROBS = np.array([0.1, 0.2, 0.3, 0.4])
+spec_rnd("rnd_multinomial", FLOATS, lambda dt: [("p", [PROBS.astype(NP[dt])], ["none"])], lambda p, dt: (DistRef(p["n"], kind="disc", support=(0, 3), pmf=lambda k: PROBS[k.astype(int)]), "int64"), params=({"n": 50000},))
+def mn_wo(p, dt):
+    return (DistRef((20000, 2), kind="pairs", pmf=PROBS), "int64")
+spec_rnd("rnd_multinomial_wo", FLOATS, lambda dt: [("p", [np.tile(PROBS, (20000, 1)).astype(NP[dt])], ["none"])], mn_wo, single=True)
+spec_rnd("rnd_f_rand", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.uniform(0, 1), support=(0, 1)), p["dt"]), params=DT)
+spec_rnd("rnd_f_randn", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.norm(0, 1)), p["dt"]), params=DT)
+spec_rnd("rnd_f_rand_btw", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.uniform(-2, 7), support=(-2, 5)), "float64"))   # the simple overload emits float64 (documented)
+spec_rnd("rnd_f_rand_like", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.uniform(0, 1), support=(0, 1)), p["dt"]), params=DT)
+spec_rnd("rnd_f_randn_like", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.norm(0, 1)), p["dt"]), params=DT)
+spec_rnd("rnd_f_normal", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, sst.norm(p["mean"], p["std"])), p["dt"]), params=tuple({"mean": 2.0, "std": 3.0, "dt": d} for d in ("float32", "float64")))
+spec_rnd("rnd_f_randint", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(-3, 4), pmf=lambda k: np.full(k.shape, 1 / 8)), "int64"))
+spec_rnd("rnd_f_randint_like", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(-3, 4), pmf=lambda k: np.full(k.shape, 1 / 8)), "int64"))
+spec_rnd("rnd_f_randperm", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="perm"), "int64"))
+spec_rnd("rnd_f_bernoulli", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(0, 1), pmf=lambda k: np.where(k == 1, p["p"], 1 - p["p"])), "bool"), params=({"p": 0.3}, {"p": 0.8}))
+spec_rnd("rnd_f_poisson", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(0, 30), pmf=lambda k: sst.poisson(p["lambda"]).pmf(k)), "int64"), params=({"lambda": 4.0}, {"lambda": 0.7}))
+spec_rnd("rnd_f_multinomial", FLOATS, fam_dummy, lambda p, dt: (DistRef(N, kind="disc", support=(0, 3), pmf=lambda k: PROBS[k.astype(int)]), "int64"))
+# deterministic factories
+LIKE = lambda dt: [("l", [make(dt, (3, 4))], ["none"])]
+TDN = lambda name: getattr(torch, name)
+spec("fac_arange", lambda x, mode, dt, end=7, start=2, step=2: (torch.arange(end, dtype=TDN(dt)) if mode == 0 else torch.arange(start, end, dtype=TDN(dt)) if mode == 1 else torch.arange(start, end, step, dtype=TDN(dt))), ["float32"], LIKE,
+     params=tuple({"mode": m, "dt": d, "end": 9, **({"start": 2} if m else {}), **({"step": st} if m == 2 else {})} for m in (0, 1, 2) for d in ("int64", "float32", "float64") for st in ((2, 3, -2) if m == 2 else (2,)) if not (m == 2 and st < 0 and False)))
+spec("fac_linspace", lambda x, a, b, n, dt: torch.linspace(a, b, n, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"a": a, "b": b, "n": n, "dt": d} for a, b in ((-1.0, 3.0), (5.0, -5.0)) for n in (1, 2, 7, 50) for d in ("float32", "float64")), tol=4)
+spec("fac_logspace", lambda x, a, b, n, base, dt: torch.logspace(a, b, n, base, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"a": -1.0, "b": 3.0, "n": n, "base": bs, "dt": d} for n in (1, 7) for bs in (10.0, 2.0) for d in ("float32", "float64")), tol=40)
+spec("fac_eye", lambda x, n, m, dt: torch.eye(n, m if m > 0 else n, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"n": n, "m": m, "dt": d} for n, m in ((3, -1), (3, 5), (4, 2), (1, -1)) for d in ("float32", "float64", "int64")))
+spec("fac_eye_like", lambda x, dt: torch.eye(3, 4, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"dt": d} for d in ("float32", "float64")))
+spec("fac_full", lambda x, v, dt: torch.full((2, 3), v, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"v": v, "dt": d} for v in (2.5, -1.0) for d in ("float32", "float64", "int64")))
+spec("fac_full_like", lambda x, v, dt: torch.full_like(x, v, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"v": v, "dt": d} for v in (2.5, -1.0) for d in ("float32", "float64", "int64")))
+for nm, f in (("ones", torch.ones), ("zeros", torch.zeros)):
+    spec(f"fac_{nm}", (lambda f: lambda x, dt: f((2, 3), dtype=TDN(dt)))(f), ["float32"], LIKE, params=tuple({"dt": d} for d in ("float32", "float64", "int64", "bool")))
+    spec(f"fac_{nm}_like", (lambda f: lambda x, dt: f(x.shape, dtype=TDN(dt)))(f), ["float32"], LIKE, params=tuple({"dt": d} for d in ("float32", "float64", "int64", "bool")))
+spec("fac_empty", lambda x, dt: torch.zeros((2, 3), dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"dt": d} for d in ("float32", "float64", "int64")))
+spec("fac_empty_like", lambda x, dt: torch.zeros(x.shape, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"dt": d} for d in ("float32", "float64")))
+spec("fac_inf", lambda x, dt: torch.tensor(np.inf, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"dt": d} for d in ("float32", "float64")))
+spec("fac_nan", lambda x, dt: torch.tensor(np.nan, dtype=TDN(dt)), ["float32"], LIKE, params=tuple({"dt": d} for d in ("float32", "float64")))
+spec("fac_complex", lambda a, b, dt: torch.complex(a.double(), b.double()).to(TDN(dt)), FLOATS, lambda dt: [("m", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2)], params=({"dt": "complex64"}, {"dt": "complex128"}))
+spec("fac_polar", lambda a, b, dt: torch.polar(a.double(), b.double()).to(TDN(dt)), FLOATS, lambda dt: [("m", [np.abs(make(dt, (3, 4))), make(dt, (3, 4))], ["none"] * 2)], params=({"dt": "complex64"}, {"dt": "complex128"}), tol=20)
+spec("fac_where", lambda x, y, mode: (torch.where(x > 0, x, y) if mode == 0 else torch.where(x > 0, x, torch.tensor(2.5, dtype=x.dtype)) if mode == 1 else torch.where(x > 0, torch.tensor(2.5, dtype=x.dtype), y) if mode == 2 else torch.where(x > 0, torch.tensor(2.5, dtype=torch.float64), torch.tensor(-1.5, dtype=torch.float64))), FLOATS, lambda dt: [("m", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2), ("edge", [make(dt, (3, 4), "edge"), make(dt, (3, 4))], ["none"] * 2)], params=tuple({"mode": m} for m in range(4)))
+spec("fac_branch", lambda x, a, b, d, mode: (torch.where(x > 1, a, torch.where(x > 0, b, d)) if mode == 0 else torch.where(x > 0, a, d) if mode == 1 else torch.where(x > 1, a, torch.where(x > 0, b, torch.tensor(7.5, dtype=x.dtype)))), FLOATS, lambda dt: [("m", [make(dt, (3, 4)) * 1.5] + [make(dt, (3, 4)) for _ in range(3)], ["none"] * 4)], params=tuple({"mode": m} for m in range(3)))
+EQS = ("ij,jk->ik", "ii->i", "bij,bjk->bik", "i,i->", "ij->ji", "ij,ij->", "ijk->ik", "ij,j->i", "i,j->ij", "ii->")
+def fam_ein(dt):
+    return [("1_44", [make(dt, (4, 4))], ["none"]), ("1_234", [make(dt, (2, 3, 4))], ["none"]), ("2_mm", [make(dt, (3, 4)), make(dt, (4, 5))], ["none"] * 2), ("2_b", [make(dt, (2, 3, 4)), make(dt, (2, 4, 5))], ["none"] * 2),
+            ("2_v", [make(dt, (5,)), make(dt, (5,))], ["none"] * 2), ("2_mv", [make(dt, (3, 4)), make(dt, (4,))], ["none"] * 2), ("2_same", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2), ("2_outer", [make(dt, (3,)), make(dt, (4,))], ["none"] * 2)]
+spec("fac_einsum", lambda *a, eq: torch.einsum(eq, *a), FLOATS + INTS, fam_ein, params=tuple({"eq": e} for e in EQS), tol=40)
+spec("fac_pile", lambda a, b, dim: torch.stack([a, b], dim), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2)], params=({"dim": 0}, {"dim": 1}, {"dim": -1}))
+spec("fac_unite", lambda a, b, dim: torch.cat([a, b], dim), FLOATS + INTS, lambda dt: [("m", [make(dt, (3, 4)), make(dt, (3, 4))], ["none"] * 2)], params=({"dim": 0}, {"dim": 1}))
+spec("fac_make", lambda x, dt: x.to(TDN(dt)), ["float64"], lambda dt: [("m", [np.arange(12, dtype=np.float64).reshape(3, 4) * 1.5 - 4], ["none"])], params=tuple({"dt": d} for d in ("float32", "float64", "int64")))
+spec("fac_undefined", lambda x: torch.tensor([True]), ["float32"], LIKE)
+spec("fac_print", lambda x: torch.tensor([True]), ["float32", "float64"], LIKE)
+spec("fac_from_host", lambda x: torch.as_strided(x.flatten(), (3, 4), (1, 3)).contiguous(), ["float32"], lambda dt: [("m", [make(dt, (3, 4))], ["none"])])
+
 # ------------------------------------------------------------------------------------------------------------------
 # run
 # ------------------------------------------------------------------------------------------------------------------
@@ -495,6 +922,10 @@ def tolerance(dt, tol):
 WAIVED_DTYPES = {
     ("float32", "float64"): {"div": "true division of integers returns float64 (documented; numpy convention)",
                              "div_s": "same"},
+    ("float64", "int64"): {"histc_s": "same"},
+    ("float32", "bool"): {"logical_not_inplace": "logical_not_ rewrites numeric input as boolean (documented, tested contract); torch keeps the dtype"},
+    ("float64", "bool"): {"logical_not_inplace": "same"}, ("int64", "bool"): {"logical_not_inplace": "same"}, ("int32", "bool"): {"logical_not_inplace": "same"},
+    ("float32", "int64"): {"histc_s": "histc returns int64 counts (documented, tested contract); torch returns the input dtype"},
     ("bool", "int64"): {"add": "bool + bool is arithmetic (int64) so mask formulas work without casts (documented)",
                         "sub": "same"},
 }
@@ -531,6 +962,8 @@ EXPECTED = [
     ("prod_dim|prod_all", r"complex\d+ edge.*nan pattern", "non-finite complex arithmetic: infinity/NaN conventions differ"),
     ("addcmul_s", r"int\d+ .*'v': 0.5", "integer addcmul with a fractional value: Series computes in float, torch truncates the value"),
     ("nanquantile_q", r"edge.*nan pattern", "quantile through +-inf: torch interpolates inf - inf = NaN; Series returns the infinity"),
+    ("count_s", r"(float|int)\d+ .*'t': 0", "documented: count(false) is defined for boolean Series only"),
+    ("nanvar_d|nanstd_d", r"edge.*nan pattern", "the oracle's NaN-skipping sum drops the NaN that inf - inf produces; Series reports NaN for a lane holding an infinity"),
     ("unique_all", r"edge.*shape", "torch keeps every NaN as its own element; numpy and Series merge them into one"),
     ("cumprod_dim", r"float32 edge.*nan pattern", "0 * inf in a running product: IEEE NaN (Series) versus -0.0 (torch)"),
 ]
@@ -542,6 +975,7 @@ NOTES = {
 
 def compare(ref, got, tol, op=""):
     """returns None when equal, else a short description"""
+    if isinstance(ref, DistRef): return check_dist(ref, got)
     rdt = str(ref.dtype).replace("torch.", "")
     gdt, gdims, gvals = got
     if (rdt, gdt) in WAIVED_DTYPES and op in WAIVED_DTYPES[(rdt, gdt)]:

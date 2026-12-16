@@ -59,7 +59,7 @@ TEST_CASE("special functions preserve floating dtype and reject lossy inplace ca
   REQUIRE(f32.beta(2.0).scalar_type() == ScalarType::Float32);
 
   auto integers = pluss::make_series({0, 1});
-  REQUIRE(integers.sinc().scalar_type() == ScalarType::Float64);
+  REQUIRE(integers.sinc().scalar_type() == ScalarType::Float32);  // integers promote to the default float type, as in ATen
   REQUIRE_THROWS(integers.digamma_());
   REQUIRE_THROWS(integers.erfinv_());
   REQUIRE_THROWS(integers.i0_());

@@ -5579,7 +5579,7 @@ Series& masked_scatter_(Series& a, const Series& mask, const Series& src) {
     const Series mm_flat = mask.expand(shape, true).contiguous().reshape(std::span<const std::int64_t>(flat_shape.data(), flat_shape.size()));
     const Series nz2d = nonzero(mm_flat);
     const std::int64_t count = nz2d.numel();
-    PLUSS_CHECK(src.numel() == count, "masked_scatter_: src numel must match number of True in mask");
+    PLUSS_CHECK(src.numel() >= count, "masked_scatter_: source has fewer elements than the mask chooses");
     if (count == 0) {
       return a;
     }
@@ -5603,7 +5603,7 @@ Series& masked_scatter_(Series& a, const Series& mask, const Series& src) {
     for (std::int64_t i = 0; i < n; ++i) {
       if (mp[i]) ++count;
     }
-    PLUSS_CHECK(src.numel() == count, "masked_scatter_: src numel must match number of True in mask");
+    PLUSS_CHECK(src.numel() >= count, "masked_scatter_: source has fewer elements than the mask chooses");
     auto ss = src.contiguous().to(target.scalar_type());
 
     const auto item = target.dtype().itemsize;
@@ -8417,6 +8417,7 @@ Series Series::tanh() const { return ops_internal::tanh(*this); }
 Series& Series::exp_() { return assign_direct_inplace_(*this, exp()); }
 Series& Series::log_() { return assign_direct_inplace_(*this, log()); }
 Series& Series::sqrt_() { return assign_direct_inplace_(*this, sqrt()); }
+Series& Series::abs2_() { return assign_direct_inplace_(*this, abs2()); }
 Series& Series::sin_() { return assign_direct_inplace_(*this, sin()); }
 Series& Series::cos_() { return assign_direct_inplace_(*this, cos()); }
 Series& Series::tanh_() { return assign_direct_inplace_(*this, tanh()); }
@@ -10473,10 +10474,13 @@ Series Series::grouped_var(
     counts = counts.to(values.platform());
   }
   auto sums = pluss::codem::factory::zeros({group_count}, values.scalar_type(), platform()).scatter_add(0, ids, values);
-  auto squared_sums =
-      pluss::codem::factory::zeros({group_count}, values.scalar_type(), platform()).scatter_add(0, ids, values * values);
-  return ((squared_sums - (sums * sums / counts)) /
-          (counts - static_cast<double>(ddof))).clamp_min(0.0);
+  // Two passes (deviations from the group mean) so a large common offset does not cancel the variance away.
+  const auto means = sums / counts;
+  const auto dev = values - means.index_select(0, ids);
+  const auto dev_sq = pluss::codem::factory::zeros({group_count}, values.scalar_type(), platform()).scatter_add(0, ids, dev * dev);
+  const auto denom = counts - static_cast<double>(ddof);
+  // A group with no more members than ddof has no variance estimate: NaN.
+  return (dev_sq / denom).where(denom.gt(0.0), std::numeric_limits<double>::quiet_NaN());
 }
 
 Series Series::grouped_std(

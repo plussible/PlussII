@@ -124,3 +124,57 @@ TEST_CASE("series parity: empty inner dimension and 0-d inputs", "[series][parit
   CHECK(s.flip(0).dim() == 0);
   CHECK(s.transpose(0, -1).dim() == 0);
 }
+
+TEST_CASE("series parity: Bessel functions of real order stay accurate at large and small arguments", "[series][parity][bessel]") {
+  const auto x = pluss::make_series(std::vector<double>{50.0}, {1});
+  CHECK_THAT(x.besselj(2.5).host<double>()[0], WithinAbs(0.023037219509625534, 1e-12));
+  CHECK_THAT(x.bessely(2.5).host<double>()[0], WithinAbs(0.11053044455625438, 1e-12));
+  const double pi = 3.14159265358979323846;
+  const auto small = pluss::make_series(std::vector<double>{0.001}, {1});
+  const double k_half = std::sqrt(pi / (2.0 * 0.001)) * std::exp(-0.001);  // K_{1/2}(x) has a closed form
+  CHECK_THAT(small.besselk(0.5).host<double>()[0] / k_half, WithinAbs(1.0, 1e-12));
+  const auto ten = pluss::make_series(std::vector<double>{10.0}, {1});
+  const double i_half = std::sqrt(2.0 / (pi * 10.0)) * std::sinh(10.0);  // I_{1/2}(x) has a closed form
+  CHECK_THAT(ten.besseli(0.5).host<double>()[0] / i_half, WithinAbs(1.0, 1e-12));
+}
+
+TEST_CASE("series parity: grouped variance is two-pass and NaN when the group is no larger than ddof", "[series][parity]") {
+  const auto v = pluss::make_series(std::vector<double>{1e8 + 1.0, 1e8 + 3.0, 1e8 + 2.0, 5.0}, {4});
+  const auto ids = pluss::make_series(std::vector<std::int64_t>{0, 0, 0, 1}, {4});
+  const auto var1 = v.grouped_var(ids, 3, 1).host<double>();
+  CHECK_THAT(var1[0], WithinAbs(1.0, 1e-9));  // large common offset does not cancel the variance
+  CHECK(std::isnan(var1[1]));                  // one member, ddof 1
+  CHECK(std::isnan(var1[2]));                  // empty group
+  CHECK(std::isnan(v.grouped_var(ids, 3, 2).host<double>()[1]));
+  CHECK_THAT(v.grouped_var(ids, 3, 0).host<double>()[1], WithinAbs(0.0, 1e-12));
+}
+
+TEST_CASE("series parity: selection and in-place edge cases", "[series][parity]") {
+  auto tall = pluss::series::zeros({7, 3}, pluss::ScalarType::Float32);
+  tall.fill_diagonal_(7.0, true);
+  const auto t = tall.host<float>();
+  CHECK(t[12] == 7.0f);   // row 4, column 0: the wrapped diagonal restarts after one skipped row
+  CHECK(t[9] == 0.0f);    // row 3 is skipped
+  const auto base = pluss::make_series(std::vector<float>{0, 0, 0, 0}, {4});
+  const auto mask = pluss::make_series(std::vector<double>{1, 0, 1, 0}, {4}).to(pluss::ScalarType::Bool);
+  const auto src = pluss::make_series(std::vector<float>{5, 6, 7, 8}, {4});
+  const auto scattered = base.masked_scatter(mask, src).host<float>();  // a longer source is allowed
+  CHECK(scattered == std::vector<float>{5, 0, 6, 0});
+  const auto idx = pluss::make_series(std::vector<std::int64_t>{0, 0, 0}, {3});
+  const auto vals = pluss::make_series(std::vector<std::int64_t>{-3, -4, -4}, {3});
+  const auto z = pluss::make_series(std::vector<std::int64_t>{0}, {1});
+  CHECK(z.scatter_reduce(0, idx, vals, "mean", true).host<std::int64_t>()[0] == -3);  // floor(-11 / 4)
+  const auto zero_d = pluss::make_series(std::vector<float>{-2.0f}, {1}).sum();
+  CHECK(zero_d.prelu(0.25).dim() == 0);
+}
+
+TEST_CASE("series parity: statistics and transforms of float32 return float32", "[series][parity]") {
+  const auto x = pluss::make_series(std::vector<float>{1, 2, 4, 8, 16, 3}, {2, 3});
+  CHECK(std::string(x.stat.kurtosis(1).dtype().name) == "float32");
+  CHECK(std::string(x.stat.center(1).dtype().name) == "float32");
+  CHECK(std::string(x.dct().dtype().name) == "float32");
+  CHECK(std::string(x.nanvar(1).dtype().name) == "float32");
+  CHECK(std::string(x.abs2().dtype().name) == "float32");
+  auto y = x.clone(); y.abs2_();
+  CHECK(y.host<float>()[0] == 1.0f);
+}

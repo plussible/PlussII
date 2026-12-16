@@ -786,13 +786,17 @@ public:
     Series nanstd(std::int64_t dim, bool keepdim = false) const {
       return pluss::subsp::stats::nanstd(self(), dim, keepdim);
     }
-    Series skewness() const { return pluss::subsp::stats::skewness(self()); }
-    Series skewness(std::int64_t dim) const {
-      return pluss::subsp::stats::skewness(self(), dim);
+    // float32 in, float32 out: the statistic is computed in double and rounded back.
+    static Series float_like_(const Series &in, Series r) {
+      return (in.scalar_type() == ScalarType::Float32 && r.scalar_type() == ScalarType::Float64) ? r.to(ScalarType::Float32) : r;
     }
-    Series kurtosis() const { return pluss::subsp::stats::kurtosis(self()); }
+    Series skewness() const { return float_like_(self(), pluss::subsp::stats::skewness(self())); }
+    Series skewness(std::int64_t dim) const {
+      return float_like_(self(), pluss::subsp::stats::skewness(self(), dim));
+    }
+    Series kurtosis() const { return float_like_(self(), pluss::subsp::stats::kurtosis(self())); }
     Series kurtosis(std::int64_t dim) const {
-      return pluss::subsp::stats::kurtosis(self(), dim);
+      return float_like_(self(), pluss::subsp::stats::kurtosis(self(), dim));
     }
 
     // Distribution helpers (kept on stat surface; not on core Series surface).
@@ -886,14 +890,14 @@ public:
     Series normr() const { return pluss::subsp::stats::normr(self()); }
     Series normc() const { return pluss::subsp::stats::normc(self()); }
     Series standardize() const {
-      return pluss::subsp::stats::standardize(self());
+      return float_like_(self(), pluss::subsp::stats::standardize(self()));
     }
     Series standardize(std::int64_t dim) const {
-      return pluss::subsp::stats::standardize(self(), dim);
+      return float_like_(self(), pluss::subsp::stats::standardize(self(), dim));
     }
-    Series center() const { return pluss::subsp::stats::center(self()); }
+    Series center() const { return float_like_(self(), pluss::subsp::stats::center(self())); }
     Series center(std::int64_t dim) const {
-      return pluss::subsp::stats::center(self(), dim);
+      return float_like_(self(), pluss::subsp::stats::center(self(), dim));
     }
 
     // Pairwise stats (require one peer Series either bound via stat(peer) or
@@ -1948,6 +1952,7 @@ public:
   Series &log_();
   Series sqrt() const;
   Series &sqrt_();
+  Series &abs2_();
   Series sin() const;
   Series &sin_();
   Series cos() const;

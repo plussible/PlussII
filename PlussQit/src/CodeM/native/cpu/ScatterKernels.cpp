@@ -197,7 +197,13 @@ static void scatter_reduce_impl_contig(Series& a, std::int64_t dim, const Series
   if (reduce_mean) {
     for (std::int64_t i = 0; i < a.numel(); ++i) {
       const std::int64_t c = std::max<std::int64_t>(1, counts[static_cast<std::size_t>(i)]);
-      ap[i] = ap[i] / static_cast<T>(c);
+      if constexpr (std::is_integral_v<T>) {  // integer mean rounds toward minus infinity, as in ATen
+        T q = static_cast<T>(ap[i] / static_cast<T>(c));
+        if ((ap[i] % static_cast<T>(c) != 0) && ((ap[i] < 0) != (c < 0))) --q;
+        ap[i] = q;
+      } else {
+        ap[i] = ap[i] / static_cast<T>(c);
+      }
     }
   }
 }

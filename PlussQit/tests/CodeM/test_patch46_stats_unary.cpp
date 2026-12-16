@@ -20,7 +20,7 @@ TEST_CASE("var/std run", "[stats]") {
   REQUIRE(s0.sizes()[1] == 1);
 
   auto singleton_lanes = pluss::make_series(std::vector<float>{1, 2}, {2, 1});
-  REQUIRE_THROWS(singleton_lanes.var(1, true));
+  REQUIRE(std::isnan(singleton_lanes.var(1, true).host<float>()[0]));  // one element has no sample variance: NaN, as in ATen
 }
 
 TEST_CASE("stat accessor matches dimensional statistics surface", "[stats]") {
