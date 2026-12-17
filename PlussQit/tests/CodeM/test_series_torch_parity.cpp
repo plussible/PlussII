@@ -279,3 +279,28 @@ TEST_CASE("series parity: MPS keeps NaN, handles infinities and keeps dtypes in 
   CHECK(std::string(i.erf().dtype().name) == "float32");
   CHECK(i.median().to(cpu).item<std::int32_t>() == 2);
 }
+
+TEST_CASE("series parity: MPS integer elementwise, int64 scatter sums, mean and prod reductions, indexing", "[series][parity][mps]") {
+  if (!pluss::mps::is_ready()) { SUCCEED("MPS runtime unavailable"); return; }
+  const auto mps = pluss::Platform::MPS;
+  const auto cpu = pluss::Platform::CPU;
+  const auto i = pluss::make_series(std::vector<std::int64_t>{0, 1, 4}, {3}).to(mps);
+  CHECK(std::string(i.exp().dtype().name) == "float32");
+  CHECK(i.reciprocal().to(cpu).host<float>()[1] == 1.0f);
+
+  const std::int64_t big = 3000000000LL;  // the sum needs the carry between the two halves of an int64
+  const auto base = pluss::make_series(std::vector<std::int64_t>{big, -5}, {2}).to(mps);
+  const auto at = pluss::make_series(std::vector<std::int64_t>{0, 0, 1}, {3}).to(mps);
+  const auto src = pluss::make_series(std::vector<std::int64_t>{big, 1, 3}, {3}).to(mps);
+  CHECK(base.scatter_add(0, at, src).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{2 * big + 1, -2});
+  CHECK(base.scatter_reduce(0, at, src, "amax", true).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{big, 3});
+
+  const auto a = pluss::make_series(std::vector<std::int32_t>{10, -3}, {2}).to(mps);
+  const auto s = pluss::make_series(std::vector<std::int32_t>{2, 5, -4}, {3}).to(mps);
+  CHECK(a.scatter_reduce(0, at, s, "mean", true).to(cpu).host<std::int32_t>() == std::vector<std::int32_t>{5, -4});  // floor
+  CHECK(a.scatter_reduce(0, at, s, "prod", true).to(cpu).host<std::int32_t>() == std::vector<std::int32_t>{100, 12});
+
+  const auto m = pluss::make_series(std::vector<float>{1, 2, 3, 4, 5, 6}, {3, 2}).to(mps);
+  const auto rows = pluss::make_series(std::vector<std::int64_t>{2, 0}, {2}).to(mps);
+  CHECK(m.index({pluss::codem::ExtractSpec(rows)}).to(cpu).host<float>() == std::vector<float>{5, 6, 1, 2});
+}

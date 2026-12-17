@@ -165,6 +165,19 @@ __device__ float unary_apply_<float>(native::cpu::UnaryOpId op, float x) {
 template <typename T>
 __device__ bool is_nan_(T x) { return x != x; }
 
+// Exact and wrapping, as the CPU kernel: through double a large power would lose its low digits and saturate.
+template <typename T>
+__device__ T integer_pow_(T x, T y) {
+  if constexpr (std::is_signed_v<T>) {
+    if (y < 0) return x == 1 ? T(1) : x == static_cast<T>(-1) ? static_cast<T>((y & 1) ? -1 : 1) : T(0);
+  }
+  std::uint64_t acc = 1, base = static_cast<std::uint64_t>(x), exp = static_cast<std::uint64_t>(y);
+  for (; exp > 0; exp >>= 1, base *= base) {
+    if (exp & 1) acc *= base;
+  }
+  return static_cast<T>(acc);
+}
+
 // maximum and minimum pass a NaN on, as the CPU kernels do.
 template <typename T>
 __device__ T binary_apply_(native::cpu::BinaryOpId op, T a, T b) {
@@ -178,6 +191,7 @@ __device__ T binary_apply_(native::cpu::BinaryOpId op, T a, T b) {
     case native::cpu::BinaryOpId::Div:
       return static_cast<T>(a / b);
     case native::cpu::BinaryOpId::Pow:
+      if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>) return integer_pow_(a, b);
       return static_cast<T>(pow(static_cast<double>(a), static_cast<double>(b)));
     case native::cpu::BinaryOpId::Maximum:
       return is_nan_(a) ? a : is_nan_(b) ? b : a < b ? b : a;
@@ -365,8 +379,10 @@ void clamp_(const Series& a, double low, double high, Series& out) {
     step.at(i, at);
     const T x = in[at[0]];
     // A NaN stays NaN. The bounds are compared in double, so an infinite bound is no bound for an integer type.
-    const double v = static_cast<double>(x);
-    to[i] = v < low ? static_cast<T>(low) : v > high ? static_cast<T>(high) : x;
+    // min(max(x, low), high): with low above high every number becomes high.
+    const bool under = static_cast<double>(x) < low;
+    const T raised = under ? static_cast<T>(low) : x;
+    to[i] = (under ? low : static_cast<double>(x)) > high ? static_cast<T>(high) : raised;
   });
 }
 

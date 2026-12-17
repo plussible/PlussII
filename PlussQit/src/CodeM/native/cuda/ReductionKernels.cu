@@ -154,7 +154,7 @@ bool numbers_(Fold fold, bool mean, const Series& a, std::int64_t dim, Series& o
 }
 
 bool numbers_(Fold fold, bool mean, const Series& a, Series& out) {
-  return a.numel() > 0 && numbers_(fold, mean, flat_(a), 0, out);
+  return numbers_(fold, mean, flat_(a), 0, out);  // of nothing: the fold's identity (and NaN for a mean)
 }
 
 bool logical_(Fold fold, const Series& a, std::int64_t dim, Series& out) {

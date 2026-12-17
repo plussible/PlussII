@@ -1689,7 +1689,13 @@ Series sqrt(const Series& a) {
   maybe_link_unary_rule_(out, a, "sqrt", autodiff_unary::Rule::Sqrt);
   return out;
 }
+// Integer and boolean input to a float function runs in float32 on MPS, the CPU's result dtype.
+static bool mps_int_input_(const Series& a) {
+  return a.platform() == Platform::MPS && (a.scalar_type() == ScalarType::Bool || dtype_of(a.scalar_type()).is_integral());
+}
+
 Series exp(const Series& a) {
+  if (mps_int_input_(a)) return exp(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
     const bool supported =
@@ -1708,6 +1714,7 @@ Series exp(const Series& a) {
   return out;
 }
 Series log(const Series& a) {
+  if (mps_int_input_(a)) return log(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
     const bool supported =
@@ -1860,6 +1867,7 @@ Series signbit(const Series& a) {
 }
 
 Series sin(const Series& a) {
+  if (mps_int_input_(a)) return sin(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
     const bool supported =
@@ -1878,6 +1886,7 @@ Series sin(const Series& a) {
   return out;
 }
 Series cos(const Series& a) {
+  if (mps_int_input_(a)) return cos(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
     const bool supported =
@@ -1896,6 +1905,7 @@ Series cos(const Series& a) {
   return out;
 }
 Series tanh(const Series& a) {
+  if (mps_int_input_(a)) return tanh(a.to(ScalarType::Float32));
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
     const bool supported =
@@ -1915,6 +1925,7 @@ Series tanh(const Series& a) {
 }
 
 Series tan(const Series& a) {
+  if (mps_int_input_(a)) return tan(a.to(ScalarType::Float32));
   if (a.platform() == Platform::MPS) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     const bool supported =
@@ -1931,6 +1942,7 @@ Series tan(const Series& a) {
   return out;
 }
 Series asin(const Series& a) {
+  if (mps_int_input_(a)) return asin(a.to(ScalarType::Float32));
   if (a.platform() == Platform::MPS) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     const bool supported =
@@ -1947,6 +1959,7 @@ Series asin(const Series& a) {
   return out;
 }
 Series acos(const Series& a) {
+  if (mps_int_input_(a)) return acos(a.to(ScalarType::Float32));
   if (a.platform() == Platform::MPS) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     const bool supported =
@@ -1963,6 +1976,7 @@ Series acos(const Series& a) {
   return out;
 }
 Series atan(const Series& a) {
+  if (mps_int_input_(a)) return atan(a.to(ScalarType::Float32));
   if (a.platform() == Platform::MPS) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     const bool supported =
@@ -1979,6 +1993,7 @@ Series atan(const Series& a) {
   return out;
 }
 Series sinh(const Series& a) {
+  if (mps_int_input_(a)) return sinh(a.to(ScalarType::Float32));
   if (a.platform() == Platform::MPS) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     const bool supported =
@@ -1995,6 +2010,7 @@ Series sinh(const Series& a) {
   return out;
 }
 Series cosh(const Series& a) {
+  if (mps_int_input_(a)) return cosh(a.to(ScalarType::Float32));
   if (a.platform() == Platform::MPS) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     const bool supported =
@@ -2022,6 +2038,7 @@ Series expm1(const Series& a) {
   return out;
 }
 Series reciprocal(const Series& a) {
+  if (mps_int_input_(a)) return reciprocal(a.to(ScalarType::Float32));
   if (a.platform() == Platform::MPS) {
     Series out = pluss::codem::factory::empty(a.sizes(), a.scalar_type(), a.platform());
     const bool supported =
@@ -2682,7 +2699,7 @@ Series mps_int_floor_divide(const Series& a, const Series& b) {
 
 Series sum(const Series& a) {
   PLUSS_CHECK(a.defined(), "sum: undefined");
-  if (a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+  if ((a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
     return sum(a.to(ScalarType::Int64));  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
@@ -2765,7 +2782,7 @@ Series sum(const Series& a) {
 Series sum(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "sum: undefined");
   if (a.dim() == 0) {
-    const bool widen_int = a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool ||
+    const bool widen_int = (a.scalar_type() == ScalarType::Bool ||
                            (dtype_of(a.scalar_type()).is_integral() && a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64));
     Series out = widen_int ? a.to(ScalarType::Int64) : a.clone();
     maybe_link_unary_op_(out, a, [](const Series& g) { return g; });
@@ -2775,7 +2792,7 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
   if (aa.scalar_type() == ScalarType::Bool) {
     // Bool sum is a count reduction.
     aa = aa.to(ScalarType::Int64);
-  } else if (aa.platform() != Platform::CUDA && dtype_of(aa.scalar_type()).is_integral() && aa.scalar_type() != ScalarType::Int64 &&
+  } else if (dtype_of(aa.scalar_type()).is_integral() && aa.scalar_type() != ScalarType::Int64 &&
              aa.scalar_type() != ScalarType::UInt64) {
     aa = aa.to(ScalarType::Int64);  // integer sums accumulate and return int64, as in ATen
   }
@@ -2902,7 +2919,7 @@ Series sum(const Series& a, std::int64_t dim, bool keepdim) {
 
 Series prod(const Series& a) {
   PLUSS_CHECK(a.defined(), "prod: undefined");
-  if (a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+  if ((a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
     return prod(a.to(ScalarType::Int64));  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
@@ -2946,7 +2963,7 @@ Series prod(const Series& a) {
 
 Series prod(const Series& a, std::int64_t dim, bool keepdim) {
   PLUSS_CHECK(a.defined(), "prod: undefined");
-  if (a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+  if ((a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64 && a.scalar_type() != ScalarType::UInt64)))
     return prod(a.to(ScalarType::Int64), dim, keepdim);  // integer sums and products return int64, as in ATen
   if (a.dim() == 0) {
@@ -4384,6 +4401,7 @@ Series& scatter_(Series& a, std::int64_t dim, const Series& index, const Series&
 }
 
 static native::mps::ScatterReduceOp mps_scatter_reduce_op_(const std::string& reduce) {
+  if (reduce == "prod") return native::mps::ScatterReduceOp::Prod;
   if (reduce == "sum") return native::mps::ScatterReduceOp::Sum;
   if (reduce == "amax") return native::mps::ScatterReduceOp::AMax;
   if (reduce == "amin") return native::mps::ScatterReduceOp::AMin;
@@ -4682,6 +4700,22 @@ Series& scatter_add_(Series& a, std::int64_t dim, const Series& index, const Ser
   native::cpu::scatter_add_inplace(a, dim, index, src);
   return a;
 }
+// MPS mean: the sum and the number of contributions, both from the device add kernels; integers round toward minus
+// infinity, and a slot nothing reached keeps its own value, as on the CPU.
+static Series mps_scatter_mean_(const Series& a, std::int64_t dim, const Series& index, const Series& src, ScalarType out_dt,
+                                bool include_self) {
+  series_tape::DisableGrad no_grad;
+  const Series idx = (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).contiguous();
+  const Series own = a.to(out_dt).contiguous();
+  const Series zeros = pluss::codem::factory::zeros(a.sizes(), out_dt).to(a.platform());
+  const Series total = scatter_add(include_self ? own : zeros, dim, idx, src.expand(idx.sizes(), true).to(out_dt).contiguous());
+  const Series reached = scatter_add(pluss::codem::factory::zeros(a.sizes(), ScalarType::Int32).to(a.platform()), dim, idx,
+                                     pluss::codem::factory::ones(idx.sizes(), ScalarType::Int32).to(a.platform()));
+  const Series count = reached.to(out_dt).add(include_self ? 1.0 : 0.0);
+  const Series divisor = maximum(count, scalar_like_(count, 1.0));
+  const Series mean = dtype_of(out_dt).is_integral() ? mps_int_floor_divide(total, divisor) : div(total, divisor);
+  return where(gt(reached, scalar_like_(reached, 0.0)), mean, own);
+}
 Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, const Series& src, const std::string& reduce, bool include_self) {
   require_same_platform(a, index, "scatter_reduce");
   require_same_platform(a, src, "scatter_reduce");
@@ -4689,15 +4723,18 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
     const bool strict_native = !mps_cpu_fallback_enabled_();
-    if (reduce == "mean" || reduce == "prod") {
-      if (strict_native) {
-        require_mps_native_dispatch_supported_("scatter_reduce");
-      }
-      const Series idx_cpu =
-          (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).contiguous().to(Platform::CPU);
-      const Series src_cpu = src.expand(index.sizes(), true).to(out_dt).contiguous().to(Platform::CPU);
-      const Series a_cpu = a.to(out_dt).contiguous().to(Platform::CPU);
-      out = native::cpu::scatter_reduce(a_cpu, dim, idx_cpu, src_cpu, reduce, include_self).to(Platform::MPS);
+    if (reduce == "mean") {
+      out = mps_scatter_mean_(a, dim, index, src, out_dt, include_self);
+      maybe_link_scatter_reduce_(out, a, dim, index, src, reduce, include_self);
+      return out;
+    }
+    if (out_dt == ScalarType::Int64 && reduce != "sum") {
+      // Metal has no 64-bit atomic maximum, minimum or product: these run on the host.
+      const Series out_cpu = native::cpu::scatter_reduce(a.to(out_dt).contiguous().to(Platform::CPU), dim,
+                                                         index.to(ScalarType::Int64).contiguous().to(Platform::CPU),
+                                                         src.expand(index.sizes(), true).to(out_dt).contiguous().to(Platform::CPU),
+                                                         reduce, include_self);
+      out = out_cpu.to(Platform::MPS);
       maybe_link_scatter_reduce_(out, a, dim, index, src, reduce, include_self);
       return out;
     }
@@ -4756,15 +4793,13 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
     const bool strict_native = !mps_cpu_fallback_enabled_();
-    if (reduce == "mean" || reduce == "prod") {
-      if (strict_native) {
-        require_mps_native_dispatch_supported_("scatter_reduce");
-      }
-      const Series idx_cpu =
-          (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).contiguous().to(Platform::CPU);
-      const Series src_cpu = src.expand(index.sizes(), true).to(out_dt).contiguous().to(Platform::CPU);
-      const Series a_cpu = a.to(out_dt).contiguous().to(Platform::CPU);
-      out = native::cpu::scatter_reduce(a_cpu, dim, idx_cpu, src_cpu, reduce, include_self, has_initial, initial).to(Platform::MPS);
+    if (reduce == "mean" || (out_dt == ScalarType::Int64 && reduce != "sum")) {
+      // mean with an explicit initial is rejected by the CPU kernel; int64 amax, amin and prod have no device atomics.
+      const Series out_cpu = native::cpu::scatter_reduce(a.to(out_dt).contiguous().to(Platform::CPU), dim,
+                                                         index.to(ScalarType::Int64).contiguous().to(Platform::CPU),
+                                                         src.expand(index.sizes(), true).to(out_dt).contiguous().to(Platform::CPU),
+                                                         reduce, include_self, has_initial, initial);
+      out = out_cpu.to(Platform::MPS);
       maybe_link_scatter_reduce_(out, a, dim, index, src, reduce, include_self);
       return out;
     }
@@ -4792,6 +4827,7 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
         if (reduce == "sum") out = add(out, aa);
         else if (reduce == "amax") out = maximum(out, aa);
         else if (reduce == "amin") out = minimum(out, aa);
+        else if (reduce == "prod") out = mul(out, aa);
         else PLUSS_FAIL("scatter_reduce: unsupported reduce (expected sum|amax|amin)");
       }
       const Series ss = src.expand(idx.sizes(), true).to(out_dt).contiguous();
@@ -4811,6 +4847,7 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
           if (reduce == "sum") out_f = add(out_f, aa_f);
           else if (reduce == "amax") out_f = maximum(out_f, aa_f);
           else if (reduce == "amin") out_f = minimum(out_f, aa_f);
+          else if (reduce == "prod") out_f = mul(out_f, aa_f);
           else PLUSS_FAIL("scatter_reduce: unsupported reduce (expected sum|amax|amin)");
         }
         const Series ss_f = src.expand(idx.sizes(), true).to(ScalarType::Float32).contiguous();
@@ -5741,7 +5778,7 @@ static std::int64_t read_i64_element(const Series& x, std::int64_t i) {
 }
 
 Series unique(const Series& a, bool sorted) {
-  if (a.platform() != Platform::CUDA && (a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
+  if ((a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64)))  // the values keep the input's integer dtype (as ATen)
     return unique(a.to(ScalarType::Int64), sorted).to(a.scalar_type());
   if (a.platform() == Platform::CUDA) {
@@ -8901,6 +8938,14 @@ Series Series::index(pluss::msharp::RangeView::Of<ExtractSpec> specs) const {
     return indices;
   };
   auto run_index = [&](const std::vector<Series>& indices) -> Series {
+    if (platform() == Platform::MPS && !indices.empty() && indices[0].defined() && dim() > 0 &&
+        indices[0].scalar_type() != ScalarType::Bool &&
+        std::none_of(indices.begin() + 1, indices.end(), [](const Series& s) { return s.defined(); })) {
+      // One integer index over the first dimension is index_select, reshaped to the index's shape: a device gather.
+      std::vector<std::int64_t> shape(indices[0].sizes().begin(), indices[0].sizes().end());
+      shape.insert(shape.end(), sizes().begin() + 1, sizes().end());
+      return index_select(0, indices[0].contiguous().reshape(std::vector<std::int64_t>{-1})).reshape(shape);
+    }
     if (platform() == Platform::MPS) require_mps_native_dispatch_supported_("gather");
     else if (platform() != Platform::CUDA) require_backend_dispatch_supported_(platform(), "index");
     Series out = pluss::codem::native::cpu::index(*this, indices);
@@ -10115,7 +10160,7 @@ Series Series::cumsum(std::int64_t dim, bool keepdim) const {
   PLUSS_CALL_GUARD();
   ops_internal::PlatformScope platform_scope{platform()};
   (void)keepdim; // same shape output; keepdim for API parity
-  if (platform() != Platform::CUDA && (scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
+  if ((scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
       scalar_type() != ScalarType::Int64 && scalar_type() != ScalarType::UInt64)))  // integer scans return int64, as in ATen
     return this->to(ScalarType::Int64).cumsum(dim, keepdim);
   if (this->dim() == 0 && (dim == 0 || dim == -1)) {  // a 0-d input scans as one element (as ATen)
@@ -10334,7 +10379,7 @@ Series Series::cumprod(std::int64_t dim, bool keepdim) const {
   PLUSS_CALL_GUARD();
   ops_internal::PlatformScope platform_scope{platform()};
   (void)keepdim;
-  if (platform() != Platform::CUDA && (scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
+  if ((scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
       scalar_type() != ScalarType::Int64 && scalar_type() != ScalarType::UInt64)))  // integer scans return int64, as in ATen
     return this->to(ScalarType::Int64).cumprod(dim, keepdim);
   if (this->dim() == 0 && (dim == 0 || dim == -1)) {  // a 0-d input scans as one element (as ATen)

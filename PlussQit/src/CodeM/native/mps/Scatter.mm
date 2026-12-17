@@ -205,6 +205,55 @@ kernel void scatter_set_c64_i64(
   out[off] = src[gid];
 }
 
+kernel void scatter_add_i64_i64(
+    const device long* src [[buffer(0)]],
+    const device long* index [[buffer(1)]],
+    device long* out [[buffer(2)]],
+    constant ScatterMeta& meta [[buffer(3)]],
+    uint gid [[thread_position_in_grid]]) {
+  const ulong off = out_offset_from_src_gid(static_cast<ulong>(gid), meta, index);
+  if (off == kBadOffset) return;
+  // Metal has no 64-bit atomic add: add the low words, then carry into the high words. The sum wraps modulo 2^64.
+  device atomic_uint* words = reinterpret_cast<device atomic_uint*>(out + off);
+  const ulong v = static_cast<ulong>(src[gid]);
+  const uint low = static_cast<uint>(v);
+  const uint before = atomic_fetch_add_explicit(words, low, memory_order_relaxed);
+  const uint carry = (before + low) < before ? 1u : 0u;
+  atomic_fetch_add_explicit(words + 1, static_cast<uint>(v >> 32) + carry, memory_order_relaxed);
+}
+
+kernel void scatter_prod_f32_i64(
+    const device float* src [[buffer(0)]],
+    const device long* index [[buffer(1)]],
+    device float* out [[buffer(2)]],
+    constant ScatterMeta& meta [[buffer(3)]],
+    uint gid [[thread_position_in_grid]]) {
+  const ulong off = out_offset_from_src_gid(static_cast<ulong>(gid), meta, index);
+  if (off == kBadOffset) return;
+  device atomic_uint* bits = reinterpret_cast<device atomic_uint*>(out) + off;
+  uint old_bits = atomic_load_explicit(bits, memory_order_relaxed);
+  while (true) {
+    const uint next_bits = as_type<uint>(as_type<float>(old_bits) * src[gid]);
+    if (atomic_compare_exchange_weak_explicit(bits, &old_bits, next_bits, memory_order_relaxed, memory_order_relaxed)) break;
+  }
+}
+
+kernel void scatter_prod_i32_i64(
+    const device int* src [[buffer(0)]],
+    const device long* index [[buffer(1)]],
+    device int* out [[buffer(2)]],
+    constant ScatterMeta& meta [[buffer(3)]],
+    uint gid [[thread_position_in_grid]]) {
+  const ulong off = out_offset_from_src_gid(static_cast<ulong>(gid), meta, index);
+  if (off == kBadOffset) return;
+  device atomic_int* slot = reinterpret_cast<device atomic_int*>(out) + off;
+  int old = atomic_load_explicit(slot, memory_order_relaxed);
+  while (true) {
+    const int next = static_cast<int>(static_cast<uint>(old) * static_cast<uint>(src[gid]));  // wraps like the CPU
+    if (atomic_compare_exchange_weak_explicit(slot, &old, next, memory_order_relaxed, memory_order_relaxed)) break;
+  }
+}
+
 kernel void scatter_add_c64_i64(
     const device Complex64* src [[buffer(0)]],
     const device long* index [[buffer(1)]],
@@ -281,6 +330,9 @@ struct Context {
   id<MTLComputePipelineState> scatter_amin_i32_i64{nil};
   id<MTLComputePipelineState> scatter_set_c64_i64{nil};
   id<MTLComputePipelineState> scatter_add_c64_i64{nil};
+  id<MTLComputePipelineState> scatter_add_i64_i64{nil};
+  id<MTLComputePipelineState> scatter_prod_f32_i64{nil};
+  id<MTLComputePipelineState> scatter_prod_i32_i64{nil};
   std::string error{};
 };
 
@@ -358,6 +410,9 @@ Context& ctx_() {
       if (!make_pipeline("scatter_amin_i32_i64", &ctx.scatter_amin_i32_i64)) return;
       if (!make_pipeline("scatter_set_c64_i64", &ctx.scatter_set_c64_i64)) return;
       if (!make_pipeline("scatter_add_c64_i64", &ctx.scatter_add_c64_i64)) return;
+      if (!make_pipeline("scatter_add_i64_i64", &ctx.scatter_add_i64_i64)) return;
+      if (!make_pipeline("scatter_prod_f32_i64", &ctx.scatter_prod_f32_i64)) return;
+      if (!make_pipeline("scatter_prod_i32_i64", &ctx.scatter_prod_i32_i64)) return;
       ctx.ready = true;
     }
   });
@@ -498,6 +553,8 @@ bool supports_scatter(ScalarType out_dt, ScalarType index_dt, ScalarType src_dt)
 }
 
 bool supports_scatter_reduce(ScalarType out_dt, ScalarType index_dt, ScalarType src_dt) noexcept {
+  // int64 has a device sum only; scatter_reduce_ rejects the other int64 reductions.
+  if (out_dt == ScalarType::Int64 && src_dt == ScalarType::Int64 && index_dt == ScalarType::Int64) return true;
   const bool dt_ok =
       (out_dt == ScalarType::Float32 || out_dt == ScalarType::Int32 || out_dt == ScalarType::Complex64) &&
       (src_dt == ScalarType::Float32 || src_dt == ScalarType::Int32 || src_dt == ScalarType::Complex64);
@@ -537,9 +594,14 @@ void scatter_reduce_(Series& out, std::int64_t dim, const Series& index, const S
   const char* name = "mps::scatter_reduce_";
   const bool i32 = out.scalar_type() == ScalarType::Int32;
   const bool c64 = out.scalar_type() == ScalarType::Complex64;
+  if (out.scalar_type() == ScalarType::Int64 && op != ScatterReduceOp::Sum) {
+    fail_("mps::scatter_reduce_: int64 supports sum only");
+  }
   switch (op) {
     case ScatterReduceOp::Sum:
-      pso = c64 ? c.scatter_add_c64_i64 : (i32 ? c.scatter_add_i32_i64 : c.scatter_add_f32_i64);
+      pso = out.scalar_type() == ScalarType::Int64
+                ? c.scatter_add_i64_i64
+                : (c64 ? c.scatter_add_c64_i64 : (i32 ? c.scatter_add_i32_i64 : c.scatter_add_f32_i64));
       name = "mps::scatter_reduce_sum_";
       break;
     case ScatterReduceOp::AMax:
@@ -551,6 +613,11 @@ void scatter_reduce_(Series& out, std::int64_t dim, const Series& index, const S
       if (c64) fail_("mps::scatter_reduce_amin_: complex64 is unsupported");
       pso = i32 ? c.scatter_amin_i32_i64 : c.scatter_amin_f32_i64;
       name = "mps::scatter_reduce_amin_";
+      break;
+    case ScatterReduceOp::Prod:
+      if (c64) fail_("mps::scatter_reduce_prod_: complex64 is unsupported");
+      pso = i32 ? c.scatter_prod_i32_i64 : c.scatter_prod_f32_i64;
+      name = "mps::scatter_reduce_prod_";
       break;
     default: fail_("mps::scatter_reduce_: unsupported reduce op");
   }

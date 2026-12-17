@@ -616,7 +616,7 @@ kernel void unary_f32(
     case 6: v = sqrt(x); break;
     case 7: v = sin(x); break;
     case 8: v = cos(x); break;
-    case 9: v = isinf(x) ? copysign(1.0f, x) : tanh(x); break;  // fast math gives NaN at infinity
+    case 9: v = fabs(x) > 10.0f ? copysign(1.0f, x) : tanh(x); break;  // 1 in float32 there; fast math gives NaN far out
     case 10: v = tan(x); break;
     case 11: v = asin(x); break;
     case 12: v = acos(x); break;
@@ -651,7 +651,8 @@ kernel void unary_c64(
     case 6: v = complex_sqrt(z); break;
     case 7: v = complex_sin(z); break;
     case 8: v = complex_cos(z); break;
-    case 9: v = complex_div(complex_sinh(z), complex_cosh(z)); break;
+    // Far from the imaginary axis the quotient of sinh and cosh is inf over inf; its value there is +-1.
+    case 9: v = fabs(z.x) > 20.0f ? float2(copysign(1.0f, z.x), 0.0f) : complex_div(complex_sinh(z), complex_cosh(z)); break;
     case 10: v = complex_div(complex_sin(z), complex_cos(z)); break;
     case 11: v = complex_asin(z); break;
     case 12: v = complex_acos(z); break;

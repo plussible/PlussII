@@ -84,6 +84,17 @@ void scatter_(Series& self, std::int64_t dim, const Series& index, const Series&
   });
 }
 
+// total / count; a signed integer mean rounds toward minus infinity, as the CPU kernel does.
+template <typename T>
+__device__ T mean_of_(T total, T count) {
+  if constexpr (std::is_integral_v<T> && std::is_signed_v<T>) {
+    const T q = static_cast<T>(total / count);
+    return (total % count != 0 && total < 0) ? static_cast<T>(q - 1) : q;
+  } else {
+    return static_cast<T>(total / count);
+  }
+}
+
 template <typename T>
 void scatter_reduce_(Series& self, std::int64_t dim, const Series& index, const Series& src, Reduce reduce,
                      bool include_self, bool has_initial, double initial) {
@@ -147,7 +158,7 @@ void scatter_reduce_(Series& self, std::int64_t dim, const Series& index, const 
   });
   if (mean) {
     device::each(n, [=] __device__ (std::int64_t i) {
-      to[i] = static_cast<T>(to[i] / static_cast<T>(totals[i] > 1 ? totals[i] : 1));
+      to[i] = mean_of_(to[i], static_cast<T>(totals[i] > 1 ? totals[i] : 1));
     });
   }
 }

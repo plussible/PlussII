@@ -7241,7 +7241,7 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
 
     // Selection statistics compute in double; the result keeps the input's floating dtype (as in ATen).
     if (self.defined() && (self.scalar_type() == ScalarType::Float32 || self.scalar_type() == ScalarType::Float16 ||
-                           self.scalar_type() == ScalarType::BFloat16) && self.platform() == Platform::CPU) {
+                           self.scalar_type() == ScalarType::BFloat16) && self.platform() != Platform::MPS) {  // MPS has no float64
       static const std::unordered_set<std::string_view> keep_dtype = {"median", "nanmedian", "quantile", "nanquantile", "nanmean", "mode", "cov", "corrcoef", "erfcinv", "ldexp",
                                                                            "airy", "besseli", "besselj", "besselk", "bessely", "dct", "idct", "dst", "idst",
                                                                            "nanvar", "nanstd", "unwrap"};
@@ -7252,7 +7252,7 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
     }
     // quantile and mode select with a float64 sort, which not every device has: run on the host and move the result back.
     if (self.defined() && self.platform() != Platform::CPU &&
-        (op == "quantile" || op == "nanquantile" || op == "mode" ||
+        (op == "quantile" || op == "nanquantile" || op == "mode" || op == "cplxpair" ||  // cplxpair sorts in complex128
          ((op == "median" || op == "nanmedian") && dtype_of(self.scalar_type()).is_integral()))) {
       Series r = pluss::series::undefined();
       {
@@ -7264,7 +7264,12 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
     // Integer median and mode select an existing element: compute in double, return the integer dtype (exact below 2^53).
     if (self.defined() && dtype_of(self.scalar_type()).is_integral() && self.platform() == Platform::CPU) {
       static const std::unordered_set<std::string_view> int_select = {"median", "mode"};
-      if (int_select.count(op) != 0) return invoke_any(op, self.to(ScalarType::Float64), args).to(self.scalar_type());
+      if (int_select.count(op) != 0) {
+        const Series r = invoke_any(op, self.to(ScalarType::Float64), args);
+        // the median of nothing is NaN, which an integer cannot hold and each processor converts differently: 0
+        if (self.numel() == 0 && args.empty()) return pluss::codem::factory::zeros(r.sizes(), self.scalar_type());
+        return r.to(self.scalar_type());
+      }
     }
     // A 0-d input is one element for the dimension-taking selections and scans (as ATen): run on shape [1], return rank 0.
     if (self.defined() && self.dim() == 0 && !args.empty()) {
