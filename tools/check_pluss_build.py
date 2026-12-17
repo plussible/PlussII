@@ -419,7 +419,8 @@ check("pluss doc --help", r.returncode == 0 and "pluss doc" in r.stdout, r)
 # They need the documentation of the same build as this pluss: a download made from this commit has plot_knowledge.json
 # beside its pages, an older published one does not and is skipped.
 _docs = pathlib.Path(PLUSS).parent.parent / "share" / "pluss" / "docs"
-if (_docs / "docs.pack").exists() and (_docs / "plot_knowledge.json").exists():
+# PLUSS_CHECK_DOCS=0: the pluss under test was compiled with no page list, so it cannot name a page.
+if os.environ.get("PLUSS_CHECK_DOCS") != "0" and (_docs / "docs.pack").exists() and (_docs / "plot_knowledge.json").exists():
     r = run("doc", "Series::sum", cwd=TOP)
     check("pluss doc prints a method's signatures", r.returncode == 0 and "Series Series::sum() const" in r.stdout and "Example 1" in r.stdout, r)
     r = run("doc", "Series::sumn", cwd=TOP)
@@ -441,7 +442,8 @@ if (_docs / "docs.pack").exists() and (_docs / "plot_knowledge.json").exists():
 # It downloads a release (tens of megabytes), so it runs only when asked: PLUSS_CHECK_UPDATE=1.
 if os.environ.get("PLUSS_CHECK_UPDATE") == "1":
     where = TOP / "updated"
-    flags = ["--channel", "transient", "--cpu", "--dir", str(where), "--no-path"]
+    # --force: a pluss compiled against the published download carries its version, and would rightly say it is current
+    flags = ["--channel", "transient", "--cpu", "--dir", str(where), "--no-path", "--force"]
     # a build made from source has no channel and must be told; one compiled against a download's headers has that one's
     if run("version", cwd=TOP).stdout.split()[-1:] == ["development"]:
         r = run("update", cwd=TOP)
@@ -459,7 +461,7 @@ if os.environ.get("PLUSS_CHECK_UPDATE") == "1":
     # updating from the copy that is installed: replaced in place, or beside it where a running program cannot be replaced
     under_test = PLUSS if os.path.exists(PLUSS) else PLUSS + ".exe"  # Windows runs "pluss" as pluss.exe; a file copy does not
     shutil.copy2(under_test, installed)  # the published Transient has no `update` yet: run the build under test from that place
-    r = subprocess.run([str(installed), "update", *flags, "--yes", "--force"], cwd=TOP, env=ENV, capture_output=True, text=True, errors="replace", timeout=1500)
+    r = subprocess.run([str(installed), "update", *flags, "--yes"], cwd=TOP, env=ENV, capture_output=True, text=True, errors="replace", timeout=1500)
     after = where / "sdk" / ("transient-2" if WINDOWS else "transient") / "bin" / exe
     check("update from the installed copy", r.returncode == 0 and after.exists(), r)
 

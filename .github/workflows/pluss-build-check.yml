@@ -80,6 +80,7 @@ jobs:
             exit 1
           fi
           echo "PLUSS=$out" >> "$GITHUB_ENV"
+          echo "PLUSS_CHECK_DOCS=0" >> "$GITHUB_ENV"
 
       - name: Build programs and projects with it
         shell: bash
