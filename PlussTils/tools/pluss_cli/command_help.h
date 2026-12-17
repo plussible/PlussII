@@ -474,7 +474,8 @@ A SMALL ONE
   deps = ["prices"]
 
 TABLES
-  [project]            name, standard (the C++ standard, 20 unless said) and deps (given to every target)
+  [project]            name, standard (the C++ standard, 20 unless said), deps (given to every target) and
+                       requires (the oldest pluss that can build it, such as "0.0.7")
   [all]                settings added to every target
   [target.name]        one library, program or test
   [programs.name]      one program or test for every file that matches

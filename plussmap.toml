@@ -1103,6 +1103,12 @@ sources = ["PlussMic/examples/table/pluss_native_gap_api_demo.cpp"]
 deps = ["PlussMic"]
 define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
 
+[target.plussmic_stream_slot_error_names_tests]
+type = "test"
+sources = ["PlussMic/test/stream_slot_error_names_tests.cpp"]
+deps = ["PlussMic", "catch2"]
+pch = "none"
+
 [target.plussmic_table_csv_tests]
 type = "test"
 sources = ["PlussMic/test/table_csv_parser_tests.cpp"]

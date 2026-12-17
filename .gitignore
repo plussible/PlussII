@@ -7,6 +7,9 @@
 # directory's CMakeLists.txt) -- never hand-edit, never commit.
 PlussTils/include/pluss/bi/dashboard_assets.h
 
+# pluss built from this checkout (tools/bootstrap_pluss.py)
+/tool/
+
 # Prerequisites
 *.d
 

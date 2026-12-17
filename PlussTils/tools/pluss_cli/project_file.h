@@ -349,6 +349,16 @@ class ProjectReader {
     reader.name_ = file.filename().string();
     reader.platform_ = std::move(platform);
     const Value root = TomlReader(text, reader.name_).read();
+    // Said first: a file written for a newer pluss may hold keys this one does not know.
+    if (const Value* head = root.get("project"); head != nullptr && head->kind == Value::Kind::table) {
+      const std::string needed = reader.string_of(*head, "requires", "");
+      if (!needed.empty() && older(PLUSS_VERSION_STRING, needed, reader, *head)) {
+        throw Mistake{reader.name_ + ": this project needs pluss " + needed + " or newer, and this is pluss " + PLUSS_VERSION_STRING +
+                      (std::filesystem::is_regular_file(file.parent_path() / "tools" / "bootstrap_pluss.py")
+                           ? " (pluss update, or build this project's own: python3 tools/bootstrap_pluss.py, then tool/pluss)"
+                           : " (pluss update)")};
+      }
+    }
     Project project;
     project.file = file;
     project.root = file.parent_path();
@@ -356,7 +366,7 @@ class ProjectReader {
     reader.options_of(root, chosen, project);
     std::vector<std::string> everywhere;  // [project] deps: what every target depends on
     if (const Value* head = root.get("project")) {
-      reader.only(*head, {"name", "standard", "deps"}, "[project]");
+      reader.only(*head, {"name", "standard", "deps", "requires"}, "[project]");
       reader.list_into(*head, "deps", everywhere);
       project.name = reader.string_of(*head, "name", "");
       project.standard = reader.standard_of(*head, project.standard);
@@ -451,9 +461,29 @@ class ProjectReader {
       if (known.count(key) == 0) {
         std::string list;
         for (const auto& k : known) list += (list.empty() ? "" : ", ") + k;
-        fail(*value, "unknown key '" + key + "' in " + where + " (it takes: " + list + ")");
+        fail(*value, "unknown key '" + key + "' in " + where + " (it takes: " + list + "; a newer pluss may know it: pluss update)");
       }
     }
+  }
+
+  // Whether version `have` comes before `needed`, both "major.minor.patch" (parts left out are 0).
+  static bool older(const std::string& have, const std::string& needed, const ProjectReader& reader, const Value& where) {
+    const auto parts = [](const std::string& text, int (&out)[3]) {
+      std::size_t at = 0;
+      for (int i = 0; i < 3 && at < text.size(); ++i) {
+        const std::size_t digits = text.find_first_not_of("0123456789", at);
+        if (digits == at) return false;
+        out[i] = std::stoi(text.substr(at, digits - at));
+        if (digits == std::string::npos) return true;
+        if (text[digits] != '.') return i == 2;  // a suffix such as the "a" of 0.0.7a
+        at = digits + 1;
+      }
+      return !text.empty() && at >= text.size() && text.back() != '.';
+    };
+    int mine[3] = {0, 0, 0}, wanted[3] = {0, 0, 0};
+    if (!parts(needed, wanted)) reader.fail(where, "'requires' is a pluss version such as \"0.0.7\"");
+    parts(have, mine);
+    return std::lexicographical_compare(mine, mine + 3, wanted, wanted + 3);
   }
 
   template <class F>

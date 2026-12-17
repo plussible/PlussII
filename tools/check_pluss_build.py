@@ -463,6 +463,34 @@ if os.environ.get("PLUSS_CHECK_UPDATE") == "1":
     after = where / "sdk" / ("transient-2" if WINDOWS else "transient") / "bin" / exe
     check("update from the installed copy", r.returncode == 0 and after.exists(), r)
 
+# ---- what a failure says ------------------------------------------------------------------------------------------
+needs = TOP / "needs"
+write(needs, "main.cpp", "int main() {}\n")
+write(needs, "plussmap.toml", '[project]\nname = "needs"\nrequires = "999.0"\nsomething_new = 1\n[target.needs]\nsources = ["main.cpp"]\n')
+r = run("build", cwd=needs)
+check("a project that needs a newer pluss says so", r.returncode != 0 and "needs pluss 999.0 or newer" in r.stderr, r)
+write(needs, "plussmap.toml", '[project]\nname = "needs"\nrequires = "0.0.1"\n[target.needs]\nsources = ["main.cpp"]\n')
+r = run("build", cwd=needs)
+check("a version already met builds", r.returncode == 0, r)
+
+owned = TOP / "owned"
+write(owned, "one/include/one/thing.h", "#pragma once\ninline int thing() { return 1; }\n")
+write(owned, "one/one.cpp", "#include <one/thing.h>\nint one() { return thing(); }\n")
+write(owned, "main.cpp", "#include <one/thing.h>\nint main() { return thing() - 1; }\n")
+write(owned, "plussmap.toml", """[project]
+name = "owned"
+[target.one]
+type = "static"
+sources = ["one/one.cpp"]
+public-include = ["one/include"]
+[target.two]
+sources = ["main.cpp"]
+""")
+r = run("build", "--keep-going", cwd=owned)
+said = r.stdout + r.stderr
+check("a header of another target is named", r.returncode != 0 and "belongs to target one, which two does not depend on" in said, r)
+check("what was not attempted is named", "not attempted: link two (after compile two: main.cpp failed)" in said, r)
+
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))
 sys.exit(1 if failures else 0)

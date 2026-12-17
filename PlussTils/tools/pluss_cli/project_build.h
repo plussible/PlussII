@@ -52,6 +52,7 @@ class Scheduler {
   struct Outcome {
     bool ok = true;
     std::size_t ran = 0, current = 0, failed = 0, skipped = 0;
+    std::vector<std::pair<std::size_t, std::size_t>> unbuilt;  // a step not attempted, and the failed step behind it
   };
 
   static Outcome run(std::vector<Step>& steps, unsigned jobs, bool keep_going, bool quiet) {
@@ -91,7 +92,8 @@ class Scheduler {
     std::mutex mutex;
     std::condition_variable changed;
     std::priority_queue<std::pair<double, std::size_t>> ready;
-    std::vector<char> blocked(n, 0);
+    constexpr std::size_t none = static_cast<std::size_t>(-1);
+    std::vector<std::size_t> blocked(n, none);  // the failed step a step waits on, when there is one
     std::size_t finished = 0;
     bool stop = false;
     for (std::size_t i = 0; i < n; ++i) {
@@ -101,7 +103,7 @@ class Scheduler {
       ++finished;
       std::size_t opened = 0;
       for (const std::size_t next : before[i]) {
-        if (!ok) blocked[next] = 1;
+        if (!ok) blocked[next] = blocked[i] != none ? blocked[i] : i;
         if (--waiting[next] == 0) {
           ready.emplace(priority[next], next);
           ++opened;
@@ -118,8 +120,9 @@ class Scheduler {
         if (finished == n || stop) return;
         const std::size_t i = ready.top().second;
         ready.pop();
-        if (blocked[i]) {
+        if (blocked[i] != none) {
           ++outcome.skipped;
+          outcome.unbuilt.emplace_back(i, blocked[i]);
           finish(i, false);
           continue;
         }
@@ -839,6 +842,7 @@ class Planner {
 
     const std::vector<fs::path> sources = sources_of(target);
     const std::optional<Header> header = header_for(target, flags, generated);
+    const auto includes = include_folders();  // worked out here: the steps run at once, and expand() is not for that
     std::vector<fs::path> objects;
     bool objc = false;
     for (const auto& source : sources) {
@@ -879,7 +883,8 @@ class Planner {
       step.after = generated;
       if (with_header) step.after.push_back(header->step);
       step.seconds = 2.0 + static_cast<double>(fs::file_size(source, ec)) / 20000.0 * (ec ? 0.0 : 1.0);
-      step.work = [this, command, source, object, identity, header = with_header ? header->built : fs::path{}](bool& did, std::string& output) {
+      step.work = [this, command, source, object, identity, header = with_header ? header->built : fs::path{}, user = &target, includes](
+                      bool& did, std::string& output) {
         const std::string how = digest(identity + (header.empty() ? std::string() : records_.digest_of(Records::key_of(header).string())));
         const fs::path how_file = fs::path(object.string() + ".how");
         if (text_of(how_file) == how && records_.current(object)) return true;
@@ -895,6 +900,7 @@ class Planner {
         const ToolResult done = options_.run(full);
         output = done.output;
         if (done.code != 0) {
+          output += owners_of_missing(output, user, includes);
           fs::remove(staged, failed);
           fs::remove(object, failed);
           return false;
@@ -914,6 +920,51 @@ class Planner {
     step.after = after;
     steps_->push_back(std::move(step));
     return link_steps_[target.name] = steps_->size() - 1;
+  }
+
+  using IncludeFolders = std::vector<std::pair<const Target*, fs::path>>;
+
+  std::shared_ptr<const IncludeFolders> include_folders() {
+    if (!include_folders_) {
+      auto found = std::make_shared<IncludeFolders>();
+      for (const Target& target : project_.targets) {
+        for (const auto* list : {&target.settings.public_include, &target.settings.include}) {
+          for (const auto& folder : *list) {
+            try {
+              found->emplace_back(&target, absolute(expand(folder)));
+            } catch (const Mistake&) {
+              // a folder this build cannot name is no place to look
+            }
+          }
+        }
+      }
+      include_folders_ = std::move(found);
+    }
+    return include_folders_;
+  }
+
+  // What to add to a compiler's "file not found": the target whose folders hold the header, when another one does.
+  std::string owners_of_missing(const std::string& output, const Target* user, const std::shared_ptr<const IncludeFolders>& includes) const {
+    std::string header;
+    if (std::size_t end = output.find("' file not found"); end != std::string::npos) {  // clang
+      const std::size_t start = output.rfind('\'', end - 1);
+      if (start != std::string::npos) header = output.substr(start + 1, end - start - 1);
+    } else if (end = output.find(": No such file or directory"); end != std::string::npos) {  // GCC
+      const std::size_t start = output.rfind("fatal error: ", end);
+      if (start != std::string::npos) header = output.substr(start + 13, end - start - 13);
+    }
+    if (header.empty()) return {};
+    std::error_code ec;
+    for (const auto& [owner, folder] : *includes) {
+      if (owner == user || !fs::is_regular_file(folder / header, ec)) continue;
+      std::string said = "pluss: " + header + " belongs to target " + owner->name + ", which " + user->name + " does not depend on";
+      const Needs needs = needs_of(*owner);
+      if (std::find(needs.targets.begin(), needs.targets.end(), user) != needs.targets.end()) {
+        said += " (and cannot: " + owner->name + " depends on " + user->name + ", so adding it would make a circle)";
+      }
+      return said + "\n";
+    }
+    return {};
   }
 
   void say(const std::vector<std::string>& command) {
@@ -1109,6 +1160,7 @@ class Planner {
   std::map<std::string, std::size_t> link_steps_, generator_steps_;
   std::map<std::string, Header> headers_;
   std::map<std::string, Settings> external_;
+  std::shared_ptr<const IncludeFolders> include_folders_;
   std::map<std::string, std::vector<std::string>> listings_;
   std::vector<std::pair<std::string, std::vector<std::string>>> commands_;
   std::optional<native::Sdk> sdk_;
@@ -1155,6 +1207,11 @@ inline std::optional<std::vector<Artifact>> build_project(const Project& project
   if (!outcome.ok) {
     std::cerr << "pluss: the build failed (" << outcome.failed << " step" << (outcome.failed == 1 ? "" : "s") << " failed"
               << (outcome.skipped ? ", " + std::to_string(outcome.skipped) + " not attempted" : std::string()) << ")\n";
+    // Which programs and libraries are missing for it, and why each.
+    for (const auto& [skipped, cause] : outcome.unbuilt) {
+      const std::string& label = steps[skipped].label;
+      if (label.rfind("compile ", 0) != 0) std::cerr << "pluss: not attempted: " << label << " (after " << steps[cause].label << " failed)\n";
+    }
     return std::nullopt;
   }
   if (!options.quiet && outcome.ran != 0) {
