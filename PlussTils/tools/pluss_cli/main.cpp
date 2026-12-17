@@ -1495,7 +1495,6 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     };
     project::Project loaded = project::ProjectReader::read(file, text, system, chosen, machine);
     if (!scratch.empty()) {
-      if (wanted.size() > 1) { std::cerr << "pluss run: name one --target\n"; return 2; }
       project::Target program;
       program.name = "scratch-" + fs::path(scratch.front()).stem().string();
       program.sources = scratch;
@@ -1511,7 +1510,14 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
           if ((target.type == "static" || target.type == "shared") && target.by_default) program.deps.push_back(target.name);
         }
       }
-      if (!wanted.empty()) program.deps = {wanted.front()};  // --target says which library instead
+      if (!wanted.empty()) program.deps = wanted;  // --target, once for each library, says which instead
+      for (const auto& name : wanted) {
+        const project::Target* library = loaded.target(name);
+        if (library == nullptr || (library->type != "static" && library->type != "shared")) {
+          std::cerr << "pluss run: --project has no library '" << name << "'\n";
+          return 2;
+        }
+      }
       wanted = {program.name};
       loaded.targets.push_back(std::move(program));
     }

@@ -20,7 +20,7 @@ pluss run [--target name] [options] [-- arguments]
 | `--verbose` | show the build as it happens |
 | `--parallel` | with several source files, run the programs at the same time |
 | `--report`, `--report=page.html` | also write one page holding everything the program printed and showed |
-| `--target name` | in a project, which program to run; with `--project`, which library to link |
+| `--target name` | in a project, which program to run; with `--project`, a library to link, given once for each |
 | `--project folder` | build the file against the libraries of the project in that folder |
 | `--platform name` | in a project, build and run for a [`[platform.name]`](cli-platforms.md) |
 | `--` | everything after it belongs to your program |
