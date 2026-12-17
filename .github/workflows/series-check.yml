@@ -1,0 +1,125 @@
+name: Series checks
+
+# PlussII built, tested and packaged by `pluss` from the repository's plussmap.toml, on a machine CMake is removed from. The
+# third-party libraries are the ready-made pack pluss downloads. The download it makes is then used as a user would.
+on:
+  push:
+    branches: [series-check-tmp]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04 }
+          - { os: ubuntu-24.04-arm }
+          - { os: macos-15 }
+          - { os: macos-15-intel, options: --without mps }
+          - { os: windows-2022 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.protectNTFS
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          sparse-checkout: |
+            PlussAI
+            PlussMa
+            PlussMic
+            PlussPl
+            PlussQit
+            PlussTils
+            ExLibs
+            cmake
+            docs
+            examples
+            include
+            pluss
+            tools
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Python packages the code generators use
+        run: python -m pip install pyyaml
+
+      - name: Install Linux development files
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+
+      - name: Compile pluss from this commit
+        shell: bash
+        run: python tools/bootstrap_pluss.py
+
+      - name: Build PlussII with pluss
+        shell: bash
+        run: tool/pluss build --release ${{ matrix.options }} --keep-going
+
+      - name: Series test programs
+        id: tests
+        shell: bash
+        run: |
+          status=0
+          tool/pluss test --release ${{ matrix.options }} --keep-going plussqit_tests plussqit_codem_optim_tests plussqit_codem_autodiff_tests > tests.log 2>&1 || status=1
+          cat tests.log | tail -200
+          if [ $status != 0 ]; then
+            python - <<'PY'
+          text = open("tests.log", errors="replace").read()
+          words = ("error:", "FAILED", "due to a fatal", "with expansion", "undefined reference", "unresolved external", "test cases", "pluss:")
+          seen = []
+          for line in text.splitlines():
+              line = line.strip()
+              if any(w in line for w in words) and line not in seen: seen.append(line)
+          rows = text.splitlines()
+          for k, line in enumerate(rows):
+              if ": FAILED:" in line:  # the whole assertion, with its message and values
+                  print("::error::" + "%0A".join(l.strip()[-300:] for l in rows[max(0, k - 6):k + 12] if not l.startswith("File ")))
+          for i in range(0, min(len(seen), 40), 8):
+              print("::error::" + "%0A".join(l[-400:] for l in seen[i:i + 8]))
+          PY
+          fi
+          exit $status
+
+      - name: Package it
+        if: always()
+        shell: bash
+        run: |
+          tool/pluss package ${{ matrix.options }} --out dist
+          python -c "import zipfile, glob; zipfile.ZipFile(glob.glob('dist/*.zip')[0]).extractall('unpacked')"
+          chmod +x unpacked/*/bin/* 2>/dev/null || true
+
+      - name: Compare Series with torch
+        if: always()
+        shell: bash
+        run: |
+          if [ "${{ matrix.os }}" = "macos-15-intel" ]; then python -m pip install -q "numpy<2" scipy "torch==2.2.2"
+          elif [ "${{ matrix.os }}" = "ubuntu-24.04" ]; then python -m pip install -q numpy scipy torch --extra-index-url https://download.pytorch.org/whl/cpu
+          else python -m pip install -q numpy scipy torch; fi
+          prefix="$(cd unpacked/* && pwd)"
+          export PLUSS="$prefix/bin/pluss"
+          [ "$RUNNER_OS" = "Windows" ] && export PLUSS="$(cygpath -w "$prefix/bin/pluss.exe")"
+          status=0
+          # the program is built outside the repository, so it sees the headers of the download only
+          mkdir -p "$RUNNER_TEMP/harness" && cp PlussQit/benchmarks/diff/series_diff* "$RUNNER_TEMP/harness/"
+          here="$PWD"
+          (cd "$RUNNER_TEMP/harness" && python series_diff.py series_diff.cpp --out report.md > "$here/diff.log" 2>&1) || status=1
+          tail -60 diff.log
+          grep -q "; 0 operations with mismatches" diff.log || status=1
+          python - <<'PY'
+          text = open("diff.log", errors="replace").read()
+          i = text.find("## Mismatches")
+          summary = [l for l in text.splitlines() if "cases pass" in l]
+          print("::notice::" + (summary[-1] if summary else "no summary"))
+          if not summary or "; 0 operations" not in summary[-1]:
+              noise = ("Warning", "warn", "spec(")
+              tail = text[i:] if i >= 0 else "\n".join([l for l in text.splitlines() if not any(w in l for w in noise)][-40:])[-3400:]
+              print("::error::" + tail[:3500].replace("\n", "%0A"))
+          PY
+          exit $status
