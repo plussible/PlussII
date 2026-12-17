@@ -73,6 +73,8 @@
 #include "CodeM/native/mps/Cum.h"
 #include "CodeM/native/mps/Reductions.h"
 #include "CodeM/native/mps/Scatter.h"
+#include "CodeM/native/mps/Stochastic.h"
+#include "CodeM/core/GpuFallback.h"
 #include "CodeM/native/mps/Nonzero.h"
 #include "CodeM/core/Complex.h"
 #include "CodeM/core/Half.h"
@@ -143,6 +145,12 @@ Series factory::empty(pluss::msharp::RangeView::Int sizes, ScalarType st, Platfo
   return SeriesFactoryAccess::wrap(std::move(impl));
 }
 
+// A Metal Series filled, on the GPU, with the one value `one` holds on the host.
+static Series filled_on_metal_(Series t, const Series& one) {
+  native::mps::fill(t, one.raw_data());
+  return t;
+}
+
 Series factory::zeros(pluss::msharp::RangeView::Int sizes, ScalarType st) {
   auto t = empty(sizes, st);
   const auto dt = t.dtype();
@@ -152,6 +160,11 @@ Series factory::zeros(pluss::msharp::RangeView::Int sizes, ScalarType st) {
     if (!native::cuda::memset_device(t.device_data(), 0, nbytes)) {
       PLUSS_FAIL("pluss::codem::factory::zeros(..., CUDA): cudaMemset failed");
     }
+    return t;
+  }
+  if (t.platform() == Platform::MPS) {
+    const std::array<std::byte, 16> zero{};
+    native::mps::fill(t, zero.data());
     return t;
   }
   std::memset(t.raw_data(), 0, nbytes);
@@ -166,6 +179,7 @@ Series factory::zeros(pluss::msharp::RangeView::Int sizes, ScalarType st, Platfo
 Series factory::ones(pluss::msharp::RangeView::Int sizes, ScalarType st) {
   auto t = empty(sizes, st);
   if (t.platform() == Platform::CUDA && native::cuda::run_fill_factory(t, 1.0)) return t;
+  if (t.platform() == Platform::MPS) return filled_on_metal_(t, pluss::codem::factory::ones({1}, st, Platform::CPU));
   const auto n = t.numel();
   switch (st) {
     case ScalarType::Float64: {
@@ -254,6 +268,7 @@ Series factory::full(pluss::msharp::RangeView::Int sizes, double value, ScalarTy
     }
     if (native::cuda::run_fill_factory(t, value)) return t;
   }
+  if (t.platform() == Platform::MPS) return filled_on_metal_(t, pluss::codem::factory::full({1}, value, st, Platform::CPU));
   const auto n = t.numel();
   switch (st) {
     case ScalarType::Float64: {
@@ -369,6 +384,17 @@ Series factory::arange(double start, double end, double step, ScalarType dtype) 
   if (n < 0) n = 0;
   Series out = pluss::codem::factory::empty({n}, dtype);
   if (out.platform() == Platform::CUDA && native::cuda::run_arange_factory(out, start, step)) return out;
+  if (out.platform() == Platform::MPS) {
+    // Whole numbers into a whole-number type are counted in int64; anything else is computed in float32 and cast.
+    const bool whole = !(dtype == ScalarType::Float32 || dtype == ScalarType::Float16 || dtype == ScalarType::BFloat16) && start == std::floor(start) && step == std::floor(step);
+    Series terms = pluss::codem::factory::empty({n}, whole ? ScalarType::Int64 : ScalarType::Float32, Platform::MPS);
+    if (whole) {
+      native::mps::ramp(terms, static_cast<std::int64_t>(start), static_cast<std::int64_t>(step));
+    } else {
+      native::mps::ramp(terms, static_cast<float>(start), static_cast<float>(step));
+    }
+    return terms.scalar_type() == dtype ? terms : terms.to(dtype);
+  }
   for (std::int64_t i=0;i<n;++i) {
     const double v = start + (double)i * step;
     // reuse to() storage helper via scalar temporary
@@ -406,6 +432,13 @@ Series factory::linspace(double start, double end, std::int64_t steps, ScalarTyp
     return pluss::codem::factory::full({1}, start, dtype, out.platform());
   }
   if (out.platform() == Platform::CUDA && native::cuda::run_linspace_factory(out, start, end)) return out;
+  if (out.platform() == Platform::MPS) {
+    PLUSS_CHECK(dtype == ScalarType::Float32 || dtype == ScalarType::Float16 || dtype == ScalarType::BFloat16, "linspace: dtype not implemented (float types only for now)");
+    Series terms = pluss::codem::factory::empty({steps}, ScalarType::Float32, Platform::MPS);
+    native::mps::ramp(terms, static_cast<float>(start),
+                      static_cast<float>((end - start) / static_cast<double>(steps - 1)));
+    return dtype == ScalarType::Float32 ? terms : terms.to(dtype);
+  }
   const double denom = (double)(steps - 1);
   for (std::int64_t i=0;i<steps;++i) {
     const double t = (double)i / denom;
@@ -434,6 +467,14 @@ Series factory::eye(std::int64_t n, std::int64_t m, ScalarType dtype) {
   Series out = pluss::codem::factory::zeros({n,m}, dtype);
   if (out.platform() == Platform::CUDA && native::cuda::run_eye_factory(out, n, m)) return out;
   const std::int64_t k = (n < m) ? n : m;
+  if (out.platform() == Platform::MPS) {
+    if (k == 0) return out;
+    // The diagonal is every (m + 1)th element of the storage.
+    Series diagonal = ops_internal::SeriesFactoryAccess::wrap(pluss::msharp::make_intrusive<SeriesImpl>(
+        out.storage(), 0, std::vector<std::int64_t>{k}, std::vector<std::int64_t>{m + 1}, dtype, Platform::MPS));
+    native::mps::strided_place(pluss::codem::factory::ones({k}, dtype, Platform::MPS), diagonal);
+    return out;
+  }
   for (std::int64_t i=0;i<k;++i) {
     const std::int64_t idx = i * out.strides()[0] + i * out.strides()[1];
     switch (dtype) {
@@ -465,6 +506,10 @@ Series factory::rand(pluss::msharp::RangeView::Int sizes, ScalarType dtype, std:
   if (!(dtype == ScalarType::Float32 || dtype == ScalarType::Float64 || dtype == ScalarType::Float16 || dtype == ScalarType::BFloat16))
     PLUSS_FAIL("rand: dtype must be float");
   Series out = pluss::codem::factory::empty(sizes, dtype);
+  if (out.platform() == Platform::MPS) {
+    PLUSS_CHECK(native::mps::supports_uniform_stochastic(dtype), pluss::codem::gpu_fallback::error_message("MPS", "rand"));
+    return native::mps::uniform_stochastic(sizes, dtype, 0.0, 1.0, seed);
+  }
   auto state = pluss::tils::seed_or_next(seed);
   const auto n = out.numel();
   for (std::int64_t i=0;i<n;++i) {
@@ -481,6 +526,10 @@ Series factory::randn(pluss::msharp::RangeView::Int sizes, ScalarType dtype, std
   if (!(dtype == ScalarType::Float32 || dtype == ScalarType::Float64 || dtype == ScalarType::Float16 || dtype == ScalarType::BFloat16))
     PLUSS_FAIL("randn: dtype must be float");
   Series out = pluss::codem::factory::empty(sizes, dtype);
+  if (out.platform() == Platform::MPS) {
+    PLUSS_CHECK(native::mps::supports_normal_stochastic(dtype), pluss::codem::gpu_fallback::error_message("MPS", "randn"));
+    return native::mps::normal_stochastic(sizes, dtype, 0.0, 1.0, seed);
+  }
   auto state = pluss::tils::seed_or_next(seed);
   const auto n = out.numel();
   for (std::int64_t i=0;i<n; i+=2) {

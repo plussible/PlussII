@@ -15,5 +15,10 @@ void strided_copy(const Series& input, Series& out);
 // Writes `input` (contiguous, one value per element of `out`, same type) into `out`, whose strides may be anything but
 // negative and whose elements must not repeat.
 void strided_place(const Series& input, Series& out);
+// Every element of the contiguous `out` set to the one element `value` points at (out's itemsize bytes).
+void fill(Series& out, const void* value);
+// out[i] = start + i * step: a Float32 `out` for the first, an Int64 `out` for the second.
+void ramp(Series& out, float start, float step);
+void ramp(Series& out, std::int64_t start, std::int64_t step);
 
 } // namespace pluss::codem::native::mps

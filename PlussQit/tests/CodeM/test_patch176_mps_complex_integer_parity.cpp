@@ -2,6 +2,8 @@
 #include <pluss/pluss.h>
 
 #include <cmath>
+#include <cstddef>
+#include <string>
 #include <complex>
 #include <cstdint>
 #include <vector>
@@ -39,6 +41,15 @@ void require_equal_(const pluss::Series& mps, const pluss::Series& cpu, const ch
     INFO(label << " i=" << i);
     REQUIRE(got[i] == want[i]);
   }
+}
+
+void require_same_(const std::string& label, const pluss::Series& gpu, const pluss::Series& cpu) {
+  const auto got = gpu.to(pluss::pCPU).to(pluss::ScalarType::Float64).flatten(0, -1).items<double>();
+  const auto want = cpu.to(pluss::ScalarType::Float64).flatten(0, -1).items<double>();
+  INFO(label);
+  REQUIRE(gpu.scalar_type() == cpu.scalar_type());
+  REQUIRE(got.size() == want.size());
+  for (std::size_t i = 0; i < got.size(); ++i) REQUIRE(std::fabs(got[i] - want[i]) <= 1e-5 * (1 + std::fabs(want[i])));
 }
 
 } // namespace
@@ -213,4 +224,33 @@ TEST_CASE("MPS integer matmul, large-exponent pow, fractional clamp and division
   // With no zero divisor the result stays integer.
   REQUIRE(numerator.floor_divide(pluss::make_series(std::vector<std::int64_t>{2, 2, 2, 2}, {4})).scalar_type() ==
           pluss::ScalarType::Int64);
+}
+
+TEST_CASE("MPS factories match CPU", "[mps][factory]") {
+  using T = pluss::ScalarType;
+  const auto M = pluss::Platform::MPS, C = pluss::Platform::CPU;
+  for (T t : {T::Float32, T::Float16, T::BFloat16, T::Int64, T::Int32, T::Int16, T::Int8, T::UInt8, T::Bool}) {
+    const std::string d = " dtype " + std::to_string(static_cast<int>(t));
+    require_same_("zeros" + d, pluss::series::zeros({3, 5}, t, M), pluss::series::zeros({3, 5}, t, C));
+    require_same_("ones" + d, pluss::series::ones({3, 5}, t, M), pluss::series::ones({3, 5}, t, C));
+    require_same_("full" + d, pluss::series::full({7}, 3.0, t, M), pluss::series::full({7}, 3.0, t, C));
+    require_same_("arange" + d, pluss::series::arange(0, 9, 1, t, M), pluss::series::arange(0, 9, 1, t, C));
+    require_same_("arange by halves" + d, pluss::series::arange(0, 5, 0.5, t, M), pluss::series::arange(0, 5, 0.5, t, C));
+    require_same_("eye" + d, pluss::series::eye(3, 5, t, M), pluss::series::eye(3, 5, t, C));
+    require_same_("eye tall" + d, pluss::series::eye(6, 2, t, M), pluss::series::eye(6, 2, t, C));
+  }
+  require_same_("complex zeros", pluss::series::zeros({4}, T::Complex64, M).real(),
+                pluss::series::zeros({4}, T::Complex64, C).real());
+  require_same_("linspace", pluss::series::linspace(-1.0, 1.0, 11, T::Float32, M),
+                pluss::series::linspace(-1.0, 1.0, 11, T::Float32, C));
+
+  // The random factories draw on the GPU: a seed gives the same values again, spread as asked.
+  const auto u = pluss::series::rand({4000}, T::Float32, 7, M);
+  require_same_("rand again", u, pluss::series::rand({4000}, T::Float32, 7, M).to(pluss::pCPU));
+  REQUIRE(u.min().item<float>() >= 0.0f);
+  REQUIRE(u.max().item<float>() < 1.0f);
+  REQUIRE(std::fabs(u.mean().item<float>() - 0.5f) < 0.03f);
+  const auto n = pluss::series::randn({4000}, T::Float32, 7, M);
+  REQUIRE(std::fabs(n.mean().item<float>()) < 0.08f);
+  REQUIRE(std::fabs(n.std().item<float>() - 1.0f) < 0.05f);
 }

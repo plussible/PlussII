@@ -478,11 +478,24 @@ struct StrideShape { uint rank; uint sizes[8]; uint strides[8]; };
       rest /= s.sizes[d];                                                                                  \
     }                                                                                                      \
     out[to] = in[gid];                                                                                     \
+  }                                                                                                        \
+  kernel void fill_##BYTES(device T* out [[buffer(0)]], constant T& value [[buffer(1)]],                   \
+                           uint gid [[thread_position_in_grid]]) {                                         \
+    out[gid] = value;                                                                                      \
   }
 MOVE_KERNELS(1, uchar)
 MOVE_KERNELS(2, ushort)
 MOVE_KERNELS(4, uint)
 MOVE_KERNELS(8, uint2)
+
+kernel void ramp_f32(device float* out [[buffer(0)]], constant float2& s [[buffer(1)]],
+                     uint gid [[thread_position_in_grid]]) {
+  out[gid] = s.x + float(gid) * s.y;
+}
+kernel void ramp_i64(device long* out [[buffer(0)]], constant long* s [[buffer(1)]],
+                     uint gid [[thread_position_in_grid]]) {
+  out[gid] = s[0] + long(gid) * s[1];
+}
 )metal";
 
 constexpr std::int64_t kMostCopyRank = 8;            // the kernel's StrideShape
@@ -500,6 +513,7 @@ id<MTLComputePipelineState> move_pipeline_(id<MTLDevice> device, const char* kin
     made = [NSMutableDictionary new];
   }
   NSString* name = [NSString stringWithFormat:@"%s_%zu", kind, item];
+  if (std::string_view(kind) == "ramp") name = item == 0 ? @"ramp_f32" : @"ramp_i64";
   if (made[name] == nil) {
     made[name] = [device newComputePipelineStateWithFunction:[library newFunctionWithName:name] error:&error];
     if (made[name] == nil) throw_error("mps: unsupported element size");
@@ -595,6 +609,45 @@ void strided_place(const Series& input, Series& out) {
     submit_command_buffer_mm(cb, out.numel());
     device_wrote_mm(out, cb);
   }
+}
+
+namespace {
+
+// One value per element of `out`, a contiguous Series, from a kernel that reads only the bytes given to it.
+void generate_(const char* kind, std::size_t kind_item, Series& out, const void* bytes, std::size_t size) {
+  if (out.numel() == 0) return;
+  if (out.numel() > kMostPositions) throw_error("mps: more than 2^32 elements");
+  @autoreleasepool {
+    id<MTLComputePipelineState> pipeline = move_pipeline_(shared_device_mm(), kind, kind_item);
+    const Bound out_buf = bind_write_mm(out, static_cast<std::size_t>(out.numel() * out.itemsize()));
+    id<MTLCommandBuffer> cb = create_command_buffer_mm(shared_queue_mm());
+    id<MTLComputeCommandEncoder> enc = create_compute_encoder_mm(cb);
+    if (out_buf.buffer == nil || enc == nil) throw_error("mps: failed to set up a fill pass");
+    [enc setComputePipelineState:pipeline];
+    set_buffer(enc, out_buf, 0);
+    [enc setBytes:bytes length:size atIndex:1];
+    [enc dispatchThreads:MTLSizeMake(static_cast<NSUInteger>(out.numel()), 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(pipeline.threadExecutionWidth, 1, 1)];
+    [enc endEncoding];
+    submit_command_buffer_mm(cb, out.numel());
+    device_wrote_mm(out, cb);
+  }
+}
+
+} // namespace
+
+void fill(Series& out, const void* value) {
+  generate_("fill", static_cast<std::size_t>(out.itemsize()), out, value, static_cast<std::size_t>(out.itemsize()));
+}
+
+void ramp(Series& out, float start, float step) {
+  const float terms[2] = {start, step};
+  generate_("ramp", 0, out, terms, sizeof(terms));
+}
+
+void ramp(Series& out, std::int64_t start, std::int64_t step) {
+  const std::int64_t terms[2] = {start, step};
+  generate_("ramp", 1, out, terms, sizeof(terms));
 }
 
 } // namespace pluss::codem::native::mps
