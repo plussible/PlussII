@@ -1,0 +1,15 @@
+[project]
+name = "board"
+
+[platform.bench]
+system = "macos"
+flags = ["-DBOARD=1"]
+runner = ["/usr/bin/env", "PROBE=attached"]
+
+[platform.pi]
+system = "linux"
+compiler = "aarch64-linux-gnu-g++"
+c-compiler = "aarch64-linux-gnu-gcc"
+
+[target.board]
+sources = ["main.cpp"]

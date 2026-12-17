@@ -1,0 +1,9 @@
+[project]
+name = "boardsdk"
+
+[platform.bench]
+system = "macos"
+
+[target.boardsdk]
+sources = ["main.cpp"]
+deps = ["pluss"]

@@ -1,0 +1,26 @@
+[project]
+name = "limits"
+
+[target.quick]
+type = "test"
+sources = ["quick.cpp"]
+
+[target.stuck]
+type = "test"
+sources = ["stuck.cpp"]
+timeout = 2
+
+[target.refuses]
+type = "test"
+sources = ["refuses.cpp"]
+expect-fail = true
+
+[target.writes_first]
+type = "test"
+sources = ["report.cpp"]
+serial = true
+
+[target.writes_second]
+type = "test"
+sources = ["report.cpp"]
+serial = true

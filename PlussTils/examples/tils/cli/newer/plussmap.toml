@@ -1,0 +1,6 @@
+[project]
+name = "newer"
+requires = "99.0"
+
+[target.newer]
+sources = ["main.cpp"]

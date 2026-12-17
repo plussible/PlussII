@@ -1,0 +1,9 @@
+[project]
+name = "ruler"
+
+[dependency.units]
+path = "../units"
+
+[target.ruler]
+sources = ["main.cpp"]
+deps = ["units"]

@@ -1,0 +1,8 @@
+[project]
+name = "probebad"
+
+[check.empty]
+flags = ["-O1"]
+
+[target.probebad]
+sources = ["main.cpp"]

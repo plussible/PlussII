@@ -1,0 +1,20 @@
+[project]
+name = "probe"
+
+[check.optional]
+header = "optional"
+
+[check.turbo]
+header = "turbo_engine.h"
+
+[target.probe]
+sources = ["main.cpp"]
+
+[target.probe.optional]
+define = ["HAS_OPTIONAL=1"]
+
+[target.probe.turbo]
+define = ["HAS_TURBO=1"]
+
+[target.probe.no-turbo]
+define = ["HAS_TURBO=0"]

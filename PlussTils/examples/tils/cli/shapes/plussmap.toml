@@ -1,0 +1,6 @@
+[project]
+name = "shapes"
+
+[target.core]
+type = "static"
+sources = ["src/*.cpp"]

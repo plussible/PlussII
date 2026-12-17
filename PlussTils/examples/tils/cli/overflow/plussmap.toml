@@ -1,0 +1,7 @@
+[project]
+name = "overflow"
+
+[target.total_overflows]
+type = "test"
+sources = ["main.cpp"]
+expect-fail = true

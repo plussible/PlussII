@@ -1,0 +1,8 @@
+[project]
+name = "boardbad"
+
+[platform.desk]
+system = "windows"
+
+[target.boardbad]
+sources = ["main.cpp"]

@@ -1,0 +1,9 @@
+[project]
+name = "floor"
+
+[dependency.shapes]
+path = "../shapes"
+
+[target.floor]
+sources = ["main.cpp"]
+deps = ["shapes"]

@@ -1,0 +1,27 @@
+[project]
+name = "probecode"
+
+[check.wide]
+code = "static_assert(sizeof(long) == 8);"
+flags = ["-std=c++20"]
+
+[check.mathlib]
+header = ["cmath"]
+code = "int main() { return static_cast<int>(std::sqrt(0.0)); }"
+link = ["-lm"]
+
+[target.probecode]
+sources = ["main.cpp"]
+
+[target.probecode.wide]
+define = ["WIDE=1"]
+
+[target.probecode.no-wide]
+define = ["WIDE=0"]
+
+[target.probecode.mathlib]
+define = ["MATHLIB=1"]
+link = ["-lm"]
+
+[target.probecode.no-mathlib]
+define = ["MATHLIB=0"]

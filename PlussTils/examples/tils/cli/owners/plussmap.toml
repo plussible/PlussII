@@ -1,0 +1,10 @@
+[project]
+name = "owners"
+
+[target.words]
+type = "static"
+sources = ["words/words.cpp"]
+public-include = ["words/include"]
+
+[target.report]
+sources = ["main.cpp"]
