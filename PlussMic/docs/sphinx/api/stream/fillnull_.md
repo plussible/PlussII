@@ -8,6 +8,7 @@
 
 ```cpp
 pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(double value)
+template <std::integral T> pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(T value)
 pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(const pluss::mic::FillValue& value)
 pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(std::string_view value)
 pluss::kindle::Stream& pluss::kindle::Stream::fillnull_(const char* value)

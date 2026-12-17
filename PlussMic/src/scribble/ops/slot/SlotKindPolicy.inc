@@ -385,6 +385,8 @@ bool slot_is_equality(pluss::table::ShelfBinaryCompareOp op) {
 PLUSS_SLOT_KINDS_REDUCE(SlotValue, sum, (const Policy::Kinds& kinds), ())
 PLUSS_SLOT_KINDS_REDUCE(SlotValue, prod, (const Policy::Kinds& kinds), ())
 PLUSS_SLOT_KINDS_REDUCE(SlotValue, count, (bool count_true, const Policy::Kinds& kinds), (count_true))
+PLUSS_SLOT_KINDS_REDUCE(SlotValue, any, (bool skipnull, const Policy::Kinds& kinds), (skipnull))
+PLUSS_SLOT_KINDS_REDUCE(SlotValue, all, (bool skipnull, const Policy::Kinds& kinds), (skipnull))
 PLUSS_SLOT_KINDS_REDUCE(SlotValue, mean, (const Policy::Kinds& kinds), ())
 PLUSS_SLOT_KINDS_REDUCE(SlotValue, median, (const Policy::Kinds& kinds), ())
 PLUSS_SLOT_KINDS_REDUCE(SlotValue, var, (bool unbiased, const Policy::Kinds& kinds), (unbiased))

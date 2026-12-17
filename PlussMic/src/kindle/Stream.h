@@ -172,6 +172,8 @@ public:
 
   // Stream-native transforms (delegates to Shelf where applicable).
   Stream fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Stream fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Stream fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Stream fillnull(std::string_view value) const;
   Stream fillnull(const char* value) const {
@@ -180,6 +182,8 @@ public:
   Stream fillnull(const pluss::Timeline& value) const;
   Stream fillnull(const pluss::Duration& value) const;
   Stream& fillnull_(double value);
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Stream& fillnull_(T value) { return fillnull_(static_cast<double>(value)); }
   Stream& fillnull_(const pluss::mic::FillValue& value) { return value.dispatch([&](const auto& v) -> Stream& { return fillnull_(v); }); }
   Stream& fillnull_(std::string_view value);
   Stream& fillnull_(const char* value) { return fillnull_(std::string_view{value != nullptr ? value : ""}); }

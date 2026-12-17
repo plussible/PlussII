@@ -504,3 +504,89 @@ TEST_CASE("Slot: the Policy hint appears only for a slot that mixes kinds", "[sl
   REQUIRE(failure_of([&] { (void)mixed.replace(1.0, 2.0); }).find("Policy::series_only") != std::string::npos);
   REQUIRE(failure_of([&] { (void)text.isfinite(); }) == "Slot::isfinite: every non-null cell must be numeric Series");
 }
+
+TEST_CASE("Stream, Slot and Shelf: fillnull takes a literal zero and other integers", "[stream][slot][fill]") {
+  const auto values = pluss::make_series({1.0, 2.0, 3.0});
+  const auto valid = pluss::make_series({true, false, true});
+  Stream stream(values, valid);
+  Slot slot(values, valid);
+  CHECK(stream.fillnull(0).nnull() == 0);
+  CHECK(slot.fillnull(0).nnull() == 0);
+  CHECK(pluss::table::Shelf(values, valid).fillnull(0).nnull() == 0);
+  CHECK(stream.fillnull_(7).nnull() == 0);
+  CHECK(slot.fillnull_(7).nnull() == 0);
+}
+
+TEST_CASE("Slot: a statistic with too few values is a null value, as on a Stream", "[slot][reduce]") {
+  const auto one = pluss::make_series({2.0});
+  const auto two = pluss::make_series({2.0, 3.0});
+  const Stream stream(one);
+  const Slot slot(one);
+  CHECK(stream.se().stream().nnull() == 1);
+  CHECK(slot.se().is_null());
+  CHECK(slot.var(pluss::table::StatisticOptions{}).is_null());
+  CHECK(slot.std(pluss::table::StatisticOptions{}).is_null());
+  CHECK(Slot(two).skew().is_null());
+  CHECK(Slot(two).kurtosis().is_null());
+  CHECK(slot.covar(slot).is_null());
+  CHECK_FALSE(Slot(two).se().is_null());
+}
+
+TEST_CASE("Stream and Slot: cumulative methods and count(false) name themselves in errors", "[stream][slot][errors]") {
+  const Stream stream = words<Stream>({"a", "b"});
+  for (const auto& [name, call] : std::vector<std::pair<std::string, std::function<void()>>>{
+           {"cumsum", [&] { (void)stream.cumsum(); }},
+           {"cumprod", [&] { (void)stream.cumprod(); }},
+           {"cummin", [&] { (void)stream.cummin(); }},
+           {"cummax", [&] { (void)stream.cummax(); }}}) {
+    CAPTURE(name);
+    CHECK_THAT(failure_of(call), Catch::Matchers::ContainsSubstring("Stream::" + name));
+  }
+  const auto counted = failure_of([] { (void)numbers<Stream>({1.0, 2.0}).count(false); });
+  CHECK_THAT(counted, Catch::Matchers::ContainsSubstring("Stream::count(false)"));
+  CHECK_FALSE(has_word(counted, "Series::count"));
+  CHECK_THAT(failure_of([] { (void)numbers<Slot>({1.0, 2.0}).count(false); }),
+             Catch::Matchers::ContainsSubstring("Slot::count(false)"));
+}
+
+TEST_CASE("Slot: ordering methods say what is wrong on mixed and all-null slots", "[slot][reduce][errors]") {
+  const Slot mixed = Slot::mix({1.5, "pear", 9.0});
+  const Slot gaps = Slot::mix({pluss::series::null, pluss::series::null});
+  for (const auto& [name, call] : std::vector<std::pair<std::string, std::function<void(const Slot&)>>>{
+           {"min", [](const Slot& s) { (void)s.min(); }},
+           {"max", [](const Slot& s) { (void)s.max(); }},
+           {"csmin", [](const Slot& s) { (void)s.csmin(); }},
+           {"csmax", [](const Slot& s) { (void)s.csmax(); }},
+           {"mode", [](const Slot& s) { (void)s.mode(); }}}) {
+    CAPTURE(name);
+    const auto on_mixed = failure_of([&] { call(mixed); });
+    CHECK_THAT(on_mixed, Catch::Matchers::ContainsSubstring("Slot::" + name));
+    CHECK_THAT(on_mixed, Catch::Matchers::ContainsSubstring("Policy"));
+    CHECK_THAT(failure_of([&] { call(gaps); }), Catch::Matchers::ContainsSubstring("Slot::" + name));
+  }
+  CHECK(mixed.min(Policy::series_only).to_dbl() == 1.5);
+}
+
+TEST_CASE("Slot: any and all answer on empty or all-null slots and take a Policy", "[slot][reduce]") {
+  const Slot gaps = Slot::mix({pluss::series::null, pluss::series::null});
+  CHECK(gaps.any().as_series().host<bool>().front() == false);
+  CHECK(gaps.all().as_series().host<bool>().front() == true);
+  const Slot mixed = Slot::mix({true, "pear", false});
+  CHECK(mixed.any(true, Policy::series_only).as_series().host<bool>().front() == true);
+  CHECK(mixed.all(true, Policy::series_only).as_series().host<bool>().front() == false);
+  CHECK_THAT(failure_of([&] { (void)mixed.any(); }), Catch::Matchers::ContainsSubstring("Policy"));
+}
+
+TEST_CASE("Slot: any and all refuse text in Bool terms", "[slot][reduce][errors]") {
+  const Slot mixed = Slot::mix({true, "pear"});
+  const Slot text = Slot::mix({"fig", "pear"});
+  for (const auto& [name, call] : std::vector<std::pair<std::string, std::function<void(const Slot&)>>>{
+           {"Slot::any", [](const Slot& s) { (void)s.any(); }},
+           {"Slot::all", [](const Slot& s) { (void)s.all(); }}}) {
+    CAPTURE(name);
+    CHECK(failure_of([&] { call(text); }) == name + ": every non-null cell must be true or false");
+    CHECK_THAT(failure_of([&] { call(mixed); }),
+               Catch::Matchers::ContainsSubstring(name + ": every non-null cell must be true or false") &&
+                   Catch::Matchers::ContainsSubstring("Policy::series_only"));
+  }
+}

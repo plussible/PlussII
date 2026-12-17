@@ -1024,19 +1024,19 @@ Shelf Shelf::scan(ScanStatistic statistic, bool skip_nulls) const {
 }
 
 Shelf Shelf::cumsum(bool skip_nulls) const {
-  return scan(ScanStatistic::Sum, skip_nulls);
+  return running_shelf_(*this, skip_nulls, 0, "Shelf::cumsum");
 }
 
 Shelf Shelf::cumprod(bool skip_nulls) const {
-  return scan(ScanStatistic::Product, skip_nulls);
+  return running_shelf_(*this, skip_nulls, 1, "Shelf::cumprod");
 }
 
 Shelf Shelf::cummin(bool skip_nulls) const {
-  return scan(ScanStatistic::Minimum, skip_nulls);
+  return running_shelf_(*this, skip_nulls, 2, "Shelf::cummin");
 }
 
 Shelf Shelf::cummax(bool skip_nulls) const {
-  return scan(ScanStatistic::Maximum, skip_nulls);
+  return running_shelf_(*this, skip_nulls, 3, "Shelf::cummax");
 }
 
 ShelfValue Shelf::corr_with(

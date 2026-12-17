@@ -2,6 +2,7 @@
 
 #include "common/FillValue.h"
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -136,6 +137,8 @@ public:
   Axel fillposinf(const pluss::mic::FillValue& value) const;
   Axel fillneginf(const pluss::mic::FillValue& value) const;
   Axel fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Axel fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Axel fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Axel fillnull(std::string_view value) const;
   Axel fillnull(const char* value) const {

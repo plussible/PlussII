@@ -4,6 +4,7 @@
 #include "kindle/Join.h"
 #include "common/Policy.h"
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -567,10 +568,14 @@ public:
   Registry fillposinf(const pluss::mic::FillValue& value) const;
   Registry fillneginf(const pluss::mic::FillValue& value) const;
   Registry& fillnull_(double value) { return *this = fillnull(value); }
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Registry& fillnull_(T value) { return fillnull_(static_cast<double>(value)); }
   Registry& fillnull_(const pluss::mic::FillValue& value) { return *this = fillnull(value); }
   Registry& fillnull_(std::string_view value) { return *this = fillnull(value); }
   Registry& fillnull_(const char* value) { return *this = fillnull(value); }
   Registry fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Registry fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Registry fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Registry fillnull(std::string_view value) const;
   Registry fillnull(const char* value) const {

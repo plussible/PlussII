@@ -2124,6 +2124,8 @@ ShelfValue Shelf::prod() const {
 ShelfValue Shelf::count(bool count_true) const {
   if (kind() == ShelfKind::Series) {
     auto s = as_series();
+    PLUSS_CHECK(count_true || s.scalar_type() == pluss::codem::ScalarType::Bool,
+                "Shelf::count(false) is only valid for Bool Series payload");
     if (has_mask()) {
       s = s.masked_select(notnull().as_series());
     }

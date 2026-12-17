@@ -9,6 +9,7 @@
 
 ```cpp
 pluss::kindle::Stream pluss::kindle::Stream::fillnull(double value) const
+template <std::integral T> pluss::kindle::Stream pluss::kindle::Stream::fillnull(T value) const
 pluss::kindle::Stream pluss::kindle::Stream::fillnull(const pluss::mic::FillValue& value) const
 pluss::kindle::Stream pluss::kindle::Stream::fillnull(std::string_view value) const
 pluss::kindle::Stream pluss::kindle::Stream::fillnull(const char* value) const
@@ -53,7 +54,7 @@ int main() {
   const double nan = std::numeric_limits<double>::quiet_NaN();
   const double inf = std::numeric_limits<double>::infinity();
   const auto data = Stream(pluss::make_series({1.0, nan, inf, -inf, 5.0, 6.0}), pluss::make_series({true, true, true, true, false, true}));
-  std::cout << data.fillnull(0.0).to_string() << "\n";
+  std::cout << data.fillnull(0).to_string() << "\n";
   return 0;
 }
 ```

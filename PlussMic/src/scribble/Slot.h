@@ -386,6 +386,8 @@ public:
   Slot fillposinf(const pluss::mic::FillValue& value) const;
   Slot fillneginf(const pluss::mic::FillValue& value) const;
   Slot fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Slot fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Slot fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Slot fillnull(std::string_view value) const;
   Slot fillnull(const char* value) const {
@@ -394,6 +396,8 @@ public:
   Slot fillnull(const pluss::Timeline& value) const;
   Slot fillnull(const pluss::Duration& value) const;
   Slot& fillnull_(double value);
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Slot& fillnull_(T value) { return fillnull_(static_cast<double>(value)); }
   Slot& fillnull_(const pluss::mic::FillValue& value) { return value.dispatch([&](const auto& v) -> Slot& { return fillnull_(v); }); }
   Slot& fillnull_(std::string_view value);
   Slot& fillnull_(const char* value) { return fillnull_(std::string_view{value != nullptr ? value : ""}); }
@@ -414,7 +418,9 @@ public:
   SlotValue prod() const;
   SlotValue count(bool count_true = true) const;
   SlotValue any(bool skipnull = true) const;
+  SlotValue any(bool skipnull, const Policy::Kinds& kinds) const;
   SlotValue all(bool skipnull = true) const;
+  SlotValue all(bool skipnull, const Policy::Kinds& kinds) const;
   SlotValue mean() const;
   SlotValue median() const;
   Slot percentiles(pluss::msharp::RangeView::Double points = {0.25, 0.5, 0.75},

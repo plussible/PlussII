@@ -2,6 +2,7 @@
 
 #include "common/FillValue.h"
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <iosfwd>
@@ -422,6 +423,8 @@ public:
 
   // Functional-by-default transforms.
   Shelf fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Shelf fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Shelf fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Shelf fillnull(std::string_view value) const;
   Shelf fillnull(const char* value) const {
@@ -437,6 +440,8 @@ public:
 
   // Explicit mutating transforms (copy-on-write when shared).
   Shelf& fillnull_(double value);
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Shelf& fillnull_(T value) { return fillnull_(static_cast<double>(value)); }
   Shelf& fillnull_(const pluss::mic::FillValue& value) { return value.dispatch([&](const auto& v) -> Shelf& { return fillnull_(v); }); }
   Shelf& fillnull_(std::string_view value);
   Shelf& fillnull_(const char* value) {
@@ -1214,6 +1219,8 @@ public:
   }
   Shelf slice(std::string_view start, std::string_view stop) const;
   Shelf fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Shelf fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Shelf fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Shelf fillnull(std::string_view value) const;
   Shelf fillnull(const char* value) const {

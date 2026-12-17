@@ -1483,14 +1483,14 @@ SlotValue Slot::count(bool count_true) const try {
 
 SlotValue Slot::any(bool skipnull) const try {
   return SlotValue(slot_value_from_shelf_payload(
-      slot_numeric_shelf(*this, "Slot::any").any(skipnull).shelf()));
+      slot_bool_shelf(*this, "Slot::any").any(skipnull).shelf()));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::all(bool skipnull) const try {
   return SlotValue(slot_value_from_shelf_payload(
-      slot_numeric_shelf(*this, "Slot::all").all(skipnull).shelf()));
+      slot_bool_shelf(*this, "Slot::all").all(skipnull).shelf()));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
@@ -1516,10 +1516,7 @@ Slot Slot::percentiles(pluss::msharp::RangeView::Double points,
 }
 
 Slot Slot::mode(bool drop_nulls) const try {
-  PLUSS_CHECK(defined(), "Slot: undefined handle");
-  PLUSS_CHECK(state() != CellKind::Mixed && state() != CellKind::Empty && state() != CellKind::Null,
-              "Slot::mode requires one non-null payload kind");
-  return slot_from_shelf(slot_family_shelf(*this, state(), "Slot::mode").mode(drop_nulls));
+  return slot_from_shelf(slot_ordered_shelf(*this, "Slot::mode").mode(drop_nulls));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
@@ -1578,37 +1575,25 @@ SlotValue Slot::std(const pluss::table::StatisticOptions& options) const try {
 }
 
 SlotValue Slot::min() const try {
-  const auto family = state();
-  const auto shelf = family == CellKind::Series
-                         ? slot_numeric_shelf(*this, "Slot::min")
-                         : slot_family_shelf(*this, family, "Slot::min");
-  return SlotValue(slot_value_from_shelf_payload(shelf.min().shelf()));
+  return SlotValue(slot_value_from_shelf_payload(slot_ordered_shelf(*this, "Slot::min").min().shelf()));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::max() const try {
-  const auto family = state();
-  const auto shelf = family == CellKind::Series
-                         ? slot_numeric_shelf(*this, "Slot::max")
-                         : slot_family_shelf(*this, family, "Slot::max");
-  return SlotValue(slot_value_from_shelf_payload(shelf.max().shelf()));
+  return SlotValue(slot_value_from_shelf_payload(slot_ordered_shelf(*this, "Slot::max").max().shelf()));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::csmin() const try {
-  const auto family = state();
-  return SlotValue(slot_value_from_shelf_payload(
-      slot_family_shelf(*this, family, "Slot::csmin").csmin().shelf()));
+  return SlotValue(slot_value_from_shelf_payload(slot_ordered_shelf(*this, "Slot::csmin").csmin().shelf()));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }
 
 SlotValue Slot::csmax() const try {
-  const auto family = state();
-  return SlotValue(slot_value_from_shelf_payload(
-      slot_family_shelf(*this, family, "Slot::csmax").csmax().shelf()));
+  return SlotValue(slot_value_from_shelf_payload(slot_ordered_shelf(*this, "Slot::csmax").csmax().shelf()));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Slot");
 }

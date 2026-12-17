@@ -2,6 +2,7 @@
 
 #include "common/FillValue.h"
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -201,6 +202,8 @@ public:
   Locus dropposinf() const;
   Locus dropneginf() const;
   Locus fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Locus fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Locus fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Locus fillnull(std::string_view value) const;
   Locus fillnull(const char* value) const { return fillnull(std::string_view{value != nullptr ? value : ""}); }

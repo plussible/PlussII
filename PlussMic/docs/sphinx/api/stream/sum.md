@@ -8,74 +8,190 @@
 ## Signature
 
 ```cpp
-StreamValue Stream::sum() const
+pluss::kindle::StreamValue pluss::kindle::Stream::sum() const
 ```
 
 ## What It Does
 
-Returns the sum of a `Series`-kind stream's values, as a `StreamValue` —
-`NULL`-marked rows are excluded from the computation. Delegates to `Shelf::sum()`, so it's
-`Series`-only, same as [`mean()`](mean.md)/[`min()`](min.md)/[`max()`](max.md)/
-[`var()`](var.md)/[`std()`](std.md).
+Adds up the present values of a stream of numbers or of true and false values. Use `cumsum` for the running total at every position.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`StreamValue` holding the scalar result. Use `to_dbl()` or `to_int()` to read it, or `stream()` to access its one-element Stream.
+`StreamValue`, a single value. Read it with `to_dbl()`, `to_int()` or `to_str()`, or take the Pluss value with `as_series()`, `as_note()`, `as_timeline()` or `as_duration()`. Missing values are skipped. The result of integers and of true and false values is a whole number (a true counts as 1); floating numbers give a floating result. A NaN is a value and makes the sum NaN.
 
-## Examples
+## Errors
 
-Example 1. Sum a stream with one masked `NULL` row — the `NULL` row is excluded.
+Raises `pluss::Error` when the stream holds text, times or durations, when there is no present value to work on, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A number column, then one with missing positions, which are skipped.
+
+<!-- example: kindle/reference/stream/sum_1.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true, true, true});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.sum().to_dbl();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-13
-```
-
-`1 + 3 + 4 + 5 = 13` — the masked `2` at index 1 is excluded, not treated as `0`.
-
-Example 2. Calling `sum()` on a non-`Series` stream throws.
-
-```cpp
-auto note = pluss::kindle::Stream(pluss::make_note({"a", "b"}));
-
-try {
-  auto out = note.sum();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 44);
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto gaps = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << "sum: " << data.sum().to_dbl() << "\n";
+  std::cout << "with gaps: " << gaps.sum().to_dbl() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::sum is only valid for Series payload
+sum: 14
+with gaps: 8
+```
+<!-- /example -->
+
+### Example 2
+
+Integers, and true and false values.
+
+<!-- example: kindle/reference/stream/sum_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto counts = Stream(pluss::make_series(std::vector<std::int64_t>{3, 1, 4}, {3}));
+  const auto flags = Stream(pluss::make_series({true, false, true}));
+  std::cout << "integers: " << counts.sum().to_dbl() << "\n";
+  std::cout << "true and false: " << flags.sum().to_dbl() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `Series`-only; throws on `Note`/`Timeline`/`TimeIndex` streams — see Example 2.
-- `NULL` rows are excluded from the sum, not treated as `0` — see Example 1.
-- Returns a `StreamValue`; use `.to_dbl()` for the scalar or `.stream()` for its one-element Stream.
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+integers: 8
+true and false: 2
+```
+<!-- /example -->
+
+### Example 3
+
+A NaN is a value, not a missing one, so it carries into the result. `dropnan` removes it first.
+
+<!-- example: kindle/reference/stream/sum_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <limits>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const auto data = Stream(pluss::make_series({3.0, nan, 4.0}));
+  std::cout << "sum: " << data.sum().to_dbl() << "\n";
+  std::cout << "without NaN: " << data.dropnan().sum().to_dbl() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+sum: nan
+without NaN: 7
+```
+<!-- /example -->
+
+### Example 4
+
+Errors: text has no numbers, and a column of only missing values has nothing to work on.
+
+<!-- example: kindle/reference/stream/sum_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto words = Stream(pluss::make_note({"pear", "apple", "fig"}));
+  const auto none = Stream(pluss::make_series({3.0, 1.0}), pluss::make_series({false, false}));
+  try {
+    std::cout << "sum: " << words.sum().to_dbl() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "text: " << e.message() << "\n";
+  }
+  try {
+    std::cout << "sum: " << none.sum().to_dbl() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "all missing: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sum: text: Stream::sum is only valid for Series payload
+sum: all missing: Stream::sum on an empty (all-null) selection
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a stream declared without a value has nothing to work on.
+
+<!-- example: kindle/reference/stream/sum_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  Stream nothing;
+  try {
+    std::cout << "sum: " << nothing.sum().to_dbl() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "sum: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sum: sum: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::mean`](mean.md): the sum divided by the non-`NULL` count.
-- [`Stream::min`](min.md) / [`Stream::max`](max.md): the other order-statistic reductions
-  in this family.
+- [`prod`](prod.md): another summary of the same values
+- [`mean`](mean.md): another summary of the same values
+- [`median`](median.md): another summary of the same values
+- [`cumsum`](cumsum.md): running totals
+- [`percentiles`](percentiles.md): several points at once
+- [`std`](std.md): spread around the mean
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="sub.html">

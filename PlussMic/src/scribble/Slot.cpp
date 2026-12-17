@@ -437,6 +437,35 @@ pluss::table::Shelf slot_typed_shelf(const Slot& slot, CellKind kind, std::strin
   return slot_family_shelf(slot, kind, where);
 }
 
+// The shelf an ordering method (min, max, csmin, csmax, mode) works on: the cells of the one kind the slot holds. An empty or
+// all-null slot follows the all-null number shelf, so it raises what a Stream raises; a mixed slot is refused.
+pluss::table::Shelf slot_ordered_shelf(const Slot& slot, std::string_view where) {
+  PLUSS_CHECK(slot.defined(), "Slot: undefined handle");
+  const auto kind = detail::slot_state(slot);
+  if (kind == CellKind::Null || kind == CellKind::Empty || kind == CellKind::Series) return slot_numeric_shelf(slot, where);
+  PLUSS_CHECK(kind != CellKind::Mixed,
+              std::string(where) + ": every non-null cell must be of one kind (pass a pluss::scribble::Policy such as " +
+                  "pluss::scribble::Policy::series_only to use only the cells of one kind of a mixed Slot)");
+  return slot_family_shelf(slot, kind, where);
+}
+
+// any and all: an empty or all-null slot answers as a Bool stream with no values does.
+pluss::table::Shelf slot_bool_shelf(const Slot& slot, std::string_view where) {
+  PLUSS_CHECK(slot.defined(), "Slot: undefined handle");
+  const auto kind = detail::slot_state(slot);
+  if (kind != CellKind::Null && kind != CellKind::Empty) {
+    PLUSS_CHECK(kind == CellKind::Series,
+                std::string(where) + ": every non-null cell must be true or false" +
+                    (kind == CellKind::Mixed
+                         ? " (pass pluss::scribble::Policy::series_only to use only the true and false cells of a mixed Slot)"
+                         : ""));
+    return slot_family_shelf(slot, CellKind::Series, where);
+  }
+  const auto n = slot.size();
+  return pluss::table::Shelf(pluss::series::zeros({n}, pluss::codem::ScalarType::Bool),
+                             pluss::series::zeros({n}, pluss::codem::ScalarType::Bool));
+}
+
 // True when the slot has no cell at all or only null cells, so a replace of a value finds nothing to change.
 bool slot_has_no_values(const Slot& slot) {
   PLUSS_CHECK(slot.defined(), "Slot: undefined handle");
@@ -471,6 +500,10 @@ pluss::table::Shelf shelf_from_slot_value(const detail::SlotCell& value) {
 }
 
 detail::SlotCell slot_value_from_shelf_payload(const pluss::table::Shelf& shelf) {
+  // A missing result (a statistic with too few values) stays a null cell, not the placeholder value under the mask.
+  if (shelf.size() == 1 && pluss::table::detail::has_mask(shelf) &&
+      !pluss::table::detail::validity_mask(shelf)->to(pluss::codem::Platform::CPU).host<bool>().front())
+    return std::monostate{};
   switch (shelf.kind()) {
     case pluss::table::ShelfKind::Series:
       return shelf.as_series();

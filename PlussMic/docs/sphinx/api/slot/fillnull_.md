@@ -8,6 +8,7 @@
 
 ```cpp
 pluss::scribble::Slot& pluss::scribble::Slot::fillnull_(double value)
+template <std::integral T> pluss::scribble::Slot& pluss::scribble::Slot::fillnull_(T value)
 pluss::scribble::Slot& pluss::scribble::Slot::fillnull_(const pluss::mic::FillValue& value)
 pluss::scribble::Slot& pluss::scribble::Slot::fillnull_(std::string_view value)
 pluss::scribble::Slot& pluss::scribble::Slot::fillnull_(const char* value)

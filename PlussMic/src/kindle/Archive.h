@@ -2,6 +2,7 @@
 
 #include "common/FillValue.h"
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <iosfwd>
@@ -188,6 +189,8 @@ public:
   Archive rename(std::initializer_list<std::pair<std::string_view, std::string_view>> mapping) const;
   Archive rename(std::string_view from, std::string_view to) const;
   Archive fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Archive fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Archive fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Archive fillnull(std::string_view value) const;
   Archive fillnull(const char* value) const {
@@ -304,6 +307,8 @@ public:
   ArchiveCastAccessor cast() const;
   ArchiveCastAccessor cast(const pluss::table::ShelfCastOptions& options) const;
   Archive fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Archive fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Archive fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Archive fillnull(std::string_view value) const;
   Archive fillnull(const char* value) const {

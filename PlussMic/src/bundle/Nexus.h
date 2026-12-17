@@ -2,6 +2,7 @@
 
 #include "common/FillValue.h"
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -156,6 +157,8 @@ public:
   Nexus dropposinf() const;
   Nexus dropneginf() const;
   Nexus fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Nexus fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Nexus fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Nexus fillnull(std::string_view value) const;
   Nexus fillnull(const char* value) const { return fillnull(std::string_view{value != nullptr ? value : ""}); }

@@ -2,6 +2,7 @@
 
 #include "common/FillValue.h"
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -1562,13 +1563,19 @@ public:
   DataFrame astype(
       pluss::msharp::RangeView::Of<std::pair<std::string_view, pluss::codem::ScalarType>> feature_dtypes) const;
   DataFrame fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  DataFrame fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   DataFrame fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   DataFrame fillnull(double value, pluss::msharp::RangeView::Of<std::string_view> features) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  DataFrame fillnull(T value, pluss::msharp::RangeView::Of<std::string_view> features) const { return fillnull(static_cast<double>(value), features); }
   DataFrame fillnull(const pluss::mic::FillValue& value, pluss::msharp::RangeView::Of<std::string_view> features) const { return value.dispatch([&](const auto& v) { return fillnull(v, features); }); }
   template <detail::StringViewNameRange NameRange>
   DataFrame fillnull(double value, const NameRange& features) const {
     return detail::with_stack_name_view(features, [&](auto names) { return fillnull(value, names); });
   }
+  template <std::integral T, detail::StringViewNameRange NameRange>  // as above
+  DataFrame fillnull(T value, const NameRange& features) const { return fillnull(static_cast<double>(value), features); }
   DataFrame fillnull(std::string_view value) const;
   DataFrame fillnull(std::string_view value, pluss::msharp::RangeView::Of<std::string_view> features) const;
   template <detail::StringViewNameRange NameRange>
@@ -1743,6 +1750,8 @@ public:
     return detail::with_stack_name_view(features, [&](auto names) { return replace(from, to, names); });
   }
   DataFrame& fillnull_(double value);
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  DataFrame& fillnull_(T value) { return fillnull_(static_cast<double>(value)); }
   DataFrame& fillnull_(const pluss::mic::FillValue& value) { return value.dispatch([&](const auto& v) -> DataFrame& { return fillnull_(v); }); }
   DataFrame& fillnull_(std::string_view value);
   DataFrame& fillnull_(const char* value) {
@@ -2272,6 +2281,8 @@ public:
   }
   Shelf has(const Shelf& values) const;
   Shelf fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Shelf fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Shelf fillnull(const pluss::mic::FillValue& value) const { return fillnull(value.number("DataFrameLabelAccessor::fillnull")); }
   Shelf fillnull(std::string_view value) const;
   Shelf fillnull(const char* value) const {

@@ -567,6 +567,8 @@ public:
     return pluss::detail::with_name_span(fields, [&](auto names) { return sort(names, ascending); });
   }
   Catalog fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Catalog fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Catalog fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Catalog fillnull(std::string_view value) const;
   Catalog fillnull(const char* value) const {
@@ -810,6 +812,8 @@ public:
   // Running statistic down each numeric key.
   Catalog scan(pluss::table::ScanStatistic statistic, bool skip_nulls = true) const;
   Catalog& fillnull_(double value);
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Catalog& fillnull_(T value) { return fillnull_(static_cast<double>(value)); }
   Catalog& fillnull_(const pluss::mic::FillValue& value) { return value.dispatch([&](const auto& v) -> Catalog& { return fillnull_(v); }); }
   Catalog& fillnull_(std::string_view value);
   Catalog& fillnull_(const char* value) { return fillnull_(std::string_view{value != nullptr ? value : ""}); }
@@ -1339,6 +1343,8 @@ public:
   CatalogTimeSeriesAccessor ts(const CatalogTsOptions& options) const;
 
   Catalog fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Catalog fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Catalog fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Catalog fillnull(std::string_view value) const;
   Catalog fillnull(const char* value) const {

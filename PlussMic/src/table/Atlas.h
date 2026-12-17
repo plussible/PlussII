@@ -2,6 +2,7 @@
 
 #include "common/FillValue.h"
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <iosfwd>
@@ -91,6 +92,8 @@ public:
   Atlas invalid() const;
   Atlas dropnull() const;
   Atlas fillnull(double value) const;
+  template <std::integral T>  // without this a literal 0 also reads as a null const char*
+  Atlas fillnull(T value) const { return fillnull(static_cast<double>(value)); }
   Atlas fillnull(const pluss::mic::FillValue& value) const { return value.dispatch([&](const auto& v) { return fillnull(v); }); }
   Atlas fillnull(std::string_view value) const;
   Atlas fillnull(const char* value) const { return fillnull(std::string_view{value != nullptr ? value : ""}); }
