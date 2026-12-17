@@ -304,3 +304,14 @@ TEST_CASE("series parity: MPS integer elementwise, int64 scatter sums, mean and 
   const auto rows = pluss::make_series(std::vector<std::int64_t>{2, 0}, {2}).to(mps);
   CHECK(m.index({pluss::codem::ExtractSpec(rows)}).to(cpu).host<float>() == std::vector<float>{5, 6, 1, 2});
 }
+
+TEST_CASE("series parity: integer casts wrap, float64 logsumexp keeps its precision", "[series][parity]") {
+  const auto big = pluss::make_series(std::vector<std::int64_t>{15032385529LL, 9007199254740993LL});
+  REQUIRE(big.to(pluss::ScalarType::Int32).host<std::int32_t>() == std::vector<std::int32_t>{2147483641, 1});
+  REQUIRE(big.to(pluss::ScalarType::Int64).host<std::int64_t>()[1] == 9007199254740993LL);
+
+  // the reduced dimension is not the last one, so no vectorised path takes it
+  const auto x = pluss::make_series(std::vector<double>{0.1, 0.2, 0.3, 0.4, 0.5, 0.6}, {2, 3});
+  const auto r = x.logsumexp(0).host<double>();
+  REQUIRE(std::abs(r[0] - std::log(std::exp(0.1) + std::exp(0.4))) < 1e-14);
+}

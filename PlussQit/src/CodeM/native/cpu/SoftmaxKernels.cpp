@@ -185,9 +185,6 @@ static Series softmax_impl(const Series& a, std::int64_t dim, bool is_log, LoadF
 static float load_f32(const std::byte* p) { return *reinterpret_cast<const float*>(p); }
 static void store_f32(std::byte* p, float v) { *reinterpret_cast<float*>(p) = v; }
 
-static float load_f64(const std::byte* p) { return (float)*reinterpret_cast<const double*>(p); }
-static void store_f64(std::byte* p, float v) { *reinterpret_cast<double*>(p) = (double)v; }
-
 static float load_f16p(const std::byte* p) { return float16_to_float(*reinterpret_cast<const Float16*>(p)); }
 static void store_f16p(std::byte* p, float v) { *reinterpret_cast<Float16*>(p) = float16_from_float(v); }
 
@@ -216,6 +213,21 @@ Series log_softmax(const Series& a, std::int64_t dim) {
     default: break;
   }
   throw_error("log_softmax: dtype not implemented");
+}
+
+template <class T>
+static void logsumexp_lanes_(const T* ap, T* op, std::int64_t outer, std::int64_t dsize, std::int64_t inner) {
+  for (std::int64_t o = 0; o < outer; ++o) {
+    for (std::int64_t in = 0; in < inner; ++in) {
+      const T* lane = ap + o * dsize * inner + in;
+      T mx = -std::numeric_limits<T>::infinity();
+      for (std::int64_t d = 0; d < dsize; ++d) mx = std::max(mx, lane[d * inner]);
+      const T shift = std::isinf(mx) ? T(0) : mx;  // an infinite maximum must not make inf - inf
+      T sum = 0;
+      for (std::int64_t d = 0; d < dsize; ++d) sum += std::exp(lane[d * inner] - shift);
+      op[o * inner + in] = shift + std::log(sum);
+    }
+  }
 }
 
 Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
@@ -247,7 +259,6 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   auto load = [&](const std::byte* p)->float {
     switch (aa.scalar_type()) {
       case ScalarType::Float32: return load_f32(p);
-      case ScalarType::Float64: return load_f64(p);
       case ScalarType::Float16: return load_f16p(p);
       case ScalarType::BFloat16: return load_bf16p(p);
       default: return 0.0f;
@@ -256,7 +267,6 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   auto store = [&](std::byte* p, float v) {
     switch (aa.scalar_type()) {
       case ScalarType::Float32: store_f32(p, v); break;
-      case ScalarType::Float64: store_f64(p, v); break;
       case ScalarType::Float16: store_f16p(p, v); break;
       case ScalarType::BFloat16: store_bf16p(p, v); break;
       default: break;
@@ -271,6 +281,12 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
         rows_fast_<double>(reinterpret_cast<const double*>(aa.raw_data()), reinterpret_cast<double*>(out.raw_data()), outer, dsize, 2)) return out;
   }
 #endif
+  // Float64 is accumulated in double; the narrower types in float.
+  if (aa.scalar_type() == ScalarType::Float64) {
+    logsumexp_lanes_<double>(reinterpret_cast<const double*>(aa.raw_data()), reinterpret_cast<double*>(out.raw_data()),
+                             outer, dsize, inner);
+    return out;
+  }
   // out indexing: if keepdim, out has same outer/inner structure; else dim removed.
   for (std::int64_t o=0; o<outer; ++o) {
     for (std::int64_t in=0; in<inner; ++in) {
@@ -279,21 +295,13 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
         const std::int64_t idx = (o * dsize * inner + d * inner + in);
         mx = std::max(mx, load(ap + idx*item));
       }
+      const float shift = std::isinf(mx) ? 0.0f : mx;  // an infinite maximum must not make inf - inf
       float sum = 0.0f;
       for (std::int64_t d=0; d<dsize; ++d) {
         const std::int64_t idx = (o * dsize * inner + d * inner + in);
-        sum += std::exp(load(ap + idx*item) - mx);
+        sum += std::exp(load(ap + idx*item) - shift);
       }
-      const float lse = mx + std::log(sum);
-
-      // compute output offset
-      std::int64_t out_idx;
-      if (keepdim) {
-        out_idx = (o * 1 * inner + 0 * inner + in);
-      } else {
-        out_idx = (o * inner + in);
-      }
-      store(op + out_idx * item, lse);
+      store(op + (o * inner + in) * item, shift + std::log(sum));
     }
   }
   return out;

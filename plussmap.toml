@@ -1224,6 +1224,9 @@ sources = [
 deps = ["plussqit_codem", "catch2"]
 pch = "none"
 
+[target.plussqit_codem_autodiff_tests.windows]
+flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
+
 [target.plussqit_codem_cuda_gate_tests]
 type = "test"
 sources = [
@@ -1342,6 +1345,9 @@ sources = [
 deps = ["plussqit_codem", "catch2"]
 include = ["PlussMa/include"]
 pch = "none"
+
+[target.plussqit_codem_optim_tests.windows]
+flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 
 [target.plussqit_coden_tests]
 type = "test"
@@ -1587,6 +1593,9 @@ deps = ["plussqit_codeh", "catch2"]
 pch = "none"
 
 # ---- one program for every file; examples are built when named, tests by `pluss test`
+
+[target.plussqit_tests.windows]
+flags = ["-include", "${project}/PlussQit/tests/support/windows_posix.h"]
 
 [programs.plussai_lymph_demos_executables]
 default = false

@@ -7904,6 +7904,9 @@ Series Series::to(ScalarType dst) const {
               res[i] = in[i] != Stored(0) ? 1 : 0;
             } else if constexpr (std::is_same_v<S, bool>) {
               res[i] = static_cast<Written>(in[i] != 0 ? 1 : 0);
+            } else if constexpr (std::is_integral_v<Stored> && std::is_integral_v<Written>) {
+              // direct: exact above 2^53, and wraps as two's complement on every machine (through double it would not)
+              res[i] = static_cast<Written>(in[i]);
             } else if constexpr (sizeof(S) <= 2 && std::is_floating_point_v<D>) {
               res[i] = static_cast<Written>(in[i]);  // exact either way, and faster without the detour
             } else {

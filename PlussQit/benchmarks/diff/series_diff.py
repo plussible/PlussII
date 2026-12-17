@@ -935,6 +935,7 @@ WAIVED_DTYPES = {
 
 # Known differences that are torch quirks or precision choices, not Series bugs: (op, regex over "case: message", reason).
 EXPECTED = [
+    ("gcd", r"torch -2, Series 2", "gcd with the smallest int32: torch on Linux returns -2, a greatest common divisor is not negative"),
     ("cosh|exp|sinh|div", r"complex\d+ (edge|edge_x_edge).*nan pattern", "non-finite complex arithmetic: torch and Series pick different infinity/NaN conventions"),
     ("pow_s", r"edge.*'s': -0.5.*nan pattern", "pow(-inf, -0.5): torch takes the rsqrt path (NaN); Series follows C99 (0)"),
     ("fmod|remainder", r"edge_x_edge.*nan pattern", "fmod(-3e38, 1e-30): torch returns NaN, the exact result is finite (Series is exact)"),

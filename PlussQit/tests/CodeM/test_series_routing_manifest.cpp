@@ -7,6 +7,9 @@
 // when not on the known_unrouted() allowlist. Writes the full classification
 // to series_routing_manifest.txt in the run directory.
 
+// Each probe runs in a forked child, which Windows does not have.
+#ifndef _WIN32
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <pluss/codem/codem.h>
@@ -765,3 +768,5 @@ TEST_CASE("series routing manifest", "[routing-manifest][audit]") {
   for (const auto& k : newly) UNSCOPED_INFO("newly unrouted: " << k);
   CHECK(newly.empty());
 }
+
+#endif  // _WIN32

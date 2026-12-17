@@ -91,11 +91,9 @@ struct Arg {
   Arg(double d) : v(d) {}
   Arg(float f) : v(static_cast<double>(f)) {}
 
-  // Integral
-  Arg(std::int64_t i) : v(i) {}
-  Arg(int i) : v(static_cast<std::int64_t>(i)) {}
-  Arg(unsigned int i) : v(static_cast<std::int64_t>(i)) {}
-  Arg(std::uint64_t i) : v(static_cast<std::int64_t>(i)) {}
+  // Integral: every integer type, since which of long and long long is std::int64_t differs between platforms
+  template <class I, std::enable_if_t<std::is_integral_v<I> && !std::is_same_v<I, bool>, int> = 0>
+  Arg(I i) : v(static_cast<std::int64_t>(i)) {}
 
   // Bool
   Arg(bool b) : v(b) {}
