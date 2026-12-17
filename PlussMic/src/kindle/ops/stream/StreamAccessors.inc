@@ -617,21 +617,37 @@ Stream StreamLabelAccessor::align(const pluss::table::Shelf& target_labels,
 StreamPlotAccessor::StreamPlotAccessor(Stream base, pluss::table::DataFramePlotOptions options)
     : base_(std::move(base)), options_(std::move(options)) {}
 
-pluss::pl::Studio StreamPlotAccessor::line() const {
+// The charts are built from a one-column table, so an error from that layer names it; the caller used the stream.
+[[noreturn]] void rethrow_plot_error_(const pluss::Error& error) {
+  const std::string message = error.message();
+  const auto renamed = pluss::mic::replace_word(message, "DataFrame", "Stream");
+  if (renamed != message) PLUSS_FAIL(renamed);
+  pluss::mic::rethrow_as(error, "Stream");
+}
+
+pluss::pl::Studio StreamPlotAccessor::line() const try {
   return base_.to_shelf().plot(options_).line();
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::line(const Stream& x) const {
+pluss::pl::Studio StreamPlotAccessor::line(const Stream& x) const try {
   return base_.to_shelf().plot(options_).line(x.to_shelf());
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::line(const pluss::table::LinePlotOptions& options) const {
+pluss::pl::Studio StreamPlotAccessor::line(const pluss::table::LinePlotOptions& options) const try {
   return base_.to_shelf().plot(options_).line(options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
 pluss::pl::Studio StreamPlotAccessor::line(const Stream& x,
-                                           const pluss::table::LinePlotOptions& options) const {
+                                           const pluss::table::LinePlotOptions& options) const try {
   return base_.to_shelf().plot(options_).line(x.to_shelf(), options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
 // The rest of Shelf's plots, each straight through Shelf's accessor (a Stream is a Shelf with labels).
@@ -639,7 +655,7 @@ pluss::pl::Studio StreamPlotAccessor::line(const Stream& x,
   pluss::pl::Studio StreamPlotAccessor::method params const try {                    \
     return base_.to_shelf().plot(options_).method args;                          \
   } catch (const pluss::Error& e) { \
-    pluss::mic::rethrow_as(e, "Stream"); \
+    rethrow_plot_error_(e); \
   }
 PLUSS_STREAM_PLOT(step, (), ())
 PLUSS_STREAM_PLOT(step, (const Stream& x), (x.to_shelf()))
@@ -663,62 +679,90 @@ PLUSS_STREAM_PLOT(bootstrap, (const pluss::table::BootstrapPlotOptions& o), (o))
 PLUSS_STREAM_PLOT(brief, (const pluss::table::BriefPlotOptions& o), (o))
 #undef PLUSS_STREAM_PLOT
 
-pluss::pl::Studio StreamPlotAccessor::hist(std::int64_t bins) const {
+pluss::pl::Studio StreamPlotAccessor::hist(std::int64_t bins) const try {
   return base_.to_shelf().plot(options_).hist(bins);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::hist(const pluss::table::HistPlotOptions& options) const {
+pluss::pl::Studio StreamPlotAccessor::hist(const pluss::table::HistPlotOptions& options) const try {
   return base_.to_shelf().plot(options_).hist(options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::bar() const {
+pluss::pl::Studio StreamPlotAccessor::bar() const try {
   return base_.to_shelf().plot(options_).bar();
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::bar(const Stream& x) const {
+pluss::pl::Studio StreamPlotAccessor::bar(const Stream& x) const try {
   return base_.to_shelf().plot(options_).bar(x.to_shelf());
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::bar(const pluss::table::BarPlotOptions& options) const {
+pluss::pl::Studio StreamPlotAccessor::bar(const pluss::table::BarPlotOptions& options) const try {
   return base_.to_shelf().plot(options_).bar(options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
 pluss::pl::Studio StreamPlotAccessor::bar(const Stream& x,
-                                          const pluss::table::BarPlotOptions& options) const {
+                                          const pluss::table::BarPlotOptions& options) const try {
   return base_.to_shelf().plot(options_).bar(x.to_shelf(), options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::scatter(const Stream& x) const {
+pluss::pl::Studio StreamPlotAccessor::scatter(const Stream& x) const try {
   return base_.to_shelf().plot(options_).scatter(x.to_shelf());
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
 pluss::pl::Studio StreamPlotAccessor::scatter(const Stream& x,
-                                              const pluss::table::ScatterPlotOptions& options) const {
+                                              const pluss::table::ScatterPlotOptions& options) const try {
   return base_.to_shelf().plot(options_).scatter(x.to_shelf(), options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::scatter(const Stream& x, const Stream& hue) const {
+pluss::pl::Studio StreamPlotAccessor::scatter(const Stream& x, const Stream& hue) const try {
   return base_.to_shelf().plot(options_).scatter(x.to_shelf(), hue.to_shelf());
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
 pluss::pl::Studio StreamPlotAccessor::scatter(const Stream& x,
                                               const Stream& hue,
-                                              const pluss::table::ScatterPlotOptions& options) const {
+                                              const pluss::table::ScatterPlotOptions& options) const try {
   return base_.to_shelf().plot(options_).scatter(x.to_shelf(), hue.to_shelf(), options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::density(std::int64_t points) const {
+pluss::pl::Studio StreamPlotAccessor::density(std::int64_t points) const try {
   return base_.to_shelf().plot(options_).density(points);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::density(const pluss::table::DensityPlotOptions& options) const {
+pluss::pl::Studio StreamPlotAccessor::density(const pluss::table::DensityPlotOptions& options) const try {
   return base_.to_shelf().plot(options_).density(options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::auto_plot() const {
+pluss::pl::Studio StreamPlotAccessor::auto_plot() const try {
   return base_.to_shelf().plot(options_).auto_plot();
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }
 
-pluss::pl::Studio StreamPlotAccessor::auto_plot(const pluss::table::AutoPlotOptions& options) const {
+pluss::pl::Studio StreamPlotAccessor::auto_plot(const pluss::table::AutoPlotOptions& options) const try {
   return base_.to_shelf().plot(options_).auto_plot(options);
+} catch (const pluss::Error& e) {
+  rethrow_plot_error_(e);
 }

@@ -26,7 +26,7 @@ connected line. Every overload forwards to
 **x** (`const Stream&`, optional)
 
 Same as [`line()`](line.md)'s `x` — a mismatched size throws
-`"Shelf::plot: shelf size mismatch"`.
+`"Stream::plot: shelf size mismatch"`.
 
 **options** (`BarPlotOptions`)
 
@@ -121,7 +121,7 @@ try {
 ### Output
 
 ```text
-Shelf::plot: shelf size mismatch
+Stream::plot: shelf size mismatch
 ```
 
 ## Notes

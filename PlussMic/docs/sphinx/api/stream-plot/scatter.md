@@ -44,7 +44,7 @@ since `Stream` never contributes one. See Example 5.
 **x** (`const Stream&`, required)
 
 The companion stream for the horizontal axis. Must match the bound stream's size, or
-the call throws `"Shelf::plot: shelf size mismatch"` — see Example 6.
+the call throws `"Stream::plot: shelf size mismatch"` — see Example 6.
 
 **hue** (`const Stream&`, optional)
 
@@ -174,7 +174,7 @@ try {
 ### Output
 
 ```text
-Shelf::plot: shelf size mismatch
+Stream::plot: shelf size mismatch
 ```
 
 ## Notes

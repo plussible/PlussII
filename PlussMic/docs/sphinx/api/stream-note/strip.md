@@ -20,10 +20,9 @@ stream. The no-argument overload trims whitespace; the `chars`-argument overload
 trims any of the given characters, in any order, from either end.
 
 ```{important} StreamNoteAccessor requires the bound stream to be Note-kind
-Every method on this accessor — not just strip() — routes through
-`Shelf::strip()` (or the equivalent) for the bound stream. If the stream isn't
+This applies to every method on this accessor, not just strip(). If the stream isn't
 Note-kind (`Series`, `Timeline`, `TimeIndex`), the call throws
-`"Shelf::strip is only valid for Note payload"` (the exact message names
+`"Stream::strip is only valid for Note payload"` (the exact message names
 whichever method actually ran). Cast first with
 [`Stream::cast(ShelfCastTarget::Note)`](../stream/cast.md) if the stream isn't
 already text.
@@ -91,7 +90,7 @@ try {
 ### Output
 
 ```text
-Shelf::strip is only valid for Note payload
+Stream::strip is only valid for Note payload
 ```
 
 ## Notes

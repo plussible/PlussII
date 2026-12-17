@@ -94,7 +94,7 @@ rolling mean(2) is `30`, `35`, `50`.
 - Every position with a missing `groups` entry shares one common bucket,
   windowed together in original relative order.
 - `groups` must be the same length as the bound stream, or it throws
-  `"Shelf::grouped: group length mismatch"`.
+  `"Stream::grouped: group length mismatch"`.
 - A pre-existing missing entry in the values stream (as opposed to `groups`)
   is skipped within any window that contains it, the same as
   [`rolling()`](rolling.md).

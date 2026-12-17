@@ -47,9 +47,7 @@ label, otherwise a plain case index. See Examples 1 and 2.
 **x** (`const Stream&`, optional)
 
 A companion stream used as the x-axis. Must be the same size as the bound stream — a
-mismatched size throws `"Shelf::plot: shelf size mismatch"` (the message still refers
-to `Shelf`, since that's where the size check actually runs after both streams
-convert). Omitted means the x-axis falls back to the bound stream's own label, or a
+mismatched size throws `"Stream::plot: shelf size mismatch"`. Omitted means the x-axis falls back to the bound stream's own label, or a
 plain case index if it has none — see the important callout above.
 
 **options** (`LinePlotOptions`)
@@ -173,7 +171,7 @@ try {
 ### Output
 
 ```text
-Shelf::plot: shelf size mismatch
+Stream::plot: shelf size mismatch
 ```
 
 ## Notes

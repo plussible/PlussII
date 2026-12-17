@@ -90,16 +90,15 @@ try {
 ### Output
 
 ```text
-Shelf::tl().epoch: unit is span-only; use Shelf::tl().span
+Stream::tl().epoch: unit is span-only; use Stream::tl().span
 ```
 
 ## Notes
 
 - See the important callouts above — the default unit is `Nanos`.
 - Only fixed-duration units are accepted; passing `Weeks`, `Months`, `Years`,
-  or `BusinessDays` throws. The throw message references `Shelf::tl().span`,
-  a suggestion that comes from the shared underlying engine — `Stream`'s
-  `tl()` accessor has no `span()` method of its own.
+  or `BusinessDays` throws. The message suggests `span`, which `Stream`'s
+  `tl()` accessor does not have.
 
 ## See Also
 

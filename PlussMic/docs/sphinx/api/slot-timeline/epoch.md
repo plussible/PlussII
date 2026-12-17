@@ -67,7 +67,7 @@ try {
 ### Output
 
 ```text
-Shelf::tl().epoch: unit is span-only; use Shelf::tl().span
+Slot::tl().epoch: unit is span-only; use Slot::tl().span
 ```
 
 ## Notes

@@ -20,8 +20,7 @@ when `periods > 0`, a lead when `periods < 0`). A position is `NULL` wherever
 rather than throwing.
 
 ```{important} StreamTimeSeriesAccessor requires the bound stream to be numeric Series-kind
-Every method on this accessor routes through `Shelf::ts()` for the bound
-stream. If the stream isn't a numeric `Series`, the call throws — e.g.
+This applies to every method on this accessor. If the stream isn't a numeric `Series`, the call throws — e.g.
 `"TimeSeriesAccessor::diff: source must be Series"` for a `Note`-kind stream.
 ```
 

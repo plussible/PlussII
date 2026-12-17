@@ -100,7 +100,7 @@ and `2s` itself, so its window is `(10, 20, 30)` → mean `20`.
   always part of its own window. With `Left` or `Neither`, it never is.
 - `axis` must be non-missing and sorted ascending, or it throws.
 - `axis` must be `Timeline`, `TimeIndex`, or an `Int64` nanoseconds `Series`,
-  or it throws `"Shelf::timed: axis must be Timeline, TimeIndex, or Int64
+  or it throws `"Stream::timed: axis must be Timeline, TimeIndex, or Int64
   nanoseconds"`.
 - Only `Sum`, `Mean`, `Var`, and `Std` are supported.
 - A pre-existing missing entry in the bound stream (not the axis) is skipped

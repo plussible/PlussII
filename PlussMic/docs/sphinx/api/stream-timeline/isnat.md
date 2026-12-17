@@ -17,10 +17,9 @@ Flags whether the bound stream's timestamp is `NaT` (missing/"Not a Time"),
 replacing it with a `Bool` `Series` stream.
 
 ```{important} StreamTimelineAccessor requires the bound stream to be Timeline-kind
-Every method on this accessor — not just `isnat()` — routes through
-`Shelf::tl()` for the bound stream. `tl()` requires the stream to be
+This applies to every method on this accessor, not just `isnat()`. `tl()` requires the stream to be
 `Timeline`-kind; if it is not, the call throws
-`"Shelf::tl: expected Timeline payload"`. Cast first with
+`"Stream::tl: expected Timeline payload"`. Cast first with
 [`Stream::cast(ShelfCastTarget::Timeline)`](../stream/cast.md) if the stream
 isn't already a timestamp.
 ```
@@ -74,7 +73,7 @@ try {
 ### Output
 
 ```text
-Shelf::tl: expected Timeline payload
+Stream::tl: expected Timeline payload
 ```
 
 ## Notes
