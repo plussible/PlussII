@@ -1109,6 +1109,12 @@ sources = ["PlussMic/test/stream_slot_error_names_tests.cpp"]
 deps = ["PlussMic", "catch2"]
 pch = "none"
 
+[target.plussmic_single_value_spread_tests]
+type = "test"
+sources = ["PlussMic/test/single_value_spread_tests.cpp"]
+deps = ["PlussMic", "catch2"]
+pch = "none"
+
 [target.plussmic_table_csv_tests]
 type = "test"
 sources = ["PlussMic/test/table_csv_parser_tests.cpp"]
