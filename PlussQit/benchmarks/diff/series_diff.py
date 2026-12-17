@@ -1025,7 +1025,10 @@ def main():
     cases = build_cases(selected)
     cpath, rpath = os.path.join(work, "cases.txt"), os.path.join(work, "results.txt")
     write_cases(cases, cpath)
-    subprocess.run([exe, cpath, rpath], check=True)
+    if exe.endswith(".cpp"):  # a source file is built and run with the pluss named in the environment
+        subprocess.run([os.environ["PLUSS"], "run", "--release", *os.environ.get("PLUSS_OPTIONS", "").split(), exe, "--", cpath, rpath], check=True)
+    else:
+        subprocess.run([exe, cpath, rpath], check=True)
     res = read_results(rpath)
 
     per_op = collections.OrderedDict()   # op -> dict(total, ok, mismatches[], torch_err, series_err)

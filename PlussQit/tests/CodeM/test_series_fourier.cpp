@@ -241,7 +241,7 @@ TEST_CASE("Fourier transforms stay accurate at large and prime lengths in both "
       // (j k) mod n keeps the angle small, so the expected value itself is
       // exact to rounding.
       const std::int64_t reduced =
-          static_cast<std::int64_t>((static_cast<__int128>(lane) * k) % n);
+          static_cast<std::int64_t>((static_cast<std::int64_t>(lane) * k) % n);
       const double angle = -2.0 * std::numbers::pi *
                            static_cast<double>(reduced) /
                            static_cast<double>(n);
