@@ -145,8 +145,8 @@ TEST_CASE("MPS parity covers torch-like core families", "[mps][parity][torch]") 
       "scatter");
 
   const auto linalg_mps = pluss::make_series(std::vector<float>{4.f, 1.f, 1.f, 3.f}, {2, 2}).to(pluss::pMPS);
-  CHECK_THROWS_AS(pluss::subsp::linearalg::det(linalg_mps), pluss::Error);
-  CHECK_THROWS_AS(pluss::subsp::linearalg::inverse(linalg_mps), pluss::Error);
+  CHECK(std::fabs(pluss::subsp::linearalg::det(linalg_mps).item<float>() - 11.0f) < 1e-4f);
+  CHECK(pluss::subsp::linearalg::inverse(linalg_mps).platform() == pluss::pMPS);
 }
 
 TEST_CASE("MPS parity stress loop stays stable", "[mps][parity][torch][stress]") {
@@ -283,8 +283,8 @@ TEST_CASE("MPS strict parity lane works without CPU fallback", "[mps][parity][to
   linearalg_reset_dispatch_counters();
   const auto l_cpu = pluss::make_series(std::vector<float>{5.f, 1.f, 1.f, 4.f}, {2, 2});
   const auto l_mps = l_cpu.to(pluss::pMPS);
-  CHECK_THROWS_AS(det(l_mps), pluss::Error);  // no kernel, and no CPU stand-in
-  require_close_(  // the opt-in lane has a Metal LU kernel for this one
+  CHECK(std::fabs(det(l_mps).item<float>() - 19.0f) < 1e-3f);
+  require_close_(
       inverse(l_mps).to(pluss::pCPU).host<float>().array().data,
       inverse(l_cpu).host<float>().array().data,
       "strict-inverse",

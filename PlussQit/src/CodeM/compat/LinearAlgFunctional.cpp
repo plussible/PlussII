@@ -1442,10 +1442,6 @@ inline bool mps_experimental_native_enabled_() noexcept {
   return mps_native_route_enabled_();
 }
 
-inline bool mps_native_device_triangular_enabled_() noexcept {
-  return parse_bool_env_("PLUSS_MPS_LINALG_NATIVE_DEVICE_TRIANGULAR", false);
-}
-
 inline Series eye_like_(const Series& a) {
   return eye_matrix_like_(a);
 }
@@ -1556,9 +1552,6 @@ inline Series matrix_exp_native_(const Series& a) {
 }
 
 inline bool mps_native_triangular_solve_supported_(const Series& a, const Series& b) {
-  if (!mps_experimental_native_enabled_()) {
-    return false;
-  }
   if (a.platform() != Platform::MPS || b.platform() != Platform::MPS) {
     return false;
   }
@@ -1575,9 +1568,6 @@ inline bool mps_native_triangular_solve_supported_(const Series& a, const Series
 }
 
 inline bool mps_native_cholesky_supported_(const Series& a) {
-  if (!mps_experimental_native_enabled_()) {
-    return false;
-  }
   if (a.platform() != Platform::MPS || a.dim() != 2 || a.sizes()[0] != a.sizes()[1]) {
     return false;
   }
@@ -1591,21 +1581,21 @@ inline Series cholesky_mps_native_(const Series& a, bool upper) {
   PLUSS_CHECK(mps_native_cholesky_supported_(a),
               "subsp::linearalg::cholesky: native MPS path expects square 2D input");
   const Series native_a = canonical_mps_native_f32_(a);
-  return pluss::codem::native::mps::cholesky_factor(native_a, upper);
+  if (native_a.numel() == 0) return native_a;
+  const Series factor = pluss::codem::native::mps::cholesky_factor(native_a, upper);
+  // Metal writes one triangle and leaves the other as it was.
+  return upper ? factor.triu() : factor.tril();
 }
 
 inline bool mps_native_inverse_supported_(const Series& a) {
-  return mps_experimental_native_enabled_() &&
-      a.platform() == Platform::MPS &&
+  return a.platform() == Platform::MPS &&
       a.dim() == 2 &&
       a.sizes()[0] == a.sizes()[1] &&
       !is_complex_scalar_(a.scalar_type());
 }
 
 inline bool mps_native_det_supported_(const Series& a) {
-  return false &&  // the determinant still needs a CPU step on MPS, so it is not offered
-      mps_experimental_native_enabled_() &&
-      a.platform() == Platform::MPS &&
+  return a.platform() == Platform::MPS &&
       a.dim() == 2 &&
       a.sizes()[0] == a.sizes()[1] &&
       !is_complex_scalar_(a.scalar_type());
@@ -1617,22 +1607,34 @@ struct DetStats {
   bool singular = false;
 };
 
+// Sign and log of the determinant from the LU factors, worked out on the GPU; the two numbers are then read.
 inline DetStats det_stats_mps_native_(const Series& a) {
   PLUSS_CHECK(
       mps_native_det_supported_(a),
       "subsp::linearalg::det: native MPS path expects square 2D input");
-  const Series native_a = canonical_mps_native_f32_(a);
-  // Keep determinant sign/logabs parity deterministic across strict/native policy
-  // by using canonical slogdet reference values.
-  const Series cpu = native_a.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  const Series slog = pluss::subsp::math::linalg::slogdet(cpu).to(ScalarType::Float32).contiguous();
-  const auto vals = slog.host<float>();
-  PLUSS_CHECK(vals.size() == 2, "subsp::linearalg::det: internal slogdet shape mismatch");
-
   DetStats stats{};
-  stats.sign = vals[0];
-  stats.logabs = vals[1];
-  stats.singular = (std::fabs(stats.sign) <= 1e-8f) || !std::isfinite(stats.logabs);
+  if (a.numel() == 0) return stats;
+  pluss::codem::series_tape::DisableGrad no_grad;
+  const std::int64_t n = a.sizes()[0];
+  const auto factors = pluss::codem::native::mps::lu_factor(canonical_mps_native_f32_(a));
+  const auto positions = pluss::codem::factory::arange(0, n, 1, ScalarType::Int64, Platform::MPS);
+  const Series diagonal = factors.lu.reshape({n * n}).gather(0, positions.mul(n + 1));
+  // Every row exchange and every negative pivot turns the sign over.
+  const Series turns = factors.pivots.to(ScalarType::Int64).ne(positions).to(ScalarType::Int64)
+                           .add(diagonal.lt(pluss::codem::factory::zeros({n}, ScalarType::Float32, Platform::MPS))
+                                    .to(ScalarType::Int64))
+                           .sum();
+  const Series size = diagonal.abs();
+  const ::pluss::detail::ResultRead reading;  // the determinant's sign and size
+  const float smallest = size.amin().item<float>();
+  if (!(smallest > 0.0f)) {
+    stats.sign = 0.0f;
+    stats.logabs = -std::numeric_limits<float>::infinity();
+    stats.singular = true;
+    return stats;
+  }
+  stats.sign = (turns.item<std::int64_t>() % 2 == 0) ? 1.0f : -1.0f;
+  stats.logabs = size.log().sum().item<float>();
   return stats;
 }
 
@@ -1647,8 +1649,6 @@ inline Series inverse_mps_native_(const Series& a) {
 }
 
 inline bool mps_native_lu_solve_supported_(const Series &lu, const Series &b) {
-  if (!mps_experimental_native_enabled_())
-    return false;
   if (lu.platform() != Platform::MPS || b.platform() != Platform::MPS)
     return false;
   if (is_complex_scalar_(lu.scalar_type()) ||
@@ -1674,7 +1674,9 @@ inline Series lu_solve_mps_native_(const Series& lu, const Series& b) {
   const Series native_lu = canonical_mps_native_f32_(lu);
   const Series native_b = canonical_mps_native_f32_(b);
   if (pluss::codem::native::mps::supports_lu_solve(native_lu, native_b)) {
-    return pluss::codem::native::mps::lu_solve(native_lu, native_b);
+    const Series solved = pluss::codem::native::mps::lu_solve(native_lu, native_b);
+    // A vector right-hand side gets a column back, as it does on the CPU.
+    return solved.dim() == 1 ? solved.reshape({solved.sizes()[0], 1}) : solved;
   }
   pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::lu_solve"));
 }
@@ -2072,77 +2074,11 @@ inline Series triangular_solve_mps_native_(
     bool unitriangular) {
   PLUSS_CHECK(mps_native_triangular_solve_supported_(a, b),
               "subsp::linearalg::triangular_solve: native MPS path expects square 2D factor and 1D/2D rhs");
-  if (mps_native_device_triangular_enabled_()) {
-    const auto n = a.sizes()[0];
-    const bool vector_rhs = (b.dim() == 1);
-    const Series rhs = vector_rhs ? b.reshape({n, 1}).contiguous() : b.contiguous();
-    const auto make_idx_ = [&](std::int64_t start, std::int64_t end) {
-      std::vector<std::int64_t> idx_data;
-      idx_data.reserve(static_cast<std::size_t>(std::max<std::int64_t>(0, end - start)));
-      for (std::int64_t v = start; v < end; ++v) {
-        idx_data.push_back(v);
-      }
-      Series idx = pluss::make_series(std::move(idx_data), {std::max<std::int64_t>(0, end - start)});
-      return idx.to(a.platform()).contiguous();
-    };
-    const auto make_single_idx_ = [&](std::int64_t v) {
-      Series idx = pluss::make_series(std::vector<std::int64_t>{v}, {1});
-      return idx.to(a.platform()).contiguous();
-    };
-
-    if (!upper) {
-      std::vector<Series> solved_rows;
-      solved_rows.reserve(static_cast<std::size_t>(n));
-      for (std::int64_t i = 0; i < n; ++i) {
-        Series row = rhs.select(0, i).contiguous();
-        if (i > 0) {
-          std::vector<Series> prefix_rows;
-          prefix_rows.reserve(static_cast<std::size_t>(i));
-          for (std::int64_t k = 0; k < i; ++k) {
-            prefix_rows.push_back(solved_rows[static_cast<std::size_t>(k)]);
-          }
-          const Series idx = make_idx_(0, i);
-          const Series coeffs = a.select(0, i).index_select(0, idx).reshape({1, i}).contiguous();
-          const Series x_prefix = stack_dim0_(prefix_rows, "triangular_solve").contiguous();
-          const Series corr = coeffs.matmul(x_prefix).reshape({rhs.sizes()[1]}).contiguous();
-          row = row.sub(corr);
-        }
-        if (!unitriangular) {
-          const Series diag = a.select(0, i).index_select(0, make_single_idx_(i)).contiguous();
-          row = row.div(diag);
-        }
-        solved_rows.push_back(row.contiguous());
-      }
-      Series x = stack_dim0_(solved_rows, "triangular_solve");
-      return vector_rhs ? x.reshape({n}).contiguous() : x.contiguous();
-    }
-
-    std::vector<Series> solved_rows(static_cast<std::size_t>(n), pluss::series::undefined());
-    for (std::int64_t i = n - 1; i >= 0; --i) {
-      Series row = rhs.select(0, i).contiguous();
-      if (i + 1 < n) {
-        std::vector<Series> suffix_rows;
-        suffix_rows.reserve(static_cast<std::size_t>(n - (i + 1)));
-        for (std::int64_t k = i + 1; k < n; ++k) {
-          suffix_rows.push_back(solved_rows[static_cast<std::size_t>(k)]);
-        }
-        const Series idx = make_idx_(i + 1, n);
-        const Series coeffs = a.select(0, i).index_select(0, idx).reshape({1, n - (i + 1)}).contiguous();
-        const Series x_suffix = stack_dim0_(suffix_rows, "triangular_solve").contiguous();
-        const Series corr = coeffs.matmul(x_suffix).reshape({rhs.sizes()[1]}).contiguous();
-        row = row.sub(corr);
-      }
-      if (!unitriangular) {
-        const Series diag = a.select(0, i).index_select(0, make_single_idx_(i)).contiguous();
-        row = row.div(diag);
-      }
-      solved_rows[static_cast<std::size_t>(i)] = row.contiguous();
-    }
-    Series x = stack_dim0_(solved_rows, "triangular_solve");
-    return vector_rhs ? x.reshape({n}).contiguous() : x.contiguous();
-  }
-
-  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::triangular_solve"));
+  if (a.numel() == 0 || b.numel() == 0) return canonical_mps_native_f32_(b);
+  const Series solved = pluss::codem::native::mps::triangular_solve(
+      canonical_mps_native_f32_(a), canonical_mps_native_f32_(b), upper, unitriangular);
+  // A vector right-hand side gets a column back, as it does on the CPU.
+  return solved.dim() == 1 ? solved.reshape({solved.sizes()[0], 1}) : solved;
 }
 
 inline void require_mps_linalg_bridge_policy_(const char* op) {
@@ -3571,7 +3507,7 @@ Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
     return out;
   }
   if (factor.platform() == Platform::MPS) {
-    if (mps_experimental_native_enabled_()) {
+    {
       const Series native_factor = canonical_mps_native_f32_(factor);
       const Series native_b = canonical_mps_native_f32_(b);
       if (pluss::codem::native::mps::supports_cholesky_solve(native_factor, native_b)) {
@@ -3652,7 +3588,7 @@ Series cholesky_inverse(const Series& factor, bool upper) {
     return finish(pluss::subsp::math::linalg::cholesky_inverse(factor, upper));
   }
   if (factor.platform() == Platform::MPS) {
-    if (mps_experimental_native_enabled_()) {
+    {
       const Series native_factor = canonical_mps_native_f32_(factor);
       if (pluss::codem::native::mps::supports_cholesky_factor(native_factor)) {
         const auto n = native_factor.sizes()[0];

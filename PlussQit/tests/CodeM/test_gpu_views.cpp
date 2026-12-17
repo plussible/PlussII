@@ -156,16 +156,11 @@ void check_offsets(pluss::Platform place) {
     for (std::size_t i = 0; i < got.size(); ++i) CHECK(got[i] == Catch::Approx(expected[i]).epsilon(1e-4).margin(1e-4));
   }
 
-  // Solvers run where there is a kernel for them; MPS has none and raises rather than going through the CPU.
-  if (place == pluss::pMPS) {
-    CHECK_THROWS_AS(la::cholesky(gpu.definite), pluss::Error);
-    CHECK_THROWS_AS(la::inverse(gpu.definite), pluss::Error);
-  } else {
-    CHECK(values(la::cholesky(gpu.definite)).size() == 16);
-    CHECK(values(la::inverse(gpu.definite)).size() == 16);
-    CHECK(values(la::triangular_solve(gpu.definite, gpu.y, false)).size() == 16);
-    CHECK(values(la::cholesky_solve(la::cholesky(gpu.definite), gpu.y)).size() == 16);
-  }
+  // Solvers run where there is a kernel for them; where there is none they raise rather than going through the CPU.
+  CHECK(values(la::cholesky(gpu.definite)).size() == 16);
+  CHECK(values(la::inverse(gpu.definite)).size() == 16);
+  CHECK(values(la::cholesky_solve(la::cholesky(gpu.definite), gpu.y)).size() == 16);
+  CHECK(values(la::triangular_solve(gpu.definite, gpu.y, false)).size() == 16);
 
   // Writing into a slice changes the slice and nothing around it.
   const auto written = [&](const std::function<void(Series&)>& write) {

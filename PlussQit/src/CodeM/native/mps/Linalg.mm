@@ -104,7 +104,8 @@ LuWorkspace run_lu_factorization_(const Series& a, const char* op) {
 
   LuWorkspace ws{};
   ws.lu = a.clone().contiguous();
-  ws.pivots = pluss::codem::factory::zeros({n64}, ScalarType::UInt32).to(Platform::MPS).contiguous();
+  // Metal writes the pivots as uint32; they are small enough to be read as int32, which the other kernels take.
+  ws.pivots = pluss::codem::factory::zeros({n64}, ScalarType::Int32, Platform::MPS);
   ws.status = pluss::codem::factory::zeros({1}, ScalarType::Int32).to(Platform::MPS).contiguous();
 
   @autoreleasepool {
@@ -251,64 +252,22 @@ bool supports_lu_solve(const Series& a, const Series& b) noexcept {
 }
 
 Series lu_solve(const Series& a, const Series& b) {
-  constexpr const char* op = "mps::linalg::lu_solve";
+  constexpr const char* op = "lu_solve";
   auto ws = run_lu_factorization_(a, op);
   return lu_solve_from_workspace_(ws, b, op);
 }
 
 Series lu_inverse(const Series& a) {
-  constexpr const char* op = "mps::linalg::inverse";
+  constexpr const char* op = "inverse";
   auto ws = run_lu_factorization_(a, op);
   const auto n64 = a.sizes()[0];
   Series rhs = pluss::codem::factory::eye(n64, n64, ScalarType::Float32).to(Platform::MPS).contiguous();
   return lu_solve_from_workspace_(ws, rhs, op);
 }
 
-LuDetStats lu_det_stats(const Series& a) {
-  constexpr const char* op = "mps::linalg::det";
-  auto ws = run_lu_factorization_(a, op);
-
-  LuDetStats out{};
-  const std::int32_t status = read_status_code_(ws.status);
-  if (status != 0) {
-    out.sign = 0.0f;
-    out.logabs = -std::numeric_limits<float>::infinity();
-    out.singular = true;
-    return out;
-  }
-
-  const Series lu_cpu = ws.lu.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  const Series piv_cpu = ws.pivots.to(Platform::CPU).to(ScalarType::UInt32).contiguous();
-  const auto lu = lu_cpu.host<float>();
-  const auto piv = piv_cpu.host<std::uint32_t>();
-
-  const auto n64 = a.sizes()[0];
-  int swap_count = 0;
-  for (std::int64_t i = 0; i < n64 && i < static_cast<std::int64_t>(piv.size()); ++i) {
-    const std::uint32_t p = piv[static_cast<std::size_t>(i)];
-    const std::uint32_t expect = static_cast<std::uint32_t>(i + 1);
-    if (p != 0 && p != expect) {
-      ++swap_count;
-    }
-  }
-  out.sign = (swap_count % 2 == 0) ? 1.0f : -1.0f;
-  out.logabs = 0.0f;
-  out.singular = false;
-
-  for (std::int64_t i = 0; i < n64; ++i) {
-    const float d = lu[static_cast<std::size_t>(i * n64 + i)];
-    if (!std::isfinite(d) || std::fabs(d) <= 1e-20f) {
-      out.sign = 0.0f;
-      out.logabs = -std::numeric_limits<float>::infinity();
-      out.singular = true;
-      break;
-    }
-    if (d < 0.0f) {
-      out.sign = -out.sign;
-    }
-    out.logabs += std::log(std::fabs(d));
-  }
-  return out;
+LuFactors lu_factor(const Series& a) {
+  auto ws = run_lu_factorization_(a, "lu");
+  return LuFactors{ws.lu, ws.pivots};
 }
 
 bool supports_cholesky_factor(const Series& a) noexcept {
@@ -316,7 +275,7 @@ bool supports_cholesky_factor(const Series& a) noexcept {
 }
 
 Series cholesky_factor(const Series& a, bool upper) {
-  constexpr const char* op = "mps::linalg::cholesky";
+  constexpr const char* op = "cholesky";
   auto& c = ctx_();
   if (!c.ready) {
     fail_(std::string(op) + ": backend unavailable (" + c.error + ")");
@@ -363,17 +322,7 @@ Series cholesky_factor(const Series& a, bool upper) {
   if (read_status_code_(status) != 0) {
     fail_(std::string(op) + ": matrix is not positive-definite");
   }
-  // MPS writes only one triangle; normalize the opposite half to explicit zeros
-  // for deterministic parity with CPU paths.
-  auto* outp = reinterpret_cast<float*>(out.raw_mutable_data());
-  for (std::int64_t i = 0; i < n64; ++i) {
-    for (std::int64_t j = 0; j < n64; ++j) {
-      if ((!upper && j > i) || (upper && i > j)) {
-        outp[i * n64 + j] = 0.0f;
-      }
-    }
-  }
-  return out;
+  return out;  // only the triangle asked for is written; the caller clears the other half
 }
 
 bool supports_cholesky_solve(const Series& factor, const Series& b) noexcept {
@@ -382,7 +331,7 @@ bool supports_cholesky_solve(const Series& factor, const Series& b) noexcept {
 }
 
 Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
-  constexpr const char* op = "mps::linalg::cholesky_solve";
+  constexpr const char* op = "cholesky_solve";
   auto& c = ctx_();
   if (!c.ready) {
     fail_(std::string(op) + ": backend unavailable (" + c.error + ")");
@@ -442,6 +391,58 @@ Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
 
     [solver encodeToCommandBuffer:cb sourceMatrix:fac rightHandSideMatrix:rhs solutionMatrix:out];
 
+    submit_command_buffer_mm(cb, out_mat.numel());
+    device_wrote_mm(out_mat, cb);
+  }
+  return vector_rhs ? out_mat.reshape({n64}) : out_mat;
+}
+
+Series triangular_solve(const Series& a, const Series& b, bool upper, bool unit) {
+  constexpr const char* op = "triangular_solve";
+  auto& c = ctx_();
+  if (!c.ready) {
+    fail_(std::string(op) + ": backend unavailable (" + c.error + ")");
+  }
+  if (!supports_square_f32_(a) || !supports_rhs_f32_(b, a.sizes()[0])) {
+    fail_(std::string(op) + ": expected a square float32 matrix and a right-hand side of shape [n] or [n, k]");
+  }
+  const auto n64 = a.sizes()[0];
+  const bool vector_rhs = (b.dim() == 1);
+  const std::int64_t nrhs64 = vector_rhs ? 1 : b.sizes()[1];
+  const NSUInteger n = static_cast<NSUInteger>(n64);
+  const NSUInteger nrhs = static_cast<NSUInteger>(nrhs64);
+  const Series rhs_mat = vector_rhs ? b.reshape({n64, 1}) : b;
+  Series out_mat = pluss::codem::factory::empty({n64, nrhs64}, ScalarType::Float32, Platform::MPS);
+
+  @autoreleasepool {
+    const std::size_t rhs_bytes = static_cast<std::size_t>(rhs_mat.numel()) * sizeof(float);
+    const Bound a_buf = bind_read_mm(a, static_cast<std::size_t>(a.numel()) * sizeof(float));
+    const Bound rhs_buf = bind_read_mm(rhs_mat, rhs_bytes);
+    const Bound out_buf = bind_write_mm(out_mat, rhs_bytes);
+    id<MTLCommandBuffer> cb = create_command_buffer_mm(c.queue);
+    if (a_buf.buffer == nil || rhs_buf.buffer == nil || out_buf.buffer == nil || cb == nil) {
+      fail_(std::string(op) + ": failed to set up the Metal pass");
+    }
+    MPSMatrixSolveTriangular* solver = [[MPSMatrixSolveTriangular alloc] initWithDevice:c.device
+                                                                                  right:false
+                                                                                  upper:upper
+                                                                              transpose:false
+                                                                                   unit:unit
+                                                                                  order:n
+                                                                 numberOfRightHandSides:nrhs
+                                                                                  alpha:1.0];
+    MPSMatrixDescriptor* a_desc = [MPSMatrixDescriptor matrixDescriptorWithRows:n
+                                                                        columns:n
+                                                                       rowBytes:n * sizeof(float)
+                                                                       dataType:MPSDataTypeFloat32];
+    MPSMatrixDescriptor* rhs_desc = [MPSMatrixDescriptor matrixDescriptorWithRows:n
+                                                                          columns:nrhs
+                                                                         rowBytes:nrhs * sizeof(float)
+                                                                         dataType:MPSDataTypeFloat32];
+    MPSMatrix* a_mat = [[MPSMatrix alloc] initWithBuffer:a_buf.buffer offset:a_buf.offset descriptor:a_desc];
+    MPSMatrix* rhs = [[MPSMatrix alloc] initWithBuffer:rhs_buf.buffer offset:rhs_buf.offset descriptor:rhs_desc];
+    MPSMatrix* out = [[MPSMatrix alloc] initWithBuffer:out_buf.buffer offset:out_buf.offset descriptor:rhs_desc];
+    [solver encodeToCommandBuffer:cb sourceMatrix:a_mat rightHandSideMatrix:rhs solutionMatrix:out];
     submit_command_buffer_mm(cb, out_mat.numel());
     device_wrote_mm(out_mat, cb);
   }

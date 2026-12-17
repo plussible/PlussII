@@ -318,8 +318,8 @@ TEST_CASE("MPS strict torchwide linalg parity", "[mps][strict][torchwide][linalg
       matrix_power(a_cpu, 3).host<float>().array().data,
       4e-3f,
       "matrix_power");
-  CHECK_THROWS_AS(det(a_mps), pluss::Error);
-  CHECK_THROWS_AS(logdet(a_mps), pluss::Error);
+  CHECK(std::fabs(det(a_mps).item<float>() - 11.0f) < 1e-4f);
+  CHECK(std::fabs(logdet(a_mps).item<float>() - std::log(11.0f)) < 1e-4f);
   require_close_(
       matrix_exp(a_mps).to(pluss::pCPU).host<float>().array().data,
       matrix_exp(a_cpu).host<float>().array().data,

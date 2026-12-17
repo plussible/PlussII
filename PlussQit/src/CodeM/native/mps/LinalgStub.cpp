@@ -20,7 +20,7 @@ Series lu_inverse(const Series&) {
   throw_error("MPS linalg backend is unavailable on this platform/build");
 }
 
-LuDetStats lu_det_stats(const Series&) {
+LuFactors lu_factor(const Series&) {
   throw_error("MPS linalg backend is unavailable on this platform/build");
 }
 
@@ -37,6 +37,10 @@ bool supports_cholesky_solve(const Series&, const Series&) noexcept {
 }
 
 Series cholesky_solve(const Series&, const Series&, bool) {
+  throw_error("MPS linalg backend is unavailable on this platform/build");
+}
+
+Series triangular_solve(const Series&, const Series&, bool, bool) {
   throw_error("MPS linalg backend is unavailable on this platform/build");
 }
 

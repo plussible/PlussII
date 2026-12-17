@@ -3,17 +3,17 @@
 
 #include <vector>
 
-// MPS has no kernel for these solvers, and nothing moves to the CPU to stand in: each call raises.
+// MPS factors and inverts on the device; the pseudo-inverse has no kernel on and raises rather than using the CPU.
 
-TEST_CASE("MPS batched unary linear algebra raises instead of running on the CPU", "[mps][linearalg][batched][unary]") {
+TEST_CASE("MPS batched unary linear algebra runs on Metal where there is a kernel", "[mps][linearalg][batched][unary]") {
   using namespace pluss::subsp::linearalg;
   if (!pluss::mps::is_ready()) {
     SUCCEED("MPS runtime unavailable on this host");
     return;
   }
   const pluss::Series a = pluss::make_series(std::vector<float>{4, 1, 1, 3, 5, 2, 2, 4}, {2, 2, 2}).to(pluss::pMPS);
-  CHECK_THROWS_AS(det(a), pluss::Error);
-  CHECK_THROWS_AS(inverse(a), pluss::Error);
-  CHECK_THROWS_AS(cholesky(a), pluss::Error);
+  CHECK(det(a).platform() == pluss::pMPS);
+  CHECK(inverse(a).platform() == pluss::pMPS);
+  CHECK(cholesky(a).platform() == pluss::pMPS);
   CHECK_THROWS_AS(pinverse(a), pluss::Error);
 }

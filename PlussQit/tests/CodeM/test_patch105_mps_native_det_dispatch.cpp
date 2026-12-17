@@ -22,10 +22,6 @@ TEST_CASE("MPS native det family avoids bridge counters", "[mps][linearalg][nati
     SUCCEED("MPS runtime unavailable on this host");
     return;
   }
-  if (!linearalg_mps_experimental_native_enabled()) {
-    SUCCEED("Native det test requires PLUSS_MPS_LINALG_EXPERIMENTAL_NATIVE=1");
-    return;
-  }
 
   const auto a_cpu = pluss::make_series(
       std::vector<float>{
@@ -37,13 +33,13 @@ TEST_CASE("MPS native det family avoids bridge counters", "[mps][linearalg][nati
 
   linearalg_reset_dispatch_counters();
 
-  const auto det_ref = det(a_cpu).to(pluss::ScalarType::Float32).host<float>();
-  const auto logdet_ref = logdet(a_cpu).to(pluss::ScalarType::Float32).host<float>();
-  const auto slogdet_ref = slogdet(a_cpu).to(pluss::ScalarType::Float32).host<float>();
+  const auto det_ref = det(a_cpu).to(pluss::ScalarType::Float32).flatten(0, -1).host<float>();
+  const auto logdet_ref = logdet(a_cpu).to(pluss::ScalarType::Float32).flatten(0, -1).host<float>();
+  const auto slogdet_ref = slogdet(a_cpu).to(pluss::ScalarType::Float32).flatten(0, -1).host<float>();
 
-  const auto det_got = det(a_mps).to(pluss::pCPU).to(pluss::ScalarType::Float32).host<float>();
-  const auto logdet_got = logdet(a_mps).to(pluss::pCPU).to(pluss::ScalarType::Float32).host<float>();
-  const auto slogdet_got = slogdet(a_mps).to(pluss::pCPU).to(pluss::ScalarType::Float32).host<float>();
+  const auto det_got = det(a_mps).to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).host<float>();
+  const auto logdet_got = logdet(a_mps).to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).host<float>();
+  const auto slogdet_got = slogdet(a_mps).to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).host<float>();
 
   require_close_vec_(det_got, det_ref, 3e-3f);
   require_close_vec_(logdet_got, logdet_ref, 3e-3f);

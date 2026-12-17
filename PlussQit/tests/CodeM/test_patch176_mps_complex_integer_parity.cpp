@@ -2,6 +2,8 @@
 #include <pluss/pluss.h>
 
 #include <cmath>
+#include <utility>
+#include <functional>
 #include <cstddef>
 #include <string>
 #include <complex>
@@ -253,4 +255,93 @@ TEST_CASE("MPS factories match CPU", "[mps][factory]") {
   const auto n = pluss::series::randn({4000}, T::Float32, 7, M);
   REQUIRE(std::fabs(n.mean().item<float>()) < 0.08f);
   REQUIRE(std::fabs(n.std().item<float>() - 1.0f) < 0.05f);
+}
+
+TEST_CASE("MPS Cholesky and LU solvers match CPU, singly, batched and with gradients", "[mps][linearalg]") {
+  namespace la = pluss::subsp::linearalg;
+  if (!pluss::mps::is_ready()) return;
+  using pluss::Series;
+  const auto close = [](const std::string& label, const Series& gpu, const Series& cpu, double tol = 2e-4) {
+    INFO(label);
+    REQUIRE(gpu.platform() == pluss::pMPS);
+    REQUIRE(std::vector<std::int64_t>(gpu.sizes().begin(), gpu.sizes().end()) ==
+            std::vector<std::int64_t>(cpu.sizes().begin(), cpu.sizes().end()));
+    const auto got = gpu.to(pluss::pCPU).to(pluss::ScalarType::Float64).flatten(0, -1).items<double>();
+    const auto want = cpu.to(pluss::ScalarType::Float64).flatten(0, -1).items<double>();
+    for (std::size_t i = 0; i < got.size(); ++i) {
+      INFO(i << ": " << got[i] << " against " << want[i]);
+      if (std::isnan(want[i])) REQUIRE(std::isnan(got[i]));
+      else REQUIRE(std::fabs(got[i] - want[i]) <= tol * (1 + std::fabs(want[i])));
+    }
+  };
+  // Three matrices: positive definite, one that needs row exchanges, and one with a negative determinant.
+  const std::vector<std::vector<float>> mats{
+      {4, 1, .5f, 1, 3, .7f, .5f, .7f, 2.5f}, {0, 2, 1, 3, 0, 1, 1, 1, 4}, {1, 2, 3, 2, 1, 1, 3, 1, 5}};
+  std::vector<float> all;
+  for (const auto& m : mats) all.insert(all.end(), m.begin(), m.end());
+  const Series spd = pluss::make_series(mats[0], {3, 3});
+  const Series b = pluss::make_series(std::vector<float>{1, -.2f, .4f, 1.5f, -1.1f, .8f}, {3, 2});
+  const Series v = pluss::make_series(std::vector<float>{1, -2, .5f}, {3});
+  const auto M = [](const Series& s) { return s.to(pluss::ScalarType::Float32).to(pluss::pMPS); };
+
+  for (std::size_t k = 0; k < mats.size(); ++k) {
+    const std::string name = " matrix " + std::to_string(k);
+    const Series a = pluss::make_series(mats[k], {3, 3});
+    close("inverse" + name, la::inverse(M(a)), la::inverse(a));
+    close("lu_solve matrix" + name, la::lu_solve(M(a), M(b)), la::lu_solve(a, b));
+    close("lu_solve vector" + name, la::lu_solve(M(a), M(v)), la::lu_solve(a, v));
+    close("det" + name, la::det(M(a)), la::det(a));
+    close("logdet" + name, la::logdet(M(a)), la::logdet(a));
+    close("slogdet" + name, la::slogdet(M(a)), la::slogdet(a));
+  }
+  for (bool upper : {false, true}) {
+    const Series f = la::cholesky(spd, upper);
+    close("cholesky", la::cholesky(M(spd), upper), f);
+    close("cholesky_solve matrix", la::cholesky_solve(M(f), M(b), upper), la::cholesky_solve(f, b, upper));
+    close("cholesky_solve vector", la::cholesky_solve(M(f), M(v.reshape({3, 1})), upper),
+          la::cholesky_solve(f, v.reshape({3, 1}), upper));
+    close("cholesky_inverse", la::cholesky_inverse(M(f), upper), la::cholesky_inverse(f, upper));
+  }
+
+  const Series batch = pluss::make_series(all, {3, 3, 3});
+  close("batched inverse", la::inverse(M(batch)), la::inverse(batch));
+  close("batched det", la::det(M(batch)), la::det(batch));
+  close("batched slogdet", la::slogdet(M(batch)), la::slogdet(batch));
+  const Series rhs3 = b.reshape({1, 3, 2}).expand({3, 3, 2}, true).contiguous();
+  close("batched lu_solve", la::lu_solve(M(batch), M(rhs3)), la::lu_solve(batch, rhs3));
+  const Series spds = spd.reshape({1, 3, 3}).expand({2, 3, 3}, true).contiguous();
+  close("batched cholesky", la::cholesky(M(spds), false), la::cholesky(spds, false));
+
+  for (bool upper : {false, true}) {
+    for (bool unit : {false, true}) {
+      close("triangular_solve matrix", la::triangular_solve(M(spd), M(b), upper, unit), la::triangular_solve(spd, b, upper, unit));
+      close("triangular_solve vector", la::triangular_solve(M(spd), M(v), upper, unit), la::triangular_solve(spd, v, upper, unit));
+    }
+  }
+
+  // What has no answer raises.
+  const Series indefinite = M(pluss::make_series(std::vector<float>{1, 2, 2, 1}, {2, 2}));
+  const Series singular = M(pluss::make_series(std::vector<float>{1, 2, 2, 4}, {2, 2}));
+  const Series two = M(pluss::make_series(std::vector<float>{1, 1}, {2}));
+  CHECK_THROWS_AS(la::cholesky(indefinite, false), pluss::Error);
+  CHECK_THROWS_AS(la::inverse(singular), pluss::Error);
+  CHECK_THROWS_AS(la::lu_solve(singular, two), pluss::Error);
+  close("det of a singular matrix", la::det(singular), pluss::series::zeros({}, pluss::ScalarType::Float32));
+
+  // Gradients of the sum of each result, against the CPU's.
+  const auto slope = [](const std::function<Series(const Series&)>& f, const Series& value) {
+    Series x = value.detach().clone();  // a leaf of its own on each platform
+    x.tracks_slope_(true);
+    f(x).sum().reverse();
+    return x.sensitivity();
+  };
+  const std::vector<std::pair<std::string, std::function<Series(const Series&)>>> ops{
+      {"inverse", [](const Series& a) { return la::inverse(a); }},
+      {"cholesky", [](const Series& a) { return la::cholesky(a, false); }},
+      {"cholesky_inverse", [](const Series& a) { return la::cholesky_inverse(la::cholesky(a, false), false); }},
+      {"lu_solve", [](const Series& a) { return la::lu_solve(a, a.sum(1).reshape({3, 1})); }},
+      {"logdet", [](const Series& a) { return la::logdet(a); }},
+      {"det", [](const Series& a) { return la::det(a); }},
+  };
+  for (const auto& [name, op] : ops) close(name + " gradient", slope(op, M(spd)), slope(op, spd), 2e-3);
 }

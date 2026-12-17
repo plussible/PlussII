@@ -373,7 +373,7 @@ TEST_CASE("MPS indexing and where backward paths stay device-native under strict
   require_close(vec_f32(sliced.sensitivity()), {0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f});
 }
 
-TEST_CASE("MPS linear algebra raises before any backward pass runs", "[mps][autodiff][linalg]") {
+TEST_CASE("MPS solvers without a kernel raise before any backward pass runs", "[mps][autodiff][linalg]") {
   if (!pluss::mps::is_ready()) {
     SUCCEED("MPS runtime unavailable");
     return;
@@ -384,12 +384,6 @@ TEST_CASE("MPS linear algebra raises before any backward pass runs", "[mps][auto
   pluss::Series square = pluss::make_series(std::vector<float>{2.0f, 0.5f, 0.25f, 1.5f}, {2, 2}, cfg);
   const pluss::Series rhs = pluss::make_series(std::vector<float>{1.0f, 2.0f}, {2, 1}, cfg);
   square.tracks_slope_(true);
-  CHECK_THROWS_AS(inverse(square), pluss::Error);
-  CHECK_THROWS_AS(det(square), pluss::Error);
-  CHECK_THROWS_AS(logdet(square), pluss::Error);
-  CHECK_THROWS_AS(slogdet(square), pluss::Error);
-  CHECK_THROWS_AS(triangular_solve(square, rhs, /*upper=*/false, /*unitriangular=*/false), pluss::Error);
-  CHECK_THROWS_AS(cholesky_solve(square, rhs, /*upper=*/false), pluss::Error);
   CHECK_THROWS_AS(qr_q(square, true), pluss::Error);
   CHECK_THROWS_AS(svd_s(square, false), pluss::Error);
 }
