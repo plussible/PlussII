@@ -12,5 +12,8 @@ void flip(const Series& input, std::int64_t dim, Series& out);
 bool supports_strided_copy(const Series& input) noexcept;
 // `out` (contiguous, same shape and type, other storage) becomes `input`, whose strides may be anything, zero included.
 void strided_copy(const Series& input, Series& out);
+// Writes `input` (contiguous, one value per element of `out`, same type) into `out`, whose strides may be anything but
+// negative and whose elements must not repeat.
+void strided_place(const Series& input, Series& out);
 
 } // namespace pluss::codem::native::mps

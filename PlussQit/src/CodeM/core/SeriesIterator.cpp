@@ -384,10 +384,19 @@ void strided_copy_(const std::byte* src_bytes, std::byte* dst_bytes,
 
 } // namespace
 
+// in into out, two Series of one shape on the Metal device; defined with the other MPS operations.
+void copy_on_metal(const Series& in, Series& out);
+
 void SeriesIterator::copy_out_from_in(const Series& in, Series& out) const {
   const auto dt = in.dtype();
   if (in.scalar_type() != out.scalar_type()) throw_error("copy: dtype mismatch");
   if (numel() != out.numel()) throw_error("copy: numel mismatch");
+
+  // Between two Metal buffers the elements are moved by Metal kernels.
+  if (in.platform() == Platform::MPS && out.platform() == Platform::MPS) {
+    if (numel() != 0) copy_on_metal(in, out);
+    return;
+  }
 
   // Fast path contiguous with same shape
   if (in.is_contiguous() && out.is_contiguous() &&

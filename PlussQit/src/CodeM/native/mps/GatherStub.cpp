@@ -15,5 +15,6 @@ void gather(const Series&, std::int64_t, const Series&, Series&) {
 void flip(const Series&, std::int64_t, Series&) { throw_error("mps::flip: MPS backend unavailable"); }
 bool supports_strided_copy(const Series&) noexcept { return false; }
 void strided_copy(const Series&, Series&) { throw_error("mps::strided_copy: MPS backend unavailable"); }
+void strided_place(const Series&, Series&) { throw_error("mps::strided_place: MPS backend unavailable"); }
 
 } // namespace pluss::codem::native::mps

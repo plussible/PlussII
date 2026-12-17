@@ -468,6 +468,16 @@ struct StrideShape { uint rank; uint sizes[8]; uint strides[8]; };
       rest /= s.sizes[d];                                                                                  \
     }                                                                                                      \
     out[gid] = in[from];                                                                                   \
+  }                                                                                                        \
+  kernel void place_##BYTES(const device T* in [[buffer(0)]], device T* out [[buffer(1)]],                 \
+                            constant StrideShape& s [[buffer(2)]], uint gid [[thread_position_in_grid]]) { \
+    uint rest = gid;                                                                                       \
+    uint to = 0;                                                                                           \
+    for (uint d = s.rank; d-- > 0;) {                                                                      \
+      to += (rest % s.sizes[d]) * s.strides[d];                                                            \
+      rest /= s.sizes[d];                                                                                  \
+    }                                                                                                      \
+    out[to] = in[gid];                                                                                     \
   }
 MOVE_KERNELS(1, uchar)
 MOVE_KERNELS(2, ushort)
@@ -557,6 +567,34 @@ void strided_copy(const Series& input, Series& out) {
     shape[1 + kMostCopyRank + d] = static_cast<std::uint32_t>(input.strides()[static_cast<std::size_t>(d)]);
   }
   move_("strided", input, static_cast<std::size_t>(spanned_(input) * input.itemsize()), out, shape, sizeof(shape));
+}
+
+void strided_place(const Series& input, Series& out) {
+  // `input` holds one value per element of `out`, in row-major order; they are written at out's own strides.
+  if (out.numel() == 0) return;
+  std::uint32_t shape[1 + 2 * kMostCopyRank] = {static_cast<std::uint32_t>(out.dim())};
+  for (std::int64_t d = 0; d < out.dim(); ++d) {
+    shape[1 + d] = static_cast<std::uint32_t>(out.size(d));
+    shape[1 + kMostCopyRank + d] = static_cast<std::uint32_t>(out.strides()[static_cast<std::size_t>(d)]);
+  }
+  @autoreleasepool {
+    const std::size_t item = static_cast<std::size_t>(out.itemsize());
+    id<MTLComputePipelineState> pipeline = move_pipeline_(shared_device_mm(), "place", item);
+    const Bound in_buf = bind_read_mm(input, static_cast<std::size_t>(input.numel()) * item);
+    const Bound out_buf = bind_write_mm(out, static_cast<std::size_t>(spanned_(out)) * item);
+    id<MTLCommandBuffer> cb = create_command_buffer_mm(shared_queue_mm());
+    id<MTLComputeCommandEncoder> enc = create_compute_encoder_mm(cb);
+    if (in_buf.buffer == nil || out_buf.buffer == nil || enc == nil) throw_error("mps: failed to set up a data movement pass");
+    [enc setComputePipelineState:pipeline];
+    set_buffer(enc, in_buf, 0);
+    set_buffer(enc, out_buf, 1);
+    [enc setBytes:shape length:sizeof(shape) atIndex:2];
+    [enc dispatchThreads:MTLSizeMake(static_cast<NSUInteger>(out.numel()), 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(pipeline.threadExecutionWidth, 1, 1)];
+    [enc endEncoding];
+    submit_command_buffer_mm(cb, out.numel());
+    device_wrote_mm(out, cb);
+  }
 }
 
 } // namespace pluss::codem::native::mps

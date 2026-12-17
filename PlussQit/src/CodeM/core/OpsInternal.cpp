@@ -8248,7 +8248,8 @@ static void copy_into_existing_(Series& dst, const Series& src) {
   for (std::size_t i = 0; i < dst.sizes().size(); ++i) {
     PLUSS_CHECK(dst.sizes()[i] == src.sizes()[i], "inplace copy: shape mismatch");
   }
-  if (dst.is_contiguous() && src.is_contiguous() && dst.numel() == src.numel() && dst.itemsize() == src.itemsize()) {
+  if (dst.platform() != Platform::MPS && dst.is_contiguous() && src.is_contiguous() && dst.numel() == src.numel() &&
+      dst.itemsize() == src.itemsize()) {
     const auto nbytes = static_cast<std::size_t>(dst.numel()) * static_cast<std::size_t>(dst.itemsize());
     if (nbytes > 0) {
       std::memcpy(dst.raw_mutable_data(), src.raw_data(), nbytes);
@@ -9145,6 +9146,25 @@ Series Series::take(const Series& index) const {
       });
   return out;
 }
+void copy_on_metal(const Series& in, Series& out) {
+  const Series& source = in;
+  if (!native::mps::supports_strided_copy(source)) {
+    PLUSS_FAIL(pluss::codem::gpu_fallback::error_message("MPS", "copy_"));
+  }
+  if (out.is_contiguous() && source.storage().data() != out.storage().data()) {
+    native::mps::strided_copy(source, out);
+    return;
+  }
+  // Into a strided view, or storage the source shares: taken aside first, then put in place.
+  Series held = pluss::codem::factory::empty(source.sizes(), source.scalar_type(), Platform::MPS);
+  native::mps::strided_copy(source, held);
+  if (out.is_contiguous()) {
+    native::mps::strided_copy(held, out);
+  } else {
+    native::mps::strided_place(held, out);
+  }
+}
+
 Series Series::put_raw_(const Series& index, const Series& source, bool accumulate) {
   require_same_platform(*this, index, "put_");
   require_same_platform(*this, source, "put_");

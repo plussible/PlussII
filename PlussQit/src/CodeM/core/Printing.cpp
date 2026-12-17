@@ -348,8 +348,11 @@ static PrintOptions resolve_pretty_default_policy_(const Series& s, const PrintO
   }
 
   // In default General mode, choose fixed vs scientific from data scale.
-  if (out.number_mode == PrintNumberMode::General) {
-    const FloatPrintStats st = collect_float_stats_(s);
+  if (out.number_mode == PrintNumberMode::General && s.defined()) {
+    // The values are about to be shown, so a GPU Series is read on the host to choose how to write them.
+    const ::pluss::detail::ResultRead showing;
+    const FloatPrintStats st =
+        collect_float_stats_((s.platform() == Platform::CPU ? s : s.to(Platform::CPU)).contiguous());
     if (st.has_float_like && st.has_finite) {
       const std::int64_t p = std::max<std::int64_t>(0, out.precision);
       // Switch to scientific only when fixed formatting would hide nonzero values as 0.000...,
