@@ -180,11 +180,9 @@ Shelf indexed_numeric_window_(
     const auto square_sums =
         square_prefix.index_select(0, end_index) -
         square_prefix.index_select(0, start_index);
-    auto variance =
-        (square_sums - shifted_sums * shifted_sums / counts) /
-        (counts - static_cast<double>(options.ddof));
-    output_valid = output_valid.logical_and(
-        counts.gt(static_cast<double>(options.ddof)));
+    auto variance = detail::spread_ratio(
+        square_sums - shifted_sums * shifted_sums / counts, counts, options.ddof);
+    output_valid = output_valid.logical_and(detail::spread_defined(counts, options.ddof));
     variance = variance.clamp_min(0.0);
     result = statistic == WindowStatistic::Std
                  ? variance.sqrt()
@@ -245,7 +243,7 @@ Shelf moving_moment_shelf_(
   const auto required =
       operation == 1 ? std::int64_t{3}
                      : operation == 2 ? std::int64_t{4}
-                                      : options.ddof + 1;
+                                      : std::int64_t{1};
   const auto minimum = std::max(options.min_count, required);
   PLUSS_CHECK(window >= minimum,
               std::string(where) +
@@ -294,9 +292,7 @@ Shelf moving_moment_shelf_(
     const auto m2 = s2 / counts - mean * mean;
     pluss::Series result = pluss::series::undefined();
     if (operation == 0) {
-      const auto variance =
-          (s2 - s1 * s1 / counts) /
-          (counts - static_cast<double>(options.ddof));
+      const auto variance = detail::spread_ratio(s2 - s1 * s1 / counts, counts, options.ddof);
       result = variance.clamp_min(0.0).sqrt() / counts.sqrt();
     } else if (operation == 1) {
       const auto s3 = window_sum(p3);
@@ -321,8 +317,9 @@ Shelf moving_moment_shelf_(
           ((counts + 1.0) * raw + 6.0);
       result = pluss::series::where(m2.eq(0.0), 0.0, result);
     }
-    return Shelf(
-        result, counts.ge(static_cast<double>(minimum)));
+    auto defined = counts.ge(static_cast<double>(minimum));
+    if (operation == 0) defined = defined.logical_and(detail::spread_defined(counts, options.ddof));
+    return Shelf(result, defined);
   }
   const auto values = input.to(dtype);
   const auto valid = shelf_valid_(source);
@@ -343,10 +340,7 @@ Shelf moving_moment_shelf_(
   const auto squares = centered * centered;
   pluss::Series result = pluss::series::undefined();
   if (operation == 0) {
-    result =
-        (squares.sum(1) /
-         (counts - static_cast<double>(options.ddof))).sqrt() /
-        counts.sqrt();
+    result = detail::spread_ratio(squares.sum(1), counts, options.ddof).sqrt() / counts.sqrt();
   } else if (operation == 1) {
     const auto m2 = squares.sum(1) / counts;
     const auto m3 = (squares * centered).sum(1) / counts;
@@ -653,13 +647,11 @@ ShelfValue Shelf::covar(
       pluss::series::where(valid.logical_not(), 0.0, (left - left_origin));
   const auto centered_right =
       pluss::series::where(valid.logical_not(), 0.0, (right - right_origin));
-  const auto value =
-      (centered_left * centered_right).sum() /
-      (count - static_cast<double>(options.ddof));
-  const auto minimum = std::max(options.min_count, options.ddof + 1);
+  const auto value = detail::spread_ratio((centered_left * centered_right).sum(), count, options.ddof);
   return ShelfValue(Shelf(
       value.reshape({1}),
-      count.ge(static_cast<double>(minimum)).reshape({1})));
+      count.ge(static_cast<double>(options.min_count))
+          .logical_and(detail::spread_defined(count, options.ddof)).reshape({1})));
 }
 
 Shelf Shelf::percentiles(
@@ -969,13 +961,11 @@ ShelfValue Shelf::var(const StatisticOptions& options) const {
       pluss::series::where(valid.logical_not(), 0.0, values).sum() / count;
   const auto centered =
       pluss::series::where(valid.logical_not(), 0.0, (values - origin));
-  const auto result =
-      (centered * centered).sum() /
-      (count - static_cast<double>(options.ddof));
+  const auto result = detail::spread_ratio((centered * centered).sum(), count, options.ddof);
   return ShelfValue(Shelf(
       result.clamp_min(0.0).reshape({1}),
-      count.ge(static_cast<double>(
-          std::max(options.min_count, options.ddof + 1))).reshape({1})));
+      count.ge(static_cast<double>(options.min_count))
+          .logical_and(detail::spread_defined(count, options.ddof)).reshape({1})));
 }
 
 ShelfValue Shelf::std(const StatisticOptions& options) const {
@@ -999,14 +989,12 @@ ShelfValue Shelf::se(ErrorTarget target, const StatisticOptions& options) const 
   const auto mean = values.sum() / count;
   const auto centered =
       pluss::series::where(valid.logical_not(), 0.0, (as_series().to(dtype) - mean));
-  const auto variance =
-      (centered * centered).sum() /
-      (count - static_cast<double>(options.ddof));
+  const auto variance = detail::spread_ratio((centered * centered).sum(), count, options.ddof);
   const auto result = variance.sqrt() / count.sqrt();
   return ShelfValue(Shelf(
       result.reshape({1}),
-      count.ge(static_cast<double>(
-          std::max(options.min_count, options.ddof + 1))).reshape({1})));
+      count.ge(static_cast<double>(options.min_count))
+          .logical_and(detail::spread_defined(count, options.ddof)).reshape({1})));
 }
 
 Shelf Shelf::scan(ScanStatistic statistic, bool skip_nulls) const {
@@ -1272,15 +1260,15 @@ Shelf exponential_variance_shelf_(
   }
   auto result = (second - mean * mean).clamp_min(0.0);
   if (bias_corrected) {
-    result = result * correction;
+    // The sample form of a single value is 0/0. With alpha 1 only the newest value has weight, so every position holds one.
+    constexpr auto nan = std::numeric_limits<double>::quiet_NaN();
+    if (alpha == 1.0) {
+      result = pluss::series::full({source.size()}, nan, dtype, platform);
+    } else {
+      result = pluss::series::where(count.eq(1.0), nan, result * correction);
+    }
   }
-  const auto required =
-      std::max<std::int64_t>(min_count, bias_corrected ? 2 : 1);
-  auto output_valid = count.ge(static_cast<double>(required));
-  if (bias_corrected && alpha == 1.0) {
-    output_valid = pluss::series::zeros(
-        {source.size()}, pluss::codem::ScalarType::Bool, platform);
-  }
+  const auto output_valid = count.ge(static_cast<double>(std::max<std::int64_t>(min_count, 1)));
   return Shelf(result, output_valid);
 }
 

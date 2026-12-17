@@ -113,8 +113,8 @@ Stream Stream::reduce_groups(const std::vector<std::int64_t>& source, std::int64
         }
         case GroupReduce::Var:
         case GroupReduce::Std: {
-          if (cnt - ddof <= 0.0) {
-            ok[u] = 0;
+          if (cnt == 1.0 && ddof > 0.0) {  // one value: 0/0
+            value[u] = std::numeric_limits<double>::quiet_NaN();
             break;
           }
           double s = 0.0;

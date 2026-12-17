@@ -134,7 +134,7 @@ std::cout << rolled_std;
 ==================
      | load       
 ------------------
-0    | NULL       
+0    | NaN        
 1    | 7.071067812
 2    | 3.535533906
 3    | 10.60660172
@@ -142,9 +142,8 @@ std::cout << rolled_std;
 [4 cs x 1 feat]
 ```
 
-Row `0`'s window has only 1 observation, and the default `ddof = 1` requires more
-than `1` observation for a defined variance/std, so it's `NULL` even though
-`min_count = 1` alone would have allowed it. Row `1` computes the sample standard
+Row `0`'s window has only 1 observation, and the sample variance or std of one value is
+0 divided by 0, so it's `NaN`: a value, not a missing one. Row `1` computes the sample standard
 deviation of `(10, 20)`; row `2` of `(20, 15)`; row `3` of `(15, 30)`.
 
 Example 3. `options.centered = true` — the window straddles each row instead of

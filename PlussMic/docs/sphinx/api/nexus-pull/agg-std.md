@@ -123,9 +123,8 @@ customer_id std_spend
 - `std` on an empty group is `NULL`, the same rule as `sum`/`mean`/
   `median`/`min`/`max`/`var`, and unlike `count`/`ndistinct`, which produce
   `0`.
-- `std` on a group of exactly one value is also a degenerate case worth
-  checking against [`DataFrame`'s own grouped `std`](../dataframe/std.md)
-  convention before relying on its value in downstream code.
+- `std` on a group of exactly one value is `NaN` (0 divided by 1 - 1), the same as
+  [`DataFrame`'s own grouped `std`](../dataframe/std.md).
 - `std` and [`var`](agg-var.md) are related the same way they are on
   `DataFrame`: `std` is the square root of `var`, computed under the same
   convention.

@@ -156,4 +156,10 @@ if(Catch2_FOUND)
   )
   target_link_libraries(plussmic_stream_slot_error_names_tests PRIVATE PlussMic Catch2::Catch2WithMain)
   add_test(NAME plussmic_stream_slot_error_names COMMAND plussmic_stream_slot_error_names_tests)
+  # The sample spread of a single value is NaN on every path.
+  add_executable(plussmic_single_value_spread_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/single_value_spread_tests.cpp
+  )
+  target_link_libraries(plussmic_single_value_spread_tests PRIVATE PlussMic Catch2::Catch2WithMain)
+  add_test(NAME plussmic_single_value_spread COMMAND plussmic_single_value_spread_tests)
 endif()

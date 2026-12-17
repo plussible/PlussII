@@ -30,6 +30,7 @@
 #include "CodeM/core/ScalarType.h"
 #include "CodeN/core/OpsInternal.h"
 #include "table/NonFinite.h"
+#include "table/Spread.h"
 #include "pluss/codeh/timeline_factory.h"
 #include "scribble/Slot.h"
 #include "kindle/Stream.h"

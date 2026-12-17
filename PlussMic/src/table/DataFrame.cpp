@@ -1,3 +1,4 @@
+#include "table/Spread.h"
 #include "table/DataFrame.h"
 
 #include "table/NonFinite.h"

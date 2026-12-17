@@ -65,7 +65,7 @@ std::cout << out;
 ==========================================
      | load_roll_mean_w2  load_roll_std_w2
 ------------------------------------------
-0    | 10                 NULL            
+0    | 10                 NaN             
 1    | 15                 7.071067812     
 2    | 17.5               3.535533906     
 3    | 22.5               10.60660172     
@@ -76,7 +76,7 @@ std::cout << out;
 `roll_mean_w2` matches [`rolling(2)`](rolling.md)'s default mean output exactly.
 `roll_std_w2` matches [`rolling(2, WindowStatistic::Std)`](rolling.md): row `0`'s
 single-observation window has an undefined standard deviation with the default
-`ddof = 1`, so it's `NULL`, and the remaining rows are the sample standard
+`ddof = 1`, so it's `NaN`, and the remaining rows are the sample standard
 deviation of each trailing pair.
 
 ## Notes

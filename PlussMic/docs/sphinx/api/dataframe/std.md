@@ -149,8 +149,9 @@ drawn from a larger one.
   not like a row sliced from the source frame.
 - Non-numeric features never appear in the result; they are neither computed as an error
   nor silently coerced.
-- A feature with fewer than two observed values has an undefined sample standard
-  deviation and reports `NULL`, independent of `min_count`.
+- A feature with one observed value has no sample standard deviation: 0 divided by (1 - 1) is
+  `NaN`. With `ddof = 0` it is 0. A feature with no observed value, or fewer than
+  `min_count`, reports `NULL`.
 - For the corresponding variance (the squared statistic, no square root applied), see
   [`var()`](var.md), which shares the exact same `axis` / `skipnull` / `StatisticOptions`
   shape.

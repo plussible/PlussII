@@ -145,8 +145,9 @@ population of interest rather than a sample.
   not like a row sliced from the source frame.
 - Non-numeric features never appear in the result; they are neither computed as an error
   nor silently coerced.
-- A feature with fewer than two observed values has an undefined sample variance and
-  reports `NULL`, independent of `min_count`.
+- A feature with one observed value has no sample variance: 0 divided by (1 - 1) is
+  `NaN`. With `ddof = 0` it is 0. A feature with no observed value, or fewer than
+  `min_count`, reports `NULL`.
 - `var()` and `std()` always agree up to a square root: `std()`'s result is `var()`'s
   result with `std::sqrt` applied element-wise, under matching `ddof`.
 

@@ -17,8 +17,8 @@ LocusPullAgg& LocusPullAgg::var(std::initializer_list<std::pair<std::string_view
 The scoped spelling of [`LocusPull::var`](../locus-pull/var.md):
 `scope.var("spend", "sample_var")` inside an `agg("events")` scope is
 exactly `pull.var("events.spend", "sample_var")` -- [`std`](std.md) squared.
-Requires a numeric feature, and is null for zero *or exactly one* related
-value, the same as `std`; see [`sum`](sum.md) for the shared `NaN`-exclusion
+Requires a numeric feature. It is `NaN` for exactly one related value and null
+for none, the same as `std`; see [`sum`](sum.md) for the shared `NaN`-exclusion
 rule.
 
 ## Parameters
@@ -51,7 +51,7 @@ print_numbers(scalar_plan.collect(), "sample_var");
 ### Output
 
 ```text
-sample_var=[6.66666666667, 4.33333333333, null, null]
+sample_var=[6.66666666667, 4.33333333333, nan, null]
 ```
 
 Example 2. The full scoped reducer family in one chain, batch form, with

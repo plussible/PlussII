@@ -522,13 +522,14 @@ TEST_CASE("Slot: a statistic with too few values is a null value, as on a Stream
   const auto two = pluss::make_series({2.0, 3.0});
   const Stream stream(one);
   const Slot slot(one);
-  CHECK(stream.se().stream().nnull() == 1);
-  CHECK(slot.se().is_null());
-  CHECK(slot.var(pluss::table::StatisticOptions{}).is_null());
-  CHECK(slot.std(pluss::table::StatisticOptions{}).is_null());
+  const pluss::table::StatisticOptions two_wanted{1, 2};
+  CHECK(stream.se(pluss::table::ErrorTarget::Mean, two_wanted).stream().nnull() == 1);
+  CHECK(slot.se(pluss::table::ErrorTarget::Mean, two_wanted).is_null());
+  CHECK(slot.var(two_wanted).is_null());
+  CHECK(slot.std(two_wanted).is_null());
   CHECK(Slot(two).skew().is_null());
   CHECK(Slot(two).kurtosis().is_null());
-  CHECK(slot.covar(slot).is_null());
+  CHECK(slot.covar(slot, two_wanted).is_null());
   CHECK_FALSE(Slot(two).se().is_null());
 }
 

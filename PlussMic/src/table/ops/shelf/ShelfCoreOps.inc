@@ -4263,6 +4263,14 @@ DataFrame TimeSeriesAccessor::rolling_block(pluss::msharp::RangeView::Int window
                                             const TsRollingBlockOptions& options) const {
   PLUSS_CHECK(windows.size() > 0, "TimeSeriesAccessor::rolling_block: expected at least one window");
   const auto series = masked_series_payload_("rolling_block");
+  // ts_result_shelf_ reads NaN as "no result". A window holding one value has a result, NaN (0/0), so keep it present.
+  const auto spread = [&](const pluss::Series& rolled, std::int64_t window) {
+    const Shelf result = ts_result_shelf_(rolled);
+    const Shelf counted =
+        base_.ts().rolling(window, WindowStatistic::Var, WindowOptions{.min_count = options.min_periods});
+    const auto undefined_spread = counted.notnull().as_series().logical_and(counted.as_series().isnan());
+    return Shelf(result.as_series(), result.notnull().as_series().logical_or(undefined_spread));
+  };
   std::vector<std::pair<std::string, Shelf>> out;
   for (const auto w : windows) {
     if (options.include_mean) {
@@ -4271,7 +4279,7 @@ DataFrame TimeSeriesAccessor::rolling_block(pluss::msharp::RangeView::Int window
     }
     if (options.include_std) {
       out.emplace_back("roll_std_w" + std::to_string(w),
-                       ts_result_shelf_(pluss::subsp::stats::ts::rolling_std(series, w, options.min_periods)));
+                       spread(pluss::subsp::stats::ts::rolling_std(series, w, options.min_periods), w));
     }
     if (options.include_min) {
       out.emplace_back("roll_min_w" + std::to_string(w),
@@ -4287,7 +4295,7 @@ DataFrame TimeSeriesAccessor::rolling_block(pluss::msharp::RangeView::Int window
     }
     if (options.include_var) {
       out.emplace_back("roll_var_w" + std::to_string(w),
-                       ts_result_shelf_(pluss::subsp::stats::ts::rolling_var(series, w, options.min_periods)));
+                       spread(pluss::subsp::stats::ts::rolling_var(series, w, options.min_periods), w));
     }
   }
   return DataFrame(std::move(out), base_.caselbl());

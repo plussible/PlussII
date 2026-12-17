@@ -21,7 +21,7 @@ The variance of the present values: how far they spread around their mean. Use `
 | Parameter | Meaning |
 |---|---|
 | `unbiased` | True (the default) divides by one less than the number of values, the usual estimate from a sample. False divides by the number of values. |
-| `options` | `ddof` is what is subtracted from the number of values before dividing (default 1; 0 is the same as `unbiased` false). `min_count` is the fewest present values that give a result (default 1, and never fewer than `ddof` + 1). |
+| `options` | `ddof` is what is subtracted from the number of values before dividing (default 1; 0 is the same as `unbiased` false). `min_count` is the fewest present values that give a result (default 1). More than one value but no more than `ddof` also gives no result. |
 
 ## Returns
 
@@ -124,7 +124,7 @@ fewer than 10 values: NULL
 
 ### Example 4
 
-One value has no spread. With the plain form the answer is NaN; with options it is a missing value.
+One value has no sample spread: the formula is 0 divided by (1 - 1), so the answer is NaN. Dividing by the number of values gives 0, and a `min_count` of 2 asks for a missing value instead.
 
 <!-- example: kindle/reference/stream/var_4.cpp -->
 ```cpp
@@ -137,8 +137,12 @@ using pluss::kindle::Stream;
 int main() {
   const auto one = Stream(pluss::make_series({2.0}));
   std::cout << "plain: " << one.var().to_dbl() << "\n";
-  const auto result = one.var(pluss::table::StatisticOptions{});
-  std::cout << "with options: " << (result.stream().nnull() == 1 ? "NULL" : "a value") << "\n";
+  std::cout << "with options: " << one.var(pluss::table::StatisticOptions{}).to_dbl() << "\n";
+  std::cout << "divided by n: " << one.var(false).to_dbl() << "\n";
+  pluss::table::StatisticOptions options;
+  options.min_count = 2;
+  const auto result = one.var(options);
+  std::cout << "two values wanted: " << (result.stream().nnull() == 1 ? "NULL" : "a value") << "\n";
   return 0;
 }
 ```
@@ -147,7 +151,9 @@ Output
 
 ```text
 plain: nan
-with options: NULL
+with options: nan
+divided by n: 0
+two values wanted: NULL
 ```
 <!-- /example -->
 

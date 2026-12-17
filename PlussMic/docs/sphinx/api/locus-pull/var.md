@@ -15,8 +15,8 @@ LocusPull& LocusPull::var(std::string_view source, std::string_view alias = {})
 The sample variance of the usable (non-null) related values of `source` for
 each root record -- [`std`](std.md) squared. Requires a numeric stream; see
 [`sum`](sum.md) for the shared missing-value rule. Like `std`, `var` is
-null for a root record with zero *or exactly one* related value, since
-sample variance needs at least two observations. Omitting `alias` derives
+`NaN` for a root record with exactly one related value (0 divided by 0), and
+null for one with none. Omitting `alias` derives
 one from the source: `"events.spend"` becomes `"events_spend_var"`.
 
 ## Parameters
@@ -51,8 +51,8 @@ print_numbers(reduced, "sample_var");
 ### Output
 
 ```text
-sample_sd=[2.58198889747, 2.08166599947, null, null]
-sample_var=[6.66666666667, 4.33333333333, null, null]
+sample_sd=[2.58198889747, 2.08166599947, nan, null]
+sample_var=[6.66666666667, 4.33333333333, nan, null]
 ```
 
 `2.58198889747^2 = 6.66666666667`; `2.08166599947^2 = 4.33333333333` --

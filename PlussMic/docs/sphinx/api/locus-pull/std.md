@@ -14,11 +14,9 @@ LocusPull& LocusPull::std(std::string_view source, std::string_view alias = {})
 
 The sample standard deviation of the usable (non-null) related values of
 `source` for each root record. Requires a numeric stream; see
-[`sum`](sum.md) for the shared missing-value rule. Unlike `sum`/`mean`/
-`median`/`min`/`max`, which are only null when a root record has *zero*
-related values, `std` (and [`var`](var.md)) is also null for exactly *one*
-related value -- sample variance is undefined for a single observation, not
-just an empty one. Omitting `alias` derives one from the source:
+[`sum`](sum.md) for the shared missing-value rule. A root record with no related value
+is null. One with exactly *one* related value gets `NaN` from `std` (and
+[`var`](var.md)): the sample formula is 0 divided by 0. Omitting `alias` derives one from the source:
 `"events.spend"` becomes `"events_spend_std"`.
 
 ## Parameters
@@ -55,7 +53,7 @@ print_numbers(reduced, "sample_sd");
 
 ```text
 n=[4, 3, 1, 0]
-sample_sd=[2.58198889747, 2.08166599947, null, null]
+sample_sd=[2.58198889747, 2.08166599947, nan, null]
 ```
 
 Compare [`sum`](sum.md)'s Example 1 on the same data: `total=[20, 22, 4,

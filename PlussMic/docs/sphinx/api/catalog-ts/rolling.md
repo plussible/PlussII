@@ -117,13 +117,12 @@ keys: [metric]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-metric                   | Series       | Series[float64]  | 4       | [NULL, 7.07106781187, 3.53553390593, 10.60660171~
+metric                   | Series       | Series[float64]  | 4       | [NaN, 7.07106781187, 3.53553390593, 10.60660171~
 ========================================================================================================================
 ```
 
-Position `0`'s window has only 1 observation, and the default `ddof = 1`
-requires more than `1` observation for a defined variance/std, so it's `NULL`
-even though `min_count = 1` alone would have allowed it.
+Position `0`'s window has only 1 observation, and the sample variance or std of one value is
+0 divided by 0, so it's `NaN`: a value, not a missing one.
 
 Example 3. `options.centered = true` — the window straddles each position
 instead of trailing it.

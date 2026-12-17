@@ -1,0 +1,169 @@
+// One value has no sample spread: the formula divides 0 by (1 - 1), which is 0/0, so the sample variance, standard
+// deviation, standard error and covariance of one value are NaN. NaN is a value, so the result is present, not null.
+// Dividing by the number of values instead (ddof 0) gives 0/1 = 0. A result is null only when there is no value at all,
+// or fewer values than a min_count the caller asked for. These tests walk every path that computes a spread.
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "pluss/pluss.h"
+
+using pluss::kindle::Axis;
+using pluss::kindle::Catalog;
+using pluss::kindle::CatalogReduceOptions;
+using pluss::kindle::Stream;
+using pluss::scribble::Slot;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+using pluss::table::StatisticOptions;
+using pluss::table::WindowOptions;
+using pluss::table::WindowStatistic;
+
+namespace {
+
+double value_at(const Shelf& s, std::int64_t i) {
+  return s.as_series().to(pluss::codem::ScalarType::Float64).host<double>()[static_cast<std::size_t>(i)];
+}
+bool present_at(const Shelf& s, std::int64_t i) {
+  return s.notnull().as_series().host<bool>()[static_cast<std::size_t>(i)];
+}
+bool nan_at(const Shelf& s, std::int64_t i = 0) { return present_at(s, i) && std::isnan(value_at(s, i)); }
+bool zero_at(const Shelf& s, std::int64_t i = 0) { return present_at(s, i) && value_at(s, i) == 0.0; }
+bool null_at(const Shelf& s, std::int64_t i = 0) { return !present_at(s, i); }
+
+Shelf numbers(std::vector<double> v) { return Shelf(pluss::make_series(v)); }
+
+const StatisticOptions sample{};                    // ddof 1, min_count 1
+const StatisticOptions population{0, 1};            // ddof 0
+const StatisticOptions two_wanted{1, 2};            // min_count 2
+
+}  // namespace
+
+TEST_CASE("Shelf: the spread of one value", "[spread]") {
+  const Shelf one = numbers({3.0});
+  CHECK(nan_at(one.var().shelf()));
+  CHECK(nan_at(one.std().shelf()));
+  CHECK(zero_at(one.var(false).shelf()));
+  CHECK(nan_at(one.var(sample).shelf()));
+  CHECK(nan_at(one.std(sample).shelf()));
+  CHECK(nan_at(one.se(pluss::table::ErrorTarget::Mean, sample).shelf()));
+  CHECK(zero_at(one.var(population).shelf()));
+  CHECK(zero_at(one.std(population).shelf()));
+  CHECK(null_at(one.var(two_wanted).shelf()));
+  CHECK(nan_at(one.covar(one).shelf()));
+  CHECK(zero_at(one.covar(one, population).shelf()));
+  CHECK(null_at(one.covar(one, two_wanted).shelf()));
+}
+
+TEST_CASE("Stream and Slot: the spread of one value", "[spread]") {
+  const Stream stream(pluss::make_series({3.0}));
+  const Slot slot(pluss::make_series({3.0}));
+  CHECK(nan_at(stream.var(sample).stream().to_shelf()));
+  CHECK(nan_at(stream.std(sample).stream().to_shelf()));
+  CHECK(nan_at(stream.se(pluss::table::ErrorTarget::Mean, sample).stream().to_shelf()));
+  CHECK(nan_at(stream.covar(stream).stream().to_shelf()));
+  CHECK_FALSE(slot.var(sample).is_null());
+  CHECK(std::isnan(slot.var().to_dbl()));
+  CHECK(std::isnan(slot.var(sample).to_dbl()));
+  CHECK(std::isnan(slot.std(sample).to_dbl()));
+  CHECK(std::isnan(slot.se(pluss::table::ErrorTarget::Mean, sample).to_dbl()));
+  CHECK(std::isnan(slot.covar(slot).to_dbl()));
+  CHECK(slot.var(population).to_dbl() == 0.0);
+  CHECK(slot.var(two_wanted).is_null());
+}
+
+TEST_CASE("DataFrame: the spread of one value along either axis", "[spread]") {
+  const DataFrame one_case({{"x", numbers({3.0})}, {"y", numbers({5.0})}});
+  const DataFrame one_feature({{"x", numbers({3.0, 4.0})}});
+  for (const auto& [frame, axis] : {std::pair{one_case, pluss::table::Axis::Case},
+                                    std::pair{one_feature, pluss::table::Axis::Feature}}) {
+    CAPTURE(static_cast<int>(axis));
+    CHECK(nan_at(frame.var(axis)));
+    CHECK(nan_at(frame.std(axis)));
+    CHECK(nan_at(frame.var(axis, sample)));
+    CHECK(nan_at(frame.std(axis, sample)));
+    CHECK(nan_at(frame.se(axis, pluss::table::ErrorTarget::Mean, sample)));
+    CHECK(zero_at(frame.var(axis, population)));
+    CHECK(null_at(frame.var(axis, two_wanted)));
+  }
+  const auto covariance = one_case.covar();
+  CHECK(nan_at(covariance.features("x"), 0));
+  CHECK(nan_at(covariance.features("y"), 0));
+  CHECK(zero_at(one_case.covar(population).features("y"), 0));
+}
+
+TEST_CASE("Windows: a window holding one value", "[spread][window]") {
+  const Shelf x = numbers({1.0, 4.0, 9.0});
+  for (const auto statistic : {WindowStatistic::Var, WindowStatistic::Std}) {
+    CAPTURE(static_cast<int>(statistic));
+    const Shelf pairs = x.ts().rolling(std::int64_t{2}, statistic);
+    CHECK(nan_at(pairs, 0));
+    CHECK(value_at(pairs, 1) > 0.0);
+    const Shelf singles = x.ts().rolling(std::int64_t{1}, statistic);
+    CHECK(nan_at(singles, 0));
+    CHECK(nan_at(singles, 2));
+    CHECK(zero_at(x.ts().rolling(std::int64_t{1}, statistic, WindowOptions{.ddof = 0}), 2));
+    CHECK(nan_at(x.ts().expanding(statistic), 0));
+    CHECK(nan_at(x.ts().grouped(Shelf(pluss::make_series({0.0, 1.0, 1.0})), 2, statistic), 0));
+    CHECK(nan_at(x.ts().ewm(0.5, statistic), 0));
+    CHECK(nan_at(x.ts().ewm(0.5, statistic, /*adjusted=*/false), 0));
+    CHECK(zero_at(x.ts().ewm(0.5, statistic, true, /*bias_corrected=*/false), 0));
+    // alpha 1 keeps only the newest value, so every position holds one value
+    CHECK(nan_at(x.ts().ewm(1.0, statistic), 2));
+  }
+  const Shelf sem = x.ts().rolling(std::int64_t{3}, WindowStatistic::Sem);
+  CHECK(nan_at(sem, 0));
+  CHECK(value_at(sem, 1) > 0.0);
+  CHECK(nan_at(x.ts().rolling(std::int64_t{1}, WindowStatistic::Sem), 1));
+  CHECK(null_at(x.ts().rolling(std::int64_t{2}, WindowStatistic::Var, WindowOptions{.min_count = 2}), 0));
+
+  const Shelf when(pluss::timeline::from_epoch({0, 1'000'000'000, 2'000'000'000}, {3}, "UTC"));
+  CHECK(nan_at(x.ts().rolling(when, "1ns", WindowStatistic::Var), 1));
+}
+
+TEST_CASE("Groups: a group holding one value", "[spread][group]") {
+  const DataFrame frame({{"g", numbers({0.0, 1.0, 1.0})}, {"x", numbers({1.0, 4.0, 9.0})}});
+  for (const DataFrame& result : {frame.group().by("g").var(), frame.group().by("g").std()}) {
+    const Shelf x = result.features(result.features().back());
+    CHECK(nan_at(x, 0));
+    CHECK(value_at(x, 1) > 0.0);
+  }
+  const Stream values(pluss::make_series({1.0, 4.0, 9.0}));
+  const Stream keys(pluss::make_series({0.0, 1.0, 1.0}));
+  for (const Catalog& result : {values.group().by(keys).var(), values.group().by(keys).std()}) {
+    const Shelf x = result.keys(result.keys().back()).to_shelf();
+    CHECK(nan_at(x, 0));
+    CHECK(value_at(x, 1) > 0.0);
+  }
+}
+
+TEST_CASE("Catalog: a position only one stream reaches", "[spread][catalog]") {
+  const Catalog ragged(std::vector<std::pair<std::string, Stream>>{
+      {"a", Stream(pluss::make_series({1.0, 2.0}))}, {"b", Stream(pluss::make_series({3.0}))}});
+  CatalogReduceOptions by_key;
+  by_key.axis = Axis::Key;
+  CHECK(nan_at(ragged.var(by_key).to_shelf(), 1));
+  CHECK(nan_at(ragged.std(by_key).to_shelf(), 1));
+  by_key.unbiased = false;
+  CHECK(zero_at(ragged.var(by_key).to_shelf(), 1));
+  CHECK(nan_at(ragged.var(Axis::Entry).to_shelf(), 1));  // stream "b" has one value
+}
+
+TEST_CASE("Rolling feature blocks: the first window holds one value", "[spread][window]") {
+  const Shelf x = numbers({1.0, 4.0, 9.0});
+  const std::vector<std::int64_t> windows{2};
+  pluss::table::TsRollingBlockOptions options;
+  options.include_var = true;
+  const DataFrame block = x.ts().rolling_block(windows, options);
+  for (const char* name : {"roll_std_w2", "roll_var_w2"}) {
+    CAPTURE(name);
+    CHECK(nan_at(block.features(name), 0));
+    CHECK(value_at(block.features(name), 1) > 0.0);
+  }
+  options.min_periods = 2;
+  CHECK(null_at(x.ts().rolling_block(windows, options).features("roll_var_w2"), 0));
+}

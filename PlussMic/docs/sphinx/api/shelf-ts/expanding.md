@@ -66,8 +66,8 @@ ptype: Series
 Position `2`'s window is everything from position `0` through `2`:
 `mean(10, 20, 30) = 20`.
 
-Example 2. A growing sample variance — position `0` is `NULL` since a single
-observation and the default `ddof = 1` can't produce a defined variance.
+Example 2. A growing sample variance — position `0` is `NaN` since a single
+observation with the default `ddof = 1` is 0 divided by 0.
 
 ```cpp
 auto out2 = values.ts().expanding(WindowStatistic::Var);
@@ -77,7 +77,7 @@ std::cout << out2;
 ### Output
 
 ```text
-0  NULL
+0  NaN
 1  50
 2  100
 3  166.6666667

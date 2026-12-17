@@ -844,6 +844,7 @@ std::vector<bool> stream_valid(const Stream& s) {
 bool near_all(const std::vector<double>& got, const std::vector<double>& want, double tol = 1e-9) {
   if (got.size() != want.size()) return false;
   for (std::size_t i = 0; i < got.size(); ++i) {
+    if (std::isnan(got[i]) != std::isnan(want[i])) return false;
     if (std::fabs(got[i] - want[i]) > tol * (1.0 + std::fabs(want[i]))) return false;
   }
   return true;
@@ -917,8 +918,11 @@ NaiveJagged naive_jagged(const std::vector<std::vector<double>>& cols, const std
       else if (op == "max") v = *std::max_element(xs.begin(), xs.end());
       else {
         const double ddof = unbiased ? 1.0 : 0.0;
-        ok = cnt - ddof > 0.0;
-        if (ok) {
+        const bool one = cnt == 1.0 && ddof > 0.0;  // 0/0
+        ok = one || cnt - ddof > 0.0;
+        if (one) {
+          v = std::nan("");
+        } else if (ok) {
           double mean = sum / cnt, ss = 0.0;
           for (double x : xs) ss += (x - mean) * (x - mean);
           v = ss / (cnt - ddof);
@@ -976,8 +980,10 @@ void test_catalog_jagged_reductions() {
          "max should ignore ended streams");
   const auto var = ragged.var(Axis::Key);
   expect(std::fabs(stream_values(var)[3] - 2.0) < 1e-12, "unbiased variance of {2.1, 0.1} is 2");
-  expect(!stream_valid(var)[5], "variance at a position with one contributor is undefined (null)");
-  expect(stream_valid(var)[0] && stream_valid(var)[4], "variance is defined where two or more streams contribute");
+  expect(stream_valid(var)[5] && std::isnan(stream_values(var)[5]),
+         "sample variance at a position with one contributor is 0/0, which is NaN");
+  expect(!std::isnan(stream_values(var)[0]) && !std::isnan(stream_values(var)[4]),
+         "variance is a number where two or more streams contribute");
   expect(std::fabs(stream_values(ragged.std(Axis::Key))[3] - std::sqrt(2.0)) < 1e-12,
          "std is the square root of the variance");
   CatalogReduceOptions biased = by_key;
@@ -1401,6 +1407,7 @@ std::vector<double> reduce_ref(const std::vector<double>& values, const std::vec
     return {xs.size() % 2 ? xs[m] : 0.5 * (xs[m - 1] + xs[m])};
   }
   const double ddof = unbiased ? 1.0 : 0.0;
+  if (n == 1.0 && ddof > 0.0) return {std::nan("")};  // 0/0
   if (n - ddof <= 0.0) { *ok = false; return {0.0}; }
   double ss = 0.0;
   for (double x : xs) ss += (x - s / n) * (x - s / n);
@@ -1436,8 +1443,9 @@ void test_stream_reduce_groups_and_expand() {
   expect(std::isnan(stream_values(dstream({1.0, std::nan(""), 3.0}).reduce_groups({0, 1, 2}, 0, {0, 3}, GroupReduce::Mean))[0]),
          "NaN is a value: a mean over it is NaN, not the mean of the other values");
   const auto var = values.reduce_groups(source, 0, offsets, GroupReduce::Var);
-  expect(stream_valid(var) == std::vector<bool>({true, false, true, false}) && near_all({stream_values(var)[0], stream_values(var)[2]}, {1.0, 0.5}),
-         "unbiased variance needs two values");
+  expect(stream_valid(var) == std::vector<bool>({true, false, true, true}) && near_all({stream_values(var)[0], stream_values(var)[2]}, {1.0, 0.5}) &&
+             std::isnan(stream_values(var)[3]),
+         "unbiased variance of one value is 0/0, which is NaN; of no value it is null");
   expect(stream_valid(values.reduce_groups(source, 0, offsets, GroupReduce::Var, false))[3], "population variance of one value is defined");
 
   // Count and Ndistinct work on text too; the rest refuse.
@@ -1476,7 +1484,8 @@ void test_stream_reduce_groups_and_expand() {
       for (std::size_t g = 0; g < groups; ++g) {
         bool ok = true;
         const auto want = reduce_ref(data, src, shift, offs[g], offs[g + 1], ops[o], unb, &ok);
-        expect(gok[g] == ok && (!ok || std::fabs(gv[g] - want[0]) < 1e-9 * (1.0 + std::fabs(want[0]))),
+        expect(gok[g] == ok && (!ok || (std::isnan(want[0]) ? std::isnan(gv[g])
+                                                             : std::fabs(gv[g] - want[0]) < 1e-9 * (1.0 + std::fabs(want[0])))),
                "reduce_groups " + ops[o] + " should match the reference");
       }
     }

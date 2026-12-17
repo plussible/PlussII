@@ -16,7 +16,7 @@ For each group formed by [`ShelfGroupBuilder::by`](by.md), `std()` computes the 
 [`agg`](agg.md) with a single `GroupOp::Std` aggregate.
 
 Rows whose grouping key is `NULL` are left out unless the grouping was made with `ShelfGroupOptions::dropnull = false`.
-`NULL` values in the value shelf are ignored. A group with fewer than two non-`NULL` values has the result `NULL`.
+`NULL` values in the value shelf are ignored. A group with one non-`NULL` value has the result `NaN` (0 divided by 1 - 1), and a group with none has `NULL`.
 
 ## Parameters
 
@@ -77,9 +77,9 @@ std::cout << values.group().by({region, tier}).std();
      | key   key_2  std        
 -------------------------------
 0    | east  a      28.28427125
-1    | west  a      NULL       
-2    | east  b      NULL       
-3    | west  b      NULL       
+1    | west  a      NaN        
+2    | east  b      NaN        
+3    | west  b      NaN        
 -------------------------------
 [4 cs x 3 feat]
 ```
@@ -128,8 +128,8 @@ std::cout << values.group().by(region).std();
      | key   std        
 ------------------------
 0    | east  14.14213562
-1    | west  NULL       
-2    | solo  NULL       
+1    | west  NaN        
+2    | solo  NaN        
 ------------------------
 [3 cs x 2 feat]
 ```

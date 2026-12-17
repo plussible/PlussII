@@ -20,7 +20,8 @@ Computes grouped sample standard deviation (`n - 1` denominator) for each non-ke
 value feature — the grouped convenience terminal equivalent to calling
 [`agg()`](agg.md) with a `GroupOp::Std` spec for every remaining value feature. A
 group needs at least **two** observed values to produce a defined standard
-deviation; a group with zero or one observed value produces null instead of `0`.
+deviation; a group with one observed value gives `NaN` (0 divided by 0), not `0`, and a group
+with none gives `NULL`.
 
 When you pass one or more feature names, `std(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
@@ -80,14 +81,14 @@ std::cout << out;
      | region  amount_std
 -------------------------
 0    | North   10        
-1    | South   NULL      
+1    | South   NaN       
 -------------------------
 [2 cs x 2 feat]
 ```
 
 `"North"` has three values (`10, 20, 30`), mean `20`; the sample standard deviation
 (`n - 1 = 2` in the denominator) works out to `10`. `"South"` has only one value, so
-there is no defined spread — `amount_std` is `NULL`, not `0`.
+there is no sample spread (0 divided by 1 - 1) — `amount_std` is `NaN`, not `0`.
 
 Example 2. Standard deviation only for one selected feature.
 
@@ -109,7 +110,7 @@ std::cout << out2;
      | region  units_std
 ------------------------
 0    | North   2
-1    | South   NULL
+1    | South   NaN 
 ------------------------
 [2 cs x 2 feat]
 ```
@@ -117,8 +118,8 @@ std::cout << out2;
 ## Notes
 
 - This is the grouped dispersion companion to [`mean()`](mean.md).
-- Requires at least two observed values per group; groups with `0` or `1` observed
-  values are null in the result.
+- A group with one observed value is `NaN` in the result; a group with none is
+  `NULL`.
 - Use it only on value features where standard deviation is meaningful (numeric,
   additive quantities).
 

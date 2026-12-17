@@ -83,7 +83,7 @@ std::cout << expanding_std;
 ==================
      | load       
 ------------------
-0    | NULL       
+0    | NaN        
 1    | 7.071067812
 2    | 5          
 3    | 8.539125638
@@ -92,7 +92,7 @@ std::cout << expanding_std;
 ```
 
 Row `0` has only 1 observation, and the default `ddof = 1` requires more than that
-for a defined standard deviation, so it's `NULL`. Row `1` is the sample std of
+for a defined standard deviation (0 divided by 0), so it's `NaN`. Row `1` is the sample std of
 `(10, 20)`; row `2` of `(10, 20, 15)`; row `3` of `(10, 20, 15, 30)`.
 
 ## Notes

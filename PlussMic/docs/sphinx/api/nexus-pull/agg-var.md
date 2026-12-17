@@ -122,9 +122,8 @@ customer_id var_spend
 - `var` on an empty group is `NULL`, the same rule as `sum`/`mean`/
   `median`/`min`/`max`/`std`, and unlike `count`/`ndistinct`, which produce
   `0`.
-- `var` on a group of exactly one value is also a degenerate case worth
-  checking against [`DataFrame`'s own grouped `var`](../dataframe/var.md)
-  convention before relying on its value in downstream code.
+- `var` on a group of exactly one value is `NaN` (0 divided by 1 - 1), the same as
+  [`DataFrame`'s own grouped `var`](../dataframe/var.md).
 - `var` and [`std`](agg-std.md) are related the same way they are on
   `DataFrame`: `var` is `std` squared, computed under the same convention.
 

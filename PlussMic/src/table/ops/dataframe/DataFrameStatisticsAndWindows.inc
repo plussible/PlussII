@@ -242,227 +242,6 @@ DataFrame running_statistic_matrix_(const detail::DataFrameImpl& src,
   return frame_from_matrix_(result, out_valid, matrix.names, src.cases_);
 }
 
-enum class MovingOp_ : std::uint8_t {
-  Sum,
-  Mean,
-  Minimum,
-  Maximum,
-  Variance,
-  Deviation,
-};
-
-enum class MovingMomentOp_ : std::uint8_t {
-  MeanError,
-  Asymmetry,
-  TailWeight,
-};
-
-Shelf moving_statistic_(const Shelf& source,
-                         std::int64_t window,
-                         const WindowOptions& options,
-                         MovingOp_ op,
-                         std::string_view where) {
-  PLUSS_CHECK(source.kind() == ShelfKind::Series,
-              std::string(where) + ": expected a Series feature");
-  PLUSS_CHECK(is_numeric_series_type(source.as_series()),
-              std::string(where) + ": expected a numeric feature");
-  PLUSS_CHECK(window > 0, std::string(where) + ": window must be > 0");
-  PLUSS_CHECK(options.min_count > 0 && options.min_count <= window,
-              std::string(where) + ": min_count must be in [1, window]");
-  PLUSS_CHECK(options.ddof >= 0, std::string(where) + ": ddof must be >= 0");
-
-  const auto n = source.size();
-  const auto& input = source.as_series();
-  const auto dtype = statistics_compute_type_(input);
-  const auto platform = input.platform();
-  if (n == 0) {
-    return Shelf(
-        pluss::series::empty({0}, dtype, platform),
-        pluss::series::zeros(
-            {0}, pluss::codem::ScalarType::Bool, platform));
-  }
-  auto values = input.to(dtype);
-  auto valid = source.notnull().as_series().to(platform);
-  auto prepared = pluss::series::where(valid.logical_not(), 0.0, values);
-  auto counts = valid.to(dtype);
-
-  const auto prefix_difference = [window, n, dtype, platform](
-                                     const pluss::Series& input_values) {
-    auto cumulative = input_values.cumsum(0);
-    auto prior = pluss::series::zeros(
-        {std::min(window, n)}, dtype, platform);
-    if (n > window) {
-      prior = prior.unite(
-          {cumulative.narrow_copy(0, 0, n - window)}, 0, true);
-    }
-    return cumulative - prior;
-  };
-
-  auto rolling_count = prefix_difference(counts);
-  auto out_valid = rolling_count.ge(static_cast<double>(options.min_count));
-  pluss::Series result = pluss::series::undefined();
-  if (op == MovingOp_::Sum || op == MovingOp_::Mean ||
-      op == MovingOp_::Variance || op == MovingOp_::Deviation) {
-    auto sums = prefix_difference(prepared);
-    if (op == MovingOp_::Sum) {
-      result = sums;
-    } else if (op == MovingOp_::Mean) {
-      result = sums / rolling_count;
-    } else {
-      const auto total_count = counts.sum();
-      const auto origin = prepared.sum() / total_count;
-      const auto shifted =
-          pluss::series::where(valid.logical_not(), 0.0, (values - origin));
-      const auto shifted_sums = prefix_difference(shifted);
-      auto square_sums = prefix_difference(shifted * shifted);
-      auto variance =
-          (square_sums -
-           (shifted_sums * shifted_sums / rolling_count)) /
-          (rolling_count - static_cast<double>(options.ddof));
-      out_valid = out_valid.logical_and(
-          rolling_count.gt(static_cast<double>(options.ddof)));
-      result = op == MovingOp_::Deviation ? variance.sqrt() : variance;
-    }
-  } else {
-    const auto fill = op == MovingOp_::Minimum
-                          ? std::numeric_limits<double>::infinity()
-                          : -std::numeric_limits<double>::infinity();
-    auto padding = pluss::series::full(
-        {window - 1}, fill, dtype, platform);
-    auto padded = padding.unite(
-        {pluss::series::where(valid.logical_not(), fill, values)}, 0, true);
-    auto windows = padded.unfold(0, window, 1);
-    result = op == MovingOp_::Minimum ? windows.min(1) : windows.max(1);
-  }
-
-  if (options.centered && n > 0) {
-    const auto offset = (window - 1) / 2;
-    if (offset > 0) {
-      result = Shelf(result, out_valid).shift(-offset).as_series();
-      out_valid = Shelf(out_valid).shift(-offset).fillnull(0.0).as_series();
-    }
-  }
-  return Shelf(result, out_valid);
-}
-
-DataFrame moving_frame_(const detail::DataFrameImpl& src,
-                        std::int64_t window,
-                        const WindowOptions& options,
-                        MovingOp_ op,
-                        std::string_view where) {
-  std::vector<std::pair<std::string, Shelf>> columns;
-  columns.reserve(src.names_.size());
-  for (std::size_t i = 0; i < src.names_.size(); ++i) {
-    const auto& source = src.columns_[i];
-    if (source.kind() == ShelfKind::Series &&
-        is_numeric_series_type(source.as_series())) {
-      columns.emplace_back(
-          src.names_[i], moving_statistic_(source, window, options, op, where));
-    } else {
-      columns.emplace_back(src.names_[i], source);
-    }
-  }
-  return DataFrame(std::move(columns), src.cases_);
-}
-
-Shelf moving_moment_(const Shelf& source,
-                      std::int64_t window,
-                      const WindowOptions& options,
-                      MovingMomentOp_ op,
-                      std::string_view where) {
-  PLUSS_CHECK(source.kind() == ShelfKind::Series &&
-                  is_numeric_series_type(source.as_series()),
-              std::string(where) + ": expected a numeric Series feature");
-  PLUSS_CHECK(window > 0, std::string(where) + ": window must be > 0");
-  PLUSS_CHECK(options.ddof >= 0, std::string(where) + ": ddof must be >= 0");
-  const auto required =
-      op == MovingMomentOp_::Asymmetry
-          ? std::int64_t{3}
-          : op == MovingMomentOp_::TailWeight
-                ? std::int64_t{4}
-                : options.ddof + 1;
-  const auto min_count = std::max(options.min_count, required);
-  PLUSS_CHECK(min_count <= window,
-              std::string(where) + ": window is smaller than the required observations");
-
-  const auto n = source.size();
-  const auto dtype = statistics_compute_type_(source.as_series());
-  const auto platform = source.as_series().platform();
-  if (n == 0) {
-    return Shelf(
-        pluss::series::empty({0}, dtype, platform),
-        pluss::series::zeros(
-            {0}, pluss::codem::ScalarType::Bool, platform));
-  }
-  const auto values = source.as_series().to(dtype);
-  const auto valid = source.notnull().as_series().to(platform);
-  const auto value_padding =
-      pluss::series::zeros({window - 1}, dtype, platform);
-  const auto valid_padding =
-      pluss::series::zeros(
-          {window - 1}, pluss::codem::ScalarType::Bool, platform);
-  const auto window_values =
-      value_padding
-          .unite({pluss::series::where(valid.logical_not(), 0.0, values)}, 0, true)
-          .unfold(0, window, 1);
-  const auto window_valid =
-      valid_padding.unite({valid}, 0, true).unfold(0, window, 1);
-  const auto counts = window_valid.to(dtype).sum(1);
-  const auto means = window_values.sum(1) / counts;
-  const auto centered =
-      pluss::series::where(window_valid.logical_not(), 0.0, (window_values - means.reshape({n, 1})));
-  const auto squares = centered * centered;
-  pluss::Series result = pluss::series::undefined();
-  if (op == MovingMomentOp_::MeanError) {
-    result =
-        (squares.sum(1) /
-         (counts - static_cast<double>(options.ddof))).sqrt() /
-        counts.sqrt();
-  } else if (op == MovingMomentOp_::Asymmetry) {
-    const auto m2 = squares.sum(1) / counts;
-    const auto m3 = (squares * centered).sum(1) / counts;
-    result = (m3 / (m2 * m2.sqrt())) *
-             ((counts * (counts - 1.0)).sqrt() / (counts - 2.0));
-  } else {
-    const auto m2 = squares.sum(1) / counts;
-    const auto m4 = (squares * squares).sum(1) / counts;
-    const auto raw = m4 / (m2 * m2) - 3.0;
-    result = ((counts - 1.0) /
-              ((counts - 2.0) * (counts - 3.0))) *
-             ((counts + 1.0) * raw + 6.0);
-  }
-  auto output_valid = counts.ge(static_cast<double>(min_count));
-  if (options.centered && n > 0) {
-    const auto offset = (window - 1) / 2;
-    if (offset > 0) {
-      result = Shelf(result, output_valid).shift(-offset).as_series();
-      output_valid =
-          Shelf(output_valid).shift(-offset).fillnull(0.0).as_series();
-    }
-  }
-  return Shelf(result, output_valid);
-}
-
-DataFrame moving_moment_frame_(const detail::DataFrameImpl& src,
-                               std::int64_t window,
-                               const WindowOptions& options,
-                               MovingMomentOp_ op,
-                               std::string_view where) {
-  std::vector<std::pair<std::string, Shelf>> columns;
-  columns.reserve(src.names_.size());
-  for (std::size_t i = 0; i < src.names_.size(); ++i) {
-    const auto& source = src.columns_[i];
-    if (source.kind() == ShelfKind::Series &&
-        is_numeric_series_type(source.as_series())) {
-      columns.emplace_back(
-          src.names_[i], moving_moment_(source, window, options, op, where));
-    } else {
-      columns.emplace_back(src.names_[i], source);
-    }
-  }
-  return DataFrame(std::move(columns), src.cases_);
-}
-
 } // namespace
 
 DataFrame DataFrame::abs() const {
@@ -515,9 +294,9 @@ DataFrameView DataFrame::covar(const StatisticOptions& options, bool render) con
   const auto left_sums = transposed_values.matmul(valid_numeric);
   const auto cross = transposed_values.matmul(values);
   const auto centered = cross - (left_sums * left_sums.transpose(0, 1) / counts);
-  const auto covariance = centered / (counts - static_cast<double>(options.ddof));
-  const auto valid = counts.ge(static_cast<double>(
-      std::max(options.min_count, options.ddof + 1)));
+  const auto covariance = detail::spread_ratio(centered, counts, options.ddof);
+  const auto valid = counts.ge(static_cast<double>(options.min_count))
+                         .logical_and(detail::spread_defined(counts, options.ddof));
 
   std::vector<std::pair<std::string, Shelf>> columns;
   columns.reserve(matrix.names.size());
@@ -682,12 +461,9 @@ Shelf DataFrame::var(
   const auto means = values.sum(normalized) / counts;
   const auto centered =
       pluss::series::where(matrix.valid.logical_not(), 0.0, (matrix.values - means.reshape({matrix.ncases, 1})));
-  const auto result =
-      (centered * centered).sum(normalized) /
-      (counts - static_cast<double>(options.ddof));
-  const auto valid = statistic_validity_(
-      matrix, normalized,
-      std::max(options.min_count, options.ddof + 1));
+  const auto result = detail::spread_ratio((centered * centered).sum(normalized), counts, options.ddof);
+  const auto valid = statistic_validity_(matrix, normalized, options.min_count)
+                         .logical_and(detail::spread_defined(counts, options.ddof));
   return labelled_statistic_(
       result.clamp_min(0.0), valid, src, matrix, normalized);
 }
@@ -726,12 +502,10 @@ Shelf DataFrame::se(Axis axis,
                       ? means.reshape({1, static_cast<std::int64_t>(matrix.names.size())})
                       : means.reshape({matrix.ncases, 1});
   auto centered = pluss::series::where(matrix.valid.logical_not(), 0.0, (matrix.values - means_2d));
-  auto variance =
-      (centered * centered).sum(normalized) /
-      (counts - static_cast<double>(options.ddof));
+  auto variance = detail::spread_ratio((centered * centered).sum(normalized), counts, options.ddof);
   auto error = variance.sqrt() / counts.sqrt();
-  auto valid = statistic_validity_(
-      matrix, normalized, std::max(options.min_count, options.ddof + 1));
+  auto valid = statistic_validity_(matrix, normalized, options.min_count)
+                   .logical_and(detail::spread_defined(counts, options.ddof));
   return labelled_statistic_(std::move(error), std::move(valid), src, matrix, normalized);
 }
 

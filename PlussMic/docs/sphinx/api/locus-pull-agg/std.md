@@ -17,8 +17,8 @@ LocusPullAgg& LocusPullAgg::std(std::initializer_list<std::pair<std::string_view
 The scoped spelling of [`LocusPull::std`](../locus-pull/std.md):
 `scope.std("spend", "sample_sd")` inside an `agg("events")` scope is exactly
 `pull.std("events.spend", "sample_sd")`. Requires a numeric feature; like
-its unscoped counterpart, it's null for a root record with zero *or exactly
-one* related value, not just zero -- see [`sum`](sum.md) for the shared
+its unscoped counterpart, it's `NaN` for a root record with exactly one
+related value and null for one with none -- see [`sum`](sum.md) for the shared
 missing-value rule.
 
 ## Parameters
@@ -52,7 +52,7 @@ print_numbers(scalar_plan.collect(), "sample_sd");
 ### Output
 
 ```text
-sample_sd=[2.58198889747, 2.08166599947, null, null]
+sample_sd=[2.58198889747, 2.08166599947, nan, null]
 ```
 
 Example 2. The batch form.
@@ -66,7 +66,7 @@ print_numbers(batch_plan.collect(), "sample_sd");
 ### Output
 
 ```text
-sample_sd=[2.58198889747, 2.08166599947, null, null]
+sample_sd=[2.58198889747, 2.08166599947, nan, null]
 ```
 
 ## See Also

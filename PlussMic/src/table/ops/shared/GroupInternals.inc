@@ -1106,7 +1106,7 @@ Shelf group_numeric_shelf_(const Shelf& value,
       out = op == GroupOp::Std
                 ? values.grouped_std(ids, state.ngroups, 1)
                 : values.grouped_var(ids, state.ngroups, 1);
-      validity = counts.gt(pluss::series::ones(
+      validity = counts.ge(pluss::series::ones(  // one value gives NaN (0/0), which is a value
           {state.ngroups},
           pluss::codem::ScalarType::Float64,
           platform));

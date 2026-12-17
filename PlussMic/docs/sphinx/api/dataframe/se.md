@@ -91,9 +91,9 @@ missing observation (case `5`), so their standard errors divide by `5`, not `6` 
 - `se()`'s result is labeled by feature name and prints like a small labeled
   `Series`, the same shape as [`var()`](var.md) and [`std()`](std.md)'s results.
 - Non-numeric features never appear in the result.
-- A feature with fewer than two observed values has an undefined sample variance
-  (and therefore an undefined standard error) and reports `NULL`, independent of
-  `min_count`.
+- A feature with one observed value has no sample variance (0 divided by 1 - 1), so its
+  standard error is `NaN`. A feature with no observed value, or fewer than `min_count`,
+  reports `NULL`.
 - Only `ErrorTarget::Mean` is currently supported; passing any other target throws.
 
 ## See Also

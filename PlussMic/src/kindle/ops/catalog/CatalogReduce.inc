@@ -276,8 +276,11 @@ std::vector<Stream> jagged_reduce_many(const Catalog& catalog, const std::vector
         case JaggedOp::Count: v = cnt[j]; break;
         case JaggedOp::Var:
         case JaggedOp::Std: {
-          ok = ok && cnt[j] - ddof > 0.0;
-          const double var = ok ? ss[j] / (cnt[j] - ddof) : 0.0;
+          ok = ok && cnt[j] > 0.0;
+          // one value: the sample form is 0/0, the population form 0/1
+          const double var = !ok ? 0.0
+                             : (cnt[j] == 1.0 && ddof > 0.0) ? std::numeric_limits<double>::quiet_NaN()
+                                                             : ss[j] / (cnt[j] - ddof);
           v = op == JaggedOp::Std ? std::sqrt(var) : var;
           break;
         }

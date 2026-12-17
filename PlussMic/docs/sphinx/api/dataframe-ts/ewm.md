@@ -144,7 +144,7 @@ std::cout << std_uncorrected;
 ==================
      | load       
 ------------------
-0    | NULL       
+0    | NaN        
 1    | 7.071067812
 2    | 4.225771274
 3    | 9.449111825
@@ -166,8 +166,8 @@ std::cout << std_uncorrected;
 [4 cs x 1 feat]
 ```
 
-With `bias_corrected = true`, row `0` needs at least 2 observations to apply
-the correction factor, so it's `NULL` even though `min_count = 1`; every other
+With `bias_corrected = true`, row `0` has one observation, and its corrected
+variance is 0 divided by 0, so it's `NaN`; every other
 row's std is scaled up relative to the uncorrected version. With
 `bias_corrected = false`, row `0` is a well-defined (if trivial) `0` — the
 "variance" of a single point — and no correction factor is ever applied to any

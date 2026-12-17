@@ -180,16 +180,15 @@ std::cout << out3;
 ### Output
 
 ```text
-0  NULL
+0  NaN
 1  50
 2  92.85714286
 
 ptype: Series
 ```
 
-Position `0` has only one observation — a bias-corrected variance needs at
-least two, so it's `NULL` even though `min_count = 1` alone would have allowed
-it.
+Position `0` has only one observation, and the bias-corrected variance of one value
+is 0 divided by 0, so it's `NaN`.
 
 Example 5. `adjusted = false` with a nullable source shelf throws.
 

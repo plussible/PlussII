@@ -955,8 +955,8 @@ void test_windows() {
        "adjusted exponential mean");
   const auto exponential_variance =
       frame.ts().ewm(0.5, WindowStatistic::Var, true, true).features("x");
-  expect(!pluss::table::detail::validity_mask(exponential_variance)->host<bool>().array().data.at(static_cast<std::size_t>(0)),
-         "bias-corrected exponential variance needs two values");
+  expect(std::isnan(exponential_variance.as_series().host<double>().array().data.at(static_cast<std::size_t>(0))),
+         "bias-corrected exponential variance of one value is 0/0");
   const auto exponential_variance_values =
       exponential_variance.as_series().host<double>();
   near(exponential_variance_values[1], 0.5, 1e-9,

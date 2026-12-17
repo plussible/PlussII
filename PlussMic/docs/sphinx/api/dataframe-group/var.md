@@ -19,8 +19,9 @@ DataFrame DataFrameGrouped::var(pluss::RangeView<std::string_view> features) con
 Computes grouped sample variance (`n - 1` denominator) for each non-key value
 feature — the grouped convenience terminal equivalent to calling [`agg()`](agg.md)
 with a `GroupOp::Var` spec for every remaining value feature. Like [`std()`](std.md),
-a group needs at least **two** observed values to produce a defined variance; a
-group with zero or one observed value produces null instead of `0`.
+a group needs at least **two** observed values to produce a defined variance. A
+group with one observed value gives `NaN` (0 divided by 0), not `0`, and a group with none
+gives `NULL`.
 
 When you pass one or more feature names, `var(...)` only aggregates those selected
 value features instead of every remaining non-key value feature.
@@ -65,7 +66,7 @@ std::cout << out;
      | region  amount_var
 -------------------------
 0    | North   100       
-1    | South   NULL      
+1    | South   NaN       
 -------------------------
 [2 cs x 2 feat]
 ```
@@ -73,7 +74,7 @@ std::cout << out;
 `"North"`'s three values (`10, 20, 30`, mean `20`) have squared deviations
 `100 + 0 + 100 = 200`; dividing by `n - 1 = 2` gives a sample variance of `100` — the
 square of the `10` reported by [`std()`](std.md) on the same data. `"South"` has only
-one value, so `amount_var` is `NULL`, not `0`.
+one value, so `amount_var` is `NaN` (0 divided by 1 - 1), not `0`.
 
 Example 2. Variance only for one selected feature.
 
@@ -95,15 +96,15 @@ std::cout << out2;
      | region  units_var
 ------------------------
 0    | North   4
-1    | South   NULL
+1    | South   NaN 
 ------------------------
 [2 cs x 2 feat]
 ```
 
 ## Notes
 
-- `var()` and `std()` are related by `std = sqrt(var)`; both null out under the same
-  condition (fewer than two observed values in the group).
+- `var()` and `std()` are related by `std = sqrt(var)`; a group with one observed
+  value gives `NaN` in both, and a group with none gives `NULL`.
 - Use it only on value features where variance is meaningful (numeric, additive
   quantities).
 

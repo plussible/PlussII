@@ -616,7 +616,7 @@ void expect_same_column(const Catalog& native, const pluss::table::DataFrame& ne
   const auto b = mine.as_series().to(pluss::codem::ScalarType::Float64).host<double>();
   for (std::size_t i = 0; i < a.size(); ++i) {
     if (my_valid[i]) {
-      expect(std::fabs(a[i] - b[i]) < 1e-9 * (1.0 + std::fabs(a[i])),
+      expect(std::isnan(a[i]) ? std::isnan(b[i]) : std::fabs(a[i] - b[i]) < 1e-9 * (1.0 + std::fabs(a[i])),
              "column '" + name + "' should have the same values in both pulls");
     }
   }
