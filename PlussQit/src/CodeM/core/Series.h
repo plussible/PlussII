@@ -45,6 +45,10 @@ template <class T> class StackArray;
 }
 
 namespace pluss::codem {
+
+class Series;
+// An index held on a GPU, without leaving it: a mask gives its true places, negative places wrap.
+Series index_on_device(const Series& index, std::int64_t dim_size);
 class Series;
 }
 
@@ -2432,7 +2436,15 @@ public:
   Series count(bool count_true = true) const {
     PLUSS_CHECK(defined(), "Series::count: undefined Series");
     const auto target_platform = platform();
-    const auto cpu = is_cpu() ? *this : to(Platform::CPU);
+    if (!is_cpu()) {  // counted where the values are
+      PLUSS_CHECK(scalar_type() == ScalarType::Bool || count_true, "Series::count(false) is only valid for Bool Series");
+      if (scalar_type() != ScalarType::Bool) {
+        return pluss::codem::factory::full({1}, static_cast<double>(numel()), ScalarType::Int64).to(target_platform);
+      }
+      const Series ones = (count_true ? *this : logical_not()).to(ScalarType::Int64);
+      return ones.reshape({ones.numel()}).sum(0, /*keepdim=*/true);
+    }
+    const auto& cpu = *this;
 
     std::int64_t total = 0;
     if (cpu.scalar_type() == ScalarType::Bool) {
@@ -2653,6 +2665,11 @@ private:
       return idx;
     }
 
+    if (spec.kind == ExtractSpec::Kind::AdvancedIndex && platform != Platform::CPU && spec.advanced_impl) {
+      Series held = pluss::series::undefined();
+      held.impl_ = spec.advanced_impl;
+      if (held.platform() == platform) return index_on_device(held, dim_size);
+    }
     const auto idx = materialize_dim_indices_(spec, dim_size);
     Series out = pluss::codem::factory::empty({static_cast<std::int64_t>(idx.size())},
                                ScalarType::Int64, Platform::CPU);

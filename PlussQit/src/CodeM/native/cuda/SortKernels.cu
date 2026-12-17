@@ -194,6 +194,22 @@ void sort_(const Series& in, std::int64_t dim, bool descending, Series& values, 
   spread_lanes_<std::int64_t>(device::data<const std::int64_t>(id[now]), lanes_(positions, dim), positions);
 }
 
+// A complex number is NaN or infinite when either part is, and finite when both parts are.
+template <typename C>
+void complex_classify_(Classify what, const Series& in, Series& out) {
+  const auto step = device::walk<1>(out.sizes(), {&in});
+  const C* from = device::data<const C>(in);
+  bool* to = device::data<bool>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    const C x = from[at[0]];
+    const bool nan = isnan(x.re) || isnan(x.im);
+    const bool inf = isinf(x.re) || isinf(x.im);
+    to[i] = what == Classify::NaN ? nan : what == Classify::Inf ? inf : isfinite(x.re) && isfinite(x.im);
+  });
+}
+
 template <typename T>
 void classify_(Classify what, const Series& in, Series& out) {
   const auto step = device::walk<1>(out.sizes(), {&in});
@@ -247,6 +263,9 @@ bool run_flip(const Series& in, std::int64_t dim, Series& out) {
 
 bool run_classify(Classify what, const Series& in, Series& out) {
   if (!on_device_(in) || !on_device_(out) || !out.is_contiguous() || out.scalar_type() != ScalarType::Bool) return false;
+  if (dtype_of(in.scalar_type()).is_complex()) {
+    return device::with_complex(in.scalar_type(), [&](auto tag) { complex_classify_<decltype(tag)>(what, in, out); });
+  }
   return device::with_type(in.scalar_type(), [&](auto tag) { classify_<decltype(tag)>(what, in, out); });
 }
 

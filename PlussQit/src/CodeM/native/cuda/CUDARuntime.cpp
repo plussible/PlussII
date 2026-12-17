@@ -317,9 +317,7 @@ const char* cudnn_provider_error_cstr() noexcept {
 }
 
 TransferPolicy transfer_policy() noexcept {
-  return parse_bool_env_("PLUSS_CUDA_ALLOW_CPU_BRIDGE", false)
-      ? TransferPolicy::AllowCpuBridge
-      : TransferPolicy::Strict;
+  return TransferPolicy::Strict;  // CUDA work never moves to the CPU on its own
 }
 
 bool cpu_bridge_enabled() noexcept {
@@ -342,8 +340,7 @@ HostScope::HostScope() noexcept { ++host_scope_depth; }
 HostScope::~HostScope() { --host_scope_depth; }
 
 void note_cpu_fallback(std::string_view op) {
-  PLUSS_CHECK(cpu_bridge_enabled(), pluss::codem::gpu_fallback::error_message("CUDA", op));
-  pluss::codem::gpu_fallback::warn_once("CUDA", op);
+  PLUSS_FAIL(pluss::codem::gpu_fallback::error_message("CUDA", op));
 }
 
 void note_host_access(const char* function) {

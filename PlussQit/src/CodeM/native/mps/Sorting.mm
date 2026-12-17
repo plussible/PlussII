@@ -1,6 +1,9 @@
 #include "CodeM/native/mps/Sorting.h"
 
 #include "CodeM/core/Errors.h"
+#include "CodeM/core/OpsInternal.h"
+#include "CodeM/core/Series.h"
+#include "CodeM/core/SeriesTape.h"
 #include "CodeM/native/cpu/SortingKernels.h"
 #include "CodeM/native/mps/BufferCache.h"
 #include "CodeM/native/mps/BufferCacheMM.h"
@@ -100,11 +103,14 @@ std::size_t nbytes_(const Series& x) {
   return static_cast<std::size_t>(std::max<std::int64_t>(x.numel(), 0)) * static_cast<std::size_t>(x.itemsize());
 }
 
+bool device_orders_integers_(ScalarType dtype);
+
 std::pair<Series, Series> sort_or_topk_impl_(
     const Series& a,
     std::int64_t dim,
     bool descending,
-    std::int64_t k_or_neg1) {
+    std::int64_t k_or_neg1,
+    bool probing = false) {
   if (!sort_runtime_available_()) {
     fail_(std::string("mps::sorting: MPSGraph sort/argsort is unavailable (") + runtime_error_cstr() + ")");
   }
@@ -121,6 +127,10 @@ std::pair<Series, Series> sort_or_topk_impl_(
   const ScalarType compute_dtype = selection_compute_dtype_(a.scalar_type());
   if (compute_dtype == ScalarType::Complex64) {
     fail_("mps::sorting: unsupported compute dtype");
+  }
+  if (!probing && (compute_dtype == ScalarType::Int64 || compute_dtype == ScalarType::Int32) &&
+      !device_orders_integers_(compute_dtype)) {
+    fail_("mps::sorting: this GPU does not order these integers exactly");
   }
 
   Series input = a.is_contiguous() ? a : a.contiguous();
@@ -210,18 +220,62 @@ std::pair<Series, Series> sort_or_topk_impl_(
   device_wrote(values, nullptr);
   device_wrote(indices, nullptr);
 
+  // The graph sort leaves equal values in any order. A full sort puts them back in their original order: number the runs
+  // of equal values, then sort by (run, position), which has no ties. All of it stays on the device.
+  const std::int64_t length = out_shape[static_cast<std::size_t>(dim)];
+  if (k_or_neg1 < 0 && length > 1 && values.numel() > 0) {
+    series_tape::DisableGrad no_grad;
+    const Series head = values.slice(dim, 1, length).contiguous();
+    const Series behind = values.slice(dim, 0, length - 1).contiguous();
+    Series changed = ops_internal::ne(head, behind);
+    if (dtype_of(values.scalar_type()).is_floating()) {
+      changed = ops_internal::logical_and(
+          changed, ops_internal::logical_not(ops_internal::logical_and(ops_internal::isnan(head), ops_internal::isnan(behind))));
+    }
+    const Series first = pluss::codem::factory::zeros(values.slice(dim, 0, 1).contiguous().sizes(), ScalarType::Int32)
+                             .to(Platform::MPS);
+    // Every GPU orders Float32 keys exactly up to 2^24; longer sorts need the int64 lane.
+    const ScalarType key_dtype = length <= 4096 ? ScalarType::Float32 : ScalarType::Int64;
+    const Series run = first.unite({changed.to(ScalarType::Int32)}, dim).cumsum(dim, false).to(key_dtype);
+    const Series width = pluss::codem::factory::full({}, static_cast<double>(length), key_dtype).to(Platform::MPS);
+    const Series key = ops_internal::add(ops_internal::mul(run, width), indices.to(key_dtype));
+    const Series order = sort_or_topk_impl_(key, dim, /*descending=*/false, /*k_or_neg1=*/length).second;
+    indices = indices.gather(dim, order).contiguous();
+    values = input.gather(dim, indices).contiguous();
+  }
+
   if (values.scalar_type() != a.scalar_type()) {
     values = values.to(a.scalar_type()).contiguous();
   }
   return {values, indices};
 }
 
+// Some GPUs, virtual ones among them, compare integers as floating point and so tie or misorder large values. Each
+// integer lane is asked once to order three values that only an exact comparison can tell apart.
+bool device_orders_integers_(ScalarType dtype) {
+  const auto probe = [](auto big, ScalarType st) {
+    using T = decltype(big);
+    Series values = pluss::codem::factory::empty({3}, st, Platform::CPU);
+    T* v = reinterpret_cast<T*>(values.raw_data());
+    v[0] = static_cast<T>(big + 3);
+    v[1] = static_cast<T>(big + 1);
+    v[2] = static_cast<T>(big + 2);
+    const Series x = values.to(Platform::MPS);
+    const Series order = sort_or_topk_impl_(x, 0, /*descending=*/false, /*k_or_neg1=*/3, /*probing=*/true).second;
+    return order.to(Platform::CPU).host<std::int64_t>() == std::vector<std::int64_t>{1, 2, 0};
+  };
+  if (dtype == ScalarType::Int64) {
+    static const bool exact = probe(std::int64_t{1} << 40, ScalarType::Int64);
+    return exact;
+  }
+  static const bool exact = probe(std::int32_t{1} << 30, ScalarType::Int32);
+  return exact;
+}
+
 } // namespace
 
 bool supports_sort_selection(const Series& a, std::int64_t dim, bool stable) noexcept {
-  if (stable) {
-    return false;
-  }
+  (void)stable;  // every full sort keeps equal values in their original order
   if (!sort_runtime_available_()) {
     return false;
   }
@@ -269,14 +323,11 @@ Series kthvalue(const Series& a, std::int64_t k, std::int64_t dim, bool keepdim)
     fail_("mps::sorting::kthvalue: k out of range");
   }
 
-  // Use canonical CPU top-k selection semantics, then return to MPS.
-  const Series cpu = a.to(Platform::CPU);
-  auto pair = pluss::codem::native::cpu::topk(cpu, k, dim, /*largest=*/false, /*sorted=*/true);
-  Series out = pair.first.select(dim, k - 1);
+  Series out = topk_with_indices(a, k, dim, /*largest=*/false).first.select(dim, k - 1);
   if (keepdim) {
     out = out.unsqueeze(dim);
   }
-  return out.to(Platform::MPS).contiguous();
+  return out.contiguous();
 }
 
 } // namespace pluss::codem::native::mps

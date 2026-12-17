@@ -147,10 +147,6 @@ void check_offsets(pluss::Platform place) {
       {"scatter_add", [](const Inputs& in) { return in.x.scatter_add(1, in.ids, in.y); }},
       {"unique", [](const Inputs& in) { return in.ids.unique(true); }},
       {"nonzero", [](const Inputs& in) { return in.ids.nonzero(); }},
-      {"cholesky", [](const Inputs& in) { return la::cholesky(in.definite); }},
-      {"inverse", [](const Inputs& in) { return la::inverse(in.definite); }},
-      {"triangular_solve", [](const Inputs& in) { return la::triangular_solve(in.definite, in.y, false); }},
-      {"cholesky_solve", [](const Inputs& in) { return la::cholesky_solve(la::cholesky(in.definite), in.y); }},
   };
   for (const auto& [name, op] : ops) {
     INFO(name);
@@ -158,6 +154,17 @@ void check_offsets(pluss::Platform place) {
     const std::vector<double> got = values(op(gpu));
     REQUIRE(got.size() == expected.size());
     for (std::size_t i = 0; i < got.size(); ++i) CHECK(got[i] == Catch::Approx(expected[i]).epsilon(1e-4).margin(1e-4));
+  }
+
+  // Solvers run where there is a kernel for them; MPS has none and raises rather than going through the CPU.
+  if (place == pluss::pMPS) {
+    CHECK_THROWS_AS(la::cholesky(gpu.definite), pluss::Error);
+    CHECK_THROWS_AS(la::inverse(gpu.definite), pluss::Error);
+  } else {
+    CHECK(values(la::cholesky(gpu.definite)).size() == 16);
+    CHECK(values(la::inverse(gpu.definite)).size() == 16);
+    CHECK(values(la::triangular_solve(gpu.definite, gpu.y, false)).size() == 16);
+    CHECK(values(la::cholesky_solve(la::cholesky(gpu.definite), gpu.y)).size() == 16);
   }
 
   // Writing into a slice changes the slice and nothing around it.

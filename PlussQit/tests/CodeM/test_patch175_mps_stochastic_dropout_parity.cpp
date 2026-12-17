@@ -266,13 +266,7 @@ TEST_CASE("MPS dropout family matches PyTorch dropout variant contracts", "[mps]
   REQUIRE(bf16_back.platform() == pluss::pMPS);
   REQUIRE(vec_f32(bf16_back) == vec_f32(x));
 
-  REQUIRE_THROWS(x.to(pluss::ScalarType::UInt32));
-  {
-    const ScopedEnvVar allow_fallback("PLUSS_MPS_ALLOW_CPU_FALLBACK", "1");
-    const pluss::Series bridged = x.to(pluss::ScalarType::UInt32);
-    REQUIRE(bridged.platform() == pluss::pMPS);
-    REQUIRE(bridged.scalar_type() == pluss::ScalarType::UInt32);
-  }
+  REQUIRE_THROWS_AS(x.to(pluss::ScalarType::UInt32), pluss::Error);  // no kernel, and no CPU stand-in
 
   const pluss::Series i16 =
       pluss::make_series(std::vector<std::int16_t>{-2, 0, 7, 9},
@@ -379,195 +373,25 @@ TEST_CASE("MPS indexing and where backward paths stay device-native under strict
   require_close(vec_f32(sliced.sensitivity()), {0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f});
 }
 
-TEST_CASE("MPS linalg determinant-family backward paths stay device-native under strict fallback",
-          "[mps][autodiff][linalg]") {
+TEST_CASE("MPS linear algebra raises before any backward pass runs", "[mps][autodiff][linalg]") {
   if (!pluss::mps::is_ready()) {
     SUCCEED("MPS runtime unavailable");
     return;
   }
 
-  const ScopedEnvVar no_fallback("PLUSS_MPS_ALLOW_CPU_FALLBACK", "0");
-  const ScopedEnvVar native_linalg("PLUSS_MPS_EXPERIMENTAL_NATIVE_LINALG", "1");
+  using namespace pluss::subsp::linearalg;
   const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pMPS);
-  const std::vector<float> values{2.0f, 0.5f, 0.25f, 1.5f};
-
-  pluss::Series inv_input = pluss::make_series(values, {2, 2}, cfg);
-  inv_input.tracks_slope_(true);
-  pluss::subsp::linearalg::inverse(inv_input).sum().reverse();
-  REQUIRE(inv_input.sensitivity().platform() == pluss::pMPS);
-  require_close(
-      vec_f32(inv_input.sensitivity()),
-      {-0.15122873f, -0.26465028f, -0.18147448f, -0.31758034f},
-      5.0e-5f);
-
-  pluss::Series det_input = pluss::make_series(values, {2, 2}, cfg);
-  det_input.tracks_slope_(true);
-  pluss::subsp::linearalg::det(det_input).reverse();
-  REQUIRE(det_input.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(det_input.sensitivity()), {1.5f, -0.25f, -0.5f, 2.0f}, 5.0e-5f);
-
-  pluss::Series singular_det_input = pluss::make_series(std::vector<float>{1.0f, 2.0f, 2.0f, 4.0f}, {2, 2}, cfg);
-  singular_det_input.tracks_slope_(true);
-  pluss::subsp::linearalg::det(singular_det_input).reverse();
-  REQUIRE(singular_det_input.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(singular_det_input.sensitivity()), {4.0f, -2.0f, -2.0f, 1.0f}, 5.0e-5f);
-
-  pluss::Series logdet_input = pluss::make_series(values, {2, 2}, cfg);
-  logdet_input.tracks_slope_(true);
-  pluss::subsp::linearalg::logdet(logdet_input).reverse();
-  REQUIRE(logdet_input.sensitivity().platform() == pluss::pMPS);
-  require_close(
-      vec_f32(logdet_input.sensitivity()),
-      {0.52173913f, -0.08695652f, -0.17391304f, 0.69565217f},
-      5.0e-5f);
-
-  pluss::Series slogdet_input = pluss::make_series(values, {2, 2}, cfg);
-  slogdet_input.tracks_slope_(true);
-  pluss::subsp::linearalg::slogdet(slogdet_input).select(0, 1).reverse();
-  REQUIRE(slogdet_input.sensitivity().platform() == pluss::pMPS);
-  require_close(
-      vec_f32(slogdet_input.sensitivity()),
-      {0.52173913f, -0.08695652f, -0.17391304f, 0.69565217f},
-      5.0e-5f);
-}
-
-TEST_CASE("MPS solver backward paths stay device-native under strict fallback", "[mps][autodiff][linalg][solve]") {
-  if (!pluss::mps::is_ready()) {
-    SUCCEED("MPS runtime unavailable");
-    return;
-  }
-
-  const ScopedEnvVar no_fallback("PLUSS_MPS_ALLOW_CPU_FALLBACK", "0");
-  const ScopedEnvVar native_linalg("PLUSS_MPS_EXPERIMENTAL_NATIVE_LINALG", "1");
-  const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pMPS);
-
-  pluss::Series tri = pluss::make_series(std::vector<float>{2.0f, 0.0f, 0.5f, 1.5f}, {2, 2}, cfg);
-  pluss::Series rhs = pluss::make_series(std::vector<float>{1.0f, 2.0f}, {2, 1}, cfg);
-  tri.tracks_slope_(true);
-  rhs.tracks_slope_(true);
-  pluss::subsp::linearalg::triangular_solve(tri, rhs, /*upper=*/false, /*unitriangular=*/false).sum().reverse();
-  REQUIRE(tri.sensitivity().platform() == pluss::pMPS);
-  REQUIRE(rhs.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(rhs.sensitivity()), {0.33333334f, 0.66666669f}, 5.0e-5f);
-  require_close(vec_f32(tri.sensitivity()), {-0.16666667f, 0.0f, -0.33333334f, -0.77777779f}, 5.0e-5f);
-
-  pluss::Series chol = pluss::make_series(std::vector<float>{2.0f, 0.0f, 0.5f, 1.5f}, {2, 2}, cfg);
-  pluss::Series chol_rhs = pluss::make_series(std::vector<float>{1.0f, 2.0f}, {2, 1}, cfg);
-  chol.tracks_slope_(true);
-  chol_rhs.tracks_slope_(true);
-  pluss::subsp::linearalg::cholesky_solve(chol, chol_rhs, /*upper=*/false).sum().reverse();
-  REQUIRE(chol.sensitivity().platform() == pluss::pMPS);
-  REQUIRE(chol_rhs.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(chol_rhs.sensitivity()), {0.16666667f, 0.33333334f}, 5.0e-5f);
-  require_close(vec_f32(chol.sensitivity()), {-0.11111111f, -0.22222222f, -0.55555558f, -0.77777779f}, 5.0e-5f);
-}
-
-TEST_CASE("MPS QR and SVD backward paths match CPU reference gradients", "[mps][autodiff][linalg][decomp]") {
-  if (!pluss::mps::is_ready()) {
-    SUCCEED("MPS runtime unavailable");
-    return;
-  }
-
-  const ScopedEnvVar no_fallback("PLUSS_MPS_ALLOW_CPU_FALLBACK", "0");
-  const ScopedEnvVar native_linalg("PLUSS_MPS_EXPERIMENTAL_NATIVE_LINALG", "1");
-  const ScopedEnvVar native_qr("PLUSS_MPS_LINALG_NATIVE_DEVICE_QR", "1");
-  const ScopedEnvVar native_svd("PLUSS_MPS_LINALG_NATIVE_DEVICE_SVD", "1");
-  const pluss::Config cpu_cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pCPU);
-  const pluss::Config mps_cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pMPS);
-
-  const std::vector<float> qr_values{2.0f, 0.5f, 0.25f, 1.5f, 1.0f, -0.75f};
-  pluss::Series qr_cpu = pluss::make_series(qr_values, {3, 2}, cpu_cfg);
-  pluss::Series qr_mps = pluss::make_series(qr_values, {3, 2}, mps_cfg);
-  qr_cpu.tracks_slope_(true);
-  qr_mps.tracks_slope_(true);
-  pluss::subsp::linearalg::qr_q(qr_cpu, /*reduced=*/true)
-      .matmul(pluss::subsp::linearalg::qr_r(qr_cpu, /*reduced=*/true))
-      .sum()
-      .reverse();
-  pluss::subsp::linearalg::qr_q(qr_mps, /*reduced=*/true)
-      .matmul(pluss::subsp::linearalg::qr_r(qr_mps, /*reduced=*/true))
-      .sum()
-      .reverse();
-  REQUIRE(qr_mps.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(qr_mps.sensitivity()), vec_f32(qr_cpu.sensitivity()), 7.5e-3f);
-  require_close(vec_f32(qr_mps.sensitivity()), std::vector<float>(qr_values.size(), 1.0f), 7.5e-3f);
-
-  const std::vector<float> qr_wide_values{2.0f, 0.5f, -0.25f, 1.5f, 0.75f, 1.0f};
-  pluss::Series qr_wide_cpu = pluss::make_series(qr_wide_values, {2, 3}, cpu_cfg);
-  pluss::Series qr_wide_mps = pluss::make_series(qr_wide_values, {2, 3}, mps_cfg);
-  qr_wide_cpu.tracks_slope_(true);
-  qr_wide_mps.tracks_slope_(true);
-  pluss::subsp::linearalg::qr_q(qr_wide_cpu, /*reduced=*/true)
-      .matmul(pluss::subsp::linearalg::qr_r(qr_wide_cpu, /*reduced=*/true))
-      .sum()
-      .reverse();
-  pluss::subsp::linearalg::qr_q(qr_wide_mps, /*reduced=*/true)
-      .matmul(pluss::subsp::linearalg::qr_r(qr_wide_mps, /*reduced=*/true))
-      .sum()
-      .reverse();
-  REQUIRE(qr_wide_mps.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(qr_wide_mps.sensitivity()), vec_f32(qr_wide_cpu.sensitivity()), 1.0e-2f);
-  require_close(vec_f32(qr_wide_mps.sensitivity()), std::vector<float>(qr_wide_values.size(), 1.0f), 1.0e-2f);
-
-  const std::vector<float> svd_values{2.0f, 0.5f, 0.25f, 1.5f};
-  pluss::Series svd_cpu_s = pluss::make_series(svd_values, {2, 2}, cpu_cfg);
-  pluss::Series svd_mps_s = pluss::make_series(svd_values, {2, 2}, mps_cfg);
-  svd_cpu_s.tracks_slope_(true);
-  svd_mps_s.tracks_slope_(true);
-  pluss::subsp::linearalg::svd_s(svd_cpu_s, /*full_matrices=*/false).sum().reverse();
-  pluss::subsp::linearalg::svd_s(svd_mps_s, /*full_matrices=*/false).sum().reverse();
-  REQUIRE(svd_mps_s.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(svd_mps_s.sensitivity()), vec_f32(svd_cpu_s.sensitivity()), 5.0e-3f);
-
-  pluss::Series svd_cpu_recon = pluss::make_series(svd_values, {2, 2}, cpu_cfg);
-  pluss::Series svd_mps_recon = pluss::make_series(svd_values, {2, 2}, mps_cfg);
-  svd_cpu_recon.tracks_slope_(true);
-  svd_mps_recon.tracks_slope_(true);
-  pluss::subsp::linearalg::svd_u(svd_cpu_recon, /*full_matrices=*/false)
-      .mul(pluss::subsp::linearalg::svd_s(svd_cpu_recon, /*full_matrices=*/false).unsqueeze(0))
-      .matmul(pluss::subsp::linearalg::svd_vh(svd_cpu_recon, /*full_matrices=*/false))
-      .sum()
-      .reverse();
-  pluss::subsp::linearalg::svd_u(svd_mps_recon, /*full_matrices=*/false)
-      .mul(pluss::subsp::linearalg::svd_s(svd_mps_recon, /*full_matrices=*/false).unsqueeze(0))
-      .matmul(pluss::subsp::linearalg::svd_vh(svd_mps_recon, /*full_matrices=*/false))
-      .sum()
-      .reverse();
-  REQUIRE(svd_mps_recon.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(svd_mps_recon.sensitivity()), vec_f32(svd_cpu_recon.sensitivity()), 5.0e-3f);
-
-  const std::vector<float> svd_wide_values{2.0f, 0.5f, -0.25f, 1.5f, 0.75f, 1.0f};
-  pluss::Series svd_wide_cpu = pluss::make_series(svd_wide_values, {2, 3}, cpu_cfg);
-  pluss::Series svd_wide_mps = pluss::make_series(svd_wide_values, {2, 3}, mps_cfg);
-  svd_wide_cpu.tracks_slope_(true);
-  svd_wide_mps.tracks_slope_(true);
-  pluss::subsp::linearalg::svd_u(svd_wide_cpu, /*full_matrices=*/false)
-      .mul(pluss::subsp::linearalg::svd_s(svd_wide_cpu, /*full_matrices=*/false).unsqueeze(0))
-      .matmul(pluss::subsp::linearalg::svd_vh(svd_wide_cpu, /*full_matrices=*/false))
-      .sum()
-      .reverse();
-  pluss::subsp::linearalg::svd_u(svd_wide_mps, /*full_matrices=*/false)
-      .mul(pluss::subsp::linearalg::svd_s(svd_wide_mps, /*full_matrices=*/false).unsqueeze(0))
-      .matmul(pluss::subsp::linearalg::svd_vh(svd_wide_mps, /*full_matrices=*/false))
-      .sum()
-      .reverse();
-  REQUIRE(svd_wide_mps.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(svd_wide_mps.sensitivity()), vec_f32(svd_wide_cpu.sensitivity()), 7.5e-3f);
-
-  pluss::Series grouped_cpu = pluss::make_series(svd_wide_values, {2, 3}, cpu_cfg);
-  pluss::Series grouped_mps = pluss::make_series(svd_wide_values, {2, 3}, mps_cfg);
-  grouped_cpu.tracks_slope_(true);
-  grouped_mps.tracks_slope_(true);
-  const auto grouped_cpu_svd = pluss::subsp::linearalg::svd(grouped_cpu, /*full_matrices=*/false);
-  const auto grouped_mps_svd = grouped_mps.linearalg.svd(/*full_matrices=*/false);
-  REQUIRE(grouped_mps_svd.u.platform() == pluss::pMPS);
-  REQUIRE(grouped_mps_svd.s.platform() == pluss::pMPS);
-  REQUIRE(grouped_mps_svd.vh.platform() == pluss::pMPS);
-  grouped_cpu_svd.u.mul(grouped_cpu_svd.s.unsqueeze(0)).matmul(grouped_cpu_svd.vh).sum().reverse();
-  grouped_mps_svd.u.mul(grouped_mps_svd.s.unsqueeze(0)).matmul(grouped_mps_svd.vh).sum().reverse();
-  REQUIRE(grouped_mps.sensitivity().platform() == pluss::pMPS);
-  require_close(vec_f32(grouped_mps.sensitivity()), vec_f32(grouped_cpu.sensitivity()), 5.0e-3f);
-  require_close(vec_f32(grouped_mps.sensitivity()), std::vector<float>(svd_wide_values.size(), 1.0f), 5.0e-3f);
+  pluss::Series square = pluss::make_series(std::vector<float>{2.0f, 0.5f, 0.25f, 1.5f}, {2, 2}, cfg);
+  const pluss::Series rhs = pluss::make_series(std::vector<float>{1.0f, 2.0f}, {2, 1}, cfg);
+  square.tracks_slope_(true);
+  CHECK_THROWS_AS(inverse(square), pluss::Error);
+  CHECK_THROWS_AS(det(square), pluss::Error);
+  CHECK_THROWS_AS(logdet(square), pluss::Error);
+  CHECK_THROWS_AS(slogdet(square), pluss::Error);
+  CHECK_THROWS_AS(triangular_solve(square, rhs, /*upper=*/false, /*unitriangular=*/false), pluss::Error);
+  CHECK_THROWS_AS(cholesky_solve(square, rhs, /*upper=*/false), pluss::Error);
+  CHECK_THROWS_AS(qr_q(square, true), pluss::Error);
+  CHECK_THROWS_AS(svd_s(square, false), pluss::Error);
 }
 
 TEST_CASE("MPS complex64 elementwise ops stay native under strict fallback", "[mps][complex][elementwise]") {

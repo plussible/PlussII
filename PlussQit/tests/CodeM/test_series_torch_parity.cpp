@@ -293,7 +293,8 @@ TEST_CASE("series parity: MPS integer elementwise, int64 scatter sums, mean and 
   const auto at = pluss::make_series(std::vector<std::int64_t>{0, 0, 1}, {3}).to(mps);
   const auto src = pluss::make_series(std::vector<std::int64_t>{big, 1, 3}, {3}).to(mps);
   CHECK(base.scatter_add(0, at, src).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{2 * big + 1, -2});
-  CHECK(base.scatter_reduce(0, at, src, "amax", true).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{big, 3});
+  // Metal has no 64-bit atomic maximum: it raises instead of running on the CPU
+  CHECK_THROWS_AS(base.scatter_reduce(0, at, src, "amax", true), pluss::Error);
 
   const auto a = pluss::make_series(std::vector<std::int32_t>{10, -3}, {2}).to(mps);
   const auto s = pluss::make_series(std::vector<std::int32_t>{2, 5, -4}, {3}).to(mps);
@@ -324,4 +325,38 @@ TEST_CASE("series parity: Y Bessel functions of integer order are infinite at ze
     REQUIRE(y < 0.0);
   }
   REQUIRE(zero.bessely(-1.0).host<double>()[0] > 0.0);
+}
+
+TEST_CASE("series parity: MPS sorts stably on the device and never runs a missing kernel on the CPU", "[series][parity][mps]") {
+  if (!pluss::mps::is_ready()) { SUCCEED("MPS runtime unavailable"); return; }
+  const auto mps = pluss::Platform::MPS;
+  const auto cpu = pluss::Platform::CPU;
+  const auto x = pluss::make_series(std::vector<float>{2, 1, 2, 1, 0, 2}, {2, 3}).to(mps);
+  CHECK(x.argsort(1).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{1, 0, 2, 1, 0, 2});
+  CHECK(x.argsort(1, true).to(cpu).host<std::int64_t>() == std::vector<std::int64_t>{0, 2, 1, 2, 0, 1});
+  CHECK(x.cummax(1).to(cpu).host<float>() == std::vector<float>{2, 2, 2, 1, 1, 2});
+  CHECK_THROWS_AS(x.i0(), pluss::Error);
+}
+
+TEST_CASE("series parity: MPS finds unique values, counts and indexes without leaving the device", "[series][parity][gpu]") {
+  if (!pluss::mps::is_ready()) {
+    SUCCEED("MPS runtime unavailable on this host");
+    return;
+  }
+  const auto x = pluss::make_series(std::vector<float>{3, 1, 3, 2, 1, 9}, {6}).to(pluss::pMPS);
+  const auto places = pluss::make_series(std::vector<std::int64_t>{4, -1, 0}, {3}).to(pluss::pMPS);
+  const auto values = [](const pluss::Series& s) {
+    REQUIRE(s.platform() == pluss::pMPS);
+    return s.to(pluss::pCPU).to(pluss::ScalarType::Float32).contiguous().host<float>().array().data;
+  };
+  using V = std::vector<float>;
+  CHECK(values(x.unique(false)) == V{3, 1, 2, 9});  // first appearance
+  CHECK(values(x.unique(true)) == V{1, 2, 3, 9});
+  CHECK(values(x.gt(2.0).count()) == V{3});
+  CHECK(values(x.gt(2.0).count(false)) == V{3});
+  CHECK(values(x.index_select(0, places)) == V{1, 9, 3});
+  const auto parts = pluss::series::complex(x, x);
+  REQUIRE(parts.platform() == pluss::pMPS);
+  CHECK(parts.scalar_type() == pluss::ScalarType::Complex64);
+  CHECK_THROWS_AS(x.frexp(), pluss::Error);
 }

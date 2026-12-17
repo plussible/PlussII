@@ -26,6 +26,13 @@
 #include <type_traits>
 #include <vector>
 
+namespace pluss::codem {
+class Series;
+namespace native::mps {
+void join_complex(const Series& real, const Series& imag, Series& out);  // CodeM/native/mps/Cast.h
+}
+}  // namespace pluss::codem
+
 
 
 #include <pluss/codem/torch_interop.h>
@@ -898,6 +905,12 @@ namespace pluss::series {
         return out;
       }
     }
+    if (real.platform() == Platform::MPS) {
+      const auto rm = real.to(base_dt).contiguous(), im = imag.to(base_dt).contiguous();
+      auto joined = pluss::codem::factory::empty(real.sizes(), dt, Platform::MPS);
+      pluss::codem::native::mps::join_complex(rm, im, joined);
+      return joined;
+    }
     auto rr = real.to(Platform::CPU).to(base_dt).contiguous();
     auto ii = imag.to(Platform::CPU).to(base_dt).contiguous();
     auto out = pluss::codem::factory::empty(real.sizes(), dt);
@@ -952,6 +965,13 @@ namespace pluss::series {
         }
         return out;
       }
+    }
+    if (abs.platform() == Platform::MPS) {
+      const Series m = abs.to(base_dt), a = angle.to(base_dt);
+      const Series re = m.mul(a.cos()).contiguous(), im = m.mul(a.sin()).contiguous();
+      auto joined = pluss::codem::factory::empty(abs.sizes(), dt, Platform::MPS);
+      pluss::codem::native::mps::join_complex(re, im, joined);
+      return joined;
     }
     auto mag = abs.to(Platform::CPU).to(base_dt).contiguous();
     auto ang = angle.to(Platform::CPU).to(base_dt).contiguous();

@@ -12,4 +12,8 @@ void cast(const Series&, Series&) {
   throw_error("MPS cast backend is unavailable on this platform/build");
 }
 
+void join_complex(const Series&, const Series&, Series&) {
+  throw_error("MPS cast backend is unavailable on this platform/build");
+}
+
 } // namespace pluss::codem::native::mps

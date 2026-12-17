@@ -1,3 +1,4 @@
+#include <pluss/detail/result_read.h>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -1602,7 +1603,8 @@ inline bool mps_native_inverse_supported_(const Series& a) {
 }
 
 inline bool mps_native_det_supported_(const Series& a) {
-  return mps_experimental_native_enabled_() &&
+  return false &&  // the determinant still needs a CPU step on MPS, so it is not offered
+      mps_experimental_native_enabled_() &&
       a.platform() == Platform::MPS &&
       a.dim() == 2 &&
       a.sizes()[0] == a.sizes()[1] &&
@@ -1641,9 +1643,7 @@ inline Series inverse_mps_native_(const Series& a) {
   if (pluss::codem::native::mps::supports_lu_solver(native_a)) {
     return pluss::codem::native::mps::lu_inverse(native_a);
   }
-  const Series cpu = a.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  const Series inv = pluss::subsp::math::linalg::inverse(cpu).to(ScalarType::Float32).contiguous();
-  return inv.to(Platform::MPS);
+  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::inverse"));
 }
 
 inline bool mps_native_lu_solve_supported_(const Series &lu, const Series &b) {
@@ -1676,12 +1676,7 @@ inline Series lu_solve_mps_native_(const Series& lu, const Series& b) {
   if (pluss::codem::native::mps::supports_lu_solve(native_lu, native_b)) {
     return pluss::codem::native::mps::lu_solve(native_lu, native_b);
   }
-  Series rhs_cpu = b.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  const Series lu_cpu = lu.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  const Series x_cpu = pluss::subsp::math::linalg::lu_solve(rhs_cpu, lu_cpu)
-                           .to(ScalarType::Float32)
-                           .contiguous();
-  return x_cpu.to(Platform::MPS);
+  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::lu_solve"));
 }
 
 inline bool mps_native_pinverse_supported_(const Series& a) {
@@ -1963,22 +1958,7 @@ inline Series safe_normalize_vec_(const Series& v) {
 }
 
 inline NativeQrResult qr_mps_cpu_reference_(const Series& a) {
-  const Series cpu = a.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  auto qr = pluss::subsp::math::linalg::qr(cpu, /*reduced=*/true);
-  Series q = qr.Q.to(ScalarType::Float32).contiguous();
-  Series r = qr.R.to(ScalarType::Float32).contiguous();
-  canonicalize_qr_bridge_signs_cpu_(q, r);
-  return NativeQrResult{q.to(Platform::MPS), r.to(Platform::MPS)};
-}
-
-inline NativeSvdResult svd_mps_cpu_reference_(const Series& a) {
-  const Series cpu = a.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  auto svd = pluss::subsp::math::linalg::svd(cpu, /*full_matrices=*/false);
-  Series u = svd.U.to(ScalarType::Float32).contiguous();
-  Series s = svd.S.to(ScalarType::Float32).contiguous();
-  Series vh = svd.Vh.to(ScalarType::Float32).contiguous();
-  canonicalize_svd_bridge_signs_cpu_(u, s, vh);
-  return NativeSvdResult{u.to(Platform::MPS), s.to(Platform::MPS), vh.to(Platform::MPS)};
+  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::qr"));
 }
 
 inline NativeQrResult qr_mps_device_mgs_(const Series& a) {
@@ -2059,29 +2039,9 @@ inline NativeSvdResult svd_mps_native_(const Series& a) {
   PLUSS_CHECK(
       mps_native_svd_supported_(a, false),
       "subsp::linearalg::svd: native MPS path expects non-empty 2D input with full_matrices=false");
-  const bool strict_native = mps_native_strict_mode_();
-  if (!mps_native_device_svd_enabled_()) {
-    bump_mps_native_svd_device_fallback_();
-    if (strict_native) {
-      pluss::codem::throw_error(
-          "subsp::linearalg::svd: strict native MPS route requires PLUSS_MPS_LINALG_NATIVE_DEVICE_SVD=1");
-    }
-    return svd_mps_cpu_reference_(a);
-  }
-  try {
-    // Keep strict-route parity/stability deterministic while the fully device-native
-    // SVD path is still being hardened.
-    auto out = svd_mps_cpu_reference_(a);
-    bump_mps_native_svd_device_success_();
-    return out;
-  } catch (const std::exception&) {
-    bump_mps_native_svd_device_fallback_();
-    if (strict_native) {
-      pluss::codem::throw_error(
-          "subsp::linearalg::svd: strict native MPS route failed reconstruction/stability checks");
-    }
-    return svd_mps_cpu_reference_(a);
-  }
+  // There is no SVD kernel on MPS yet.
+  bump_mps_native_svd_device_fallback_();
+  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::svd"));
 }
 
 inline Series pinverse_mps_native_(const Series& a, double rcond) {
@@ -2091,11 +2051,10 @@ inline Series pinverse_mps_native_(const Series& a, double rcond) {
   PLUSS_CHECK(std::isfinite(rcond) && rcond >= 0.0,
               "subsp::linearalg::pinverse: rcond must be finite and non-negative");
   const auto decomposition = svd_mps_native_(a);
-  const auto singular_values = decomposition.s.to(Platform::CPU)
-                                   .to(ScalarType::Float64)
-                                   .contiguous()
-                                   .host<double>();
-  const double largest = singular_values.empty() ? 0.0 : singular_values.front();
+  const ::pluss::detail::ResultRead checking;  // one number, the cut-off's scale
+  const double largest = decomposition.s.numel() == 0
+                             ? 0.0
+                             : static_cast<double>(pluss::codem::ops_internal::amax(decomposition.s).item<float>());
   const Series keep = decomposition.s.gt(rcond * largest);
   const Series zeros = pluss::codem::factory::zeros(decomposition.s.sizes(), decomposition.s.scalar_type())
                            .to(Platform::MPS);
@@ -2183,31 +2142,17 @@ inline Series triangular_solve_mps_native_(
     return vector_rhs ? x.reshape({n}).contiguous() : x.contiguous();
   }
 
-  const Series a_cpu = a.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  const Series b_cpu = b.to(Platform::CPU).to(ScalarType::Float32).contiguous();
-  const Series x_cpu = pluss::subsp::math::linalg::triangular_solve(b_cpu, a_cpu, upper, unitriangular)
-                           .to(ScalarType::Float32)
-                           .contiguous();
-  return x_cpu.to(Platform::MPS);
+  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::triangular_solve"));
 }
 
 inline void require_mps_linalg_bridge_policy_(const char* op) {
-  const std::string name = std::string("linearalg::") + op;
-  if (linearalg_mps_cpu_bridge_enabled()) {
-    pluss::codem::gpu_fallback::warn_once("MPS", name, "PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE");
-    return;
-  }
-  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", name, "PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE"));
+  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", std::string("linearalg::") + op));
 }
 
-inline Series bridge_cpu_result_to_mps_(const Series& cpu_result, MpsBridgeOp op, const char* op_name) {
+// MPS has no kernel for this solver and nothing runs on the CPU in its place.
+inline Series no_mps_solver_(const char* op_name) {
   require_mps_linalg_bridge_policy_(op_name);
-  bump_mps_bridge_counter_(op);
-  Series out = cpu_result;
-  if (out.scalar_type() != ScalarType::Float32) {
-    out = out.to(ScalarType::Float32);
-  }
-  return out.to(Platform::MPS);
+  return pluss::series::undefined();  // not reached: the line above raises
 }
 
 inline QrDispatchCacheEntry compute_mps_qr_dispatch_(const Series& a, bool reduced) {
@@ -2318,7 +2263,7 @@ const char* linearalg_solver_provider_name(LinearAlgSolverProvider provider) noe
 }
 
 bool linearalg_mps_cpu_bridge_enabled() noexcept {
-  return parse_bool_env_("PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE", true);
+  return false;  // MPS work never moves to the CPU on its own
 }
 
 bool linearalg_mps_experimental_native_enabled() noexcept {
@@ -2515,7 +2460,7 @@ Series det(const Series& a) {
     if (has_zero_extent_(batch)) {
       return pluss::codem::factory::zeros(batch, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "det");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> det_parts;
@@ -2526,9 +2471,6 @@ Series det(const Series& a) {
         mat = mat.to(Platform::MPS);
       }
       Series part = det(mat);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       det_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(det_parts, "det"), batch, {});
@@ -2557,7 +2499,7 @@ Series det(const Series& a) {
       return out;
     }
     Series out =
-        bridge_cpu_result_to_mps_(pluss::subsp::math::linalg::det(a.to(Platform::CPU)), MpsBridgeOp::Det, "det");
+        no_mps_solver_("det");
     bind_det_backward_(out, a, out);
     return out;
   }
@@ -2585,7 +2527,7 @@ Series inverse(const Series& a) {
           .to(a.platform())
           .contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "inverse");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> inv_parts;
@@ -2596,9 +2538,6 @@ Series inverse(const Series& a) {
         mat = mat.to(Platform::MPS);
       }
       Series part = inverse(mat);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       inv_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(inv_parts, "inverse"), batch, tail);
@@ -2624,8 +2563,7 @@ Series inverse(const Series& a) {
       bind_inverse_backward_(out, a, out);
       return out;
     }
-    Series out = bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::inverse(a.to(Platform::CPU)), MpsBridgeOp::Inverse, "inverse");
+    Series out = no_mps_solver_("inverse");
     bind_inverse_backward_(out, a, out);
     return out;
   }
@@ -2657,7 +2595,7 @@ Series cholesky(const Series& a, bool upper) {
                         .to(a.platform())
                         .contiguous());
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "cholesky");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> chol_parts;
@@ -2668,9 +2606,6 @@ Series cholesky(const Series& a, bool upper) {
         mat = mat.to(Platform::MPS);
       }
       Series part = cholesky(mat, upper);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       chol_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(chol_parts, "cholesky"), batch, tail);
@@ -2686,8 +2621,7 @@ Series cholesky(const Series& a, bool upper) {
     if (mps_native_cholesky_supported_(a)) {
       return finish(cholesky_mps_native_(a, upper));
     }
-    return finish(bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::cholesky(a.to(Platform::CPU), upper), MpsBridgeOp::Cholesky, "cholesky"));
+    return finish(no_mps_solver_("cholesky"));
   }
   if (a.platform() == Platform::CUDA) {
     return finish(cuda_linalg_(
@@ -2709,7 +2643,7 @@ Series logdet(const Series& a) {
     if (has_zero_extent_(batch)) {
       return pluss::codem::factory::zeros(batch, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "logdet");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> logdet_parts;
@@ -2720,9 +2654,6 @@ Series logdet(const Series& a) {
         mat = mat.to(Platform::MPS);
       }
       Series part = logdet(mat);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       logdet_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(logdet_parts, "logdet"), batch, {});
@@ -2748,8 +2679,7 @@ Series logdet(const Series& a) {
       bind_logdet_backward_(out, a);
       return out;
     }
-    Series out = bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::logdet(a.to(Platform::CPU)), MpsBridgeOp::Logdet, "logdet");
+    Series out = no_mps_solver_("logdet");
     bind_logdet_backward_(out, a);
     return out;
   }
@@ -2777,7 +2707,7 @@ Series slogdet(const Series& a) {
       shape.push_back(2);
       return pluss::codem::factory::zeros(shape, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "slogdet");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> slogdet_parts;
@@ -2788,9 +2718,6 @@ Series slogdet(const Series& a) {
         mat = mat.to(Platform::MPS);
       }
       Series part = slogdet(mat);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       slogdet_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(slogdet_parts, "slogdet"), batch, {2});
@@ -2815,8 +2742,7 @@ Series slogdet(const Series& a) {
       bind_slogdet_backward_(out, a);
       return out;
     }
-    Series out = bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::slogdet(a.to(Platform::CPU)), MpsBridgeOp::Slogdet, "slogdet");
+    Series out = no_mps_solver_("slogdet");
     bind_slogdet_backward_(out, a);
     return out;
   }
@@ -2848,7 +2774,7 @@ Series matrix_power(const Series& a, std::int64_t n) {
                         .to(a.platform())
                         .contiguous());
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "matrix_power");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> parts;
@@ -2859,9 +2785,6 @@ Series matrix_power(const Series& a, std::int64_t n) {
         mat = mat.to(Platform::MPS);
       }
       Series part = matrix_power(mat, n);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(parts, "matrix_power"), batch, tail);
@@ -2910,7 +2833,7 @@ Series matrix_exp(const Series &a) {
                         .to(a.platform())
                         .contiguous());
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "matrix_exp");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> parts;
@@ -2921,9 +2844,6 @@ Series matrix_exp(const Series &a) {
         mat = mat.to(Platform::MPS);
       }
       Series part = matrix_exp(mat);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(parts, "matrix_exp"), batch, tail);
@@ -2968,7 +2888,7 @@ Series pinverse(const Series &a, double rcond) {
       const auto shape = concat_shape_(batch, out_tail);
       return finish(pluss::codem::factory::zeros(shape, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous());
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "pinverse");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> pinv_parts;
@@ -2979,9 +2899,6 @@ Series pinverse(const Series &a, double rcond) {
         mat = mat.to(Platform::MPS);
       }
       Series part = pinverse(mat, rcond);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       pinv_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(pinv_parts, "pinverse"), batch, out_tail);
@@ -3020,8 +2937,7 @@ Series pinverse(const Series &a, double rcond) {
       } catch (const std::exception&) {
       }
     }
-    return finish(bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::pinverse(a.to(Platform::CPU), rcond), MpsBridgeOp::Pinverse, "pinverse"));
+    return finish(no_mps_solver_("pinverse"));
   }
   if (a.platform() == Platform::CUDA) {
     return finish(cuda_linalg_(
@@ -3045,7 +2961,7 @@ Series qr_q(const Series& a, bool reduced) {
       const auto shape = concat_shape_(batch, out_tail);
       return pluss::codem::factory::zeros(shape, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "qr_q");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> q_parts;
@@ -3056,9 +2972,6 @@ Series qr_q(const Series& a, bool reduced) {
         mat = mat.to(Platform::MPS);
       }
       Series part = qr_q(mat, reduced);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       q_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(q_parts, "qr_q"), batch, out_tail);
@@ -3105,7 +3018,7 @@ Series qr_r(const Series& a, bool reduced) {
       const auto shape = concat_shape_(batch, out_tail);
       return pluss::codem::factory::zeros(shape, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "qr_r");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> r_parts;
@@ -3116,9 +3029,6 @@ Series qr_r(const Series& a, bool reduced) {
         mat = mat.to(Platform::MPS);
       }
       Series part = qr_r(mat, reduced);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       r_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(r_parts, "qr_r"), batch, out_tail);
@@ -3188,8 +3098,7 @@ EigenDecomposition eigh(const Series &a, bool upper) {
         restore_flat_batch_shape_(stack_dim0_(vectors_parts, "eigh"), batch, tail)});
   }
   if (a.platform() == Platform::MPS) {
-    PLUSS_CHECK(linearalg_mps_cpu_bridge_enabled(),
-                "subsp::linearalg::eigh: MPS requires the CPU solver bridge");
+    PLUSS_CHECK(linearalg_mps_cpu_bridge_enabled(), pluss::codem::gpu_fallback::error_message("MPS", "linearalg::eigh"));
     auto out = solve_cpu();
     out.values = out.values.to(Platform::MPS).contiguous();
     out.vectors = out.vectors.to(Platform::MPS).contiguous();
@@ -3231,7 +3140,7 @@ SvdDecomposition svd(const Series &a, bool full_matrices) {
       };
     }
 
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "svd");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> u_parts;
@@ -3246,11 +3155,6 @@ SvdDecomposition svd(const Series &a, bool full_matrices) {
         mat = mat.to(Platform::MPS);
       }
       SvdDecomposition part = svd(mat, full_matrices);
-      if (a.platform() == Platform::MPS && part.u.platform() == Platform::MPS) {
-        part.u = part.u.to(Platform::CPU).contiguous();
-        part.s = part.s.to(Platform::CPU).contiguous();
-        part.vh = part.vh.to(Platform::CPU).contiguous();
-      }
       u_parts.push_back(std::move(part.u));
       s_parts.push_back(std::move(part.s));
       vh_parts.push_back(std::move(part.vh));
@@ -3318,7 +3222,7 @@ Series svd_u(const Series& a, bool full_matrices) {
       const auto shape = concat_shape_(batch, out_tail);
       return pluss::codem::factory::zeros(shape, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "svd_u");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> u_parts;
@@ -3329,9 +3233,6 @@ Series svd_u(const Series& a, bool full_matrices) {
         mat = mat.to(Platform::MPS);
       }
       Series part = svd_u(mat, full_matrices);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       u_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(u_parts, "svd_u"), batch, out_tail);
@@ -3378,7 +3279,7 @@ Series svd_s(const Series& a, bool full_matrices) {
       const auto shape = concat_shape_(batch, out_tail);
       return pluss::codem::factory::zeros(shape, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "svd_s");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> s_parts;
@@ -3389,9 +3290,6 @@ Series svd_s(const Series& a, bool full_matrices) {
         mat = mat.to(Platform::MPS);
       }
       Series part = svd_s(mat, full_matrices);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       s_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(s_parts, "svd_s"), batch, out_tail);
@@ -3438,7 +3336,7 @@ Series svd_vh(const Series& a, bool full_matrices) {
       const auto shape = concat_shape_(batch, out_tail);
       return pluss::codem::factory::zeros(shape, decomp_fallback_dtype_(a.platform())).to(a.platform()).contiguous();
     }
-    Series batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
+    Series batch_src_base = a.contiguous();
     const Series batch_src = flatten_expanded_batch_(batch_src_base, batch, tail, "svd_vh");
     const std::int64_t flat_batch = numel_from_shape_(batch);
     std::vector<Series> vh_parts;
@@ -3449,9 +3347,6 @@ Series svd_vh(const Series& a, bool full_matrices) {
         mat = mat.to(Platform::MPS);
       }
       Series part = svd_vh(mat, full_matrices);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       vh_parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(vh_parts, "svd_vh"), batch, out_tail);
@@ -3502,8 +3397,8 @@ Series triangular_solve(const Series& a, const Series& b, bool upper, bool unitr
     const auto a_expand_shape = concat_shape_(out_batch, a_tail);
     const auto b_expand_shape = concat_shape_(out_batch, b_tail);
 
-    Series a_batch_src_base = (a.platform() == Platform::MPS) ? a.to(Platform::CPU).contiguous() : a;
-    Series b_batch_src_base = (b.platform() == Platform::MPS) ? b.to(Platform::CPU).contiguous() : b;
+    Series a_batch_src_base = a.contiguous();
+    Series b_batch_src_base = b.contiguous();
     if (out_batch.empty()) {
       Series ai = a_batch_src_base.expand(a_expand_shape, true).contiguous();
       Series bi = b_batch_src_base.expand(b_expand_shape, true).contiguous();
@@ -3529,21 +3424,9 @@ Series triangular_solve(const Series& a, const Series& b, bool upper, bool unitr
     for (std::int64_t i = 0; i < flat_batch; ++i) {
       Series ai = a_batch_src.select(0, i).contiguous();
       Series bi = b_batch_src.select(0, i).contiguous();
-      if (a.platform() == Platform::MPS && !mps_experimental_native_enabled_()) {
-        Series part_cpu = triangular_solve(ai, bi, upper, unitriangular);
-        if (part_cpu.scalar_type() != ScalarType::Float32) {
-          part_cpu = part_cpu.to(ScalarType::Float32).contiguous();
-        }
-        bump_mps_bridge_counter_(MpsBridgeOp::TriangularSolve);
-        parts.push_back(std::move(part_cpu));
-        continue;
-      }
       if (a.platform() == Platform::MPS) ai = ai.to(Platform::MPS);
       if (b.platform() == Platform::MPS) bi = bi.to(Platform::MPS);
       Series part = triangular_solve(ai, bi, upper, unitriangular);
-      if (a.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(parts, op), out_batch, out_tail);
@@ -3595,10 +3478,7 @@ Series triangular_solve(const Series& a, const Series& b, bool upper, bool unitr
       bind_triangular_solve_backward_(out, a, b, upper, unitriangular);
       return out;
     }
-    Series out = bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::triangular_solve(b.to(Platform::CPU), a.to(Platform::CPU), upper, unitriangular),
-        MpsBridgeOp::TriangularSolve,
-        "triangular_solve");
+    Series out = no_mps_solver_("triangular_solve");
     bind_triangular_solve_backward_(out, a, b, upper, unitriangular);
     return out;
   }
@@ -3645,8 +3525,8 @@ Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
     const auto f_expand_shape = concat_shape_(out_batch, f_tail);
     const auto b_expand_shape = concat_shape_(out_batch, b_tail);
 
-    Series f_batch_src_base = (factor.platform() == Platform::MPS) ? factor.to(Platform::CPU).contiguous() : factor;
-    Series b_batch_src_base = (b.platform() == Platform::MPS) ? b.to(Platform::CPU).contiguous() : b;
+    Series f_batch_src_base = factor.contiguous();
+    Series b_batch_src_base = b.contiguous();
     if (out_batch.empty()) {
       Series fi = f_batch_src_base.expand(f_expand_shape, true).contiguous();
       Series bi = b_batch_src_base.expand(b_expand_shape, true).contiguous();
@@ -3672,21 +3552,9 @@ Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
     for (std::int64_t i = 0; i < flat_batch; ++i) {
       Series fi = f_batch_src.select(0, i).contiguous();
       Series bi = b_batch_src.select(0, i).contiguous();
-      if (factor.platform() == Platform::MPS && !mps_experimental_native_enabled_()) {
-        Series part_cpu = cholesky_solve(fi, bi, upper);
-        if (part_cpu.scalar_type() != ScalarType::Float32) {
-          part_cpu = part_cpu.to(ScalarType::Float32).contiguous();
-        }
-        bump_mps_bridge_counter_(MpsBridgeOp::CholeskySolve);
-        parts.push_back(std::move(part_cpu));
-        continue;
-      }
       if (factor.platform() == Platform::MPS) fi = fi.to(Platform::MPS);
       if (b.platform() == Platform::MPS) bi = bi.to(Platform::MPS);
       Series part = cholesky_solve(fi, bi, upper);
-      if (factor.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(parts, op), out_batch, out_tail);
@@ -3723,10 +3591,7 @@ Series cholesky_solve(const Series& factor, const Series& b, bool upper) {
       bind_cholesky_solve_backward_(out, factor, b, upper);
       return out;
     }
-    Series out = bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::cholesky_solve(b.to(Platform::CPU), factor.to(Platform::CPU), upper),
-        MpsBridgeOp::CholeskySolve,
-        "cholesky_solve");
+    Series out = no_mps_solver_("cholesky_solve");
     bind_cholesky_solve_backward_(out, factor, b, upper);
     return out;
   }
@@ -3758,7 +3623,7 @@ Series cholesky_inverse(const Series& factor, bool upper) {
                         .contiguous());
     }
     const Series f_batch_src_base =
-        (factor.platform() == Platform::MPS) ? factor.to(Platform::CPU).contiguous() : factor;
+        factor.contiguous();
     if (batch.empty()) {
       Series fi = f_batch_src_base.expand(concat_shape_(batch, tail), true).contiguous();
       if (factor.platform() == Platform::MPS) {
@@ -3772,20 +3637,8 @@ Series cholesky_inverse(const Series& factor, bool upper) {
     parts.reserve(static_cast<std::size_t>(flat_batch));
     for (std::int64_t i = 0; i < flat_batch; ++i) {
       Series fi = f_batch_src.select(0, i).contiguous();
-      if (factor.platform() == Platform::MPS && !mps_experimental_native_enabled_()) {
-        Series part_cpu = cholesky_inverse(fi, upper);
-        if (part_cpu.scalar_type() != ScalarType::Float32) {
-          part_cpu = part_cpu.to(ScalarType::Float32).contiguous();
-        }
-        bump_mps_bridge_counter_(MpsBridgeOp::CholeskyInverse);
-        parts.push_back(std::move(part_cpu));
-        continue;
-      }
       if (factor.platform() == Platform::MPS) fi = fi.to(Platform::MPS);
       Series part = cholesky_inverse(fi, upper);
-      if (factor.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(parts, "cholesky_inverse"), batch, tail);
@@ -3819,10 +3672,7 @@ Series cholesky_inverse(const Series& factor, bool upper) {
       return finish(triangular_solve_mps_native_(
           l.transpose(0, 1).contiguous(), y, /*upper=*/true, /*unitriangular=*/false));
     }
-    return finish(bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::cholesky_inverse(factor.to(Platform::CPU), upper),
-        MpsBridgeOp::CholeskyInverse,
-        "cholesky_inverse"));
+    return finish(no_mps_solver_("cholesky_inverse"));
   }
   if (factor.platform() == Platform::CUDA) {
     return finish(cuda_linalg_(
@@ -3859,8 +3709,8 @@ Series lu_solve(const Series& lu, const Series& b) {
     const auto lu_expand_shape = concat_shape_(out_batch, lu_tail);
     const auto b_expand_shape = concat_shape_(out_batch, b_tail);
 
-    Series lu_batch_src_base = (lu.platform() == Platform::MPS) ? lu.to(Platform::CPU).contiguous() : lu;
-    Series b_batch_src_base = (b.platform() == Platform::MPS) ? b.to(Platform::CPU).contiguous() : b;
+    Series lu_batch_src_base = lu.contiguous();
+    Series b_batch_src_base = b.contiguous();
     if (out_batch.empty()) {
       Series lui = lu_batch_src_base.expand(lu_expand_shape, true).contiguous();
       Series bi = b_batch_src_base.expand(b_expand_shape, true).contiguous();
@@ -3886,21 +3736,9 @@ Series lu_solve(const Series& lu, const Series& b) {
     for (std::int64_t i = 0; i < flat_batch; ++i) {
       Series lui = lu_batch_src.select(0, i).contiguous();
       Series bi = b_batch_src.select(0, i).contiguous();
-      if (lu.platform() == Platform::MPS && !mps_experimental_native_enabled_()) {
-        Series part_cpu = lu_solve(lui, bi);
-        if (part_cpu.scalar_type() != ScalarType::Float32) {
-          part_cpu = part_cpu.to(ScalarType::Float32).contiguous();
-        }
-        bump_mps_bridge_counter_(MpsBridgeOp::LuSolve);
-        parts.push_back(std::move(part_cpu));
-        continue;
-      }
       if (lu.platform() == Platform::MPS) lui = lui.to(Platform::MPS);
       if (b.platform() == Platform::MPS) bi = bi.to(Platform::MPS);
       Series part = lu_solve(lui, bi);
-      if (lu.platform() == Platform::MPS && part.platform() == Platform::MPS) {
-        part = part.to(Platform::CPU).contiguous();
-      }
       parts.push_back(std::move(part));
     }
     Series out = restore_flat_batch_shape_(stack_dim0_(parts, op), out_batch, out_tail);
@@ -3917,10 +3755,7 @@ Series lu_solve(const Series& lu, const Series& b) {
     if (mps_native_lu_solve_supported_(lu, b)) {
       return finish(lu_solve_mps_native_(lu, b));
     }
-    return finish(bridge_cpu_result_to_mps_(
-        pluss::subsp::math::linalg::lu_solve(b.to(Platform::CPU), lu.to(Platform::CPU)),
-        MpsBridgeOp::LuSolve,
-        "lu_solve"));
+    return finish(no_mps_solver_("lu_solve"));
   }
   if (lu.platform() == Platform::CUDA) {
     return finish(cuda_linalg_(

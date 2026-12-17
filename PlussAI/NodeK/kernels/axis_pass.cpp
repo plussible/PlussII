@@ -32,10 +32,9 @@ Where backend_of(const Series& x) {
     PLUSS_FAIL("pluss::ai: this build has no CUDA kernels for resampling and padding");
 #endif
   }
-  // A CUDA Series whose values are held on the host is worked on there, when the CUDA runtime policy allows it.
+  // A CUDA Series whose values are held on the host is refused: CUDA work does not run on the CPU on its own.
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA
-  PLUSS_CHECK(::pluss::codem::native::cuda::cpu_bridge_enabled(),
-              "pluss::ai: the values of this CUDA Series are on the host and the CPU bridge is disabled");
+  PLUSS_FAIL("pluss::ai: the values of this CUDA Series are on the host; move it with .to(Platform::CPU) to work on it there");
 #endif
   return Where::Host;
 }

@@ -130,51 +130,15 @@ TEST_CASE("MPS argsort survives strict fallback policy roundtrip", "[mps][sort][
   }
 }
 
-TEST_CASE("MPS bridge split decomposition stays coherent across repeated calls", "[mps][linearalg][bridge][cache][coherency]") {
+TEST_CASE("MPS split decompositions raise every time, with nothing cached from the CPU", "[mps][linearalg][cache]") {
   using namespace pluss::subsp::linearalg;
-
   if (!pluss::mps::is_ready()) {
     SUCCEED("MPS runtime unavailable on this host");
     return;
   }
-
-  const ScopedEnvVar bridge_policy("PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE", "1");
-  const ScopedEnvVar native_gate("PLUSS_MPS_LINALG_EXPERIMENTAL_NATIVE", "0");
-
-  std::mt19937 rng(20260331u);
-  std::uniform_int_distribution<std::int64_t> m_dist(2, 7);
-  std::uniform_int_distribution<std::int64_t> n_dist(2, 7);
-  std::uniform_real_distribution<float> val_dist(-1.0f, 1.0f);
-
-  for (std::int64_t iter = 0; iter < 36; ++iter) {
-    const auto m = m_dist(rng);
-    const auto n = n_dist(rng);
-    CAPTURE(iter, m, n);
-    std::vector<float> data(static_cast<std::size_t>(m * n), 0.0f);
-    for (auto& v : data) v = val_dist(rng);
-
-    const auto a_cpu = pluss::make_series(data, {m, n});
-    const auto a_mps = a_cpu.to(pluss::pMPS);
-    const auto a_ref = a_cpu.to(pluss::ScalarType::Float32).host<float>().array().data;
-
-    const auto q1 = qr_q(a_mps, true);
-    const auto r1 = qr_r(a_mps, true);
-    const auto q2 = qr_q(a_mps, true);
-    const auto r2 = qr_r(a_mps, true);
-    require_close_(qr_reconstruct_(q1, r1), a_ref, 1.0e-2f);
-    require_close_(qr_reconstruct_(q2, r2), a_ref, 1.0e-2f);
-
-    const auto u1 = svd_u(a_mps, false);
-    const auto s1 = svd_s(a_mps, false);
-    const auto vh1 = svd_vh(a_mps, false);
-    const auto u2 = svd_u(a_mps, false);
-    const auto s2 = svd_s(a_mps, false);
-    const auto vh2 = svd_vh(a_mps, false);
-
-    const auto recon1 = svd_reconstruct_reduced_(u1, s1, vh1);
-    const auto recon2 = svd_reconstruct_reduced_(u2, s2, vh2);
-    require_close_(recon1, a_ref, 5.0e-2f);
-    require_close_(recon2, a_ref, 5.0e-2f);
-    require_close_(recon1, recon2, 5.0e-4f);
+  const auto a = pluss::make_series(std::vector<float>{4, 1, 2, 3, 5, 6}, {3, 2}).to(pluss::pMPS);
+  for (int again = 0; again < 2; ++again) {
+    CHECK_THROWS_AS(qr_q(a, true), pluss::Error);
+    CHECK_THROWS_AS(svd_s(a, false), pluss::Error);
   }
 }

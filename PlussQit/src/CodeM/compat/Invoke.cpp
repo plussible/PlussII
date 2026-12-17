@@ -1,6 +1,7 @@
 #include <unordered_set>
 #include <pluss/detail/result_read.h>
 #include "CodeM/compat/Invoke.h"
+#include "CodeM/compat/SpecialMath.h"
 #include "CodeM/compat/Fourier.h"
 #include "CodeM/core/Scalar.h"
 #include "CodeM/core/Half.h"
@@ -11,6 +12,8 @@
 #include "CodeM/core/TypePromotion.h"
 #include "CodeM/core/Series.h"
 #include "CodeM/core/SeriesIterator.h"
+#include "CodeM/native/cuda/SpecialOps.h"
+#include "CodeM/core/GpuFallback.h"
 #include "CodeM/core/Errors.h"
 #include "CodeM/core/SeriesTape.h"
 #include "CodeM/native/cpu/ConcatStackKernels.h"
@@ -57,6 +60,26 @@ Series index_select(const Series& a, std::int64_t dim, const Series& index);
 }
 
 namespace pluss::codem::_compat {
+using special::erfinv_approx;
+using special::erfcinv_approx;
+using special::hurwitz_zeta_scalar;
+using special::airy_ai_scalar;
+using special::bessel_real_order_;
+using special::bessel_j_series;
+using special::bessel_i_series;
+using special::bessel_k_integral;
+using special::digamma_scalar;
+using special::bessel_i01_scalar_;
+using special::i0_scalar;
+using special::i1_scalar;
+using special::integer_bessel_i_scalar_;
+using special::igamma_p_scalar;
+
+static Series special_cuda_(native::cuda::Special op, const Series& x, ScalarType dt, double p = 0.0,
+                            const Series* y = nullptr);
+static Series integer_cuda_(native::cuda::Integer op, const Series& aa, const Series& bb);
+static void require_host_(const Series& s, std::string_view op);
+
 
 using pluss::codem::warn;
 
@@ -358,43 +381,22 @@ static Series matmul_dispatch_(const Series& a, const Series& b) {
   if (a.platform() == Platform::MPS) {
     const Series aa = a.is_contiguous() ? a : a.contiguous();
     const Series bb = b.is_contiguous() ? b : b.contiguous();
-    const auto mps_matmul_cpu_bridge_enabled = []() noexcept {
-      const char* raw = std::getenv("PLUSS_MPS_MATMUL_CPU_BRIDGE");
-      if (raw == nullptr || *raw == '\0') return true;
-      auto eq_lit = [&](const char* lit) noexcept {
-        const char* x = raw;
-        const char* y = lit;
-        while (*x != '\0' && *y != '\0') {
-          if (std::tolower(static_cast<unsigned char>(*x)) !=
-              std::tolower(static_cast<unsigned char>(*y))) {
-            return false;
-          }
-          ++x;
-          ++y;
-        }
-        return *x == '\0' && *y == '\0';
-      };
-      return eq_lit("1") || eq_lit("true") || eq_lit("yes") || eq_lit("on");
-    }();
     if (aa.numel() == 0 || bb.numel() == 0) {
       // An empty factor makes an empty or all-zero product; the device kernel leaves it unwritten.
-      Series host = pluss::series::undefined();
+      std::vector<std::int64_t> shape;
       {
-        ops_internal::PlatformScope host_scope(Platform::CPU);
-        host = aa.to(Platform::CPU).matmul(bb.to(Platform::CPU));
+        series_tape::DisableGrad no_grad;
+        std::vector<std::int64_t> left(aa.sizes().begin(), aa.sizes().end()), right(bb.sizes().begin(), bb.sizes().end());
+        const bool left_vector = left.size() == 1, right_vector = right.size() == 1;
+        if (left_vector) left.insert(left.begin(), 1);
+        if (right_vector) right.push_back(1);
+        PLUSS_CHECK(left.back() == right[right.size() - 2], "matmul: inner dimensions must agree");
+        shape = SeriesIterator::broadcast_shape(std::vector<std::int64_t>(left.begin(), left.end() - 2),
+                                                std::vector<std::int64_t>(right.begin(), right.end() - 2));
+        if (!left_vector) shape.push_back(left[left.size() - 2]);
+        if (!right_vector) shape.push_back(right.back());
       }
-      return host.to(Platform::MPS);
-    }
-    if (mps_matmul_cpu_bridge_enabled &&
-        aa.dim() == 2 &&
-        bb.dim() == 2 &&
-        bb.sizes()[1] == 1 &&
-        aa.scalar_type() != ScalarType::Complex64 &&
-        aa.scalar_type() != ScalarType::Complex128) {
-      return native::cpu::matmul(
-                 aa.to(Platform::CPU, aa.scalar_type()),
-                 bb.to(Platform::CPU, bb.scalar_type()))
-          .to(Platform::MPS, aa.scalar_type());
+      return pluss::codem::factory::zeros(shape, promote_types(aa.scalar_type(), bb.scalar_type())).to(Platform::MPS);
     }
     if (native::mps::supports_matmul(aa, bb)) {
       return native::mps::matmul(aa, bb);
@@ -1374,58 +1376,6 @@ static Series index_select_dispatch_(const Series& self, std::int64_t dim, const
       self.platform());
   Series out = ops_internal::gather(self, dim, idx_expanded);
 
-  // Optional MPS fallback hook: rebind index_select backward to a CPU scatter
-  // route only when explicitly requested. Default path stays fully device-native.
-  const auto use_mps_cpu_index_select_backward = []() noexcept {
-    const char* raw = std::getenv("PLUSS_MPS_INDEX_SELECT_CPU_BACKWARD");
-    if (raw == nullptr || *raw == '\0') return false;
-    auto eq_lit = [&](const char* lit) noexcept {
-      const char* a = raw;
-      const char* b = lit;
-      while (*a != '\0' && *b != '\0') {
-        if (std::tolower(static_cast<unsigned char>(*a)) !=
-            std::tolower(static_cast<unsigned char>(*b))) {
-          return false;
-        }
-        ++a;
-        ++b;
-      }
-      return *a == '\0' && *b == '\0';
-    };
-    return eq_lit("1") || eq_lit("true") || eq_lit("yes") || eq_lit("on");
-  }();
-  if (self.platform() == Platform::MPS &&
-      use_mps_cpu_index_select_backward &&
-      series_tape::recording_enabled() &&
-      series_tape::tracks_slope(self)) {
-    Series idx_cpu = idx;
-    if (idx_cpu.platform() != Platform::CPU) idx_cpu = idx_cpu.to(Platform::CPU);
-    if (idx_cpu.scalar_type() != ScalarType::Int64) idx_cpu = idx_cpu.to(ScalarType::Int64);
-    idx_cpu = idx_cpu.contiguous();
-    const Series idx_expanded_cpu = make_expanded_gather_index_(
-        idx_cpu,
-        std::span<const std::int64_t>(out_shape.data(), out_shape.size()),
-        dim,
-        Platform::CPU)
-                                        .contiguous();
-
-    auto link = std::make_shared<series_tape::SourceLink>();
-    link->op_name = "index_select";
-    link->parents = {self};
-    link->higher_order_support = series_tape::HigherOrderSupport::Traceable;
-    link->propagate = [self, dim, idx_expanded_cpu](const Series& out_sens) {
-      Series sens = out_sens;
-      if (sens.scalar_type() != self.scalar_type()) sens = sens.to(self.scalar_type());
-      if (sens.platform() != Platform::CPU) sens = sens.to(Platform::CPU, self.scalar_type());
-      sens = sens.contiguous();
-      Series base = pluss::codem::factory::zeros(self.sizes(), self.scalar_type()).to(Platform::CPU);
-      Series grad = ops_internal::scatter_add(base, dim, idx_expanded_cpu, sens);
-      if (self.platform() != Platform::CPU) grad = grad.to(self.platform(), self.scalar_type()).contiguous();
-      series_tape::accumulate_sensitivity(self, grad);
-    };
-    series_tape::clear_source_link(out);
-    series_tape::bind_source_link(out, std::move(link));
-  }
   return out;
 }
 
@@ -1451,6 +1401,31 @@ static ScalarType compat_real_dtype_for_(const Series& s) {
 static ScalarType special_real_dtype_for_(const Series& s) {
   if (s.platform() == Platform::MPS) return ScalarType::Float32;
   return is_floating_dtype(s.scalar_type()) ? s.scalar_type() : ScalarType::Float64;
+}
+
+// Two integer Series on a CUDA device, broadcast, computed there as int64.
+static Series integer_cuda_(native::cuda::Integer op, const Series& aa, const Series& bb) {
+  const Series x = aa.contiguous(), y = bb.contiguous();
+  Series out = pluss::codem::factory::empty(x.sizes(), ScalarType::Int64, Platform::CUDA);
+  PLUSS_CHECK(native::cuda::run_integer(op, x, y, out), "integer function: CUDA kernel refused the operands");
+  return out;
+}
+
+// GPU work never goes through the host: an operation with no kernel for this platform raises.
+static void require_host_(const Series& s, std::string_view op) {
+  if (s.numel() == 0) return;  // nothing to compute
+  if (s.platform() == Platform::CUDA) native::cuda::note_cpu_fallback(op);
+  if (s.platform() == Platform::MPS) PLUSS_FAIL(pluss::codem::gpu_fallback::error_message("MPS", op));
+}
+
+// A special function on a CUDA Series: computed in double on the device, returned in `dt`.
+static Series special_cuda_(native::cuda::Special op, const Series& x, ScalarType dt, double p,
+                            const Series* y) {
+  const Series in = x.to(ScalarType::Float64).contiguous();
+  const Series second = y != nullptr ? y->to(ScalarType::Float64).contiguous() : in;
+  Series out = pluss::codem::factory::empty(in.sizes(), ScalarType::Float64, Platform::CUDA);
+  PLUSS_CHECK(native::cuda::run_special(op, in, second, p, out), "special function: CUDA kernel refused the operands");
+  return out.to(dt);
 }
 
 static double read_real_(const Series& s, std::int64_t i) {
@@ -2100,6 +2075,19 @@ static void write_scalar_into_ptr(std::byte* dst, ScalarType st, double value) {
 
 static Series& fill_diagonal_impl(Series& self, double value, bool wrap) {
   PLUSS_CHECK(self.dim() == 2, "fill_diagonal_: expected a 2D tensor");
+  if (self.platform() != Platform::CPU) {
+    const std::int64_t rows = self.sizes()[0], cols = self.sizes()[1], total = rows * cols;
+    const std::int64_t limit = (wrap || rows <= cols) ? total : cols * cols;
+    const Series at = pluss::codem::factory::arange(0.0, static_cast<double>(total), 1.0, ScalarType::Int64).to(self.platform());
+    const Series on = ops_internal::logical_and(
+        ops_internal::eq(ops_internal::remainder(at, scalar_like(at, static_cast<double>(cols + 1))), scalar_like(at, 0.0)),
+        ops_internal::lt(at, scalar_like(at, static_cast<double>(limit))));
+    const Series filled = ops_internal::where(on.reshape(std::vector<std::int64_t>{rows, cols}),
+                                              scalar_like(self, value), self.contiguous());
+    if (self.is_contiguous()) self.copy_(filled);
+    else self = filled.contiguous();
+    return self;
+  }
   auto x = self.contiguous();
   const auto rows = x.sizes()[0];
   const auto cols = x.sizes()[1];
@@ -2708,6 +2696,7 @@ static Series nan_std_impl(const Series& self, std::optional<std::int64_t> dim =
 
 template <class Fn>
 static Series unary_f64_impl(const Series& self, Fn&& fn) {
+  require_host_(self, "special function");
   const auto dt = compat_real_dtype_for_(self);
   auto x = self.to(dt).contiguous();
   auto out = pluss::codem::factory::empty(x.sizes(), dt);
@@ -2720,6 +2709,7 @@ static Series unary_f64_impl(const Series& self, Fn&& fn) {
 
 template <class Fn>
 static Series unary_special_impl_(const Series& self, Fn&& fn) {
+  require_host_(self, "special function");
   const auto dt = special_real_dtype_for_(self);
   auto x = self.to(dt).contiguous();
   auto out = pluss::codem::factory::empty(x.sizes(), dt, x.platform());
@@ -2729,43 +2719,10 @@ static Series unary_special_impl_(const Series& self, Fn&& fn) {
   return out;
 }
 
-static double erfinv_approx(double x) {
-  if (std::isnan(x)) return x;
-  const double ax = std::abs(x);
-  if (ax > 1.0) return std::numeric_limits<double>::quiet_NaN();
-  if (ax == 1.0) return std::copysign(std::numeric_limits<double>::infinity(), x);
 
-  // Rational initial approximations on the center and tails, followed by the
-  // same two Newton corrections used by the established tensor implementation.
-  double r;
-  if (ax <= 0.7) {
-    const double z = x * x;
-    const double num = ((-0.140543331 * z + 0.914624893) * z - 1.645349621) * z + 0.886226899;
-    const double den = (((0.012229801 * z - 0.329097515) * z + 1.442710462) * z - 2.118377725) * z + 1.0;
-    r = x * num / den;
-  } else {
-    const double z = std::sqrt(-std::log((1.0 - ax) / 2.0));
-    const double num = ((1.641345311 * z + 3.429567803) * z - 1.624906493) * z - 1.970840454;
-    const double den = (1.637067800 * z + 3.543889200) * z + 1.0;
-    r = std::copysign(num / den, x);
-  }
-  constexpr double two_over_sqrt_pi = 1.1283791670955126;
-  for (int i = 0; i < 2; ++i) {
-    const double err = std::erf(r) - x;
-    r -= err / (two_over_sqrt_pi * std::exp(-r * r));
-  }
-  return r;
-}
-
-static double erfcinv_approx(double y) {
-  if (std::isnan(y)) return y;
-  if (y < 0.0 || y > 2.0) return std::numeric_limits<double>::quiet_NaN();
-  if (y == 0.0) return std::numeric_limits<double>::infinity();
-  if (y == 2.0) return -std::numeric_limits<double>::infinity();
-  return erfinv_approx(1.0 - y);
-}
 
 static Series erfcinv_impl(const Series& self) {
+  if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::ErfcInv, self, compat_real_dtype_for_(self));
   return unary_f64_impl(self, [](double x) { return erfcinv_approx(x); });
 }
 
@@ -2785,58 +2742,6 @@ static Series beta_impl(const Series& a, const Series& b) {
   return ops_internal::exp(betaln_impl(a, b));
 }
 
-// Hurwitz zeta zeta(x, q) = sum_{k>=0} (q + k)^{-x}, for x > 1 and q > 0.
-// Stirling/Euler-Maclaurin acceleration (Cephes `zeta`): a short direct sum
-// pushes the argument past ~9, then an asymptotic correction with Bernoulli
-// coefficients converges to full double precision in a handful of terms --
-// far more accurate and far cheaper than a long naive partial sum.
-static double hurwitz_zeta_scalar(double x, double q) {
-  if (std::isnan(x) || std::isnan(q)) return std::numeric_limits<double>::quiet_NaN();
-  if (x == 1.0) return std::numeric_limits<double>::infinity();
-  if (x < 1.0) return std::numeric_limits<double>::quiet_NaN();
-  if (q <= 0.0) {
-    if (q == std::floor(q)) return std::numeric_limits<double>::infinity();
-    if (x != std::floor(x)) return std::numeric_limits<double>::quiet_NaN();
-  }
-
-  // A[i] = (2 i + 2)! / B_{2 i + 2}; the asymptotic tail terms are t = a*b/A[i].
-  static const double A[] = {
-      12.0, -720.0, 30240.0, -1209600.0, 47900160.0,
-      -1.8924375803183791606e9, 7.47242496e10, -2.950130727918164224e12,
-      1.1646782814350067249e14, -4.5979787224074726105e15,
-      1.8152105401943546773e17, -7.1661652561756670113e18};
-  constexpr double kMachEps = 1.11022302462515654042e-16;
-
-  double s = std::pow(q, -x);
-  double a = q;
-  int i = 0;
-  double b = 0.0;
-  while (i < 9 || a <= 9.0) {
-    i += 1;
-    a += 1.0;
-    b = std::pow(a, -x);
-    s += b;
-    if (std::fabs(b / s) < kMachEps) return s;
-  }
-
-  const double w = a;
-  s += b * w / (x - 1.0);
-  s -= 0.5 * b;
-  a = 1.0;
-  double k = 0.0;
-  for (int j = 0; j < 12; ++j) {
-    a *= x + k;
-    b /= w;
-    const double t = a * b / A[j];
-    s += t;
-    if (std::fabs(t / s) < kMachEps) return s;
-    k += 1.0;
-    a *= x + k;
-    b /= w;
-    k += 1.0;
-  }
-  return s;
-}
 
 static Series zeta_impl(const Series& s, const Series& q) {
   const auto promoted = promote_types(s.scalar_type(), q.scalar_type());
@@ -2848,6 +2753,8 @@ static Series zeta_impl(const Series& s, const Series& q) {
   auto shape = SeriesIterator::broadcast_shape(ss.sizes(), qq.sizes());
   auto sse = expand_impl(ss, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto qqe = expand_impl(qq, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
+  if (sse.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::Zeta, sse, dt, 0.0, &qqe);
+  require_host_(sse, "zeta");
   auto out = pluss::codem::factory::empty(shape, dt);
   const auto n = out.numel();
   for (std::int64_t i = 0; i < n; ++i) {
@@ -2856,46 +2763,6 @@ static Series zeta_impl(const Series& s, const Series& q) {
   return out;
 }
 
-static double airy_ai_scalar(double x) {
-  constexpr double ai0 = 0.355028053887817239260;
-  constexpr double aip0 = -0.258819403792806798405;
-  if (std::isnan(x)) return x;
-  if (std::isinf(x)) return std::numeric_limits<double>::quiet_NaN();
-  if (x > 103.892) return 0.0;
-
-  // The power series follows directly from Ai''(x) = x Ai(x). It is stable
-  // through the central interval; asymptotic forms avoid cancellation in the
-  // two tails.
-  if (x >= -8.0 && x <= 8.0) {
-    std::array<double, 192> c{};
-    c[0] = ai0;
-    c[1] = aip0;
-    for (std::size_t n = 1; n + 2 < c.size(); ++n) {
-      c[n + 2] = c[n - 1] /
-          (static_cast<double>(n + 2) * static_cast<double>(n + 1));
-    }
-    double value = c.back();
-    for (std::size_t n = c.size() - 1; n-- > 0;) value = value * x + c[n];
-    return value;
-  }
-
-  if (x > 0.0) {
-    const double z = 2.0 * x * std::sqrt(x) / 3.0;
-    const double inv_z = 1.0 / z;
-    const double correction = 1.0 - 5.0 * inv_z / 72.0 +
-        385.0 * inv_z * inv_z / 10368.0;
-    return std::exp(-z) * correction /
-        (2.0 * std::sqrt(kPi) * std::pow(x, 0.25));
-  }
-
-  const double ax = -x;
-  const double z = 2.0 * ax * std::sqrt(ax) / 3.0;
-  const double phase = z + kPi / 4.0;
-  const double inv_z = 1.0 / z;
-  return (std::sin(phase) * (1.0 - 385.0 * inv_z * inv_z / 10368.0) -
-          std::cos(phase) * 5.0 * inv_z / 72.0) /
-      (std::sqrt(kPi) * std::pow(ax, 0.25));
-}
 
 static double airy_ai_prime_scalar(double x) {
   if (!std::isfinite(x)) return std::numeric_limits<double>::quiet_NaN();
@@ -2905,252 +2772,15 @@ static double airy_ai_prime_scalar(double x) {
 }
 
 static Series airy_impl(const Series& self) {
+  if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::Airy, self, compat_real_dtype_for_(self));
   return unary_f64_impl(self, [](double x) { return airy_ai_scalar(x); });
 }
 
 
-// Bessel functions of real order for x > 0 and order >= 0: Temme's series below x = 2, Steed's continued fractions above
-// (J, Y and I, K together), and the Hankel expansion for very large x.
-namespace bessel_detail_ {
-constexpr double kEps = 1e-16;
-constexpr double kTiny = 1e-300;
-constexpr double kXmin = 2.0;
-constexpr int kMaxIt = 100000;
 
-// 1/Gamma(1 + mu) and 1/Gamma(1 - mu) and the two combinations that stay finite as mu -> 0 (|mu| <= 1/2).
-struct Gam { double gam1, gam2, gampl, gammi; };
-static Gam gam_pair_(double mu) {
-  Gam g;
-  g.gampl = 1.0 / std::tgamma(1.0 + mu);
-  g.gammi = 1.0 / std::tgamma(1.0 - mu);
-  g.gam2 = 0.5 * (g.gammi + g.gampl);
-  if (std::abs(mu) < 0.1) {  // coefficients of 1 / Gamma(z): c2, c4, c6, c8, c10, c12
-    const double m2 = mu * mu;
-    g.gam1 = -(0.57721566490153286061 + m2 * (-0.042002635034095235 + m2 * (-0.042197734555544337 + m2 * (0.0072189432466630995 +
-              m2 * (-0.00021524167411495097 + m2 * (-0.000020134854780788239))))));
-  } else {
-    g.gam1 = (g.gammi - g.gampl) / (2.0 * mu);
-  }
-  return g;
-}
 
-static void jy_(double x, double xnu, double& rj, double& ry) {
-  const double pi = 3.14159265358979323846;
-  if (x > std::max(2000.0, 4.0 * xnu * xnu)) {  // Hankel expansion
-    const double mu4 = 4.0 * xnu * xnu;
-    double term = 1.0, P = 1.0, Q = 0.0;
-    for (int k = 1; k < 60; ++k) {
-      const double odd = 2.0 * k - 1.0;
-      const double next = term * (mu4 - odd * odd) / (k * 8.0 * x);
-      if (std::abs(next) > std::abs(term) && k > 2) break;
-      term = next;
-      const int r = k % 4;  // powers of i
-      if (r == 1) Q += term; else if (r == 2) P -= term; else if (r == 3) Q -= term; else P += term;
-      if (std::abs(term) < kEps) break;
-    }
-    const double chi = x - (0.5 * xnu + 0.25) * pi;
-    const double amp = std::sqrt(2.0 / (pi * x));
-    rj = amp * (P * std::cos(chi) - Q * std::sin(chi));
-    ry = amp * (P * std::sin(chi) + Q * std::cos(chi));
-    return;
-  }
-  const int nl = (x < kXmin ? static_cast<int>(xnu + 0.5) : std::max(0, static_cast<int>(xnu - x + 1.5)));
-  const double xmu = xnu - nl, xmu2 = xmu * xmu;
-  const double xi = 1.0 / x, xi2 = 2.0 * xi, w = xi2 / pi;
-  int isign = 1;
-  double h = xnu * xi; if (h < kTiny) h = kTiny;
-  double b = xi2 * xnu, d = 0.0, c = h, del;
-  for (int i = 1; i <= kMaxIt; ++i) {
-    b += xi2; d = b - d; if (std::abs(d) < kTiny) d = kTiny;
-    c = b - 1.0 / c; if (std::abs(c) < kTiny) c = kTiny;
-    d = 1.0 / d; del = c * d; h = del * h; if (d < 0.0) isign = -isign;
-    if (std::abs(del - 1.0) < kEps) break;
-  }
-  double rjl = isign * kTiny, rjpl = h * rjl;
-  const double rjl1 = rjl;
-  double fact = xnu * xi;
-  for (int l = nl; l >= 1; --l) {
-    const double rjtemp = fact * rjl + rjpl; fact -= xi; rjpl = fact * rjtemp - rjl; rjl = rjtemp;
-  }
-  if (rjl == 0.0) rjl = kEps;
-  const double f = rjpl / rjl;
-  double rjmu, rymu, rymup, ry1;
-  if (x < kXmin) {
-    const double x2 = 0.5 * x, pimu = pi * xmu;
-    const double fct = (std::abs(pimu) < kEps ? 1.0 : pimu / std::sin(pimu));
-    double dd = -std::log(x2); double e = xmu * dd;
-    const double fact2 = (std::abs(e) < kEps ? 1.0 : std::sinh(e) / e);
-    const Gam g = gam_pair_(xmu);
-    double ff = 2.0 / pi * fct * (g.gam1 * std::cosh(e) + g.gam2 * fact2 * dd);
-    e = std::exp(e);
-    double p = e / (g.gampl * pi), q = 1.0 / (e * pi * g.gammi);
-    const double pimu2 = 0.5 * pimu;
-    const double fact3 = (std::abs(pimu2) < kEps ? 1.0 : std::sin(pimu2) / pimu2);
-    const double r = pi * pimu2 * fact3 * fact3;
-    double cc = 1.0; dd = -x2 * x2;
-    double sum = ff + r * q, sum1 = p;
-    for (int i = 1; i <= kMaxIt; ++i) {
-      ff = (i * ff + p + q) / (i * i - xmu2); cc *= (dd / i); p /= (i - xmu); q /= (i + xmu);
-      const double dl = cc * (ff + r * q); sum += dl;
-      const double dl1 = cc * p - i * dl; sum1 += dl1;
-      if (std::abs(dl) < (1.0 + std::abs(sum)) * kEps) break;
-    }
-    rymu = -sum; ry1 = -sum1 * xi2; rymup = xmu * xi * rymu - ry1;
-    rjmu = w / (rymup - f * rymu);
-  } else {
-    double a = 0.25 - xmu2, p = -0.5 * xi, q = 1.0;
-    const double br = 2.0 * x; double bi = 2.0;
-    double fct = a * xi / (p * p + q * q);
-    double cr = br + q * fct, ci = bi + p * fct, den = br * br + bi * bi;
-    double dr = br / den, di = -bi / den;
-    double dlr = cr * dr - ci * di, dli = cr * di + ci * dr;
-    double temp = p * dlr - q * dli; q = p * dli + q * dlr; p = temp;
-    for (int i = 2; i <= kMaxIt; ++i) {
-      a += 2 * (i - 1); bi += 2.0;
-      dr = a * dr + br; di = a * di + bi;
-      if (std::abs(dr) + std::abs(di) < kTiny) dr = kTiny;
-      fct = a / (cr * cr + ci * ci); cr = br + cr * fct; ci = bi - ci * fct;
-      if (std::abs(cr) + std::abs(ci) < kTiny) cr = kTiny;
-      den = dr * dr + di * di; dr /= den; di /= -den;
-      dlr = cr * dr - ci * di; dli = cr * di + ci * dr;
-      temp = p * dlr - q * dli; q = p * dli + q * dlr; p = temp;
-      if (std::abs(dlr - 1.0) + std::abs(dli) < kEps) break;
-    }
-    const double gam = (p - f) / q;
-    rjmu = std::sqrt(w / ((p - f) * gam + q));
-    rjmu = std::copysign(rjmu, rjl);
-    rymu = rjmu * gam; rymup = rymu * (p + q / gam); ry1 = xmu * xi * rymu - rymup;
-  }
-  rj = rjl1 * (rjmu / rjl);
-  for (int i = 1; i <= nl; ++i) { const double rytemp = (xmu + i) * xi2 * ry1 - rymu; rymu = ry1; ry1 = rytemp; }
-  ry = rymu;
-}
 
-static void ik_(double x, double xnu, double& ri, double& rk) {
-  const double pi = 3.14159265358979323846;
-  const int nl = static_cast<int>(xnu + 0.5);
-  const double xmu = xnu - nl, xmu2 = xmu * xmu;
-  const double xi = 1.0 / x, xi2 = 2.0 * xi;
-  double h = xnu * xi; if (h < kTiny) h = kTiny;
-  double b = xi2 * xnu, d = 0.0, c = h;
-  for (int i = 1; i <= kMaxIt; ++i) {
-    b += xi2; d = 1.0 / (b + d); c = b + 1.0 / c;
-    const double del = c * d; h = del * h;
-    if (std::abs(del - 1.0) < kEps) break;
-  }
-  double ril = kTiny, ripl = h * ril;
-  const double ril1 = ril;
-  double fact = xnu * xi;
-  for (int l = nl; l >= 1; --l) {
-    const double ritemp = fact * ril + ripl; fact -= xi; ripl = fact * ritemp + ril; ril = ritemp;
-  }
-  const double f = ripl / ril;
-  double rkmu, rk1;
-  if (x < kXmin) {
-    const double x2 = 0.5 * x, pimu = pi * xmu;
-    const double fct = (std::abs(pimu) < kEps ? 1.0 : pimu / std::sin(pimu));
-    double dd = -std::log(x2); double e = xmu * dd;
-    const double fact2 = (std::abs(e) < kEps ? 1.0 : std::sinh(e) / e);
-    const Gam g = gam_pair_(xmu);
-    double ff = fct * (g.gam1 * std::cosh(e) + g.gam2 * fact2 * dd);
-    double sum = ff; e = std::exp(e);
-    double p = 0.5 * e / g.gampl, q = 0.5 / (e * g.gammi), cc = 1.0; dd = x2 * x2;
-    double sum1 = p;
-    for (int i = 1; i <= kMaxIt; ++i) {
-      ff = (i * ff + p + q) / (i * i - xmu2); cc *= (dd / i); p /= (i - xmu); q /= (i + xmu);
-      const double dl = cc * ff; sum += dl;
-      sum1 += cc * (p - i * ff);
-      if (std::abs(dl) < std::abs(sum) * kEps) break;
-    }
-    rkmu = sum; rk1 = sum1 * xi2;
-  } else {
-    double bb = 2.0 * (1.0 + x), dd = 1.0 / bb, hh = dd, delh = dd, q1 = 0.0, q2 = 1.0;
-    const double a1 = 0.25 - xmu2;
-    double q = a1, cc = a1, a = -a1, s = 1.0 + q * delh;
-    for (int i = 2; i <= kMaxIt; ++i) {
-      a -= 2 * (i - 1); cc = -a * cc / i;
-      const double qnew = (q1 - bb * q2) / a; q1 = q2; q2 = qnew; q += cc * qnew;
-      bb += 2.0; dd = 1.0 / (bb + a * dd); delh = (bb * dd - 1.0) * delh; hh += delh;
-      const double dels = q * delh; s += dels;
-      if (std::abs(dels / s) < kEps) break;
-    }
-    hh = a1 * hh;
-    rkmu = std::sqrt(pi / (2.0 * x)) * std::exp(-x) / s;
-    rk1 = rkmu * (xmu + x + 0.5 - hh) * xi;
-  }
-  const double rkmup = xmu * xi * rkmu - rk1;
-  const double rimu = xi / (f * rkmu - rkmup);
-  ri = (rimu * ril1) / ril;
-  for (int i = 1; i <= nl; ++i) { const double rktemp = (xmu + i) * xi2 * rk1 + rkmu; rkmu = rk1; rk1 = rktemp; }
-  rk = rkmu;
-}
-}  // namespace bessel_detail_
 
-// J, Y, I, K of real order for x > 0; negative orders through the reflection formulas.
-static double bessel_real_order_(char kind, double nu, double x) {
-  const double pi = 3.14159265358979323846;
-  const double mu = std::abs(nu);
-  if (kind == 'j' || kind == 'y') {
-    double j, y;
-    bessel_detail_::jy_(x, mu, j, y);
-    if (nu >= 0.0) return kind == 'j' ? j : y;
-    const double c = std::cos(mu * pi), s = std::sin(mu * pi);
-    return kind == 'j' ? c * j - s * y : s * j + c * y;
-  }
-  double i, k;
-  bessel_detail_::ik_(x, mu, i, k);
-  if (kind == 'k') return k;
-  if (nu >= 0.0) return i;
-  return i + 2.0 / pi * std::sin(mu * pi) * k;
-}
-
-static double bessel_j_series(double nu, double x) {
-  const double rounded = std::nearbyint(nu);
-  if (std::abs(nu - rounded) <= 1e-12 &&
-      rounded >= static_cast<double>(std::numeric_limits<int>::min()) &&
-      rounded <= static_cast<double>(std::numeric_limits<int>::max())) {
-    return ::jn(static_cast<int>(rounded), x);
-  }
-  if (std::isnan(x) || x < 0.0) return std::numeric_limits<double>::quiet_NaN();
-  if (x == 0.0) return nu == 0.0 ? 1.0 : (nu > 0.0 ? 0.0 : std::numeric_limits<double>::infinity());
-  if (std::isinf(x)) return 0.0;
-  return bessel_real_order_('j', nu, x);
-}
-
-static double bessel_i_series(double nu, double x) {
-  const double rounded = std::nearbyint(nu);
-  const bool integer_order = std::abs(nu - rounded) <= 1e-12;
-  if (x < 0.0 && !integer_order) return std::numeric_limits<double>::quiet_NaN();
-  const double effective_order = integer_order ? std::abs(rounded) : nu;
-  if (x == 0.0) return effective_order == 0.0 ? 1.0
-      : (effective_order > 0.0 ? 0.0 : std::numeric_limits<double>::infinity());
-  const double ax = std::abs(x);
-  if (std::isinf(ax)) return (x < 0.0 && (static_cast<long long>(std::llround(rounded)) & 1LL)) ? -std::numeric_limits<double>::infinity() : std::numeric_limits<double>::infinity();
-  if (ax >= 2.0) {
-    double r = bessel_real_order_('i', effective_order, ax);
-    if (x < 0.0 && (static_cast<long long>(std::llround(rounded)) & 1LL)) r = -r;
-    return r;
-  }
-  double term = std::pow(0.5 * ax, effective_order) /
-      std::tgamma(effective_order + 1.0);
-  double acc = term;
-  const double quarter_x2 = 0.25 * ax * ax;
-  for (int m = 1; m < 512; ++m) {
-    term *= quarter_x2 /
-        (static_cast<double>(m) * (static_cast<double>(m) + effective_order));
-    acc += term;
-    if (std::abs(term) <= std::abs(acc) * 4.0 * std::numeric_limits<double>::epsilon()) break;
-  }
-  if (x < 0.0 && (static_cast<long long>(std::llround(rounded)) & 1LL)) acc = -acc;
-  return acc;
-}
-
-static double bessel_k_integral(double nu, double x) {
-  if (std::isnan(x) || x < 0.0) return std::numeric_limits<double>::quiet_NaN();
-  if (x == 0.0) return std::numeric_limits<double>::infinity();
-  if (std::isinf(x)) return 0.0;
-  return bessel_real_order_('k', nu, x);
-}
 
 static Series cast_like_(const Series& value, const Series& like);
 static Series pdf_impl(const Series& self, double mean, double std);
@@ -3198,6 +2828,10 @@ static void bind_normal_stat_backward_(
 
 static Series bessel_impl(const Series& self, double order, std::string_view kind) {
   PLUSS_CHECK(std::isfinite(order), "bessel: order must be finite");
+  if (self.platform() == Platform::CUDA && (kind == "j" || kind == "y" || kind == "i" || kind == "k")) {
+    const auto op = kind == "j" ? native::cuda::Special::BesselJ : kind == "y" ? native::cuda::Special::BesselY : kind == "i" ? native::cuda::Special::BesselI : native::cuda::Special::BesselK;
+    return special_cuda_(op, self, compat_real_dtype_for_(self), order);
+  }
   const double nu = order;
   if (kind == "j") {
     return unary_f64_impl(self, [nu](double x) { return bessel_j_series(nu, x); });
@@ -3319,6 +2953,7 @@ static void bind_mov_backward_(
   link->op_name = "mov";
   link->parents = {self};
   link->propagate = [self, window, dim, kind](const Series& out_sens) {
+    require_host_(self, "moving-window backward");
     const Series x = self.to(Platform::CPU).to(ScalarType::Float64).contiguous();
     const Series incoming = out_sens.to(Platform::CPU).to(ScalarType::Float64).contiguous();
     Series grad = pluss::codem::factory::zeros(self.sizes(), ScalarType::Float64);
@@ -3586,6 +3221,11 @@ static Series cdist_impl(const Series& a, const Series& b, double p = 2.0) {
 
 enum class TrigXform { Dct, Idct, Dst, Idst };
 
+// GPU versions defined further down, next to the sorting helpers they use.
+static Series trig_device_(const Series& self, std::int64_t dim, TrigXform kind);
+static Series unwrap_device_(const Series& x, double discont, std::int64_t dim);
+static Series quantile_flat_device_(const Series& self, double q, bool ignore_nan);
+
 static void bind_trig_xform_backward_(
     const Series& out,
     const Series& self,
@@ -3599,6 +3239,7 @@ static void bind_trig_xform_backward_(
   link->parents = {self};
   link->propagate = [self, dim, kind](const Series& out_sens) {
     series_tape::DisableGrad no_grad;
+    require_host_(self, "DCT/DST backward");
     const Series incoming = out_sens.to(Platform::CPU).to(ScalarType::Float64).contiguous();
     Series grad = pluss::codem::factory::zeros(self.sizes(), ScalarType::Float64, Platform::CPU);
     const auto n = self.sizes()[(std::size_t)dim];
@@ -3649,26 +3290,17 @@ static void bind_trig_xform_backward_(
   series_tape::bind_source_link(out, std::move(link));
 }
 
-// Float64 host algorithms (MPS holds no float64): run `f` on the CPU, then hand the result back on MPS,
-// narrowing float64/complex128 results to float32/complex64.
-template <class F>
-static Series mps_host_bridge_(F&& f) {
-  Series r = pluss::series::undefined();
-  {
-    ops_internal::PlatformScope host_scope{Platform::CPU};
-    r = f();
-  }
-  if (r.scalar_type() == ScalarType::Float64) r = r.to(ScalarType::Float32);
-  else if (r.scalar_type() == ScalarType::Complex128) r = r.to(ScalarType::Complex64);
-  return r.to(Platform::MPS);
-}
 
 static Series trig_xform_impl(const Series& self, std::int64_t dim, TrigXform kind) {
-  if (self.platform() == Platform::MPS) return mps_host_bridge_([&] { return trig_xform_impl(self.to(Platform::CPU), dim, kind); });
   PLUSS_CHECK(!is_complex_dtype(self.scalar_type()),
               "dct/idct/dst/idst: complex input is not supported");
   dim = wrap_dim(dim, self.dim(), "dct/idct/dst/idst");
-  const Series cpu_input = self.to(Platform::CPU).to(ScalarType::Float64);
+  if (self.platform() != Platform::CPU) {
+    Series out = trig_device_(self, dim, kind);
+    bind_trig_xform_backward_(out, self, dim, kind);
+    return out;
+  }
+  const Series cpu_input = self.to(ScalarType::Float64);
   const auto native_kind = kind == TrigXform::Dct
       ? native::cpu::TrigTransformKind::Dct
       : kind == TrigXform::Idct
@@ -3683,19 +3315,35 @@ static Series trig_xform_impl(const Series& self, std::int64_t dim, TrigXform ki
   return out;
 }
 
+// The analytic signal along `d`: the spectrum with its negative frequencies removed and the positive ones doubled.
+static Series hilbert_on_(const Series& x, std::int64_t d) {
+  if (x.platform() == Platform::CPU) return native::cpu::hilbert_transform(x, d);
+  const std::int64_t n = x.size(d);
+  const Series k = pluss::codem::factory::arange(0.0, static_cast<double>(n), 1.0, ScalarType::Int64).to(x.platform()).to(ScalarType::Float32);
+  Series h = ops_internal::where(ops_internal::lt(k, scalar_like(k, static_cast<double>((n + 1) / 2))),
+                                 scalar_like(k, 2.0), scalar_like(k, 0.0));
+  Series once = ops_internal::eq(k, scalar_like(k, 0.0));
+  if (n % 2 == 0) once = ops_internal::logical_or(once, ops_internal::eq(k, scalar_like(k, static_cast<double>(n / 2))));
+  h = ops_internal::where(once, scalar_like(h, 1.0), h);
+  std::vector<std::int64_t> shape(static_cast<std::size_t>(x.dim()), 1);
+  shape[static_cast<std::size_t>(d)] = n;
+  const ScalarType wide = x.platform() == Platform::MPS ? ScalarType::Float32 : ScalarType::Float64;
+  const Series spectrum = fourier::fft(dtype_of(x.scalar_type()).is_complex() ? x : x.to(wide), n, d, "backward");
+  return fourier::ifft(ops_internal::mul(spectrum, h.reshape(shape).to(spectrum.scalar_type())), n, d, "backward");
+}
+
 static Series hilbert_impl(const Series& self, std::int64_t dim = -1) {
   const auto d = wrap_dim(dim, self.dim(), "hilbert");
   PLUSS_CHECK(self.size(d) > 0, "hilbert: transformed axis must be non-empty");
-  Series out = native::cpu::hilbert_transform(self.to(Platform::CPU), d);
-  if (self.platform() != Platform::CPU) out = out.to(self.platform());
+  Series out = hilbert_on_(self, d);
   if (series_tape::recording_enabled() && series_tape::tracks_slope(self)) {
     auto link = std::make_shared<series_tape::SourceLink>();
     link->op_name = "hilbert";
     link->parents = {self};
     link->propagate = [self, d](const Series& out_sens) {
       series_tape::DisableGrad no_grad;
-      Series grad = native::cpu::hilbert_transform(
-          out_sens.to(Platform::CPU).to(ScalarType::Complex128), d);
+      Series grad = hilbert_on_(
+          out_sens.to(self.platform() == Platform::MPS ? ScalarType::Complex64 : ScalarType::Complex128), d);
       if (!is_complex_dtype(self.scalar_type())) grad = ops_internal::real(grad);
       series_tape::accumulate_sensitivity(self, cast_like_(grad, self));
     };
@@ -3923,6 +3571,11 @@ static Series unwrap_impl(const Series& self, double discont = kPi, std::int64_t
   const auto dt = compat_real_dtype_for_(self);
   auto x = self.to(dt).contiguous();
   dim = wrap_dim(dim, x.dim(), "unwrap");
+  if (self.platform() != Platform::CPU) {
+    PLUSS_CHECK(!series_tape::recording_enabled() || !series_tape::tracks_slope(self),
+                pluss::codem::gpu_fallback::error_message(self.platform() == Platform::MPS ? "MPS" : "CUDA", "unwrap backward"));
+    return unwrap_device_(x, discont, dim);
+  }
   auto out = pluss::codem::factory::empty(x.sizes(), dt);
   const auto nd = x.dim();
   const auto n = x.sizes()[(std::size_t)dim];
@@ -4086,6 +3739,14 @@ static Series nextafter_impl(const Series& self, const Series& other) {
     return out;
   }
 #endif
+  if (self.platform() == Platform::CUDA) {
+    const bool single = self.scalar_type() == ScalarType::Float32 && other.scalar_type() == ScalarType::Float32;
+    const auto shape = SeriesIterator::broadcast_shape(self.sizes(), other.sizes());
+    const std::span<const std::int64_t> sizes(shape.data(), shape.size());
+    const Series a = expand_impl(self, sizes), b = expand_impl(other, sizes);
+    return special_cuda_(single ? native::cuda::Special::NextAfterF : native::cuda::Special::NextAfter, a,
+                         single ? ScalarType::Float32 : ScalarType::Float64, 0.0, &b);
+  }
   // float32 inputs step in float32 (the neighbour one float32 ulp away), not in double.
   if (self.scalar_type() == ScalarType::Float32 && other.scalar_type() == ScalarType::Float32) {
     auto shape32 = SeriesIterator::broadcast_shape(self.sizes(), other.sizes());
@@ -4210,6 +3871,8 @@ static Series bitshift_series_impl(const Series& self, const Series& other, bool
   auto shape = SeriesIterator::broadcast_shape(a.sizes(), b.sizes());
   auto aa = expand_impl(a, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto bb = expand_impl(b, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
+  if (aa.platform() == Platform::CUDA) return integer_cuda_(left ? native::cuda::Integer::ShiftLeft : native::cuda::Integer::ShiftRight, aa, bb).to(self.scalar_type());
+  require_host_(aa, "bitshift");
   auto out = pluss::codem::factory::empty(shape, ScalarType::Int64);
   const auto n = out.numel();
   const auto* ap = reinterpret_cast<const std::int64_t*>(aa.raw_data());
@@ -4233,6 +3896,8 @@ static Series gcd_impl(const Series& self, const Series& other) {
   auto shape = SeriesIterator::broadcast_shape(a.sizes(), b.sizes());
   auto aa = expand_impl(a, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto bb = expand_impl(b, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
+  if (aa.platform() == Platform::CUDA) return integer_cuda_(native::cuda::Integer::Gcd, aa, bb).to(promote_types(self.scalar_type(), other.scalar_type()));
+  require_host_(aa, "gcd");
   auto out = pluss::codem::factory::empty(shape, ScalarType::Int64);
   const auto n = out.numel();
   const auto* ap = reinterpret_cast<const std::int64_t*>(aa.raw_data());
@@ -4252,6 +3917,8 @@ static Series lcm_impl(const Series& self, const Series& other) {
   auto shape = SeriesIterator::broadcast_shape(a.sizes(), b.sizes());
   auto aa = expand_impl(a, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto bb = expand_impl(b, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
+  if (aa.platform() == Platform::CUDA) return integer_cuda_(native::cuda::Integer::Lcm, aa, bb).to(promote_types(self.scalar_type(), other.scalar_type()));
+  require_host_(aa, "lcm");
   auto out = pluss::codem::factory::empty(shape, ScalarType::Int64);
   const auto n = out.numel();
   const auto* ap = reinterpret_cast<const std::int64_t*>(aa.raw_data());
@@ -4305,7 +3972,7 @@ static ScalarType float_power_dtype_(ScalarType a, ScalarType b) {
   return ScalarType::Float64;
 }
 static Series float_power_impl_(const Series& a, const Series& b) {
-  if (a.platform() == Platform::MPS) return mps_host_bridge_([&] { return float_power_impl_(a.to(Platform::CPU), b.to(Platform::CPU)); });
+  if (a.platform() == Platform::MPS) require_host_(a, "float_power");  // it computes in float64, which MPS does not have
   const auto dt = float_power_dtype_(a.scalar_type(), b.scalar_type());
   return ops_internal::pow(a.to(dt), b.to(dt));
 }
@@ -4371,9 +4038,8 @@ static Series floor_divide_impl_(const Series& a, const Series& b) {
 }
 
 static Series sinc_impl(const Series& self) {
-  return unary_special_impl_(self, [](double x) {
-    return x == 0.0 ? 1.0 : std::sin(kPi * x) / (kPi * x);
-  });
+  if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::Sinc, self, special_real_dtype_for_(self));
+  return unary_special_impl_(self, [](double x) { return special::sinc_scalar(x); });
 }
 
 // ATen's lerp: a + w (b - a) for |w| < 0.5, otherwise b - (b - a)(1 - w), so that w = 1 gives exactly b even when a is infinite.
@@ -4415,11 +4081,17 @@ static Series hardshrink_backward_impl(const Series& grad_out, const Series& inp
 }
 
 static Series heaviside_impl(const Series& self, const Series& values) {
-  if (self.platform() == Platform::MPS) return mps_host_bridge_([&] { return heaviside_impl(self.to(Platform::CPU), values.to(Platform::CPU)); });
   PLUSS_CHECK(!is_complex_dtype(self.scalar_type()) && !is_complex_dtype(values.scalar_type()),
               "heaviside: complex inputs are not supported");
   PLUSS_CHECK(self.scalar_type() == values.scalar_type(),
               "heaviside: receiver and values must have the same dtype");
+  if (self.platform() != Platform::CPU) {
+    const Series step = ops_internal::where(
+        ops_internal::gt(self, scalar_like(self, 0.0)), scalar_like(self, 1.0),
+        ops_internal::where(ops_internal::lt(self, scalar_like(self, 0.0)), scalar_like(self, 0.0),
+                            ops_internal::where(ops_internal::isnan(self), self, values)));
+    return step.contiguous();
+  }
   auto x = self.to(ScalarType::Float64);
   auto v = values.to(ScalarType::Float64);
   auto shape = SeriesIterator::broadcast_shape(x.sizes(), v.sizes());
@@ -4448,7 +4120,20 @@ static Series aminmax_impl(const Series& self) {
 }
 
 static Series logcumsumexp_impl(const Series& self, std::int64_t dim) {
-  if (self.platform() == Platform::MPS) return mps_host_bridge_([&] { return logcumsumexp_impl(self.to(Platform::CPU), dim); });
+  if (self.platform() != Platform::CPU) {
+    if (self.dim() == 0 || self.numel() == 0) return self.clone();
+    const std::int64_t d = wrap_dim(dim, self.dim(), "logcumsumexp");
+    PLUSS_CHECK(!series_tape::recording_enabled() || !series_tape::tracks_slope(self),
+                pluss::codem::gpu_fallback::error_message(self.platform() == Platform::MPS ? "MPS" : "CUDA",
+                                                          "logcumsumexp backward"));
+    Series r = self.contiguous();
+    const std::int64_t n = r.size(d);
+    for (std::int64_t step = 1; step < n; step *= 2) {
+      const Series head = r.slice(d, 0, step).contiguous();
+      r = head.unite({ops_internal::logaddexp(r.slice(d, step, n).contiguous(), r.slice(d, 0, n - step).contiguous())}, d);
+    }
+    return r;
+  }
   const Series x = self.to(ScalarType::Float64);
   if (x.dim() == 0 || x.numel() == 0) return self.clone();
   const std::int64_t d = wrap_dim(dim, x.dim(), "logcumsumexp");
@@ -4504,7 +4189,8 @@ static Series quantile_flat_impl(const Series& self, double q, bool ignore_nan) 
   PLUSS_CHECK(q >= 0.0 && q <= 1.0, "quantile: q must be between 0 and 1");
   PLUSS_CHECK(dtype_of(self.scalar_type()).is_floating(),
               "quantile: input must have a floating dtype");
-  auto x = self.to(Platform::CPU).to(ScalarType::Float64).flatten(0, -1);
+  if (self.platform() != Platform::CPU) return quantile_flat_device_(self, q, ignore_nan);
+  auto x = self.to(ScalarType::Float64).flatten(0, -1);
   const auto n = x.numel();
   PLUSS_CHECK(n > 0, "quantile: input must be non-empty");
   const Series host = x.contiguous();
@@ -4600,8 +4286,166 @@ static Series median_dim_device_(const Series& self, std::int64_t dim, bool keep
   return bind_selection_permutation_backward_(std::move(out), self, index, dim, ignore_nan ? "nanmedian" : "median");
 }
 
+// 0, 1, ... n-1 laid along `dim` of a `rank`-dimensional Series, on `platform`.
+static Series positions_along_(std::int64_t n, std::int64_t dim, std::int64_t rank, Platform platform) {
+  std::vector<std::int64_t> shape(static_cast<std::size_t>(rank), 1);
+  shape[static_cast<std::size_t>(dim)] = n;
+  return pluss::codem::factory::arange(0.0, static_cast<double>(n), 1.0, ScalarType::Int64).to(platform).reshape(shape);
+}
+
+// Running maximum (or minimum) along `dim` on the GPU: each pass doubles the span every element has seen. A NaN is
+// carried forward, as the CPU loop does.
+static Series running_extreme_(const Series& x, std::int64_t dim, bool is_max) {
+  series_tape::DisableGrad no_grad;
+  Series r = x.contiguous();
+  const std::int64_t n = r.size(dim);
+  for (std::int64_t s = 1; s < n; s *= 2) {
+    const Series head = r.slice(dim, 0, s).contiguous();
+    const Series tail = r.slice(dim, s, n).contiguous();
+    const Series seen = r.slice(dim, 0, n - s).contiguous();
+    r = head.unite({is_max ? ops_internal::maximum(tail, seen) : ops_internal::minimum(tail, seen)}, dim);
+  }
+  return r;
+}
+
+// Sorted values and where each came from, along `dim`.
+static std::pair<Series, Series> sorted_along_(const Series& x, std::int64_t dim) {
+  series_tape::DisableGrad no_grad;
+  const Series order = argsort_values_only(x, dim, /*descending=*/false, /*stable=*/true);
+  return {x.gather(dim, order), order};
+}
+
+// mode on the GPU: sort, number the run each element is in, and take the first of the longest runs (every NaN is a run of
+// its own). Returns the values and the position in `x` of each, with `dim` kept.
+static std::pair<Series, Series> mode_device_(const Series& x, std::int64_t dim) {
+  series_tape::DisableGrad no_grad;
+  const std::int64_t n = x.size(dim);
+  const auto [sorted, order] = sorted_along_(x, dim);
+  const Series pos = ops_internal::add(positions_along_(n, dim, x.dim(), x.platform()),
+                                       pluss::codem::factory::zeros(x.sizes(), ScalarType::Int64).to(x.platform()));
+  Series starts = pos;
+  if (n > 1) {
+    const Series changed = ops_internal::where(
+        ops_internal::ne(sorted.slice(dim, 1, n).contiguous(), sorted.slice(dim, 0, n - 1).contiguous()),
+        pos.slice(dim, 1, n).contiguous(), scalar_like(pos.slice(dim, 1, n).contiguous(), 0.0));
+    starts = pos.slice(dim, 0, 1).contiguous().mul(0).unite({changed}, dim);
+  }
+  const Series length = ops_internal::sub(pos, running_extreme_(starts, dim, /*is_max=*/true));
+  const Series last = length.to(ScalarType::Int32).argmax(dim, true);
+  return {sorted.gather(dim, last), order.gather(dim, last)};
+}
+
+// quantile on the GPU, in the dtype of `self`: sort with NaN keyed to +inf and interpolate between the two neighbours.
+static Series quantile_flat_device_(const Series& self, double q, bool ignore_nan) {
+  const Series x = self.flatten(0, -1).contiguous();
+  const std::int64_t n = x.numel();
+  PLUSS_CHECK(n > 0, "quantile: input must be non-empty");
+  const Series nan_mask = ops_internal::isnan(x);
+  std::int64_t nans = 0;
+  {
+    const pluss::detail::ResultRead counting;
+    nans = ops_internal::sum(nan_mask.to(ScalarType::Int32)).item<std::int64_t>();
+  }
+  const std::int64_t valid = n - nans;
+  const Series none = pluss::codem::factory::full({}, std::numeric_limits<double>::quiet_NaN(), ScalarType::Float32)
+                          .to(self.platform()).to(self.scalar_type());
+  if ((!ignore_nan && nans > 0) || valid == 0) return none;
+  const Series keyed = ops_internal::where(nan_mask, scalar_like(x, std::numeric_limits<double>::infinity()), x);
+  const Series sorted = sort_values_only(keyed, 0, /*descending=*/false, /*stable=*/false);
+  const double rank = q * static_cast<double>(valid - 1);
+  const auto below_rank = static_cast<std::int64_t>(std::floor(rank));
+  const auto above_rank = static_cast<std::int64_t>(std::ceil(rank));
+  const Series below = sorted.select(0, below_rank);
+  if (below_rank == above_rank) return below;
+  const Series above = sorted.select(0, above_rank);
+  const double weight = rank - static_cast<double>(below_rank);
+  return ops_internal::add(mul_scalar(below, 1.0 - weight), mul_scalar(above, weight));
+}
+
+// median of an integer or boolean Series on the GPU: the lower middle of the sorted values; 0 for nothing.
+static Series median_int_device_(const Series& self) {
+  series_tape::DisableGrad no_grad;
+  if (self.numel() == 0) return pluss::codem::factory::zeros({}, self.scalar_type()).to(self.platform());
+  const Series x = self.flatten(0, -1).contiguous();
+  return sort_values_only(x, 0, /*descending=*/false, /*stable=*/false).select(0, (x.numel() - 1) / 2).clone();
+}
+
+static Series median_int_device_(const Series& self, std::int64_t dim, bool keepdim) {
+  series_tape::DisableGrad no_grad;
+  if (self.dim() == 0) {
+    PLUSS_CHECK(dim == 0 || dim == -1, "median: dim out of range");
+    return self.clone();
+  }
+  dim = wrap_dim(dim, self.dim(), "median");
+  const std::int64_t n = self.size(dim);
+  PLUSS_CHECK(n > 0, "median: cannot reduce an empty dimension");
+  const Series sorted = sorted_along_(self.contiguous(), dim).first;
+  const Series out = sorted.slice(dim, (n - 1) / 2, (n - 1) / 2 + 1).contiguous();
+  return keepdim ? out : out.squeeze(dim);
+}
+
+// unwrap on the GPU: the corrections of the jumps, summed along `dim`.
+static Series unwrap_device_(const Series& x, double discont, std::int64_t dim) {
+  const std::int64_t n = x.size(dim);
+  if (n < 2) return x.clone();
+  const Series delta = ops_internal::sub(x.slice(dim, 1, n).contiguous(), x.slice(dim, 0, n - 1).contiguous());
+  const Series turn = scalar_like(delta, 2.0 * kPi);
+  Series wrapped = ops_internal::fmod(ops_internal::add(delta, scalar_like(delta, kPi)), turn);
+  wrapped = ops_internal::where(ops_internal::lt(wrapped, scalar_like(wrapped, 0.0)), ops_internal::add(wrapped, turn), wrapped);
+  wrapped = ops_internal::sub(wrapped, scalar_like(wrapped, kPi));
+  const Series forward = ops_internal::logical_and(ops_internal::eq(wrapped, scalar_like(wrapped, -kPi)),
+                                                   ops_internal::gt(delta, scalar_like(delta, 0.0)));
+  wrapped = ops_internal::where(forward, scalar_like(wrapped, kPi), wrapped);
+  Series correction = ops_internal::sub(wrapped, delta);
+  correction = ops_internal::where(ops_internal::lt(ops_internal::abs(delta), scalar_like(delta, discont)),
+                                   scalar_like(correction, 0.0), correction);
+  const Series first = x.slice(dim, 0, 1).contiguous();
+  const Series offsets = ops_internal::mul(first, scalar_like(first, 0.0)).unite({correction.cumsum(dim, false)}, dim);
+  return ops_internal::add(x, offsets);
+}
+
+// DCT/DST on the GPU: the input times the basis matrix, the same rows the CPU kernel tabulates.
+static Series trig_device_(const Series& self, std::int64_t dim, TrigXform kind) {
+  series_tape::DisableGrad no_grad;
+  const ScalarType dt = self.platform() == Platform::MPS ? ScalarType::Float32 : ScalarType::Float64;
+  Series x = self.to(dt);
+  const std::int64_t n = x.size(dim);
+  if (n == 0 || x.numel() == 0) return x.clone();
+  const std::int64_t last = x.dim() - 1;
+  if (dim != last) x = x.transpose(dim, last);
+  x = x.contiguous();
+  const std::vector<std::int64_t> shape(x.sizes().begin(), x.sizes().end());
+  const Series index = pluss::codem::factory::arange(0.0, static_cast<double>(n), 1.0, ScalarType::Int64).to(self.platform()).to(dt);
+  const Series k = index.reshape(std::vector<std::int64_t>{n, 1});
+  const Series t = index.reshape(std::vector<std::int64_t>{1, n});
+  const double step = kPi / static_cast<double>(n);
+  Series basis = pluss::series::undefined();
+  if (kind == TrigXform::Dct) {
+    basis = ops_internal::cos(mul_scalar(ops_internal::mul(add_scalar(t, 0.5), k), step));
+  } else if (kind == TrigXform::Dst) {
+    basis = ops_internal::sin(mul_scalar(ops_internal::mul(add_scalar(t, 0.5), add_scalar(k, 1.0)), step));
+  } else if (kind == TrigXform::Idct) {
+    basis = ops_internal::cos(mul_scalar(ops_internal::mul(add_scalar(k, 0.5), t), step));
+    basis = ops_internal::where(ops_internal::eq(t, scalar_like(t, 0.0)), scalar_like(basis, 0.5), basis);
+  } else {
+    basis = ops_internal::sin(mul_scalar(ops_internal::mul(add_scalar(k, 0.5), add_scalar(t, 1.0)), step));
+    basis = ops_internal::where(ops_internal::eq(t, scalar_like(t, static_cast<double>(n - 1))),
+                                mul_scalar(basis, 0.5), basis);
+  }
+  Series out = x.reshape(std::vector<std::int64_t>{-1, n}).matmul(basis.transpose(0, 1).contiguous());
+  if (kind == TrigXform::Idct || kind == TrigXform::Idst) out = mul_scalar(out, 2.0 / static_cast<double>(n));
+  out = out.reshape(shape);
+  return dim != last ? out.transpose(dim, last).contiguous() : out;
+}
+
 static Series median_flat_impl(const Series& self, bool ignore_nan) {
-  if (self.platform() == Platform::MPS) return median_flat_device_(self, ignore_nan);
+  if (self.platform() != Platform::CPU) {
+    if (self.numel() == 0) {
+      return pluss::codem::factory::full({}, std::numeric_limits<double>::quiet_NaN(), ScalarType::Float32)
+          .to(self.platform()).to(self.scalar_type());
+    }
+    return median_flat_device_(self, ignore_nan);
+  }
   PLUSS_CHECK(dtype_of(self.scalar_type()).is_floating(),
               "median: input must have a floating dtype");
   const Series x = self.to(ScalarType::Float64).flatten(0, -1);
@@ -4648,7 +4492,11 @@ static Series median_dim_impl(
     std::int64_t dim,
     bool keepdim,
     bool ignore_nan) {
-  if (self.platform() == Platform::MPS) return median_dim_device_(self, dim, keepdim, ignore_nan);
+  if (self.platform() != Platform::CPU && self.dim() == 0) {
+    PLUSS_CHECK(dim == 0 || dim == -1, "median: dim out of range");
+    return self.clone();
+  }
+  if (self.platform() != Platform::CPU) return median_dim_device_(self, dim, keepdim, ignore_nan);
   PLUSS_CHECK(dtype_of(self.scalar_type()).is_floating(),
               "median: input must have a floating dtype");
   const Series x = self.to(ScalarType::Float64).contiguous();
@@ -4700,12 +4548,9 @@ static Series median_dim_impl(
 }
 
 static Series mode_flat_impl(const Series& self) {
-  if (self.platform() == Platform::MPS) {
-    Series r = pluss::series::undefined(); {
-      ops_internal::PlatformScope host_scope{Platform::CPU};
-      r = mode_flat_impl(self.to(Platform::CPU));
-    }
-    return r.to(self.scalar_type()).to(Platform::MPS);
+  if (self.platform() != Platform::CPU) {
+    PLUSS_CHECK(self.numel() > 0, "mode: cannot reduce an empty Series");
+    return mode_device_(self.flatten(0, -1).contiguous(), 0).first.reshape(std::vector<std::int64_t>{});
   }
   auto x = self.to(ScalarType::Float64).flatten(0, -1).contiguous();
   const auto n = x.numel();
@@ -4756,6 +4601,16 @@ static Series mode_flat_impl(const Series& self) {
 }
 
 static Series mode_dim_impl(const Series& self, std::int64_t dim, bool keepdim) {
+  if (self.platform() != Platform::CPU) {
+    dim = wrap_dim(dim, self.dim(), "mode");
+    PLUSS_CHECK(self.size(dim) > 0, "mode: cannot reduce an empty dimension");
+    auto [values, at] = mode_device_(self.contiguous(), dim);
+    if (!keepdim) {
+      values = values.squeeze(dim);
+      at = at.squeeze(dim);
+    }
+    return bind_selection_permutation_backward_(std::move(values), self, at, dim, "mode");
+  }
   auto x = self.to(ScalarType::Float64).contiguous();
   dim = wrap_dim(dim, x.dim(), "mode");
   const auto nd = x.dim();
@@ -4963,6 +4818,7 @@ static bool mps_native_topk_selection_enabled_() {
 }
 
 static std::pair<Series, bool> prepare_cpu_sort_input_(const Series& self) {
+  require_host_(self, "sort");
   auto cpu = self.to(Platform::CPU);
   if (cpu_sorting_kernel_supports_dtype_(cpu.scalar_type())) {
     return {cpu, false};
@@ -5073,6 +4929,9 @@ static bool mps_selection_cache_matches_(
 
 static Series sort_values_only_impl_(const Series& self, std::int64_t dim, bool descending, bool stable) {
   dim = wrap_dim(dim, self.dim(), "sort");
+  if (self.platform() == Platform::MPS && (self.numel() == 0 || self.dim() == 0)) {  // nothing to order
+    return self.clone();
+  }
   if (self.platform() == Platform::MPS) {
     static thread_local MpsSelectionCacheEntry cache{};
     if (mps_selection_cache_matches_(cache, self, dim, /*k=*/0, descending, stable, false)) {
@@ -5153,6 +5012,11 @@ static Series bind_selection_permutation_backward_(
 
 static Series topk_values_only_impl_(const Series& self, std::int64_t k, std::int64_t dim, bool largest, bool sorted) {
   dim = wrap_dim(dim, self.dim(), "topk");
+  if (self.platform() == Platform::MPS && (k == 0 || self.numel() == 0)) {  // nothing to pick
+    std::vector<std::int64_t> shape(self.sizes().begin(), self.sizes().end());
+    shape[static_cast<std::size_t>(dim)] = k;
+    return pluss::codem::factory::zeros(shape, self.scalar_type()).to(self.platform());
+  }
   if (self.platform() == Platform::MPS) {
     static thread_local MpsSelectionCacheEntry cache{};
     if (mps_selection_cache_matches_(cache, self, dim, k, largest, sorted, false)) {
@@ -5164,8 +5028,8 @@ static Series topk_values_only_impl_(const Series& self, std::int64_t k, std::in
     if (native_strict && self.scalar_type() != ScalarType::Float32) {
       throw_error("topk: strict native MPS route rejects cast-assisted dtype lane");
     }
-    if (native_enabled && native_topk_enabled && sorted && k > 0 &&
-        native::mps::supports_sort_selection(self, dim, /*stable=*/false)) {
+    // An unsorted topk may come back in any order, so the sorted kernel answers it too.
+    if (native_enabled && native_topk_enabled && native::mps::supports_sort_selection(self, dim, /*stable=*/false)) {
       try {
         Series out = native::mps::topk_with_indices(self, k, dim, largest).first;
         cache.valid = true;
@@ -5350,6 +5214,9 @@ static Series kthvalue_values_only(const Series& self, std::int64_t k, std::int6
 
 static Series argsort_values_only(const Series& self, std::int64_t dim, bool descending, bool stable) {
   dim = wrap_dim(dim, self.dim(), "argsort");
+  if (self.platform() == Platform::MPS && (self.numel() == 0 || self.dim() == 0)) {  // nothing to order
+    return pluss::codem::factory::zeros(self.sizes(), ScalarType::Int64).to(self.platform());
+  }
   if (self.platform() == Platform::MPS) {
     static thread_local MpsSelectionCacheEntry cache{};
     if (mps_selection_cache_matches_(cache, self, dim, /*k=*/0, descending, stable, true)) {
@@ -5360,7 +5227,7 @@ static Series argsort_values_only(const Series& self, std::int64_t dim, bool des
     if (native_strict && self.scalar_type() != ScalarType::Float32) {
       throw_error("argsort: strict native MPS route rejects cast-assisted dtype lane");
     }
-    if (native_enabled && !stable && native::mps::supports_sort_selection(self, dim, stable)) {
+    if (native_enabled && native::mps::supports_sort_selection(self, dim, stable)) {
       try {
         Series out = native::mps::argsort(self, dim, descending);
         cache.valid = true;
@@ -5774,6 +5641,15 @@ static Series diag_embed_from_1d(const Series& self, std::int64_t diagonal) {
   PLUSS_CHECK(v.dim() == 1, "diag_embed/diagflat: expected 1D after flatten");
   const auto n = v.numel();
   const auto side = n + std::llabs(diagonal);
+  if (self.platform() != Platform::CPU) {
+    const Series step = pluss::codem::factory::arange(0.0, static_cast<double>(n), 1.0, ScalarType::Int64).to(self.platform());
+    const Series index = add_scalar(mul_scalar(step, static_cast<double>(side)).to(ScalarType::Int64), 0.0)
+                             .to(ScalarType::Int64);
+    const std::int64_t first = (diagonal < 0 ? -diagonal : 0) * side + (diagonal > 0 ? diagonal : 0);
+    const Series at = ops_internal::add(ops_internal::add(index, step), scalar_like(step, static_cast<double>(first)));
+    const Series base = pluss::codem::factory::zeros({side * side}, v.scalar_type()).to(self.platform());
+    return ops_internal::scatter(base, 0, at.to(ScalarType::Int64), v).reshape(std::vector<std::int64_t>{side, side});
+  }
   auto out = pluss::codem::factory::zeros({side, side}, v.scalar_type());
   const auto row0 = diagonal < 0 ? -diagonal : 0;
   const auto col0 = diagonal > 0 ? diagonal : 0;
@@ -5824,12 +5700,12 @@ static Series diag_embed_nd_(const Series& self, std::int64_t offset, std::int64
   std::vector<std::int64_t> plane_shape = batch;
   plane_shape.push_back(side);
   plane_shape.push_back(side);
-  auto idx = pluss::codem::factory::empty({n}, ScalarType::Int64);
-  auto* ip = reinterpret_cast<std::int64_t*>(idx.raw_data());
-  for (std::int64_t i = 0; i < n; ++i) ip[i] = (row0 + i) * side + (col0 + i);
+  const Series idx = pluss::codem::factory::arange(static_cast<double>(row0 * side + col0),
+                                                   static_cast<double>(row0 * side + col0 + n * (side + 1)),
+                                                   static_cast<double>(side + 1), ScalarType::Int64);
   std::vector<std::int64_t> idx_view(static_cast<std::size_t>(self.dim()), 1);
   idx_view.back() = n;
-  const Series index = idx.to(self.platform()).reshape(idx_view)
+  const Series index = idx.slice(0, 0, n).to(self.platform()).reshape(idx_view)
                            .expand(std::span<const std::int64_t>(self.sizes().data(), self.sizes().size()), true)
                            .contiguous();
   const Series base = pluss::codem::factory::zeros(flat_shape, self.scalar_type()).to(self.platform());
@@ -5896,6 +5772,23 @@ static void bind_cum_extrema_backward_(
   link->op_name = is_max ? "cummax" : "cummin";
   link->parents = {self};
   link->propagate = [self, dim, is_max](const Series& out_sens) {
+    if (self.platform() != Platform::CPU) {
+      // each output passes its gradient to the latest element that set the running extreme it reads
+      const std::int64_t d = wrap_dim(dim, self.dim(), is_max ? "cummax" : "cummin");
+      Series at = pluss::series::undefined();
+      {
+        series_tape::DisableGrad no_grad;
+        const Series x = self.contiguous();
+        const Series sets = ops_internal::logical_or(ops_internal::eq(x, running_extreme_(x, d, is_max)),
+                                                     ops_internal::isnan(x));
+        const Series pos = ops_internal::add(positions_along_(x.size(d), d, x.dim(), x.platform()),
+                                             pluss::codem::factory::zeros(x.sizes(), ScalarType::Int64).to(x.platform()));
+        at = running_extreme_(ops_internal::where(sets, pos, scalar_like(pos, 0.0)), d, /*is_max=*/true);
+      }
+      const Series zero = pluss::codem::factory::zeros(self.sizes(), self.scalar_type()).to(self.platform());
+      series_tape::accumulate_sensitivity(self, ops_internal::scatter_add(zero, d, at, out_sens.to(self.scalar_type())));
+      return;
+    }
     const Series x = self.to(Platform::CPU).to(ScalarType::Float64).contiguous();
     const Series incoming = out_sens.to(Platform::CPU).to(ScalarType::Float64).contiguous();
     Series grad = pluss::codem::factory::zeros(self.sizes(), ScalarType::Float64);
@@ -5931,7 +5824,11 @@ static void bind_cum_extrema_backward_(
 }
 
 static Series cum_extrema_impl(const Series& self, std::int64_t dim, bool is_max) {
-  if (self.platform() == Platform::MPS) return mps_host_bridge_([&] { return cum_extrema_impl(self.to(Platform::CPU), dim, is_max); });
+  if (self.platform() != Platform::CPU) {
+    Series out = running_extreme_(self, wrap_dim(dim, self.dim(), is_max ? "cummax" : "cummin"), is_max);
+    bind_cum_extrema_backward_(out, self, dim, is_max);
+    return out;
+  }
   auto x = self.to(ScalarType::Float64).contiguous();
   dim = wrap_dim(dim, x.dim(), is_max ? "cummax" : "cummin");
   auto out = pluss::codem::factory::empty(x.sizes(), ScalarType::Float64);
@@ -6076,36 +5973,14 @@ static double sinc_deriv_scalar(double x) {
   return (px * std::cos(px) - std::sin(px)) / (kPi * x * x);
 }
 
-static double digamma_scalar(double x) {
-  if (std::isnan(x)) return x;
-  if (x == 0.0) return std::copysign(std::numeric_limits<double>::infinity(), -x);
-  if (x < 0.0) {
-    if (x == std::trunc(x)) return std::numeric_limits<double>::quiet_NaN();
-    double integral = 0.0;
-    const double r = std::modf(x, &integral);
-    return digamma_scalar(1.0 - x) - kPi / std::tan(kPi * r);
-  }
-  double y = 0.0;
-  while (x < 10.0) {
-    y -= 1.0 / x;
-    x += 1.0;
-  }
-  // psi(x) ~ ln x - 1/(2x) - sum B_{2k} / (2k x^{2k}).
-  const double inv = 1.0 / x;
-  const double inv2 = inv * inv;
-  y += std::log(x) - 0.5 * inv -
-       inv2 * (1.0 / 12.0 -
-               inv2 * (1.0 / 120.0 -
-                       inv2 * (1.0 / 252.0 -
-                               inv2 * (1.0 / 240.0 - inv2 * (1.0 / 132.0)))));
-  return y;
-}
 
 static Series digamma_impl(const Series& self) {
+  if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::Digamma, self, special_real_dtype_for_(self));
   return unary_special_impl_(self, [](double x) { return digamma_scalar(x); });
 }
 
 static Series erfinv_impl(const Series& self) {
+  if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::ErfInv, self, special_real_dtype_for_(self));
   return unary_special_impl_(self, [](double x) { return erfinv_approx(x); });
 }
 
@@ -6119,13 +5994,14 @@ static Series factorial_impl(const Series& self) {
   PLUSS_CHECK(st == ScalarType::Bool || dtype_of(st).is_integral(),
               "factorial: expects integral or bool dtype, got " + std::string(dtype_of(st).name));
   const Platform plat = self.platform();
-  const Series idx = self.to(Platform::CPU).to(ScalarType::Int64).contiguous();
+  const Series idx = self.to(ScalarType::Int64).contiguous();
   if (idx.numel() == 0) {
     Series empty = pluss::codem::factory::empty(idx.sizes(), ScalarType::Int64, Platform::CPU);
     return plat == Platform::CPU ? empty : empty.to(plat);
   }
 
   static constexpr std::int64_t kMaxN = 20;  // 20! is the last factorial that fits int64
+  const pluss::detail::ResultRead checking;  // two numbers, to raise on input out of range
   const std::int64_t lo = idx.min().item<std::int64_t>();
   const std::int64_t hi = idx.max().item<std::int64_t>();
   PLUSS_CHECK(lo >= 0, "factorial: expects non-negative integer input");
@@ -6139,91 +6015,34 @@ static Series factorial_impl(const Series& self) {
       121645100408832000LL, 2432902008176640000LL};
   Series lut = pluss::codem::factory::empty({kMaxN + 1}, ScalarType::Int64, Platform::CPU);
   std::memcpy(lut.raw_mutable_data(), kTable, sizeof(kTable));
+  if (plat != Platform::CPU) lut = lut.to(plat);
 
-  Series out = lut.take(idx);  // gather: result shape == idx.sizes()
-  return plat == Platform::CPU ? out : out.to(plat);
+  return lut.take(idx);  // gather: result shape == idx.sizes()
 }
 
-// Modified Bessel function of the first kind, order 0 or 1, to double precision: the power series for |x| <= 30 (all terms positive,
-// so no cancellation) and the large-argument asymptotic expansion beyond.
-static double bessel_i01_scalar_(int nu, double x) {
-  if (std::isnan(x)) return x;
-  const double ax = std::abs(x);
-  double r;
-  if (ax <= 30.0) {
-    const double q = 0.25 * x * x;
-    double term = nu == 0 ? 1.0 : 0.5 * ax;
-    double sum = term;
-    for (int k = 1; k < 300; ++k) {
-      term *= q / (static_cast<double>(k) * (k + nu));
-      sum += term;
-      if (term < sum * 1e-17) break;
-    }
-    r = sum;
-  } else {
-    const double mu = 4.0 * nu * nu;
-    double term = 1.0, sum = 1.0;
-    for (int k = 1; k < 60; ++k) {
-      const double odd = 2.0 * k - 1.0;
-      term *= -(mu - odd * odd) / (static_cast<double>(k) * 8.0 * ax);
-      sum += term;
-      if (std::abs(term) < 1e-17 * std::abs(sum)) break;
-    }
-    r = std::exp(ax) / std::sqrt(2.0 * 3.14159265358979323846 * ax) * sum;
-  }
-  return (nu == 1 && x < 0) ? -r : r;
-}
 
-static double i0_scalar(double x) { return bessel_i01_scalar_(0, x); }
 
-static double i1_scalar(double x) { return bessel_i01_scalar_(1, x); }
 
-static double integer_bessel_i_scalar_(std::int64_t n, double x) {
-  PLUSS_CHECK(n >= 0, "integer Bessel I: order must be non-negative");
-  if (n == 0) return i0_scalar(x);
-  if (n == 1) return i1_scalar(x);
-  if (x == 0.0) return 0.0;
-
-  const long double half = 0.5L * std::abs(static_cast<long double>(x));
-  long double term = std::exp(
-      static_cast<long double>(n) * std::log(half) -
-      std::lgamma(static_cast<long double>(n + 1)));
-  long double total = term;
-  const long double half_squared = half * half;
-  for (std::int64_t k = 1; k <= 10000; ++k) {
-    term *= half_squared /
-        (static_cast<long double>(k) * static_cast<long double>(k + n));
-    total += term;
-    if (!std::isfinite(total) ||
-        std::abs(term) <= std::abs(total) * std::numeric_limits<long double>::epsilon()) {
-      break;
-    }
-  }
-  const double value = static_cast<double>(total);
-  return x < 0.0 && (n % 2 != 0) ? -value : value;
-}
 
 static Series i0_impl(const Series& self) {
+  if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::I0, self, special_real_dtype_for_(self));
   return unary_special_impl_(self, [](double x) { return i0_scalar(x); });
 }
 
 static Series mvlgamma_impl(const Series& self, std::int64_t p) {
   PLUSS_CHECK(p >= 1, "mvlgamma: p must be >= 1");
-  const double c = 0.25 * static_cast<double>(p) * static_cast<double>(p - 1) * std::log(kPi);
-  // Domain: every gamma argument x - (j-1)/2 must be positive, i.e.
-  // x > (p - 1) / 2. Outside it the multivariate gamma is undefined.
-  const double lo = 0.5 * static_cast<double>(p - 1);
-  return unary_special_impl_(self, [p, c, lo](double x) {
-    if (!(x > lo)) return std::numeric_limits<double>::quiet_NaN();
-    double acc = c;
-    for (std::int64_t j = 1; j <= p; ++j) acc += std::lgamma(x + 0.5 * (1.0 - static_cast<double>(j)));
-    return acc;
-  });
+  if (self.platform() == Platform::CUDA) {
+    return special_cuda_(native::cuda::Special::MvLGamma, self, special_real_dtype_for_(self), static_cast<double>(p));
+  }
+  return unary_special_impl_(self, [p](double x) { return special::mvlgamma_scalar(x, p); });
 }
 
 static Series polygamma_impl(const Series& self, std::int64_t n) {
   PLUSS_CHECK(n >= 0, "polygamma: n must be >= 0");
   if (n == 0) return digamma_impl(self);
+  if (self.platform() == Platform::CUDA) {
+    return special_cuda_(native::cuda::Special::Polygamma, self, special_real_dtype_for_(self), static_cast<double>(n));
+  }
   // psi^(n)(x) = (-1)^(n+1) * n! * zeta(n+1, x) for n >= 1.
   double fact = 1.0;
   for (std::int64_t i = 2; i <= n; ++i) fact *= static_cast<double>(i);
@@ -6261,6 +6080,9 @@ static Series bessel_i_tracked_impl_(const Series& self, std::int64_t n) {
   Series out = pluss::series::undefined();
   if (n == 0) {
     out = i0_impl(self);
+  } else if (self.platform() == Platform::CUDA) {
+    out = special_cuda_(n == 1 ? native::cuda::Special::I1 : native::cuda::Special::IntegerBesselI, self,
+                        special_real_dtype_for_(self), static_cast<double>(n));
   } else if (n == 1) {
     out = unary_special_impl_(self, [](double x) { return i1_scalar(x); });
   } else {
@@ -6453,6 +6275,22 @@ static Series multinomial_on_device_(const Series& self, std::int64_t num_sample
         positive, ops_internal::add(ops_internal::log(p.to(u.scalar_type())), gumbel),
         scalar_like(u, -std::numeric_limits<double>::infinity()));
     out = keys.argsort(/*dim=*/1, /*descending=*/true).slice(1, 0, num_samples).contiguous();
+  } else if (p.platform() == Platform::MPS) {
+    // Each draw is the largest Gumbel-perturbed log probability; taken in blocks so the noise stays a bounded size.
+    constexpr std::int64_t kNoiseCells = std::int64_t{1} << 22;
+    const std::int64_t block = std::max<std::int64_t>(1, kNoiseCells / (rows * categories));
+    const Series none = scalar_like(p, -std::numeric_limits<double>::infinity()).to(ScalarType::Float32);
+    const Series logs = ops_internal::where(positive, ops_internal::log(p.to(ScalarType::Float32)), none)
+                            .reshape({rows, 1, categories});
+    out = pluss::codem::factory::empty({rows, num_samples}, ScalarType::Int64, p.platform());
+    for (std::int64_t start = 0; start < num_samples; start += block) {
+      const std::int64_t count = std::min(block, num_samples - start);
+      Series u = rand_work_({rows, count, categories}, p.platform(), /*seed=*/0).to(ScalarType::Float32);
+      u = ops_internal::clamp_min(u, 1e-20);
+      const Series gumbel = ops_internal::neg(ops_internal::log(ops_internal::clamp_min(
+          ops_internal::neg(ops_internal::log(u)), 1e-20)));
+      out.slice(1, start, start + count).copy_(ops_internal::add(logs, gumbel).argmax(2, /*keepdim=*/false));
+    }
   } else {
     const Series cdf = p.cumsum(1).contiguous();
     const Series u = rand_work_({rows, num_samples}, p.platform(), /*seed=*/0).to(cdf.scalar_type());
@@ -6463,59 +6301,13 @@ static Series multinomial_on_device_(const Series& self, std::int64_t num_sample
 }
 
 static Series multinomial_impl(const Series& self, std::int64_t num_samples, bool replacement) {
-  if (self.platform() == Platform::CUDA || (self.platform() == Platform::MPS && !replacement)) {
+  if (self.platform() != Platform::CPU) {
     return multinomial_on_device_(self, num_samples, replacement);
   }
   Series out = multinomial_impl_cpu_(self, num_samples, replacement);
   return self.platform() == Platform::CPU ? out : out.to(self.platform());
 }
 
-static double igamma_p_scalar(double a, double x) {
-  if (a < 0.0 || x < 0.0 || std::isnan(a) || std::isnan(x)) {
-    return std::numeric_limits<double>::quiet_NaN();
-  }
-  if (a == 0.0) return x > 0.0 ? 1.0 : std::numeric_limits<double>::quiet_NaN();  // P(0, x) = 1 for x > 0
-  if (x == 0.0) return 0.0;
-  if (std::isinf(x)) return 1.0;
-  if (std::isinf(a)) return 0.0;
-  constexpr int itmax = 512;
-  constexpr double eps = 1e-12;
-  constexpr double fpmin = 1e-300;
-
-  const double gln = std::lgamma(a);
-  if (x < a + 1.0) {
-    double ap = a;
-    double del = 1.0 / a;
-    double sum = del;
-    for (int n = 1; n <= itmax; ++n) {
-      ap += 1.0;
-      del *= x / ap;
-      sum += del;
-      if (std::abs(del) < std::abs(sum) * eps) {
-        return sum * std::exp(-x + a * std::log(x) - gln);
-      }
-    }
-    return sum * std::exp(-x + a * std::log(x) - gln);
-  }
-
-  double b = x + 1.0 - a;
-  double c = 1.0 / fpmin;
-  double d = 1.0 / b;
-  double h = d;
-  for (int i = 1; i <= itmax; ++i) {
-    const double an = -static_cast<double>(i) * (static_cast<double>(i) - a);
-    b += 2.0;
-    d = an * d + b;
-    if (std::abs(d) < fpmin) d = fpmin;
-    c = b + an / c;
-    if (std::abs(c) < fpmin) c = fpmin;
-    d = 1.0 / d;
-    const double del = d * c;
-    h *= del;
-    if (std::abs(del - 1.0) < eps) break;
-  }
-  return 1.0 - std::exp(-x + a * std::log(x) - gln) * h;
-}
 
 static Series igamma_impl(const Series& a, const Series& x, bool complement) {
   const auto promoted = promote_types(a.scalar_type(), x.scalar_type());
@@ -6527,6 +6319,10 @@ static Series igamma_impl(const Series& a, const Series& x, bool complement) {
   auto shape = SeriesIterator::broadcast_shape(aa.sizes(), xx.sizes());
   auto abb = expand_impl(aa, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto xbb = expand_impl(xx, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
+  if (abb.platform() == Platform::CUDA) {
+    return special_cuda_(complement ? native::cuda::Special::IGammaC : native::cuda::Special::IGamma, abb, dt, 0.0, &xbb);
+  }
+  require_host_(abb, "igamma");
   auto out = pluss::codem::factory::empty(shape, dt, aa.platform());
   const auto n = out.numel();
   for (std::int64_t i = 0; i < n; ++i) {
@@ -6831,7 +6627,7 @@ static Series as_strided_scatter_impl(
 
 static Series diagonal_scatter_impl(const Series& self, const Series& src, std::int64_t diagonal) {
   PLUSS_CHECK(self.dim() == 2, "diagonal_scatter: expected 2D input");
-  auto out = self.clone().contiguous();
+  Series out = self.clone().contiguous();
   auto in = src.to(self.scalar_type()).flatten(0, -1).contiguous();
   const auto rows = out.sizes()[0];
   const auto cols = out.sizes()[1];
@@ -6839,12 +6635,24 @@ static Series diagonal_scatter_impl(const Series& self, const Series& src, std::
   const auto col0 = diagonal > 0 ? diagonal : 0;
   const auto maxlen = std::max<std::int64_t>(0, std::min(rows - row0, cols - col0));
   const auto len = std::min(maxlen, in.numel());
-  const auto item = out.itemsize();
-  auto* dst = reinterpret_cast<std::byte*>(out.raw_mutable_data());
-  const auto* sp = in.raw_data();
-  for (std::int64_t i = 0; i < len; ++i) {
-    const auto doff = ((row0 + i) * cols + (col0 + i)) * item;
-    std::memcpy(dst + doff, sp + i * item, static_cast<std::size_t>(item));
+  if (self.platform() != Platform::CPU) {
+    series_tape::DisableGrad no_grad;
+    if (len > 0) {
+      const std::int64_t first = row0 * cols + col0;
+      const Series at = pluss::codem::factory::arange(static_cast<double>(first), static_cast<double>(first + len * (cols + 1)),
+                                                      static_cast<double>(cols + 1), ScalarType::Int64)
+                            .slice(0, 0, len).to(self.platform());
+      out = ops_internal::scatter(out.reshape(std::vector<std::int64_t>{rows * cols}), 0, at, in.slice(0, 0, len).contiguous())
+                .reshape(std::vector<std::int64_t>{rows, cols});
+    }
+  } else {
+    const auto item = out.itemsize();
+    auto* dst = reinterpret_cast<std::byte*>(out.raw_mutable_data());
+    const auto* sp = in.raw_data();
+    for (std::int64_t i = 0; i < len; ++i) {
+      const auto doff = ((row0 + i) * cols + (col0 + i)) * item;
+      std::memcpy(dst + doff, sp + i * item, static_cast<std::size_t>(item));
+    }
   }
   const bool track_self = series_tape::recording_enabled() && series_tape::tracks_slope(self);
   const bool track_src = series_tape::recording_enabled() && series_tape::tracks_slope(src);
@@ -6923,6 +6731,16 @@ static Series slice_scatter_impl(
               "slice_scatter: src shape must match the selected slice of self");
   const auto& x = src;
 
+  if (self.platform() != Platform::CPU) {
+    if (ids.empty()) return self.clone();
+    std::vector<std::int64_t> view(static_cast<std::size_t>(x.dim()), 1);
+    view[static_cast<std::size_t>(dim)] = static_cast<std::int64_t>(ids.size());
+    const Series at = pluss::codem::factory::arange(static_cast<double>(start), static_cast<double>(end),
+                                                    static_cast<double>(step), ScalarType::Int64)
+                          .to(self.platform()).reshape(view)
+                          .expand(std::span<const std::int64_t>(x.sizes().data(), x.sizes().size()), true).contiguous();
+    return ops_internal::scatter(self, dim, at, x);
+  }
   auto idx = pluss::codem::factory::empty(x.sizes(), ScalarType::Int64).to(self.platform()).contiguous();
   auto* ip = reinterpret_cast<std::int64_t*>(idx.raw_mutable_data());
   std::int64_t outer = 1;
@@ -6964,12 +6782,20 @@ static Series expand_axis_index_(
   }
 
   const Series normalized_index = index.to(ScalarType::Int64).contiguous();
-  const Series host_index = normalized_index.to(Platform::CPU).contiguous();
-  const auto* positions = reinterpret_cast<const std::int64_t*>(host_index.raw_data());
   const auto destination_size = self.sizes()[(std::size_t)dim];
-  for (std::int64_t i = 0; i < host_index.numel(); ++i) {
-    PLUSS_CHECK(positions[i] >= 0 && positions[i] < destination_size,
-                std::string(name) + ": index value out of range");
+  if (normalized_index.platform() != Platform::CPU) {
+    if (normalized_index.numel() > 0) {
+      const ::pluss::detail::ResultRead checking;  // the two ends of the index, to raise on one out of range
+      PLUSS_CHECK(ops_internal::amin(normalized_index).item<std::int64_t>() >= 0 &&
+                      ops_internal::amax(normalized_index).item<std::int64_t>() < destination_size,
+                  std::string(name) + ": index value out of range");
+    }
+  } else {
+    const auto* positions = reinterpret_cast<const std::int64_t*>(normalized_index.raw_data());
+    for (std::int64_t i = 0; i < normalized_index.numel(); ++i) {
+      PLUSS_CHECK(positions[i] >= 0 && positions[i] < destination_size,
+                  std::string(name) + ": index value out of range");
+    }
   }
 
   std::vector<std::int64_t> index_shape((std::size_t)self.dim(), 1);
@@ -7255,16 +7081,13 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
         return r.scalar_type() == ScalarType::Float64 ? r.to(self.scalar_type()) : r;
       }
     }
-    // quantile and mode select with a float64 sort, which not every device has: run on the host and move the result back.
-    if (self.defined() && self.platform() != Platform::CPU &&
-        (op == "quantile" || op == "nanquantile" || op == "mode" || op == "cplxpair" ||  // cplxpair sorts in complex128
-         ((op == "median" || op == "nanmedian") && dtype_of(self.scalar_type()).is_integral()))) {
-      Series r = pluss::series::undefined();
-      {
-        ops_internal::PlatformScope host_scope(Platform::CPU);
-        r = invoke_any(op, self.to(Platform::CPU), args);
+    if (self.defined() && self.platform() != Platform::CPU && op == "cplxpair") require_host_(self, "cplxpair");
+    // Integer median and mode on the GPU: select among the integers themselves.
+    if (self.defined() && self.platform() != Platform::CPU && dtype_of(self.scalar_type()).is_integral()) {
+      if (op == "median" && args.empty()) return median_int_device_(self);
+      if (op == "median" && args.size() == 1) {
+        return median_int_device_(self, std::get<std::int64_t>(args[0].v), /*keepdim=*/false);
       }
-      return r.to(self.platform());
     }
     // Integer median and mode select an existing element: compute in double, return the integer dtype (exact below 2^53).
     if (self.defined() && dtype_of(self.scalar_type()).is_integral() && self.platform() == Platform::CPU) {

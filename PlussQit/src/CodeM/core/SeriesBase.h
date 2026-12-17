@@ -125,7 +125,7 @@ public:
   Series pos(std::int64_t i, std::int64_t j, std::int64_t k) const;
 
   // Raw storage access (byte-addressable). This is the host's way in: on CUDA data it counts as running on the CPU
-  // (an error, unless PLUSS_CUDA_ALLOW_CPU_BRIDGE=1, which warns once per caller).
+  // (an error).
   std::byte* raw_data(std::source_location from = std::source_location::current());
   const std::byte* raw_data(std::source_location from = std::source_location::current()) const;
   // The same pointer for code that hands it to the GPU (CUDA kernels and library calls only).

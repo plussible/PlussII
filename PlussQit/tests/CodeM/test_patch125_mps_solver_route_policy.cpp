@@ -62,7 +62,7 @@ TEST_CASE("MPS solver route policy selects provider precedence coherently", "[mp
     ScopedEnvVar allow_bridge("PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE", "1");
     ScopedEnvVar native_gate("PLUSS_MPS_LINALG_EXPERIMENTAL_NATIVE", "1");
     const auto info = linearalg_backend_info(LinearAlgTarget::MPS);
-    REQUIRE(info.solver_provider == LinearAlgSolverProvider::Reference);
+    REQUIRE(info.solver_provider == LinearAlgSolverProvider::Metal);
     REQUIRE(info.solver_available);
   }
 
@@ -80,8 +80,8 @@ TEST_CASE("MPS solver route policy selects provider precedence coherently", "[mp
     ScopedEnvVar allow_bridge("PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE", "1");
     ScopedEnvVar native_gate("PLUSS_MPS_LINALG_EXPERIMENTAL_NATIVE", "0");
     const auto info = linearalg_backend_info(LinearAlgTarget::MPS);
-    REQUIRE(info.solver_provider == LinearAlgSolverProvider::Reference);
-    REQUIRE(info.solver_available);
+    REQUIRE(info.solver_provider == LinearAlgSolverProvider::None);
+    REQUIRE_FALSE(info.solver_available);
   }
 
   {

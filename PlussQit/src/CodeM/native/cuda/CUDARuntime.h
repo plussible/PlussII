@@ -34,8 +34,8 @@ bool cpu_bridge_enabled() noexcept;
 bool cpu_materialization_forbidden() noexcept;
 
 // CUDA data always lives in unified (managed) memory. GPU kernels reach it through SeriesBase::device_data(). Anything
-// else that computes on it runs on the CPU, and has to say so:
-// an operation is about to run on the CPU. Raises a pluss::Error, as torch does, unless PLUSS_CUDA_ALLOW_CPU_BRIDGE=1 (then it warns once per operation).
+// else would compute on it on the CPU, and is refused:
+// an operation was about to run on the CPU. Raises a pluss::Error.
 void note_cpu_fallback(std::string_view op);
 // host code is about to read or write CUDA memory (SeriesBase::raw_data()). Waits for the GPU, then reports it as
 // above unless a HostScope says it was already reported or asked for.

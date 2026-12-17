@@ -305,6 +305,7 @@ set(PLUSSQIT_CODEM_CUDA_KERNEL_FILES
   src/CodeM/native/cuda/ReductionKernels.cu
   src/CodeM/native/cuda/TensorKernels.cu
   src/CodeM/native/cuda/SortKernels.cu
+  src/CodeM/native/cuda/SpecialKernels.cu
 )
 if(PLUSSQIT_CUDA_EMULATION)
   # The kernel files compiled as C++ against tools/cuda_emulation/cuda_runtime_api.h.

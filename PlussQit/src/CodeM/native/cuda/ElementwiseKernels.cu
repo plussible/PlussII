@@ -2,6 +2,7 @@
 
 #include "CodeM/core/Storage.h"
 #include "CodeM/native/cuda/Device.h"
+#include <thrust/complex.h>
 
 #include <cmath>
 #include <cstdint>
@@ -297,11 +298,55 @@ void where_(const Series& cond, const Series& a, const Series& b, Series& out) {
   });
 }
 
+// The complex forms of the unary and power functions, from the toolkit's complex type.
+template <typename T>
+__device__ device::Cx<T> complex_apply_(native::cpu::UnaryOpId op, device::Cx<T> x) {
+  using U = native::cpu::UnaryOpId;
+  const thrust::complex<T> z(x.re, x.im);
+  thrust::complex<T> r = z;
+  switch (op) {
+    case U::Neg: r = thrust::complex<T>(-x.re, -x.im); break;
+    case U::Sqrt: r = thrust::sqrt(z); break;
+    case U::Exp: r = thrust::exp(z); break;
+    case U::Log: r = thrust::log(z); break;
+    case U::Sin: r = thrust::sin(z); break;
+    case U::Cos: r = thrust::cos(z); break;
+    case U::Tan: r = thrust::tan(z); break;
+    case U::Sinh: r = thrust::sinh(z); break;
+    case U::Cosh: r = thrust::cosh(z); break;
+    case U::Tanh:  // far from zero the hyperbolics overflow, while the result is 1 or -1
+      r = fabs(x.re) > T(22) ? thrust::complex<T>(copysign(T(1), x.re), copysign(T(0), sin(T(2) * x.im))) : thrust::tanh(z);
+      break;
+    case U::Reciprocal: r = thrust::complex<T>(T(1), T(0)) / z; break;
+    default: break;
+  }
+  return device::Cx<T>{r.real(), r.imag()};
+}
+
+template <typename C>
+void complex_unary_(native::cpu::UnaryOpId op, const Series& a, Series& out) {
+  const auto step = device::walk<1>(out.sizes(), {&a});
+  const C* in = device::data<const C>(a);
+  C* to = device::data<C>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    to[i] = complex_apply_(op, in[at[0]]);
+  });
+}
+
 template <typename C>
 void complex_binary_(native::cpu::BinaryOpId op, const Series& a, const Series& b, Series& out) {
   if (is_compare_op_(op)) {
     pairwise_<C, bool>(a, b, out, [=] __device__ (C x, C y) {
       return (x.re == y.re && x.im == y.im) == (op == native::cpu::BinaryOpId::Eq);
+    });
+    return;
+  }
+  if (op == native::cpu::BinaryOpId::Pow) {
+    pairwise_<C, C>(a, b, out, [=] __device__ (C x, C y) -> C {
+      const auto r = thrust::pow(thrust::complex<decltype(x.re)>(x.re, x.im), thrust::complex<decltype(x.re)>(y.re, y.im));
+      return C{r.real(), r.imag()};
     });
     return;
   }
@@ -463,6 +508,14 @@ bool on_device_(const Series& s) {
 
 bool run_unary_elementwise(native::cpu::UnaryOpId op, const Series& a, Series& out) noexcept {
   if (!on_device_(a) || !on_device_(out) || !out.is_contiguous() || a.scalar_type() != out.scalar_type()) return false;
+  if (dtype_of(a.scalar_type()).is_complex()) {
+    using U = native::cpu::UnaryOpId;
+    if (!(op == U::Neg || op == U::Sqrt || op == U::Exp || op == U::Log || op == U::Sin || op == U::Cos || op == U::Tan ||
+          op == U::Sinh || op == U::Cosh || op == U::Tanh || op == U::Reciprocal)) {
+      return false;
+    }
+    return device::with_complex(a.scalar_type(), [&](auto tag) { complex_unary_<decltype(tag)>(op, a, out); });
+  }
   return device::with_type(a.scalar_type(), [&](auto tag) { unary_<decltype(tag)>(op, a, out); });
 }
 

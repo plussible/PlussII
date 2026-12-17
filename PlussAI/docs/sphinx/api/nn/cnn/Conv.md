@@ -261,13 +261,8 @@ caught: pluss::ai::nn::Conv: kernel_size values must be > 0
 
 ### Example 5
 
-`Conv` runs on the MPS backend and produces a correctly-placed MPS result
--- but, as of this writing, computation for this layer transparently
-bridges through the CPU by default on MPS rather than running a native
-MPS kernel (controlled by the `PLUSS_MPS_CONV_CPU_BRIDGE` environment
-variable). The output still lands back on the MPS platform either way; the
-bridging only affects performance, not correctness or the platform of the
-result.
+`Conv` runs on the MPS backend: the input, the weights and the result stay on
+MPS.
 
 ```cpp
 #include <pluss/pluss.h>

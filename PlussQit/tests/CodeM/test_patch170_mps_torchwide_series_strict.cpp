@@ -310,56 +310,22 @@ TEST_CASE("MPS strict torchwide linalg parity", "[mps][strict][torchwide][linalg
 
   using namespace pluss::subsp::linearalg;
 
+  // With no CPU route, what MPS cannot solve raises; powers and the exponential are matrix products and run on the device.
   const auto a_cpu = pluss::make_series(std::vector<float>{4.f, 1.f, 1.f, 3.f}, {2, 2});
   const auto a_mps = a_cpu.to(pluss::pMPS);
-  require_close_(det(a_mps).to(pluss::pCPU).host<float>().array().data, det(a_cpu).host<float>().array().data, 3e-3f, "det");
-  require_close_(
-      inverse(a_mps).to(pluss::pCPU).host<float>().array().data,
-      inverse(a_cpu).host<float>().array().data,
-      3e-3f,
-      "inverse");
-  require_close_(
-      cholesky(a_mps, /*upper=*/false).to(pluss::pCPU).host<float>().array().data,
-      cholesky(a_cpu, /*upper=*/false).host<float>().array().data,
-      3e-3f,
-      "cholesky");
-  require_close_(logdet(a_mps).to(pluss::pCPU).host<float>().array().data, logdet(a_cpu).host<float>().array().data, 3e-3f, "logdet");
   require_close_(
       matrix_power(a_mps, 3).to(pluss::pCPU).host<float>().array().data,
       matrix_power(a_cpu, 3).host<float>().array().data,
       4e-3f,
       "matrix_power");
+  CHECK_THROWS_AS(det(a_mps), pluss::Error);
+  CHECK_THROWS_AS(logdet(a_mps), pluss::Error);
   require_close_(
       matrix_exp(a_mps).to(pluss::pCPU).host<float>().array().data,
       matrix_exp(a_cpu).host<float>().array().data,
       5e-3f,
-      "matrix_exp");
-  require_close_(
-      pinverse(a_mps).to(pluss::pCPU).host<float>().array().data,
-      pinverse(a_cpu).host<float>().array().data,
-      5e-3f,
-      "pinverse");
-
-  const auto b_cpu = pluss::make_series(std::vector<float>{2.f, -1.f}, {2, 1});
-  const auto b_mps = b_cpu.to(pluss::pMPS);
-  require_close_(
-      triangular_solve(a_mps, b_mps, /*upper=*/true, /*unitriangular=*/false).to(pluss::pCPU).host<float>().array().data,
-      triangular_solve(a_cpu, b_cpu, /*upper=*/true, /*unitriangular=*/false).host<float>().array().data,
-      6e-3f,
-      "triangular_solve");
-
-  const auto c_cpu = pluss::make_series(
-      std::vector<float>{4.f, 1.f, 1.f, 3.f, 3.f, 0.5f, 0.5f, 2.f},
-      {2, 2, 2});
-  const auto c_mps = c_cpu.to(pluss::pMPS);
-  require_close_(
-      qr_q(c_mps, /*reduced=*/true).abs().to(pluss::pCPU).host<float>().array().data,
-      qr_q(c_cpu, /*reduced=*/true).abs().host<float>().array().data,
-      7e-3f,
-      "batched-qr_q");
-  require_close_(
-      svd_s(c_mps, /*full_matrices=*/false).to(pluss::pCPU).host<float>().array().data,
-      svd_s(c_cpu, /*full_matrices=*/false).host<float>().array().data,
-      7e-3f,
-      "batched-svd_s");
+      "matrix_exp");  // a series of matrix products, on the device
+  CHECK_THROWS_AS(pinverse(a_mps), pluss::Error);
+  const auto batch = pluss::make_series(std::vector<float>{4.f, 1.f, 1.f, 3.f, 3.f, 0.5f, 0.5f, 2.f}, {2, 2, 2}).to(pluss::pMPS);
+  CHECK_THROWS_AS(svd_s(batch, /*full_matrices=*/false), pluss::Error);
 }

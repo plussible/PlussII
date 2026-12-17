@@ -1,5 +1,7 @@
+#include <pluss/detail/result_read.h>
 #include "MSharp/Parallel.h"
 #include "CodeM/core/Errors.h"
+#include "CodeM/native/cuda/SpecialOps.h"
 
 namespace pluss::msharp {
 
@@ -112,6 +114,10 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 #include "pluss/codem/torch_interop.h"
 #endif
 
+namespace pluss::codem {
+Series index_on_device(const Series& index, std::int64_t dim_size);
+}
+
 namespace pluss::codem::ops_internal {
 
 // An MPS fallback that casts to Float32 and back is only valid for real dtypes: casting a complex value to Float32 drops its
@@ -165,11 +171,6 @@ bool parse_bool_env_(const char* name, bool default_value) noexcept {
     return false;
   }
   return default_value;
-}
-
-// PLUSS_MPS_ALLOW_CPU_BRIDGE is the name every message gives; PLUSS_MPS_ALLOW_CPU_FALLBACK is the older name and still works.
-bool mps_cpu_fallback_enabled_() noexcept {
-  return parse_bool_env_("PLUSS_MPS_ALLOW_CPU_BRIDGE", parse_bool_env_("PLUSS_MPS_ALLOW_CPU_FALLBACK", false));
 }
 
 bool mps_native_take_put_enabled_() noexcept {
@@ -336,14 +337,10 @@ Series stable_erf_noncpu_(const Series& input) {
 }
 
 void require_mps_native_dispatch_supported_(std::string_view op) {
-  // Explicit platform transfers remain available with fallback disabled; dtype
+  // Explicit platform transfers are always available; dtype
   // casts without a native MPS kernel must fail loud like other data-plane ops,
   // so "Series::to(dtype)" is deliberately not exempt.
   if (op.rfind("Series::to(", 0) == 0 && op != "Series::to(dtype)") {
-    return;
-  }
-  if (mps_cpu_fallback_enabled_()) {
-    pluss::codem::gpu_fallback::warn_once("MPS", op);
     return;
   }
   PLUSS_FAIL(pluss::codem::gpu_fallback::error_message("MPS", op));
@@ -364,7 +361,7 @@ void require_backend_dispatch_supported_(Platform platform, std::string_view op)
             native::cuda::runtime_error_cstr() + ")");
       }
       // The host kernel's own read of the data reports the fallback; forbidding it fails here, by the operation's name.
-      if (!native::cuda::cpu_bridge_enabled()) native::cuda::note_cpu_fallback(op);
+      native::cuda::note_cpu_fallback(op);
       return;
     default:
       PLUSS_FAIL(std::string(op) + ": unsupported backend platform");
@@ -378,7 +375,7 @@ void require_mps_support_or_policy_(bool supported, std::string_view op) {
   require_mps_native_dispatch_supported_(op);
 }
 
-// Every operation without a GPU kernel comes through here: it is reported, then run on the CPU.
+// Every operation without a GPU kernel comes through here, and is refused: the CPU route below is never taken.
 template <class CpuRouteFn>
 Series cuda_route_or_bridge_(std::string_view op, bool /*native_enabled*/, bool native_strict,
                              bool /*route_supported*/, CpuRouteFn&& cpu_route) {
@@ -1276,30 +1273,12 @@ static Series scalar_like_(const Series& a, double s) {
 }
 
 static Series generated_tanh_sensitivity_(const Series& out_sens, const Series& input) {
-  if (input.platform() == Platform::MPS && !series_tape::recording_enabled()) {
-    Series input_cpu = input.to(Platform::CPU, ScalarType::Float32);
-    Series sens_cpu = out_sens.to(Platform::CPU, ScalarType::Float32);
-    const Series y_cpu = tanh(input_cpu);
-    const Series one_cpu = scalar_like_(input_cpu, 1.0);
-    Series grad_cpu = mul(sens_cpu, sub(one_cpu, mul(y_cpu, y_cpu)));
-    if (input.scalar_type() != ScalarType::Float32) grad_cpu = grad_cpu.to(input.scalar_type());
-    return grad_cpu.to(input.platform(), input.scalar_type());
-  }
   const Series one = scalar_like_(input, 1.0);
   const Series y = tanh(input);
   return out_sens.mul(conjugate_if_complex_(sub(one, mul(y, y))));
 }
 
 static Series generated_sigmoid_sensitivity_(const Series& out_sens, const Series& input) {
-  if (input.platform() == Platform::MPS && !series_tape::recording_enabled()) {
-    Series input_cpu = input.to(Platform::CPU, ScalarType::Float32);
-    Series sens_cpu = out_sens.to(Platform::CPU, ScalarType::Float32);
-    const Series y_cpu = sigmoid(input_cpu);
-    const Series one_cpu = scalar_like_(input_cpu, 1.0);
-    Series grad_cpu = mul(sens_cpu, mul(y_cpu, sub(one_cpu, y_cpu)));
-    if (input.scalar_type() != ScalarType::Float32) grad_cpu = grad_cpu.to(input.scalar_type());
-    return grad_cpu.to(input.platform(), input.scalar_type());
-  }
   const Series one = scalar_like_(input, 1.0);
   const Series y = sigmoid(input);
   return mul(out_sens, conjugate_if_complex_(mul(y, sub(one, y))));
@@ -1859,6 +1838,12 @@ Series signbit(const Series& a) {
       const Series zero = scalar_like_(a, 0.0);
       return logical_or(lt(a, zero), logical_and(eq(a, zero), lt(reciprocal(a), zero)));
     }
+    if (a.platform() == Platform::CUDA) {
+      const Series x = a.to(ScalarType::Float64).contiguous();
+      Series bit = pluss::codem::factory::empty(a.sizes(), ScalarType::Float64, Platform::CUDA);
+      PLUSS_CHECK(native::cuda::run_special(native::cuda::Special::SignBit, x, x, 0.0, bit), "signbit: CUDA kernel refused the operand");
+      return gt(bit, scalar_like_(bit, 0.5));
+    }
     auto cpu_route = [](const Series& in, Series& out) { native::cpu::signbit(in, out); };
     return unary_cpu_with_platform_dispatch_policy_(a, "signbit", cpu_route, ScalarType::Bool);
   }
@@ -2081,7 +2066,15 @@ Series erfc(const Series& a) {
 Series digamma(const Series& a) {
   Series out = pluss::series::undefined();
   if (a.platform() != Platform::CPU) {
-    out = unary_op_(native::cpu::UnaryOpId::Digamma, a.to(Platform::CPU)).to(a.platform());
+    if (a.platform() == Platform::CUDA) {
+      const Series x = a.to(ScalarType::Float64).contiguous();
+      Series wide = pluss::codem::factory::empty(x.sizes(), ScalarType::Float64, Platform::CUDA);
+      PLUSS_CHECK(native::cuda::run_special(native::cuda::Special::Digamma, x, x, 0.0, wide), "digamma: CUDA kernel refused the operand");
+      out = wide.to(dtype_of(a.scalar_type()).is_floating() ? a.scalar_type() : ScalarType::Float64);
+    } else {
+      require_backend_dispatch_supported_(a.platform(), "digamma");
+      out = unary_op_(native::cpu::UnaryOpId::Digamma, a.to(Platform::CPU)).to(a.platform());
+    }
   } else {
     out = unary_op_(native::cpu::UnaryOpId::Digamma, a);
   }
@@ -2250,7 +2243,7 @@ Series invalid(const Series& a) {
     case ScalarType::Complex64:
     case ScalarType::Complex128: {
       if (a.platform() != Platform::CPU) {
-        return invalid(a.to(Platform::CPU)).to(a.platform());
+        return logical_or(invalid(real(a)), invalid(imag(a)));
       }
 
       const Series aa = a.contiguous();
@@ -2282,6 +2275,7 @@ Series invalid_index(const Series& a) {
   }
 
   const Series mask = invalid(a);
+  if (a.platform() != Platform::CPU) return nonzero(mask.contiguous().reshape({mask.numel()})).flatten(0, -1);
   const Series flat_mask = mask.contiguous().reshape({mask.numel()});
   const auto* mp = reinterpret_cast<const std::uint8_t*>(flat_mask.raw_data());
 
@@ -2375,7 +2369,7 @@ Series masked_select(const Series& a, const Series& mask) {
     if (nz2d.numel() == 0) {
       return bind_backward(pluss::codem::factory::empty({0}, a.scalar_type(), a.platform()));
     }
-    const Series idx = nz2d.to(Platform::CPU).squeeze(-1).contiguous().to(Platform::MPS);
+    const Series idx = nz2d.squeeze(-1).contiguous().clone();
     return bind_backward(gather(aa_flat, 0, idx));
   }
   auto cpu_route = [&]() -> Series {
@@ -2464,7 +2458,7 @@ Series& masked_fill_(Series& a, const Series& mask, const Series& value) {
     if (count == 0) {
       return a;
     }
-    const Series idx = nz2d.to(Platform::CPU).squeeze(-1).contiguous().to(Platform::MPS);
+    const Series idx = nz2d.squeeze(-1).contiguous().clone();
     const std::array<std::int64_t, 1> src_shape{{count}};
     const std::array<std::int64_t, 1> one_shape{{1}};
     const Series scalar_v =
@@ -2984,18 +2978,18 @@ Series prod(const Series& a, std::int64_t dim, bool keepdim) {
         [a, dim, keepdim](const Series& g) { return prod_dim_backward_(g, a, dim, keepdim); });
     return result;
   };
+  if (aa.platform() != Platform::CPU && dtype_of(aa.scalar_type()).is_complex()) {
+    // No complex product reduction on the GPU: multiply the slices along the axis with the complex multiply it does have.
+    const std::int64_t count = aa.size(dim);
+    Series acc = count == 0 ? pluss::codem::factory::ones(out_sizes, aa.scalar_type()).to(aa.platform()) : aa.select(dim, 0).contiguous();
+    for (std::int64_t k = 1; k < count; ++k) acc = acc.mul(aa.select(dim, k).contiguous());
+    return link_prod_dim_(maybe_keepdim_(acc, aa.sizes(), dim, keepdim));
+  }
   if (aa.platform() != Platform::CPU) {
     if (aa.platform() == Platform::MPS) {
       if (native::mps::supports_prod_dim(aa.scalar_type())) {
         native::mps::prod_dim(aa, dim, out);
         return link_prod_dim_(maybe_keepdim_(out, aa.sizes(), dim, keepdim));
-      }
-      if (dtype_of(aa.scalar_type()).is_complex()) {
-        // No native complex product reduction: multiply the slices along the axis with the complex multiply the MPS does have.
-        const std::int64_t count = aa.size(dim);
-        Series acc = count == 0 ? pluss::codem::factory::ones(out_sizes, aa.scalar_type()).to(aa.platform()) : aa.select(dim, 0).contiguous();
-        for (std::int64_t k = 1; k < count; ++k) acc = acc.mul(aa.select(dim, k).contiguous());
-        return link_prod_dim_(maybe_keepdim_(acc, aa.sizes(), dim, keepdim));
       }
       const bool supports_f32 = native::mps::supports_prod_dim(ScalarType::Float32);
       require_mps_support_or_policy_(supports_f32, "prod(dim)");
@@ -3042,7 +3036,7 @@ Series mean(const Series& a) {
   }
   auto aa = a.contiguous();
   if (aa.platform() != Platform::CPU) {
-    if (aa.platform() == Platform::MPS) {
+    if (aa.platform() == Platform::MPS || dtype_of(aa.scalar_type()).is_complex()) {  // the sum, divided by the count
       Series s = sum(aa);
       const auto st = aa.scalar_type();
       if (st == ScalarType::Bool || dtype_of(st).is_integral()) {
@@ -3119,7 +3113,7 @@ Series mean(const Series& a, std::int64_t dim, bool keepdim) {
   if (dim < 0) dim += nd;
   const auto reduce_n = aa.sizes()[(std::size_t)dim];
   if (aa.platform() != Platform::CPU) {
-    if (aa.platform() == Platform::MPS) {
+    if (aa.platform() == Platform::MPS || dtype_of(aa.scalar_type()).is_complex()) {  // the sum, divided by the count
       Series s = sum(aa, dim, keepdim);
       const auto st = aa.scalar_type();
       if (st == ScalarType::Bool || dtype_of(st).is_integral()) {
@@ -4232,63 +4226,33 @@ Series logsumexp(const Series& a, std::int64_t dim, bool keepdim) {
   return out;
 }
 
+// scatter with places written more than once, on the device: the last write wins, as on the CPU. Each place takes the
+// latest source position aimed at it, and the value found there.
+static Series mps_last_write_(const Series& out, std::int64_t dim, const Series& index, const Series& src) {
+  series_tape::DisableGrad no_grad;
+  const std::vector<std::int64_t> shape(out.sizes().begin(), out.sizes().end());
+  const Series position = pluss::codem::factory::arange(0.0, static_cast<double>(src.numel()), 1.0, ScalarType::Int32)
+                              .to(out.platform()).reshape(std::vector<std::int64_t>(src.sizes().begin(), src.sizes().end()));
+  const Series none = pluss::codem::factory::full(out.sizes(), -1.0, ScalarType::Int32).to(out.platform());
+  const Series winner = ops_internal::scatter_reduce(none, dim, index, position, "amax", true);
+  const Series written = ops_internal::ge(winner, scalar_like_(winner, 0.0));
+  const Series from = ops_internal::where(written, winner, scalar_like_(winner, 0.0)).to(ScalarType::Int64).flatten(0, -1);
+  const Series picked = src.contiguous().flatten(0, -1).gather(0, from).reshape(shape);
+  return ops_internal::where(written, picked, out).contiguous();
+}
+
 static bool mps_scatter_has_duplicate_targets_(
     const Series& out_contig,
     std::int64_t dim,
     const Series& index_i64_contig) {
-  PLUSS_CHECK(out_contig.is_contiguous(), "scatter duplicate-check: expected contiguous output");
-  PLUSS_CHECK(index_i64_contig.scalar_type() == ScalarType::Int64, "scatter duplicate-check: expected int64 index");
-  if (index_i64_contig.numel() <= 1) {
-    return false;
-  }
-
-  const auto out_sizes = out_contig.sizes();
-  const auto out_strides = out_contig.strides();
-  const auto idx_sizes = index_i64_contig.sizes();
-  const auto nd = static_cast<std::int64_t>(out_sizes.size());
-  if (dim < 0) {
-    dim += nd;
-  }
-  PLUSS_CHECK(dim >= 0 && dim < nd, "scatter duplicate-check: dim out of range");
-  PLUSS_CHECK(
-      idx_sizes.size() == out_sizes.size(),
-      "scatter duplicate-check: rank mismatch between index and output");
-
-  const Series idx_cpu = index_i64_contig.to(Platform::CPU).contiguous();
-  const auto* ip = reinterpret_cast<const std::int64_t*>(idx_cpu.raw_data());
-  const auto n = idx_cpu.numel();
-
-  std::vector<std::int64_t> offsets;
-  offsets.reserve(static_cast<std::size_t>(n));
-  for (std::int64_t gid = 0; gid < n; ++gid) {
-    std::int64_t rem = gid;
-    std::int64_t off = 0;
-    for (std::int64_t d = nd - 1; d >= 0; --d) {
-      const auto sz = idx_sizes[static_cast<std::size_t>(d)];
-      std::int64_t coord = (sz == 0) ? 0 : (rem % sz);
-      rem = (sz == 0) ? 0 : (rem / sz);
-      if (d == dim) {
-        std::int64_t pick = ip[gid];
-        const auto dim_sz = out_sizes[static_cast<std::size_t>(d)];
-        if (pick < 0) pick += dim_sz;
-        if (pick < 0 || pick >= dim_sz) {
-          // Defer exact error behavior to canonical CPU scatter implementation.
-          return true;
-        }
-        coord = pick;
-      }
-      off += coord * out_strides[static_cast<std::size_t>(d)];
-    }
-    offsets.push_back(off);
-  }
-
-  std::sort(offsets.begin(), offsets.end());
-  for (std::size_t i = 1; i < offsets.size(); ++i) {
-    if (offsets[i] == offsets[i - 1]) {
-      return true;
-    }
-  }
-  return false;
+  // Count the writes each place receives, on the device: two or more is a duplicate.
+  series_tape::DisableGrad no_grad;
+  if (index_i64_contig.numel() < 2) return false;
+  const Series ones = pluss::codem::factory::ones(index_i64_contig.sizes(), ScalarType::Float32).to(out_contig.platform());
+  const Series writes = ops_internal::scatter_add(
+      pluss::codem::factory::zeros(out_contig.sizes(), ScalarType::Float32).to(out_contig.platform()), dim, index_i64_contig, ones);
+  const ::pluss::detail::ResultRead checking;  // one number
+  return ops_internal::amax(writes).item<float>() > 1.5f;
 }
 
 Series scatter(const Series& a, std::int64_t dim, const Series& index, const Series& src) {
@@ -4297,7 +4261,6 @@ Series scatter(const Series& a, std::int64_t dim, const Series& index, const Ser
   Series out = pluss::series::undefined();
   Series idx = (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).contiguous();
   if (a.platform() == Platform::MPS) {
-    const bool strict_native = !mps_cpu_fallback_enabled_();
     const ScalarType out_dt = a.scalar_type();
     const bool supports_direct =
         native::mps::supports_scatter(out_dt, idx.scalar_type(), out_dt) &&
@@ -4310,16 +4273,14 @@ Series scatter(const Series& a, std::int64_t dim, const Series& index, const Ser
         (src.scalar_type() == ScalarType::Float32 ||
          mps_exact_f32_roundtrip_lane_dtype_(src.scalar_type()) ||
          native::mps::supports_cast(src.scalar_type(), ScalarType::Float32));
-    if (strict_native && (idx.scalar_type() != ScalarType::Int64 || (!supports_direct && !supports_f32_lane))) {
+    if ((idx.scalar_type() != ScalarType::Int64 || (!supports_direct && !supports_f32_lane))) {
       require_mps_native_dispatch_supported_("scatter");
     }
     if (supports_direct) {
       out = a.contiguous().clone();
       const Series ss = src.expand(idx.sizes(), true).to(out_dt).contiguous();
       if (mps_scatter_has_duplicate_targets_(out, dim, idx)) {
-        const Series cpu_out =
-            native::cpu::scatter(out.to(Platform::CPU), dim, idx.to(Platform::CPU), ss.to(Platform::CPU));
-        out = cpu_out.to(Platform::MPS);
+        out = mps_last_write_(out, dim, idx, ss);
       } else {
         native::mps::scatter_set_(out, dim, idx, ss);
       }
@@ -4329,9 +4290,7 @@ Series scatter(const Series& a, std::int64_t dim, const Series& index, const Ser
         Series out_f = a.to(ScalarType::Float32).contiguous().clone();
         Series src_f = src.expand(idx.sizes(), true).to(ScalarType::Float32).contiguous();
         if (mps_scatter_has_duplicate_targets_(out_f, dim, idx)) {
-          const Series cpu_out =
-              native::cpu::scatter(out_f.to(Platform::CPU), dim, idx.to(Platform::CPU), src_f.to(Platform::CPU));
-          out = cpu_out.to(Platform::MPS).to(a.scalar_type());
+          out = mps_last_write_(out_f, dim, idx, src_f).to(a.scalar_type());
         } else {
           native::mps::scatter_set_(out_f, dim, idx, src_f);
           out = (a.scalar_type() == ScalarType::Float32) ? out_f : out_f.to(a.scalar_type());
@@ -4603,7 +4562,6 @@ Series scatter_add(const Series& a, std::int64_t dim, const Series& index, const
   const auto out_dt = promote_types(a.scalar_type(), src.scalar_type());
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
-    const bool strict_native = !mps_cpu_fallback_enabled_();
     const Series idx = (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).contiguous();
     const bool supports_direct = native::mps::supports_scatter_reduce(
         out_dt, idx.scalar_type(), out_dt);
@@ -4612,7 +4570,7 @@ Series scatter_add(const Series& a, std::int64_t dim, const Series& index, const
     const bool supports_f32_lane =
         supports_f32 &&
         mps_exact_f32_roundtrip_lane_dtype_(out_dt);
-    if (strict_native && (idx.scalar_type() != ScalarType::Int64 || (!supports_direct && !supports_f32_lane))) {
+    if ((idx.scalar_type() != ScalarType::Int64 || (!supports_direct && !supports_f32_lane))) {
       require_mps_native_dispatch_supported_("scatter_add");
     }
     require_mps_support_or_policy_(supports_direct || supports_f32_lane, "scatter_add");
@@ -4627,6 +4585,7 @@ Series scatter_add(const Series& a, std::int64_t dim, const Series& index, const
       native::mps::scatter_reduce_(out_f, dim, idx, ss_f, native::mps::ScatterReduceOp::Sum);
       out = (out_dt == ScalarType::Float32) ? out_f : out_f.to(out_dt);
     } else {
+      require_mps_support_or_policy_(false, "scatter_add");
       Series out_cpu = a.to(out_dt).contiguous().to(Platform::CPU);
       const Series ss_cpu = src.expand(idx.sizes(), true).to(out_dt).contiguous().to(Platform::CPU);
       out_cpu = native::cpu::scatter_add(out_cpu, dim, idx.to(Platform::CPU), ss_cpu);
@@ -4722,14 +4681,14 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
   const auto out_dt = promote_types(a.scalar_type(), src.scalar_type());
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
-    const bool strict_native = !mps_cpu_fallback_enabled_();
     if (reduce == "mean") {
       out = mps_scatter_mean_(a, dim, index, src, out_dt, include_self);
       maybe_link_scatter_reduce_(out, a, dim, index, src, reduce, include_self);
       return out;
     }
     if (out_dt == ScalarType::Int64 && reduce != "sum") {
-      // Metal has no 64-bit atomic maximum, minimum or product: these run on the host.
+      // Metal has no 64-bit atomic maximum, minimum or product.
+      require_mps_support_or_policy_(false, "scatter_reduce (int64)");
       const Series out_cpu = native::cpu::scatter_reduce(a.to(out_dt).contiguous().to(Platform::CPU), dim,
                                                          index.to(ScalarType::Int64).contiguous().to(Platform::CPU),
                                                          src.expand(index.sizes(), true).to(out_dt).contiguous().to(Platform::CPU),
@@ -4746,7 +4705,7 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
     const bool supports_f32_lane =
         supports_f32 &&
         mps_exact_f32_roundtrip_lane_dtype_(out_dt);
-    if (strict_native && (idx.scalar_type() != ScalarType::Int64 || (!supports_direct && !supports_f32_lane))) {
+    if ((idx.scalar_type() != ScalarType::Int64 || (!supports_direct && !supports_f32_lane))) {
       require_mps_native_dispatch_supported_("scatter_reduce");
     }
     if (supports_direct) {
@@ -4792,9 +4751,9 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
   const auto out_dt = promote_types(a.scalar_type(), src.scalar_type());
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
-    const bool strict_native = !mps_cpu_fallback_enabled_();
     if (reduce == "mean" || (out_dt == ScalarType::Int64 && reduce != "sum")) {
-      // mean with an explicit initial is rejected by the CPU kernel; int64 amax, amin and prod have no device atomics.
+      // Metal has no 64-bit atomic maximum, minimum or product.
+      require_mps_support_or_policy_(false, "scatter_reduce (int64, or mean with an initial value)");
       const Series out_cpu = native::cpu::scatter_reduce(a.to(out_dt).contiguous().to(Platform::CPU), dim,
                                                          index.to(ScalarType::Int64).contiguous().to(Platform::CPU),
                                                          src.expand(index.sizes(), true).to(out_dt).contiguous().to(Platform::CPU),
@@ -4811,7 +4770,7 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
     const bool supports_f32_lane =
         supports_f32 &&
         mps_exact_f32_roundtrip_lane_dtype_(out_dt);
-    if (strict_native && (idx.scalar_type() != ScalarType::Int64 || (!supports_direct && !supports_f32_lane))) {
+    if ((idx.scalar_type() != ScalarType::Int64 || (!supports_direct && !supports_f32_lane))) {
       require_mps_native_dispatch_supported_("scatter_reduce");
     }
     if (supports_direct) {
@@ -4901,14 +4860,13 @@ Series gather(const Series& input, std::int64_t dim, const Series& index) {
   if (dim < 0) dim += nd;
   PLUSS_CHECK(dim >= 0 && dim < nd, "gather: dim out of range");
   if (input.platform() == Platform::MPS) {
-    const bool strict_native = !mps_cpu_fallback_enabled_();
     const bool index_native_lane =
         index.scalar_type() == ScalarType::Int64 ||
         native::mps::supports_cast(index.scalar_type(), ScalarType::Int64);
     const bool input_native_lane =
         native::mps::supports_gather(input.scalar_type(), ScalarType::Int64) ||
         mps_exact_f32_roundtrip_lane_dtype_(input.scalar_type());
-    if (strict_native && (!index_native_lane || !input_native_lane)) {
+    if ((!index_native_lane || !input_native_lane)) {
       require_mps_native_dispatch_supported_("gather");
     }
   }
@@ -5291,6 +5249,7 @@ Series remainder(const Series& a, const Series& b) {
 }
 
 Series rsqrt(const Series& a) {
+  if (a.platform() == Platform::CUDA && dtype_of(a.scalar_type()).is_complex()) return reciprocal(sqrt(a));
   Series out = (a.platform() == Platform::MPS)
                    ? reciprocal(sqrt(a.contiguous().to(mps_float32_fallback_valid_(a.scalar_type()) ? ScalarType::Float32 : a.scalar_type())))
                    : pluss::codem::factory::empty(a.sizes(), promote_types(a.scalar_type(), ScalarType::Float32), a.platform());
@@ -5326,6 +5285,9 @@ Series rsqrt(const Series& a) {
   return out;
 }
 Series log2(const Series& a) {
+  if (a.platform() == Platform::CUDA && dtype_of(a.scalar_type()).is_complex()) {
+    return div(log(a), scalar_like_(a, 0.69314718055994530942));
+  }
   if (a.platform() == Platform::MPS) {
     auto aa = (a.scalar_type() == ScalarType::Complex64) ? a.contiguous() : a.contiguous().to(ScalarType::Float32);
     const Series ln2 = scalar_like_(aa, 0.69314718055994530942);
@@ -5345,6 +5307,9 @@ Series log2(const Series& a) {
   return out;
 }
 Series log10(const Series& a) {
+  if (a.platform() == Platform::CUDA && dtype_of(a.scalar_type()).is_complex()) {
+    return div(log(a), scalar_like_(a, 2.30258509299404568402));
+  }
   if (a.platform() == Platform::MPS) {
     auto aa = (a.scalar_type() == ScalarType::Complex64) ? a.contiguous() : a.contiguous().to(ScalarType::Float32);
     const Series ln10 = scalar_like_(aa, 2.30258509299404568402);
@@ -5364,6 +5329,9 @@ Series log10(const Series& a) {
   return out;
 }
 Series exp2(const Series& a) {
+  if (a.platform() == Platform::CUDA && dtype_of(a.scalar_type()).is_complex()) {
+    return exp(mul(a, scalar_like_(a, 0.69314718055994530942)));
+  }
   if (a.platform() == Platform::MPS) {
     auto aa = (a.scalar_type() == ScalarType::Complex64) ? a.contiguous() : a.contiguous().to(ScalarType::Float32);
     const Series ln2 = scalar_like_(aa, 0.69314718055994530942);
@@ -5706,7 +5674,7 @@ Series& masked_scatter_(Series& a, const Series& mask, const Series& src) {
     if (count == 0) {
       return a;
     }
-    const Series idx = nz2d.to(Platform::CPU).squeeze(-1).contiguous().to(Platform::MPS);
+    const Series idx = nz2d.squeeze(-1).contiguous().clone();
     const std::array<std::int64_t, 1> src_shape{{count}};
     const std::array<std::int64_t, 1> all_shape{{src.numel()}};  // a longer source gives its first `count` elements
     const Series ss = src.contiguous().reshape(std::span<const std::int64_t>(all_shape.data(), all_shape.size()))
@@ -5821,7 +5789,7 @@ Series unique(const Series& a, bool sorted) {
     if (nz.numel() == 0) {
       return pluss::codem::factory::empty({0}, ScalarType::Int64, Platform::MPS);
     }
-    return nz.to(Platform::CPU).squeeze(-1).to(ScalarType::Int64).to(Platform::MPS);
+    return nz.squeeze(-1).to(ScalarType::Int64);
   }
   if (a.platform() == Platform::MPS && sorted && int64_fits_device_sort) {
     // Stay on the device: sort, keep the first of every run of equal values (NaNs count as one value), and compact with
@@ -5842,13 +5810,27 @@ Series unique(const Series& a, bool sorted) {
     return ordered.masked_select(keep);
   }
   if (a.platform() == Platform::MPS) {
-    // Unsorted (first-occurrence) order is inherently sequential: deduplicate on the CPU and return on MPS.
-    Series host = pluss::series::undefined();
-    {
-      PlatformScope host_scope{Platform::CPU};
-      host = unique(a.to(Platform::CPU), sorted);
+    if (!int64_fits_device_sort) {
+      // Metal sorts int64 through 32 bits, which these values do not fit.
+      require_mps_native_dispatch_supported_("unique of int64 values beyond 32 bits");
     }
-    return host.to(Platform::MPS);
+    // In order of first appearance: a stable sort keeps the earliest of every run first; its positions, sorted, give
+    // the values back in the order they were met.
+    const Series x = (a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous();
+    const auto n = x.numel();
+    if (n <= 1) {
+      return x.clone();
+    }
+    const Series order = x.argsort(0, /*descending=*/false, /*stable=*/true);
+    const Series ordered = x.index_select(0, order);
+    const Series position = pluss::series::arange(0, n, ScalarType::Int64).to(Platform::MPS);
+    const Series before = ordered.index_select(0, clamp_min(sub(position, scalar_like_(position, 1.0)), 0.0));
+    Series starts_run = ne(ordered, before);
+    if (dtype_of(x.scalar_type()).is_floating()) {
+      starts_run = logical_and(starts_run, logical_not(logical_and(isnan(ordered), isnan(before))));
+    }
+    const Series keep = logical_or(starts_run, eq(position, scalar_like_(position, 0.0)));
+    return x.index_select(0, order.masked_select(keep).sort(0));
   }
 
   auto x = (a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous();
@@ -6015,6 +5997,7 @@ UniqueDimResult_ unique_dim_impl_(const Series& a,
                                   bool need_inverse,
                                   bool need_counts) {
   if (a.platform() == Platform::CUDA) {
+    require_backend_dispatch_supported_(a.platform(), "unique(dim)");
     UniqueDimResult_ cpu = unique_dim_impl_(a.to(Platform::CPU), dim, sorted, need_inverse, need_counts);
     UniqueDimResult_ out{};
     out.values = cpu.values.to(Platform::CUDA);
@@ -6024,6 +6007,7 @@ UniqueDimResult_ unique_dim_impl_(const Series& a,
   }
 
   if (a.platform() == Platform::MPS) {
+    require_backend_dispatch_supported_(a.platform(), "unique(dim)");
     UniqueDimResult_ cpu = unique_dim_impl_(a.to(Platform::CPU), dim, sorted, need_inverse, need_counts);
     UniqueDimResult_ out{};
     out.values = cpu.values.to(Platform::MPS);
@@ -6466,6 +6450,7 @@ Series as_i64_cpu_for_number_theory_(const Series& input, std::string_view op) {
     src = src.to(ScalarType::Int64);
   }
   if (src.platform() != Platform::CPU) {
+    require_backend_dispatch_supported_(src.platform(), "integer number theory");
     src = src.to(Platform::CPU);
   }
   return src;
@@ -7035,9 +7020,8 @@ Series nonzero(const Series& a) {
   }
 
   if (a.platform() == Platform::MPS) {
-    const bool strict_native = !mps_cpu_fallback_enabled_();
     const bool route_supported = native::mps::supports_nonzero(ScalarType::Bool);
-    if (strict_native && !route_supported) {
+    if (!route_supported) {
       require_mps_native_dispatch_supported_("nonzero");
     }
     if (route_supported) {
@@ -7687,8 +7671,8 @@ static Series transfer_platform_(const Series& self, Platform target) {
 
   switch (target) {
     case Platform::CPU:
-      // Asking for the values on the CPU is always honoured: PLUSS_CUDA_ALLOW_CPU_BRIDGE is about operations computing
-      // on the CPU behind the caller's back, not about this. Only the explicit opt-in below forbids it.
+      // Asking for the values on the CPU is always honoured: operations never compute on the CPU
+      // behind the caller's back, but this is the caller asking. Only the explicit opt-in below forbids it.
       // A single number is a decision (a sum, a loss, a flag), not data moving to the CPU, so it is let through.
       if (src_platform == Platform::CUDA && self.numel() > 1 && native::cuda::cpu_materialization_forbidden()) {
         PLUSS_FAIL("Series::to(CPU): CUDA CPU materialization is forbidden by PLUSS_CUDA_FORBID_CPU_MATERIALIZATION=1");
@@ -8400,30 +8384,6 @@ static bool mps_put_fast_path_supported_(
   return supports_f32_set && !accumulate && f32_roundtrip && source_f32_cast;
 }
 
-static bool has_duplicate_linear_indices_(const Series& index_cpu_i64_contig, std::int64_t total_numel) {
-  PLUSS_CHECK(index_cpu_i64_contig.platform() == Platform::CPU, "duplicate-index check: expected CPU index");
-  PLUSS_CHECK(index_cpu_i64_contig.scalar_type() == ScalarType::Int64 && index_cpu_i64_contig.dim() == 1,
-              "duplicate-index check: expected int64 1D index");
-  const auto n = index_cpu_i64_contig.numel();
-  if (n <= 1) return false;
-
-  const auto* ip = reinterpret_cast<const std::int64_t*>(index_cpu_i64_contig.raw_data());
-  std::vector<std::int64_t> normalized(static_cast<std::size_t>(n), 0);
-  for (std::int64_t i = 0; i < n; ++i) {
-    std::int64_t k = ip[i];
-    if (k < 0) k += total_numel;
-    if (k < 0 || k >= total_numel) {
-      // Defer exact exception behavior to canonical CPU put implementation.
-      return true;
-    }
-    normalized[static_cast<std::size_t>(i)] = k;
-  }
-  std::sort(normalized.begin(), normalized.end());
-  for (std::size_t i = 1; i < normalized.size(); ++i) {
-    if (normalized[i] == normalized[i - 1]) return true;
-  }
-  return false;
-}
 
 static Series bitwise_binary_mps_(const Series& a, const Series& b, MpsBitwiseOp op) {
   require_same_platform(a, b, "bitwise op");
@@ -9012,9 +8972,8 @@ Series Series::take(const Series& index) const {
   require_same_platform(*this, index, "take");
   Series out = pluss::series::undefined();
   if (platform() == Platform::MPS) {
-    const bool strict_native = !mps_cpu_fallback_enabled_();
     const bool native_supported = mps_take_fast_path_supported_(*this, index);
-    if (strict_native && !native_supported) {
+    if (!native_supported) {
       require_mps_native_dispatch_supported_("take");
     }
     if (mps_native_take_put_enabled_() && native_supported) {
@@ -9044,6 +9003,7 @@ Series Series::take(const Series& index) const {
       }
     } else {
       // Correctness-first fallback for unsupported dtype/index combinations.
+      require_backend_dispatch_supported_(platform(), "take");
       const Series cpu_self = this->to(Platform::CPU);
       const Series cpu_idx =
           (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).to(Platform::CPU);
@@ -9091,9 +9051,8 @@ Series Series::put_raw_(const Series& index, const Series& source, bool accumula
     src = src.to(scalar_type());
   }
   if (platform() == Platform::MPS) {
-    const bool strict_native = !mps_cpu_fallback_enabled_();
     const bool native_supported = mps_put_fast_path_supported_(*this, index, src, accumulate);
-    if (strict_native && !native_supported) {
+    if (!native_supported) {
       require_mps_native_dispatch_supported_("put_");
     }
     if (mps_native_take_put_enabled_() &&
@@ -9102,22 +9061,10 @@ Series Series::put_raw_(const Series& index, const Series& source, bool accumula
       const std::array<std::int64_t, 1> flat_shape{{numel()}};
       const std::array<std::int64_t, 1> idx_shape{{index.numel()}};
       const Series flat_idx = index.contiguous().reshape(std::span<const std::int64_t>(idx_shape.data(), idx_shape.size()));
-      const Series idx_cpu = flat_idx.to(Platform::CPU);
       const bool direct_lane =
           native::mps::supports_scatter(scalar_type(), ScalarType::Int64, scalar_type()) &&
           (!accumulate || native::mps::supports_scatter_reduce(scalar_type(), ScalarType::Int64, scalar_type()));
       const ScalarType work_dt = direct_lane ? scalar_type() : ScalarType::Float32;
-
-      // scatter_set is not deterministic for duplicate writes; preserve CPU last-write semantics.
-      if (!accumulate && has_duplicate_linear_indices_(idx_cpu, numel())) {
-        const Series cpu_self = this->to(Platform::CPU);
-        const Series cpu_idx =
-            (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).to(Platform::CPU);
-        const Series cpu_src = src.to(Platform::CPU);
-        const Series cpu_out = pluss::codem::native::cpu::put(cpu_self, cpu_idx, cpu_src, accumulate);
-        copy_(cpu_out.to(Platform::MPS));
-        return finish_direct_inplace_value_op_(*this);
-      }
 
       const auto to_work_lane_mps = [&](const Series& s) {
         if (s.scalar_type() == work_dt) {
@@ -9141,7 +9088,23 @@ Series Series::put_raw_(const Series& index, const Series& source, bool accumula
       if (accumulate) {
         native::mps::scatter_reduce_(flat_out, /*dim=*/0, flat_idx, flat_src, native::mps::ScatterReduceOp::Sum);
       } else {
-        native::mps::scatter_set_(flat_out, /*dim=*/0, flat_idx, flat_src);
+        // Places written more than once take the last write, so they are counted first, with negative places resolved.
+        const Series wide = flat_idx.to(ScalarType::Int64).contiguous();
+        const Series places = ops_internal::where(ops_internal::lt(wide, scalar_like_(wide, 0.0)),
+                                                  ops_internal::add(wide, scalar_like_(wide, static_cast<double>(numel()))),
+                                                  wide)
+                                  .contiguous();
+        if (places.numel() > 0) {
+          const ::pluss::detail::ResultRead checking;  // the two ends of the index, to raise on one out of range
+          PLUSS_CHECK(ops_internal::amin(places).item<std::int64_t>() >= 0 &&
+                          ops_internal::amax(places).item<std::int64_t>() < numel(),
+                      "put_: index out of range");
+        }
+        if (mps_scatter_has_duplicate_targets_(flat_out, /*dim=*/0, places)) {
+          flat_out = mps_last_write_(flat_out, /*dim=*/0, places, flat_src);
+        } else {
+          native::mps::scatter_set_(flat_out, /*dim=*/0, places, flat_src);
+        }
       }
       // Keep reshaped aliases coherent when MPS buffer cache entries are keyed by impl.
       (void)static_cast<const Series&>(flat_out).raw_data();
@@ -9154,14 +9117,8 @@ Series Series::put_raw_(const Series& index, const Series& source, bool accumula
       return finish_direct_inplace_value_op_(*this);
     }
 
-    // Correctness-first fallback for unsupported dtype/index/source combinations.
-    const Series cpu_self = this->to(Platform::CPU);
-    const Series cpu_idx =
-        (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).to(Platform::CPU);
-    const Series cpu_src = src.to(Platform::CPU);
-    const Series cpu_out = pluss::codem::native::cpu::put(cpu_self, cpu_idx, cpu_src, accumulate);
-    copy_(cpu_out.to(Platform::MPS));
-    return finish_direct_inplace_value_op_(*this);
+    require_mps_native_dispatch_supported_("put_");
+    return *this;
   }
   if (platform() == Platform::CUDA) {
     PLUSS_CHECK(index.scalar_type() == ScalarType::Int64, "put_: index must be int64");
@@ -9724,32 +9681,48 @@ std::pair<Series, Series> Series::frexp() const {
   PLUSS_CHECK(dtype_of(scalar_type()).is_floating(),
               "frexp: floating-point input required");
 
-  const Series src = to(pluss::pCPU).contiguous();
-  const bool is64 = scalar_type() == ScalarType::Float64;
-  const std::vector<std::int64_t> shp(sizes().begin(), sizes().end());
-  Series mant = pluss::codem::factory::empty(shp, is64 ? ScalarType::Float64 : ScalarType::Float32, Platform::CPU);
-  Series expo = pluss::codem::factory::empty(shp, ScalarType::Int32, Platform::CPU);
-  const std::int64_t n = numel();
-  auto* ep = reinterpret_cast<std::int32_t*>(expo.raw_data());
-  if (is64) {
-    const auto* sp = reinterpret_cast<const double*>(src.raw_data());
-    auto* mp = reinterpret_cast<double*>(mant.raw_data());
-    for (std::int64_t i = 0; i < n; ++i) {
-      int e = 0;
-      mp[i] = std::frexp(sp[i], &e);
-      ep[i] = static_cast<std::int32_t>(e);
-    }
+  Series mant = pluss::series::undefined();
+  Series expo = pluss::series::undefined();
+  if (platform() == Platform::CUDA) {
+    const Series x = to(ScalarType::Float64).contiguous();
+    Series m = pluss::codem::factory::empty(x.sizes(), ScalarType::Float64, Platform::CUDA);
+    Series e = pluss::codem::factory::empty(x.sizes(), ScalarType::Float64, Platform::CUDA);
+    PLUSS_CHECK(native::cuda::run_special(native::cuda::Special::FrexpMantissa, x, x, 0.0, m) &&
+                    native::cuda::run_special(native::cuda::Special::FrexpExponent, x, x, 0.0, e),
+                "frexp: CUDA kernel refused the operand");
+    mant = m.to(scalar_type() == ScalarType::Float64 ? ScalarType::Float64 : ScalarType::Float32);
+    expo = e.to(ScalarType::Int32);
   } else {
-    const auto* sp = reinterpret_cast<const float*>(src.raw_data());
-    auto* mp = reinterpret_cast<float*>(mant.raw_data());
-    for (std::int64_t i = 0; i < n; ++i) {
-      int e = 0;
-      mp[i] = std::frexp(sp[i], &e);
-      ep[i] = static_cast<std::int32_t>(e);
+    if (platform() != Platform::CPU && numel() > 0) {
+      require_backend_dispatch_supported_(platform(), "frexp");
     }
+    const Series src = to(pluss::pCPU).contiguous();
+    const bool is64 = scalar_type() == ScalarType::Float64;
+    const std::vector<std::int64_t> shp(sizes().begin(), sizes().end());
+    mant = pluss::codem::factory::empty(shp, is64 ? ScalarType::Float64 : ScalarType::Float32, Platform::CPU);
+    expo = pluss::codem::factory::empty(shp, ScalarType::Int32, Platform::CPU);
+    const std::int64_t n = numel();
+    auto* ep = reinterpret_cast<std::int32_t*>(expo.raw_data());
+    if (is64) {
+      const auto* sp = reinterpret_cast<const double*>(src.raw_data());
+      auto* mp = reinterpret_cast<double*>(mant.raw_data());
+      for (std::int64_t i = 0; i < n; ++i) {
+        int e = 0;
+        mp[i] = std::frexp(sp[i], &e);
+        ep[i] = static_cast<std::int32_t>(e);
+      }
+    } else {
+      const auto* sp = reinterpret_cast<const float*>(src.raw_data());
+      auto* mp = reinterpret_cast<float*>(mant.raw_data());
+      for (std::int64_t i = 0; i < n; ++i) {
+        int e = 0;
+        mp[i] = std::frexp(sp[i], &e);
+        ep[i] = static_cast<std::int32_t>(e);
+      }
+    }
+    mant = mant.to(platform());
+    expo = expo.to(platform());
   }
-  mant = mant.to(platform());
-  expo = expo.to(platform());
   const Series exponent_for_backward = expo;
   maybe_link_unary_op_(mant, *this, "frexp", [exponent_for_backward](const Series& grad) {
     const Series scale = ops_internal::exp2(exponent_for_backward.to(grad.scalar_type()));
@@ -9785,10 +9758,8 @@ std::pair<Series, Series> histogram_impl_(const Series& self, std::int64_t bins,
   PLUSS_CHECK(self.defined(), "histogram: undefined");
   PLUSS_CHECK(bins > 0, "histogram: bins must be > 0");
 
-  const Series x = self.to(Platform::CPU)
-                       .to(ScalarType::Float64)
-                       .reshape({self.numel()})
-                       .contiguous();
+  const ScalarType work = self.platform() == Platform::MPS ? ScalarType::Float32 : ScalarType::Float64;
+  const Series x = self.to(work).reshape({self.numel()}).contiguous();
   const std::int64_t n = x.numel();
 
   if (!have_range) {
@@ -9796,12 +9767,25 @@ std::pair<Series, Series> histogram_impl_(const Series& self, std::int64_t bins,
     // convention histc uses).
     double mn = 0.0, mx = 0.0;
     bool any = false;
-    const auto* xp = reinterpret_cast<const double*>(x.raw_data());
-    for (std::int64_t i = 0; i < n; ++i) {
-      const double v = xp[i];
-      if (!std::isfinite(v)) continue;
-      if (!any) { mn = mx = v; any = true; }
-      else { mn = std::min(mn, v); mx = std::max(mx, v); }
+    if (x.platform() != Platform::CPU) {
+      if (n > 0) {
+        const double inf = std::numeric_limits<double>::infinity();
+        const Series finite = ops_internal::isfinite(x);
+        const Series low = ops_internal::amin(ops_internal::where(finite, x, scalar_like_(x, inf)));
+        const Series high = ops_internal::amax(ops_internal::where(finite, x, scalar_like_(x, -inf)));
+        const ::pluss::detail::ResultRead bounds;  // the two ends of the range
+        mn = low.item<double>();
+        mx = high.item<double>();
+        any = mn <= mx;
+      }
+    } else {
+      const auto* xp = reinterpret_cast<const double*>(x.raw_data());
+      for (std::int64_t i = 0; i < n; ++i) {
+        const double v = xp[i];
+        if (!std::isfinite(v)) continue;
+        if (!any) { mn = mx = v; any = true; }
+        else { mn = std::min(mn, v); mx = std::max(mx, v); }
+      }
     }
     lo = any ? mn : 0.0;
     hi = any ? mx : 1.0;
@@ -9810,11 +9794,11 @@ std::pair<Series, Series> histogram_impl_(const Series& self, std::int64_t bins,
   if (!(hi > lo)) { lo -= 0.5; hi += 0.5; }  // widen a degenerate range
 
   const double width = (hi - lo) / static_cast<double>(bins);
-  Series edges = pluss::codem::factory::linspace(lo, hi, bins + 1, ScalarType::Float64);
+  Series edges = pluss::codem::factory::linspace(lo, hi, bins + 1, work).to(self.platform());
 
   Series hist = pluss::series::undefined();
   if (n == 0) {
-    hist = pluss::codem::factory::zeros({bins}, ScalarType::Float64);
+    hist = pluss::codem::factory::zeros({bins}, work).to(self.platform());
   } else {
     const Series lo_s = scalar_like_(x, lo);
     const Series hi_s = scalar_like_(x, hi);
@@ -9826,18 +9810,19 @@ std::pair<Series, Series> histogram_impl_(const Series& self, std::int64_t bins,
     idx = ops_internal::where(ops_internal::eq(x, hi_s), scalar_like_(x, static_cast<double>(bins - 1)), idx);
     idx = ops_internal::clamp_max(ops_internal::clamp_min(idx, 0.0), static_cast<double>(bins - 1));
     const Series idx_i = idx.to(ScalarType::Int64);
-    const Series weights = in_range.to(ScalarType::Float64);
-    hist = ops_internal::scatter_add(pluss::codem::factory::zeros({bins}, ScalarType::Float64), 0, idx_i, weights);
+    const Series weights = in_range.to(work);
+    hist = ops_internal::scatter_add(pluss::codem::factory::zeros({bins}, work).to(x.platform()), 0, idx_i, weights);
   }
 
   if (density) {
     const Series total = ops_internal::sum(hist);
-    const double denom_scalar = total.item<double>() * width;
+    const ::pluss::detail::ResultRead counted;  // the number of values counted
+    const double denom_scalar = (self.platform() == Platform::MPS ? static_cast<double>(total.item<float>()) : total.item<double>()) * width;
     if (denom_scalar != 0.0) {
       hist = ops_internal::div(hist, scalar_like_(hist, denom_scalar));
     }
   }
-  return {hist.to(self.platform()), edges.to(self.platform())};
+  return {hist, edges};
 }
 
 }  // namespace
@@ -10315,6 +10300,7 @@ static void bind_cumprod_backward_(
 
     Series grad = pluss::series::undefined();
     if (complex_scalar_type_(input.scalar_type())) {
+      require_backend_dispatch_supported_(input.platform(), "cumprod backward (complex)");
       const Series x = input.to(Platform::CPU, ScalarType::Complex128).contiguous();
       const Series sens = out_sens.to(Platform::CPU, ScalarType::Complex128).contiguous();
       grad = pluss::codem::factory::zeros(shape, ScalarType::Complex128, Platform::CPU);
@@ -10660,6 +10646,7 @@ Series Series::grouped_median(const Series& group_ids, std::int64_t group_count)
   require_grouped_reduce_args_(*this, group_ids, group_count, "Series::grouped_median");
   PLUSS_CHECK(grouped_numeric_dtype_(*this),
               "Series::grouped_median: values must be bool, integral, or floating");
+  require_backend_dispatch_supported_(platform(), "grouped_median");
   const auto values_cpu = to(Platform::CPU).contiguous();
   const auto ids_cpu = group_ids.to(Platform::CPU, ScalarType::Int64).contiguous();
   const auto out_cpu = native::cpu::grouped_median(values_cpu, ids_cpu, group_count);
@@ -10708,6 +10695,7 @@ Series Series::grouped_mode(const Series& group_ids, std::int64_t group_count) c
   require_grouped_reduce_args_(*this, group_ids, group_count, "Series::grouped_mode");
   PLUSS_CHECK(grouped_numeric_dtype_(*this),
               "Series::grouped_mode: values must be bool, integral, or floating");
+  require_backend_dispatch_supported_(platform(), "grouped_mode");
   const auto values_cpu = to(Platform::CPU).contiguous();
   const auto ids_cpu = group_ids.to(Platform::CPU, ScalarType::Int64).contiguous();
   const auto out_cpu = native::cpu::grouped_mode(values_cpu, ids_cpu, group_count);
@@ -10765,3 +10753,26 @@ extern "C" __attribute__((visibility("default"))) int pluss_in_parallel(void) {
 extern "C" __attribute__((visibility("default"))) void pluss_after_stop(void) {
   pluss::msharp::stop_requested_flag().store(false, std::memory_order_relaxed);
 }
+
+namespace pluss::codem {
+
+Series index_on_device(const Series& index, std::int64_t dim_size) {
+  const ScalarType st = index.scalar_type();
+  if (st == ScalarType::Bool) {
+    PLUSS_CHECK(index.dim() == 1 && index.size(0) == dim_size,
+                "Series::extract: boolean advanced index must be 1D and match the indexed dimension size");
+    return ops_internal::nonzero(index).reshape({-1}).contiguous();
+  }
+  PLUSS_CHECK(dtype_of(st).is_integral(), "Series::extract: advanced index Series must be bool or integer dtype");
+  const Series wide = index.to(ScalarType::Int64).reshape({index.numel()}).contiguous();
+  if (wide.numel() == 0) return wide;
+  const Series size = pluss::codem::factory::full({}, static_cast<double>(dim_size), ScalarType::Int64).to(wide.platform());
+  const Series zero = pluss::codem::factory::zeros({}, ScalarType::Int64).to(wide.platform());
+  const Series out = ops_internal::where(ops_internal::lt(wide, zero), ops_internal::add(wide, size), wide).contiguous();
+  const ::pluss::detail::ResultRead checking;  // the two ends of the index, to raise on one out of range
+  PLUSS_CHECK(ops_internal::amin(out).item<std::int64_t>() >= 0 && ops_internal::amax(out).item<std::int64_t>() < dim_size,
+              "Series::extract: advanced index out of range");
+  return out;
+}
+
+}  // namespace pluss::codem

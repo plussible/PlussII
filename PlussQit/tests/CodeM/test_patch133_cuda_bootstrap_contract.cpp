@@ -103,21 +103,13 @@ TEST_CASE("CUDA Series::to transfer is runtime-gated only", "[cuda][bootstrap][p
   REQUIRE_NOTHROW((void)cpu.to(pluss::codem::Platform::CUDA));
 }
 
-TEST_CASE("CUDA transfer policy is runtime-dynamic", "[cuda][bootstrap][policy][runtime]") {
+TEST_CASE("CUDA never takes a CPU route, whatever the environment says", "[cuda][bootstrap][policy][runtime]") {
   using pluss::cuda::TransferPolicy;
-  {
-    const ScopedEnvVar bridge_off("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "0");
+  for (const char* setting : {"0", "1"}) {
+    const ScopedEnvVar bridge("PLUSS_CUDA_ALLOW_CPU_BRIDGE", setting);
     REQUIRE(pluss::cuda::cpu_bridge_enabled() == false);
     REQUIRE(pluss::cuda::transfer_policy() == TransferPolicy::Strict);
     REQUIRE(std::string(pluss::cuda::transfer_policy_name(pluss::cuda::transfer_policy())) == "Strict");
-  }
-  {
-    const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-    REQUIRE(pluss::cuda::cpu_bridge_enabled() == true);
-    REQUIRE(pluss::cuda::transfer_policy() == TransferPolicy::AllowCpuBridge);
-    REQUIRE(
-        std::string(pluss::cuda::transfer_policy_name(pluss::cuda::transfer_policy())) ==
-        "AllowCpuBridge");
   }
 }
 

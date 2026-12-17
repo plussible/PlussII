@@ -96,7 +96,15 @@ TEST_CASE("MPS selection stress parity random matrix sweep", "[mps][stress][topk
 
     const auto topk_cpu = x_cpu.topk(k, dim, largest, sorted);
     const auto topk_mps = x_mps.topk(k, dim, largest, sorted).to(pluss::pCPU);
-    require_close_vec(topk_mps.host<float>(), topk_cpu.host<float>());
+    if (sorted) {
+      require_close_vec(topk_mps.host<float>(), topk_cpu.host<float>());
+    } else {  // an unsorted topk may list the same values in another order
+      auto got = topk_mps.host<float>().array().data;
+      auto want = topk_cpu.host<float>().array().data;
+      std::sort(got.begin(), got.end());
+      std::sort(want.begin(), want.end());
+      require_close_vec(got, want);
+    }
 
     const auto argsort_cpu = x_cpu.argsort(dim, largest, /*stable=*/false);
     const auto argsort_mps = x_mps.argsort(dim, largest, /*stable=*/false).to(pluss::pCPU);

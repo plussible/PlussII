@@ -51,7 +51,7 @@ TEST_CASE("MPS linalg env policies are runtime-dynamic", "[mps][linearalg][polic
   {
     ScopedEnvVar allow_bridge("PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE", "1");
     ScopedEnvVar native_gate("PLUSS_MPS_LINALG_EXPERIMENTAL_NATIVE", "0");
-    REQUIRE(linearalg_mps_cpu_bridge_enabled());
+    REQUIRE(!linearalg_mps_cpu_bridge_enabled());  // no setting turns a CPU route on
     REQUIRE(!linearalg_mps_experimental_native_enabled());
   }
 

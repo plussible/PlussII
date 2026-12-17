@@ -274,6 +274,14 @@ kernel void cast_c64_to_f32(
     uint gid [[thread_position_in_grid]]) {
   out[gid] = in[gid].x;
 }
+
+kernel void join_f32_to_c64(
+    const device float* re [[buffer(0)]],
+    const device float* im [[buffer(1)]],
+    device float2* out [[buffer(2)]],
+    uint gid [[thread_position_in_grid]]) {
+  out[gid] = float2(re[gid], im[gid]);
+}
 )metal";
 
 struct Context {
@@ -317,6 +325,7 @@ struct Context {
   id<MTLComputePipelineState> cast_u8_to_i32{nil};
   id<MTLComputePipelineState> cast_f32_to_c64{nil};
   id<MTLComputePipelineState> cast_c64_to_f32{nil};
+  id<MTLComputePipelineState> join_f32_to_c64{nil};
   std::string error{};
 };
 
@@ -411,6 +420,7 @@ Context& ctx_() {
       if (!make_pipeline("cast_u8_to_i32", &ctx.cast_u8_to_i32)) return;
       if (!make_pipeline("cast_f32_to_c64", &ctx.cast_f32_to_c64)) return;
       if (!make_pipeline("cast_c64_to_f32", &ctx.cast_c64_to_f32)) return;
+      if (!make_pipeline("join_f32_to_c64", &ctx.join_f32_to_c64)) return;
       ctx.ready = true;
     }
   });
@@ -650,6 +660,42 @@ void cast(const Series& in, Series& out) {
     [enc dispatchThreads:MTLSizeMake(grid_n, 1, 1) threadsPerThreadgroup:MTLSizeMake(tg, 1, 1)];
     [enc endEncoding];
 
+    submit_command_buffer_mm(cb, out.numel());
+    device_wrote_mm(out, cb);
+  }
+}
+
+void join_complex(const Series& real, const Series& imag, Series& out) {
+  if (real.platform() != Platform::MPS || imag.platform() != Platform::MPS || out.platform() != Platform::MPS ||
+      real.scalar_type() != ScalarType::Float32 || imag.scalar_type() != ScalarType::Float32 ||
+      out.scalar_type() != ScalarType::Complex64 || !real.is_contiguous() || !imag.is_contiguous() ||
+      real.numel() != out.numel() || imag.numel() != out.numel()) {
+    fail_("mps::join_complex: expected contiguous Float32 parts and a Complex64 result of one size");
+  }
+  auto& c = ctx_();
+  if (!c.ready) {
+    fail_(std::string("mps::join_complex: MPS backend unavailable (") + c.error + ")");
+  }
+  if (out.numel() == 0) return;
+
+  @autoreleasepool {
+    const std::size_t part_bytes = static_cast<std::size_t>(out.numel()) * sizeof(float);
+    const Bound re_buf = bind_read_mm(real, part_bytes);
+    const Bound im_buf = bind_read_mm(imag, part_bytes);
+    const Bound out_buf = bind_write_mm(out, part_bytes * 2u);
+    id<MTLCommandBuffer> cb = create_command_buffer_mm(c.queue);
+    id<MTLComputeCommandEncoder> enc = cb == nil ? nil : create_compute_encoder_mm(cb);
+    if (re_buf.buffer == nil || im_buf.buffer == nil || out_buf.buffer == nil || enc == nil) {
+      fail_("mps::join_complex: failed to set up the Metal command");
+    }
+    [enc setComputePipelineState:c.join_f32_to_c64];
+    set_buffer(enc, re_buf, 0);
+    set_buffer(enc, im_buf, 1);
+    set_buffer(enc, out_buf, 2);
+    const NSUInteger tg = std::min<NSUInteger>(c.join_f32_to_c64.maxTotalThreadsPerThreadgroup, 256);
+    [enc dispatchThreads:MTLSizeMake(static_cast<NSUInteger>(out.numel()), 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(tg, 1, 1)];
+    [enc endEncoding];
     submit_command_buffer_mm(cb, out.numel());
     device_wrote_mm(out, cb);
   }
