@@ -8,59 +8,188 @@
 ## Signature
 
 ```cpp
-Slot Slot::concat(const Slot& other) const
+pluss::scribble::Slot pluss::scribble::Slot::concat(const pluss::scribble::Slot& other) const
 ```
 
 ## What It Does
 
-Returns a new slot with every value from `other` appended after every
-value from the source slot.
+Joins another slot after this one. `append` and `concat` do the same.
 
 ## Parameters
 
-**other** (`const Slot&`)
-
-The slot whose values are appended. Must be defined.
+| Parameter | Meaning |
+|---|---|
+| `other` | What to add at the end. |
 
 ## Returns
 
-`Slot`
-    A new slot, `size() + other.size()` values long.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Concatenate two slots.
+Raises `pluss::Error` when either side was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Join two, end to end.
+
+<!-- example: scribble/reference/slot/concat_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto other = pluss::scribble::Slot({pluss::make_series(4), pluss::make_series(5)});
-auto out = slot.concat(other);
-std::cout << "size=" << out.size() << " last_two="
-          << std::get<pluss::Series>(out.at(3)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(4)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto more = Slot(pluss::make_series({9.0, 2.0}));
+  std::cout << data.concat(more) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-size=5 last_two=4,5
+0  3
+1  1
+2  4
+3  1
+4  5
+5  9
+6  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Neither original changes.
+
+<!-- example: scribble/reference/slot/concat_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto more = Slot(pluss::make_series({9.0, 2.0}));
+  const auto joined = data.concat(more);
+  std::cout << data.size() << " " << more.size() << " " << joined.size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `other` must be defined — an undefined `other` throws
-  `"Slot::concat: other slot is undefined"`.
-- Concatenating slots of different kinds produces a `Mixed`-kind result if
-  the combined values no longer share one kind — see [`kind()`](kind.md).
-- Requires the source slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+5 2 7
+```
+<!-- /example -->
+
+### Example 3
+
+Missing values come along.
+
+<!-- example: scribble/reference/slot/concat_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  const auto more = Slot(pluss::make_series({9.0, 2.0}));
+  std::cout << data.concat(more) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  3
+1  NULL
+2  4
+3  9
+4  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+A slot accepts a different kind and becomes mixed.
+
+<!-- example: scribble/reference/slot/concat_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0}));
+  const auto words = Slot(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.concat(words) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  fig
+2  apple
+3  fig
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the other slot was declared without a value.
+
+<!-- example: scribble/reference/slot/concat_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const Slot other;
+  try {
+    std::cout << data.concat(other) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "concat: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+concat: Slot::concat: other slot is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::push`](push.md): append one value at a time instead of every
-  value from another slot at once.
-- `Registry::concat`: the field-scoped equivalent
-  at the `Registry` level.
+- [`push`](push.md): add one value
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="compare.html">

@@ -4603,7 +4603,7 @@ static StackFacts atlas_facts_(const Atlas& atlas) {
   return stack;
 }
 
-std::string first_cell_text(const Shelf& shelf) { return shelf_value_at(shelf, 0); }
+std::string first_cell_text(const Shelf& shelf) { return shelf_value_at(display_shelf(shelf), 0); }
 
 void print(std::ostream& os, const Shelf& shelf, const DisplayOptions& options) {
   os << render(shelf, options) << '\n';

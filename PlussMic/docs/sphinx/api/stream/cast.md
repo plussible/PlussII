@@ -5,123 +5,271 @@
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Stream Stream::cast(pluss::table::ShelfCastTarget target, std::optional<pluss::codem::ScalarType> series_dtype = std::nullopt) const
-Stream Stream::cast(pluss::table::ShelfCastTarget target, const pluss::table::ShelfCastOptions& options) const
+pluss::kindle::StreamCastAccessor pluss::kindle::Stream::cast() const
+pluss::kindle::StreamCastAccessor pluss::kindle::Stream::cast(const pluss::table::ShelfCastOptions& options) const
+pluss::kindle::Stream pluss::kindle::Stream::cast(pluss::table::ShelfCastTarget target, std::optional<pluss::codem::ScalarType> series_dtype = std::nullopt) const
+pluss::kindle::Stream pluss::kindle::Stream::cast(pluss::table::ShelfCastTarget target, const pluss::table::ShelfCastOptions& options) const
 ```
 
 ## What It Does
 
-Converts the stream to a different payload kind (`Series`, `Note`, `Timeline`,
-`TimeIndex`), delegating to `Shelf::cast()`; see [`Shelf::cast`](../shelf/cast.md) for
-the full breakdown of what each `ShelfCastTarget` means and how `ShelfCastOptions`
-(dtype selection, parse-failure handling) affects the conversion. The first overload is a
-convenience shorthand accepting just a `series_dtype` directly instead of a full
-`ShelfCastOptions`; the second accepts the full options.
-
-```{note} cast() also has a no-argument accessor-returning overload
-`Stream::cast()` (no arguments) and `Stream::cast(options)` (options only, no target)
-return a `StreamCastAccessor` with kind-named methods (`series()`/`note()`/`timeline()`/
-`timeindex()`) instead of taking `target` as an argument. That accessor surface is out of
-scope for this page — the two overloads documented here (which take `target` directly) are
-the primary, most commonly used path.
-```
+Changes the kind of the values: text to numbers, times or durations, and back. Without a target it returns a cast accessor whose `series`, `note`, `timeline` and `duration` methods do the conversion.
 
 ## Parameters
 
-**target** (`pluss::table::ShelfCastTarget`)
-
-The payload kind to cast to — `Series`, `Note`, `Timeline`, or `TimeIndex`.
-
-**series_dtype** (`std::optional<pluss::codem::ScalarType>`, first overload, defaults to
-`std::nullopt`)
-
-The numeric dtype to use when `target` is `Series`. Shorthand for setting just this one
-field of `ShelfCastOptions`.
-
-**options** (`const pluss::table::ShelfCastOptions&`, second overload)
-
-The full conversion policy — `series_dtype` and `invalid` (parse-failure handling). See
-[`Shelf::cast`](../shelf/cast.md) for the complete breakdown.
+| Parameter | Meaning |
+|---|---|
+| `options` | `pluss::table::ShelfCastOptions`: `series_dtype` (the number type wanted), `format` (how times are written), `invalid` (`Raise`, the default, or `Null`). |
+| `target` | `Series`, `Note`, `Timeline` or `Duration`. |
+| `series_dtype` | The number type when the target is `Series`. |
 
 ## Returns
 
-`Stream`
-    A new stream with its payload converted to `target`.
+A `pluss::kindle::StreamCastAccessor`, or a new `Stream` when a target is given.
 
-## Examples
+## Errors
 
-Example 1. Cast numeric-looking text to `Series`, letting the dtype be inferred.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Text to numbers.
+
+<!-- example: kindle/reference/stream/cast_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"1", "2", "3"}));
+#include <pluss/pluss.h>
 
-std::cout << stream.cast(pluss::table::ShelfCastTarget::Series);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"1.5", "2"}));
+  std::cout << data.cast().series().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
+0  1.5
 1  2
-2  3
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Request a specific numeric dtype via the shorthand `series_dtype` argument.
+### Example 2
 
+Numbers to text.
+
+<!-- example: kindle/reference/stream/cast_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"1", "2", "3"}));
+#include <pluss/pluss.h>
 
-auto out = stream.cast(pluss::table::ShelfCastTarget::Series, pluss::codem::ScalarType::Int64);
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.head(2).cast().note().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-ptype: Series
+0  3
+1  1
+ptype: Note
 ```
+<!-- /example -->
 
-Example 3. The full `ShelfCastOptions` overload does the same thing, spelled out.
+### Example 3
 
+Text to times, with the format spelled out.
+
+<!-- example: kindle/reference/stream/cast_3.cpp -->
 ```cpp
-pluss::table::ShelfCastOptions options;
-options.series_dtype = pluss::codem::ScalarType::Int64;
+#include <pluss/pluss.h>
 
-auto stream = pluss::kindle::Stream(pluss::make_note({"1", "2", "3"}));
-std::cout << stream.cast(pluss::table::ShelfCastTarget::Series, options);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"15/06/2025"}));
+  pluss::table::ShelfCastOptions options;
+  options.format = "%d/%m/%Y";
+  std::cout << data.cast(options).timeline().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-ptype: Series
+0  2025-06-15
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 4
+
+Unreadable text becomes missing when asked for.
+
+<!-- example: kindle/reference/stream/cast_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"3", "pear"}));
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Null;
+  std::cout << data.cast(options).series().to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Follows the same per-target conversion rules as [`Shelf::cast`](../shelf/cast.md),
-  including its documented quirk that `ShelfCastOptions::invalid` only actually takes
-  effect for the `Timeline` target.
-- The no-argument `cast()`/`cast(options)` accessor overloads (returning
-  `StreamCastAccessor`) are out of scope for this page — see the note above.
-- Requires a defined stream; throws `"Stream: undefined handle"` on a default-constructed
-  `Stream()`.
+```text
+0  3
+1  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: by default unreadable text raises.
+
+<!-- example: kindle/reference/stream/cast_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"pear"}));
+  try {
+    std::cout << data.cast().series().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 6
+
+The target can be named as a value, with the number type.
+
+<!-- example: kindle/reference/stream/cast_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"7"}));
+  std::cout << data.cast(pluss::table::ShelfCastTarget::Series, pluss::ScalarType::Int64).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  7
+ptype: Series
+```
+<!-- /example -->
+
+### Example 7
+
+Or with the options.
+
+<!-- example: kindle/reference/stream/cast_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"7"}));
+  std::cout << data.cast(pluss::table::ShelfCastTarget::Series, pluss::table::ShelfCastOptions{}).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  7
+ptype: Series
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/cast_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.cast().note().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::astype`](astype.md): the shorthand for `cast(Series, {.series_dtype = dtype})`.
-- [`Shelf::cast`](../shelf/cast.md): the underlying single-stream conversion this method
-  delegates to.
+- [`astype`](astype.md): change only the number type
+- [`kind`](kind.md): the current kind
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="bucketize.html">

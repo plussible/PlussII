@@ -8,95 +8,149 @@
 ## Signature
 
 ```cpp
-Stream Stream::astype(pluss::codem::ScalarType dtype) const
+pluss::kindle::Stream pluss::kindle::Stream::astype(pluss::codem::ScalarType dtype) const
 ```
 
 ## What It Does
 
-Shorthand for `cast(ShelfCastTarget::Series, {.series_dtype = dtype})` — converts the
-stream to `Series` with the requested numeric dtype. Unlike
-[`abs()`](abs.md)/[`clip()`](clip.md)/[`log()`](log.md)/[`exp()`](exp.md), `astype()` is
-**not** restricted to already-`Series` streams: it works on any payload kind, parsing
-text/timestamps into numbers where meaningful — values that fail to parse become `NULL`
-rather than throwing.
+Changes the number type of the values. Use `cast` to change the kind, for example text to numbers.
 
 ## Parameters
 
-**dtype** (`pluss::codem::ScalarType`)
-
-The target numeric dtype (e.g. `Int64`, `Float64`).
+| Parameter | Meaning |
+|---|---|
+| `dtype` | The `pluss::ScalarType` to convert to. |
 
 ## Returns
 
-`Stream`
-    A new `Series`-kind stream with dtype `dtype`.
+A new `Stream`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Convert numeric-looking text to `Series[int64]`.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Change whole numbers to decimals.
+
+<!-- example: kindle/reference/stream/astype_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"1", "2", "3"}));
+#include <pluss/pluss.h>
 
-std::cout << stream.astype(pluss::codem::ScalarType::Int64);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::series::arange(0, 3, pluss::ScalarType::Int64));
+  std::cout << data.astype(pluss::ScalarType::Float64).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+0  0
+1  1
+2  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Decimals cut to whole numbers.
+
+<!-- example: kindle/reference/stream/astype_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.9, -1.9}));
+  std::cout << data.astype(pluss::ScalarType::Int64).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 0  1
-1  2
-2  3
+1  -1
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Non-numeric text fails to parse and becomes `NULL` — not a throw.
+### Example 3
 
+Missing values stay missing.
+
+<!-- example: kindle/reference/stream/astype_3.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"abc", "def"}));
+#include <pluss/pluss.h>
 
-std::cout << stream.astype(pluss::codem::ScalarType::Int64);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << data.astype(pluss::ScalarType::Float32).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  NULL
+0  3
 1  NULL
+2  4
 ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Already-`Series` streams simply change dtype.
+### Example 4
 
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/astype_4.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.astype(pluss::codem::ScalarType::Int64);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.astype(pluss::ScalarType::Float32).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "astype: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-ptype: Series
+astype: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- Works on every payload kind, unlike the `Series`-only elementwise math family — a
-  `Note`-kind stream of numeric text converts directly; see Example 1.
-- A value that fails to parse becomes `NULL` (with a validity mask on the result), not a
-  thrown error — see Example 2.
-- Requires a defined stream; throws `"Stream: undefined handle"` on a default-constructed
-  `Stream()`.
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::cast`](cast.md): the more general conversion this method is shorthand for,
-  supporting every target kind, not just `Series`.
-- [`Stream::dtype`](dtype.md): reflects the dtype this method sets.
+- [`cast`](cast.md): change the kind
+- [`dtype`](dtype.md): the current type
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="as_timeline.html">

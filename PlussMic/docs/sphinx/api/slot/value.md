@@ -7,68 +7,171 @@
 
 ## Signature
 
-```pluss-reference
-SlotValue Slot::value(std::int64_t i) const;
+```cpp
+pluss::scribble::SlotValue pluss::scribble::Slot::value() const
 ```
 
 ## What It Does
 
-Returns a typed view of one cell at zero-based position `i`. Unlike `at()`,
-which exposes the stored variant, `value()` lets you ask for the cell's kind,
-test for an explicit null, or extract a typed Pluss value. Scalar host
-conversions require a non-null cell containing exactly one value.
+Gives the single value of a one-position slot. Reductions and element access give such single values.
 
 ## Parameters
 
-| Parameter | Meaning |
-| --- | --- |
-| `i` | Zero-based cell index; out-of-range indices throw. |
+None.
 
 ## Returns
 
-`SlotValue` — a view with `defined()`, `is_null()`, `kind()`, `payload()`, typed
-`as_*()` accessors, and scalar host conversions. An explicit null is defined,
-but `is_null()` is true and `host()` throws.
+A `SlotValue`; read it with `as_series()`, `as_note()`, `as_timeline()`, `as_duration()`, `to_dbl()`, `to_int()` or `to_str()`.
 
-## Examples
+## Errors
 
-Example 1. Read a numeric cell and distinguish a null.
+Raises `pluss::Error` when there is not exactly one value, and when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The value of a one-position selection.
+
+<!-- example: scribble/reference/slot/value_1.cpp -->
 ```cpp
-auto cells = pluss::scribble::Slot({pluss::make_series(7), std::monostate{}});
-std::cout << cells.value(0).to_int() << " "
-          << std::boolalpha << cells.value(1).is_null();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.head(1).value().as_series() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-7 true
+pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=[3]
 ```
+<!-- /example -->
 
-Example 2. Read cells of different kinds from the same Slot.
+### Example 2
 
+Read it as a plain number.
+
+<!-- example: scribble/reference/slot/value_2.cpp -->
 ```cpp
-auto mixed = pluss::scribble::Slot({pluss::make_series(3),
-                                    pluss::make_note("Accra")});
-std::cout << mixed.value(0).to_int() << " " << mixed.value(1).to_str();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.head(1).value().to_dbl() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-3 Accra
+3
+```
+<!-- /example -->
+
+### Example 3
+
+Text.
+
+<!-- example: scribble/reference/slot/value_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.head(1).value().to_str() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `as_series()`, `as_note()`, `as_timeline()`, and `as_duration()` check the
-  cell's kind before returning its Pluss payload.
-- Mixed Slots are handled cell by cell. A numeric cell and a text cell can be
-  extracted with their respective typed methods from the same Slot.
-- `at()` and `values()` remain available for code that uses the raw variant.
-- Invalid index, null scalar extraction, and wrong-kind extraction raise
-  `pluss::Error`.
+```text
+fig
+```
+<!-- /example -->
+
+### Example 4
+
+An error: more than one value.
+
+<!-- example: scribble/reference/slot/value_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.value().to_dbl() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "value: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+value: Slot::value: the slot has 5 cells; pick one out first (slice, take, head)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/value_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.value().to_dbl() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "value: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+value: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`size`](size.md): how many there are
+- [`take`](take.md): pick positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="unname.html">

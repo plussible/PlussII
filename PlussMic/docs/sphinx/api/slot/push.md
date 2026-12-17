@@ -8,56 +8,150 @@
 ## Signature
 
 ```cpp
-Slot Slot::push(const Value& value) const
+pluss::scribble::Slot pluss::scribble::Slot::push(const pluss::scribble::SlotValue& value) const
 ```
 
 ## What It Does
 
-Returns a new slot with `value` appended as the last entry. The source
-slot is left unchanged.
+Gives a copy with one value added at the end.
 
 ## Parameters
 
-**value** (`const Slot::Value&`)
-
-The value to append — any of `std::monostate`, `pluss::Series`,
-`pluss::Note`, `pluss::Timeline`, or `pluss::TimeIndex`.
+| Parameter | Meaning |
+|---|---|
+| `value` | The value: a one-element column or `pluss::series::null`. |
 
 ## Returns
 
-`Slot`
-    A new slot, one value longer than the source.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Append a fourth value.
+Raises `pluss::Error` when the value or the slot was never set.
 
+## Practical Examples
+
+### Example 1
+
+Add a number.
+
+<!-- example: scribble/reference/slot/push_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto out = slot.push(pluss::make_series(4));
-std::cout << "orig=" << slot.size() << " new=" << out.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0}));
+  std::cout << data.push(pluss::make_series({3.0})) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-orig=3 new=4
+0  1
+1  2
+2  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Add a missing value.
+
+<!-- example: scribble/reference/slot/push_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0}));
+  std::cout << data.push(pluss::series::null) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Non-mutating — returns a new `Slot`; the source is untouched. See
-  [`push_()`](push_.md) for the in-place equivalent.
-- Appending a value of a different kind than the rest of the slot demotes
-  the resulting slot's [`kind()`](kind.md) to `Mixed`.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  1
+1  2
+2  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A value of another kind makes the slot mixed.
+
+<!-- example: scribble/reference/slot/push_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0}));
+  std::cout << data.push(pluss::make_note({"fig"})) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  2
+2  fig
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the value was never set.
+
+<!-- example: scribble/reference/slot/push_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 2.0}));
+  try {
+    data.push(pluss::scribble::SlotValue());
+  } catch (const pluss::Error& e) {
+    std::cout << "push: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+push: Slot::push: the value is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::push_`](push_.md): the in-place variant.
-- [`Slot::concat`](concat.md): append every value from another `Slot` at
-  once, rather than one value at a time.
+- [`push_`](push_.md): the other form
+- [`append`](append.md): join two slots
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ptype.html">

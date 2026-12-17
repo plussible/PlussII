@@ -541,7 +541,7 @@ Slot slot_from_numeric_shelf_raw(const pluss::table::Shelf& shelf) {
 }
 
 Slot slot_from_shelf_raw(const pluss::table::Shelf& shelf) {
-  PLUSS_CHECK(shelf.defined(), "Slot: cannot convert an undefined Shelf");
+  PLUSS_CHECK(shelf.defined(), "Slot::from_shelf: the shelf is undefined");
   if (shelf.kind() == pluss::table::ShelfKind::Series) {
     return slot_from_numeric_shelf_raw(shelf);
   }

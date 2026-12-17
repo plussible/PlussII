@@ -7,44 +7,171 @@
 
 ## Signature
 
-```pluss-reference
-StreamValue Stream::value() const;
+```cpp
+pluss::kindle::StreamValue pluss::kindle::Stream::value() const
 ```
 
 ## What It Does
 
-Returns a typed view of this stream. It does not reduce or copy its payload. Use
-`to_dbl()`, `to_int()`, `to_str()`, or `host()` when the stream has exactly one
-present value. These extractors reject a multi-value stream and a masked null.
+Wraps the stream as a `StreamValue`, the type reductions give back. With one position it reads as a plain number or text.
+
+## Parameters
+
+None.
 
 ## Returns
 
-`StreamValue` — a view with `kind()`, `stream()`, `payload()`, typed `as_*()`
-accessors, and scalar host conversions. Existing Stream reductions still return
-Stream, so the view can be requested after a reduction.
+A `StreamValue`; read it with `as_series()`, `as_note()`, `as_timeline()`, `as_duration()`, `to_dbl()`, `to_int()` or `to_str()`.
 
-## Examples
+## Errors
 
-Example 1. Extract the result of a reduction.
+Raises `pluss::Error` when the stream was declared without a value; reading a plain number or text raises when there is not exactly one.
 
+## Practical Examples
+
+### Example 1
+
+Read a one-position stream as a plain number.
+
+<!-- example: kindle/reference/stream/value_1.cpp -->
 ```cpp
-auto numbers = pluss::kindle::Stream(pluss::make_series({2.0, 4.0, 6.0}));
-std::cout << numbers.mean().value().to_dbl();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.head(1).value().to_dbl() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-4
+3
+```
+<!-- /example -->
+
+### Example 2
+
+Text.
+
+<!-- example: kindle/reference/stream/value_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.head(1).value().to_str() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `value()` itself accepts a stream of any length; scalar extraction requires
-  exactly one value.
-- A null is distinct from NaN and infinity. A masked null cannot be extracted
-  as a host scalar.
-- Invalid scalar extraction raises `pluss::Error`.
+```text
+fig
+```
+<!-- /example -->
+
+### Example 3
+
+A longer stream gives its whole column.
+
+<!-- example: kindle/reference/stream/value_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.value().as_series() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+pluss::Series(shape=[5], strides=[1], dtype=float64, platform=cpu, numel=5, contiguous=true)
+data=[3, 1, 4, 1, 5]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a plain number needs exactly one value.
+
+<!-- example: kindle/reference/stream/value_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.value().to_dbl() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "value: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+value: StreamValue::host: Stream must contain exactly one value
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/value_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.value().to_dbl() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "value: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+value: StreamValue::host: value is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`size`](size.md): how many there are
+- [`take`](take.md): pick positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="unname.html">

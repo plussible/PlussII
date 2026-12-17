@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Slot::flow
 
 [Back to Slot API Reference](../../slot_api_reference)
@@ -5,40 +7,150 @@
 ## Signature
 
 ```cpp
-Slot Slot::flow(const std::function<Slot(const Slot&)>& fn)
+pluss::scribble::Slot pluss::scribble::Slot::flow(const std::function<pluss::scribble::Slot(const pluss::scribble::Slot&)>& fn) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Passes the whole slot to your function and returns what it gives, so that your own steps read in order with the built-in ones.
 
 ## Parameters
 
-**fn**
-
-Callback function used by this overload. The callable signature shown in the type tells you what input is provided and what you must return.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function of the whole slot. |
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+The `Slot` your function returns.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the function is empty or returns a value that was never set.
 
+## Practical Examples
+
+### Example 1
+
+Chain your own step into a sequence of calls.
+
+<!-- example: scribble/reference/slot/flow_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.flow();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto top_two = [](const Slot& all) { return all.top(2); };
+  std::cout << data.flow(top_two).mul(10.0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  50
+1  40
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+The result may have any length.
+
+<!-- example: scribble/reference/slot/flow_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.flow([](const Slot& all) { return all.head(1); }) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+The function sees everything at once.
+
+<!-- example: scribble/reference/slot/flow_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.flow([](const Slot& all) { return all.sub(all.mean().to_dbl()); }) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  0.2
+1  -1.8
+2  1.2
+3  -1.8
+4  2.2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the function must return a value.
+
+<!-- example: scribble/reference/slot/flow_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.flow([](const Slot&) { return Slot(); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "flow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+flow: Slot::flow: callback returned undefined. The function must return a value for every call.
+```
+<!-- /example -->
+
+## See Also
+
+- [`map`](map.md): same length
+- [`transform`](transform.md): checked shape
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="floordiv.html">

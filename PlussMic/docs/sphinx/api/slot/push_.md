@@ -8,71 +8,153 @@
 ## Signature
 
 ```cpp
-Slot& Slot::push_(const Value& value)
+pluss::scribble::Slot& pluss::scribble::Slot::push_(const pluss::scribble::SlotValue& value)
 ```
 
 ## What It Does
 
-Appends `value` to the slot in place and returns `*this` for chaining.
+Adds one value at the end of this slot.
 
 ## Parameters
 
-**value** (`const Slot::Value&`)
-
-The value to append.
+| Parameter | Meaning |
+|---|---|
+| `value` | The value: a one-element column or `pluss::series::null`. |
 
 ## Returns
 
-`Slot&`
-    A reference to the modified slot (`*this`).
+A reference to this slot.
 
-## Examples
+## Errors
 
-Example 1. Append in place; the same handle grows.
+Raises `pluss::Error` when the value or the slot was never set.
 
+## Practical Examples
+
+### Example 1
+
+Add a number.
+
+<!-- example: scribble/reference/slot/push__1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-slot.push_(pluss::make_series(99));
-std::cout << "size=" << slot.size() << " last=" << std::get<pluss::Series>(slot.at(3)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Slot(pluss::make_series({1.0, 2.0}));
+  data.push_(pluss::make_series({3.0}));
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-size=4 last=99
+0  1
+1  2
+2  3
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Copy-on-write: mutating a copy leaves the original untouched.
+### Example 2
 
+Add a missing value.
+
+<!-- example: scribble/reference/slot/push__2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)});
-auto copy = slot;
-copy.push_(pluss::make_series(99));
-std::cout << "slot.size=" << slot.size() << " copy.size=" << copy.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Slot(pluss::make_series({1.0, 2.0}));
+  data.push_(pluss::series::null);
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-slot.size=2 copy.size=3
+0  1
+1  2
+2  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A value of another kind makes the slot mixed.
+
+<!-- example: scribble/reference/slot/push__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Slot(pluss::make_series({1.0, 2.0}));
+  data.push_(pluss::make_note({"fig"}));
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Mutates the slot in place — see [`push()`](push.md) for the
-  non-mutating variant that returns a new `Slot`.
-- `Slot` is copy-on-write: if the handle isn't the sole owner of its
-  storage (see [`unique()`](unique.md)), `push_()` transparently clones the
-  underlying values before appending, so other handles that were sharing
-  the same storage are never affected by an in-place mutation.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  1
+1  2
+2  fig
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the value was never set.
+
+<!-- example: scribble/reference/slot/push__4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Slot(pluss::make_series({1.0, 2.0}));
+  try {
+    data.push_(pluss::scribble::SlotValue());
+  } catch (const pluss::Error& e) {
+    std::cout << "push_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+push_: Slot::push: the value is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::push`](push.md): the non-mutating variant.
-- [`Slot::unique`](unique.md): the reference-count check `push_()` uses
-  internally to decide whether to clone before mutating.
+- [`push`](push.md): the other form
+- [`append`](append.md): join two slots
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="push.html">

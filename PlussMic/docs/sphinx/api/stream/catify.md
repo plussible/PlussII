@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Stream::catify
 
 [Back to Stream API Reference](../../stream_api_reference)
@@ -5,40 +7,171 @@
 ## Signature
 
 ```cpp
-Catalog Stream::catify(std::string_view name = {})
+pluss::kindle::Catalog pluss::kindle::Stream::catify(std::string_view name =
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Wraps the stream as a one-column `pluss::kindle::Catalog`, the starting point for adding more columns beside it.
 
 ## Parameters
 
-**name**
-
-Name used to identify the target object, field, feature, or slot for this overload.
+| Parameter | Meaning |
+|---|---|
+| `name` | The column name. Empty (the default) uses the name of the stream, or `x`. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A `pluss::kindle::Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The column takes the given name.
+
+<!-- example: kindle/reference/stream/catify_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.catify();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.catify("price").to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [price]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+price                    | Series       | Series[float64]  | 5       | [3, 1, 4, ..., 5]                                
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Without a name it is called after the data, or `x`.
+
+<!-- example: kindle/reference/stream/catify_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.catify().to_string() << "\n";
+  std::cout << data.name("price").catify().to_string() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[float64]  | 5       | [3, 1, 4, ..., 5]                                
+========================================================================================================================
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [price]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+price                    | Series       | Series[float64]  | 5       | [3, 1, 4, ..., 5]                                
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Text works the same way.
+
+<!-- example: kindle/reference/stream/catify_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.catify("fruit").to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [fruit]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+fruit                    | Note         | Note             | 3       | [fig, apple, fig]                                
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/catify_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.catify().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "catify: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+catify: Stream::catify: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`tabelize`](tabelize.md): a plain column
+- [`name`](name.md): name the data
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cast.html">

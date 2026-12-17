@@ -8,68 +8,160 @@
 ## Signature
 
 ```cpp
-Slot Slot::transform(const std::function<Value(const Value&)>& fn) const
+pluss::scribble::Slot pluss::scribble::Slot::transform(const std::function<pluss::scribble::SlotValue(const pluss::scribble::SlotValue&)>& fn) const
+pluss::scribble::Slot pluss::scribble::Slot::transform(const std::function<pluss::scribble::Slot(const pluss::scribble::Slot&)>& fn, pluss::table::ResultShape shape = pluss::table::ResultShape::Preserve) const
 ```
 
 ## What It Does
 
-Returns a new slot with `fn` applied to every value. The most general,
-escape-hatch way to build a per-value transform when no built-in method
-(like [`nt()`](nt.md) or [`tl()`](tl.md)) covers the operation.
+Applies your function, either cell by cell or to the slot as a whole.
 
 ## Parameters
 
-**fn** (`const std::function<Slot::Value(const Slot::Value&)>&`)
-
-Called once per value; its return value replaces the original. Cannot
-be an empty `std::function`.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function of one cell, or of the whole slot. |
+| `shape` | For a whole-slot function, the shape the result must have; `Preserve` (default) keeps the length. |
 
 ## Returns
 
-`Slot`
-    A new slot, same length as the source, with each value replaced by
-    `fn`'s result.
+A new `Slot`.
 
-## Examples
+## Errors
 
-Example 1. Multiply every `Series` scalar by 10.
+Raises `pluss::Error` when the function is empty or the result has the wrong shape.
 
+## Practical Examples
+
+### Example 1
+
+A function of each cell, missing ones included.
+
+<!-- example: scribble/reference/slot/transform_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto out = slot.transform([](const pluss::scribble::Slot::Value& value) -> pluss::scribble::Slot::Value {
-  auto n = std::get<pluss::Series>(value).host<std::int64_t>()[0];
-  return pluss::make_series(n * 10);
-});
-std::cout << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(1)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(2)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  const auto keep = [](const pluss::scribble::SlotValue& value) { return value.is_null() ? pluss::scribble::SlotValue(pluss::make_series({0.0})) : value; };
+  std::cout << data.transform(keep) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-10,20,30
+0  3
+1  0
+2  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+A function of the whole slot.
+
+<!-- example: scribble/reference/slot/transform_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto twice = [](const Slot& all) { return all.mul(2.0); };
+  std::cout << data.transform(twice) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Always produces a slot the same length as the source — `fn` replaces
-  values, it doesn't drop or add them (use [`filter()`](filter.md) to drop
-  values).
-- `fn` may return a different value kind than its input — the resulting
-  slot's [`kind()`](kind.md) reflects whatever mix of kinds `fn` actually
-  produced.
-- An empty `std::function` throws `"Slot::transform: fn is empty"`.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  6
+1  2
+2  8
+3  2
+4  10
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Say what shape the result must have.
+
+<!-- example: scribble/reference/slot/transform_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto twice = [](const Slot& all) { return all.mul(2.0); };
+  std::cout << data.transform(twice, pluss::table::ResultShape::Preserve) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  6
+1  2
+2  8
+3  2
+4  10
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a result of the wrong shape.
+
+<!-- example: scribble/reference/slot/transform_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.transform([](const Slot& all) { return all.head(1); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "transform: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+transform: Slot::fold: Preserve requires input length
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::filter`](filter.md): keep or drop values rather than transform
-  them.
-- [`Slot::nt`](nt.md) / [`Slot::tl`](tl.md): purpose-built accessors for
-  text and datetime transforms — reach for `transform()` only when those
-  don't cover what's needed.
+- [`map`](map.md): present cells only
+- [`flow`](flow.md): any result shape
+- [`fold`](fold.md): choose the shape
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="top.html">

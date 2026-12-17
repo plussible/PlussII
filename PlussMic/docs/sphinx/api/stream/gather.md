@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Stream::gather
 
 [Back to Stream API Reference](../../stream_api_reference)
@@ -5,48 +7,152 @@
 ## Signature
 
 ```cpp
-Stream Stream::gather(const std::vector<std::int64_t>& source, std::int64_t shift = 0, bool trim_trailing = true)
+pluss::kindle::Stream pluss::kindle::Stream::gather(const std::vector<std::int64_t>& source, std::int64_t shift = 0, bool trim_trailing = true) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Builds a new stream from the records at the given positions, leaving missing values where there is no record. It is the step that lines one column up with another.
 
 ## Parameters
 
-**source**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**shift**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**trim_trailing**
-
-Boolean switch that changes how this overload behaves. Read the method notes and examples to see the effect of `true` versus `false`.
+| Parameter | Meaning |
+|---|---|
+| `source` | The position to read for each row; -1 for none. |
+| `shift` | Added to every position. |
+| `trim_trailing` | True (default): rows at the end that point past the data are dropped. False: they are kept as missing. |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A new `Stream`.
 
-## Examples
+## Errors
 
-Example 1. Pass several integer positions together.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Pick the records named by position.
+
+<!-- example: kindle/reference/stream/gather_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.gather();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.gather({2, 0, 2}).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  4
+1  3
+2  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+A position of -1 gives a missing value.
+
+<!-- example: kindle/reference/stream/gather_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.gather({0, -1, 1}).to_string() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  3
+1  NULL
+2  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A shift moves every position.
+
+<!-- example: kindle/reference/stream/gather_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.gather({0, 1}, 2).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  4
+1  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+Positions past the end are cut from the tail unless asked for.
+
+<!-- example: kindle/reference/stream/gather_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.gather({0, 9}).to_string() << "\n";
+  std::cout << data.gather({0, 9}, 0, false).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  3
+ptype: Series
+0  3
+1  NULL
+ptype: Series
+```
+<!-- /example -->
+
+## See Also
+
+- [`take`](take.md): positions that must exist
+- [`reduce_groups`](reduce_groups.md): statistics per group of positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="from_shelf.html">

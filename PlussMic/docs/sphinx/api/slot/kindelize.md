@@ -8,53 +8,150 @@
 ## Signature
 
 ```cpp
-pluss::kindle::Stream Slot::kindelize() const
+pluss::kindle::Stream pluss::scribble::Slot::kindelize() const
 ```
 
 ## What It Does
 
-Converts the slot into a single `pluss::kindle::Stream`. This is the canonical
-scribble-to-kindle bridge for one heterogeneous-but-kind-compatible slot.
+Converts to a `Stream`. A slot can hold mixed kinds, a stream cannot.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`pluss::kindle::Stream`
-    The slot's values as a single kindle `Stream`.
+A `Stream`.
 
-## Examples
+## Errors
 
-Example 1. Convert a homogeneous `Series` slot.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Convert numbers.
+
+<!-- example: scribble/reference/slot/kindelize_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto stream = slot.kindelize();
-std::cout << stream.as_series().numel();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.kindelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-3
+0  3
+1  1
+2  4
+3  1
+4  5
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Missing values come across.
+
+<!-- example: scribble/reference/slot/kindelize_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << data.kindelize().to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every value in the slot must share one stream-compatible kind.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
-- A slot that later goes through `stream.tabelize()` or `stream.scribbelize()` stays on the
-  same 1D bridge family; no table or registry wrapper is required.
+```text
+0  3
+1  NULL
+2  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a stream holds one kind.
+
+<!-- example: scribble/reference/slot/kindelize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({1.5, "fig", 2.5});
+  try {
+    std::cout << data.kindelize().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "kindelize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kindelize: Slot::kindelize: slot is not stream-compatible (kind=Mixed)
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/kindelize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.kindelize().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "kindelize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kindelize: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::scribbelize`](../stream/scribbelize.md): the reverse bridge from
-  Kindle back into the scribble model.
-- [`Slot::tabelize`](tabelize.md): the sibling bridge from the scribble model into the
-  table model.
+- [`tabelize`](tabelize.md): a plain column
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="kind.html">

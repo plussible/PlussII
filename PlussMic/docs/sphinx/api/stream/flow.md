@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Stream::flow
 
 [Back to Stream API Reference](../../stream_api_reference)
@@ -5,40 +7,150 @@
 ## Signature
 
 ```cpp
-Stream Stream::flow(const std::function<Stream(const Stream&)>& fn)
+pluss::kindle::Stream pluss::kindle::Stream::flow(const std::function<pluss::kindle::Stream(const pluss::kindle::Stream&)>& fn) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Passes the whole stream to your function and returns what it gives, so that your own steps read in order with the built-in ones.
 
 ## Parameters
 
-**fn**
-
-Callback function used by this overload. The callable signature shown in the type tells you what input is provided and what you must return.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function of the whole stream. |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+The `Stream` your function returns.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the function is empty or returns a value that was never set.
 
+## Practical Examples
+
+### Example 1
+
+Chain your own step into a sequence of calls.
+
+<!-- example: kindle/reference/stream/flow_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.flow();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto top_two = [](const Stream& all) { return all.top(2); };
+  std::cout << data.flow(top_two).mul(10.0).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  50
+1  40
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+The result may have any length.
+
+<!-- example: kindle/reference/stream/flow_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.flow([](const Stream& all) { return all.head(1); }).to_string() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+The function sees everything at once.
+
+<!-- example: kindle/reference/stream/flow_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.flow([](const Stream& all) { return all.sub(all.mean().to_dbl()); }).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  0.2
+1  -1.8
+2  1.2
+3  -1.8
+4  2.2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the function must return a value.
+
+<!-- example: kindle/reference/stream/flow_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.flow([](const Stream&) { return Stream(); }).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "flow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+flow: Stream::flow: callback returned undefined. The function must return a value for every call.
+```
+<!-- /example -->
+
+## See Also
+
+- [`map`](map.md): same length
+- [`transform`](transform.md): checked shape
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="floordiv.html">

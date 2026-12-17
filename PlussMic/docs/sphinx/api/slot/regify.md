@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Slot::regify
 
 [Back to Slot API Reference](../../slot_api_reference)
@@ -5,40 +7,162 @@
 ## Signature
 
 ```cpp
-Registry Slot::regify(std::string_view field = {})
+pluss::scribble::Registry pluss::scribble::Slot::regify(std::string_view field =
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Wraps the slot as a one-column `pluss::scribble::Registry`, the starting point for adding more columns beside it.
 
 ## Parameters
 
-**field**
-
-Name of the target stream in the catalog.
+| Parameter | Meaning |
+|---|---|
+| `field` | The column name. Empty (the default) uses `x`. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A `pluss::scribble::Registry`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The column takes the given name.
+
+<!-- example: scribble/reference/slot/regify_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.regify();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.regify("price") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=5
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+price | Series | 5      | [3, 1, 4, ..., 5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Without a name the column is called `x`.
+
+<!-- example: scribble/reference/slot/regify_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.regify() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=5
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 5      | [3, 1, 4, ..., 5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Text works the same way.
+
+<!-- example: scribble/reference/slot/regify_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.regify("fruit") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+fruit | Note  | 3      | [fig, apple, fig]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/regify_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.regify() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "regify: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+regify: Slot::regify: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`tabelize`](tabelize.md): a plain column
+- [`name`](name.md): name the data
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rdiv.html">

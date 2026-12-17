@@ -1,59 +1,156 @@
+<!-- pluss-hand-authored -->
+
 # Slot::plot
 
 [Back to Slot API Reference](../../slot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::kindle::StreamPlotAccessor Slot::plot()
-
-pluss::kindle::StreamPlotAccessor Slot::plot(const pluss::table::DataFramePlotOptions& options)
+pluss::kindle::StreamPlotAccessor pluss::scribble::Slot::plot() const
+pluss::kindle::StreamPlotAccessor pluss::scribble::Slot::plot(const pluss::table::DataFramePlotOptions& options) const
 ```
 
 ## What It Does
 
-This opens the plotting accessor for the current data object.
+Opens the chart accessor. Each of its methods builds a figure that can be saved or shown.
 
 ## Parameters
 
-**options**
-
-Typed loader, renderer, SQL, plotting, or policy options for this overload.
+| Parameter | Meaning |
+|---|---|
+| `options` | `pluss::table::DataFramePlotOptions` applied to the charts made. |
 
 ## Returns
 
-`pluss::kindle::StreamPlotAccessor`
-    Value produced by this call.
+A `pluss::kindle::StreamPlotAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A line through the values.
+
+<!-- example: scribble/reference/slot/plot_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.plot();
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  data.plot().line().save_pdf("line.pdf");
+  std::cout << "saved line.pdf\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+saved line.pdf
 ```
-Example 2. Pass an explicit options object to control the operation.
+<!-- /example -->
 
+### Example 2
+
+A histogram.
+
+<!-- example: scribble/reference/slot/plot_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.plot();
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  data.plot().hist(4).save_pdf("hist.pdf");
+  std::cout << "saved hist.pdf\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+saved hist.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+Options apply to every chart from this accessor.
+
+<!-- example: scribble/reference/slot/plot_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  pluss::table::DataFramePlotOptions options;
+  data.plot(options).bar().save_pdf("bar.pdf");
+  std::cout << "saved bar.pdf\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+saved bar.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/plot_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    data.plot().line().save_pdf("line.pdf");
+  std::cout << "saved line.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "plot: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+plot: Slot::plot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`describe`](describe.md): statistics instead of a picture
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="percentiles.html">

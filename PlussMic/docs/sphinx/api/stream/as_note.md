@@ -8,78 +8,176 @@
 ## Signature
 
 ```cpp
-const pluss::Note& Stream::as_note() const
+const pluss::Note& pluss::kindle::Stream::as_note() const
 ```
 
 ## What It Does
 
-Returns the stream's underlying `pluss::Note` payload by `const` reference — a raw escape
-hatch, only valid when the stream is `Note`-kind. No copy is made.
-
-```{important} Kind-specific — throws if the stream isn't Note-kind
-Calling `as_note()` on a `Series`/`Timeline`/`TimeIndex` stream throws `"Stream payload is
-not Note"`. Check [`kind()`](kind.md) first, or use [`cast()`](cast.md) to convert.
-```
+Gives the values as a `pluss::Note`. Use it when you know the stream holds that kind; `kind` tells you.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const pluss::Note&`
-    The raw `Note` payload, by reference — no copy is made.
+A `pluss::Note`, by reference: it is the stored column itself, not a copy.
 
-## Examples
+## Errors
 
-Example 1. Access the raw `Note` payload of a text stream.
+Raises `pluss::Error` when the stream holds another kind or was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Take the column out to use it with functions that work on it.
+
+<!-- example: kindle/reference/stream/as_note_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}));
+#include <pluss/pluss.h>
 
-std::cout << stream.as_note();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-Note(shape=[3], dim=1, numel=3, encoding=utf8)
-["Accra", "Tema", "Kumasi"]
-```
-
-Example 2. Calling it on a non-`Note` stream throws.
-
-```cpp
-auto series = pluss::kindle::Stream(pluss::make_series({1.0, 2.0}));
-
-try {
-  auto out = series.as_note();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 24);
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.as_note() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Stream payload is not No
+Note(shape=[3], dim=1, numel=3, encoding=utf8)
+["fig", "apple", "fig"]
+```
+<!-- /example -->
+
+### Example 2
+
+A selection gives just those values.
+
+<!-- example: kindle/reference/stream/as_note_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.head(1).as_note() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `Note`-only — throws on every other kind; see the important callout above.
-- Returns by `const&`, not a copy — the reference is only valid as long as the source
-  `Stream` is alive.
-- The printed representation of a raw `pluss::Note` (`Note(shape=..., dim=..., ...)`) is
-  distinct from how a `Stream` prints (like a `Shelf`).
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+Note(shape=[1], dim=1, numel=1, encoding=utf8)
+["fig"]
+```
+<!-- /example -->
+
+### Example 3
+
+The column that comes back does not say which values are missing, and what sits at a missing position means nothing; use `notnull` for that.
+
+<!-- example: kindle/reference/stream/as_note_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "pear"}), pluss::make_series({true, false}));
+  std::cout << data.as_note() << "\n";
+  std::cout << data.notnull().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+Note(shape=[2], dim=1, numel=2, encoding=utf8)
+["fig", "pear"]
+0  true
+1  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the values are of another kind.
+
+<!-- example: kindle/reference/stream/as_note_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.as_note() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "as_note: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+as_note: Stream payload is not Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/as_note_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.as_note() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "as_note: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+as_note: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::as_series`](as_series.md) / [`Stream::as_timeline`](as_timeline.md): the equivalent escape hatch for the other
-  three payload kinds.
-- [`Stream::kind`](kind.md): check the payload kind before calling this method.
+- [`kind`](kind.md): which kind is held
+- [`tabelize`](tabelize.md): the values as a column of any kind
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="as_duration.html">

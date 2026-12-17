@@ -8,138 +8,148 @@
 ## Signature
 
 ```cpp
-Stream Stream::dropinvalid() const
+pluss::kindle::Stream pluss::kindle::Stream::dropinvalid() const
 ```
 
 ## What It Does
 
-Removes every record that is `NULL`, `NaN` or an infinity and returns the rest, in their original order. Nothing is repaired or replaced: the offending records are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropinvalid()` does to each kind of cell:
-
-| A cell holding | After `dropinvalid()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | removed |
-| `+inf` | removed |
-| `-inf` | removed |
-| `NULL` (missing) | removed |
-
-`Stream` is a `Shelf` with an optional label, so it asks the question of its shelf and carries the label (and any metadata) across to the result.
+Removes what cannot be used in a calculation: missing values and, among numbers, not-a-number and infinity.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A new, shorter stream; the label is filtered to the same records.
+A new `Stream`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Remove the records that hold a NULL, a NaN or an infinity.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Missing, not-a-number and infinity together.
+
+<!-- example: kindle/reference/stream/dropinvalid_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
+#include <limits>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto out = x.dropinvalid();
-std::cout << out << "\n";
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 2.0}),
+      pluss::make_series({true, true, true, false}));
+  std::cout << data.dropinvalid().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
-1  5
 ptype: Series
 ```
+<!-- /example -->
 
-The original positions 1, 2, 3, 4 are removed; the other positions remain, in their original order, and the result is numbered again from 0.
+### Example 2
 
-Example 2. One call instead of three: the result is the same as chaining the three single-kind drops.
+Clean data is untouched.
 
+<!-- example: kindle/reference/stream/dropinvalid_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Stream(values, present);
+using pluss::kindle::Stream;
 
-auto chained = x.dropnull().dropnan().dropinf();
-auto at_once = x.dropinvalid();
-std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained << "\n";
-std::cout << "dropinvalid\n";
-std::cout << at_once << "\n";
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.dropinvalid().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull().dropnan().dropinf()
-0  1
-1  5
-ptype: Series
-
-dropinvalid
-0  1
-1  5
-ptype: Series
-```
-
-`dropinvalid()` is the catch-all. Chaining the three single-kind drops removes the same cells, but it makes three passes over the data and has to be written out each time; the printed results above are identical.
-
-Example 3. Data with nothing to remove comes back unchanged.
-
-```cpp
-using namespace pluss::kindle;
-
-auto x = Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}));
-
-auto out = x.dropinvalid();
-std::cout << out << "\n";
-```
-
-### Output
-
-```text
-0  1
-1  2
-2  3
-3  4
+0  3
+1  1
+2  4
+3  1
 4  5
-5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+### Example 3
 
-## Notes
+Text is only invalid where missing.
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- example: kindle/reference/stream/dropinvalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a", "b"}), pluss::make_series({true, false}));
+  std::cout << data.dropinvalid().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  a
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/dropinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.dropinvalid().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::invalid`](invalid.md)
-- [`Stream::fillinvalid`](fillinvalid.md)
-- [`Stream::dropnull`](dropnull.md)
-- [`Stream::dropnan`](dropnan.md)
-- [`Stream::dropinf`](dropinf.md)
+- [`invalid`](invalid.md): find them
+- [`isnull`](isnull.md): missing values only
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropinf.html">

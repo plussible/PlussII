@@ -8,109 +8,192 @@
 ## Signature
 
 ```cpp
-StreamTimeSeriesAccessor Stream::ts() const
+StreamTimeSeriesAccessor pluss::kindle::Stream::ts() const
 ```
 
 ## What It Does
 
-The entry point into time-series transformations on the stream. `ts()` binds
-the current stream and hands back a `StreamTimeSeriesAccessor`, which exposes 17
-methods: period-shift transforms (`returns`, `log_returns`, `diff`, `lag`,
-`lead`), windowed statistics (`rolling` — three overloads, `timed`, `grouped`,
-`expanding`, `ewm`, `zscore_rolling`), gap/alignment utilities (`fill_gaps`,
-`align_to`, `sort`), block extraction (`lag_block`, `rolling_block`), and
-calendar decomposition (`calendar`) — see the
-[StreamTimeSeriesAccessor API Reference](../../stream_ts_accessor_api_reference)
-for every method's own dedicated page.
-
-```{important} A much larger surface than CatalogTimeSeriesAccessor
-`Stream::ts()` exposes 17 methods — `Catalog::ts()` exposes only 6 (the
-period-shift family plus one basic `rolling()` overload). The extra 11 methods
-here (`expanding`, `ewm`, `zscore_rolling`, `fill_gaps`, `align_to`, `lag_block`,
-`rolling_block`, `calendar`, `sort`, and the axis-driven `rolling()`/`timed()`/
-`grouped()` overloads) need a companion time axis or per-stream context that a
-multi-key catalog can't supply implicitly — see
-[`Catalog::ts`](../catalog/ts.md)'s own important callout for the reverse view of
-this same asymmetry.
-```
-
-```{important} Requires the stream itself to be numeric Series-kind
-Calling any method on this accessor with a non-numeric stream (`Note`,
-`Timeline`, `TimeIndex`) throws — the exact message names whichever method
-actually ran, e.g. `"TimeSeriesAccessor::diff: source must be Series"`. Cast
-first with [`Stream::cast(ShelfCastTarget::Series)`](cast.md) if the stream
-isn't already numeric.
-```
+Opens the time-series accessor: differences, returns, lags and windows that follow the order of the values.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`StreamTimeSeriesAccessor`
-    A binder for the current stream — call one of its 17 methods to shift,
-    window-aggregate, or otherwise transform the stream along a time dimension.
+A `pluss::kindle::StreamTimeSeriesAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `ts().diff(1)` computes the one-period absolute change — see
-[`StreamTimeSeriesAccessor::diff`](../stream-ts/diff.md) for this specific
-method's own page.
+Raises `pluss::Error` when a method is given an unusable argument or values it cannot work on.
 
+## Practical Examples
+
+### Example 1
+
+Change from the value before.
+
+<!-- example: kindle/reference/stream/ts_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 15.0}));
-auto out = stream.ts().diff(1);
-std::cout << out;
-```
+#include <pluss/pluss.h>
 
-### Output
+#include <iostream>
 
-```text
-0  NULL
-1  10
-2  -5
-ptype: Series
-```
+using pluss::kindle::Stream;
 
-Example 2 (edge case). A non-numeric stream throws — see the second important
-callout above.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"a", "b"}));
-try {
-  auto out = stream.ts().diff(1);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.ts().diff(1).to_string() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-TimeSeriesAccessor::diff: source must be Series
+0  NULL
+1  -2
+2  3
+3  -3
+4  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Earlier and later values.
+
+<!-- example: kindle/reference/stream/ts_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.ts().lag(1).to_string() << "\n";
+  std::cout << data.ts().lead(1).to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Not `noexcept`; the returned accessor itself does no work, but every method it
-  exposes eagerly re-checks the bound stream's kind.
-- See the important callouts above — both the surface-size asymmetry with
-  `Catalog::ts()` and the numeric-only precondition apply.
-- Requires a defined stream; throws `"Stream: undefined handle"` otherwise.
+```text
+0  NULL
+1  3
+2  1
+3  4
+4  1
+ptype: Series
+0  1
+1  4
+2  1
+3  5
+4  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A moving average over two values.
+
+<!-- example: kindle/reference/stream/ts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.ts().rolling(2, pluss::table::WindowStatistic::Mean).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  3
+1  2
+2  2.5
+3  2.5
+4  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+Growth over everything so far.
+
+<!-- example: kindle/reference/stream/ts_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.ts().expanding(pluss::table::WindowStatistic::Sum).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  3
+1  4
+2  8
+3  9
+4  14
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a window must be positive.
+
+<!-- example: kindle/reference/stream/ts_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.ts().rolling(0, pluss::table::WindowStatistic::Mean).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ts: Stream::moving: window must be > 0
+```
+<!-- /example -->
 
 ## See Also
 
-- [StreamTimeSeriesAccessor API Reference](../../stream_ts_accessor_api_reference):
-  the full list of 17 methods this accessor exposes.
-- [`Stream::nt`](nt.md) / [`Stream::tl`](tl.md): the sibling accessors for
-  text-processing and timestamp-feature operations.
-- [`Stream::cast`](cast.md): convert a non-numeric stream to `Series` first.
-- [`Catalog::ts`](../catalog/ts.md): the whole-catalog equivalent, with a much
-  smaller method surface — see the important callout above.
-- [`TimeSeriesAccessor` (Shelf)](../shelf-ts/returns.md): the underlying
-  single-column engine this accessor's methods delegate to.
+- [`window`](window.md): a single window call
+- [`shift`](shift.md): move values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="truediv.html">

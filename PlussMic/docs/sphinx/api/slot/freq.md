@@ -64,7 +64,7 @@ Output
 1  1
 2  1
 3  1
-ptype: Series
+Name: freq, ptype: Series
 ```
 <!-- /example -->
 
@@ -94,7 +94,7 @@ Output
 ```text
 0  2
 1  1
-ptype: Series
+Name: freq, ptype: Series
 ```
 <!-- /example -->
 
@@ -126,13 +126,13 @@ Output
 0  1
 1  1
 2  1
-ptype: Series
+Name: freq, ptype: Series
 
 0  2
 1  1
 2  1
 3  1
-ptype: Series
+Name: freq, ptype: Series
 ```
 <!-- /example -->
 

@@ -8,82 +8,149 @@
 ## Signature
 
 ```cpp
-Slot Slot::astype(pluss::ScalarType dtype) const
+pluss::scribble::Slot pluss::scribble::Slot::astype(pluss::codem::ScalarType dtype) const
 ```
 
 ## What It Does
 
-Casts every value to `Series`-kind with scalar dtype `dtype`. A narrow
-shorthand for `cast(ShelfCastOptions{.series_dtype = dtype}).series()`.
+Changes the number type of the values. Use `cast` to change the kind, for example text to numbers.
 
 ## Parameters
 
-**dtype** (`pluss::ScalarType`)
-
-The target numeric scalar dtype (e.g. `Int64`, `Float64`, `Bool`).
+| Parameter | Meaning |
+|---|---|
+| `dtype` | The `pluss::ScalarType` to convert to. |
 
 ## Returns
 
-`Slot`
-    A new slot, every value cast to `Series`-kind with dtype `dtype`.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Cast an `int64` `Series` slot to `float64`.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Change whole numbers to decimals.
+
+<!-- example: scribble/reference/slot/astype_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)});
-auto out = slot.astype(pluss::ScalarType::Float64);
-std::cout << out.to_json();
-```
+#include <pluss/pluss.h>
 
-### Output
+#include <iostream>
 
-```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 2,
-  "values": [
-    "Series[float64]",
-    "Series[float64]"
-  ]
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::series::arange(0, 3, pluss::ScalarType::Int64));
+  std::cout << data.astype(pluss::ScalarType::Float64) << "\n";
+  return 0;
 }
 ```
 
-Example 2. A single-value slot converts the same way a multi-value one
-does.
-
-```cpp
-auto single = pluss::scribble::Slot({pluss::make_series(1)});
-auto out = single.astype(pluss::ScalarType::Float64);
-std::cout << out.to_json();
-```
-
-### Output
+Output
 
 ```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 1,
-  "values": [
-    "Series[float64]"
-  ]
+0  0
+1  1
+2  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Decimals cut to whole numbers.
+
+<!-- example: scribble/reference/slot/astype_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.9, -1.9}));
+  std::cout << data.astype(pluss::ScalarType::Int64) << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- Always targets `Series`-kind — for `Note`/`Timeline`/`TimeIndex` targets,
-  use [`cast()`](cast.md)'s full accessor instead.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  1
+1  -1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Missing values stay missing.
+
+<!-- example: scribble/reference/slot/astype_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << data.astype(pluss::ScalarType::Float32) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  3
+1  NULL
+2  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/astype_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.astype(pluss::ScalarType::Float32) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "astype: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+astype: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::cast`](cast.md): the general entry point `astype()` is a
-  narrower shorthand for.
+- [`cast`](cast.md): change the kind
+- [`dtype`](dtype.md): the current type
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="as_timeline.html">

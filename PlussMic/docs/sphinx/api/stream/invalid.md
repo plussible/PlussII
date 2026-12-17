@@ -8,88 +8,152 @@
 ## Signature
 
 ```cpp
-Stream Stream::invalid() const
+pluss::kindle::Stream pluss::kindle::Stream::invalid() const
 ```
 
 ## What It Does
 
-Returns a new `Bool`-dtype `Series` stream, same length as the receiver, marking which records
-are not ordinary numbers: `true` for a missing record (`NULL`), a `NaN` or an infinity. It is the
-union of [`isnull()`](isnull.md), [`isnan()`](isnan.md) and [`isinf()`](isinf.md), so it agrees with
-`isnull()` for a missing record and also flags the other two, which `isnull()` does not (a `NaN`
-is a value, not a missing record). Delegates to `Shelf::invalid()`, and works on all four payload
-kinds (text, timestamp and duration streams can only be missing, so there `invalid()` equals
-`isnull()`).
+Marks what cannot be used in a calculation: missing values and, among numbers, not-a-number and infinity.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A new `Series`-kind stream of `bool` values: `true` where the row is invalid, `false`
-    otherwise.
+A `Stream` of true and false.
 
-## Examples
+## Errors
 
-Example 1. `invalid()` reports the same rows as `isnull()` for a mask-based `NULL`.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Missing, not-a-number and infinity together.
+
+<!-- example: kindle/reference/stream/invalid_1.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true, false});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.invalid();
+#include <iostream>
+#include <limits>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 2.0}),
+      pluss::make_series({true, true, true, false}));
+  std::cout << data.invalid().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  false
 1  true
-2  false
+2  true
 3  true
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. A `NaN` is invalid but not missing: `invalid()` flags it and `isnull()` does not.
+### Example 2
 
+Clean data is all false.
+
+<!-- example: kindle/reference/stream/invalid_2.cpp -->
 ```cpp
-double nan_value = std::numeric_limits<double>::quiet_NaN();
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, nan_value, 3.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.invalid();
-std::cout << stream.isnull();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.invalid().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+0  false
+1  false
+2  false
+3  false
+4  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Text is only invalid where missing.
+
+<!-- example: kindle/reference/stream/invalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a", "b"}), pluss::make_series({true, false}));
+  std::cout << data.invalid().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 0  false
 1  true
-2  false
-ptype: Series
-0  false
-1  false
-2  false
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Works on every payload kind — no `Series`-only restriction.
-- `invalid()` and [`isnull()`](isnull.md) agree on missing records and differ on `NaN` and
-  infinities: those are values, so only `invalid()` flags them.
-- The result is always `Series`-kind (`Series[bool]`), regardless of the receiver's own
-  kind.
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/invalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.invalid().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "invalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+invalid: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::isnull`](isnull.md) / [`Stream::notnull`](notnull.md): the missing-record
-  checks; [`Stream::isnan`](isnan.md) and [`Stream::isinf`](isinf.md) cover the other two kinds.
-- [`Stream::fillnull`](fillnull.md) / [`Stream::dropnull`](dropnull.md): act on the rows
-  this method identifies.
+- [`dropinvalid`](dropinvalid.md): remove them
+- [`isnull`](isnull.md): missing values only
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="interp.html">

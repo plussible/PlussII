@@ -8,79 +8,145 @@
 ## Signature
 
 ```cpp
-const pluss::Timeline& Stream::as_timeline() const
+const pluss::Timeline& pluss::kindle::Stream::as_timeline() const
 ```
 
 ## What It Does
 
-Returns the stream's underlying `pluss::Timeline` payload by `const` reference — a raw
-escape hatch, only valid when the stream is `Timeline`-kind. No copy is made.
-
-```{important} Kind-specific — throws if the stream isn't Timeline-kind
-Calling `as_timeline()` on a `Series`/`Note`/`TimeIndex` stream throws `"Stream payload is
-not Timeline"`. Check [`kind()`](kind.md) first, or use [`cast()`](cast.md) to convert.
-```
+Gives the values as a `pluss::Timeline`. Use it when you know the stream holds that kind; `kind` tells you.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const pluss::Timeline&`
-    The raw `Timeline` payload, by reference — no copy is made.
+A `pluss::Timeline`, by reference: it is the stored column itself, not a copy.
 
-## Examples
+## Errors
 
-Example 1. Access the raw `Timeline` payload of a timestamp stream.
+Raises `pluss::Error` when the stream holds another kind or was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Take the column out to use it with functions that work on it.
+
+<!-- example: kindle/reference/stream/as_timeline_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_timeline(
-    {"2024-01-01T09:10:00Z", "2024-01-01T09:40:00Z", "2024-01-01T10:05:00Z"}));
+#include <pluss/pluss.h>
 
-std::cout << stream.as_timeline();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-Timeline(shape=[3], tz=UTC)
-[ 2024-01-01 09:10:00, 2024-01-01 09:40:00, 2024-01-01 10:05:00 ]
-```
-
-Example 2. Calling it on a non-`Timeline` stream throws.
-
-```cpp
-auto series = pluss::kindle::Stream(pluss::make_series({1.0, 2.0}));
-
-try {
-  auto out = series.as_timeline();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 28);
+int main() {
+  const auto data = Stream(pluss::make_timeline({"2025-01-01", "2025-06-15"}));
+  std::cout << data.as_timeline() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Stream payload is not Timeli
+Timeline(shape=[2], tz=UTC)
+[ 2025-01-01 00:00:00, 2025-06-15 00:00:00 ]
+```
+<!-- /example -->
+
+### Example 2
+
+A selection gives just those values.
+
+<!-- example: kindle/reference/stream/as_timeline_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_timeline({"2025-01-01", "2025-06-15"}));
+  std::cout << data.head(1).as_timeline() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `Timeline`-only — throws on every other kind; see the important callout above.
-- Returns by `const&`, not a copy — the reference is only valid as long as the source
-  `Stream` is alive.
-- The printed representation of a raw `pluss::Timeline` (`Timeline(shape=..., tz=...)`) is
-  distinct from how a `Stream` prints (like a `Shelf`).
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+Timeline(shape=[1], tz=UTC)
+[ 2025-01-01 00:00:00 ]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the values are of another kind.
+
+<!-- example: kindle/reference/stream/as_timeline_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.as_timeline() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "as_timeline: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+as_timeline: Stream payload is not Timeline
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/as_timeline_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.as_timeline() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "as_timeline: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+as_timeline: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::as_series`](as_series.md) / [`Stream::as_note`](as_note.md): the equivalent escape hatch for the other
-  three payload kinds.
-- [`Stream::kind`](kind.md): check the payload kind before calling this method.
+- [`kind`](kind.md): which kind is held
+- [`tabelize`](tabelize.md): the values as a column of any kind
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="as_series.html">

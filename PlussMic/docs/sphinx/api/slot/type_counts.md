@@ -8,54 +8,142 @@
 ## Signature
 
 ```cpp
-std::unordered_map<std::string, std::int64_t> Slot::type_counts() const
+std::unordered_map<std::string, std::int64_t> pluss::scribble::Slot::type_counts() const
 ```
 
 ## What It Does
 
-Returns a tally of how many values fall under each value-type name
-(`"Series"`, `"Note"`, `"Timeline"`, `"TimeIndex"`, or `"null"` for
-`std::monostate`).
+Counts the cells of each kind.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::unordered_map<std::string, std::int64_t>`
-    A map from type name to count.
+A map from kind name to number of cells.
 
-## Examples
+## Errors
 
-Example 1. Tally a slot with two `Series` values and one `Note`.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+How many cells of each kind.
+
+<!-- example: scribble/reference/slot/type_counts_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_note("ok"), pluss::make_series(3)});
-auto counts = slot.type_counts();
-std::cout << "Series=" << counts.at("Series") << " Note=" << counts.at("Note");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({1.5, "fig", 2.5});
+  std::cout << data.type_counts().at("Series") << "\n";
+  std::cout << data.type_counts().at("Note") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-Series=2 Note=1
+2
+1
+```
+<!-- /example -->
+
+### Example 2
+
+An ordinary slot has one entry.
+
+<!-- example: scribble/reference/slot/type_counts_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.type_counts().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns a `std::unordered_map` — iteration order is unspecified; look up
-  specific keys rather than relying on insertion or alphabetical order.
-- A type with zero occurrences simply doesn't appear as a key — use
-  `.count(key)` or `.find(key)` rather than `operator[]` if a missing key
-  should read as `0` instead of default-constructing an entry.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+1
+```
+<!-- /example -->
+
+### Example 3
+
+Missing cells are counted on their own.
+
+<!-- example: scribble/reference/slot/type_counts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({1.5, pluss::series::null});
+  for (const auto& [kind, count] : data.type_counts()) std::cout << kind << " " << count << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+null 1
+Series 1
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/type_counts_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.type_counts().size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "type_counts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+type_counts: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::kind`](kind.md) / [`Slot::ptype`](ptype.md): a single overall
-  classification, rather than a per-type breakdown.
+- [`ptype`](ptype.md): the kind as a word
+- [`mix`](mix.md): build a mixed slot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ts.html">

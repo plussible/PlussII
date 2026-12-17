@@ -8,58 +8,152 @@
 ## Signature
 
 ```cpp
-Slot Slot::invalid() const
+pluss::scribble::Slot pluss::scribble::Slot::invalid() const
 ```
 
 ## What It Does
 
-Returns a new `Series[bool]` slot flagging each value that's missing *or*
-non-finite — `std::monostate`, or a `NaN`/`Inf`/`-Inf` inside a
-floating-point `Series` value. A broader check than [`isnull()`](isnull.md),
-which only catches `NaN`, not `Inf`.
+Marks what cannot be used in a calculation: missing values and, among numbers, not-a-number and infinity.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Slot`
-    A new `Series[bool]` slot, same length as the source: `true` where the
-    value is missing or non-finite, `false` otherwise.
+A `Slot` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Flag a null and a `NaN` among finite values.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Missing, not-a-number and infinity together.
+
+<!-- example: scribble/reference/slot/invalid_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1.0), pluss::scribble::Slot::Value{std::monostate{}}, pluss::make_series(std::nan(""))});
-auto out = slot.invalid();
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(out.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(out.at(1)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(out.at(2)).host<bool>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <limits>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 2.0}),
+      pluss::make_series({true, true, true, false}));
+  std::cout << data.invalid() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-false true true
+0  false
+1  true
+2  true
+3  true
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Clean data is all false.
+
+<!-- example: scribble/reference/slot/invalid_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.invalid() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Broader than [`isnull()`](isnull.md): also flags `Inf`/`-Inf`, not just
-  `NaN` and `std::monostate`.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  false
+1  false
+2  false
+3  false
+4  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Text is only invalid where missing.
+
+<!-- example: scribble/reference/slot/invalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"a", "b"}), pluss::make_series({true, false}));
+  std::cout << data.invalid() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  false
+1  true
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/invalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.invalid() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "invalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+invalid: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::isnull`](isnull.md): the narrower missing-only check.
-- [`Slot::dropnull`](dropnull.md) / [`Slot::fillnull`](fillnull.md): act on
-  missing values (not non-finite ones) after identifying them.
+- [`dropinvalid`](dropinvalid.md): remove them
+- [`isnull`](isnull.md): missing values only
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="interp.html">

@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Stream::matmul
 
 [Back to Stream API Reference](../../stream_api_reference)
@@ -5,40 +7,119 @@
 ## Signature
 
 ```cpp
-StreamValue Stream::matmul(const Stream& other)
+pluss::kindle::StreamValue pluss::kindle::Stream::matmul(const pluss::kindle::Stream& other) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Multiplies two columns of numbers position by position and adds the products.
 
 ## Parameters
 
-**other**
-
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
+| Parameter | Meaning |
+|---|---|
+| `other` | The second column, of the same length. |
 
 ## Returns
 
-`StreamValue`
-    Value produced by this call.
+A `StreamValue` holding the sum.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the lengths differ or the values are not numbers.
 
+## Practical Examples
+
+### Example 1
+
+The dot product of two columns of numbers.
+
+<!-- example: kindle/reference/stream/matmul_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.matmul();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto a = Stream(pluss::make_series({1.0, 2.0, 3.0}));
+  const auto b = Stream(pluss::make_series({4.0, 5.0, 6.0}));
+  std::cout << a.matmul(b).as_series() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=[32]
+```
+<!-- /example -->
+
+### Example 2
+
+With itself it gives the sum of squares.
+
+<!-- example: kindle/reference/stream/matmul_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.matmul(data).as_series() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=[52]
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the lengths must match.
+
+<!-- example: kindle/reference/stream/matmul_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto more = Stream(pluss::make_series({9.0, 2.0}));
+  try {
+    std::cout << data.matmul(more).as_series() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "matmul: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+matmul: Stream::matmul: null values are not supported
+```
+<!-- /example -->
+
+## See Also
+
+- [`mul`](mul.md): the products without adding
+- [`sum`](sum.md): add one column
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="map.html">

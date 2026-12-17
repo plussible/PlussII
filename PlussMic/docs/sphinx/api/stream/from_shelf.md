@@ -8,86 +8,173 @@
 ## Signature
 
 ```cpp
-static Stream Stream::from_shelf(const pluss::table::Shelf& shelf, std::optional<pluss::table::Shelf> cases = std::nullopt)
+static pluss::kindle::Stream pluss::kindle::Stream::from_shelf(const pluss::table::Shelf& shelf, std::optional<pluss::table::Shelf> cases = std::nullopt)
 ```
 
 ## What It Does
 
-A static factory that builds a `Stream` from a `pluss::table::Shelf` — the inverse of
-[`to_shelf()`](to_shelf.md), and the way to bring a `Shelf` produced elsewhere in the
-table stack (e.g. a `DataFrame` column extraction) into `Stream`'s API. The optional
-`cases` argument attaches a row-label axis in the same call, equivalent to constructing the
-`Stream` and then calling [`with_label()`](with_label.md).
+Builds a `Stream` from a `pluss::table::Shelf`, keeping the values, the missing marks and the name.
 
 ## Parameters
 
-**shelf** (`const pluss::table::Shelf&`)
-
-The source shelf. Its payload kind becomes the resulting stream's kind.
-
-**cases** (`std::optional<pluss::table::Shelf>`, defaults to `std::nullopt`)
-
-An optional row-label axis to attach — see [`has_label()`](has_label.md)/
-[`lbl()`](lbl.md).
+| Parameter | Meaning |
+|---|---|
+| `shelf` | The column to take. |
+| `cases` | Case labels, one per position. |
 
 ## Returns
 
-`Stream`
-    A new stream wrapping `shelf`'s payload, with `cases` attached as its label axis if
-    supplied.
+A new `Stream`.
 
-## Examples
+## Errors
 
-Example 1. Build a stream from a plain `Shelf`.
+Raises `pluss::Error` when the column was declared without data.
 
+## Practical Examples
+
+### Example 1
+
+From a column of numbers.
+
+<!-- example: kindle/reference/stream/from_shelf_1.cpp -->
 ```cpp
-auto shelf = pluss::table::Shelf(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto stream = pluss::kindle::Stream::from_shelf(shelf);
-std::cout << stream;
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const pluss::table::Shelf shelf(pluss::make_series({1.0, 2.0}));
+  std::cout << Stream::from_shelf(shelf).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  10
-1  20
-2  30
+0  1
+1  2
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Attach a row-label axis in the same call via `cases`.
+### Example 2
 
+The name and the missing values come across.
+
+<!-- example: kindle/reference/stream/from_shelf_2.cpp -->
 ```cpp
-using pluss::table::Shelf;
+#include <pluss/pluss.h>
 
-auto shelf = Shelf(pluss::make_series({10.0, 20.0}));
-auto cases = Shelf(pluss::make_note({"a", "b"}));
+#include <iostream>
 
-auto stream = pluss::kindle::Stream::from_shelf(shelf, cases);
-std::cout << "has_label: " << stream.has_label();
+using pluss::kindle::Stream;
+
+int main() {
+  const auto shelf = pluss::table::Shelf(pluss::make_series({1.0, 2.0}), pluss::make_series({true, false})).name("price");
+  std::cout << Stream::from_shelf(shelf).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-has_label: 1
+0  1
+1  NULL
+Name: price, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Text.
+
+<!-- example: kindle/reference/stream/from_shelf_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const pluss::table::Shelf shelf(pluss::make_note({"fig"}));
+  std::cout << Stream::from_shelf(shelf).to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `cases`, when supplied, must match `shelf`'s length — the same requirement documented
-  for [`with_label()`](with_label.md).
-- A static method; call it as `Stream::from_shelf(...)`, not on an existing instance.
-- Round-trips with [`to_shelf()`](to_shelf.md): `Stream::from_shelf(stream.to_shelf())`
-  reconstructs an equivalent (unlabeled) stream.
+```text
+0  fig
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+Labels can be given at the same time.
+
+<!-- example: kindle/reference/stream/from_shelf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const pluss::table::Shelf shelf(pluss::make_series({1.0}));
+  std::cout << Stream::from_shelf(shelf, pluss::table::Shelf(pluss::make_note({"mon"}))).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+mon  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the column was declared without data.
+
+<!-- example: kindle/reference/stream/from_shelf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const pluss::table::Shelf shelf;
+  try {
+    std::cout << Stream::from_shelf(shelf).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "from_shelf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+from_shelf: Stream::from_shelf requires a defined shelf
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::to_shelf`](to_shelf.md): the inverse conversion, from a `Stream` to a
-  `Shelf`.
-- [`Stream::with_label`](with_label.md): attach a label axis after construction, instead of
-  in the same call as this method's `cases` argument.
+- [`tabelize`](tabelize.md): the reverse
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="freq.html">

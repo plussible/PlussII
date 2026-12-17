@@ -5,95 +5,213 @@
 
 [Back to Slot API Reference](../../slot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-SlotCastAccessor Slot::cast() const
-SlotCastAccessor Slot::cast(const pluss::table::ShelfCastOptions& options) const
+pluss::scribble::SlotCastAccessor pluss::scribble::Slot::cast() const
+pluss::scribble::SlotCastAccessor pluss::scribble::Slot::cast(const pluss::table::ShelfCastOptions& options) const
 ```
 
 ## What It Does
 
-The entry point into **casting** — binds the slot and hands back a
-`SlotCastAccessor`, documented in full on its own pages (see
-[`SlotCastAccessor` API Reference](../../slot_cast_accessor_api_reference)):
-`.series()`, `.note()`, `.timeline()`, `.timeindex()`. Casting behaves the
-same regardless of how many values the slot holds, including exactly one
-— see Example 3.
+Changes the kind of the values: text to numbers, times or durations, and back. Without a target it returns a cast accessor whose `series`, `note`, `timeline` and `duration` methods do the conversion.
 
 ## Parameters
 
-**options** (`pluss::table::ShelfCastOptions`, optional)
-
-`series_dtype` (default `std::nullopt`, meaning "infer"), `format`
-(a parse pattern for text-to-datetime casts), and `invalid` (how to
-handle unparseable input — `ParseInvalid::Raise` by default).
+| Parameter | Meaning |
+|---|---|
+| `options` | `pluss::table::ShelfCastOptions`: `series_dtype` (the number type wanted), `format` (how times are written), `invalid` (`Raise`, the default, or `Null`). |
 
 ## Returns
 
-`SlotCastAccessor`
-    A binder for the current slot — call one of its methods to actually
-    cast.
+`pluss::scribble::SlotCastAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Cast a text slot of numeric-looking strings to `Series`.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Text to numbers.
+
+<!-- example: scribble/reference/slot/cast_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_note("1"), pluss::make_note("2")});
-auto out = slot.cast().series();
-std::cout << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"1.5", "2"}));
+  std::cout << data.cast().series() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+0  1.5
+1  2
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Pass `options` to force a specific target dtype.
+### Example 2
 
+Numbers to text.
+
+<!-- example: scribble/reference/slot/cast_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_note("1"), pluss::make_note("2")});
-pluss::table::ShelfCastOptions options;
-options.series_dtype = pluss::ScalarType::Float64;
-auto out = slot.cast(options).series();
-std::cout << std::get<pluss::Series>(out.at(0)).host<double>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.head(2).cast().note() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+0  3
+1  1
+ptype: Note
 ```
+<!-- /example -->
 
-Example 3. A single-value slot casts the same way a multi-value one does.
+### Example 3
 
+Text to times, with the format spelled out.
+
+<!-- example: scribble/reference/slot/cast_3.cpp -->
 ```cpp
-auto single = pluss::scribble::Slot({pluss::make_series(1)});
-auto out = single.cast().note();
-std::cout << std::get<pluss::Note>(out.at(0)).at(0);
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"15/06/2025"}));
+  pluss::table::ShelfCastOptions options;
+  options.format = "%d/%m/%Y";
+  std::cout << data.cast(options).timeline() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+0  2025-06-15
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 4
+
+Unreadable text becomes missing when asked for.
+
+<!-- example: scribble/reference/slot/cast_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"3", "pear"}));
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Null;
+  std::cout << data.cast(options).series() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `cast()` alone does no work — it only binds the slot; call one of the
-  accessor's methods to actually convert.
-- The full accessor surface is documented separately — see
-  [`SlotCastAccessor` API Reference](../../slot_cast_accessor_api_reference).
+```text
+0  3
+1  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: by default unreadable text raises.
+
+<!-- example: scribble/reference/slot/cast_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"pear"}));
+  try {
+    std::cout << data.cast().series() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+ptype: Null
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/cast_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.cast().note() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::astype`](astype.md): a narrower shorthand for numeric-dtype
-  casting only, built on `cast()`.
-- [`Registry::cast`](../registry/cast.md): the equivalent entry point at
-  the `Registry` level.
+- [`astype`](astype.md): change only the number type
+- [`kind`](kind.md): the current kind
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="bucketize.html">

@@ -5,70 +5,153 @@
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-StreamPlotAccessor Stream::plot() const
-StreamPlotAccessor Stream::plot(const pluss::table::DataFramePlotOptions& options) const
+StreamPlotAccessor pluss::kindle::Stream::plot() const
+StreamPlotAccessor pluss::kindle::Stream::plot(const pluss::table::DataFramePlotOptions& options) const
 ```
 
 ## What It Does
 
-The entry point into the stream-level plotting accessor — `line`/`bar`/`scatter`/`hist`/
-`density`/`auto_plot` charts of the stream's own values, returning `pluss::pl::Studio`
-figures. Like `Catalog::plot()`, there is no separate `StreamPlotOptions` type — the
-accessor reuses `pluss::table::DataFramePlotOptions` as-is. Every method on the returned
-`StreamPlotAccessor` is itself a thin forward into
-[`ShelfPlotAccessor`](../../shelf_plot_api_reference) (via `Stream::to_shelf()`), so the
-Stream-level pages focus on what's different at this layer — mainly that `Stream` has no
-`name()`, so every chart's axis labels use the generic fallback names (`"value"`, `"x"`,
-`"hue"`) rather than any name of your own. Every method has its own page, with real
-rendered charts, under
-[`StreamPlotAccessor` API Reference](../../stream_plot_accessor_api_reference).
+Opens the chart accessor. Each of its methods builds a figure that can be saved or shown.
 
 ## Parameters
 
-**options** (`const pluss::table::DataFramePlotOptions&`, optional)
-
-Shared defaults applied to every chart method called on the returned accessor — most
-relevantly `default_bins` (read by [`hist()`](../stream-plot/hist.md)'s ambiguity
-handling).
+| Parameter | Meaning |
+|---|---|
+| `options` | `pluss::table::DataFramePlotOptions` applied to the charts made. |
 
 ## Returns
 
-`StreamPlotAccessor`
-    A binder for the current stream — call one of its methods to build a specific chart.
+A `pluss::kindle::StreamPlotAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `plot()` binds without rendering; the returned accessor's methods do the actual
-chart-building.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A line through the values.
+
+<!-- example: kindle/reference/stream/plot_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-auto revenue = Stream(pluss::make_series({100.0, 120.0, 90.0, 150.0}));
+#include <iostream>
+#include <pluss/pl.h>
 
-auto chart = revenue.plot().line();
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  data.plot().line().save_pdf("line.pdf");
+  std::cout << "saved line.pdf\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `plot()` alone does no work — it only binds the stream; call one of the returned
-  accessor's methods to actually build a chart.
-- Reuses `pluss::table::DataFramePlotOptions` directly — there is no `StreamPlotOptions`.
-- Every method on the returned accessor is a subset of, and forwards to,
-  [`ShelfPlotAccessor`](../../shelf_plot_api_reference)'s own methods — `Stream` exposes
-  `line`/`bar`/`scatter`/`hist`/`density`/`auto_plot` only, not the full
-  `step`/`area`/`box`/`violin`/`pie` set `ShelfPlotAccessor` has.
+```text
+saved line.pdf
+```
+<!-- /example -->
+
+### Example 2
+
+A histogram.
+
+<!-- example: kindle/reference/stream/plot_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  data.plot().hist(4).save_pdf("hist.pdf");
+  std::cout << "saved hist.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved hist.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+Options apply to every chart from this accessor.
+
+<!-- example: kindle/reference/stream/plot_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  pluss::table::DataFramePlotOptions options;
+  data.plot(options).bar().save_pdf("bar.pdf");
+  std::cout << "saved bar.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved bar.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/plot_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    data.plot().line().save_pdf("line.pdf");
+  std::cout << "saved line.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "plot: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+plot: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`StreamPlotAccessor` API Reference](../../stream_plot_accessor_api_reference): every
-  chart method on the accessor this call returns, each with a real rendered example.
-- [`ShelfPlotAccessor`](../../shelf_plot_api_reference): the accessor every
-  `StreamPlotAccessor` method delegates to underneath.
-- [`Stream::to_shelf`](to_shelf.md): the conversion every plotting method runs first.
+- [`describe`](describe.md): statistics instead of a picture
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="percentiles.html">

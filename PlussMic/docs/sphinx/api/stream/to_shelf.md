@@ -5,93 +5,183 @@
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::table::Shelf Stream::to_shelf() const
-pluss::table::Shelf Stream::to_shelf(std::int64_t start, std::int64_t stop) const
+pluss::table::Shelf pluss::kindle::Stream::to_shelf() const
+pluss::table::Shelf pluss::kindle::Stream::to_shelf(std::int64_t start, std::int64_t stop) const
 ```
 
 ## What It Does
 
-Converts the stream to a `pluss::table::Shelf` — the single-column building block
-`Stream` itself wraps a payload similarly to, and the type every `DataFrame` column is made
-of. The no-argument overload converts the whole stream; the two-argument overload converts
-only the half-open row range `[start, stop)`. This is the explicit bridge back to the table
-stack when you need `Shelf`-specific operations not exposed on `Stream` directly.
+Gives the values as a `pluss::table::Shelf`, to use the table operations. `tabelize` and `to_shelf()` are the same operation.
 
 ## Parameters
 
-**start** (`std::int64_t`, range overload)
-
-Inclusive starting row index of the slice.
-
-**stop** (`std::int64_t`, range overload)
-
-Exclusive ending row index of the slice.
+| Parameter | Meaning |
+|---|---|
+| `start` | The first position to take. |
+| `stop` | The position to stop before. |
 
 ## Returns
 
-`pluss::table::Shelf`
-    A `Shelf` wrapping the same payload (or the requested row range of it).
+A `pluss::table::Shelf`.
 
-## Examples
+## Errors
 
-Example 1. Convert an entire stream to a `Shelf`.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A column with the same values.
+
+<!-- example: kindle/reference/stream/to_shelf_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.to_shelf();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.to_shelf().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  4
+0  3
+1  1
+2  4
+3  1
 4  5
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Convert only rows `[1, 4)` — a half-open range, same convention as
-[`slice()`](slice.md).
+### Example 2
 
+Missing values come across.
+
+<!-- example: kindle/reference/stream/to_shelf_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.to_shelf(1, 4);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << data.to_shelf().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  2
-1  3
+0  3
+1  NULL
 2  4
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `stop` is exclusive — `to_shelf(1, 4)` returns 3 rows (indices 1, 2, 3), not 4.
-- Requires a defined stream; throws `"Stream: undefined handle"` on a default-constructed
-  `Stream()`.
-- The result `Shelf`'s own row labels reset to a plain `0..n-1` positional index in the
-  printed output, independent of any label the source `Stream` carried via
-  [`lbl()`](lbl.md).
+An all-missing column keeps its kind.
+
+<!-- example: kindle/reference/stream/to_shelf_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a"}), pluss::make_series({false}));
+  std::cout << data.to_shelf().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+Only a range of positions.
+
+<!-- example: kindle/reference/stream/to_shelf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.to_shelf(1, 3).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/to_shelf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.to_shelf().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "to_shelf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+to_shelf: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::from_shelf`](from_shelf.md): the inverse conversion, from a `Shelf` back to
-  a `Stream`.
-- [`Stream::slice`](slice.md): the `Stream`-native row-range operation, returning a
-  `Stream` instead of converting to `Shelf`.
-- [`Stream::as_series`](as_series.md) / [`Stream::as_note`](as_note.md) /
-  [`Stream::as_timeline`](as_timeline.md): a
-  narrower escape hatch to the raw typed payload instead of a `Shelf`.
+- [`from_shelf`](from_shelf.md): the reverse
+- [`scribbelize`](scribbelize.md): another container
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_json.html">

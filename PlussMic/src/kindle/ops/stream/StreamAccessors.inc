@@ -76,169 +76,239 @@ StreamPlotAccessor Stream::plot(const pluss::table::DataFramePlotOptions& option
 StreamCastAccessor::StreamCastAccessor(Stream base, pluss::table::ShelfCastOptions options)
     : base_(std::move(base)), options_(std::move(options)) {}
 
-Stream StreamCastAccessor::series() const {
+Stream StreamCastAccessor::series() const try {
   return base_.cast(pluss::table::ShelfCastTarget::Series, options_);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamCastAccessor::note() const {
+Stream StreamCastAccessor::note() const try {
   return base_.cast(pluss::table::ShelfCastTarget::Note, options_);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamCastAccessor::timeline() const {
+Stream StreamCastAccessor::timeline() const try {
   return base_.cast(pluss::table::ShelfCastTarget::Timeline, options_);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamCastAccessor::duration() const {
+Stream StreamCastAccessor::duration() const try {
   return base_.cast(pluss::table::ShelfCastTarget::Duration, options_);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamNoteAccessor::StreamNoteAccessor(Stream base) : base_(std::move(base)) {}
 
-Stream StreamNoteAccessor::strip() const {
+Stream StreamNoteAccessor::strip() const try {
   return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.nt().strip(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::strip(std::string_view chars) const {
+Stream StreamNoteAccessor::strip(std::string_view chars) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().strip(chars); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::lstrip() const {
+Stream StreamNoteAccessor::lstrip() const try {
   return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.nt().lstrip(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::lstrip(std::string_view chars) const {
+Stream StreamNoteAccessor::lstrip(std::string_view chars) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().lstrip(chars); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::rstrip() const {
+Stream StreamNoteAccessor::rstrip() const try {
   return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.nt().rstrip(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::rstrip(std::string_view chars) const {
+Stream StreamNoteAccessor::rstrip(std::string_view chars) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().rstrip(chars); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::lower() const {
+Stream StreamNoteAccessor::lower() const try {
   return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.nt().lower(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::upper() const {
+Stream StreamNoteAccessor::upper() const try {
   return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.nt().upper(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::casefold() const {
+Stream StreamNoteAccessor::casefold() const try {
   return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.nt().casefold(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::titlecase() const {
+Stream StreamNoteAccessor::titlecase() const try {
   return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.nt().titlecase(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::length() const {
+Stream StreamNoteAccessor::length() const try {
   return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.nt().length(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::starts(std::string_view prefix) const {
+Stream StreamNoteAccessor::starts(std::string_view prefix) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().starts(prefix); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::ends(std::string_view suffix) const {
+Stream StreamNoteAccessor::ends(std::string_view suffix) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().ends(suffix); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamNoteAccessor::has(std::string_view needle,
-                               const pluss::table::TextOptions& options) const {
+                               const pluss::table::TextOptions& options) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().has(needle, options); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::count(std::string_view pattern) const {
+Stream StreamNoteAccessor::count(std::string_view pattern) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().count(pattern); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamNoteAccessor::count(std::string_view pattern,
-                                 const pluss::table::TextOptions& options) const {
+                                 const pluss::table::TextOptions& options) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.nt().count(pattern, options);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::matches(std::string_view pattern, bool full) const {
+Stream StreamNoteAccessor::matches(std::string_view pattern, bool full) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.nt().matches(pattern, full);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::fullmatch(std::string_view pattern) const {
+Stream StreamNoteAccessor::fullmatch(std::string_view pattern) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().fullmatch(pattern); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Catalog StreamNoteAccessor::findall(std::string_view pattern) const {
+Catalog StreamNoteAccessor::findall(std::string_view pattern) const try {
   return base_.to_shelf().nt().findall(pattern).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Catalog StreamNoteAccessor::findall(std::string_view pattern,
-                                                    const pluss::table::TextOptions& options) const {
+                                                    const pluss::table::TextOptions& options) const try {
   return base_.to_shelf().nt().findall(pattern, options).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Catalog StreamNoteAccessor::split(std::string_view delimiter,
                                                   std::int64_t limit,
-                                                  std::string prefix) const {
+                                                  std::string prefix) const try {
   return base_.to_shelf().nt().split(delimiter, limit, std::move(prefix)).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Catalog StreamNoteAccessor::split(std::string_view pattern,
-                                                  const pluss::table::TextOptions& options) const {
+                                                  const pluss::table::TextOptions& options) const try {
   return base_.to_shelf().nt().split(pattern, options).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Catalog StreamNoteAccessor::partition(std::string_view separator,
-                                                      std::string prefix) const {
+                                                      std::string prefix) const try {
   return base_.to_shelf().nt().partition(separator, std::move(prefix)).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamNoteAccessor::pad(std::int64_t width,
                                pluss::table::TextAlign align,
-                               char fill) const {
+                               char fill) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().pad(width, align, fill); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamNoteAccessor::chars(std::int64_t start,
                                  std::optional<std::int64_t> stop,
-                                 std::int64_t step) const {
+                                 std::int64_t step) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().chars(start, stop, step); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::normalize(pluss::table::UnicodeForm form) const {
+Stream StreamNoteAccessor::normalize(pluss::table::UnicodeForm form) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().normalize(form); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::encode(std::string_view encoding) const {
+Stream StreamNoteAccessor::encode(std::string_view encoding) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().encode(encoding); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Catalog StreamNoteAccessor::indicate(std::string_view delimiter,
-                                                     std::string prefix) const {
+                                                     std::string prefix) const try {
   return base_.to_shelf().nt().indicate(delimiter, std::move(prefix)).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamNoteAccessor::replace(std::string_view from, std::string_view to) const {
+Stream StreamNoteAccessor::replace(std::string_view from, std::string_view to) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.nt().replace(from, to); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamNoteAccessor::replace(std::string_view from,
                                    std::string_view to,
-                                   const pluss::table::TextOptions& options) const {
+                                   const pluss::table::TextOptions& options) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.nt().replace(from, to, options);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamTimelineAccessor::StreamTimelineAccessor(Stream base) : base_(std::move(base)) {}
 
 #define PLUSS_STREAM_TL_UNARY(method) \
-  Stream StreamTimelineAccessor::method() const { \
+  Stream StreamTimelineAccessor::method() const try { \
     return shelf_accessor_stream_result(base_, [](const pluss::table::Shelf& t) { return t.tl().method(); }); \
+  } catch (const pluss::Error& e) { \
+    pluss::mic::rethrow_as(e, "Stream"); \
   }
 
 PLUSS_STREAM_TL_UNARY(isnat)
@@ -266,80 +336,112 @@ PLUSS_STREAM_TL_UNARY(utc)
 
 #undef PLUSS_STREAM_TL_UNARY
 
-Stream StreamTimelineAccessor::fmt(std::string_view pattern) const {
+Stream StreamTimelineAccessor::fmt(std::string_view pattern) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().fmt(pattern); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimelineAccessor::epoch(pluss::table::TimeUnit unit) const {
+Stream StreamTimelineAccessor::epoch(pluss::table::TimeUnit unit) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().epoch(unit); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimelineAccessor::floor(std::string_view unit) const {
+Stream StreamTimelineAccessor::floor(std::string_view unit) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().floor(unit); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimelineAccessor::ceil(std::string_view unit) const {
+Stream StreamTimelineAccessor::ceil(std::string_view unit) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().ceil(unit); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimelineAccessor::round(std::string_view unit) const {
+Stream StreamTimelineAccessor::round(std::string_view unit) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().round(unit); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimelineAccessor::shift(std::int64_t periods, std::string_view freq) const {
+Stream StreamTimelineAccessor::shift(std::int64_t periods, std::string_view freq) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().shift(periods, freq); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimelineAccessor::period(std::string_view freq) const {
+Stream StreamTimelineAccessor::period(std::string_view freq) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().period(freq); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimelineAccessor::tz(std::string_view name) const {
+Stream StreamTimelineAccessor::tz(std::string_view name) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().tz(name); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimelineAccessor::localize(const pluss::table::TimelineLocalizeOptions& options) const {
+Stream StreamTimelineAccessor::localize(const pluss::table::TimelineLocalizeOptions& options) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.tl().localize(options); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamTimeSeriesAccessor::StreamTimeSeriesAccessor(Stream base) : base_(std::move(base)) {}
 
-Stream StreamTimeSeriesAccessor::returns(std::int64_t periods) const {
+Stream StreamTimeSeriesAccessor::returns(std::int64_t periods) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.ts().returns(periods); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimeSeriesAccessor::log_returns(std::int64_t periods) const {
+Stream StreamTimeSeriesAccessor::log_returns(std::int64_t periods) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.ts().log_returns(periods); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimeSeriesAccessor::diff(std::int64_t periods) const {
+Stream StreamTimeSeriesAccessor::diff(std::int64_t periods) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.ts().diff(periods); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimeSeriesAccessor::lag(std::int64_t periods) const {
+Stream StreamTimeSeriesAccessor::lag(std::int64_t periods) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.ts().lag(periods); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Stream StreamTimeSeriesAccessor::lead(std::int64_t periods) const {
+Stream StreamTimeSeriesAccessor::lead(std::int64_t periods) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) { return t.ts().lead(periods); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::rolling(std::int64_t window,
                                          pluss::table::WindowStatistic statistic,
-                                         const pluss::table::WindowOptions& options) const {
+                                         const pluss::table::WindowOptions& options) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().rolling(window, statistic, options);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::rolling(const Stream& axis,
                                          std::string_view duration,
                                          pluss::table::WindowStatistic statistic,
                                          const pluss::table::StatisticOptions& options,
-                                         pluss::table::WindowClosure closure) const {
+                                         pluss::table::WindowClosure closure) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().rolling(axis.to_shelf(), duration, statistic, options, closure);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::rolling(const Stream& axis,
@@ -347,36 +449,44 @@ Stream StreamTimeSeriesAccessor::rolling(const Stream& axis,
                                          std::string_view duration,
                                          pluss::table::WindowStatistic statistic,
                                          const pluss::table::StatisticOptions& options,
-                                         pluss::table::WindowClosure closure) const {
+                                         pluss::table::WindowClosure closure) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().rolling(axis.to_shelf(), groups.to_shelf(), duration, statistic, options, closure);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::timed(const Stream& axis,
                                        std::int64_t duration_nanos,
                                        pluss::table::TimeWindowStatistic statistic,
                                        const pluss::table::StatisticOptions& options,
-                                       pluss::table::WindowClosure closure) const {
+                                       pluss::table::WindowClosure closure) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().timed(axis.to_shelf(), duration_nanos, statistic, options, closure);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::grouped(const Stream& groups,
                                          std::int64_t window,
                                          pluss::table::WindowStatistic statistic,
-                                         const pluss::table::WindowOptions& options) const {
+                                         const pluss::table::WindowOptions& options) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().grouped(groups.to_shelf(), window, statistic, options);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::expanding(pluss::table::WindowStatistic statistic,
-                                           const pluss::table::StatisticOptions& options) const {
+                                           const pluss::table::StatisticOptions& options) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().expanding(statistic, options);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::ewm(double alpha,
@@ -384,65 +494,83 @@ Stream StreamTimeSeriesAccessor::ewm(double alpha,
                                      bool adjusted,
                                      bool bias_corrected,
                                      std::int64_t min_count,
-                                     bool ignore_nulls) const {
+                                     bool ignore_nulls) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().ewm(alpha, statistic, adjusted, bias_corrected, min_count, ignore_nulls);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::zscore_rolling(std::int64_t window,
                                                 std::int64_t min_periods,
-                                                double epsilon) const {
+                                                double epsilon) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().zscore_rolling(window, min_periods, epsilon);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::fill_gaps(pluss::subsp::stats::ts::GapFillMode mode,
-                                           std::optional<double> constant) const {
+                                           std::optional<double> constant) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().fill_gaps(mode, constant);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::align_to(const Stream& source_axis,
                                           const Stream& target_axis,
-                                          pluss::table::TsAlignMode mode) const {
+                                          pluss::table::TsAlignMode mode) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().align_to(source_axis.to_shelf(), target_axis.to_shelf(), mode);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::align_to(const Stream& source_axis,
                                           const Stream& target_axis,
                                           pluss::table::TsAlignMode mode,
                                           pluss::subsp::stats::ts::GapFillMode fill_mode,
-                                          std::optional<double> constant) const {
+                                          std::optional<double> constant) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().align_to(source_axis.to_shelf(), target_axis.to_shelf(), mode, fill_mode, constant);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Catalog StreamTimeSeriesAccessor::lag_block(pluss::msharp::RangeView::Int lags) const {
+Catalog StreamTimeSeriesAccessor::lag_block(pluss::msharp::RangeView::Int lags) const try {
   return base_.to_shelf().ts().lag_block(lags).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Catalog StreamTimeSeriesAccessor::rolling_block(
     pluss::msharp::RangeView::Int windows,
-    const pluss::table::TsRollingBlockOptions& options) const {
+    const pluss::table::TsRollingBlockOptions& options) const try {
   return base_.to_shelf().ts().rolling_block(windows, options).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
-Catalog StreamTimeSeriesAccessor::calendar(const Stream& axis) const {
+Catalog StreamTimeSeriesAccessor::calendar(const Stream& axis) const try {
   return base_.to_shelf().ts().calendar(axis.to_shelf()).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 Stream StreamTimeSeriesAccessor::sort(const Stream& axis,
                                       bool ascending,
-                                      bool nulls_last) const {
+                                      bool nulls_last) const try {
   return shelf_accessor_stream_result(base_, [&](const pluss::table::Shelf& t) {
     return t.ts().sort(axis.to_shelf(), ascending, nulls_last);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Stream");
 }
 
 StreamLabelAccessor::StreamLabelAccessor(Stream base) : base_(std::move(base)) {}
@@ -508,8 +636,10 @@ pluss::pl::Studio StreamPlotAccessor::line(const Stream& x,
 
 // The rest of Shelf's plots, each straight through Shelf's accessor (a Stream is a Shelf with labels).
 #define PLUSS_STREAM_PLOT(method, params, args)                                  \
-  pluss::pl::Studio StreamPlotAccessor::method params const {                    \
+  pluss::pl::Studio StreamPlotAccessor::method params const try {                    \
     return base_.to_shelf().plot(options_).method args;                          \
+  } catch (const pluss::Error& e) { \
+    pluss::mic::rethrow_as(e, "Stream"); \
   }
 PLUSS_STREAM_PLOT(step, (), ())
 PLUSS_STREAM_PLOT(step, (const Stream& x), (x.to_shelf()))

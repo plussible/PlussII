@@ -8,84 +8,177 @@
 ## Signature
 
 ```cpp
-const pluss::Series& Stream::as_series() const
+const pluss::Series& pluss::kindle::Stream::as_series() const
 ```
 
 ## What It Does
 
-Returns the stream's underlying `pluss::Series` payload by `const` reference — a raw escape
-hatch, only valid when the stream is `Series`-kind. Requires no copy; unlike
-[`to_shelf()`](to_shelf.md), this doesn't round-trip through `Shelf` — it just exposes
-the raw typed payload the `Stream` already wraps.
-
-```{important} Kind-specific — throws if the stream isn't Series-kind
-Calling `as_series()` on a `Note`/`Timeline`/`TimeIndex` stream throws `"Stream payload is
-not Series"`. Check [`kind()`](kind.md) first if you're not certain of the stream's
-payload kind, or use [`cast()`](cast.md) to convert it first.
-```
+Gives the values as a `pluss::Series`. Use it when you know the stream holds that kind; `kind` tells you.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const pluss::Series&`
-    The raw `Series` payload, by reference — no copy is made.
+A `pluss::Series`, by reference: it is the stored column itself, not a copy.
 
-## Examples
+## Errors
 
-Example 1. Access the raw `Series` payload of a numeric stream.
+Raises `pluss::Error` when the stream holds another kind or was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Take the column out to use it with functions that work on it.
+
+<!-- example: kindle/reference/stream/as_series_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.as_series();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
-data=[10, 20, 30]
-```
-
-Example 2. Calling it on a non-`Series` stream throws.
-
-```cpp
-auto note = pluss::kindle::Stream(pluss::make_note({"a", "b"}));
-
-try {
-  auto out = note.as_series();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 26);
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.as_series() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Stream payload is not Seri
+pluss::Series(shape=[5], strides=[1], dtype=float64, platform=cpu, numel=5, contiguous=true)
+data=[3, 1, 4, 1, 5]
+```
+<!-- /example -->
+
+### Example 2
+
+A selection gives just those values.
+
+<!-- example: kindle/reference/stream/as_series_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.head(1).as_series() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `Series`-only — throws on every other kind; see the important callout above.
-- Returns by `const&`, not a copy — the reference is only valid as long as the source
-  `Stream` is alive.
-- The printed representation of a raw `pluss::Series` (`pluss::Series(shape=..., dtype=...,
-  ...)`) is distinct from how a `Stream` prints (like a `Shelf`) — this is the tensor-level
-  type's own `operator<<`, not `Stream`'s.
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=[3]
+```
+<!-- /example -->
+
+### Example 3
+
+The column that comes back does not say which values are missing, and what sits at a missing position means nothing; use `notnull` for that.
+
+<!-- example: kindle/reference/stream/as_series_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << data.as_series() << "\n";
+  std::cout << data.notnull().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
+data=[3, 1, 4]
+0  true
+1  false
+2  true
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the values are of another kind.
+
+<!-- example: kindle/reference/stream/as_series_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "fig"}));
+  try {
+    std::cout << data.as_series() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "as_series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+as_series: Stream payload is not Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/as_series_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.as_series() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "as_series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+as_series: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::as_note`](as_note.md) / [`Stream::as_timeline`](as_timeline.md): the equivalent escape hatch for the other
-  three payload kinds.
-- [`Stream::to_shelf`](to_shelf.md): converts to a `Shelf` instead of exposing the raw
-  tensor-level payload.
-- [`Stream::kind`](kind.md): check the payload kind before calling this method.
+- [`kind`](kind.md): which kind is held
+- [`tabelize`](tabelize.md): the values as a column of any kind
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="as_note.html">

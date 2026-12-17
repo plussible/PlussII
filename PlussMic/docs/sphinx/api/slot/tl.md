@@ -8,58 +8,181 @@
 ## Signature
 
 ```cpp
-SlotTimelineAccessor Slot::tl() const
+SlotTimelineAccessor pluss::scribble::Slot::tl() const
+SlotTimelineAccessor pluss::scribble::Slot::tl(const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-The entry point into **datetime operations** — binds the slot and hands
-back a `SlotTimelineAccessor`, documented in full on its own pages (see
-[`SlotTimelineAccessor` API Reference](../../slot_timeline_accessor_api_reference)):
-calendar-field extraction, formatting, timezone handling, and more.
+Opens the calendar accessor: parts of a date, rounding, formatting and time zones, applied to each value.
 
 ## Parameters
 
-`None`
+| Parameter | Meaning |
+|---|---|
+| `kinds` | Which cells of a mixed slot to work on, for example `pluss::scribble::Policy::series_only`. Without it a mixed slot raises. |
 
 ## Returns
 
-`SlotTimelineAccessor`
-    A binder for the current slot — call one of its methods to run a
-    datetime operation.
+A `pluss::scribble::SlotTimelineAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Extract the calendar year from a `Timeline`-kind slot.
+Raises `pluss::Error` when the values are not times.
 
+## Practical Examples
+
+### Example 1
+
+Parts of each date.
+
+<!-- example: scribble/reference/slot/tl_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")});
-auto out = slot.tl().year();
-std::cout << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_timeline({"2025-01-01", "2025-06-15"}));
+  std::cout << data.tl().year() << "\n";
+  std::cout << data.tl().month() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2024
+0  2025
+1  2025
+ptype: Series
+
+0  1
+1  6
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Names and positions in the week.
+
+<!-- example: scribble/reference/slot/tl_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_timeline({"2025-01-01", "2025-06-15"}));
+  std::cout << data.tl().weekday_name() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `tl()` alone does no work — it only binds the slot; call one of the
-  accessor's methods to actually run a datetime operation.
-- Every method on the resulting accessor requires the slot to be
-  `Timeline`-kind — a non-`Timeline` slot throws
-  `"Slot::tl: slot kind must be Timeline"`.
-- The full accessor surface is documented separately — see
-  [`SlotTimelineAccessor` API Reference](../../slot_timeline_accessor_api_reference).
+```text
+0  Wednesday
+1  Sunday
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+Test whether a date starts its month.
+
+<!-- example: scribble/reference/slot/tl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_timeline({"2025-01-01", "2025-06-15"}));
+  std::cout << data.tl().month_start() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  true
+1  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+On a mixed slot, say which kind to work on.
+
+<!-- example: scribble/reference/slot/tl_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({pluss::make_timeline({"2025-06-15"}), "fig"});
+  std::cout << data.tl(pluss::scribble::Policy::timeline_only).year() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2025
+1  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: calendar operations need times.
+
+<!-- example: scribble/reference/slot/tl_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.tl().year() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Slot::tl: slot kind must be Timeline
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::cast`](cast.md) / [`Slot::nt`](nt.md): the sibling entry points
-  for type casting and text operations.
-- [`Registry::tl`](../registry/tl.md): the equivalent entry point at the
-  `Registry` level.
+- [`cast`](cast.md): read text as times
+- [`ts`](ts.md): operations along a series
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="take.html">

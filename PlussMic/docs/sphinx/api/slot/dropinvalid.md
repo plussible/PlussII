@@ -8,142 +8,148 @@
 ## Signature
 
 ```cpp
-Slot Slot::dropinvalid() const
+pluss::scribble::Slot pluss::scribble::Slot::dropinvalid() const
 ```
 
 ## What It Does
 
-Removes every cell that is `NULL`, `NaN` or an infinity and returns the rest, in their original order. Nothing is repaired or replaced: the offending cells are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropinvalid()` does to each kind of cell:
-
-| A cell holding | After `dropinvalid()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | removed |
-| `+inf` | removed |
-| `-inf` | removed |
-| `NULL` (missing) | removed |
-
-`Slot` holds the rule for scribble. Each Slot cell contains one scalar Pluss value or an explicit null. Numeric cells follow the same nonfinite rules as individual Stream records.
+Removes what cannot be used in a calculation: missing values and, among numbers, not-a-number and infinity.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Slot`
-    A new, shorter slot holding the cells that were kept, in order.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Remove the cells that hold a NULL, a NaN or an infinity.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Missing, not-a-number and infinity together.
+
+<!-- example: scribble/reference/slot/dropinvalid_1.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
+#include <limits>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
+using pluss::scribble::Slot;
 
-auto out = x.dropinvalid();
-std::cout << out << "\n";
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 2.0}),
+      pluss::make_series({true, true, true, false}));
+  std::cout << data.dropinvalid() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 0  1
-1  5
 ptype: Series
 ```
+<!-- /example -->
 
-The original positions 1, 2, 3, 4 are removed; the other positions remain, in their original order, and the result is numbered again from 0.
+### Example 2
 
-Example 2. One call instead of three: the result is the same as chaining the three single-kind drops.
+Clean data is untouched.
 
+<!-- example: scribble/reference/slot/dropinvalid_2.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
+using pluss::scribble::Slot;
 
-auto chained = x.dropnull().dropnan().dropinf();
-auto at_once = x.dropinvalid();
-std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained << "\n";
-std::cout << "dropinvalid\n";
-std::cout << at_once << "\n";
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.dropinvalid() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull().dropnan().dropinf()
-0  1
-1  5
-ptype: Series
-
-dropinvalid
-0  1
-1  5
-ptype: Series
-```
-
-`dropinvalid()` is the catch-all. Chaining the three single-kind drops removes the same cells, but it makes three passes over the data and has to be written out each time; the printed results above are identical.
-
-Example 3. Data with nothing to remove comes back unchanged.
-
-```cpp
-using namespace pluss::scribble;
-
-auto x = Slot({
-    pluss::make_series({1.0}), pluss::make_series({2.0}), pluss::make_series({3.0}),
-    pluss::make_series({4.0}), pluss::make_series({5.0}), pluss::make_series({6.0})});
-
-auto out = x.dropinvalid();
-std::cout << out << "\n";
-```
-
-### Output
-
-```text
-0  1
-1  2
-2  3
-3  4
+0  3
+1  1
+2  4
+3  1
 4  5
-5  6
 ptype: Series
 ```
+<!-- /example -->
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+### Example 3
 
+Text is only invalid where missing.
 
-## Notes
+<!-- example: scribble/reference/slot/dropinvalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each cell contains one scalar Pluss value or null. Text, timestamp and duration cells cannot hold `NaN` or an infinity and are never flagged.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"a", "b"}), pluss::make_series({true, false}));
+  std::cout << data.dropinvalid() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  a
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/dropinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.dropinvalid() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::invalid`](invalid.md)
-- [`Slot::fillinvalid`](fillinvalid.md)
-- [`Slot::dropnull`](dropnull.md)
-- [`Slot::dropnan`](dropnan.md)
-- [`Slot::dropinf`](dropinf.md)
+- [`invalid`](invalid.md): find them
+- [`isnull`](isnull.md): missing values only
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropinf.html">
