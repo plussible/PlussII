@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Slot::unname
 
 [Back to Slot API Reference](../../slot_api_reference)
@@ -5,38 +7,142 @@
 ## Signature
 
 ```cpp
-Slot Slot::unname()
+pluss::scribble::Slot pluss::scribble::Slot::unname() const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives a copy without a name.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove a name.
+
+<!-- example: scribble/reference/slot/unname_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.unname();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto price = data.name("price");
+  std::cout << std::boolalpha << price.unname().named() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+false
+```
+<!-- /example -->
+
+### Example 2
+
+The named original is unchanged.
+
+<!-- example: scribble/reference/slot/unname_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto price = data.name("price");
+  const auto bare = price.unname();
+  std::cout << std::boolalpha << price.named() << " " << bare.named() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+true false
+```
+<!-- /example -->
+
+### Example 3
+
+Removing a name that was never set does nothing.
+
+<!-- example: scribble/reference/slot/unname_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << data.unname().named() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/unname_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << std::boolalpha << data.unname().named() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "unname: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+unname: Slot::unname: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`name`](name.md): set a name
+- [`named`](named.md): whether one is set
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="unique.html">

@@ -1,59 +1,137 @@
+<!-- pluss-hand-authored -->
+
 # Stream::info
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Stream::info()
-
-void Stream::info(std::ostream& os)
+void pluss::kindle::Stream::info() const
+void pluss::kindle::Stream::info(std::ostream& os) const
 ```
 
 ## What It Does
 
-This renders a human-readable view for inspection instead of creating a new analytic object.
+Prints a short summary of the size and type.
 
 ## Parameters
 
-**os**
-
-Destination output stream used instead of the default display or print target.
+| Parameter | Meaning |
+|---|---|
+| `os` | The stream to write to; without it the summary goes to the screen. |
 
 ## Returns
 
-`void`
-    Performs the side effect and returns no value.
+Nothing.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+To the screen.
+
+<!-- example: kindle/reference/stream/info_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.info();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  data.info();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+Stream Info
+Name: <unnamed>
+Kind: Series
+Dtype: float64
+Cases: 5
+Non-Null Cases: 5
+Null Cases: 0
 ```
-Example 2. Write the output to a caller-provided stream.
+<!-- /example -->
 
+### Example 2
+
+To any output stream.
+
+<!-- example: kindle/reference/stream/info_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.info();
+#include <iostream>
+#include <sstream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::ostringstream report;
+  data.info(report);
+  std::cout << report.str();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+Stream Info
+Name: <unnamed>
+Kind: Series
+Dtype: float64
+Cases: 3
+Non-Null Cases: 2
+Null Cases: 1
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/info_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    data.info();
+  } catch (const pluss::Error& e) {
+    std::cout << "info: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
+Output
+
+```text
+info: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`info_string`](info_string.md): the summary as text
+- [`describe`](describe.md): statistics of the values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="head.html">

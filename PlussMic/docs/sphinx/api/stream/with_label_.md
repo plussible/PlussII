@@ -8,84 +8,150 @@
 ## Signature
 
 ```cpp
-Stream& Stream::with_label_(const pluss::table::Shelf& label)
+pluss::kindle::Stream& pluss::kindle::Stream::with_label_(const pluss::table::Shelf& label)
 ```
 
 ## What It Does
 
-The mutating, in-place counterpart to [`with_label()`](with_label.md): attaches `label` as
-the stream's row-label axis and returns a reference to `*this`, rather than allocating a
-new `Stream`. Same length requirement as the immutable overload — `label` must match the
-stream's own length exactly, or it throws before any state changes.
+Sets the case labels of this stream.
 
 ## Parameters
 
-**label** (`const pluss::table::Shelf&`)
-
-The row-label axis to attach in place. Must match the stream's own length.
+| Parameter | Meaning |
+|---|---|
+| `label` | A column with one label for each position. |
 
 ## Returns
 
-`Stream&`
-    A reference to `*this`, now carrying `label` as its label axis — enabling chained calls
-    on the same object.
+A reference to this stream.
 
-## Examples
+## Errors
 
-Example 1. Mutate a stream in place and confirm it's the same object.
+Raises `pluss::Error` when the number of labels differs from the length, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Attach labels in place.
+
+<!-- example: kindle/reference/stream/with_label__1.cpp -->
 ```cpp
-using pluss::table::Shelf;
+#include <pluss/pluss.h>
 
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-auto labels = Shelf(pluss::make_note({"x", "y", "z"}));
+#include <iostream>
 
-auto& ref = stream.with_label_(labels);
-std::cout << "same object: " << (&ref == &stream) << "\n";
-std::cout << "stream has_label: " << stream.has_label() << "\n";
-```
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-same object: 1
-stream has_label: 1
-```
-
-Example 2. A length mismatch throws and leaves the stream's own label unmodified.
-
-```cpp
-using pluss::table::Shelf;
-
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-auto too_long = Shelf(pluss::make_note({"a", "b", "c", "d"}));
-
-try {
-  stream.with_label_(too_long);
-} catch (const std::exception&) {
-  std::cout << "threw; has_label still: " << stream.has_label();
+int main() {
+  auto data = Stream(pluss::make_series({1.0, 2.0}));
+  data.with_label_(pluss::table::Shelf(pluss::make_note({"a", "b"})));
+  std::cout << data.to_string() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-threw; has_label still: 0
+a  1
+b  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Replace labels already there.
+
+<!-- example: kindle/reference/stream/with_label__2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  named.with_label_(pluss::table::Shelf(pluss::make_note({"x", "y", "z"})));
+  std::cout << named.to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns `*this` by reference, unlike `with_label()`'s fresh `Stream` — mutates the
-  receiver directly.
-- Same length-match requirement, and same throw message, as
-  [`with_label()`](with_label.md); see that page's important callout.
-- Requires a non-`const` `Stream` to call, since it mutates the receiver.
+```text
+x  3
+y  1
+z  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+The reference returned allows chaining.
+
+<!-- example: kindle/reference/stream/with_label__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream(pluss::make_series({1.0, 2.0}));
+  std::cout << data.with_label_(pluss::table::Shelf(pluss::make_note({"a", "b"}))).head(1).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+a  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: one label for each position.
+
+<!-- example: kindle/reference/stream/with_label__4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream(pluss::make_series({1.0, 2.0}));
+  try {
+    data.with_label_(pluss::table::Shelf(pluss::make_note({"a"})));
+  } catch (const pluss::Error& e) {
+    std::cout << "with_label_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+with_label_: Stream: label axis length must match payload length
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::with_label`](with_label.md): the immutable version, returning a new `Stream`
-  instead of mutating in place.
-- [`Stream::clear_label_`](clear_label_.md): the mutating counterpart for removing a label.
+- [`with_label`](with_label.md): the copying form
+- [`clear_label`](clear_label.md): remove labels
+- [`label`](label.md): read them
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="with_label.html">

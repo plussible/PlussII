@@ -1,62 +1,182 @@
+<!-- pluss-hand-authored -->
+
 # Stream::name
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-std::string Stream::name()
-
-Stream Stream::name(std::string value)
+std::string pluss::kindle::Stream::name() const
+pluss::kindle::Stream pluss::kindle::Stream::name(std::string value) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Without an argument it gives the name of the stream; with one it gives a copy carrying that name. The name travels with the data into printed output and tables.
 
 ## Parameters
 
-**value**
-
-Replacement, fill, or write value used by mutation-style methods such as `put(...)`, `fillnull(...)`, or `replace(...)`.
+| Parameter | Meaning |
+|---|---|
+| `value` | The new name. It must not be empty. |
 
 ## Returns
 
-`std::string`
-    Rendered string result.
+A `std::string`, or a new `Stream` when a name is given.
 
-`Stream`
-    Value produced by this call.
+## Errors
 
-## Examples
+Raises `pluss::Error` when no name is set and none is given, when the new name is empty, and when the stream was declared without a value.
 
-Example 1. Call the simplest overload.
+## Practical Examples
 
+### Example 1
+
+Give a name and read it back.
+
+<!-- example: kindle/reference/stream/name_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.name();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto price = data.name("price");
+  std::cout << price.name() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+price
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+The original keeps no name.
+
+<!-- example: kindle/reference/stream/name_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.name();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto price = data.name("price");
+  std::cout << std::boolalpha << data.named() << " " << price.named() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+false true
+```
+<!-- /example -->
+
+### Example 3
+
+The name shows in the printed value.
+
+<!-- example: kindle/reference/stream/name_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.name("price").head(2).to_string() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  3
+1  1
+Name: price, ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: reading a name that was never set.
+
+<!-- example: kindle/reference/stream/name_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.name() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "name: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+name: Stream::name: name is not set
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a name cannot be empty.
+
+<!-- example: kindle/reference/stream/name_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.name("").to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "name: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+name: Stream::name: name must not be empty
+```
+<!-- /example -->
+
+## See Also
+
+- [`named`](named.md): whether a name is set
+- [`unname`](unname.md): remove the name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="mul.html">

@@ -8,77 +8,145 @@
 ## Signature
 
 ```cpp
-std::string Slot::ptype() const
+std::string pluss::scribble::Slot::ptype() const
 ```
 
 ## What It Does
 
-Returns the slot's value type as a string: the value type name shared by
-every value (`"Series"`, `"Note"`, `"Timeline"`, `"TimeIndex"`), `"Mixed"`
-if values differ in type, or `"Empty"` for a zero-value slot.
+Gives the kind of values held as a word, for messages and printed summaries.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    The shared value type name, `"Mixed"`, or `"Empty"`.
+A `std::string`.
 
-## Examples
+## Errors
 
-Example 1. A homogeneous `Series` slot reports `"Series"`.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Each family has its word.
+
+<!-- example: scribble/reference/slot/ptype_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)});
-std::cout << slot.ptype();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.ptype() << "\n";
+  const auto words = Slot(pluss::make_note({"a"}));
+  std::cout << words.ptype() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 Series
-```
-
-Example 2. A homogeneous `Note` slot reports `"Note"`.
-
-```cpp
-auto slot = pluss::scribble::Slot({pluss::make_note("a"), pluss::make_note("bb")});
-std::cout << slot.ptype();
-```
-
-### Output
-
-```text
 Note
 ```
+<!-- /example -->
 
-Example 3. Mixing value types reports `"Mixed"`.
+### Example 2
 
+Times and durations.
+
+<!-- example: scribble/reference/slot/ptype_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_note("x")});
-std::cout << slot.ptype();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_timeline({"2025-01-01", "2025-06-15"}));
+  std::cout << data.ptype() << "\n";
+  const auto spans = Slot(pluss::duration::nanos({5}, {1}));
+  std::cout << spans.ptype() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+Timeline
+Duration
+```
+<!-- /example -->
+
+### Example 3
+
+A mixed slot.
+
+<!-- example: scribble/reference/slot/ptype_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({1.5, "fig"});
+  std::cout << data.ptype() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 Mixed
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- A string counterpart to [`kind()`](kind.md), which returns the
-  `SlotKind` instead — `ptype()` is more convenient for logging or
-  display, `kind()` for branching in code.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/ptype_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.ptype() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ptype: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ptype: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::kind`](kind.md): the typed form of this same classification.
-- [`Slot::type_counts`](type_counts.md): a full per-value type tally.
+- [`kind`](kind.md): the same answer as a value to compare
+- [`dtype`](dtype.md): the stored type
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="prod.html">

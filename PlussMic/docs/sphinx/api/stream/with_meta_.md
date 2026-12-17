@@ -5,93 +5,151 @@
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Stream& Stream::with_meta_(std::string key, std::string value)
-Stream& Stream::with_meta_(std::initializer_list<std::pair<std::string_view, std::string_view>> items)
+pluss::kindle::Stream& pluss::kindle::Stream::with_meta_(std::string key, std::string value)
+pluss::kindle::Stream& pluss::kindle::Stream::with_meta_(std::initializer_list<std::pair<std::string_view, std::string_view>> items)
 ```
 
 ## What It Does
 
-The mutating, in-place counterpart to [`with_meta()`](with_meta.md): merges `key`/`value`
-(or every pair in `items`) into the receiver's metadata map directly and returns a
-reference to `*this`, rather than allocating a new `Stream`. Same merge semantics as the
-immutable version — pre-existing keys not mentioned are kept, and an overlapping key is
-overwritten.
+Attaches entries of text to this stream. Use them to record where data came from or what it measures.
 
 ## Parameters
 
-**key** (`std::string`, single-pair overload)
-
-The metadata key to set.
-
-**value** (`std::string`, single-pair overload)
-
-The value to associate with `key`.
-
-**items** (`std::initializer_list<std::pair<std::string_view, std::string_view>>`,
-multi-pair overload)
-
-One or more key/value pairs to set in a single call.
+| Parameter | Meaning |
+|---|---|
+| `key` | The entry name. |
+| `value` | Its text. |
+| `items` | Several key and value pairs at once. |
 
 ## Returns
 
-`Stream&`
-    A reference to `*this`, with `key`/`value` (or every pair in `items`) merged into its
-    metadata map — enabling chained calls on the same object.
+A reference to this stream.
 
-## Examples
+## Errors
 
-Example 1. Mutate a stream's metadata in place and confirm it's the same object.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One entry, in place.
+
+<!-- example: kindle/reference/stream/with_meta__1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto& ref = stream.with_meta_("units", "kg");
-std::cout << "same object: " << (&ref == &stream) << "\n";
-std::cout << "has_meta: " << stream.has_meta("units");
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto tagged = Stream(pluss::make_series({1.0}));
+  tagged.with_meta_("unit", "kg");
+  std::cout << *tagged.meta("unit") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-same object: 1
-has_meta: 1
+kg
 ```
+<!-- /example -->
 
-Example 2. The multi-pair overload merges in place too.
+### Example 2
 
+Several entries at once.
+
+<!-- example: kindle/reference/stream/with_meta__2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-stream.with_meta_("units", "kg");
-stream.with_meta_({{"source", "sensor"}, {"units", "lb"}});
+#include <iostream>
 
-std::cout << "count: " << stream.meta().size() << "\n";
-std::cout << "units (overwritten): " << stream.meta("units").value();
+using pluss::kindle::Stream;
+
+int main() {
+  auto tagged = Stream(pluss::make_series({1.0}));
+  tagged.with_meta_({{"unit", "kg"}, {"source", "scale"}});
+  std::cout << *tagged.meta("source") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-count: 2
-units (overwritten): lb
+scale
+```
+<!-- /example -->
+
+### Example 3
+
+Writing a key again replaces its value.
+
+<!-- example: kindle/reference/stream/with_meta__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto tagged = Stream(pluss::make_series({1.0}));
+  tagged.with_meta_("unit", "kg").with_meta_("unit", "g");
+  std::cout << *tagged.meta("unit") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns `*this` by reference, unlike `with_meta()`'s fresh `Stream` — mutates the
-  receiver directly.
-- Same merge-not-replace semantics as [`with_meta()`](with_meta.md); see that page's
-  Example 3 for the merge/overwrite behavior in detail.
-- Requires a non-`const` `Stream` to call, since it mutates the receiver.
+```text
+g
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot take entries.
+
+<!-- example: kindle/reference/stream/with_meta__4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  Stream tagged;
+  try {
+    tagged.with_meta_("unit", "kg");
+  } catch (const pluss::Error& e) {
+    std::cout << "with_meta_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+with_meta_: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::with_meta`](with_meta.md): the immutable version, returning a new `Stream`
-  instead of mutating in place.
-- [`Stream::drop_meta_`](drop_meta_.md): the mutating counterpart for removing a key.
+- [`meta`](meta.md): read entries
+- [`drop_meta_`](drop_meta_.md): remove one
+- [`with_meta`](with_meta.md): the other form
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="with_meta.html">

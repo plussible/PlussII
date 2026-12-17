@@ -5,96 +5,145 @@
 
 [Back to Stream API Reference](../../stream_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-const std::unordered_map<std::string, std::string>& Stream::meta() const
-std::optional<std::string> Stream::meta(std::string_view key) const
+std::optional<std::string> pluss::kindle::Stream::meta(std::string_view key) const
+const std::unordered_map<std::string, std::string>& pluss::kindle::Stream::meta() const
 ```
 
 ## What It Does
 
-Two ways to read the stream's free-form metadata map: the no-argument overload returns the
-**entire map** by reference; the `key` overload returns a single value as
-`std::optional<std::string>` — engaged if `key` is present, `std::nullopt` otherwise.
+Reads the notes attached to the stream: with a key, that one entry; without, all of them.
 
 ## Parameters
 
-**key** (`std::string_view`, only for the single-key overload)
-
-The metadata key to look up.
+| Parameter | Meaning |
+|---|---|
+| `key` | The entry to read. |
 
 ## Returns
 
-`const std::unordered_map<std::string, std::string>&` (no-argument overload)
-    The full metadata map, by reference — no copy is made.
+With a key, a `std::optional<std::string>` that is empty when there is no such entry. Without, the whole map.
 
-`std::optional<std::string>` (`key` overload)
-    The value for `key` if present; `std::nullopt` otherwise.
+## Errors
 
-## Examples
+Raises `pluss::Error` when the stream was declared without a value.
 
-Example 1. Look up a single key that exists.
+## Practical Examples
 
+### Example 1
+
+One entry.
+
+<!-- example: kindle/reference/stream/meta_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .with_meta("units", "kg");
+#include <pluss/pluss.h>
 
-std::cout << stream.meta("units").value();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  std::cout << data.meta("unit").value_or("none") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 kg
 ```
+<!-- /example -->
 
-Example 2. Looking up an absent key returns `std::nullopt`, not a throw.
+### Example 2
 
+A key that is not there.
+
+<!-- example: kindle/reference/stream/meta_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.meta("units").has_value();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  std::cout << data.meta("source").value_or("none") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+none
 ```
+<!-- /example -->
 
-Example 3. The no-argument overload returns the whole map — useful for iterating every
-key at once.
+### Example 3
 
+Every entry.
+
+<!-- example: kindle/reference/stream/meta_3.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .with_meta({{"units", "kg"}, {"source", "sensor"}});
+#include <pluss/pluss.h>
 
-std::cout << "count: " << stream.meta().size();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  for (const auto& [key, value] : data.meta()) std::cout << key << " = " << value << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-count: 2
+unit = kg
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/meta_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.meta("unit").value_or("none") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "meta: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- The single-key overload returns `std::optional<std::string>`, which has no `operator<<`
-  — call `.value()` (after checking `.has_value()` or [`has_meta()`](has_meta.md)) to print
-  it directly, as in Example 1.
-- The no-argument overload returns `const&` — no copy of the map is made just to read it.
-- Requires a defined stream; throws `"Stream: undefined handle"` on a default-constructed
-  `Stream()`.
+```text
+meta: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::has_meta`](has_meta.md): a cheaper existence check when you don't need the
-  value itself.
-- [`Stream::with_meta`](with_meta.md) / [`Stream::with_meta_`](with_meta_.md): set the
-  values this method reads.
-- [`Stream::drop_meta`](drop_meta.md) / [`Stream::drop_meta_`](drop_meta_.md): remove a key.
+- [`has_meta`](has_meta.md): whether an entry exists
+- [`with_meta`](with_meta.md): add entries
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="median.html">

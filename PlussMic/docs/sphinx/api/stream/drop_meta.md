@@ -8,79 +8,144 @@
 ## Signature
 
 ```cpp
-Stream Stream::drop_meta(std::string_view key) const
+pluss::kindle::Stream pluss::kindle::Stream::drop_meta(std::string_view key) const
 ```
 
 ## What It Does
 
-Returns a new stream with `key` removed from its metadata map, leaving every other key and
-the payload itself untouched — the immutable counterpart to
-[`drop_meta_()`](drop_meta_.md). Calling it with a key that doesn't exist is a harmless
-no-op: it returns an equivalent stream rather than throwing.
+Gives a copy without one entry.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The metadata key to remove.
+| Parameter | Meaning |
+|---|---|
+| `key` | The entry to remove. |
 
 ## Returns
 
-`Stream`
-    A new stream, identical payload to the receiver, with `key` absent from its metadata
-    map (whether or not it was present beforehand).
+A new `Stream`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Remove one key, leaving the rest of the metadata map intact.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove one entry.
+
+<!-- example: kindle/reference/stream/drop_meta_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .with_meta({{"units", "kg"}, {"source", "sensor"}});
+#include <pluss/pluss.h>
 
-auto out = stream.drop_meta("units");
-std::cout << "out has units: " << out.has_meta("units") << "\n";
-std::cout << "out has source: " << out.has_meta("source") << "\n";
-std::cout << "stream (receiver) has units: " << stream.has_meta("units");
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  const auto bare = data.drop_meta("unit");
+  std::cout << std::boolalpha << bare.has_meta("unit") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-out has units: 0
-out has source: 1
-stream (receiver) has units: 1
+false
 ```
+<!-- /example -->
 
-Example 2. Dropping a key that was never set is a harmless no-op.
+### Example 2
 
+A key that is not there is ignored.
+
+<!-- example: kindle/reference/stream/drop_meta_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.drop_meta("nope").meta().size();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  std::cout << std::boolalpha << data.drop_meta("source").has_meta("unit") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+true
+```
+<!-- /example -->
+
+### Example 3
+
+The original keeps the entry.
+
+<!-- example: kindle/reference/stream/drop_meta_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  const auto bare = data.drop_meta("unit");
+  std::cout << std::boolalpha << data.has_meta("unit") << " " << bare.has_meta("unit") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Safe to call with a nonexistent key — never throws; see Example 2.
-- Removes exactly one key; the payload, row-label axis, and every other metadata key are
-  unaffected.
-- Returns a new `Stream`; the receiver's own metadata is unaffected. Use
-  [`drop_meta_()`](drop_meta_.md) to mutate in place instead.
+```text
+true false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/drop_meta_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream();
+  try {
+    data.drop_meta("unit");
+  } catch (const pluss::Error& e) {
+    std::cout << "drop_meta: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+drop_meta: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::drop_meta_`](drop_meta_.md): the mutating in-place version of this method.
-- [`Stream::with_meta`](with_meta.md): the inverse operation — set a key instead of
-  removing one.
-- [`Stream::has_meta`](has_meta.md): check whether a key is present before or after
-  dropping it.
+- [`meta`](meta.md): read entries
+- [`with_meta`](with_meta.md): add entries
+- [`drop_meta_`](drop_meta_.md): the other form
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="div.html">

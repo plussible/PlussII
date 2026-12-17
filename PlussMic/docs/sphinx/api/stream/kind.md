@@ -8,89 +8,145 @@
 ## Signature
 
 ```cpp
-StreamKind Stream::kind() const
+StreamKind pluss::kindle::Stream::kind() const
 ```
 
 ## What It Does
 
-Returns which payload kind the stream currently stores, as a `StreamKind` value:
-
-### `StreamKind` values
-
-| Value | Numeric value | Description |
-|---|---|---|
-| `Series` | `0` | — |
-| `Note` | `1` | — |
-| `Timeline` | `2` | — |
-| `TimeIndex` | `3` | — |
-
-```{important} StreamKind has no operator<< — cast to int or use ptype() for text
-`StreamKind` is a plain set of values with no stream-insertion operator defined.
-`std::cout << stream.kind()` does not compile. Use `static_cast<int>(stream.kind())` for
-the numeric value, or [`ptype()`](ptype.md) for a human-readable string ("Series", "Note",
-"Timeline", "TimeIndex").
-```
+Gives the family of values held: numbers, text, times or durations. Use it to branch before calling a method that only one family supports.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`StreamKind`
-    The payload kind — one of `Series`, `Note`, `Timeline`, `TimeIndex`.
+A `pluss::kindle::StreamKind`: `Series`, `Note`, `Timeline`, `Duration`.
 
-## Examples
+## Errors
 
-Example 1. Compare `kind()` against a specific enumerator, and print it via `static_cast`.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Numbers and text.
+
+<!-- example: kindle/reference/stream/kind_1.cpp -->
 ```cpp
-using pluss::kindle::StreamKind;
+#include <pluss/pluss.h>
 
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <iostream>
 
-std::cout << "is Series: " << (stream.kind() == StreamKind::Series) << "\n";
-std::cout << "as int: " << static_cast<int>(stream.kind());
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << (data.kind() == pluss::kindle::StreamKind::Series) << "\n";
+  const auto words = Stream(pluss::make_note({"a"}));
+  std::cout << std::boolalpha << (words.kind() == pluss::kindle::StreamKind::Note) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-is Series: 1
-as int: 0
+true
+true
 ```
+<!-- /example -->
 
-Example 2. For a human-readable name, use [`ptype()`](ptype.md) instead of `kind()`.
+### Example 2
 
+Times and durations.
+
+<!-- example: kindle/reference/stream/kind_2.cpp -->
 ```cpp
-auto note = pluss::kindle::Stream(pluss::make_note({"a", "b"}));
+#include <pluss/pluss.h>
 
-std::cout << "kind as int: " << static_cast<int>(note.kind()) << "\n";
-std::cout << "ptype: " << note.ptype();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_timeline({"2025-01-01", "2025-06-15"}));
+  std::cout << std::boolalpha << (data.kind() == pluss::kindle::StreamKind::Timeline) << "\n";
+  const auto spans = Stream(pluss::duration::nanos({5}, {1}));
+  std::cout << std::boolalpha << (spans.kind() == pluss::kindle::StreamKind::Duration) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-kind as int: 1
-ptype: Note
+true
+true
+```
+<!-- /example -->
+
+### Example 3
+
+A column whose values are all missing keeps its kind.
+
+<!-- example: kindle/reference/stream/kind_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"a"}), pluss::make_series({false}));
+  std::cout << std::boolalpha << (data.kind() == pluss::kindle::StreamKind::Note) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- No `operator<<` — see the important callout above; this trips up a direct
-  `std::cout << stream.kind()` with a wall of overload-resolution errors.
-- Requires a defined stream ([`defined()`](defined.md)); throws `"Stream: undefined
-  handle"` otherwise.
-- `StreamKind`'s four enumerators map 1:1 with `Shelf`'s own payload kinds — a `Stream`
-  always wraps exactly one of `Series`/`Note`/`Timeline`/`TimeIndex`.
+```text
+true
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/kind_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << std::boolalpha << (data.kind() == pluss::kindle::StreamKind::Series) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "kind: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kind: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::ptype`](ptype.md): the human-readable string counterpart to this value.
-- [`Stream::dtype`](dtype.md): a more specific string, including numeric sub-type for
-  `Series` (e.g. `"Series[float64]"`).
-- [`Stream::cast`](cast.md) / [`Stream::astype`](astype.md): convert between kinds.
+- [`ptype`](ptype.md): the kind as a word
+- [`dtype`](dtype.md): the stored number type
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="isposinf.html">

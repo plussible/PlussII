@@ -8,72 +8,146 @@
 ## Signature
 
 ```cpp
-StreamValue Stream::ndistinct(DistinctOptions options = {}) const
+pluss::kindle::StreamValue pluss::kindle::Stream::ndistinct(pluss::kindle::DistinctOptions options = {}) const
 ```
 
 ## What It Does
 
-Returns the **count** of distinct values as a `StreamValue` backed by a one-element `Series[int64]` stream — the
-same `options` and same `dropnull` semantics as [`distinct()`](distinct.md), but returning
-just the count instead of the distinct values themselves.
-
-```{important} Read the scalar count
-`ndistinct()` returns `StreamValue`; call `.to_int()` for the count or `.stream()` for the backing one-element Stream.
-```
+Counts the different values. Use `distinct` when you want the values themselves.
 
 ## Parameters
 
-**options** (`DistinctOptions`, defaults to `{}`)
-
-`dropnull` (default `true`) controls whether a `NULL` value counts as one of the
-distinct values being counted — identical semantics to [`distinct()`](distinct.md).
+| Parameter | Meaning |
+|---|---|
+| `options` | `pluss::kindle::DistinctOptions`: `dropnull` (default true) leaves missing values out of the count. |
 
 ## Returns
 
-`StreamValue` holding the scalar result. Use `to_dbl()` or `to_int()` to read it, or `stream()` to access its one-element Stream.
+A `StreamValue` holding the count.
 
-## Examples
+## Errors
 
-Example 1. Count distinct values, `NULL` excluded by default.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The number of different values.
+
+<!-- example: kindle/reference/stream/ndistinct_1.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, true, true, true, false});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 2.0, 3.0, 1.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.ndistinct().to_int();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.ndistinct().to_int() << "\n";
+  return 0;
+}
 ```
 
-### Output
-
-```text
-3
-```
-
-Example 2. Including `NULL` as its own distinct value adds one to the count.
-
-```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, true, true, true, false});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 2.0, 3.0, 1.0}), mask);
-
-std::cout << stream.ndistinct(pluss::kindle::DistinctOptions{.dropnull = false}).to_int();
-```
-
-### Output
+Output
 
 ```text
 4
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Returns a `StreamValue` backed by one value, regardless of the receiver's size.
-- Same `dropnull` semantics as [`distinct()`](distinct.md): a `NULL` source value, when
-  counted, always contributes exactly `1` to the total, not one per occurrence.
+Missing values are left out by default; `dropnull = false` counts them as one.
+
+<!-- example: kindle/reference/stream/ndistinct_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << data.ndistinct().to_int() << "\n";
+  pluss::kindle::DistinctOptions options;
+  options.dropnull = false;
+  std::cout << data.ndistinct(options).to_int() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+3
+```
+<!-- /example -->
+
+### Example 3
+
+Text counts the same way.
+
+<!-- example: kindle/reference/stream/ndistinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.ndistinct().to_int() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/ndistinct_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.ndistinct().to_int() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ndistinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ndistinct: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::distinct`](distinct.md): the values themselves, rather than just their count.
-- [`Stream::freq`](freq.md): each distinct value paired with its own occurrence count.
+- [`distinct`](distinct.md): the values
+- [`freq`](freq.md): how often each occurs
+- [`unique`](unique.md): whether the data is shared, a different question
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ncases.html">

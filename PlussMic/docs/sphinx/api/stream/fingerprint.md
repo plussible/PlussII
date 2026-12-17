@@ -8,44 +8,142 @@
 ## Signature
 
 ```cpp
-std::uint64_t Stream::fingerprint() const
+std::uint64_t pluss::kindle::Stream::fingerprint() const
 ```
 
 ## What It Does
 
-Returns a 64-bit hash of the stream's contents: its kind and dtype, its length, which entries are present, every present value, and its labels. Equal contents give equal fingerprints however the stream was built, and different contents give different ones, up to the usual 64-bit collision probability. Values under a missing entry do not count, and the metadata is not part of the content.
-
-The cost is one pass over the data. Use it to answer "did this data change?" or "are these two the same data?", for example to decide which downstream reports to rebuild. For a cheap token that notices edits without reading the data, see [`stamp()`](stamp.md).
+Gives a number computed from the contents: kind, length, which values are missing, and the values. Equal contents give equal numbers, so it can detect that data changed or that two copies match.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::uint64_t`
-    A hash of the contents.
+A `std::uint64_t`.
 
-## Examples
+## Errors
 
-Example 1. Equal contents have equal fingerprints, even when separately built; a changed value changes the fingerprint.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Equal contents, equal numbers.
+
+<!-- example: kindle/reference/stream/fingerprint_1.cpp -->
 ```cpp
-auto a = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-auto rebuilt = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-auto changed = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 31.0}));
-std::cout << "rebuilt fingerprint equal: " << (rebuilt.fingerprint() == a.fingerprint()) << "\n";
-std::cout << "changed fingerprint equal: " << (changed.fingerprint() == a.fingerprint()) << "\n";
-std::cout << "with metadata fingerprint equal: " << (a.with_meta("units", "kg").fingerprint() == a.fingerprint());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto other = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << (data.fingerprint() == other.fingerprint()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-rebuilt fingerprint equal: 1
-changed fingerprint equal: 0
-with metadata fingerprint equal: 1
+true
 ```
+<!-- /example -->
+
+### Example 2
+
+One different value changes it.
+
+<!-- example: kindle/reference/stream/fingerprint_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto other = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 6.0}));
+  std::cout << std::boolalpha << (data.fingerprint() == other.fingerprint()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+Which values are missing is part of the contents.
+
+<!-- example: kindle/reference/stream/fingerprint_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  const auto other = Stream(pluss::make_series({3.0, 1.0, 4.0}));
+  std::cout << std::boolalpha << (data.fingerprint() == other.fingerprint()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/fingerprint_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << std::boolalpha << (data.fingerprint() == 0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fingerprint: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fingerprint: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`stamp`](stamp.md): identifies the handle's data, not the contents
+- [`eq`](eq.md): compare value by value
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="filter.html">

@@ -8,72 +8,110 @@
 ## Signature
 
 ```cpp
-bool Slot::defined() const noexcept
+bool pluss::scribble::Slot::defined() const noexcept
 ```
 
 ## What It Does
 
-Reports whether the `Slot` handle owns a concrete, usable payload. A
-default-constructed `Slot` is undefined; every other constructor produces a
-defined one.
-
-```{important} Almost every other method requires defined() to be true
-Calling `size()`, `values()`, `at()`, or nearly any other method on an
-undefined `Slot` throws `"Slot: undefined handle"`. `defined()` (and its
-sibling [`unique()`](unique.md)) are the two exceptions — both are
-`noexcept` and safe to call on any `Slot`, defined or not.
-```
+Whether the slot holds a value. A slot declared without one, or moved from, does not; check before using a slot that may be empty-handed.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the slot owns a payload; `false` for a default-constructed
-    `Slot`.
+A `bool`.
 
-## Examples
+## Errors
 
-Example 1. A slot built from values is defined.
+Raises nothing.
 
+## Practical Examples
+
+### Example 1
+
+A constructed value is defined.
+
+<!-- example: scribble/reference/slot/defined_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)});
-std::cout << std::boolalpha << slot.defined();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << data.defined() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-Example 2. A default-constructed slot is not.
+### Example 2
 
+A declaration without a value is not, and asking does not raise.
+
+<!-- example: scribble/reference/slot/defined_2.cpp -->
 ```cpp
-pluss::scribble::Slot slot;
-std::cout << std::boolalpha << slot.defined();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  std::cout << std::boolalpha << data.defined() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- See the important callout above — this is the one check safe to make
-  before calling anything else on a `Slot` that might be undefined.
-- `noexcept` — never throws, regardless of state.
+A selection with no positions is still defined: it is empty, not missing a value.
+
+<!-- example: scribble/reference/slot/defined_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto none = data.head(0);
+  std::cout << std::boolalpha << none.defined() << " " << none.empty() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true true
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::unique`](unique.md): the other `noexcept` state check, reporting
-  reference-count uniqueness rather than payload presence.
-- [`Slot::empty`](empty.md): a defined slot can still be empty (zero
-  values) — a different condition from being undefined.
+- [`empty`](empty.md): whether there are no positions
+- [`size`](size.md): the number of positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cumsum.html">

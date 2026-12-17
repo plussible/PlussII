@@ -8,42 +8,141 @@
 ## Signature
 
 ```cpp
-std::uint64_t Stream::stamp() const
+std::uint64_t pluss::kindle::Stream::stamp() const
 ```
 
 ## What It Does
 
-Returns a cache token: a 64-bit number that identifies this stored data as of now, not what it contains. It changes whenever the contents can have changed (a different handle, since edits clone, or an in-place edit of the shared storage), so a copy of the stream has the same stamp while a stream rebuilt from equal values has its own.
-
-It costs O(1): the data is never read. It is meant for caches that must notice edits cheaply, such as the join cache, which keys its reusable hashed right-hand sides on stamps. It is valid only while a copy of the stream is kept alive, because it folds in the handle's address. To ask whether two streams hold the same data, use [`fingerprint()`](fingerprint.md).
+Gives a number that identifies this handle's data as it is now. It changes when the data is edited in place, so it can tell a cache whether an earlier result still applies. It does not compare contents: use `fingerprint` for that.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::uint64_t`
-    A change token. Compare two stamps for equality; the number has no other meaning.
+A `std::uint64_t`. Its value differs between runs; compare two, do not store one.
 
-## Examples
+## Errors
 
-Example 1. A copy shares the stamp; a stream rebuilt from the same values does not.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Asking twice gives the same number.
+
+<!-- example: kindle/reference/stream/stamp_1.cpp -->
 ```cpp
-auto a = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-auto copy = a;
-auto rebuilt = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-std::cout << "copy stamp equal: " << (copy.stamp() == a.stamp()) << "\n";
-std::cout << "rebuilt stamp equal: " << (rebuilt.stamp() == a.stamp());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << (data.stamp() == data.stamp()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-copy stamp equal: 1
-rebuilt stamp equal: 0
+true
 ```
+<!-- /example -->
+
+### Example 2
+
+A copy of the handle refers to the same data.
+
+<!-- example: kindle/reference/stream/stamp_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const Stream second = data;
+  std::cout << std::boolalpha << (data.stamp() == second.stamp()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 3
+
+Equal contents built separately have different stamps.
+
+<!-- example: kindle/reference/stream/stamp_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto other = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << (data.stamp() == other.stamp()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/stamp_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << std::boolalpha << (data.stamp() == 0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "stamp: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+stamp: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`unique`](unique.md): whether the handle is the only one
+- [`fingerprint`](fingerprint.md): a number for the contents
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="sort.html">

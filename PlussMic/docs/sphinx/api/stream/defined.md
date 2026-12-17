@@ -8,78 +8,110 @@
 ## Signature
 
 ```cpp
-bool Stream::defined() const noexcept
+bool pluss::kindle::Stream::defined() const noexcept
 ```
 
 ## What It Does
 
-Reports whether the stream owns a concrete payload. A default-constructed `Stream()` has
-none — `defined()` returns `false`, and calling most other methods on it (e.g.
-[`size()`](size.md)) throws `"Stream: undefined handle"`. Every `Stream` built from a
-`Series`/`Note`/`Timeline`/`TimeIndex` constructor, or from
-[`from_shelf()`](from_shelf.md), is defined immediately.
+Whether the stream holds a value. A stream declared without one, or moved from, does not; check before using a stream that may be empty-handed.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the stream has a concrete payload; `false` for a default-constructed
-    `Stream()`.
+A `bool`.
 
-## Examples
+## Errors
 
-Example 1. A stream built from data is defined.
+Raises nothing.
 
+## Practical Examples
+
+### Example 1
+
+A constructed value is defined.
+
+<!-- example: kindle/reference/stream/defined_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.defined();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-1
-```
-
-Example 2. A default-constructed stream is not — and calling other methods on it throws.
-
-```cpp
-pluss::kindle::Stream undef;
-std::cout << "defined: " << undef.defined() << "\n";
-
-try {
-  undef.size();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 24);
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << data.defined() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-defined: 0
-Stream: undefined handle
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A declaration without a value is not, and asking does not raise.
+
+<!-- example: kindle/reference/stream/defined_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  std::cout << std::boolalpha << data.defined() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `noexcept` and safe to call on any `Stream`, including a default-constructed one — it's
-  the one method that never throws regardless of state.
-- Guard with `defined()` before calling size/shape/kind-family methods on a stream that
-  might be default-constructed (e.g. a member variable before assignment).
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+A selection with no positions is still defined: it is empty, not missing a value.
+
+<!-- example: kindle/reference/stream/defined_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto none = data.head(0);
+  std::cout << std::boolalpha << none.defined() << " " << none.empty() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true true
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::empty`](empty.md): a different check — a *defined* stream with zero rows.
-- [`Stream::size`](size.md) / [`Stream::shape`](shape.md): throw the same
-  `"Stream: undefined handle"` message this page describes when called on an undefined
-  stream.
+- [`empty`](empty.md): whether there are no positions
+- [`size`](size.md): the number of positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cumsum.html">

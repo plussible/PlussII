@@ -1,59 +1,129 @@
+<!-- pluss-hand-authored -->
+
 # Slot::info
 
 [Back to Slot API Reference](../../slot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Slot::info()
-
-void Slot::info(std::ostream& os)
+void pluss::scribble::Slot::info() const
+void pluss::scribble::Slot::info(std::ostream& os) const
 ```
 
 ## What It Does
 
-This renders a human-readable view for inspection instead of creating a new analytic object.
+Prints a short summary of the size and type.
 
 ## Parameters
 
-**os**
-
-Destination output stream used instead of the default display or print target.
+| Parameter | Meaning |
+|---|---|
+| `os` | The stream to write to; without it the summary goes to the screen. |
 
 ## Returns
 
-`void`
-    Performs the side effect and returns no value.
+Nothing.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+To the screen.
+
+<!-- example: scribble/reference/slot/info_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.info();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  data.info();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+Slot Info
+  size: 5
+  kind: Series
 ```
-Example 2. Write the output to a caller-provided stream.
+<!-- /example -->
 
+### Example 2
+
+To any output stream.
+
+<!-- example: scribble/reference/slot/info_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.info();
+#include <iostream>
+#include <sstream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::ostringstream report;
+  data.info(report);
+  std::cout << report.str();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+Slot Info
+  size: 3
+  kind: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/info_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    data.info();
+  } catch (const pluss::Error& e) {
+    std::cout << "info: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
+Output
+
+```text
+info: Slot::info_string: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`info_string`](info_string.md): the summary as text
+- [`describe`](describe.md): statistics of the values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="head.html">

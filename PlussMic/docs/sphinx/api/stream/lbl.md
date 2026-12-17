@@ -8,229 +8,155 @@
 ## Signature
 
 ```cpp
-StreamLabelAccessor Stream::lbl() const
+StreamLabelAccessor pluss::kindle::Stream::lbl() const
 ```
 
 ## What It Does
 
-The entry point into `Stream`'s fuller row-label surface. `lbl()` binds the current stream
-and hands back a `StreamLabelAccessor`:
-
-### `StreamLabelAccessor` members
-
-| Member | Kind or type | Signature or default |
-|---|---|---|
-| `values` | Method | `Stream values() const` |
-| `has` | Method | `bool has() const` |
-| `set` | Method | `Stream set(const Stream& labels) const` |
-| `set` | Method | `Stream set(const pluss::table::Shelf& labels) const` |
-| `range` | Method | `Stream range() const` |
-| `reset` | Method | `Stream reset() const` |
-| `align` | Method | `Stream align(const Stream& target_labels, const pluss::table::AlignOptions& options = {}) const` |
-| `align` | Method | `Stream align(const pluss::table::Shelf& target_labels, const pluss::table::AlignOptions& options = {}) const` |
-
-This has no equivalent on `Catalog` — `lbl()` is Stream-specific, since row labels are a
-per-column (per-`Stream`) concept, not something that makes sense collection-wide.
-
-```{important} Two related but distinct surfaces: label()/has_label() and lbl()
-[`has_label()`](has_label.md)/[`label()`](label.md) are a plain getter pair for the raw
-optional label `Shelf` — no default-value synthesis. `lbl()` is richer: notably,
-`lbl().values()` **always** returns something displayable, synthesizing a positional
-`0..n-1` range when no label has actually been set — where `label().value()` would throw
-`std::bad_optional_access` in the same situation. `has_label()` still reports `false` for
-the synthesized case; only an explicitly set label counts as "has a label."
-```
-
-```{important} set()/align() overload resolution: prefer an explicit Shelf
-`pluss::make_note(...)` (and other `make_*` helpers) implicitly convert to *both* `Stream`
-and `pluss::table::Shelf` — passing one directly to `set()` or `align()` is ambiguous and
-fails to compile. Wrap it explicitly: `set(pluss::table::Shelf(pluss::make_note({...})))`.
-A `Stream` value (not a bare `make_note(...)` call) resolves the `Stream` overload cleanly
-with no wrapping needed.
-```
+Opens the label accessor, which reads, replaces and aligns case labels.
 
 ## Parameters
 
-`None` (parameters belong to the individual `StreamLabelAccessor` methods, not to `lbl()`
-itself).
+None.
 
 ## Returns
 
-`StreamLabelAccessor`
-    A binder for the current stream — call one of its methods to inspect, set, reset, or
-    align its row-label axis.
+A `pluss::kindle::StreamLabelAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `values()` always returns a displayable `Stream` — even with no label set, it
-synthesizes a positional range rather than throwing or returning empty.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Whether there are labels, and what they are.
+
+<!-- example: kindle/reference/stream/lbl_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << "has(): " << stream.lbl().has() << "\n";
-std::cout << stream.lbl().values();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << std::boolalpha << named.lbl().has() << "\n";
+  std::cout << named.lbl().values().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-has(): 0
-0  0
+true
+0  mon
+1  tue
+2  wed
+ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+Replace the labels.
+
+<!-- example: kindle/reference/stream/lbl_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << named.lbl().set(pluss::table::Shelf(pluss::make_note({"x", "y", "z"}))).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+x  3
+y  1
+z  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Number the positions, or drop the labels.
+
+<!-- example: kindle/reference/stream/lbl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << named.lbl().range().to_string() << "\n";
+  std::cout << named.lbl().reset().to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  3
 1  1
-2  2
+2  4
+ptype: Series
+0  3
+1  1
+2  4
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `set()` attaches a label; `reset()` clears it back to the unlabeled state (note
-`has()` goes back to `false`, even though `values()` would still show a synthesized range).
+### Example 4
 
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/lbl_4.cpp -->
 ```cpp
-using pluss::table::Shelf;
+#include <pluss/pluss.h>
 
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}));
-auto labeled = stream.lbl().set(Shelf(pluss::make_note({"a", "b", "c"})));
-std::cout << "labeled has(): " << labeled.lbl().has() << "\n";
+#include <iostream>
 
-auto back = labeled.lbl().reset();
-std::cout << "after reset has(): " << back.lbl().has();
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << std::boolalpha << data.lbl().has() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "lbl: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-labeled has(): 1
-after reset has(): 0
+lbl: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-Example 3. `range()` keeps the bound stream's *values* unchanged and instead replaces its
-*label* with the default positional range (`0..n-1`) — the inverse framing of `values()`,
-which discards the values and extracts the label's content instead. Note this is **not** a
-display fallback: `has()` on the result reports `true`, a real label was set.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-
-std::cout << stream.lbl().range();
-```
-
-### Output
-
-```text
-0  10
-1  20
-2  30
-ptype: Series
-```
-
-The `0`/`1`/`2` here is the **label** column; the `value` column (`10`/`20`/`30`) is the
-original stream's own data, untouched. See
-[`StreamLabelAccessor::range`](../stream-lbl/range.md) for the full breakdown, including how
-`range()` overwrites an *existing custom* label too, not just an absent one.
-
-Example 4. `align(target_labels, options)` reorders/relabels by case label under
-`AlignBy::Caselbl`. An unmatched target label produces `NULL` unless `options.fill` is set
-— identical rules to [`Shelf::align`](../shelf/align.md), applied through the label
-accessor.
-
-```cpp
-using pluss::table::Shelf;
-using pluss::table::AlignOptions;
-using pluss::table::AlignBy;
-
-auto labeled = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .lbl().set(Shelf(pluss::make_note({"b", "a", "c"})));
-
-auto aligned = labeled.lbl().align(
-    Shelf(pluss::make_note({"a", "b", "d"})),
-    AlignOptions{.align = AlignBy::Caselbl});
-std::cout << aligned;
-```
-
-### Output
-
-```text
-a  20
-b  10
-d  NULL
-ptype: Series
-```
-
-Example 5. Setting `options.fill` replaces the unmatched-label `NULL` with a scalar instead.
-
-```cpp
-using pluss::table::Shelf;
-using pluss::table::AlignOptions;
-using pluss::table::AlignBy;
-
-auto labeled = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .lbl().set(Shelf(pluss::make_note({"b", "a", "c"})));
-
-auto aligned = labeled.lbl().align(
-    Shelf(pluss::make_note({"a", "b", "d"})),
-    AlignOptions{.align = AlignBy::Caselbl, .fill = -1.0});
-std::cout << aligned;
-```
-
-### Output
-
-```text
-a  20
-b  10
-d  -1
-ptype: Series
-```
-
-Example 6. The default `AlignBy::Pos` ignores `target_labels` for relabeling entirely —
-only its length is checked. The stream's own current values and labels pass through
-unchanged, exactly as documented for [`Shelf::align`](../shelf/align.md).
-
-```cpp
-using pluss::table::Shelf;
-
-auto labeled = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .lbl().set(Shelf(pluss::make_note({"b", "a", "c"})));
-
-auto aligned = labeled.lbl().align(Shelf(pluss::make_note({"q", "r", "s"})));
-std::cout << aligned;
-```
-
-### Output
-
-```text
-b  10
-a  20
-c  30
-ptype: Series
-```
-
-## Notes
-
-- `lbl()` alone does no work — it only binds the stream; call one of its methods to
-  actually inspect, set, reset, or align.
-- `values()` and `range()` are inverse extractions, not variations of the same thing:
-  `values()` discards the stream's values and returns the label's own content instead
-  (synthesizing a positional range if unlabeled); `range()` keeps the stream's values
-  unchanged and replaces the label with the default positional range, unconditionally —
-  even overwriting an existing custom label. `has()` is the accurate existence check for
-  the *original* stream; don't infer it from either method's result.
-- `set()`/`align()` both overload on `Stream` vs `Shelf` — see the second important
-  callout above for the `make_note(...)` ambiguity gotcha.
-- `align()` follows exactly the same `AlignBy`/`AlignOptions` rules as
-  [`Shelf::align`](../shelf/align.md); see that page for the full breakdown of
-  `Caselbl`/`Feature`/`Both` (note `Both` is rejected for a single `Stream`, same as for
-  `Shelf`).
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::has_label`](has_label.md) / [`Stream::label`](label.md): the plain getter pair
-  for the same underlying label axis, without `values()`'s default-value synthesis.
-- [`Stream::with_label`](with_label.md) / [`Stream::with_label_`](with_label_.md): a
-  narrower set-only surface, equivalent to `lbl().set()` but strict about length matching.
-- [`Stream::clear_label`](clear_label.md) / [`Stream::clear_label_`](clear_label_.md):
-  equivalent to `lbl().reset()`, reached through the plain getter/setter surface.
-- [`Shelf::align`](../shelf/align.md): the underlying single-column alignment semantics
-  this accessor's `align()` follows.
+- [`label`](label.md): the labels themselves
+- [`with_label`](with_label.md): attach labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="land.html">

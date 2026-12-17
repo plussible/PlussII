@@ -8,70 +8,141 @@
 ## Signature
 
 ```cpp
-bool Stream::has_meta(std::string_view key) const
+bool pluss::kindle::Stream::has_meta(std::string_view key) const
 ```
 
 ## What It Does
 
-Reports whether `key` exists in the stream's free-form metadata map — an
-extensible `std::unordered_map<std::string, std::string>` of arbitrary string key/value
-pairs attached to the stream (units, provenance, descriptions, anything caller-defined),
-distinct from the row-label axis (see [`lbl()`](lbl.md)) and from the payload data itself.
+Whether an entry with this key is attached.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The metadata key to check for.
+| Parameter | Meaning |
+|---|---|
+| `key` | The entry to look for. |
 
 ## Returns
 
-`bool`
-    `true` if `key` is present in the stream's metadata map; `false` otherwise.
+A `bool`.
 
-## Examples
+## Errors
 
-Example 1. A fresh stream has no metadata.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Present and absent keys.
+
+<!-- example: kindle/reference/stream/has_meta_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.has_meta("units");
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  std::cout << std::boolalpha << data.has_meta("unit") << " " << data.has_meta("source") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+true false
 ```
+<!-- /example -->
 
-Example 2. After [`with_meta()`](with_meta.md), the key is present.
+### Example 2
 
+A name is stored as an entry too.
+
+<!-- example: kindle/reference/stream/has_meta_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                  .with_meta("units", "kg");
+#include <pluss/pluss.h>
 
-std::cout << stream.has_meta("units");
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).name("price");
+  std::cout << std::boolalpha << data.has_meta("name") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+true
+```
+<!-- /example -->
+
+### Example 3
+
+Check before reading.
+
+<!-- example: kindle/reference/stream/has_meta_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  if (data.has_meta("unit")) std::cout << *data.meta("unit") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Checking an unknown key returns `false`; it never throws for a missing key.
-- Requires a defined stream; throws `"Stream: undefined handle"` on a default-constructed
-  `Stream()`.
+```text
+kg
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/has_meta_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << std::boolalpha << data.has_meta("unit") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "has_meta: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has_meta: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::meta`](meta.md): retrieve the value for a key this method confirms exists.
-- [`Stream::with_meta`](with_meta.md) / [`Stream::with_meta_`](with_meta_.md): set the key
-  this method checks for.
-- [`Stream::drop_meta`](drop_meta.md) / [`Stream::drop_meta_`](drop_meta_.md): remove a key.
+- [`meta`](meta.md): read entries
+- [`drop_meta`](drop_meta.md): remove one
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="has_label.html">

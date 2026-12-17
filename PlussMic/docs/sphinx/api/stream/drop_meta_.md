@@ -8,59 +8,144 @@
 ## Signature
 
 ```cpp
-Stream& Stream::drop_meta_(std::string_view key)
+pluss::kindle::Stream& pluss::kindle::Stream::drop_meta_(std::string_view key)
 ```
 
 ## What It Does
 
-The mutating, in-place counterpart to [`drop_meta()`](drop_meta.md): removes `key` from the
-receiver's metadata map directly and returns a reference to `*this`, rather than allocating
-a new `Stream`. Like the immutable version, dropping a nonexistent key is a harmless no-op.
+Removes an entry from this stream.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The metadata key to remove.
+| Parameter | Meaning |
+|---|---|
+| `key` | The entry to remove. |
 
 ## Returns
 
-`Stream&`
-    A reference to `*this`, with `key` now absent from its metadata map — enabling chained
-    calls on the same object.
+A reference to this stream.
 
-## Examples
+## Errors
 
-Example 1. Mutate a stream's metadata in place and confirm it's the same object.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove one entry.
+
+<!-- example: kindle/reference/stream/drop_meta__1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .with_meta("units", "kg");
+#include <pluss/pluss.h>
 
-auto& ref = stream.drop_meta_("units");
-std::cout << "same object: " << (&ref == &stream) << "\n";
-std::cout << "has_meta after drop_meta_: " << stream.has_meta("units");
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  data.drop_meta_("unit");
+  std::cout << std::boolalpha << data.has_meta("unit") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-same object: 1
-has_meta after drop_meta_: 0
+false
+```
+<!-- /example -->
+
+### Example 2
+
+A key that is not there is ignored.
+
+<!-- example: kindle/reference/stream/drop_meta__2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  data.drop_meta_("source");
+  std::cout << std::boolalpha << data.has_meta("unit") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns `*this` by reference, unlike `drop_meta()`'s fresh `Stream` — mutates the
-  receiver directly.
-- Never throws, whether or not `key` was present beforehand.
-- Requires a non-`const` `Stream` to call, since it mutates the receiver.
+```text
+true
+```
+<!-- /example -->
+
+### Example 3
+
+The reference returned allows chaining.
+
+<!-- example: kindle/reference/stream/drop_meta__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream(pluss::make_series({1.0})).with_meta("unit", "kg");
+  std::cout << data.drop_meta_("unit").size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+1
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/drop_meta__4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream();
+  try {
+    data.drop_meta_("unit");
+  } catch (const pluss::Error& e) {
+    std::cout << "drop_meta_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+drop_meta_: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::drop_meta`](drop_meta.md): the immutable version, returning a new `Stream`
-  instead of mutating in place.
-- [`Stream::with_meta_`](with_meta_.md): the mutating counterpart for setting a key.
+- [`meta`](meta.md): read entries
+- [`with_meta`](with_meta.md): add entries
+- [`drop_meta`](drop_meta.md): the other form
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="drop_meta.html">

@@ -8,64 +8,139 @@
 ## Signature
 
 ```cpp
-std::int64_t Stream::nrecords() const
+std::int64_t pluss::kindle::Stream::nrecords() const
 ```
 
 ## What It Does
 
-Returns the number of rows in the stream. An exact synonym for [`size()`](size.md) — the
-two always return the same value; `nrecords()` exists so call sites can pick the name that
-reads better ("how many records" vs. "how big").
+The number of records. For a stream every position is one record, so it equals `size`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The row count, identical to [`size()`](size.md).
+A `std::int64_t`.
 
-## Examples
+## Errors
 
-Example 1. Row count of a plain numeric stream.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One per position.
+
+<!-- example: kindle/reference/stream/nrecords_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.nrecords();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.nrecords() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+5
+```
+<!-- /example -->
+
+### Example 2
+
+Missing values count.
+
+<!-- example: kindle/reference/stream/nrecords_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << data.nrecords() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 3
 ```
+<!-- /example -->
 
-Example 2. `nrecords()` and `size()` always agree.
+### Example 3
 
+An empty selection has none.
+
+<!-- example: kindle/reference/stream/nrecords_3.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}));
+#include <pluss/pluss.h>
 
-std::cout << "nrecords: " << stream.nrecords() << "  size: " << stream.size();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.head(0).nrecords() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-nrecords: 5  size: 5
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/nrecords_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.nrecords() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nrecords: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined stream ([`defined()`](defined.md)); throws `"Stream: undefined
-  handle"` otherwise, same as [`size()`](size.md).
-- Always equal to [`size()`](size.md) and to [`shape()`](shape.md)'s first element.
+```text
+nrecords: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::size`](size.md): the exact synonym for this method.
-- [`Stream::shape`](shape.md): returns `(nrecords(), 1)` as a pair.
+- [`size`](size.md): the same number
+- [`ncases`](ncases.md): the same number
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="nposinf.html">

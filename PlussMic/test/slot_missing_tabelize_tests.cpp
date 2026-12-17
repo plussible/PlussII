@@ -47,3 +47,13 @@ TEST_CASE("top and bottom refuse a negative count, as DataFrame does", "[top][bo
   CHECK_THROWS_AS(Slot(data).bottom(-1), pluss::Error);
   CHECK(Slot(data).top(0).size() == 0);
 }
+
+TEST_CASE("naming calls refuse an undefined handle on Slot and Stream alike", "[slot][name]") {
+  const Slot slot;
+  const pluss::kindle::Stream stream;
+  CHECK_THROWS_AS(slot.named(), pluss::Error);
+  CHECK_THROWS_AS(slot.name(), pluss::Error);
+  CHECK_THROWS_AS(slot.unname(), pluss::Error);
+  CHECK_THROWS_AS(stream.named(), pluss::Error);
+  CHECK_THROWS_AS(stream.unname(), pluss::Error);
+}

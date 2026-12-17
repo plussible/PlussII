@@ -8,60 +8,145 @@
 ## Signature
 
 ```cpp
-Stream& Stream::clear_label_()
+pluss::kindle::Stream& pluss::kindle::Stream::clear_label_()
 ```
 
 ## What It Does
 
-The mutating, in-place counterpart to [`clear_label()`](clear_label.md): removes the row-
-label axis from the receiver directly and returns a reference to `*this`, rather than
-allocating a new `Stream`. Like the immutable version, calling it when no label is set is a
-harmless no-op.
+Removes the case labels from this stream.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream&`
-    A reference to `*this`, now with no label axis — enabling chained calls on the same
-    object.
+A reference to this stream.
 
-## Examples
+## Errors
 
-Example 1. Mutate a labeled stream in place and confirm it's the same object.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove the labels.
+
+<!-- example: kindle/reference/stream/clear_label__1.cpp -->
 ```cpp
-using pluss::table::Shelf;
+#include <pluss/pluss.h>
 
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .with_label(Shelf(pluss::make_note({"a", "b", "c"})));
+#include <iostream>
 
-auto& ref = stream.clear_label_();
-std::cout << "same object: " << (&ref == &stream) << "\n";
-std::cout << "has_label after clear_label_: " << stream.has_label();
+using pluss::kindle::Stream;
+
+int main() {
+  auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  named.clear_label_();
+  std::cout << named.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-same object: 1
-has_label after clear_label_: 0
+0  3
+1  1
+2  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+What remains.
+
+<!-- example: kindle/reference/stream/clear_label__2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  named.clear_label_();
+  std::cout << std::boolalpha << named.has_label() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns `*this` by reference, unlike `clear_label()`'s fresh `Stream` — mutates the
-  receiver directly.
-- Never throws, whether or not a label was set beforehand.
-- Requires a non-`const` `Stream` to call, since it mutates the receiver.
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+Without labels there is nothing to do.
+
+<!-- example: kindle/reference/stream/clear_label__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream(pluss::make_series({1.0}));
+  data.clear_label_();
+  std::cout << std::boolalpha << data.has_label() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/clear_label__4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Stream();
+  try {
+    data.clear_label_();
+  } catch (const pluss::Error& e) {
+    std::cout << "clear_label_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+clear_label_: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::clear_label`](clear_label.md): the immutable version, returning a new `Stream`
-  instead of mutating in place.
-- [`Stream::with_label_`](with_label_.md): the mutating counterpart for attaching a label.
+- [`clear_label`](clear_label.md): the copying form
+- [`with_label`](with_label.md): attach labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="clear_label.html">

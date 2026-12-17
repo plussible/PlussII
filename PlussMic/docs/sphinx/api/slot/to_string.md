@@ -8,51 +8,179 @@
 ## Signature
 
 ```cpp
-std::string Slot::to_string() const
+std::string pluss::scribble::Slot::to_string() const
 ```
 
 ## What It Does
 
-Renders the slot as a string. Byte-identical to
-[`to_json()`](to_json.md) — `to_string()` simply forwards to it.
+Gives a text form of the slot for printing or logging.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    The same JSON rendering [`to_json()`](to_json.md) produces.
+A `std::string`.
 
-## Examples
+## Errors
 
-Example 1. `to_string()` and `to_json()` produce identical output.
+A value declared without data is described as undefined.
 
+## Practical Examples
+
+### Example 1
+
+Numbers.
+
+<!-- example: scribble/reference/slot/to_string_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-std::cout << std::boolalpha << (slot.to_string() == slot.to_json());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true
+{
+  "_type": "Slot",
+  "defined": true,
+  "size": 5,
+  "values": [
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]"
+  ]
+}
+```
+<!-- /example -->
+
+### Example 2
+
+Text and missing values.
+
+<!-- example: scribble/reference/slot/to_string_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.to_string() << "\n";
+  const auto gaps = Slot(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << gaps.to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Unlike [`Registry::to_string()`](../registry/to_string.md), which
-  differs from `Registry::to_json()`, `Slot::to_string()` is exactly
-  `to_json()` — see [`to_json()`](to_json.md)'s important callout for the
-  full explanation.
+```text
+{
+  "_type": "Slot",
+  "defined": true,
+  "size": 3,
+  "values": [
+    "Note[numel=1]",
+    "Note[numel=1]",
+    "Note[numel=1]"
+  ]
+}
+{
+  "_type": "Slot",
+  "defined": true,
+  "size": 3,
+  "values": [
+    "Series[float64]",
+    null,
+    "Series[float64]"
+  ]
+}
+```
+<!-- /example -->
+
+### Example 3
+
+The JSON form of a slot lists the type of each cell; print the slot itself to see the values.
+
+<!-- example: scribble/reference/slot/to_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({1.5, "fig"});
+  std::cout << data.to_string() << "\n";
+  std::cout << data << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{
+  "_type": "Slot",
+  "defined": true,
+  "size": 2,
+  "values": [
+    "Series[float64]",
+    "Note[numel=1]"
+  ]
+}
+0  1.5
+1  fig
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 4
+
+A value declared without data says so instead of raising.
+
+<!-- example: scribble/reference/slot/to_string_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{ "_type": "Slot", "defined": false }
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::to_json`](to_json.md): the method this one forwards to, with the
-  full output format documented.
-- `operator<<`: prints the slot as a table (each cell's position and value, then a
-  `ptype` footer), not as this JSON.
+- [`to_json`](to_json.md): the JSON form
+- [`info`](info.md): a short summary
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_json.html">

@@ -8,83 +8,127 @@
 ## Signature
 
 ```cpp
-std::string Stream::to_string() const
+std::string pluss::kindle::Stream::to_string() const
 ```
 
 ## What It Does
 
-Renders the stream as the text a Shelf prints — its labels beside its values, with a
-`ptype` footer saying what it holds — as a `std::string`. It is the same rendering
-`operator<<` writes to a stream, minus the trailing newline that appends.
-
-```{important} Not quite byte-identical to operator<< — a trailing newline
-`operator<<` ends its output with `\n`; `to_string()` does not. Two otherwise-identical
-captures differ by exactly that one trailing byte — verified directly: `to_string().size()`
-is one less than an `ostringstream` populated via `operator<<`. If you're comparing
-rendered output across the two, account for the difference.
-```
+Gives a text form of the stream for printing or logging.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    The rendered stream table, without a trailing newline.
+A `std::string`.
 
-## Examples
+## Errors
 
-Example 1. Render a stream to a string.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Numbers.
+
+<!-- example: kindle/reference/stream/to_string_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.to_string();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
+0  3
+1  1
+2  4
+3  1
+4  5
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. `to_string()` is one byte shorter than the equivalent `operator<<` capture — the
-missing trailing newline.
+### Example 2
 
+Text and missing values.
+
+<!-- example: kindle/reference/stream/to_string_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}));
+#include <pluss/pluss.h>
 
-auto str = stream.to_string();
-std::ostringstream oss;
-oss << stream;
+#include <iostream>
 
-std::cout << "to_string length: " << str.size() << "\n";
-std::cout << "operator<< length: " << oss.str().size();
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.to_string() << "\n";
+  const auto gaps = Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << gaps.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-to_string length: 28
-operator<< length: 29
+0  fig
+1  apple
+2  fig
+ptype: Note
+0  3
+1  NULL
+2  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/to_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "to_string: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- One byte shorter than `operator<<`'s output — see the important callout above.
-- A distinct text representation from [`to_json()`](to_json.md), which returns a
-  structural JSON document rather than this plain text.
+```text
+to_string: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- `operator<<`: the same rendering, written to a stream instead of returned as a string,
-  with a trailing newline this method omits.
-- [`Stream::to_json`](to_json.md): a structural JSON dump of the same stream, distinct
-  from this plain-text rendering.
+- [`to_json`](to_json.md): the JSON form
+- [`info`](info.md): a short summary
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_shelf.html">

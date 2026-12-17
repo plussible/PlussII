@@ -8,45 +8,86 @@
 ## Signature
 
 ```cpp
-std::string Slot::to_json() const
+std::string pluss::scribble::Slot::to_json() const
 ```
 
 ## What It Does
 
-Renders the slot as a JSON object: `_type`, `defined`, `size`, and a
-`values` array with one type tag per value (e.g. `"Series[int64]"`,
-`"Note[numel=1]"`).
-
-```{important} Identical to to_string() — unlike Registry
-Unlike [`Registry::to_json()`](../registry/to_json.md), which renders
-different (and more detailed) content than
-[`Registry::to_string()`](../registry/to_string.md), `Slot::to_json()` is
-byte-identical to [`Slot::to_string()`](to_string.md) — both call the exact
-same rendering path. There's no separate "compact tally" form at the
-`Slot` level the way there is at the `Registry` level. `operator<<` is different
-from both: it prints the slot as a table (each cell's position and value, then a
-`ptype` footer), not as JSON.
-```
+Gives a JSON form of the slot.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    The JSON rendering described above.
+A `std::string`.
 
-## Examples
+## Errors
 
-Example 1. Render a homogeneous `Series` slot.
+A value declared without data is described as undefined.
 
+## Practical Examples
+
+### Example 1
+
+Numbers.
+
+<!-- example: scribble/reference/slot/to_json_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-std::cout << slot.to_json();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+{
+  "_type": "Slot",
+  "defined": true,
+  "size": 5,
+  "values": [
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]"
+  ]
+}
+```
+<!-- /example -->
+
+### Example 2
+
+Text and missing values.
+
+<!-- example: scribble/reference/slot/to_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"fig", "apple", "fig"}));
+  std::cout << data.to_json() << "\n";
+  const auto gaps = Slot(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}));
+  std::cout << gaps.to_json() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 {
@@ -54,41 +95,92 @@ std::cout << slot.to_json();
   "defined": true,
   "size": 3,
   "values": [
-    "Series[int64]",
-    "Series[int64]",
-    "Series[int64]"
+    "Note[numel=1]",
+    "Note[numel=1]",
+    "Note[numel=1]"
+  ]
+}
+{
+  "_type": "Slot",
+  "defined": true,
+  "size": 3,
+  "values": [
+    "Series[float64]",
+    null,
+    "Series[float64]"
   ]
 }
 ```
+<!-- /example -->
 
-Example 2. An undefined slot renders without throwing.
+### Example 3
 
+The JSON form of a slot lists the type of each cell; print the slot itself to see the values.
+
+<!-- example: scribble/reference/slot/to_json_3.cpp -->
 ```cpp
-pluss::scribble::Slot undef;
-std::cout << undef.to_json();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot::mix({1.5, "fig"});
+  std::cout << data.to_json() << "\n";
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+{
+  "_type": "Slot",
+  "defined": true,
+  "size": 2,
+  "values": [
+    "Series[float64]",
+    "Note[numel=1]"
+  ]
+}
+0  1.5
+1  fig
+ptype: Mixed (Series, Note)
+```
+<!-- /example -->
+
+### Example 4
+
+A value declared without data says so instead of raising.
+
+<!-- example: scribble/reference/slot/to_json_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 { "_type": "Slot", "defined": false }
 ```
-
-## Notes
-
-- See the important callout above.
-- An undefined slot renders as `{ "_type": "Slot", "defined": false }`
-  rather than throwing — see Example 2.
-- Each value's tag reports its own kind — `"Note[numel=N]"` for `Note`,
-  `"Timeline[numel=N]"` for `Timeline`, `"TimeIndex[size=N]"` for
-  `TimeIndex`, `"Series[dtype]"` for `Series`, and `"null"` for
-  `std::monostate`.
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::to_string`](to_string.md): the identical rendering under another name.
-- [`Slot::type_counts`](type_counts.md): a per-kind tally instead of a
-  per-value list.
+- [`to_string`](to_string.md): the text form
+- [`info`](info.md): a short summary
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tl.html">

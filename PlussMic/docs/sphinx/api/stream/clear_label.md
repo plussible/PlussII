@@ -8,75 +8,142 @@
 ## Signature
 
 ```cpp
-Stream Stream::clear_label() const
+pluss::kindle::Stream pluss::kindle::Stream::clear_label() const
 ```
 
 ## What It Does
 
-Returns a new stream with its row-label axis removed, leaving the receiver untouched —
-the immutable counterpart to [`clear_label_()`](clear_label_.md). Calling it on a stream
-that has no label already is a harmless no-op: it returns an equivalent unlabeled stream
-rather than throwing.
+Gives a copy without case labels.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    A new stream, identical payload to the receiver, with no label axis.
+A new `Stream`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Clear a label that was previously set.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove the labels.
+
+<!-- example: kindle/reference/stream/clear_label_1.cpp -->
 ```cpp
-using pluss::table::Shelf;
+#include <pluss/pluss.h>
 
-auto labeled = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}))
-                   .with_label(Shelf(pluss::make_note({"a", "b", "c"})));
+#include <iostream>
 
-auto cleared = labeled.clear_label();
-std::cout << "labeled has_label: " << labeled.has_label() << "\n";
-std::cout << "cleared has_label: " << cleared.has_label();
+using pluss::kindle::Stream;
+
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << named.clear_label().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-labeled has_label: 1
-cleared has_label: 0
+0  3
+1  1
+2  4
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Calling it on an already-unlabeled stream is a harmless no-op.
+### Example 2
 
+What remains.
+
+<!-- example: kindle/reference/stream/clear_label_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.clear_label().has_label();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << std::boolalpha << named.has_label() << " " << named.clear_label().has_label() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+true false
+```
+<!-- /example -->
+
+### Example 3
+
+Without labels there is nothing to do.
+
+<!-- example: kindle/reference/stream/clear_label_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({1.0}));
+  std::cout << std::boolalpha << data.clear_label().has_label() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Safe to call unconditionally, whether or not a label is currently set — never throws.
-- Returns a new `Stream`; the receiver's own label (if any) is unaffected. Use
-  [`clear_label_()`](clear_label_.md) to mutate in place instead.
-- Equivalent in effect to [`lbl().reset()`](lbl.md), reached through the plain
-  getter/setter surface rather than the `StreamLabelAccessor`.
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/clear_label_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream();
+  try {
+    data.clear_label();
+  } catch (const pluss::Error& e) {
+    std::cout << "clear_label: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+clear_label: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::clear_label_`](clear_label_.md): the mutating in-place version of this method.
-- [`Stream::with_label`](with_label.md): the inverse operation — attach a label instead of
-  removing one.
-- [`Stream::lbl`](lbl.md)`.reset()`: the accessor-surface equivalent.
+- [`clear_label_`](clear_label_.md): the in-place form
+- [`with_label`](with_label.md): attach labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="catify.html">

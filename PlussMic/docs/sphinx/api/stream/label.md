@@ -8,96 +8,145 @@
 ## Signature
 
 ```cpp
-const std::optional<pluss::table::Shelf>& Stream::label() const
+const std::optional<pluss::table::Shelf>& pluss::kindle::Stream::label() const
 ```
 
 ## What It Does
 
-Returns the stream's row-label axis as a raw `std::optional<pluss::table::Shelf>` — engaged
-when a label has been set (via a constructor's `cases` argument,
-[`with_label()`](with_label.md)/[`with_label_()`](with_label_.md), or
-[`lbl().set()`](lbl.md)), and `std::nullopt` otherwise. It is the plain getter counterpart
-to [`has_label()`](has_label.md); call `has_label()` first (or check `.has_value()`) before
-dereferencing with `.value()`, since an unset label has no fallback value here — that
-synthesis only happens on [`lbl().values()`](lbl.md)'s richer surface, not this one.
+Gives the case labels, if there are any. Labels name the positions and travel with them through selections and sorting.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const std::optional<pluss::table::Shelf>&`
-    The label `Shelf` if one is set; `std::nullopt` otherwise. Returned by reference — no
-    copy is made.
+A `std::optional<pluss::table::Shelf>`: empty when the stream has no labels.
 
-## Examples
+## Errors
 
-Example 1. No label set: `label()` is an engaged-but-empty optional.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Read the labels.
+
+<!-- example: kindle/reference/stream/label_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.label().has_value();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-0
-```
-
-Example 2. A label set via the constructor's `cases` argument is returned as-is.
-
-```cpp
-auto cases = pluss::table::Shelf(pluss::make_note({"a", "b", "c"}));
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}), std::nullopt, cases);
-
-std::cout << stream.label().value();
-```
-
-### Output
-
-```text
-0  a
-1  b
-2  c
-ptype: Note
-```
-
-Example 3. Guard with `has_label()`/`.has_value()` before dereferencing — `.value()` on an
-unset label throws `std::bad_optional_access`, unlike `lbl().values()`'s silent fallback.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-
-if (stream.label().has_value()) {
-  std::cout << stream.label().value();
-} else {
-  std::cout << "no label set";
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  if (const auto& labels = named.label()) std::cout << labels->to_string() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-no label set
+0  mon
+1  tue
+2  wed
+ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+A stream without labels gives nothing.
+
+<!-- example: kindle/reference/stream/label_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << data.label().has_value() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns the raw optional by `const&` — no default-value synthesis, unlike
-  [`lbl().values()`](lbl.md).
-- The returned `Shelf` is whatever kind was originally supplied as `cases` — commonly
-  `Note` for string labels, but any `Shelf` payload kind is accepted.
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+Labels follow a selection.
+
+<!-- example: kindle/reference/stream/label_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  const auto last = named.tail(1);
+  if (const auto& labels = last.label()) std::cout << labels->to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  wed
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/label_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << std::boolalpha << data.label().has_value() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "label: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+label: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::has_label`](has_label.md): the paired existence check — call it (or
-  `.has_value()` on this method's result) before dereferencing.
-- [`Stream::lbl`](lbl.md): the fuller label accessor, whose `values()` always returns a
-  displayable `Stream` even when no label has been set.
-- [`Stream::with_label`](with_label.md): sets the value this method returns.
+- [`has_label`](has_label.md): whether there are labels
+- [`with_label`](with_label.md): attach labels
+- [`lbl`](lbl.md): work with labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="kurtosis.html">

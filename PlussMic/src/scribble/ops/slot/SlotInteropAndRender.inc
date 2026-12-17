@@ -112,9 +112,13 @@ const detail::SlotImpl& Slot::impl_ref_() const try {
   pluss::mic::rethrow_as(e, "Slot");
 }
 
-bool Slot::named() const try { return name_.has_value(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
+bool Slot::named() const try {
+  PLUSS_CHECK(defined(), "Slot::named: undefined handle");
+  return name_.has_value();
+} catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
 std::string Slot::name() const try {
+  PLUSS_CHECK(defined(), "Slot::name: undefined handle");
   PLUSS_CHECK(name_.has_value(), "Slot::name: name is not set");
   return *name_;
 } catch (const pluss::Error& e) {
@@ -142,6 +146,7 @@ Slot Slot::keep_name_(Slot out) const try {
 }
 
 Slot Slot::unname() const try {
+  PLUSS_CHECK(defined(), "Slot::unname: undefined handle");
   Slot out = *this;
   out.name_.reset();
   return out;
