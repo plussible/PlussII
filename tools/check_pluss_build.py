@@ -586,6 +586,24 @@ r = run("test", "ok", "bad", cwd=more)
 check("a test that must fail passes by failing", r.returncode == 0 and "2 of 2 tests passed" in r.stdout, r)
 r = run("test", "slow", cwd=more)
 check("a test is stopped at its time limit", r.returncode != 0 and "stopped after 2 s" in r.stdout, r)
+write(more, "alone.cpp", """#include <chrono>
+#include <cstdio>
+#include <thread>
+int main() {
+  if (std::FILE* other = std::fopen("running", "r")) return 1;
+  std::fclose(std::fopen("running", "w"));
+  std::this_thread::sleep_for(std::chrono::seconds(1));
+  std::remove("running");
+}
+""")
+saved = (more / "plussmap.toml").read_text()
+write(more, "plussmap.toml", saved + "".join('[target.alone%d]\ntype = "test"\nsources = ["alone.cpp"]\nserial = true\n' % i for i in (1, 2)))
+r = run("test", "alone", cwd=more)
+check("serial tests do not run beside each other", r.returncode == 0 and "2 of 2 tests passed" in r.stdout, r)
+write(more, "plussmap.toml", saved + "".join('[target.alone%d]\ntype = "test"\nsources = ["alone.cpp"]\n' % i for i in (1, 2)))
+r = run("test", "alone", "--test-jobs", "1", cwd=more)
+check("--test-jobs 1 runs one test at a time", r.returncode == 0 and "2 of 2 tests passed" in r.stdout, r)
+write(more, "plussmap.toml", saved)
 r = run("run", "--platform", "nowhere", cwd=more)
 check("an unknown platform is refused", r.returncode != 0 and "there is no [platform.nowhere]" in r.stderr, r)
 if not WINDOWS:

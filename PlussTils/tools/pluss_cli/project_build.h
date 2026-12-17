@@ -174,6 +174,7 @@ struct Artifact {
   std::vector<std::string> args;
   long long timeout = 0;
   bool expect_fail = false;
+  bool serial = false;
 };
 
 class Planner {
@@ -249,7 +250,7 @@ class Planner {
       link_step(*target);
       artifacts.push_back({target->name, target->type, artifact_of(*target),
                            target->cwd.empty() ? fs::path{} : absolute(expand(target->cwd)), expanded(target->args), target->timeout,
-                           target->expect_fail});
+                           target->expect_fail, target->serial});
     }
     return artifacts;
   }

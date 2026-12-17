@@ -531,6 +531,7 @@ FEATURE CHECKS                       An option that is on when the machine has s
 TESTS                                In a test or program target
   timeout = 60                       # seconds; pluss test --timeout 300 limits the others
   expect-fail = true                 # passes by failing
+  serial = true                      # run by itself; pluss test --test-jobs 4 limits how many run together
   pluss test parser lexer            # words pick the tests whose names hold them
 
 SANITIZERS

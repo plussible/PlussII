@@ -257,6 +257,7 @@ struct Target {
   // For pluss test: seconds after which the program is stopped (0: the run's own limit), and a test that must fail.
   long long timeout = 0;
   bool expect_fail = false;
+  bool serial = false;  // run by itself, not beside other tests
   int line = 0;
 };
 
@@ -493,7 +494,7 @@ class ProjectReader {
     sections_ = {"macos", "linux", "windows"};
     here_ = {platform_};
     const std::set<std::string> taken = setting_keys({"type", "sources", "exclude", "each", "name", "deps", "needs", "args", "cwd", "standard", "pch",
-                                                      "default", "timeout", "expect-fail", "header", "code", "path", "git", "rev", "url", "sha256", "framework", "pkg-config", "version", "targets", "rename", "templates", "files"});
+                                                      "default", "timeout", "expect-fail", "serial", "header", "code", "path", "git", "rev", "url", "sha256", "framework", "pkg-config", "version", "targets", "rename", "templates", "files"});
     each(root, "option", [&](const std::string& option, const Value& table) {
       const std::string where = "[option." + option + "]";
       only(table, {"default"}, where);
@@ -791,7 +792,7 @@ class ProjectReader {
 
   Target target_of(const std::string& name, const Value& table) const {
     const std::string where = "[target." + name + "]";
-    const auto known = setting_keys({"type", "sources", "exclude", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail"});
+    const auto known = setting_keys({"type", "sources", "exclude", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail", "serial"});
     only(table, known, where);
     check_platform_tables(table, known, "target." + name);
     Target target;
@@ -829,6 +830,10 @@ class ProjectReader {
     if (const Value* value = table.get("expect-fail")) {
       if (value->kind != Value::Kind::boolean) fail(*value, "'expect-fail' is true or false");
       target.expect_fail = value->flag;
+    }
+    if (const Value* value = table.get("serial")) {
+      if (value->kind != Value::Kind::boolean) fail(*value, "'serial' is true or false");
+      target.serial = value->flag;
     }
   }
 
@@ -892,7 +897,7 @@ class ProjectReader {
   // [programs.<group>]: one program for every source file matching `each`, named by `name` with {file} for the file's stem.
   void programs_of(const std::string& group, const Value& table, Project& project) const {
     const std::string where = "[programs." + group + "]";
-    const auto known = setting_keys({"type", "each", "exclude", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail"});
+    const auto known = setting_keys({"type", "each", "exclude", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail", "serial"});
     only(table, known, where);
     check_platform_tables(table, known, "programs." + group);
     Target base;

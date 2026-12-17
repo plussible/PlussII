@@ -338,7 +338,7 @@ define = ["HAVE_ZSTD=1"]
 link = ["-lzstd"]
 ```
 
-**Test limits.** `timeout = 60` stops a program after that many seconds, and `pluss test --timeout 300` limits the targets that name none. `expect-fail = true` makes a test pass by failing; running out of time still fails it.
+**Test limits.** `timeout = 60` stops a program after that many seconds, and `pluss test --timeout 300` limits the targets that name none. `expect-fail = true` makes a test pass by failing; running out of time still fails it. `serial = true` runs a test by itself, after the others, and `pluss test --test-jobs N` limits how many run together without slowing the build (`--jobs` covers both).
 
 **Sanitizers.** `--profile asan`, `tsan` and `ubsan` build with that checker. A `[profile.<name>]` of the project's own comes first.
 

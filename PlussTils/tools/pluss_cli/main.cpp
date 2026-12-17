@@ -1353,6 +1353,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
   std::map<std::string, bool> chosen;  // --with and --without
   std::string platform_name;          // --platform
   long long limit = 0;                // --timeout
+  unsigned test_jobs = 0;             // --test-jobs; 0: as many as --jobs
   options.jobs = project_jobs();
   bool clean = false, after_separator = false;
   for (std::size_t i = 0; i < args.size(); ++i) {
@@ -1361,7 +1362,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     if (after_separator) { program_args.push_back(arg); continue; }
     if (arg == "--") { after_separator = true; continue; }
     const bool takes_value = arg == "--target" || arg == "--profile" || arg == "--build-dir" || arg == "--jobs" ||
-                             arg == "--with" || arg == "--without" || arg == "--platform" || (test && arg == "--timeout") ||
+                             arg == "--with" || arg == "--without" || arg == "--platform" || (test && (arg == "--timeout" || arg == "--test-jobs")) ||
                              (packaging && (arg == "--out" || arg == "--suffix"));
     if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
     if (packaging && arg == "--out") request.out = fs::absolute(args[++i]);
@@ -1381,6 +1382,14 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
         return 2;
       }
       limit = std::stoll(value);
+    }
+    else if (test && arg == "--test-jobs") {
+      const std::string value = args[++i];
+      if (value.empty() || value.size() > 3 || value.find_first_not_of("0123456789") != std::string::npos || std::stoul(value) == 0) {
+        std::cerr << "pluss test: --test-jobs needs a number from 1 to 999\n";
+        return 2;
+      }
+      test_jobs = static_cast<unsigned>(std::stoul(value));
     }
     else if (arg == "--clean") clean = true;
     else if (arg == "--verbose") options.verbose = true;
@@ -1611,14 +1620,17 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       }
       std::cout.flush();
     };
-    const std::size_t at_once = std::min<std::size_t>(options.jobs, artifacts->size());
+    std::vector<std::size_t> shared, alone;  // a serial test has the machine to itself
+    for (std::size_t i = 0; i < artifacts->size(); ++i) ((*artifacts)[i].serial ? alone : shared).push_back(i);
+    const std::size_t at_once = std::min<std::size_t>(test_jobs != 0 ? test_jobs : options.jobs, shared.size());
     const auto worker = [&] {
-      for (std::size_t i = next++; i < artifacts->size(); i = next++) attempt(i, at_once > 1);
+      for (std::size_t i = next++; i < shared.size(); i = next++) attempt(shared[i], at_once > 1);
     };
     std::vector<std::thread> workers;
     for (std::size_t i = 1; i < at_once; ++i) workers.emplace_back(worker);
     worker();
     for (auto& thread : workers) thread.join();
+    for (const std::size_t i : alone) attempt(i, /*together=*/false);
     for (const std::size_t i : again) attempt(i, /*together=*/false);  // with the machine to itself
     std::cout << artifacts->size() - failed << " of " << artifacts->size() << " tests passed\n";
     return failed == 0 ? 0 : 1;
