@@ -26,6 +26,7 @@ using native::text_of;
 using native::ToolResult;
 
 struct BuildOptions {
+  bool cross = false;  // building for a [platform.<name>], not for this machine
   fs::path prefix;  // the PlussII download, for the "pluss" dependency
   fs::path pack;    // the third-party libraries (${pack}): PLUSS_DEPS, or the project's own pack
   fs::path build;   // everything built goes here
@@ -171,6 +172,8 @@ struct Artifact {
   std::string name, type;
   fs::path file, cwd;
   std::vector<std::string> args;
+  long long timeout = 0;
+  bool expect_fail = false;
 };
 
 class Planner {
@@ -245,7 +248,8 @@ class Planner {
       if (target == nullptr) throw Mistake{"there is no target '" + name + "' (the targets are: " + names() + ")"};
       link_step(*target);
       artifacts.push_back({target->name, target->type, artifact_of(*target),
-                           target->cwd.empty() ? fs::path{} : absolute(expand(target->cwd)), expanded(target->args)});
+                           target->cwd.empty() ? fs::path{} : absolute(expand(target->cwd)), expanded(target->args), target->timeout,
+                           target->expect_fail});
     }
     return artifacts;
   }
@@ -484,6 +488,7 @@ class Planner {
   const native::Sdk& sdk() {
     if (!sdk_) {
       std::string why;
+      if (options_.cross) throw Mistake{"\"pluss\" is the PlussII download for this machine; it cannot be used with --platform"};
       if (options_.prefix.empty()) throw Mistake{"the project depends on \"pluss\", and this pluss is not inside a PlussII download"};
       sdk_ = native::SdkReader::read(options_.prefix, why);
       if (!sdk_) throw Mistake{"the PlussII download cannot be used: " + why};

@@ -307,6 +307,56 @@ rename = { app = "shop" }
 
 **Shared libraries on Windows** export only what is marked `__declspec(dllexport)`, as with any DLL.
 
+**Source from elsewhere.** A dependency may be source that `pluss` builds with the project: another project in a folder, a commit, or an archive. Name it in `deps` like any library.
+
+```toml
+[dependency.shapes]                    # another project, read from its own plussmap.toml
+path = "../shapes"                     # deps = ["shapes"] takes its libraries, ["shapes.core"] one of them
+
+[dependency.words]                     # a commit
+git = "https://example.com/words.git"
+rev = "0123456789abcdef0123456789abcdef01234567"
+
+[dependency.pack]                      # a .tar.* or .zip, with the sources to compile
+url = "https://example.com/pack-1.0.tar.gz"
+sha256 = "…"
+sources = ["src/*.c"]
+include = ["include"]
+```
+
+A `git` dependency names the whole 40-character commit and a `url` dependency the file's SHA-256, so a later build takes the same source. Without `sources`, a fetched folder with its own `plussmap.toml` is used as a project, and one without gives its headers (`include/`, or the folder itself). Only the other project's libraries are used, and one with a generated file is not supported.
+
+**Feature checks.** A `[check.<name>]` is tried by compiling: `header` (one or a list) or `code`, with `link`, `include` and `flags` when they are needed. When it succeeds, `<name>` is on as an option, so `[x.<name>]` and `[x.no-<name>]` apply; `--with` and `--without` still decide by hand.
+
+```toml
+[check.zstd]
+header = "zstd.h"
+link = ["-lzstd"]
+
+[target.app.zstd]
+define = ["HAVE_ZSTD=1"]
+link = ["-lzstd"]
+```
+
+**Test limits.** `timeout = 60` stops a program after that many seconds, and `pluss test --timeout 300` limits the targets that name none. `expect-fail = true` makes a test pass by failing; running out of time still fails it.
+
+**Sanitizers.** `--profile asan`, `tsan` and `ubsan` build with that checker. A `[profile.<name>]` of the project's own comes first.
+
+**Another machine.** A `[platform.<name>]` names what builds for it, chosen with `--platform <name>`.
+
+```toml
+[platform.board]
+system = "linux"                       # which [x.<system>] tables apply
+compiler = "aarch64-linux-gnu-g++"
+c-compiler = "aarch64-linux-gnu-gcc"
+sysroot = "/opt/board/sysroot"
+runner = ["qemu-aarch64"]              # what runs a built program here
+```
+
+`target` gives clang the machine's name. A target that depends on `pluss` cannot be built this way, since the download is for the machine you are on.
+
+**A newer `pluss`.** `requires = "0.0.7"` under `[project]` makes an older `pluss` say so rather than stop at a key it does not know.
+
 **What is rebuilt.** A file is compiled again when it, a header it includes, or the way it is compiled changed. A generator runs again when one of its inputs or its command changed, and what depends on its output is rebuilt only if the output actually differs. Libraries and programs are linked again only when something in them changed. Nothing is written beside your sources: objects, libraries (`lib/`), programs (`bin/`), generated files and a `compile_commands.json` for editors are in the build folder.
 
 **Mistakes are named.** A misspelled key, a dependency that does not exist, targets that need one another in a circle, a pattern that matches nothing or an unset environment variable is reported with the file's line before anything is built.

@@ -46,6 +46,66 @@ inline std::string fill_in(std::string text, const std::string& word, const std:
   return text;
 }
 
+// Checks `archive` (.zip or a tar) against its checksum, then unpacks it into `into`.
+inline void unpack(const fs::path& archive, const std::string& checksum, const fs::path& into, const std::string& url, const native::Runner& run) {
+  const std::string script =
+      "import hashlib,sys,tarfile,zipfile\n"
+      "archive,wanted,into=sys.argv[1:]\n"
+      "h=hashlib.sha256()\n"
+      "with open(archive,'rb') as f:\n"
+      " for block in iter(lambda:f.read(1<<20),b''): h.update(block)\n"
+      "if h.hexdigest()!=wanted: sys.exit('the download does not match its checksum')\n"
+      "if zipfile.is_zipfile(archive):\n"
+      " zipfile.ZipFile(archive).extractall(into)\n"
+      "else:\n"
+      " with tarfile.open(archive) as t:\n"
+      "  t.extractall(into,**({'filter':'data'} if hasattr(tarfile,'data_filter') else {}))\n";
+#if defined(_WIN32)
+  const char* python = "python";
+#else
+  const char* python = "python3";
+#endif
+  const auto unpacked = run({python, "-I", "-c", script, archive.string(), checksum, into.string()});
+  if (unpacked.code != 0) throw Mistake{"could not unpack " + url + "\n" + unpacked.output};
+}
+
+// The folder of a dependency's source under `store`, fetched the first time: a commit, or an archive with its checksum.
+inline fs::path fetch_source(const project::Dependency& dependency, const fs::path& store, const native::Runner& run) {
+  const std::string mark = dependency.git.empty() ? dependency.sha256 : dependency.rev;
+  const fs::path folder = store / (dependency.name + "-" + mark.substr(0, 16));
+  std::error_code ec;
+  if (fs::is_directory(folder, ec)) return folder;
+  const fs::path work = store / (".incoming-" + dependency.name + "-" + mark.substr(0, 16));
+  fs::remove_all(work, ec);
+  fs::create_directories(work / "unpacked", ec);
+  if (ec) throw Mistake{"could not make " + work.string() + ": " + ec.message()};
+  const std::string& url = dependency.git.empty() ? dependency.url : dependency.git;
+  std::cerr << "pluss: downloading " << dependency.name << " from " << url << "\n";
+  fs::path inside = work / "unpacked";
+  if (!dependency.git.empty()) {
+    const std::string at = inside.string();
+    for (const std::vector<std::string>& words : {std::vector<std::string>{"git", "init", "--quiet", at},
+                                                  {"git", "-C", at, "fetch", "--quiet", "--depth", "1", "--", url, dependency.rev},
+                                                  {"git", "-C", at, "-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"}}) {
+      const auto done = run(words);
+      if (done.code != 0) throw Mistake{"could not fetch " + dependency.rev + " from " + url + "\n" + done.output};
+    }
+  } else {
+    const fs::path archive = work / "download";
+    const auto got = run({"curl", "--fail", "--location", "--silent", "--show-error", "-o", archive.string(), url});
+    if (got.code != 0) throw Mistake{"could not download " + url + "\n" + got.output};
+    unpack(archive, dependency.sha256, inside, url, run);
+    // An archive that holds one folder means that folder.
+    std::vector<fs::path> top;
+    for (const auto& entry : fs::directory_iterator(inside, ec)) top.push_back(entry.path());
+    if (top.size() == 1 && fs::is_directory(top.front(), ec)) inside = top.front();
+  }
+  fs::rename(inside, folder, ec);
+  if (ec) throw Mistake{"could not move the source to " + folder.string() + ": " + ec.message()};
+  fs::remove_all(work, ec);
+  return folder;
+}
+
 // The folder of the project's pack under `store`, downloading and unpacking it the first time. The archive holds one
 // folder, and is checked against [pack] sha256 before anything in it is used.
 inline fs::path fetch_pack(const project::Pack& pack, const fs::path& store, const native::Runner& run) {
@@ -63,22 +123,7 @@ inline fs::path fetch_pack(const project::Pack& pack, const fs::path& store, con
   std::cerr << "pluss: downloading the third-party libraries (" << pack.name << ", " << host() << ")\n";
   const auto got = run({"curl", "--fail", "--location", "--silent", "--show-error", "-o", archive.string(), url});
   if (got.code != 0) throw Mistake{"could not download " + url + "\n" + got.output};
-  const std::string script =
-      "import hashlib,sys,tarfile\n"
-      "archive,wanted,into=sys.argv[1:]\n"
-      "h=hashlib.sha256()\n"
-      "with open(archive,'rb') as f:\n"
-      " for block in iter(lambda:f.read(1<<20),b''): h.update(block)\n"
-      "if h.hexdigest()!=wanted: sys.exit('the download does not match its checksum')\n"
-      "with tarfile.open(archive) as t:\n"
-      " t.extractall(into,**({'filter':'data'} if hasattr(tarfile,'data_filter') else {}))\n";
-#if defined(_WIN32)
-  const char* python = "python";
-#else
-  const char* python = "python3";
-#endif
-  const auto unpacked = run({python, "-I", "-c", script, archive.string(), expected->second, (work / "unpacked").string()});
-  if (unpacked.code != 0) throw Mistake{"could not unpack " + url + "\n" + unpacked.output};
+  unpack(archive, expected->second, work / "unpacked", url, run);
   fs::path inside;
   for (const auto& entry : fs::directory_iterator(work / "unpacked", ec)) inside = entry.path();
   if (inside.empty() || !fs::is_directory(inside / "include", ec)) throw Mistake{url + " is not a pack: it has no include/ folder"};

@@ -32,6 +32,7 @@
 #include <cctype>
 #include <cerrno>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -85,6 +86,9 @@ struct Outcome {
   std::string output;  // what the program printed, when it was captured
 };
 
+// The exit code given to a program stopped for running too long, as the timeout command gives it.
+constexpr int kTimedOut = 124;
+
 #if defined(_WIN32)
 
 [[nodiscard]] std::wstring wide(const std::string& text) {
@@ -121,7 +125,7 @@ struct Outcome {
   return out;
 }
 
-Outcome run_program(const std::vector<std::string>& args, bool capture, const fs::path& folder = {}) {
+Outcome run_program(const std::vector<std::string>& args, bool capture, const fs::path& folder = {}, long long seconds = 0) {
   Outcome outcome;
   std::wstring command;
   for (const auto& arg : args) command += (command.empty() ? L"" : L" ") + quoted(wide(arg));
@@ -152,7 +156,11 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
     outcome.output = "could not start '" + args.front() + "'";
     return outcome;
   }
-  WaitForSingleObject(process.hProcess, INFINITE);
+  const bool late = WaitForSingleObject(process.hProcess, seconds > 0 ? static_cast<DWORD>(seconds * 1000) : INFINITE) == WAIT_TIMEOUT;
+  if (late) {
+    TerminateProcess(process.hProcess, static_cast<UINT>(kTimedOut));
+    WaitForSingleObject(process.hProcess, INFINITE);
+  }
   DWORD code = 1;
   GetExitCodeProcess(process.hProcess, &code);
   CloseHandle(process.hProcess);
@@ -163,7 +171,7 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
     std::error_code ignored;
     fs::remove(log_path, ignored);
   }
-  outcome.code = static_cast<int>(code);
+  outcome.code = late ? kTimedOut : static_cast<int>(code);
   return outcome;
 }
 
@@ -176,7 +184,7 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
 #endif
 #endif
 
-Outcome run_program(const std::vector<std::string>& args, bool capture, const fs::path& folder = {}) {
+Outcome run_program(const std::vector<std::string>& args, bool capture, const fs::path& folder = {}, long long seconds = 0) {
   Outcome outcome;
   const std::string where = folder.string();
   std::vector<char*> argv;
@@ -214,8 +222,23 @@ Outcome run_program(const std::vector<std::string>& args, bool capture, const fs
     return outcome;
   }
   int status = 0;
-  waitpid(pid, &status, 0);
-  outcome.code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
+  bool late = false;
+  if (seconds <= 0) {
+    waitpid(pid, &status, 0);
+  } else {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    for (auto pause = std::chrono::milliseconds(1); waitpid(pid, &status, WNOHANG) == 0;) {
+      if (std::chrono::steady_clock::now() >= until) {
+        late = true;
+        kill(pid, SIGKILL);
+        waitpid(pid, &status, 0);
+        break;
+      }
+      std::this_thread::sleep_for(pause);
+      pause = std::min(pause * 2, std::chrono::milliseconds(50));
+    }
+  }
+  outcome.code = late ? kTimedOut : WIFEXITED(status) ? WEXITSTATUS(status) : 128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0);
   if (capture) {
     std::ifstream in(log_path, std::ios::binary);
     outcome.output.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
@@ -1328,6 +1351,8 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
   std::optional<fs::path> build;
   project::BuildOptions options;
   std::map<std::string, bool> chosen;  // --with and --without
+  std::string platform_name;          // --platform
+  long long limit = 0;                // --timeout
   options.jobs = project_jobs();
   bool clean = false, after_separator = false;
   for (std::size_t i = 0; i < args.size(); ++i) {
@@ -1336,7 +1361,8 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     if (after_separator) { program_args.push_back(arg); continue; }
     if (arg == "--") { after_separator = true; continue; }
     const bool takes_value = arg == "--target" || arg == "--profile" || arg == "--build-dir" || arg == "--jobs" ||
-                             arg == "--with" || arg == "--without" || (packaging && (arg == "--out" || arg == "--suffix"));
+                             arg == "--with" || arg == "--without" || arg == "--platform" || (test && arg == "--timeout") ||
+                             (packaging && (arg == "--out" || arg == "--suffix"));
     if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
     if (packaging && arg == "--out") request.out = fs::absolute(args[++i]);
     else if (packaging && arg == "--suffix") request.suffix = args[++i];
@@ -1347,6 +1373,15 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     else if (arg == "--build-dir") build = fs::absolute(args[++i]);
     else if (arg == "--with") chosen[args[++i]] = true;
     else if (arg == "--without") chosen[args[++i]] = false;
+    else if (arg == "--platform") platform_name = args[++i];
+    else if (test && arg == "--timeout") {
+      const std::string value = args[++i];
+      if (value.empty() || value.size() > 5 || value.find_first_not_of("0123456789") != std::string::npos) {
+        std::cerr << "pluss test: --timeout needs a number of seconds\n";
+        return 2;
+      }
+      limit = std::stoll(value);
+    }
     else if (arg == "--clean") clean = true;
     else if (arg == "--verbose") options.verbose = true;
     else if (arg == "-k" || arg == "--keep-going") options.keep_going = true;
@@ -1379,21 +1414,84 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     std::error_code missing;
     const bool by_layout = !fs::is_regular_file(file, missing);
     if (by_layout && options.verbose) std::cerr << "pluss: no plussmap.toml; building by the folder layout (pluss init writes it out)\n";
-    const project::Project loaded =
-        project::ProjectReader::read(file, by_layout ? pluss_cli::layout::describe(file.parent_path()) : read_text(file), platform, chosen);
-    options.prefix = prefix;
-    options.profile = profile;
-    if (const char* named = std::getenv("PLUSS_DEPS"); named != nullptr && *named != '\0') {
-      options.pack = fs::absolute(named);
-      // Said up front: a folder lacking a library otherwise shows only as a missing header or file.
-      if (loaded.pack) std::cerr << "pluss: PLUSS_DEPS is set, so " << options.pack.string() << " is used in place of the " << loaded.pack->name << " pack\n";
+    const std::string text = by_layout ? pluss_cli::layout::describe(file.parent_path()) : read_text(file);
+    const fs::path root = file.parent_path();
+    // What builds comes first: the system decides what the file means, and the compiler answers its [check]s.
+    std::string system = platform;
+    std::optional<project::Platform> other;
+    if (!platform_name.empty()) {
+      const auto platforms = project::ProjectReader::platforms(file, text);
+      const auto found = platforms.find(platform_name);
+      if (found == platforms.end()) {
+        std::cerr << "pluss " << command << ": there is no [platform." << platform_name << "]\n";
+        return 2;
+      }
+      other = found->second;
+      system = other->system;
+      options.cross = true;
     }
     std::string why;
-    const auto compiler = pluss_cli::native::find_compiler([](const std::vector<std::string>& words) {
-      const Outcome done = run_program(words, /*capture=*/true);
-      return pluss_cli::native::ToolResult{done.code, done.output};
-    }, why);
+    std::optional<pluss_cli::native::Compiler> compiler;
+    if (other && !other->compiler.empty()) {
+      const Outcome version = run_program({other->compiler, "--version"}, /*capture=*/true);
+      if (version.code != 0) { std::cerr << "pluss: the compiler " << other->compiler << " does not run\n"; return 1; }
+      compiler = pluss_cli::native::Compiler{other->compiler, other->c_compiler.empty() ? other->compiler : other->c_compiler,
+                                             other->archiver.empty() ? "ar" : other->archiver, version.output};
+    } else {
+      compiler = pluss_cli::native::find_compiler([](const std::vector<std::string>& words) {
+        const Outcome done = run_program(words, /*capture=*/true);
+        return pluss_cli::native::ToolResult{done.code, done.output};
+      }, why);
+    }
     if (!compiler) { std::cerr << "pluss: " << why << "\n"; return 1; }
+    std::vector<std::string> for_platform, link_for_platform;
+    if (other) {
+      if (!other->target.empty()) for_platform.push_back("--target=" + other->target);
+      if (!other->sysroot.empty()) for_platform.push_back("--sysroot=" + other->sysroot);
+      link_for_platform = for_platform;
+      for_platform.insert(for_platform.end(), other->flags.begin(), other->flags.end());
+      link_for_platform.insert(link_for_platform.end(), other->link.begin(), other->link.end());
+    }
+    const auto runner = [root](const std::vector<std::string>& words) {
+      const Outcome done = run_program(words, /*capture=*/true, root);
+      return pluss_cli::native::ToolResult{done.code, done.code != 0 && done.output.empty() ? "'" + words.front() + "' failed\n" : done.output};
+    };
+    project::Machine machine;
+    machine.fetch = [&](const project::Dependency& dependency) {
+      return pluss_cli::package::fetch_source(dependency, cache_root() / "sources", runner);
+    };
+    machine.probe = [&](const project::Check& check) {
+      const fs::path work = cache_root() / "checks" / hash_hex(slashes(root) + "|" + check.name);
+      std::error_code ec;
+      fs::create_directories(work, ec);
+      const fs::path source = work / "check.cpp";
+      write_if_changed(source, check.code);
+      std::vector<std::string> words{compiler->cxx, "-std=c++20"};
+      words.insert(words.end(), for_platform.begin(), for_platform.end());
+      words.insert(words.end(), check.flags.begin(), check.flags.end());
+      if (check.link.empty()) {
+        words.insert(words.end(), {"-fsyntax-only", source.string()});
+      } else {
+        words.insert(words.end(), {source.string(), "-o", (work / "check.out").string()});
+        words.insert(words.end(), link_for_platform.begin(), link_for_platform.end());
+        words.insert(words.end(), check.link.begin(), check.link.end());
+      }
+      const bool found = run_program(words, /*capture=*/true, root).code == 0;
+      if (options.verbose) std::cerr << "pluss: check " << check.name << ": " << (found ? "yes" : "no") << "\n";
+      return found;
+    };
+    project::Project loaded = project::ProjectReader::read(file, text, system, chosen, machine);
+    loaded.all.flags.insert(loaded.all.flags.end(), for_platform.begin(), for_platform.end());
+    loaded.all.link.insert(loaded.all.link.end(), link_for_platform.begin(), link_for_platform.end());
+    // Profiles pluss knows without being told; a [profile.<name>] of the project's own comes first.
+    const std::map<std::string, std::string> sanitizers{{"asan", "address"}, {"tsan", "thread"}, {"ubsan", "undefined"}};
+    if (const auto found = sanitizers.find(profile); found != sanitizers.end() && loaded.profiles.count(profile) == 0) {
+      project::Settings settings;
+      settings.flags = {"-g", "-O1", "-fno-omit-frame-pointer", "-fsanitize=" + found->second};
+      settings.link = {"-fsanitize=" + found->second};
+      if (profile == "ubsan") settings.flags.push_back("-fno-sanitize-recover=undefined");  // a finding fails the program
+      loaded.profiles[profile] = std::move(settings);
+    }
     options.compiler = compiler->cxx;
     options.c_compiler = compiler->c;
     options.archiver = compiler->archiver;
@@ -1402,9 +1500,17 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       const Outcome done = run_program(words, /*capture=*/true, root);
       return pluss_cli::native::ToolResult{done.code, done.code != 0 && done.output.empty() ? "'" + words.front() + "' failed\n" : done.output};
     };
+    options.prefix = prefix;
+    options.profile = profile;
+    if (const char* named = std::getenv("PLUSS_DEPS"); named != nullptr && *named != '\0') {
+      options.pack = fs::absolute(named);
+      // Said up front: a folder lacking a library otherwise shows only as a missing header or file.
+      if (loaded.pack) std::cerr << "pluss: PLUSS_DEPS is set, so " << options.pack.string() << " is used in place of the " << loaded.pack->name << " pack\n";
+    }
     if (options.pack.empty() && loaded.pack) options.pack = pluss_cli::package::fetch_pack(*loaded.pack, cache_root() / "packs", options.run);
     std::string variant = slashes(file) + "|" + profile;
     for (const auto& [option, on] : chosen) variant += (on ? "|+" : "|-") + option;  // builds with other options are kept apart
+    if (!platform_name.empty()) variant += "|@" + platform_name;
     const fs::path work = cache_root() / "built" / hash_hex(variant);
     options.build = build ? fs::weakly_canonical(*build) : work;
     std::error_code ec;
@@ -1465,7 +1571,8 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     }
     if (run) {
       const auto& program = artifacts->front();
-      std::vector<std::string> words{program.file.string()};
+      std::vector<std::string> words = other ? other->runner : std::vector<std::string>{};
+      words.push_back(program.file.string());
       words.insert(words.end(), program.args.begin(), program.args.end());
       words.insert(words.end(), program_args.begin(), program_args.end());
       return run_program(words, /*capture=*/false, program.cwd).code;
@@ -1479,9 +1586,18 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     std::vector<std::size_t> again;
     const auto attempt = [&](std::size_t i, bool together) {
       const auto& program = (*artifacts)[i];
-      std::vector<std::string> words{program.file.string()};
+      std::vector<std::string> words = other ? other->runner : std::vector<std::string>{};
+      words.push_back(program.file.string());
       words.insert(words.end(), program.args.begin(), program.args.end());
-      outcomes[i] = run_program(words, /*capture=*/true, program.cwd.empty() ? loaded.root : program.cwd);
+      const long long seconds = program.timeout > 0 ? program.timeout : limit;
+      outcomes[i] = run_program(words, /*capture=*/true, program.cwd.empty() ? loaded.root : program.cwd, seconds);
+      const bool late = seconds > 0 && outcomes[i].code == kTimedOut;
+      // A test that must fail passes by failing, but not by running out of time.
+      if (program.expect_fail && !late && outcomes[i].code != killed) {
+        outcomes[i].code = outcomes[i].code == 0 ? 1 : 0;
+        if (outcomes[i].code != 0) outcomes[i].output += "it was expected to fail, and passed\n";
+      }
+      if (late) outcomes[i].output += "stopped after " + std::to_string(seconds) + " s\n";
       const std::lock_guard<std::mutex> hold(printing);
       if (outcomes[i].code == 0) {
         std::cout << "passed  " << program.name << "\n";

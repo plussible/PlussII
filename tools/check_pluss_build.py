@@ -491,6 +491,114 @@ said = r.stdout + r.stderr
 check("a header of another target is named", r.returncode != 0 and "belongs to target one, which two does not depend on" in said, r)
 check("what was not attempted is named", "not attempted: link two (after compile two: main.cpp failed)" in said, r)
 
+# ---- source from elsewhere --------------------------------------------------------------------------------------
+import hashlib
+import tarfile
+
+core = TOP / "uses" / "shapes"
+write(core, "include/shapes/area.h", "#pragma once\nint area(int side);\n")
+write(core, "src/area.cpp", "#include <shapes/area.h>\nint area(int side) { return side * side * SCALE; }\n")
+write(core, "plussmap.toml", '[project]\nname = "shapes"\n[all]\ndefine = ["SCALE=1"]\n[target.core]\ntype = "static"\nsources = ["src/*.cpp"]\n')
+
+packed = TOP / "uses" / "packed" / "lz-1.0"
+write(packed, "include/lz.h", "#pragma once\n#ifdef __cplusplus\nextern \"C\"\n#endif\nint lz(void);\n")
+write(packed, "src/lz.c", "#include <lz.h>\nint lz(void) { return 7; }\n")
+archive = TOP / "uses" / "lz-1.0.tar.gz"
+with tarfile.open(archive, "w:gz") as out:
+    out.add(packed, arcname="lz-1.0")
+checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+
+headers = TOP / "uses" / "one-header"
+write(headers, "include/one.h", "#pragma once\ninline int one() { return 1; }\n")
+subprocess.run(["git", "init", "-q", str(headers)], check=True)
+subprocess.run(["git", "-C", str(headers), "add", "-A"], check=True)
+subprocess.run(["git", "-C", str(headers), "-c", "user.name=check", "-c", "user.email=check@localhost", "commit", "-qm", "one"], check=True)
+rev = subprocess.run(["git", "-C", str(headers), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+uses = TOP / "uses" / "app"
+write(uses, "main.cpp", '#include <iostream>\n#include <shapes/area.h>\n#include <lz.h>\n#include <one.h>\nint main() { std::cout << area(3) << " " << lz() << " " << one() << std::endl; }\n')
+toml = """[project]
+name = "app"
+[dependency.shapes]
+path = "../shapes"
+[dependency.lz]
+url = "%s"
+sha256 = "%s"
+sources = ["src/*.c"]
+include = []
+public-include = []
+[dependency.one]
+git = "%s"
+rev = "%s"
+[target.app]
+sources = ["main.cpp"]
+deps = ["shapes", "lz", "one"]
+""" % (archive.as_uri(), checksum, headers.as_uri(), rev)
+toml = toml.replace("include = []\npublic-include = []\n", 'include = ["include"]\n')
+write(uses, "plussmap.toml", toml)
+r = run("run", cwd=uses)
+check("another project, an archive and a commit are built and used", r.returncode == 0 and last_line(r) == "9 7 1", r)
+write(uses, "plussmap.toml", toml.replace(checksum, "0" * 64).replace('name = "app"', 'name = "app2"').replace("[dependency.lz]", "[dependency.lzz]").replace('"lz", "one"', '"lzz", "one"'))
+r = run("build", cwd=uses)
+check("an archive that does not match its checksum is refused", r.returncode != 0 and "does not match its checksum" in r.stdout + r.stderr, r)
+
+write(uses, "plussmap.toml", '[project]\nname = "app"\n[dependency."../out"]\npath = "../shapes"\n[target.app]\nsources = ["main.cpp"]\n')
+r = run("build", cwd=uses)
+check("a source dependency cannot be named like a path", r.returncode != 0 and "the name of a source dependency" in r.stderr, r)
+
+# ---- feature checks, test controls, sanitizers, platforms --------------------------------------------------------
+more = TOP / "more"
+write(more, "main.cpp", '#include <iostream>\nint main() { std::cout << HAS << std::endl; }\n')
+write(more, "ok.cpp", "int main() { return 0; }\n")
+write(more, "bad.cpp", "int main() { return 3; }\n")
+write(more, "slow.cpp", "#include <chrono>\n#include <thread>\nint main() { std::this_thread::sleep_for(std::chrono::seconds(60)); }\n")
+write(more, "plussmap.toml", """[project]
+name = "more"
+[check.vector]
+header = "vector"
+[check.nothing]
+header = "no_such_header_here.h"
+[target.more]
+sources = ["main.cpp"]
+[target.more.vector]
+define = ["HAS=1"]
+[target.more.no-vector]
+define = ["HAS=0"]
+[target.ok]
+type = "test"
+sources = ["ok.cpp"]
+[target.ok.nothing]
+define = ["NEVER=1"]
+[target.bad]
+type = "test"
+sources = ["bad.cpp"]
+expect-fail = true
+[target.slow]
+type = "test"
+sources = ["slow.cpp"]
+timeout = 2
+""")
+r = run("run", cwd=more)
+check("a check that compiles turns its option on", r.returncode == 0 and last_line(r) == "1", r)
+r = run("run", "--without", "vector", cwd=more)
+check("a check can be said by hand", r.returncode == 0 and last_line(r) == "0", r)
+r = run("test", "ok", "bad", cwd=more)
+check("a test that must fail passes by failing", r.returncode == 0 and "2 of 2 tests passed" in r.stdout, r)
+r = run("test", "slow", cwd=more)
+check("a test is stopped at its time limit", r.returncode != 0 and "stopped after 2 s" in r.stdout, r)
+r = run("run", "--platform", "nowhere", cwd=more)
+check("an unknown platform is refused", r.returncode != 0 and "there is no [platform.nowhere]" in r.stderr, r)
+if not WINDOWS:
+    system = "macos" if sys.platform == "darwin" else "linux"
+    text = (more / "plussmap.toml").read_text()
+    write(more, "plussmap.toml", text + '[platform.here]\nsystem = "%s"\nflags = ["-DCROSS"]\nrunner = ["/usr/bin/env"]\n' % system)
+    r = run("run", "--platform", "here", cwd=more)
+    check("a named platform builds and runs through its runner", r.returncode == 0 and last_line(r) == "1", r)
+    write(more, "leak.cpp", "#include <climits>\nint main(int argc, char**) { int most = INT_MAX; most += argc; return most == 0; }\n")
+    write(more, "plussmap.toml", text + '[target.overflow]\ntype = "test"\nsources = ["leak.cpp"]\n')
+    r = run("test", "overflow", "--profile", "ubsan", cwd=more)
+    check("the ubsan profile finds an overflow", r.returncode != 0 and "overflow" in r.stdout, r)
+
 shutil.rmtree(TOP, ignore_errors=True)
 print("%d failed" % len(failures))
 sys.exit(1 if failures else 0)

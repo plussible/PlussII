@@ -506,6 +506,47 @@ A PROFILE                            AN OPTION
                                        define = ["COLOUR=1"]
   pluss run --profile checked          pluss run --without colour
 
+SOURCE FROM ELSEWHERE                A dependency may be source that pluss builds with the project:
+  [dependency.shapes]                  another project: its libraries are used, from its own plussmap.toml
+  path = "../shapes"                 # deps = ["shapes"] takes them all, ["shapes.core"] one of them
+  [dependency.json]                    a commit
+  git = "https://example.org/json.git"
+  rev = "0123456789abcdef0123456789abcdef01234567"      # the whole commit, so a later build is the same
+  [dependency.lz]                      an archive (.tar.* or .zip), with the sources to compile
+  url = "https://example.org/lz-1.0.tar.gz"
+  sha256 = "<64 characters>"
+  sources = ["src/*.c"]              # leave out for headers only, or when it has a plussmap.toml
+  public-include = []                # written as for a target: see include below
+  include = ["include"]              # paths are inside the downloaded or named folder
+
+FEATURE CHECKS                       An option that is on when the machine has something
+  [check.zstd]
+  header = "zstd.h"                  # or a list, or code = "..." to compile
+  link = ["-lzstd"]                  # also link with it
+  [target.app.zstd]                  # added when found ([target.app.no-zstd] when not)
+  define = ["HAVE_ZSTD=1"]
+  link = ["-lzstd"]
+  pluss build --without zstd         # an option can always be said by hand
+
+TESTS                                In a test or program target
+  timeout = 60                       # seconds; pluss test --timeout 300 limits the others
+  expect-fail = true                 # passes by failing
+  pluss test parser lexer            # words pick the tests whose names hold them
+
+SANITIZERS
+  pluss test --profile asan          # also tsan and ubsan; a [profile.<name>] of yours comes first
+
+ANOTHER MACHINE
+  [platform.board]
+  system = "linux"                   # or "macos": which [x.<system>] tables apply
+  compiler = "aarch64-linux-gnu-g++"
+  c-compiler = "aarch64-linux-gnu-gcc"
+  target = "aarch64-linux-gnu"       # for clang; leave out when the compiler already says it
+  sysroot = "/opt/board/sysroot"
+  runner = ["qemu-aarch64", "-L", "/usr/aarch64-linux-gnu"]   # for pluss run and pluss test
+  pluss build --platform board
+  A target that depends on "pluss" cannot be built this way: that download is for this machine.
+
 A mistake in the file is reported with its line number before anything is built.
 )"},
     {"kernel",

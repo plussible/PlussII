@@ -4,6 +4,7 @@ The latest validated development build. It carries no version number and is repl
 
 ## Changes since 0.0.6
 
+- `pluss` projects can take source from elsewhere (another project's folder, a git commit, or an archive with its checksum), test what the machine has with `[check.<name>]`, give tests a `timeout` or `expect-fail`, build with `--profile asan`, `tsan` or `ubsan`, and build for another machine with `[platform.<name>]`. A project can say which `pluss` it `requires`, and a failed build names the targets it did not attempt and the target that owns a missing header.
 - PlussMa: the engineering, numerics, optimisation and distribution routines now report every refused input as a `pluss::Error`. Code that caught `std::invalid_argument`, `std::out_of_range` or `std::runtime_error` from them no longer catches it: catch `pluss::Error`, and read `e.message()`.
 - Parquet: reading a file into a table or a catalog keeps each column's stored type. Before, the types were worked out again from the text, so a decimal column of whole numbers came back as integers. A type you ask for (`dtype`, `parse_dates`) still applies.
 - Terminal tables line up when text has accented letters or other characters outside plain English.

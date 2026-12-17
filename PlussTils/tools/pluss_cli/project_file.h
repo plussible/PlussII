@@ -8,6 +8,9 @@
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -251,12 +254,19 @@ struct Target {
   bool has_pch_key = false;
   // false: left out of a bare `pluss build` and `pluss test`; built when named (or, for a test, matched by a word).
   bool by_default = true;
+  // For pluss test: seconds after which the program is stopped (0: the run's own limit), and a test that must fail.
+  long long timeout = 0;
+  bool expect_fail = false;
   int line = 0;
 };
 
 struct Dependency {
   std::string name, pkg_config, version;
   Settings settings;  // all of it reaches what depends on the dependency
+  // Source taken from somewhere else: a folder (`path`), a commit (`git` and `rev`) or an archive (`url` and `sha256`).
+  std::string path, git, rev, url, sha256;
+  std::vector<std::string> sources;  // compiled into a library, when the source has no plussmap.toml of its own
+  bool from_source() const { return !path.empty() || !git.empty() || !url.empty(); }
   int line = 0;
 };
 
@@ -273,12 +283,31 @@ struct Pack {
   std::map<std::string, std::string> sha256;  // by host
 };
 
+// [check.<name>]: something the machine may or may not have, tried by compiling. It becomes an option that is on when the
+// code compiles (and links, when `link` says what with).
+struct Check {
+  std::string name, code;
+  std::vector<std::string> flags, link;  // ready for the command line
+};
+
+// [platform.<name>]: another machine to build for, chosen with --platform.
+struct Platform {
+  std::string system, compiler, c_compiler, archiver, target, sysroot;
+  std::vector<std::string> flags, link, runner;  // runner: what runs a built program here, such as an emulator
+};
+
 // [package]: what `pluss package` puts into a download.
 struct Package {
   std::string name, version;
   std::vector<std::string> targets, include;             // what is shipped, and the include folders its users get
   std::map<std::string, std::string> rename, templates;  // program names in bin/; destination = template file
   std::vector<std::pair<std::string, std::vector<std::string>>> files;  // folder in the download = file patterns
+};
+
+// What reading a project needs from the machine. Without them a file that asks for either is refused.
+struct Machine {
+  std::function<fs::path(const Dependency&)> fetch;  // the folder holding a git or url dependency
+  std::function<bool(const Check&)> probe;           // whether a [check] compiles
 };
 
 struct Project {
@@ -344,8 +373,10 @@ class ProjectReader {
   // `platform` is "macos", "linux" or "windows": a [x.<platform>] table adds to [x] on that system only. `chosen` is
   // what --with and --without said about the project's options: [x.<option>] adds to [x] with it, [x.no-<option>] without.
   static Project read(const fs::path& file, const std::string& text, std::string platform,
-                      const std::map<std::string, bool>& chosen = {}) {
+                      const std::map<std::string, bool>& chosen = {}, const Machine& machine = {}, int depth = 0) {
     ProjectReader reader;
+    reader.machine_ = &machine;
+    reader.root_ = file.parent_path();
     reader.name_ = file.filename().string();
     reader.platform_ = std::move(platform);
     const Value root = TomlReader(text, reader.name_).read();
@@ -362,7 +393,7 @@ class ProjectReader {
     Project project;
     project.file = file;
     project.root = file.parent_path();
-    reader.only(root, {"project", "all", "option", "target", "programs", "dependency", "generate", "profile", "pack", "package"}, "the file");
+    reader.only(root, {"project", "all", "option", "check", "platform", "target", "programs", "dependency", "generate", "profile", "pack", "package"}, "the file");
     reader.options_of(root, chosen, project);
     std::vector<std::string> everywhere;  // [project] deps: what every target depends on
     if (const Value* head = root.get("project")) {
@@ -413,8 +444,34 @@ class ProjectReader {
         if (dep != target.name && std::find(target.deps.begin(), target.deps.end(), dep) == target.deps.end()) target.deps.push_back(dep);
       }
     }
+    reader.import_sources(project, depth);
     reader.check(project);
     return project;
+  }
+
+  // The [platform.<name>] tables, read before the rest: the system one builds for decides what the file means.
+  static std::map<std::string, Platform> platforms(const fs::path& file, const std::string& text) {
+    ProjectReader reader;
+    reader.name_ = file.filename().string();
+    const Value root = TomlReader(text, reader.name_).read();
+    std::map<std::string, Platform> out;
+    reader.each(root, "platform", [&](const std::string& name, const Value& table) {
+      const std::string where = "[platform." + name + "]";
+      reader.only(table, {"system", "compiler", "c-compiler", "archiver", "target", "sysroot", "flags", "link", "runner"}, where);
+      Platform platform;
+      platform.system = reader.string_of(table, "system", "");
+      if (platform.system != "linux" && platform.system != "macos") reader.fail(table, where + ": 'system' is \"linux\" or \"macos\"");
+      platform.compiler = reader.string_of(table, "compiler", "");
+      platform.c_compiler = reader.string_of(table, "c-compiler", "");
+      platform.archiver = reader.string_of(table, "archiver", "");
+      platform.target = reader.string_of(table, "target", "");
+      platform.sysroot = reader.string_of(table, "sysroot", "");
+      reader.list_into(table, "flags", platform.flags);
+      reader.list_into(table, "link", platform.link);
+      reader.list_into(table, "runner", platform.runner);
+      out[name] = std::move(platform);
+    });
+    return out;
   }
 
  private:
@@ -436,7 +493,7 @@ class ProjectReader {
     sections_ = {"macos", "linux", "windows"};
     here_ = {platform_};
     const std::set<std::string> taken = setting_keys({"type", "sources", "exclude", "each", "name", "deps", "needs", "args", "cwd", "standard", "pch",
-                                                      "default", "framework", "pkg-config", "version", "targets", "rename", "templates", "files"});
+                                                      "default", "timeout", "expect-fail", "header", "code", "path", "git", "rev", "url", "sha256", "framework", "pkg-config", "version", "targets", "rename", "templates", "files"});
     each(root, "option", [&](const std::string& option, const Value& table) {
       const std::string where = "[option." + option + "]";
       only(table, {"default"}, where);
@@ -446,12 +503,194 @@ class ProjectReader {
       const auto said = chosen.find(option);
       project.options[option] = said != chosen.end() ? said->second : std::find(on.begin(), on.end(), platform_) != on.end();
     });
+    each(root, "check", [&](const std::string& name, const Value& table) {
+      const std::string where = "[check." + name + "]";
+      only(table, {"header", "code", "flags", "include", "link"}, where);
+      if (taken.count(name) != 0 || project.options.count(name) != 0 || name.rfind("no-", 0) == 0) {
+        fail(table, where + ": the name is already an option or a key of the project file; pick another");
+      }
+      const auto said = chosen.find(name);
+      project.options[name] = said != chosen.end() ? said->second : probe_of(table, name, where);
+    });
     for (const auto& [option, value] : chosen) {
       if (project.options.count(option) == 0) throw Mistake{name_ + ": there is no [option." + option + "] to turn " + (value ? "on" : "off")};
     }
     for (const auto& [option, value] : project.options) {
       sections_.insert(sections_.end(), {option, "no-" + option});
       here_.push_back(value ? option : "no-" + option);
+    }
+  }
+
+  bool probe_of(const Value& table, const std::string& name, const std::string& where) const {
+    Check check;
+    check.name = name;
+    std::vector<std::string> headers, include;
+    if (const Value* one = table.get("header"); one != nullptr && one->kind == Value::Kind::string) headers.push_back(one->text);
+    else list_into(table, "header", headers);
+    for (const auto& header : headers) check.code += "#include <" + header + ">\n";
+    const std::string code = string_of(table, "code", "");
+    if (headers.empty() && code.empty()) fail(table, where + " needs 'header' or 'code'");
+    check.code += code + "\n";
+    list_into(table, "flags", check.flags);
+    list_into(table, "link", check.link);
+    list_into(table, "include", include);
+    for (const auto& folder : include) check.flags.push_back("-I" + (root_ / folder).lexically_normal().string());
+    if (!check.link.empty() && check.code.find("main") == std::string::npos) check.code += "int main() {}\n";
+    return machine_->probe && machine_->probe(check);
+  }
+
+  // ---- source taken from elsewhere
+
+  static std::string put_in(std::string text, const std::string& root) {
+    for (std::size_t at = text.find("${project}"); at != std::string::npos; at = text.find("${project}", at + root.size())) {
+      text.replace(at, 10, root);
+    }
+    return text;
+  }
+
+  // A folder as that project wrote it, made to mean the same from anywhere.
+  static std::string folder_from(const std::string& text, const fs::path& root) {
+    const std::string put = put_in(text, root.generic_string());
+    if (put.rfind("${", 0) == 0 || fs::path(put).is_absolute()) return put;
+    return (root / put).lexically_normal().generic_string();
+  }
+
+  static Settings settings_from(const Settings& in, const fs::path& root) {
+    Settings out = in;
+    for (auto* list : {&out.include, &out.public_include}) {
+      for (auto& item : *list) item = folder_from(item, root);
+    }
+    for (auto* list : {&out.define, &out.public_define, &out.flags, &out.public_flags, &out.objcxx_flags, &out.cuda_flags, &out.link, &out.public_link}) {
+      for (auto& item : *list) item = put_in(item, root.generic_string());
+    }
+    return out;
+  }
+
+  static void append(Settings& to, const Settings& from) {
+    const auto add = [](std::vector<std::string>& list, const std::vector<std::string>& more) { list.insert(list.end(), more.begin(), more.end()); };
+    add(to.include, from.include);
+    add(to.public_include, from.public_include);
+    add(to.define, from.define);
+    add(to.public_define, from.public_define);
+    add(to.flags, from.flags);
+    add(to.public_flags, from.public_flags);
+    add(to.objcxx_flags, from.objcxx_flags);
+    add(to.cuda_flags, from.cuda_flags);
+    add(to.link, from.link);
+    add(to.public_link, from.public_link);
+  }
+
+  // The source files a target of another project names, each as a whole path.
+  static std::vector<std::string> files_from(const fs::path& root, const std::vector<std::string>& patterns, const std::vector<std::string>& excluded) {
+    std::vector<std::string> out;
+    for (const auto& pattern : patterns) {
+      for (const auto& file : files_matching(root, pattern)) {
+        if (std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
+        out.push_back((root / file).lexically_normal().generic_string());
+      }
+    }
+    return out;
+  }
+
+  // Replaces each dependency that is source with targets of this project: its own libraries, when it has a plussmap.toml
+  // (named <dependency>.<library>), or one library of the sources the dependency names.
+  void import_sources(Project& project, int depth) const {
+    std::map<std::string, std::vector<std::string>> stands_for;  // "x" in deps: these
+    std::vector<Dependency> kept;
+    std::vector<Target> added;
+    for (const Dependency& dependency : project.dependencies) {
+      if (!dependency.from_source()) {
+        kept.push_back(dependency);
+        continue;
+      }
+      const std::string at = name_ + ":" + std::to_string(dependency.line) + ": [dependency." + dependency.name + "]";
+      if (depth >= 16) throw Mistake{at + ": projects use one another more than 16 deep; do they go round in a circle?"};
+      fs::path folder;
+      if (!dependency.path.empty()) {
+        folder = (root_ / dependency.path).lexically_normal();
+      } else {
+        if (!machine_->fetch) throw Mistake{at + " has to be downloaded, which this command does not do; run pluss build first"};
+        folder = machine_->fetch(dependency);
+      }
+      std::error_code ec;
+      if (!fs::is_directory(folder, ec)) throw Mistake{at + ": there is no folder " + folder.string()};
+      folder = fs::weakly_canonical(folder, ec);
+      const fs::path file = folder / "plussmap.toml";
+      if (dependency.sources.empty() && fs::is_regular_file(file, ec)) {
+        std::ifstream in(file, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const Project other = read(file, text, platform_, {}, *machine_, depth + 1);
+        const auto renamed = [&](const std::string& name) {
+          return other.target(name) != nullptr || other.dependency(name) != nullptr ? dependency.name + "." + name : name;
+        };
+        for (const Dependency& theirs : other.dependencies) {
+          Dependency copy = theirs;
+          copy.name = dependency.name + "." + theirs.name;
+          copy.settings = settings_from(theirs.settings, other.root);
+          kept.push_back(std::move(copy));
+        }
+        for (const Target& theirs : other.targets) {
+          if (theirs.type != "static" && theirs.type != "shared") continue;
+          if (!theirs.needs.empty()) throw Mistake{at + ": its library '" + theirs.name + "' has a generated file, which is not supported from another project"};
+          Target copy = theirs;
+          copy.name = dependency.name + "." + theirs.name;
+          copy.line = dependency.line;
+          copy.sources = files_from(other.root, theirs.sources, theirs.exclude);
+          copy.exclude.clear();
+          copy.settings = settings_from(theirs.settings, other.root);
+          Settings all = settings_from(other.all, other.root);
+          // What that project gives every target of its own reaches its users too, as far as headers go.
+          copy.settings.public_include.insert(copy.settings.public_include.end(), all.include.begin(), all.include.end());
+          all.include.clear();
+          append(copy.settings, all);
+          if (copy.standard.empty()) copy.standard = other.standard;
+          if (!copy.pch.empty() && copy.pch != "none") copy.pch = folder_from(copy.pch, other.root);
+          for (auto& dep : copy.deps) dep = renamed(dep);
+          if (theirs.by_default) stands_for[dependency.name].push_back(copy.name);
+          copy.by_default = false;  // built when something here depends on it
+          added.push_back(std::move(copy));
+        }
+        if (stands_for[dependency.name].empty()) throw Mistake{at + ": " + file.string() + " has no library to use"};
+      } else if (!dependency.sources.empty()) {
+        Target target;
+        target.name = dependency.name;
+        target.type = "static";
+        target.line = dependency.line;
+        target.pch = "none";
+        target.has_pch_key = true;
+        target.by_default = false;
+        target.sources = files_from(folder, dependency.sources, {});
+        if (target.sources.empty()) throw Mistake{at + ": no file in " + folder.string() + " matches 'sources'"};
+        target.settings = settings_from(dependency.settings, folder);
+        added.push_back(std::move(target));
+      } else {
+        // Headers only: nothing to compile.
+        Dependency headers = dependency;
+        headers.settings = settings_from(dependency.settings, folder);
+        if (headers.settings.public_include.empty()) {
+          headers.settings.public_include.push_back(fs::is_directory(folder / "include", ec) ? (folder / "include").generic_string() : folder.generic_string());
+        }
+        kept.push_back(std::move(headers));
+      }
+    }
+    project.dependencies = std::move(kept);
+    for (auto& target : added) {
+      for (const auto& present : project.targets) {
+        if (present.name == target.name) throw Mistake{name_ + ": two targets are called '" + target.name + "'"};
+        if (!present.sources.empty() && present.sources == target.sources && target.sources.front().find('*') == std::string::npos) {
+          throw Mistake{name_ + ": '" + present.name + "' and '" + target.name + "' are the same source taken twice; name it once"};
+        }
+      }
+      project.targets.push_back(std::move(target));
+    }
+    for (auto& target : project.targets) {
+      std::vector<std::string> deps;
+      for (const auto& dep : target.deps) {
+        const auto found = stands_for.find(dep);
+        if (found == stands_for.end()) deps.push_back(dep);
+        else deps.insert(deps.end(), found->second.begin(), found->second.end());
+      }
+      target.deps = std::move(deps);
     }
   }
 
@@ -552,7 +791,7 @@ class ProjectReader {
 
   Target target_of(const std::string& name, const Value& table) const {
     const std::string where = "[target." + name + "]";
-    const auto known = setting_keys({"type", "sources", "exclude", "deps", "needs", "args", "cwd", "standard", "pch", "default"});
+    const auto known = setting_keys({"type", "sources", "exclude", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail"});
     only(table, known, where);
     check_platform_tables(table, known, "target." + name);
     Target target;
@@ -582,6 +821,14 @@ class ProjectReader {
     if (const Value* value = table.get("default")) {
       if (value->kind != Value::Kind::boolean) fail(*value, "'default' is true or false");
       target.by_default = value->flag;
+    }
+    if (const Value* value = table.get("timeout")) {
+      if (value->kind != Value::Kind::integer || value->number < 1 || value->number > 86400) fail(*value, "'timeout' is a number of seconds, 1 to 86400");
+      target.timeout = value->number;
+    }
+    if (const Value* value = table.get("expect-fail")) {
+      if (value->kind != Value::Kind::boolean) fail(*value, "'expect-fail' is true or false");
+      target.expect_fail = value->flag;
     }
   }
 
@@ -645,7 +892,7 @@ class ProjectReader {
   // [programs.<group>]: one program for every source file matching `each`, named by `name` with {file} for the file's stem.
   void programs_of(const std::string& group, const Value& table, Project& project) const {
     const std::string where = "[programs." + group + "]";
-    const auto known = setting_keys({"type", "each", "exclude", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default"});
+    const auto known = setting_keys({"type", "each", "exclude", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail"});
     only(table, known, where);
     check_platform_tables(table, known, "programs." + group);
     Target base;
@@ -701,7 +948,7 @@ class ProjectReader {
 
   Dependency dependency_of(const std::string& name, const Value& table) const {
     const std::string where = "[dependency." + name + "]";
-    const std::set<std::string> known = sectioned({"include", "define", "flags", "link", "framework", "pkg-config", "version"});
+    const std::set<std::string> known = sectioned({"include", "define", "flags", "link", "framework", "pkg-config", "version", "path", "git", "rev", "url", "sha256", "sources"});
     only(table, known, where);
     check_platform_tables(table, known, "dependency." + name);
     Dependency dependency;
@@ -720,6 +967,32 @@ class ProjectReader {
       dependency.settings.public_link.push_back(framework);
     }
     if (!dependency.version.empty() && dependency.pkg_config.empty()) fail(table, where + ": 'version' is checked with pkg-config; give 'pkg-config' too");
+    dependency.path = string_of(table, "path", "");
+    dependency.git = string_of(table, "git", "");
+    dependency.rev = string_of(table, "rev", "");
+    dependency.url = string_of(table, "url", "");
+    dependency.sha256 = string_of(table, "sha256", "");
+    list_into(table, "sources", dependency.sources);
+    // The name of a source dependency names folders: of its download, and of what is built from it.
+    if (dependency.from_source() && (name.empty() || name.front() == '.' ||
+                                     name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != std::string::npos)) {
+      fail(table, where + ": the name of a source dependency is letters, digits, '_', '-' and '.'");
+    }
+    if (static_cast<int>(!dependency.path.empty()) + static_cast<int>(!dependency.git.empty()) + static_cast<int>(!dependency.url.empty()) > 1) {
+      fail(table, where + " takes its source from one of 'path', 'git' or 'url'");
+    }
+    // A download is named exactly, so that the same file builds the same thing later.
+    const auto hex = [](const std::string& text, std::size_t length) {
+      return text.size() == length && text.find_first_not_of("0123456789abcdef") == std::string::npos;
+    };
+    const auto allowed = [](const std::string& address) { return address.rfind("https://", 0) == 0 || address.rfind("file://", 0) == 0; };
+    if (!dependency.git.empty() && !(allowed(dependency.git) && hex(dependency.rev, 40))) {
+      fail(table, where + ": 'git' is an https:// address and 'rev' the whole 40-character commit");
+    }
+    if (!dependency.url.empty() && !(allowed(dependency.url) && hex(dependency.sha256, 64))) {
+      fail(table, where + ": 'url' is an https:// address and 'sha256' the file's 64-character checksum");
+    }
+    if (!dependency.sources.empty() && !dependency.from_source()) fail(table, where + ": 'sources' goes with 'path', 'git' or 'url'");
     return dependency;
   }
 
@@ -802,6 +1075,8 @@ class ProjectReader {
   }
 
   std::string name_, platform_;
+  fs::path root_;
+  const Machine* machine_ = nullptr;
   std::vector<std::string> sections_, here_;  // every [x.<section>] the file may hold, and those that apply to this build
 };
 
