@@ -935,6 +935,7 @@ WAIVED_DTYPES = {
 
 # Known differences that are torch quirks or precision choices, not Series bugs: (op, regex over "case: message", reason).
 EXPECTED = [
+    ("median_all", r"int\d+ empty.*Series 0", "median of an empty integer Series: torch gives 0 on ARM and the smallest integer on x86; Series gives 0 everywhere"),
     ("gelu", r"torch nan, Series inf", "gelu(inf): torch gives NaN on x86; the limit (and Series) is inf"),
     ("angle", r"torch np\.float64\(3\.14159\d*\), Series np\.float64\(0\.0\)", "angle(-0.0): torch on x86 Linux gives pi, on other machines 0, as Series does everywhere"),
     ("gcd", r"torch -2, Series 2", "gcd with the smallest int32: torch on Linux returns -2, a greatest common divisor is not negative"),
