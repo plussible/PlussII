@@ -1352,6 +1352,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
   project::BuildOptions options;
   std::map<std::string, bool> chosen;  // --with and --without
   std::string platform_name;          // --platform
+  std::vector<std::string> scratch;   // pluss run file.cpp --project folder: files built against the project's libraries
   long long limit = 0;                // --timeout
   unsigned test_jobs = 0;             // --test-jobs; 0: as many as --jobs
   options.jobs = project_jobs();
@@ -1364,6 +1365,9 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     const bool takes_value = arg == "--target" || arg == "--profile" || arg == "--build-dir" || arg == "--jobs" ||
                              arg == "--with" || arg == "--without" || arg == "--platform" || (test && (arg == "--timeout" || arg == "--test-jobs")) ||
                              (packaging && (arg == "--out" || arg == "--suffix"));
+    // --project is how pluss run file.cpp names the project whose libraries the file uses; `file` is that project's.
+    if (run && arg == "--project" && i + 1 < args.size()) { ++i; continue; }
+    if (run && is_source(arg)) { scratch.push_back(fs::absolute(arg).lexically_normal().generic_string()); continue; }
     if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
     if (packaging && arg == "--out") request.out = fs::absolute(args[++i]);
     else if (packaging && arg == "--suffix") request.suffix = args[++i];
@@ -1490,6 +1494,27 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       return found;
     };
     project::Project loaded = project::ProjectReader::read(file, text, system, chosen, machine);
+    if (!scratch.empty()) {
+      if (wanted.size() > 1) { std::cerr << "pluss run: name one --target\n"; return 2; }
+      project::Target program;
+      program.name = "scratch-" + fs::path(scratch.front()).stem().string();
+      program.sources = scratch;
+      program.by_default = false;
+      program.pch = "none";
+      program.has_pch_key = true;
+      program.cwd = fs::current_path().generic_string();
+      // Linked with the library called pluss when the project has one, and otherwise with all its libraries.
+      if (loaded.target("pluss") != nullptr) {
+        program.deps = {"pluss"};
+      } else {
+        for (const auto& target : loaded.targets) {
+          if ((target.type == "static" || target.type == "shared") && target.by_default) program.deps.push_back(target.name);
+        }
+      }
+      if (!wanted.empty()) program.deps = {wanted.front()};  // --target says which library instead
+      wanted = {program.name};
+      loaded.targets.push_back(std::move(program));
+    }
     loaded.all.flags.insert(loaded.all.flags.end(), for_platform.begin(), for_platform.end());
     loaded.all.link.insert(loaded.all.link.end(), link_for_platform.begin(), link_for_platform.end());
     // Profiles pluss knows without being told; a [profile.<name>] of the project's own comes first.
@@ -1772,12 +1797,23 @@ int command_project(const fs::path& prefix, const std::vector<std::string>& args
 
 int command_run(const std::vector<std::string>& args) {
   const fs::path prefix = sdk_prefix();  // empty outside a download: projects that do not use PlussII still run
-  const bool has_source = std::any_of(args.begin(), args.end(), [](const std::string& arg) { return is_source(arg); });
+  // Only what comes before "--" is pluss's to read.
+  const auto own = std::find(args.begin(), args.end(), "--");
+  const bool has_source = std::any_of(args.begin(), own, [](const std::string& arg) { return is_source(arg); });
+  if (const auto named = std::find(args.begin(), own, "--project"); named != own) {
+    if (named + 1 == own) { std::cerr << "pluss run: --project needs a folder\n"; return 2; }
+    std::error_code ec;
+    const fs::path file = fs::weakly_canonical(fs::absolute(*(named + 1)), ec) / "plussmap.toml";
+    if (!fs::is_regular_file(file, ec)) { std::cerr << "pluss run: there is no plussmap.toml in " << file.parent_path().string() << "\n"; return 2; }
+    if (!has_source) { std::cerr << "pluss run: --project goes with a source file (pluss run file.cpp --project folder)\n"; return 2; }
+    return command_native_project(prefix, file, args, "run");
+  }
   if (!has_source) {
     if (const auto file = project_file_for(args)) return command_native_project(prefix, *file, args, "run");
   }
   if (prefix.empty()) {
     std::cerr << "pluss: this program must stay in the bin folder of the extracted PlussII download.\n";
+    if (has_source) std::cerr << "To build a file against a source checkout instead, add --project <its folder>.\n";
     return 2;
   }
   if (!has_source && (args.empty() ||

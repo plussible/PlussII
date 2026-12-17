@@ -355,6 +355,8 @@ runner = ["qemu-aarch64"]              # what runs a built program here
 
 `target` gives clang the machine's name. A target that depends on `pluss` cannot be built this way, since the download is for the machine you are on.
 
+**A file of your own.** `pluss run try.cpp --project ../shop` builds a single file against that project's libraries, from any folder, without adding it to the project file. It links the library called `pluss` when there is one, and otherwise all the libraries; `--target` names one instead.
+
 **A newer `pluss`.** `requires = "0.0.7"` under `[project]` makes an older `pluss` say so rather than stop at a key it does not know.
 
 **What is rebuilt.** A file is compiled again when it, a header it includes, or the way it is compiled changed. A generator runs again when one of its inputs or its command changed, and what depends on its output is rebuilt only if the output actually differs. Libraries and programs are linked again only when something in them changed. Nothing is written beside your sources: objects, libraries (`lib/`), programs (`bin/`), generated files and a `compile_commands.json` for editors are in the build folder.

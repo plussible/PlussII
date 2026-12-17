@@ -493,6 +493,18 @@ said = r.stdout + r.stderr
 check("a header of another target is named", r.returncode != 0 and "belongs to target one, which two does not depend on" in said, r)
 check("what was not attempted is named", "not attempted: link two (after compile two: main.cpp failed)" in said, r)
 
+# ---- a file built against a project's libraries -------------------------------------------------------------------
+lib = TOP / "scratch" / "lib project"
+write(lib, "include/half.h", "#pragma once\nint half(int);\n")
+write(lib, "half.cpp", "#include <half.h>\nint half(int n) { return n / 2; }\n")
+write(lib, "plussmap.toml", '[project]\nname = "halves"\n[target.halves]\ntype = "static"\nsources = ["half.cpp"]\n')
+try_it = TOP / "scratch" / "elsewhere"
+write(try_it, "try.cpp", '#include <iostream>\n#include <half.h>\nint main(int argc, char** argv) { std::cout << half(84) << " " << (argc > 1 ? argv[1] : "") << std::endl; }\n')
+r = run("run", "try.cpp", "--project", str(lib), "--", "x.cpp", cwd=try_it)
+check("a file elsewhere is built against a project's libraries", r.returncode == 0 and last_line(r) == "42 x.cpp", r)
+r = run("run", "try.cpp", "--project", str(try_it), cwd=try_it)
+check("--project needs a project", r.returncode == 2 and "there is no plussmap.toml" in r.stderr, r)
+
 # ---- source from elsewhere --------------------------------------------------------------------------------------
 import hashlib
 import tarfile

@@ -537,6 +537,9 @@ TESTS                                In a test or program target
 SANITIZERS
   pluss test --profile asan          # also tsan and ubsan; a [profile.<name>] of yours comes first
 
+A FILE OF YOUR OWN
+  pluss run try.cpp --project ../shop    # built against that project's libraries, from anywhere
+
 ANOTHER MACHINE
   [platform.board]
   system = "linux"                   # or "macos": which [x.<system>] tables apply
