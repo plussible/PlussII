@@ -112,7 +112,9 @@ kernel void amax_dim_f32(
   const ulong rstep = meta.in_strides[meta.dim];
   float acc = -INFINITY;
   for (ulong r = 0; r < rsz; ++r) {
-    acc = fmax(acc, in[base + r * rstep]);
+    const float v = in[base + r * rstep];
+    if (isnan(v)) { acc = v; break; }
+    acc = fmax(acc, v);
   }
   out[gid] = acc;
 }
@@ -127,7 +129,9 @@ kernel void amin_dim_f32(
   const ulong rstep = meta.in_strides[meta.dim];
   float acc = INFINITY;
   for (ulong r = 0; r < rsz; ++r) {
-    acc = fmin(acc, in[base + r * rstep]);
+    const float v = in[base + r * rstep];
+    if (isnan(v)) { acc = v; break; }
+    acc = fmin(acc, v);
   }
   out[gid] = acc;
 }
@@ -180,6 +184,7 @@ kernel void argmax_dim_f32(
   long arg = 0;
   for (ulong r = 0; r < rsz; ++r) {
     const float v = in[base + r * rstep];
+    if (isnan(v)) { arg = static_cast<long>(r); break; }  // the first NaN wins, as in ATen
     if (v > best) {
       best = v;
       arg = static_cast<long>(r);
@@ -200,6 +205,7 @@ kernel void argmin_dim_f32(
   long arg = 0;
   for (ulong r = 0; r < rsz; ++r) {
     const float v = in[base + r * rstep];
+    if (isnan(v)) { arg = static_cast<long>(r); break; }  // the first NaN wins, as in ATen
     if (v < best) {
       best = v;
       arg = static_cast<long>(r);

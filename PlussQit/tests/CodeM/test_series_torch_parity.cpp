@@ -253,3 +253,29 @@ TEST_CASE("series parity: MPS integer pow, empty matmul and scatter_reduce witho
   CHECK(a.scatter_reduce(0, idx, src, "sum", false).to(cpu).host<float>() == std::vector<float>{3.0f, 8.0f, 9.0f});
   CHECK(a.scatter_reduce(0, idx, src, "amax", false).to(cpu).host<float>() == std::vector<float>{2.0f, 8.0f, 9.0f});
 }
+
+TEST_CASE("series parity: MPS keeps NaN, handles infinities and keeps dtypes in the elementwise functions", "[series][parity][mps]") {
+  if (!pluss::mps::is_ready()) { SUCCEED("MPS runtime unavailable"); return; }
+  const auto mps = pluss::Platform::MPS;
+  const auto cpu = pluss::Platform::CPU;
+  const float nanf = std::numeric_limits<float>::quiet_NaN();
+  const float inf = std::numeric_limits<float>::infinity();
+  const auto x = pluss::make_series(std::vector<float>{nanf, -inf, inf, -8.0f}, {4}).to(mps);
+  const auto read = [&](const pluss::Series& s) { return s.to(cpu).host<float>(); };
+  CHECK(std::isnan(read(x.relu())[0]));
+  CHECK(std::isnan(read(x.maximum(x))[0]));
+  CHECK(std::isnan(read(x.clamp(-1.0, 1.0))[0]));
+  CHECK(std::isnan(x.max().to(cpu).item<float>()));
+  CHECK(read(x.tanh())[2] == 1.0f);
+  CHECK(read(x.erf())[2] == 1.0f);
+  CHECK(read(x.erfc())[1] == 2.0f);
+  CHECK(read(x.lgamma())[2] == inf);
+  CHECK(read(x.asinh())[1] == -inf);
+  CHECK(read(x.cbrt())[3] == -2.0f);
+  CHECK(std::isnan(read(x.floor_divide(2.0))[2]));
+  const auto i = pluss::make_series(std::vector<std::int32_t>{3, 1, 2}, {3}).to(mps);
+  CHECK(std::string(i.cumsum(0).dtype().name) == "int64");
+  CHECK(std::string(i.cumprod(0).dtype().name) == "int64");
+  CHECK(std::string(i.erf().dtype().name) == "float32");
+  CHECK(i.median().to(cpu).item<std::int32_t>() == 2);
+}

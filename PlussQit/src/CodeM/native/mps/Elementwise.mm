@@ -480,7 +480,9 @@ kernel void maximum_f32(
     ao = offset_from_linear(gid, meta.ndim, meta.out_sizes, meta.a_strides);
     bo = offset_from_linear(gid, meta.ndim, meta.out_sizes, meta.b_strides);
   }
-  out[gid] = fmax(a[ao], b[bo]);
+  const float x = a[ao];
+  const float y = b[bo];
+  out[gid] = isnan(x) ? x : (isnan(y) ? y : fmax(x, y));  // NaN propagates, as in ATen
 }
 
 kernel void minimum_f32(
@@ -504,7 +506,9 @@ kernel void minimum_f32(
     ao = offset_from_linear(gid, meta.ndim, meta.out_sizes, meta.a_strides);
     bo = offset_from_linear(gid, meta.ndim, meta.out_sizes, meta.b_strides);
   }
-  out[gid] = fmin(a[ao], b[bo]);
+  const float x = a[ao];
+  const float y = b[bo];
+  out[gid] = isnan(x) ? x : (isnan(y) ? y : fmin(x, y));
 }
 
 kernel void nextafter_f32(
@@ -612,7 +616,7 @@ kernel void unary_f32(
     case 6: v = sqrt(x); break;
     case 7: v = sin(x); break;
     case 8: v = cos(x); break;
-    case 9: v = tanh(x); break;
+    case 9: v = isinf(x) ? copysign(1.0f, x) : tanh(x); break;  // fast math gives NaN at infinity
     case 10: v = tan(x); break;
     case 11: v = asin(x); break;
     case 12: v = acos(x); break;
@@ -624,7 +628,7 @@ kernel void unary_f32(
     case 18: v = ceil(x); break;
     case 19: v = rint(x); break; // round half to even, as on the CPU
     case 23: v = trunc(x); break;
-    case 24: v = max(0.0f, x); break;
+    case 24: v = isnan(x) ? x : max(0.0f, x); break;
     case 25: v = 1.0f / (1.0f + exp(-x)); break;
     default: v = 0.0f; break;
   }

@@ -313,7 +313,11 @@ Series stable_erfc_piecewise_(const Series& x) {
 
 Series stable_erfc_noncpu_(const Series& input) {
   const Series x = input.to(stable_special_work_dtype_(input));
-  return stable_erfc_piecewise_(x).to(input.scalar_type());
+  Series out = stable_erfc_piecewise_(x);
+  // The piecewise form is NaN at infinity: erfc is 2 at -inf and 0 at +inf.
+  const Series zero = pluss::codem::factory::zeros(x.sizes(), x.scalar_type()).to(x.platform());
+  out = where(x.isinf(), where(x.lt(0.0), zero.add(2.0), zero), out);
+  return dtype_of(input.scalar_type()).is_floating() ? out.to(input.scalar_type()) : out;  // integers give floating results
 }
 
 Series stable_erf_noncpu_(const Series& input) {
@@ -321,14 +325,14 @@ Series stable_erf_noncpu_(const Series& input) {
   const Series nan_mask = x.isnan();
   const Series inf_mask = x.isinf();
   const Series neg = x.lt(0.0);
-  const Series zero = x.mul(0.0);
+  const Series zero = pluss::codem::factory::zeros(x.sizes(), x.scalar_type()).to(x.platform());  // x * 0 is NaN at infinity
   const auto const_like = [&](double c) { return zero.add(c); };
   const Series erfc_abs = stable_erfc_piecewise_(x.abs());
   Series out = const_like(1.0).sub(erfc_abs);
   out = where(neg, out.neg(), out);
   out = where(inf_mask, where(neg, const_like(-1.0), const_like(1.0)), out);
   out = where(nan_mask, x, out);
-  return out.to(input.scalar_type());
+  return dtype_of(input.scalar_type()).is_floating() ? out.to(input.scalar_type()) : out;
 }
 
 void require_mps_native_dispatch_supported_(std::string_view op) {
@@ -2098,8 +2102,9 @@ Series lgamma(const Series& a) {
     const auto inf = scalar_like_(x, std::numeric_limits<float>::infinity());
     const auto pole = logical_and(le(x, zero), eq(x, floor(x)));
     lg = where(pole, inf, lg);
+    lg = where(isinf(x), inf, lg);
     lg = where(isnan(x), x, lg);
-    out = lg.to(a.scalar_type());
+    out = dtype_of(a.scalar_type()).is_floating() ? lg.to(a.scalar_type()) : lg;
   } else {
     out = unary_op_(native::cpu::UnaryOpId::LGamma, a);
   }
@@ -2122,7 +2127,18 @@ Series asinh(const Series& a) {
   if (aa.platform() == Platform::MPS) {
     const auto x = aa.contiguous().to(mps_float32_fallback_valid_(aa.scalar_type()) ? ScalarType::Float32 : aa.scalar_type());
     const auto one = scalar_like_(x, 1.0);
-    Series out = log(add(x, sqrt(add(mul(x, x), one)))).to(aa.scalar_type());
+    if (x.scalar_type() == ScalarType::Complex64) {  // no ordering to split on: the defining logarithm
+      Series out = log(add(x, sqrt(add(mul(x, x), one)))).to(aa.scalar_type());
+      maybe_link_unary_rule_(out, a, "asinh", autodiff_unary::Rule::Asinh);
+      return out;
+    }
+    // asinh is odd: work on |x|, so that negative and infinite inputs do not cancel. Past 1e4 the 1 under the root is lost
+    // in float32 anyway, and log(2|x|) cannot overflow.
+    const auto m = abs(x);
+    const auto small = log(add(m, sqrt(add(mul(m, m), one))));
+    const auto large = add(log(m), scalar_like_(x, 0.69314718055994530942));
+    const auto size = where(gt(m, scalar_like_(x, 1.0e4)), large, small);
+    Series out = where(lt(x, scalar_like_(x, 0.0)), neg(size), size).to(aa.scalar_type());
     maybe_link_unary_rule_(out, a, "asinh", autodiff_unary::Rule::Asinh);
     return out;
   }
@@ -5274,7 +5290,7 @@ Series rsqrt(const Series& a) {
 }
 Series log2(const Series& a) {
   if (a.platform() == Platform::MPS) {
-    auto aa = a.contiguous().to(ScalarType::Float32);
+    auto aa = (a.scalar_type() == ScalarType::Complex64) ? a.contiguous() : a.contiguous().to(ScalarType::Float32);
     const Series ln2 = scalar_like_(aa, 0.69314718055994530942);
     return div(log(aa), ln2);
   }
@@ -5293,7 +5309,7 @@ Series log2(const Series& a) {
 }
 Series log10(const Series& a) {
   if (a.platform() == Platform::MPS) {
-    auto aa = a.contiguous().to(ScalarType::Float32);
+    auto aa = (a.scalar_type() == ScalarType::Complex64) ? a.contiguous() : a.contiguous().to(ScalarType::Float32);
     const Series ln10 = scalar_like_(aa, 2.30258509299404568402);
     return div(log(aa), ln10);
   }
@@ -5312,7 +5328,7 @@ Series log10(const Series& a) {
 }
 Series exp2(const Series& a) {
   if (a.platform() == Platform::MPS) {
-    auto aa = a.contiguous().to(ScalarType::Float32);
+    auto aa = (a.scalar_type() == ScalarType::Complex64) ? a.contiguous() : a.contiguous().to(ScalarType::Float32);
     const Series ln2 = scalar_like_(aa, 0.69314718055994530942);
     return exp(mul(aa, ln2));
   }
@@ -5333,7 +5349,8 @@ Series cbrt(const Series& a) {
   if (a.platform() == Platform::MPS) {
     auto aa = a.contiguous().to(ScalarType::Float32);
     const Series one_third = scalar_like_(aa, 0.33333333333333333333);
-    return pow(aa, one_third);
+    // pow() of a negative base is NaN: take the root of the magnitude and keep the sign.
+    return where(lt(aa, scalar_like_(aa, 0.0)), neg(pow(neg(aa), one_third)), pow(aa, one_third));
   }
   auto out = pluss::codem::factory::empty(a.sizes(), promote_types(a.scalar_type(), ScalarType::Float32), a.platform());
   if (a.platform() == Platform::CUDA) {
@@ -10098,7 +10115,7 @@ Series Series::cumsum(std::int64_t dim, bool keepdim) const {
   PLUSS_CALL_GUARD();
   ops_internal::PlatformScope platform_scope{platform()};
   (void)keepdim; // same shape output; keepdim for API parity
-  if (platform() == Platform::CPU && (scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
+  if (platform() != Platform::CUDA && (scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
       scalar_type() != ScalarType::Int64 && scalar_type() != ScalarType::UInt64)))  // integer scans return int64, as in ATen
     return this->to(ScalarType::Int64).cumsum(dim, keepdim);
   if (this->dim() == 0 && (dim == 0 || dim == -1)) {  // a 0-d input scans as one element (as ATen)
@@ -10317,7 +10334,7 @@ Series Series::cumprod(std::int64_t dim, bool keepdim) const {
   PLUSS_CALL_GUARD();
   ops_internal::PlatformScope platform_scope{platform()};
   (void)keepdim;
-  if (platform() == Platform::CPU && (scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
+  if (platform() != Platform::CUDA && (scalar_type() == ScalarType::Bool || (dtype_of(scalar_type()).is_integral() &&
       scalar_type() != ScalarType::Int64 && scalar_type() != ScalarType::UInt64)))  // integer scans return int64, as in ATen
     return this->to(ScalarType::Int64).cumprod(dim, keepdim);
   if (this->dim() == 0 && (dim == 0 || dim == -1)) {  // a 0-d input scans as one element (as ATen)

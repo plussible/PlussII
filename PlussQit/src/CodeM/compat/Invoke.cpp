@@ -4352,6 +4352,16 @@ static Series floor_divide_impl_(const Series& a, const Series& b) {
   }
   Series q = ops_internal::floor(ops_internal::div(a, b));
   if (ai && bi) return q.to(promote_types(a.scalar_type(), b.scalar_type()));
+  if (a.platform() != Platform::CPU && dtype_of(q.scalar_type()).is_floating()) {
+    // As on the CPU: an infinite dividend over a nonzero divisor has no floor quotient.
+    q = ops_internal::where(ops_internal::logical_and(ops_internal::isinf(a), ops_internal::ne(b, scalar_like(b, 0.0))),
+                            scalar_like(q, std::numeric_limits<double>::quiet_NaN()), q);
+    // A nonzero quotient of opposite signs that rounds to zero (tiny over huge, or a finite value over infinity) floors to -1.
+    const Series opposite = ops_internal::logical_and(
+        ops_internal::ne(a, scalar_like(a, 0.0)),
+        ops_internal::logical_xor(ops_internal::lt(a, scalar_like(a, 0.0)), ops_internal::lt(b, scalar_like(b, 0.0))));
+    q = ops_internal::where(ops_internal::logical_and(ops_internal::eq(q, scalar_like(q, 0.0)), opposite), scalar_like(q, -1.0), q);
+  }
   return q;
 }
 
@@ -4521,7 +4531,7 @@ static Series median_flat_device_(const Series& self, bool ignore_nan) {
   PLUSS_CHECK(dtype_of(self.scalar_type()).is_floating(), "median: input must have a floating dtype");
   const Series x = self.flatten(0, -1).contiguous();
   const auto n = x.numel();
-  PLUSS_CHECK(n > 0, "median: input must be non-empty");
+  if (n == 0) return pluss::codem::factory::full({}, std::numeric_limits<double>::quiet_NaN(), ScalarType::Float32).to(self.platform());
   Series out = pluss::series::undefined();
   Series nan_result = pluss::series::undefined();
   {
@@ -7241,7 +7251,9 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
       }
     }
     // quantile and mode select with a float64 sort, which not every device has: run on the host and move the result back.
-    if (self.defined() && self.platform() != Platform::CPU && (op == "quantile" || op == "nanquantile" || op == "mode")) {
+    if (self.defined() && self.platform() != Platform::CPU &&
+        (op == "quantile" || op == "nanquantile" || op == "mode" ||
+         ((op == "median" || op == "nanmedian") && dtype_of(self.scalar_type()).is_integral()))) {
       Series r = pluss::series::undefined();
       {
         ops_internal::PlatformScope host_scope(Platform::CPU);
