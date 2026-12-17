@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [preview, main]
+    branches: [preview, main, pluss-check-tmp]
     paths:
       - PlussTils/tools/pluss_cli/**
       - tools/check_pluss_build.py
