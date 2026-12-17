@@ -1415,7 +1415,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
     std::cerr << "pluss " << command << ": the project file is now called plussmap.toml. Rename " << file.string() << "\n";
     return 2;
   }
-  if (!program_args.empty() && !run) { std::cerr << "pluss " << command << ": program arguments are only for pluss run\n"; return 2; }
+  if (!program_args.empty() && !run && !test) { std::cerr << "pluss " << command << ": program arguments are only for pluss run and pluss test\n"; return 2; }
   try {
 #if defined(_WIN32)
     const std::string platform = "windows";
@@ -1595,6 +1595,11 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       if (request.out.empty()) request.out = loaded.root / "dist";
     }
     if (test) {
+      const auto unlisted = project::ProjectReader::unlisted_tests(loaded);
+      for (std::size_t i = 0; i < unlisted.size() && i < 10; ++i) {
+        std::cerr << "pluss: note: " << unlisted[i] << " is in no target, so it is not built or run\n";
+      }
+      if (unlisted.size() > 10) std::cerr << "pluss: note: and " << unlisted.size() - 10 << " more test files are in no target\n";
       wanted.clear();
       for (const auto& target : loaded.targets) {
         const bool chosen = filters.empty() || std::any_of(filters.begin(), filters.end(), [&](const std::string& f) { return target.name.find(f) != std::string::npos; });
@@ -1629,6 +1634,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
       std::vector<std::string> words = other ? other->runner : std::vector<std::string>{};
       words.push_back(program.file.string());
       words.insert(words.end(), program.args.begin(), program.args.end());
+      words.insert(words.end(), program_args.begin(), program_args.end());
       const long long seconds = program.timeout > 0 ? program.timeout : limit;
       outcomes[i] = run_program(words, /*capture=*/true, program.cwd.empty() ? loaded.root : program.cwd, seconds);
       const bool late = seconds > 0 && outcomes[i].code == kTimedOut;
