@@ -8,58 +8,142 @@
 ## Signature
 
 ```cpp
-std::pair<std::int64_t, std::int64_t> Slot::shape() const
+std::pair<std::int64_t, std::int64_t> pluss::scribble::Slot::shape() const
 ```
 
 ## What It Does
 
-Returns `{size(), 1}` — the slot's value count paired with a fixed `1`.
-
-```{important} The second element is always 1
-A `Slot` is an inherently one-dimensional sequence of values, so the second
-element of `shape()` never varies — it exists purely so `Slot::shape()`
-matches the two-element convention used by [`Registry::shape()`](../registry/shape.md)
-(`{nfields, size}`), rather than conveying real structure of its own.
-```
+The number of positions and the number of columns, which is always 1.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::pair<std::int64_t, std::int64_t>`
-    `{size(), 1}`.
+A `std::pair<std::int64_t, std::int64_t>`.
 
-## Examples
+## Errors
 
-Example 1. A three-value slot reports `(3, 1)`.
+The last example shows the call on a slot declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Positions and one column.
+
+<!-- example: scribble/reference/slot/shape_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto sh = slot.shape();
-std::cout << "(" << sh.first << ", " << sh.second << ")";
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto [rows, columns] = data.shape();
+  std::cout << rows << " x " << columns << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-(3, 1)
+5 x 1
+```
+<!-- /example -->
+
+### Example 2
+
+Missing values are still positions.
+
+<!-- example: scribble/reference/slot/shape_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.shape().first << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — the second element is a fixed `1`,
-  not meaningful shape information.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"` (via `size()`).
+```text
+5
+```
+<!-- /example -->
+
+### Example 3
+
+An empty selection has no positions.
+
+<!-- example: scribble/reference/slot/shape_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto none = data.head(0);
+  std::cout << none.shape().first << " x " << none.shape().second << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0 x 1
+```
+<!-- /example -->
+
+### Example 4
+
+A slot declared without a value.
+
+<!-- example: scribble/reference/slot/shape_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.shape().first << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shape: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shape: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::size`](size.md): the value actually carried by `shape()`'s first
-  element.
-- [`Registry::shape`](../registry/shape.md): the two-element convention
-  `shape()` mirrors.
+- [`size`](size.md): the number of positions
+- [`empty`](empty.md): whether there are none
+- [`count`](count.md): present values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="select.html">

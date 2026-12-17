@@ -8,79 +8,154 @@
 ## Signature
 
 ```cpp
-Slot Slot::tail(std::int64_t n = 5) const
+pluss::scribble::Slot pluss::scribble::Slot::tail(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Returns a new slot holding the last `n` values.
+Gives the last `n` positions, in their original order. Use it to look at one end of a long slot; use `slice` for a range in the middle.
 
 ## Parameters
 
-**n** (`std::int64_t`, default `5`)
-
-The number of trailing values to keep. Clamped to `[0, size()]` —
-never throws for an out-of-range `n`.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many positions to keep (default 5). A value larger than the length keeps everything, and a negative value keeps nothing. |
 
 ## Returns
 
-`Slot`
-    A new slot with at most `n` values.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Take the last two values.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Without an argument, up to five positions.
+
+<!-- example: scribble/reference/slot/tail_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto out = slot.tail(2);
-std::cout << "size=" << out.size() << " vals="
-          << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(1)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::series::arange(0, 8, pluss::ScalarType::Int64));
+  std::cout << data.tail() << "\n";
+  return 0;
+}
 ```
 
-### Output
-
-```text
-size=2 vals=2,3
-```
-
-Example 2. Call `tail()` with no argument on a slot of seven cells, Series and Note mixed; `n` defaults to 5.
-
-```cpp
-auto slot = pluss::scribble::Slot({
-    pluss::make_series(1), pluss::make_note("two"), pluss::make_series(3), pluss::make_note("four"),
-    pluss::make_series(5), pluss::make_note("six"), pluss::make_series(7)});
-
-std::cout << slot.tail();
-```
-
-### Output
+Output
 
 ```text
 0  3
-1  four
+1  4
 2  5
-3  six
+3  6
 4  7
-ptype: Mixed (Series, Note)
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+A chosen number, and a number larger than the length.
+
+<!-- example: scribble/reference/slot/tail_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.tail(2) << "\n";
+  std::cout << data.tail(99).size() << "\n";
+  return 0;
+}
 ```
 
-The last five cells come back with their kinds unchanged, so the footer still reads Mixed.
+Output
 
-## Notes
+```text
+0  1
+1  5
+ptype: Series
 
-- Clamps to `[0, size()]` — never throws for an out-of-range `n`.
-- Implemented as `slice(size() - clamped_n, size())`.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+5
+```
+<!-- /example -->
+
+### Example 3
+
+Missing values come along.
+
+<!-- example: scribble/reference/slot/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.tail(2) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/tail_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.tail() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::head`](head.md): the mirror operation, keeping the first `n`
-  values.
-- [`Slot::slice`](slice.md): the general positional-range operation
-  `tail()` is built on.
+- [`head`](head.md): the first positions
+- [`slice`](slice.md): a range of positions
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tabelize.html">

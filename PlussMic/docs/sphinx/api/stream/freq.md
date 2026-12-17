@@ -8,100 +8,168 @@
 ## Signature
 
 ```cpp
-Stream Stream::freq(FreqOptions options = {}) const
+pluss::kindle::Stream pluss::kindle::Stream::freq(pluss::kindle::FreqOptions options = {}) const
 ```
-
-### `FreqOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `top` | `std::int64_t` | `0` |
-| `dropnull` | `bool` | `true` |
 
 ## What It Does
 
-Returns a value-counts table: one row per distinct value, sorted by descending occurrence
-count. The distinct **values become the result's row labels** — see
-[`lbl()`](lbl.md) — and the result's own numeric payload is each value's occurrence count.
-`top` limits the result to the `top` most frequent values (`0`, the default, means no
-limit); `dropnull` controls whether `NULL` is counted as its own distinct value, same as
-[`distinct()`](distinct.md)/[`ndistinct()`](ndistinct.md).
-
-```{important} The distinct values are labels, not the payload — counts are the payload
-Unlike [`distinct()`](distinct.md) (which returns the values themselves as the payload),
-`freq()`'s returned stream has `Series[int64]` **counts** as its payload, with the original
-values attached via [`lbl()`](lbl.md) as row labels. Read a value with
-`out.lbl().values()`, not `out` directly, if you need the values rather than the counts.
-```
+Counts how often each value occurs. The result holds the counts, labelled by the values, most frequent first.
 
 ## Parameters
 
-**options** (`FreqOptions`, defaults to `{}`)
+| Parameter | Meaning |
+|---|---|
+| `options` | `pluss::kindle::FreqOptions`, listed below. |
 
-`top` (default `0`, meaning unlimited) caps the result to the `top` most frequent
-values. `dropnull` (default `true`) controls whether `NULL` is counted.
+## Options
+
+| Field | Type | Default | Effect |
+|---|---|---|---|
+| `top` | `std::int64_t` | `0` | Keep only this many of the most frequent values; 0 keeps all. |
+| `dropnull` | `bool` | `true` | False counts the missing values as a value. |
 
 ## Returns
 
-`Stream`
-    A `Series[int64]` stream of occurrence counts, sorted descending, with the
-    corresponding distinct values attached as row labels.
+A new `Stream` of counts whose case labels are the values counted.
 
-## Examples
+## Errors
 
-Example 1. Value counts, sorted by descending frequency, values as labels.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Counts of every value.
+
+<!-- example: kindle/reference/stream/freq_1.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, true, true, true, false});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 2.0, 3.0, 1.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.freq();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  std::cout << data.freq().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2  2
-1  1
+  fig  2
+apple  1
+ pear  1
+ kiwi  1
+Name: freq, ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+`top` keeps only the most frequent ones.
+
+<!-- example: kindle/reference/stream/freq_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  pluss::kindle::FreqOptions options;
+  options.top = 2;
+  std::cout << data.freq(options).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+  fig  2
+apple  1
+Name: freq, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+`dropnull = false` counts the missing values too.
+
+<!-- example: kindle/reference/stream/freq_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.freq().to_string() << "\n";
+  pluss::kindle::FreqOptions options;
+  options.dropnull = false;
+  std::cout << data.freq(options).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 3  1
-ptype: Series
+4  1
+1  1
+Name: freq, ptype: Series
+NULL  2
+   3  1
+   4  1
+   1  1
+Name: freq, ptype: Series
 ```
+<!-- /example -->
 
-Value `2` occurs twice (the most frequent), so it sorts first; the leftmost column is the
-**label** (the original value), not a positional row index.
+### Example 4
 
-Example 2. `top` limits the result to the single most frequent value.
+An error: a stream declared without a value cannot be used.
 
+<!-- example: kindle/reference/stream/freq_4.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, true, true, true, false});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 2.0, 3.0, 1.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.freq(pluss::kindle::FreqOptions{.top = 1});
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.freq().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "freq: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2  2
-ptype: Series
+freq: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- The distinct values become row **labels**, not the payload — see the important callout
-  above. This is the single most important thing to know before consuming this method's
-  result.
-- Sorted by descending count; ties are not documented as stable in any particular
-  secondary order — don't rely on tie order.
-- `top=0` (the default) means unlimited — every distinct value gets a row.
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::distinct`](distinct.md): the distinct values themselves as the payload, with no
-  counts.
-- [`Stream::ndistinct`](ndistinct.md): just the total count of distinct values.
-- [`Stream::lbl`](lbl.md): the accessor to read this method's row labels (the original
-  values) back out.
+- [`distinct`](distinct.md): the values without counts
+- [`ndistinct`](ndistinct.md): how many different values
+- [`mode`](mode.md): the most frequent value
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fold.html">

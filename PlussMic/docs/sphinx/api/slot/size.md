@@ -8,61 +8,140 @@
 ## Signature
 
 ```cpp
-std::int64_t Slot::size() const
+std::int64_t pluss::scribble::Slot::size() const
 ```
 
 ## What It Does
 
-Returns the number of values held in the slot.
+The number of positions, missing ones included.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The count of values in the slot.
+A `std::int64_t`.
 
-## Examples
+## Errors
 
-Example 1. A three-value slot reports size `3`.
+The last example shows the call on a slot declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Missing values count as positions.
+
+<!-- example: scribble/reference/slot/size_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-std::cout << slot.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-3
+5
 ```
+<!-- /example -->
 
-Example 2. An empty (but defined) slot reports size `0`.
+### Example 2
 
+Text, and an empty selection.
+
+<!-- example: scribble/reference/slot/size_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot(std::vector<pluss::scribble::Slot::Value>{});
-std::cout << slot.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  std::cout << data.size() << " " << data.head(0).size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+5 0
+```
+<!-- /example -->
+
+### Example 3
+
+`count` leaves out the missing values.
+
+<!-- example: scribble/reference/slot/size_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.size() << " positions, " << data.count().to_int() << " present" << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
-- Counts every value, including `std::monostate` (null) entries.
+```text
+5 positions, 3 present
+```
+<!-- /example -->
+
+### Example 4
+
+A slot declared without a value.
+
+<!-- example: scribble/reference/slot/size_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "size: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+size: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::empty`](empty.md): shorthand for `size() == 0`.
-- [`Slot::shape`](shape.md): pairs `size()` with a fixed second element,
-  matching `Registry::shape()`'s two-element convention.
+- [`empty`](empty.md): whether there are none
+- [`shape`](shape.md): positions and columns
+- [`count`](count.md): present values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="shuffle.html">

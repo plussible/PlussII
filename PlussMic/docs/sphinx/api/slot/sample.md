@@ -1,104 +1,212 @@
+<!-- pluss-hand-authored -->
+
 # Slot::sample
 
 [Back to Slot API Reference](../../slot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Slot Slot::sample(std::int64_t n)
-
-Slot Slot::sample(std::int64_t n, std::uint64_t random_state, bool replace = false)
-
-template <std::floating_point Float> Slot Slot::sample(Float frac)
-
-template <std::floating_point Float> Slot Slot::sample(Float frac, std::uint64_t random_state, bool replace = false)
+pluss::scribble::Slot pluss::scribble::Slot::sample(std::int64_t n) const
+pluss::scribble::Slot pluss::scribble::Slot::sample(std::int64_t n, std::uint64_t random_state, bool replace = false) const
+template <std::floating_point Float> pluss::scribble::Slot pluss::scribble::Slot::sample(Float frac) const
+template <std::floating_point Float> pluss::scribble::Slot pluss::scribble::Slot::sample(Float frac, std::uint64_t random_state, bool replace = false) const
 ```
 
 ## What It Does
 
-Returns a smaller preview cut from the current object so you can inspect rows or depth items without carrying the full payload forward.
+Draws positions at random. Pass a count or a fraction, and a seed when the result must repeat.
 
 ## Parameters
 
-**n**
-
-Number of rows, entries, or depth items to keep in the preview.
-
-**random_state**
-
-Optional seed used to make sampling or shuffling reproducible.
-
-**replace**
-
-Boolean switch that changes how this overload behaves. Read the method notes and examples to see the effect of `true` versus `false`.
-
-**frac**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many positions to draw. |
+| `frac` | The share of the length to draw, such as `0.5`. |
+| `random_state` | The seed. The same seed gives the same draw. |
+| `replace` | True lets a position be drawn more than once (default false). |
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+A new `Slot`. The original is unchanged.
 
-`template <std::floating_point Float> Slot`
-    Value produced by this call.
+## Errors
 
-## Examples
+Raises `pluss::Error` when more positions are asked for than exist without replacement, and when the slot was declared without a value.
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+## Practical Examples
 
+### Example 1
+
+Positions chosen at random; the same seed gives the same choice.
+
+<!-- example: scribble/reference/slot/sample_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.sample();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.sample(3, 7) << "\n";
+  std::cout << data.sample(3, 7) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
-```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+0  4
+1  1
+2  5
+ptype: Series
 
+0  4
+1  1
+2  5
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+With replacement a position can be chosen twice, so the sample may be longer than the data.
+
+<!-- example: scribble/reference/slot/sample_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.sample();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.sample(7, 11, true) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+1  1
+2  3
+3  3
+4  4
+5  1
+6  1
+ptype: Series
 ```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 3
+
+A fraction of the length, with and without replacement.
+
+<!-- example: scribble/reference/slot/sample_3.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.sample();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.sample(0.6, 3) << "\n";
+  std::cout << data.sample(1.0, 3, true) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
-```
-Example 4. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+0  1
+1  5
+2  3
+ptype: Series
 
+0  1
+1  1
+2  5
+3  3
+4  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+Without a seed the choice differs from run to run; its size does not.
+
+<!-- example: scribble/reference/slot/sample_4.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.sample();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.sample(2).size() << " " << data.sample(0.4).size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+2 2
+```
+<!-- /example -->
+
+### Example 5
+
+An error: without replacement you cannot take more than there is.
+
+<!-- example: scribble/reference/slot/sample_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  try {
+    std::cout << data.sample(9, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "sample: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  3
+1  1
+2  5
+3  1
+4  4
+ptype: Series
+```
+<!-- /example -->
+
+## See Also
+
+- [`shuffle`](shuffle.md): all positions in random order
+- [`head`](head.md): the first positions
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rxor.html">

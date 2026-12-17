@@ -8,83 +8,140 @@
 ## Signature
 
 ```cpp
-std::int64_t Stream::size() const
+std::int64_t pluss::kindle::Stream::size() const
 ```
 
 ## What It Does
 
-Returns the number of rows in the stream — its single dimension, since a `Stream` is
-always one column. Identical in value to [`nrecords()`](nrecords.md); the two exist as
-synonyms so call sites can use whichever reads better in context.
+The number of positions, missing ones included.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The row count.
+A `std::int64_t`.
 
-## Examples
+## Errors
 
-Example 1. Size of a plain numeric stream.
+The last example shows the call on a stream declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Missing values count as positions.
+
+<!-- example: kindle/reference/stream/size_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.size();
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-3
-```
-
-Example 2. `size()` and `nrecords()` always agree — they report the same count.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}));
-
-std::cout << "size: " << stream.size() << "  nrecords: " << stream.nrecords();
-```
-
-### Output
-
-```text
-size: 5  nrecords: 5
-```
-
-Example 3. Calling `size()` on an undefined stream throws.
-
-```cpp
-pluss::kindle::Stream undef;
-
-try {
-  undef.size();
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 24);
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.size() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Stream: undefined handle
+5
+```
+<!-- /example -->
+
+### Example 2
+
+Text, and an empty selection.
+
+<!-- example: kindle/reference/stream/size_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  std::cout << data.size() << " " << data.head(0).size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined stream ([`defined()`](defined.md)); throws `"Stream: undefined
-  handle"` on a default-constructed `Stream()` — see Example 3.
-- Always equal to [`nrecords()`](nrecords.md) and to [`shape()`](shape.md)'s first element.
+```text
+5 0
+```
+<!-- /example -->
+
+### Example 3
+
+`count` leaves out the missing values.
+
+<!-- example: kindle/reference/stream/size_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.size() << " positions, " << data.count().to_int() << " present" << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+5 positions, 3 present
+```
+<!-- /example -->
+
+### Example 4
+
+A stream declared without a value.
+
+<!-- example: kindle/reference/stream/size_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "size: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+size: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::nrecords`](nrecords.md): the exact synonym for this method.
-- [`Stream::shape`](shape.md): returns `(size(), 1)` as a pair.
-- [`Stream::empty`](empty.md): `size() == 0`, as a direct boolean check.
+- [`empty`](empty.md): whether there are none
+- [`shape`](shape.md): positions and columns
+- [`count`](count.md): present values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="shuffle.html">

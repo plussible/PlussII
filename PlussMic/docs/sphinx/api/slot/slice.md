@@ -8,77 +8,182 @@
 ## Signature
 
 ```cpp
-Slot Slot::slice(std::int64_t start, std::int64_t stop) const
+pluss::scribble::Slot pluss::scribble::Slot::slice(std::int64_t start, std::int64_t stop) const
 ```
 
 ## What It Does
 
-Returns a new slot holding the contiguous positional range `[start, stop)`.
-Supports negative indices, counted from the end, the same way a string slice does.
+Gives the positions from `start` up to, but not including, `stop`. Negative numbers count from the end.
 
 ## Parameters
 
-**start** (`std::int64_t`)
-
-The inclusive start position. Negative values count from the end.
-
-**stop** (`std::int64_t`)
-
-The exclusive stop position. Negative values count from the end.
+| Parameter | Meaning |
+|---|---|
+| `start` | The first position kept. |
+| `stop` | The position after the last one kept. |
 
 ## Returns
 
-`Slot`
-    A new slot with the values in `[start, stop)`.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. A plain forward slice.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A range in the middle.
+
+<!-- example: scribble/reference/slot/slice_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto out = slot.slice(1, 3);
-std::cout << "size=" << out.size() << " vals="
-          << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(1)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.slice(1, 4) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-size=2 vals=2,3
+0  1
+1  4
+2  1
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Negative indices count from the end.
+### Example 2
 
+Negative positions count from the end.
+
+<!-- example: scribble/reference/slot/slice_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto out = slot.slice(-2, -1);
-std::cout << "size=" << out.size() << " val="
-          << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.slice(-3, -1) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-size=1 val=2
+0  4
+1  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A range past the end is cut at the end, and an empty range gives an empty result.
+
+<!-- example: scribble/reference/slot/slice_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.slice(3, 99) << "\n";
+  std::cout << data.slice(2, 2).size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Both bounds are clamped into `[0, size()]` after resolving negative
-  indices — an out-of-range `start`/`stop` never throws, it just clips.
-- If the resolved `stop` ends up before the resolved `start`, the result
-  is an empty slot rather than throwing.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  1
+1  5
+ptype: Series
+
+0
+```
+<!-- /example -->
+
+### Example 4
+
+Missing values stay where they are.
+
+<!-- example: scribble/reference/slot/slice_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.slice(1, 3) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+1  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/slice_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.slice(0, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::head`](head.md) / [`Slot::tail`](tail.md): fixed-end shorthands
-  built on `slice()`.
-- [`Slot::take`](take.md): select values by arbitrary (non-contiguous)
-  positions instead of a range.
+- [`view`](view.md): the same selection
+- [`head`](head.md): the first positions
+- [`tail`](tail.md): the last positions
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="skew.html">

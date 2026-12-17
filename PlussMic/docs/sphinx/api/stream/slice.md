@@ -8,81 +8,181 @@
 ## Signature
 
 ```cpp
-Stream Stream::slice(std::int64_t start, std::int64_t stop) const
+pluss::kindle::Stream pluss::kindle::Stream::slice(std::int64_t start, std::int64_t stop) const
 ```
 
 ## What It Does
 
-Returns a new stream containing the contiguous half-open range `[start, stop)` — same
-convention as [`to_shelf(start, stop)`](to_shelf.md). `stop` beyond the stream's length
-clamps to the end rather than throwing.
+Gives the positions from `start` up to, but not including, `stop`. Negative numbers count from the end.
 
 ## Parameters
 
-**start** (`std::int64_t`)
-
-Inclusive starting row index.
-
-**stop** (`std::int64_t`)
-
-Exclusive ending row index.
+| Parameter | Meaning |
+|---|---|
+| `start` | The first position kept. |
+| `stop` | The position after the last one kept. |
 
 ## Returns
 
-`Stream`
-    A new stream containing rows `[start, stop)`.
+A new `Stream`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Slice a middle range.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A range in the middle.
+
+<!-- example: kindle/reference/stream/slice_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.slice(1, 4);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.slice(1, 4).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  2
-1  3
-2  4
-ptype: Series
-```
-
-Example 2. A `stop` beyond the stream's length clamps to the end instead of throwing.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}));
-
-std::cout << stream.slice(2, 100);
-```
-
-### Output
-
-```text
-0  3
+0  1
 1  4
-2  5
+2  1
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- `stop` is exclusive; `slice(1, 4)` returns 3 rows (indices 1, 2, 3).
-- `stop` beyond the stream's length clamps to the end rather than throwing — see
-  Example 2.
-- Returns a new `Stream`; the receiver is unmodified.
+Negative positions count from the end.
+
+<!-- example: kindle/reference/stream/slice_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.slice(-3, -1).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  4
+1  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A range past the end is cut at the end, and an empty range gives an empty result.
+
+<!-- example: kindle/reference/stream/slice_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.slice(3, 99).to_string() << "\n";
+  std::cout << data.slice(2, 2).size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  1
+1  5
+ptype: Series
+0
+```
+<!-- /example -->
+
+### Example 4
+
+Labels are sliced with their values.
+
+<!-- example: kindle/reference/stream/slice_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << named.slice(1, 3).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+tue  1
+wed  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/slice_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.slice(0, 1).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::head`](head.md) / [`Stream::tail`](tail.md): fixed-count selections from either
-  end, instead of an arbitrary range.
-- [`Stream::take`](take.md): select arbitrary (possibly non-contiguous, possibly reordered)
-  positions instead of a contiguous range.
-- [`Stream::to_shelf`](to_shelf.md): the two-argument overload uses the identical
-  `[start, stop)` convention, converting to `Shelf` instead of `Stream`.
+- [`view`](view.md): the same selection
+- [`head`](head.md): the first positions
+- [`tail`](tail.md): the last positions
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="skew.html">

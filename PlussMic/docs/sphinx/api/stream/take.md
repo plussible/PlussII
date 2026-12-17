@@ -8,83 +8,194 @@
 ## Signature
 
 ```cpp
-Stream Stream::take(std::span<const std::int64_t> indices) const
+pluss::kindle::Stream pluss::kindle::Stream::take(std::span<const std::int64_t> indices) const
 ```
 
 ## What It Does
 
-Returns a new stream containing the rows at `indices`, in the order given — unlike
-[`slice()`](slice.md), `indices` need not be contiguous or increasing, and may repeat a
-position more than once. This makes `take()` the general reordering/gather primitive: use
-it to reorder rows, duplicate a row, or select an arbitrary, non-contiguous subset.
+Gives the values at the positions you list, in the order you list them. A position may be repeated.
 
 ## Parameters
 
-**indices** (`std::span<const std::int64_t>`)
-
-The row positions to select, in the order they should appear in the result. Accepts
-anything convertible to `std::span` — e.g. a `std::vector<std::int64_t>`.
+| Parameter | Meaning |
+|---|---|
+| `indices` | The positions, counted from 0, as a `std::vector<std::int64_t>` or an array. |
 
 ## Returns
 
-`Stream`
-    A new stream with one row per entry in `indices`, in that order.
+A new `Stream`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Reorder and repeat positions in a single call.
+Raises `pluss::Error` when a position is outside the stream, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Positions in any order, with a repeat.
+
+<!-- example: kindle/reference/stream/take_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-std::vector<std::int64_t> picks{2, 0, 0, 1};
-std::cout << stream.take(picks);
-```
+#include <cstdint>
+#include <iostream>
+#include <vector>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-0  30
-1  10
-2  10
-3  20
-ptype: Series
-```
-
-Example 2. An out-of-range index throws.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-
-try {
-  std::vector<std::int64_t> bad{5};
-  auto out = stream.take(bad);
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 24);
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const std::vector<std::int64_t> positions{4, 0, 0};
+  std::cout << data.take(positions).to_string() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf: index out of boun
+0  5
+1  3
+2  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Labels follow their values.
+
+<!-- example: kindle/reference/stream/take_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  const std::vector<std::int64_t> positions{2, 0};
+  std::cout << named.take(positions).to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Order and repetition are both meaningful — the result has exactly `indices.size()` rows,
-  in the order given, with duplicates preserved.
-- An out-of-range index throws `"Shelf: index out of bounds"` — unlike
-  [`head()`](head.md)/[`tail()`](tail.md)/[`slice()`](slice.md), which clamp instead.
-- The thrown exception's `.what()` appends a native stack trace after the message text
-  shown above; examples here show only the leading message for readability.
+```text
+wed  4
+mon  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A missing value stays missing.
+
+<!-- example: kindle/reference/stream/take_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  const std::vector<std::int64_t> positions{1, 2};
+  std::cout << data.take(positions).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+1  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: there is no position 9.
+
+<!-- example: kindle/reference/stream/take_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const std::vector<std::int64_t> positions{9};
+  try {
+    std::cout << data.take(positions).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+take: Stream: index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/take_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  const std::vector<std::int64_t> positions{0};
+  try {
+    std::cout << data.take(positions).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+take: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::slice`](slice.md): a contiguous `[start, stop)` range, which clamps rather than
-  throwing on an out-of-range `stop`.
-- [`Stream::filter`](filter.md): select rows by a boolean mask instead of explicit
-  positions.
+- [`slice`](slice.md): a range of positions
+- [`filter`](filter.md): positions chosen by true and false
+- [`head`](head.md): the first positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tail.html">

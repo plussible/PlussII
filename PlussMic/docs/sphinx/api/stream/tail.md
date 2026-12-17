@@ -8,78 +8,158 @@
 ## Signature
 
 ```cpp
-Stream Stream::tail(std::int64_t n = 5) const
+pluss::kindle::Stream pluss::kindle::Stream::tail(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Returns a new stream containing the last `n` rows — the mirror of [`head()`](head.md).
-`n` is required. Same clamping behavior as `head()`: requesting more rows than exist
-clamps to the whole stream, and `n <= 0` returns an empty stream, rather than throwing.
+Gives the last `n` positions, in their original order. Use it to look at one end of a long stream; use `slice` for a range in the middle.
 
 ## Parameters
 
-**n** (`std::int64_t`, default `5`)
-
-The number of trailing rows to keep.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many positions to keep (default 5). A value larger than the length keeps everything, and a negative value keeps nothing. |
 
 ## Returns
 
-`Stream`
-    A new stream containing at most the last `n` rows.
+A new `Stream`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Take the last two rows.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Without an argument, up to five positions.
+
+<!-- example: kindle/reference/stream/tail_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.tail(2);
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::series::arange(0, 8, pluss::ScalarType::Int64));
+  std::cout << data.tail().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  40
-1  50
+0  3
+1  4
+2  5
+3  6
+4  7
 ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Call `tail()` with no argument on a stream of eight values; `n` defaults to 5.
+### Example 2
 
+A chosen number, and a number larger than the length.
+
+<!-- example: kindle/reference/stream/tail_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0}));
+#include <pluss/pluss.h>
 
-std::cout << stream.tail();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.tail(2).to_string() << "\n";
+  std::cout << data.tail(99).size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  40
-1  50
-2  60
-3  70
-4  80
+0  1
+1  5
 ptype: Series
+5
+```
+<!-- /example -->
+
+### Example 3
+
+Missing values and case labels come along.
+
+<!-- example: kindle/reference/stream/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.tail(2).to_string() << "\n";
+  const auto named = Stream(pluss::make_series({3.0, 1.0, 4.0}), std::nullopt, pluss::table::Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << named.tail(2).to_string() << "\n";
+  return 0;
+}
 ```
 
-With no argument the stream keeps its last five entries, the values 40 to 80.
+Output
 
-## Notes
+```text
+0  1
+1  NULL
+ptype: Series
+tue  1
+wed  4
+ptype: Series
+```
+<!-- /example -->
 
-- No zero-argument overload — `n` must be supplied explicitly.
-- Clamps at both ends rather than throwing, same as [`head()`](head.md).
-- Returns a new `Stream`; the receiver is unmodified.
-- The rows returned by `tail(n)` re-index from `0` in the output, same as every other
-  row-selecting method — not from the original stream's positional offset.
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/tail_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.tail().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::head`](head.md): the mirror operation, taking the first `n` rows.
-- [`Stream::slice`](slice.md): an arbitrary `[start, stop)` range instead of a fixed count
-  from the back.
+- [`head`](head.md): the first positions
+- [`slice`](slice.md): a range of positions
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tabelize.html">

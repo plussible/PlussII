@@ -8,62 +8,141 @@
 ## Signature
 
 ```cpp
-bool Slot::empty() const
+bool pluss::scribble::Slot::empty() const
 ```
 
 ## What It Does
 
-Reports whether the slot holds zero values. Shorthand for
-`size() == 0`.
+Whether there are no positions.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the slot has no values; `false` otherwise.
+A `bool`.
 
-## Examples
+## Errors
 
-Example 1. A slot with values is not empty.
+The last example shows the call on a slot declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A filled and an emptied selection.
+
+<!-- example: scribble/reference/slot/empty_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1)});
-std::cout << std::boolalpha << slot.empty();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << data.empty() << " " << data.head(0).empty() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+false true
+```
+<!-- /example -->
+
+### Example 2
+
+Missing values are still positions.
+
+<!-- example: scribble/reference/slot/empty_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0}), pluss::make_series({false}));
+  std::cout << std::boolalpha << data.empty() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-Example 2. A zero-value (but defined) slot is empty.
+### Example 3
 
+Check before reducing a filtered result.
+
+<!-- example: scribble/reference/slot/empty_3.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot(std::vector<pluss::scribble::Slot::Value>{});
-std::cout << std::boolalpha << slot.empty();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto none = data.filter(pluss::make_series({false, false, false, false, false}));
+  if (none.empty()) std::cout << "nothing to reduce\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true
+nothing to reduce
+```
+<!-- /example -->
+
+### Example 4
+
+A slot declared without a value.
+
+<!-- example: scribble/reference/slot/empty_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.empty() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "empty: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"` (via `size()`, which `empty()` calls).
-- Different from [`defined()`](defined.md): a slot can be defined and
-  empty at the same time (zero values, but still a valid handle).
+```text
+empty: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::size`](size.md): the count `empty()` checks against zero.
-- [`Slot::defined`](defined.md): checks handle validity, not value count.
+- [`size`](size.md): the number of positions
+- [`shape`](shape.md): positions and columns
+- [`count`](count.md): present values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="duplicated.html">

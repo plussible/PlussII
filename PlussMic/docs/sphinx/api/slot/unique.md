@@ -8,76 +8,137 @@
 ## Signature
 
 ```cpp
-bool Slot::unique() const noexcept
+bool pluss::scribble::Slot::unique() const noexcept
 ```
 
 ## What It Does
 
-Reports whether this `Slot` handle is the *sole owner* of its underlying
-payload — a reference-count check, not a data check.
-
-```{danger} Not about duplicate values — about shared ownership
-`unique()` does **not** ask "does this slot's data contain duplicate
-values." It asks "is this handle the only reference to its underlying
-storage," the same sense as `std::shared_ptr::use_count() == 1`. Copying a
-`Slot` (which is cheap — `Slot` shares its storage via an internal
-intrusive pointer) makes `unique()` return `false` on *both* the original
-and the copy, even though nothing about the data changed. If you're looking
-for "does this slot have any repeated values," that's
-[`distinct()`](distinct.md)/[`ndistinct()`](ndistinct.md), not this method.
-```
+Whether this handle is the only one that refers to the data. It is about sharing between handles, not about repeated values: for those use `distinct` or `duplicated`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if no other `Slot` handle currently shares this payload;
-    `false` otherwise (including when the slot is undefined).
+A `bool`.
 
-## Examples
+## Errors
 
-Example 1. A freshly constructed slot is its own sole owner.
+Raises nothing. A slot declared without a value gives `false`.
 
+## Practical Examples
+
+### Example 1
+
+A new value is held by one handle.
+
+<!-- example: scribble/reference/slot/unique_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)});
-std::cout << std::boolalpha << slot.unique();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << std::boolalpha << data.unique() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-Example 2. Copying the slot means *neither* handle is unique anymore — see
-the danger callout above.
+### Example 2
 
+A copy of the handle shares the data, so neither is the only one.
+
+<!-- example: scribble/reference/slot/unique_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)});
-auto copy = slot;
-std::cout << std::boolalpha << slot.unique() << " " << copy.unique();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const Slot second = data;
+  std::cout << std::boolalpha << data.unique() << " " << second.unique() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false false
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- See the danger callout above — this is about shared ownership, not
-  duplicate data.
-- `noexcept` — safe to call even on an undefined `Slot` (returns `false`).
+Repeated values do not matter here; `ndistinct` answers that question.
+
+<!-- example: scribble/reference/slot/unique_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({1.0, 1.0}));
+  std::cout << std::boolalpha << data.unique() << " " << data.ndistinct().to_int() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true 1
+```
+<!-- /example -->
+
+### Example 4
+
+A value declared without data is not unique, and asking does not raise.
+
+<!-- example: scribble/reference/slot/unique_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  std::cout << std::boolalpha << data.unique() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::defined`](defined.md): the other `noexcept` state check.
-- [`Slot::distinct`](distinct.md) / [`Slot::ndistinct`](ndistinct.md): what
-  to reach for when the goal is actually detecting duplicate values.
+- [`distinct`](distinct.md): each different value
+- [`duplicated`](duplicated.md): which positions repeat
+- [`ndistinct`](ndistinct.md): how many different values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="type_counts.html">

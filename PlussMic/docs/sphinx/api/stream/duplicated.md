@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Stream::duplicated
 
 [Back to Stream API Reference](../../stream_api_reference)
@@ -5,44 +7,175 @@
 ## Signature
 
 ```cpp
-Stream Stream::duplicated(bool keep_first = true, bool keep_last = false)
+pluss::kindle::Stream pluss::kindle::Stream::duplicated(bool keep_first = true, bool keep_last = false) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Marks, position by position, the values that repeat.
 
 ## Parameters
 
-**keep_first**
-
-Boolean switch that changes how this overload behaves. Read the method notes and examples to see the effect of `true` versus `false`.
-
-**keep_last**
-
-Boolean switch that changes how this overload behaves. Read the method notes and examples to see the effect of `true` versus `false`.
+| Parameter | Meaning |
+|---|---|
+| `keep_first` | True (the default) leaves the first appearance of a repeated value unmarked. |
+| `keep_last` | True leaves the last appearance unmarked (default false). |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A new `Stream` of true and false with the length of the stream.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+By default the first appearance is not marked and later ones are.
+
+<!-- example: kindle/reference/stream/duplicated_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto out = stream.duplicated();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  std::cout << data.duplicated().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  false
+1  false
+2  false
+3  true
+4  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+The switches: keep the first unmarked, the last unmarked, or mark every appearance.
+
+<!-- example: kindle/reference/stream/duplicated_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  std::cout << "keep first\n" << data.duplicated(true, false).to_string() << "\n";
+  std::cout << "keep last\n" << data.duplicated(false, true).to_string() << "\n";
+  std::cout << "keep neither\n" << data.duplicated(false, false).to_string() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+keep first
+0  false
+1  false
+2  false
+3  true
+4  false
+ptype: Series
+keep last
+0  true
+1  false
+2  false
+3  false
+4  false
+ptype: Series
+keep neither
+0  true
+1  false
+2  false
+3  true
+4  false
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Filter with the reverse of the marks to keep one of each.
+
+<!-- example: kindle/reference/stream/duplicated_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  const auto marks = data.duplicated();
+  std::cout << data.filter(marks.as_series().logical_not()).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  fig
+1  apple
+2  pear
+3  kiwi
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/duplicated_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.duplicated().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "duplicated: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+duplicated: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`repeated`](repeated.md): every value that occurs more than once
+- [`distinct`](distinct.md): each value once
+- [`freq`](freq.md): counts
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dtype.html">

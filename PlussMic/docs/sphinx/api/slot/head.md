@@ -8,94 +8,154 @@
 ## Signature
 
 ```cpp
-Slot Slot::head(std::int64_t n = 5) const
+pluss::scribble::Slot pluss::scribble::Slot::head(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Returns a new slot holding the first `n` values.
+Gives the first `n` positions, in their original order. Use it to look at one end of a long slot; use `slice` for a range in the middle.
 
 ## Parameters
 
-**n** (`std::int64_t`, default `5`)
-
-The number of leading values to keep. Clamped to `[0, size()]` — never
-throws for an out-of-range `n`.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many positions to keep (default 5). A value larger than the length keeps everything, and a negative value keeps nothing. |
 
 ## Returns
 
-`Slot`
-    A new slot with at most `n` values.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Take the first two values.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Without an argument, up to five positions.
+
+<!-- example: scribble/reference/slot/head_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto out = slot.head(2);
-std::cout << "size=" << out.size() << " vals="
-          << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(1)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::series::arange(0, 8, pluss::ScalarType::Int64));
+  std::cout << data.head() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-size=2 vals=1,2
+0  0
+1  1
+2  2
+3  3
+4  4
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Requesting more than `size()` clamps rather than throwing.
+### Example 2
 
+A chosen number, and a number larger than the length.
+
+<!-- example: scribble/reference/slot/head_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-auto out = slot.head(100);
-std::cout << out.size();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.head(2) << "\n";
+  std::cout << data.head(99).size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-3
+0  3
+1  1
+ptype: Series
+
+5
 ```
+<!-- /example -->
 
-Example 3. Call `head()` with no argument on a slot of seven cells, Series and Note mixed; `n` defaults to 5.
+### Example 3
 
+Missing values come along.
+
+<!-- example: scribble/reference/slot/head_3.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({
-    pluss::make_series(1), pluss::make_note("two"), pluss::make_series(3), pluss::make_note("four"),
-    pluss::make_series(5), pluss::make_note("six"), pluss::make_series(7)});
+#include <pluss/pluss.h>
 
-std::cout << slot.head();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.head(2) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  two
-2  3
-3  four
-4  5
-ptype: Mixed (Series, Note)
+0  3
+1  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/head_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.head() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "head: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-The first five cells come back with their kinds unchanged, so the footer still reads Mixed.
+Output
 
-## Notes
-
-- Clamps to `[0, size()]` — never throws for an out-of-range `n`, unlike
-  [`slice()`](slice.md)/[`take()`](take.md).
-- Implemented as `slice(0, clamped_n)`.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+head: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::tail`](tail.md): the mirror operation, keeping the last `n`
-  values.
-- [`Slot::slice`](slice.md): the general positional-range operation
-  `head()` is built on.
+- [`tail`](tail.md): the last positions
+- [`slice`](slice.md): a range of positions
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="gt.html">

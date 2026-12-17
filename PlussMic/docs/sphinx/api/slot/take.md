@@ -8,81 +8,194 @@
 ## Signature
 
 ```cpp
-Slot Slot::take(std::span<const std::int64_t> indices) const
+pluss::scribble::Slot pluss::scribble::Slot::take(std::span<const std::int64_t> indices) const
 ```
 
 ## What It Does
 
-Returns a new slot holding the values at each position in `indices`, in
-the order given — an arbitrary (not necessarily contiguous or sorted)
-positional selection, with repeats allowed.
+Gives the values at the positions you list, in the order you list them. A position may be repeated.
 
 ## Parameters
 
-**indices** (`std::span<const std::int64_t>`)
-
-The positions to select, in the order the result should have them.
-Repeats are allowed.
+| Parameter | Meaning |
+|---|---|
+| `indices` | The positions, counted from 0, as a `std::vector<std::int64_t>` or an array. |
 
 ## Returns
 
-`Slot`
-    A new slot with one value per entry in `indices`.
+A new `Slot`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Select positions out of order, with a repeat.
+Raises `pluss::Error` when a position is outside the slot, and when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Positions in any order, with a repeat.
+
+<!-- example: scribble/reference/slot/take_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
-std::vector<std::int64_t> picks{2, 0, 0};
-auto out = slot.take(picks);
-std::cout << "size=" << out.size() << " vals="
-          << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(1)).host<std::int64_t>()[0] << ","
-          << std::get<pluss::Series>(out.at(2)).host<std::int64_t>()[0];
-```
+#include <pluss/pluss.h>
 
-### Output
+#include <cstdint>
+#include <iostream>
+#include <vector>
 
-```text
-size=3 vals=3,1,1
-```
+using pluss::scribble::Slot;
 
-Example 2. An out-of-range index throws — unlike [`slice()`](slice.md),
-`take()` doesn't clamp.
-
-```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1)});
-try {
-  std::vector<std::int64_t> bad{10};
-  auto out = slot.take(bad);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const std::vector<std::int64_t> positions{4, 0, 0};
+  std::cout << data.take(positions) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Slot::at: index out of bounds
+0  5
+1  3
+2  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Text is taken the same way.
+
+<!-- example: scribble/reference/slot/take_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  const std::vector<std::int64_t> positions{2, 0};
+  std::cout << data.take(positions) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- No clamping and no negative-index support — every index is checked via
-  `at()`, so an out-of-range index throws
-  `"Slot::at: index out of bounds"` rather than being silently dropped or
-  clipped.
-- Order and repeats in `indices` are both preserved in the result.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  pear
+1  fig
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+A missing value stays missing.
+
+<!-- example: scribble/reference/slot/take_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  const std::vector<std::int64_t> positions{1, 2};
+  std::cout << data.take(positions) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+1  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: there is no position 9.
+
+<!-- example: scribble/reference/slot/take_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const std::vector<std::int64_t> positions{9};
+  try {
+    std::cout << data.take(positions) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+take: Slot::at: index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/take_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  const std::vector<std::int64_t> positions{0};
+  try {
+    std::cout << data.take(positions) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+take: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::slice`](slice.md): a contiguous-range selection that clamps
-  instead of throwing.
+- [`slice`](slice.md): a range of positions
+- [`filter`](filter.md): positions chosen by true and false
+- [`head`](head.md): the first positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tail.html">

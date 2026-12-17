@@ -1941,6 +1941,20 @@ pluss::Note Slot::as_note() const try { return tabelize().as_note(); } catch (co
 pluss::Timeline Slot::as_timeline() const try { return tabelize().as_timeline(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 pluss::Duration Slot::as_duration() const try { return tabelize().as_duration(); } catch (const pluss::Error& e) { pluss::mic::rethrow_as(e, "Slot"); }
 
+namespace {
+// A slot whose cells are all missing still has a kind: the column of that kind with every entry missing.
+pluss::table::Shelf missing_column_(SlotKind kind, std::int64_t n) {
+  const auto none = pluss::series::zeros({n}, pluss::codem::ScalarType::Bool);
+  if (kind == SlotKind::Note) {
+    return pluss::table::Shelf(pluss::make_note(std::vector<std::string>(static_cast<std::size_t>(n))), none);
+  }
+  const std::vector<std::int64_t> ticks(static_cast<std::size_t>(n), 0);
+  if (kind == SlotKind::Timeline) return pluss::table::Shelf(pluss::timeline::from_epoch(ticks, {n}, "UTC"), none);
+  if (kind == SlotKind::Duration) return pluss::table::Shelf(pluss::duration::nanos(ticks, {n}), none);
+  return pluss::table::Shelf(pluss::series::zeros({n}, pluss::codem::ScalarType::Float64), none);
+}
+}  // namespace
+
 pluss::table::Shelf Slot::tabelize() const try {
   PLUSS_CHECK(defined(), "Slot: undefined handle");
   if (state() == CellKind::Empty) {
@@ -1948,6 +1962,9 @@ pluss::table::Shelf Slot::tabelize() const try {
     if (kind() == SlotKind::Series) return pluss::table::Shelf(pluss::series::zeros({0}, pluss::codem::ScalarType::Float64));
     return pluss::table::Shelf(pluss::make_note(std::vector<std::string>{}));
   }
+  if (state() == CellKind::Null) return missing_column_(kind(), size());
+  PLUSS_CHECK(state() != CellKind::Mixed,
+              "Slot::tabelize: a mixed slot has no single column type; take the cells of one kind first");
   if (auto packed = impl_ref_().compact_shelf()) return *packed;
   return slot_family_shelf_raw(*this, state(), "Slot::tabelize");
 } catch (const pluss::Error& e) {

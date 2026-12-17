@@ -8,87 +8,165 @@
 ## Signature
 
 ```cpp
-Stream Stream::distinct(DistinctOptions options = {}) const
+pluss::kindle::Stream pluss::kindle::Stream::distinct(pluss::kindle::DistinctOptions options = {}) const
 ```
-
-### `DistinctOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `dropnull` | `bool` | `true` |
 
 ## What It Does
 
-Returns a new stream containing each distinct value from the receiver exactly once. By
-default (`dropnull=true`), `NULL` is excluded from the result even if it appears in the
-source; set `dropnull=false` to include a single `NULL` entry when the source has at least
-one.
+Gives each different value once. Use `freq` when you also want the counts, and `ndistinct` for the number alone.
 
 ## Parameters
 
-**options** (`DistinctOptions`, defaults to `{}`)
+| Parameter | Meaning |
+|---|---|
+| `options` | `pluss::kindle::DistinctOptions`, listed below. |
 
-`dropnull` (default `true`) controls whether a `NULL` value counts as one of the
-distinct values in the result.
+## Options
+
+| Field | Type | Default | Effect |
+|---|---|---|---|
+| `dropnull` | `bool` | `true` | False keeps one entry for the missing values. |
 
 ## Returns
 
-`Stream`
-    A new stream with one row per distinct value found in the receiver.
+A new `Stream` with one position for each different value.
 
-## Examples
+## Errors
 
-Example 1. Default behavior: `NULL` excluded, duplicates collapsed.
+Raises `pluss::Error` when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The first appearance of each value, in order of appearance.
+
+<!-- example: kindle/reference/stream/distinct_1.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, true, true, true, false});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 2.0, 3.0, 1.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.distinct();
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  std::cout << data.distinct().to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-ptype: Series
+0  fig
+1  apple
+2  pear
+3  kiwi
+ptype: Note
 ```
+<!-- /example -->
 
-Example 2. `dropnull=false` includes a single `NULL` entry as one of the distinct values.
+### Example 2
 
+Missing values are dropped by default; `dropnull = false` keeps one.
+
+<!-- example: kindle/reference/stream/distinct_2.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, true, true, true, false});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 2.0, 3.0, 1.0}), mask);
+#include <pluss/pluss.h>
 
-std::cout << stream.distinct(pluss::kindle::DistinctOptions{.dropnull = false});
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.distinct().to_string() << "\n";
+  pluss::kindle::DistinctOptions options;
+  options.dropnull = false;
+  std::cout << data.distinct(options).to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  NULL
+0  3
+1  4
+2  1
+ptype: Series
+0  3
+1  NULL
+2  4
+3  1
 ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `NULL` is excluded by default; even when included via `dropnull=false`, every `NULL`
-  source value collapses into a single distinct `NULL` entry, not one per occurrence.
-- The result's own kind matches the receiver's kind.
-- For just the *count* of distinct values rather than the values themselves, use
-  [`ndistinct()`](ndistinct.md).
+The number of different values is the size of the result, or `ndistinct`.
+
+<!-- example: kindle/reference/stream/distinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.distinct().size() << "\n";
+  std::cout << data.ndistinct().to_int() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+4
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a stream declared without a value cannot be used.
+
+<!-- example: kindle/reference/stream/distinct_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.distinct().to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "distinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+distinct: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::ndistinct`](ndistinct.md): the count of distinct values, as a one-element
-  stream.
-- [`Stream::freq`](freq.md): distinct values paired with their occurrence counts.
-- [`Stream::dropnull`](dropnull.md): removes `NULL` rows without deduplicating.
+- [`ndistinct`](ndistinct.md): how many different values
+- [`freq`](freq.md): values with their counts
+- [`duplicated`](duplicated.md): which positions repeat
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="describe.html">

@@ -1269,12 +1269,14 @@ ShelfView Shelf::view(std::int64_t start, std::int64_t stop, bool render) const 
 }
 
 ShelfView Shelf::top(std::int64_t n, bool render) const {
+  PLUSS_CHECK(n >= 0, "Shelf::top: n must be >= 0");
   const auto clipped = std::clamp<std::int64_t>(n, 0, size());
   auto out = arrange(false, true).slice(0, clipped);
   return ShelfView(std::move(out), render, "top");
 }
 
 ShelfView Shelf::bottom(std::int64_t n, bool render) const {
+  PLUSS_CHECK(n >= 0, "Shelf::bottom: n must be >= 0");
   const auto clipped = std::clamp<std::int64_t>(n, 0, size());
   auto out = arrange(true, true).slice(0, clipped);
   return ShelfView(std::move(out), render, "bottom");

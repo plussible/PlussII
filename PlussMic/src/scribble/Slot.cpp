@@ -1562,6 +1562,8 @@ pluss::table::Shelf slot_family_shelf(const Slot& slot,
   PLUSS_CHECK(slot.defined(), "Slot: undefined handle");
   PLUSS_CHECK(detail::slot_state(slot) == required_kind,
               std::string(where) + ": slot kind must be " + slot_kind_name(required_kind));
+  PLUSS_CHECK(required_kind != CellKind::Mixed,
+              std::string(where) + ": a mixed slot holds more than one kind of value; take the cells of one kind first");
   return slot.tabelize();
 }
 

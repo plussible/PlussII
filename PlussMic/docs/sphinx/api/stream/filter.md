@@ -8,100 +8,155 @@
 ## Signature
 
 ```cpp
-Stream Stream::filter(const pluss::Series& bool_mask) const
+pluss::kindle::Stream pluss::kindle::Stream::filter(const pluss::Series& bool_mask) const
+pluss::kindle::Stream pluss::kindle::Stream::filter(const pluss::table::Shelf& bool_mask) const
 ```
 
 ## What It Does
 
-Returns a new stream containing only the rows where `bool_mask` is `true`, in original
-order. `bool_mask` is a raw `pluss::Series`, not a `Stream` — a common pattern is deriving
-it from another `Stream`'s boolean result (e.g. [`notnull()`](notnull.md)) via
-[`as_series()`](as_series.md).
+Keeps the positions whose mask entry is true.
 
 ## Parameters
 
-**bool_mask** (`const pluss::Series&`)
-
-A boolean mask, same length as the stream. `true` keeps the row; `false` drops it.
+| Parameter | Meaning |
+|---|---|
+| `bool_mask` | One true or false for each position, as a `pluss::Series` or a `pluss::table::Shelf`. |
 
 ## Returns
 
-`Stream`
-    A new stream containing only the rows where `bool_mask` is `true`.
+A new `Stream`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Filter with an explicit boolean mask.
+Raises `pluss::Error` when the mask length differs from the stream length, and when the stream was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A mask written out.
+
+<!-- example: kindle/reference/stream/filter_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-auto mask = pluss::make_series(std::vector<bool>{true, false, true});
+#include <pluss/pluss.h>
 
-std::cout << stream.filter(mask);
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Stream;
 
-```text
-0  10
-1  30
-ptype: Series
-```
-
-Example 2. Combine with [`notnull()`](notnull.md) and [`as_series()`](as_series.md) to
-drop `NULL` rows manually — the same effect as [`dropnull()`](dropnull.md), spelled out
-explicitly.
-
-```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true});
-auto stream = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}), mask);
-
-std::cout << stream.filter(stream.notnull().as_series());
-```
-
-### Output
-
-```text
-0  1
-1  3
-ptype: Series
-```
-
-Example 3. A mask whose length doesn't match the stream's length throws.
-
-```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
-auto short_mask = pluss::make_series(std::vector<bool>{true, false});
-
-try {
-  auto out = stream.filter(short_mask);
-} catch (const pluss::Error& e) {
-  std::cout << std::string_view(e.message()).substr(0, 39);
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto keep = pluss::make_series({true, false, true, false, true});
+  std::cout << data.filter(keep).to_string() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::filter: bool mask length mismatc
+0  3
+1  4
+2  5
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+The mask may also be a `Shelf` column.
+
+<!-- example: kindle/reference/stream/filter_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto keep = pluss::table::Shelf(pluss::make_series({false, true, true, false, false}));
+  std::cout << data.filter(keep).to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `bool_mask` must be a raw `pluss::Series`, not a `Stream` — pull one out of a boolean
-  `Stream` result with [`as_series()`](as_series.md), as in Example 2.
-- Length mismatch throws immediately; see Example 3.
-- Note the result at Example 2 shows `mask=yes` — the resulting stream still carries its own
-  validity mask (now all-valid, since the `NULL` rows were removed), distinct from the
-  boolean filter mask that selected them.
+```text
+0  1
+1  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A kept position that was missing stays missing.
+
+<!-- example: kindle/reference/stream/filter_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  const auto keep = pluss::make_series({true, true, false, false, true});
+  std::cout << data.filter(keep).to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  3
+1  NULL
+2  NULL
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the mask needs one entry for each position.
+
+<!-- example: kindle/reference/stream/filter_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto keep = pluss::make_series({true, false});
+  try {
+    std::cout << data.filter(keep).to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "filter: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+filter: Stream::filter: bool mask length mismatch
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::dropnull`](dropnull.md): the direct shorthand for the notnull-filter pattern in
-  Example 2.
-- [`Stream::take`](take.md): select rows by explicit position instead of a boolean mask.
-- [`Stream::isnull`](isnull.md) / [`Stream::notnull`](notnull.md): common sources of the
-  mask this method consumes.
+- [`take`](take.md): chosen positions
+- [`put`](put.md): replace values where a mask is true
+- [`dropnull`](dropnull.md): remove missing values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillposinf.html">

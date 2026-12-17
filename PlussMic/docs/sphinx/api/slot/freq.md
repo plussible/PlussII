@@ -8,77 +8,169 @@
 ## Signature
 
 ```cpp
-Slot Slot::freq(pluss::kindle::FreqOptions options = {}) const
+pluss::scribble::Slot pluss::scribble::Slot::freq(pluss::kindle::FreqOptions options = {}) const
 ```
 
 ## What It Does
 
-Returns a new slot where each value is replaced by its **frequency
-count** — how many times each distinct value occurs, sorted by descending
-frequency.
+Counts how often each value occurs and gives the counts, most frequent first. A slot carries no case labels, so the result holds the counts alone; use a `Stream` when you need each count next to its value.
 
 ## Parameters
 
-**options** (`pluss::kindle::FreqOptions`, optional)
+| Parameter | Meaning |
+|---|---|
+| `options` | `pluss::kindle::FreqOptions`, listed below. |
 
-`{std::int64_t top = 0, bool dropnull = true}` — `top` limits the
-result to the `top` most frequent values (`0` means no limit);
-`dropnull` controls whether nulls are excluded before counting.
+## Options
+
+| Field | Type | Default | Effect |
+|---|---|---|---|
+| `top` | `std::int64_t` | `0` | Keep only this many of the most frequent values; 0 keeps all. |
+| `dropnull` | `bool` | `true` | False counts the missing values as a value. |
 
 ## Returns
 
-`Slot`
-    A new `Series[int64]` slot holding one count per distinct value, most
-    frequent first.
+A new `Slot` of counts.
 
-## Examples
+## Errors
 
-Example 1. A repeated value's count sorts before the singleton's.
+Raises `pluss::Error` when the slot was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Counts of every value.
+
+<!-- example: scribble/reference/slot/freq_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(1), pluss::make_series(2)});
-auto out = slot.freq();
-std::cout << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0] << " "
-          << std::get<pluss::Series>(out.at(1)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  std::cout << data.freq() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2 1
+0  2
+1  1
+2  1
+3  1
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Limit to the single most frequent value's count via `top`.
+### Example 2
 
+`top` keeps only the most frequent ones.
+
+<!-- example: scribble/reference/slot/freq_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(1), pluss::make_series(2)});
-pluss::kindle::FreqOptions options;
-options.top = 1;
-auto out = slot.freq(options);
-std::cout << "size=" << out.size() << " val=" << std::get<pluss::Series>(out.at(0)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_note({"fig", "apple", "pear", "fig", "kiwi"}));
+  pluss::kindle::FreqOptions options;
+  options.top = 2;
+  std::cout << data.freq(options) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-size=1 val=2
+0  2
+1  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+`dropnull = false` counts the missing values too.
+
+<!-- example: scribble/reference/slot/freq_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.freq() << "\n";
+  pluss::kindle::FreqOptions options;
+  options.dropnull = false;
+  std::cout << data.freq(options) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns the counts, not the distinct values themselves — pair with
-  [`distinct()`](distinct.md) if both are needed, in the same
-  descending-frequency order.
-- Bridges through [`kindelize()`](kindelize.md) internally — requires the
-  slot to be stream-compatible.
-- Requires the slot to be defined — an undefined `Slot` throws
-  `"Slot: undefined handle"`.
+```text
+0  1
+1  1
+2  1
+ptype: Series
+
+0  2
+1  1
+2  1
+3  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/freq_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.freq() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "freq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+freq: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Slot::distinct`](distinct.md): the distinct values these counts
-  correspond to.
-- [`Slot::ndistinct`](ndistinct.md): the total distinct-value count.
+- [`distinct`](distinct.md): the values without counts
+- [`ndistinct`](ndistinct.md): how many different values
+- [`mode`](mode.md): the most frequent value
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fold.html">

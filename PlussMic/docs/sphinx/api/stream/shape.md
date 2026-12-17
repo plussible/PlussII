@@ -8,70 +8,142 @@
 ## Signature
 
 ```cpp
-std::pair<std::int64_t, std::int64_t> Stream::shape() const
+std::pair<std::int64_t, std::int64_t> pluss::kindle::Stream::shape() const
 ```
 
 ## What It Does
 
-Returns `(size(), 1)` — the row count paired with a fixed column count of `1`, since a
-`Stream` is always exactly one column. The second element never varies; it exists so
-`shape()` reads consistently alongside `Catalog::shape()` (`(nrecords, nkeys)`), where the
-second element is meaningful.
+The number of positions and the number of columns, which is always 1.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::pair<std::int64_t, std::int64_t>`
-    `{row_count, 1}`.
+A `std::pair<std::int64_t, std::int64_t>`.
 
-## Examples
+## Errors
 
-Example 1. Shape of a plain numeric stream.
+The last example shows the call on a stream declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Positions and one column.
+
+<!-- example: kindle/reference/stream/shape_1.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0}));
+#include <pluss/pluss.h>
 
-auto [rows, cols] = stream.shape();
-std::cout << "(" << rows << ", " << cols << ")";
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto [rows, columns] = data.shape();
+  std::cout << rows << " x " << columns << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-(3, 1)
+5 x 1
 ```
+<!-- /example -->
 
-Example 2. The second element is always `1`, regardless of payload kind or size.
+### Example 2
 
+Missing values are still positions.
+
+<!-- example: kindle/reference/stream/shape_2.cpp -->
 ```cpp
-auto stream = pluss::kindle::Stream(pluss::make_note({"a", "b", "c", "d", "e"}));
+#include <pluss/pluss.h>
 
-auto [rows, cols] = stream.shape();
-std::cout << "(" << rows << ", " << cols << ")";
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << data.shape().first << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-(5, 1)
+5
+```
+<!-- /example -->
+
+### Example 3
+
+An empty selection has no positions.
+
+<!-- example: kindle/reference/stream/shape_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  const auto none = data.head(0);
+  std::cout << none.shape().first << " x " << none.shape().second << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined stream ([`defined()`](defined.md)); throws `"Stream: undefined
-  handle"` otherwise.
-- The first element always equals [`size()`](size.md)/[`nrecords()`](nrecords.md); the
-  second is always `1`.
+```text
+0 x 1
+```
+<!-- /example -->
+
+### Example 4
+
+A stream declared without a value.
+
+<!-- example: kindle/reference/stream/shape_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const Stream data;
+  try {
+    std::cout << data.shape().first << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shape: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shape: Stream: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Stream::size`](size.md) / [`Stream::nrecords`](nrecords.md): the row count alone, as a
-  scalar rather than a pair.
-- [`Catalog::shape`](../catalog/shape.md): the collection-level analog, where the second
-  element (key count) actually varies.
+- [`size`](size.md): the number of positions
+- [`empty`](empty.md): whether there are none
+- [`count`](count.md): present values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="select.html">

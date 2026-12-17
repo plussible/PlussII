@@ -162,4 +162,10 @@ if(Catch2_FOUND)
   )
   target_link_libraries(plussmic_single_value_spread_tests PRIVATE PlussMic Catch2::Catch2WithMain)
   add_test(NAME plussmic_single_value_spread COMMAND plussmic_single_value_spread_tests)
+  # An all-missing column can become a Shelf; a mixed one is refused by name.
+  add_executable(plussmic_slot_missing_tabelize_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/slot_missing_tabelize_tests.cpp
+  )
+  target_link_libraries(plussmic_slot_missing_tabelize_tests PRIVATE PlussMic Catch2::Catch2WithMain)
+  add_test(NAME plussmic_slot_missing_tabelize COMMAND plussmic_slot_missing_tabelize_tests)
 endif()

@@ -1,75 +1,294 @@
+<!-- pluss-hand-authored -->
+
 # Slot::rank
 
 [Back to Slot API Reference](../../slot_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Slot Slot::rank(pluss::table::RankTieRule ties = pluss::table::RankTieRule::Average, pluss::table::RankNullRule nulls = pluss::table::RankNullRule::Keep, bool ascending = true, bool percentage = false)
-
-Slot Slot::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending, bool percentage, const Policy::Kinds& kinds)
+pluss::scribble::Slot pluss::scribble::Slot::rank(pluss::table::RankTieRule ties = pluss::table::RankTieRule::Average, pluss::table::RankNullRule nulls = pluss::table::RankNullRule::Keep, bool ascending = true, bool percentage = false) const
+pluss::scribble::Slot pluss::scribble::Slot::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending, bool percentage, const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives each value its place in sorted order, starting at 1.
 
 ## Parameters
 
-**ties**
-
-Tie policy for equal values: `Average`, `Lowest`, `Highest`, `First`, or `Dense`.
-
-**nulls**
-
-Null ranking policy: `Keep` leaves null ranks missing, `Top` ranks them first, and `Bottom` ranks them last.
-
-**ascending**
-
-Boolean switch that changes how this overload behaves. Read the method notes and examples to see the effect of `true` versus `false`.
-
-**percentage**
-
-When `true`, divide each rank by the number of ranked observations.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `ties` | What equal values get: `Average` (default) the mean of their places, `Lowest`, `Highest`, `First` in order of appearance, or `Dense` with no gaps between places. From `pluss::table::RankTieRule`. |
+| `nulls` | Where missing values go: `Keep` (default) leaves them missing, `Top` ranks them first, `Bottom` last. From `pluss::table::RankNullRule`. |
+| `ascending` | True (the default) gives place 1 to the smallest. |
+| `percentage` | True divides the places by the number ranked. |
+| `kinds` | Which cells of a mixed slot take part: `pluss::scribble::Policy::series_only` for the numbers, `pluss::scribble::Policy::note_only` for the text. A mixed slot without it is refused. The other cells come back missing. |
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+A new `Slot` of places with the length of the slot.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the slot was declared without a value. A mixed slot without a `Policy` is refused.
 
+## Practical Examples
+
+### Example 1
+
+The default: equal values share the average of their places.
+
+<!-- example: scribble/reference/slot/rank_1.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.rank();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.rank() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  3
+1  1.5
+2  4
+3  1.5
+4  5
+ptype: Series
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Every tie rule.
+
+<!-- example: scribble/reference/slot/rank_2.cpp -->
 ```cpp
-auto slot = pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)});
+#include <pluss/pluss.h>
 
-auto out = slot.rank();
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << "Average\n" << data.rank(pluss::table::RankTieRule::Average) << "\n";
+  std::cout << "Lowest\n" << data.rank(pluss::table::RankTieRule::Lowest) << "\n";
+  std::cout << "Highest\n" << data.rank(pluss::table::RankTieRule::Highest) << "\n";
+  std::cout << "First\n" << data.rank(pluss::table::RankTieRule::First) << "\n";
+  std::cout << "Dense\n" << data.rank(pluss::table::RankTieRule::Dense) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+Average
+0  3
+1  1.5
+2  4
+3  1.5
+4  5
+ptype: Series
+
+Lowest
+0  3
+1  1
+2  4
+3  1
+4  5
+ptype: Series
+
+Highest
+0  3
+1  2
+2  4
+3  2
+4  5
+ptype: Series
+
+First
+0  3
+1  1
+2  4
+3  2
+4  5
+ptype: Series
+
+Dense
+0  2
+1  1
+2  3
+3  1
+4  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+What happens to missing values: keep them missing, or rank them first or last.
+
+<!-- example: scribble/reference/slot/rank_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}), pluss::make_series({true, false, true, true, false}));
+  std::cout << "Keep\n" << data.rank(pluss::table::RankTieRule::Average, pluss::table::RankNullRule::Keep) << "\n";
+  std::cout << "Top\n" << data.rank(pluss::table::RankTieRule::Average, pluss::table::RankNullRule::Top) << "\n";
+  std::cout << "Bottom\n" << data.rank(pluss::table::RankTieRule::Average, pluss::table::RankNullRule::Bottom) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+Keep
+0  2
+1  NULL
+2  3
+3  1
+4  NULL
+ptype: Series
+
+Top
+0  4
+1  1.5
+2  5
+3  3
+4  1.5
+ptype: Series
+
+Bottom
+0  2
+1  4.5
+2  3
+3  1
+4  4.5
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+Descending order, then places as fractions of the count.
+
+<!-- example: scribble/reference/slot/rank_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}));
+  std::cout << data.rank(pluss::table::RankTieRule::Average, pluss::table::RankNullRule::Keep, false) << "\n";
+  std::cout << data.rank(pluss::table::RankTieRule::Average, pluss::table::RankNullRule::Keep, true, true) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  3
+1  4.5
+2  2
+3  4.5
+4  1
+ptype: Series
+
+0  0.6
+1  0.3
+2  0.8
+3  0.3
+4  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+A mixed slot is ranked one kind at a time.
+
+<!-- example: scribble/reference/slot/rank_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const auto mixed = Slot::mix({3.0, "fig", 1.0, "apple", 4.0});
+  std::cout << mixed.rank(pluss::table::RankTieRule::Average, pluss::table::RankNullRule::Keep, true, false, pluss::scribble::Policy::series_only) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2
+1  NULL
+2  1
+3  NULL
+4  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a slot declared without a value cannot be used.
+
+<!-- example: scribble/reference/slot/rank_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Slot;
+
+int main() {
+  const Slot data;
+  try {
+    std::cout << data.rank() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rank: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rank: Slot: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`sort`](sort.md): the values in order
+- [`top`](top.md): the largest values
+- [`bottom`](bottom.md): the smallest values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rand.html">
