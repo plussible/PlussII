@@ -935,6 +935,8 @@ WAIVED_DTYPES = {
 
 # Known differences that are torch quirks or precision choices, not Series bugs: (op, regex over "case: message", reason).
 EXPECTED = [
+    ("gelu", r"torch nan, Series inf", "gelu(inf): torch gives NaN on x86; the limit (and Series) is inf"),
+    ("angle", r"torch np\.float64\(3\.14159\d*\), Series np\.float64\(0\.0\)", "angle(-0.0): torch on x86 Linux gives pi, on other machines 0, as Series does everywhere"),
     ("gcd", r"torch -2, Series 2", "gcd with the smallest int32: torch on Linux returns -2, a greatest common divisor is not negative"),
     ("cosh|exp|sinh|div", r"complex\d+ (edge|edge_x_edge).*nan pattern", "non-finite complex arithmetic: torch and Series pick different infinity/NaN conventions"),
     ("pow_s", r"edge.*'s': -0.5.*nan pattern", "pow(-inf, -0.5): torch takes the rsqrt path (NaN); Series follows C99 (0)"),

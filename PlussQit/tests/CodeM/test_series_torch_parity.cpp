@@ -315,3 +315,13 @@ TEST_CASE("series parity: integer casts wrap, float64 logsumexp keeps its precis
   const auto r = x.logsumexp(0).host<double>();
   REQUIRE(std::abs(r[0] - std::log(std::exp(0.1) + std::exp(0.4))) < 1e-14);
 }
+
+TEST_CASE("series parity: Y Bessel functions of integer order are infinite at zero", "[series][parity]") {
+  const auto zero = pluss::make_series(std::vector<double>{0.0});
+  for (const double order : {0.0, 1.0, 2.0, -2.0}) {
+    const double y = zero.bessely(order).host<double>()[0];
+    REQUIRE(std::isinf(y));
+    REQUIRE(y < 0.0);
+  }
+  REQUIRE(zero.bessely(-1.0).host<double>()[0] > 0.0);
+}

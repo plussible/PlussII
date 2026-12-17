@@ -3208,6 +3208,11 @@ static Series bessel_impl(const Series& self, double order, std::string_view kin
       if (std::abs(nu - rounded) <= 1e-12 &&
           rounded >= static_cast<double>(std::numeric_limits<int>::min()) &&
           rounded <= static_cast<double>(std::numeric_limits<int>::max())) {
+        // the pole at zero is set here: not every C library returns an infinity for it
+        if (x == 0.0) {
+          const bool odd_negative = rounded < 0.0 && std::fmod(rounded, 2.0) != 0.0;
+          return odd_negative ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity();
+        }
         return ::yn(static_cast<int>(rounded), x);
       }
       if (std::isnan(x) || x < 0.0) return std::numeric_limits<double>::quiet_NaN();
