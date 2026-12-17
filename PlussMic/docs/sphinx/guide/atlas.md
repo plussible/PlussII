@@ -8,7 +8,7 @@ An `Atlas` holds several `DataFrame`s of identical shape as one object: folds of
 
 ## How it works
 
-An Atlas is a *strict cube*: every frame has the same number of rows and the same feature names in the same order, and the frames are addressed by a depth label (`loc("fold2")`) or a position. `map_frames` applies a table transformation to every frame and `aggregate_depth` sees all frames at once to produce one row per frame. If your pieces differ in size (train, validation and test splits, products that come and go), use an `Archive`, the Kindle model's version, on the [Kindle page](kindle_streams_archives.md).
+An Atlas is a *strict cube*: every frame has the same number of rows, the same case labels and the same feature names in the same order, and the frames are addressed by a depth label (`loc("fold2")`) or a position. `map_frames` applies a table transformation to every frame and `aggregate_depth` sees all frames at once to produce one row per frame. If your pieces differ in size (train, validation and test splits, products that come and go), use an `Archive`, the Kindle model's version, on the [Kindle page](kindle_streams_archives.md).
 
 ## Cross-validation
 
@@ -34,7 +34,9 @@ int main() {
 
   // 1. An Atlas needs frames of identical shape: four folds of three rows each.
   std::vector<DataFrame> parts;
-  for (std::int64_t k = 0; k < folds; ++k) parts.push_back(data.slice(k * per_fold, (k + 1) * per_fold));
+  // Every frame of an Atlas carries the same case labels, so the rows of each fold are numbered from 0.
+  const Shelf rows(pluss::series::arange(0, per_fold, ScalarType::Int64));
+  for (std::int64_t k = 0; k < folds; ++k) parts.push_back(data.slice(k * per_fold, (k + 1) * per_fold).labels().set(rows));
   Atlas atlas(parts, Shelf(pluss::make_note({"fold0", "fold1", "fold2", "fold3"})));
   std::cout << "folds " << atlas.depth() << " of " << atlas.ncases() << " rows each\n";
 
@@ -69,13 +71,13 @@ Output
 
 ```text
 folds 4 of 3 rows each
-held out fold0: intercept 1.91928, slope 0.50932, MAE 0.46975
-held out fold1: intercept 1.74762, slope 0.506927, MAE 0.347825
-held out fold2: intercept 1.73872, slope 0.514216, MAE 0.509498
-held out fold3: intercept 1.79317, slope 0.5068, MAE 0.254655
-cross-validated MAE 0.395432 +/- 0.11636 (noise level 0.4)
+held out fold0: intercept 1.63753, slope 0.534051, MAE 0.319748
+held out fold1: intercept 1.94716, slope 0.488644, MAE 0.615392
+held out fold2: intercept 1.8931, slope 0.491661, MAE 0.335461
+held out fold3: intercept 1.72478, slope 0.529722, MAE 0.381267
+cross-validated MAE 0.412967 +/- 0.137451 (noise level 0.4)
 ```
-The Atlas needs four frames of exactly three rows, which the program builds with `slice`. For each fold the fitted intercepts and slopes agree closely (about `1.7` to `1.9` and `0.51`), which is the first sign that the model is stable. The held-out errors range from `0.25` to `0.51` and average `0.395 +/- 0.116`, close to the noise level `0.4` that generated the data: the cross-validated error of a correct model is the noise.
+The Atlas needs four frames of exactly three rows, which the program builds with `slice`. For each fold the fitted intercepts and slopes agree closely (intercepts from `1.6` to `1.9`, slopes from `0.49` to `0.53`), which is the first sign that the model is stable. The held-out errors range from `0.32` to `0.62` and average `0.413 +/- 0.137`, close to the noise level `0.4` that generated the data: the cross-validated error of a correct model is the noise.
 
 ## Monthly exports
 

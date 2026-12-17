@@ -19,7 +19,9 @@ int main() {
 
   // 1. An Atlas needs frames of identical shape: four folds of three rows each.
   std::vector<DataFrame> parts;
-  for (std::int64_t k = 0; k < folds; ++k) parts.push_back(data.slice(k * per_fold, (k + 1) * per_fold));
+  // Every frame of an Atlas carries the same case labels, so the rows of each fold are numbered from 0.
+  const Shelf rows(pluss::series::arange(0, per_fold, ScalarType::Int64));
+  for (std::int64_t k = 0; k < folds; ++k) parts.push_back(data.slice(k * per_fold, (k + 1) * per_fold).labels().set(rows));
   Atlas atlas(parts, Shelf(pluss::make_note({"fold0", "fold1", "fold2", "fold3"})));
   std::cout << "folds " << atlas.depth() << " of " << atlas.ncases() << " rows each\n";
 

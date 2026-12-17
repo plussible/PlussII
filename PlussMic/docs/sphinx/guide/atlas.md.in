@@ -6,7 +6,7 @@ An `Atlas` holds several `DataFrame`s of identical shape as one object: folds of
 
 ## How it works
 
-An Atlas is a *strict cube*: every frame has the same number of rows and the same feature names in the same order, and the frames are addressed by a depth label (`loc("fold2")`) or a position. `map_frames` applies a table transformation to every frame and `aggregate_depth` sees all frames at once to produce one row per frame. If your pieces differ in size (train, validation and test splits, products that come and go), use an `Archive`, the Kindle model's version, on the [Kindle page](kindle_streams_archives.md).
+An Atlas is a *strict cube*: every frame has the same number of rows, the same case labels and the same feature names in the same order, and the frames are addressed by a depth label (`loc("fold2")`) or a position. `map_frames` applies a table transformation to every frame and `aggregate_depth` sees all frames at once to produce one row per frame. If your pieces differ in size (train, validation and test splits, products that come and go), use an `Archive`, the Kindle model's version, on the [Kindle page](kindle_streams_archives.md).
 
 ## Cross-validation
 
@@ -14,7 +14,7 @@ Twelve noisy observations of a line, shuffled with a fixed seed and cut into fou
 
 @@example atlas_cross_validation.cpp@@
 
-The Atlas needs four frames of exactly three rows, which the program builds with `slice`. For each fold the fitted intercepts and slopes agree closely (about `1.7` to `1.9` and `0.51`), which is the first sign that the model is stable. The held-out errors range from `0.25` to `0.51` and average `0.395 +/- 0.116`, close to the noise level `0.4` that generated the data: the cross-validated error of a correct model is the noise.
+The Atlas needs four frames of exactly three rows, which the program builds with `slice`. For each fold the fitted intercepts and slopes agree closely (intercepts from `1.6` to `1.9`, slopes from `0.49` to `0.53`), which is the first sign that the model is stable. The held-out errors range from `0.32` to `0.62` and average `0.413 +/- 0.137`, close to the noise level `0.4` that generated the data: the cross-validated error of a correct model is the noise.
 
 ## Monthly exports
 
