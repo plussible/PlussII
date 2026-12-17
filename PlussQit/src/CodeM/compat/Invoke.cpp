@@ -77,7 +77,7 @@ using special::igamma_p_scalar;
 
 static Series special_cuda_(native::cuda::Special op, const Series& x, ScalarType dt, double p = 0.0,
                             const Series* y = nullptr);
-static Series integer_cuda_(native::cuda::Integer op, const Series& aa, const Series& bb);
+static Series integer_gpu_(native::Integer op, const Series& aa, const Series& bb);
 static void require_host_(const Series& s, std::string_view op);
 
 
@@ -1403,11 +1403,13 @@ static ScalarType special_real_dtype_for_(const Series& s) {
   return is_floating_dtype(s.scalar_type()) ? s.scalar_type() : ScalarType::Float64;
 }
 
-// Two integer Series on a CUDA device, broadcast, computed there as int64.
-static Series integer_cuda_(native::cuda::Integer op, const Series& aa, const Series& bb) {
+// Two broadcast integer Series on a GPU, computed there as int64.
+static Series integer_gpu_(native::Integer op, const Series& aa, const Series& bb) {
   const Series x = aa.contiguous(), y = bb.contiguous();
-  Series out = pluss::codem::factory::empty(x.sizes(), ScalarType::Int64, Platform::CUDA);
-  PLUSS_CHECK(native::cuda::run_integer(op, x, y, out), "integer function: CUDA kernel refused the operands");
+  Series out = pluss::codem::factory::empty(x.sizes(), ScalarType::Int64, x.platform());
+  const bool ran = x.platform() == Platform::CUDA ? native::cuda::run_integer(op, x, y, out)
+                                                   : native::mps::run_integer(op, x, y, out);
+  PLUSS_CHECK(ran, "integer function: the GPU kernel refused the operands");
   return out;
 }
 
@@ -3615,10 +3617,92 @@ static Series unwrap_impl(const Series& self, double discont = kPi, std::int64_t
   return out;
 }
 
+// cplxpair on a GPU: the same pairing, found by sorting. Values within tolerance of each other in their real part form
+// one cluster; inside a cluster the i-th value below the real axis is matched with the i-th one above it.
+static Series cplxpair_gpu_(const Series& self) {
+  const Platform where = self.platform();
+  const ScalarType work = where == Platform::MPS ? ScalarType::Float32 : ScalarType::Float64;
+  const Series flat = self.detach().flatten(0, -1).contiguous();
+  const std::int64_t n = flat.numel();
+  const Series re = flat.real().contiguous().to(work).contiguous(), im = flat.imag().contiguous().to(work).contiguous();
+  const Series magnitude = re.hypot(im).clamp_min(1.0).contiguous();
+  const double eps = 100.0 * std::numeric_limits<double>::epsilon();
+  const auto places = [](const Series& mask) {
+    const std::int64_t count = [&] {
+      const ::pluss::detail::ResultRead size;  // how many are chosen, which shapes the index
+      return mask.to(ScalarType::Int64).sum().item<std::int64_t>();
+    }();
+    return ops_internal::nonzero(mask).reshape({count}).to(ScalarType::Int64).contiguous();
+  };
+  const auto by = [](const Series& order, const Series& key) {  // stably reorders `order` by key
+    return order.index_select(0, key.index_select(0, order).contiguous().argsort(0, false, true)).contiguous();
+  };
+  const Series real_value = im.abs().le(magnitude * eps);
+  Series reals = places(real_value);
+  if (reals.numel() > 0) reals = by(reals, re);
+  const Series others = places(real_value.logical_not());
+  Series order = reals;
+  if (others.numel() > 0) {
+    const Series rising = by(others, re);
+    const std::int64_t m = rising.numel();
+    Series starts = pluss::codem::factory::ones({1}, ScalarType::Int64).to(where);
+    if (m > 1) {
+      const Series here = rising.slice(0, 1, m, 1).contiguous(), before = rising.slice(0, 0, m - 1, 1).contiguous();
+      const Series tolerance = magnitude.index_select(0, here).maximum(magnitude.index_select(0, before)) * eps;
+      const Series apart = (re.index_select(0, here) - re.index_select(0, before)).gt(tolerance).to(ScalarType::Int64);
+      starts = starts.unite({apart.contiguous()}, 0).contiguous();
+    }
+    Series cluster = pluss::codem::factory::zeros({n}, ScalarType::Int64).to(where);
+    cluster = cluster.scatter(0, rising, starts.cumsum(0).contiguous()).contiguous();
+    const Series depth = im.abs().contiguous();
+    const auto half = [&](const Series& mask) {
+      Series chosen = places(mask.logical_and(real_value.logical_not()));
+      if (chosen.numel() > 0) chosen = by(by(chosen, depth), cluster);
+      return chosen;
+    };
+    Series below = half(im.lt(0.0)), above = half(im.gt(0.0));
+    bool matched = below.numel() == above.numel() && 2 * below.numel() == m;
+    if (matched && below.numel() > 0) {
+      const Series tolerance = magnitude.index_select(0, below).maximum(magnitude.index_select(0, above)) * eps;
+      const Series same_real = (re.index_select(0, below) - re.index_select(0, above)).abs().le(tolerance);
+      const Series opposite = (im.index_select(0, below) + im.index_select(0, above)).abs().le(tolerance);
+      const ::pluss::detail::ResultRead checking;  // one flag: whether every value found its conjugate
+      matched = same_real.logical_and(opposite).all().item<bool>();
+    }
+    PLUSS_CHECK(matched, "cplxpair: complex value has no conjugate partner");
+    // Pairs are listed by real part, then by distance from the real axis.
+    Series rank = pluss::codem::factory::arange(0, static_cast<double>(below.numel()), 1, ScalarType::Int64, where);
+    rank = by(by(rank, depth.index_select(0, below).contiguous()), re.index_select(0, below).contiguous());
+    below = below.index_select(0, rank).contiguous();
+    above = above.index_select(0, rank).contiguous();
+    const std::int64_t pairs = below.numel();
+    const Series left = below.reshape({pairs, 1});
+    const Series both = left.unite({above.reshape({pairs, 1})}, 1)
+                            .contiguous().reshape({2 * pairs});
+    const Series paired = both.contiguous();
+    order = paired.unite({reals}, 0).contiguous();
+  }
+  Series out = n == 0 ? self.detach().clone() : flat.index_select(0, order).contiguous().reshape(self.sizes());
+  if (series_tape::recording_enabled() && series_tape::tracks_slope(self)) {
+    const Series back = order.argsort(0, false, true).contiguous();  // where each input value went
+    auto link = std::make_shared<series_tape::SourceLink>();
+    link->op_name = "cplxpair";
+    link->parents = {self};
+    link->propagate = [self, back](const Series& out_sens) {
+      series_tape::DisableGrad no_grad;
+      const Series incoming = out_sens.flatten(0, -1).contiguous();
+      series_tape::accumulate_sensitivity(self, cast_like_(incoming.index_select(0, back).reshape(self.sizes()), self));
+    };
+    series_tape::bind_source_link(out, std::move(link));
+  }
+  return out;
+}
+
 static Series cplxpair_impl(const Series& self) {
   if (!is_complex_dtype(self.scalar_type())) {
     return sort_values_only(self.flatten(0, -1), -1, false, false).reshape(self.sizes());
   }
+  if (self.platform() != Platform::CPU) return cplxpair_gpu_(self);
   const auto original_dtype = self.scalar_type();
   const auto original_platform = self.platform();
   auto x = self.to(Platform::CPU).to(ScalarType::Complex128).contiguous();
@@ -3871,8 +3955,7 @@ static Series bitshift_series_impl(const Series& self, const Series& other, bool
   auto shape = SeriesIterator::broadcast_shape(a.sizes(), b.sizes());
   auto aa = expand_impl(a, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto bb = expand_impl(b, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
-  if (aa.platform() == Platform::CUDA) return integer_cuda_(left ? native::cuda::Integer::ShiftLeft : native::cuda::Integer::ShiftRight, aa, bb).to(self.scalar_type());
-  require_host_(aa, "bitshift");
+  if (aa.platform() != Platform::CPU) return integer_gpu_(left ? native::Integer::ShiftLeft : native::Integer::ShiftRight, aa, bb).to(self.scalar_type());
   auto out = pluss::codem::factory::empty(shape, ScalarType::Int64);
   const auto n = out.numel();
   const auto* ap = reinterpret_cast<const std::int64_t*>(aa.raw_data());
@@ -3896,8 +3979,7 @@ static Series gcd_impl(const Series& self, const Series& other) {
   auto shape = SeriesIterator::broadcast_shape(a.sizes(), b.sizes());
   auto aa = expand_impl(a, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto bb = expand_impl(b, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
-  if (aa.platform() == Platform::CUDA) return integer_cuda_(native::cuda::Integer::Gcd, aa, bb).to(promote_types(self.scalar_type(), other.scalar_type()));
-  require_host_(aa, "gcd");
+  if (aa.platform() != Platform::CPU) return integer_gpu_(native::Integer::Gcd, aa, bb).to(promote_types(self.scalar_type(), other.scalar_type()));
   auto out = pluss::codem::factory::empty(shape, ScalarType::Int64);
   const auto n = out.numel();
   const auto* ap = reinterpret_cast<const std::int64_t*>(aa.raw_data());
@@ -3917,8 +3999,7 @@ static Series lcm_impl(const Series& self, const Series& other) {
   auto shape = SeriesIterator::broadcast_shape(a.sizes(), b.sizes());
   auto aa = expand_impl(a, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto bb = expand_impl(b, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
-  if (aa.platform() == Platform::CUDA) return integer_cuda_(native::cuda::Integer::Lcm, aa, bb).to(promote_types(self.scalar_type(), other.scalar_type()));
-  require_host_(aa, "lcm");
+  if (aa.platform() != Platform::CPU) return integer_gpu_(native::Integer::Lcm, aa, bb).to(promote_types(self.scalar_type(), other.scalar_type()));
   auto out = pluss::codem::factory::empty(shape, ScalarType::Int64);
   const auto n = out.numel();
   const auto* ap = reinterpret_cast<const std::int64_t*>(aa.raw_data());
@@ -5360,7 +5441,7 @@ std::pair<Series, Series> sort_pair(
   } else if (self.platform() == Platform::CUDA) {
     const bool strict = native::cuda::native_selection_strict();
     const bool bridge = native::cuda::cpu_bridge_enabled();
-    native::cuda::note_cpu_fallback("sort_pair");
+    native::cuda::note_cpu_fallback("sort");
     if (strict && !native::cuda::supports_sort_selection(self, d, stable)) {
       throw_error("sort_pair: strict native CUDA route requested but kernel is unsupported");
     }
@@ -5429,7 +5510,7 @@ std::pair<Series, Series> topk_pair(
   } else if (self.platform() == Platform::CUDA) {
     const bool strict = native::cuda::native_selection_strict();
     const bool bridge = native::cuda::cpu_bridge_enabled();
-    native::cuda::note_cpu_fallback("topk_pair");
+    native::cuda::note_cpu_fallback("topk");
     if (strict && !native::cuda::supports_topk_selection(self, k, d, sorted)) {
       throw_error("topk_pair: strict native CUDA route requested but kernel is unsupported");
     }
@@ -7081,7 +7162,6 @@ Series invoke_any(std::string_view op, const Series& self, const Args& args) {
         return r.scalar_type() == ScalarType::Float64 ? r.to(self.scalar_type()) : r;
       }
     }
-    if (self.defined() && self.platform() != Platform::CPU && op == "cplxpair") require_host_(self, "cplxpair");
     // Integer median and mode on the GPU: select among the integers themselves.
     if (self.defined() && self.platform() != Platform::CPU && dtype_of(self.scalar_type()).is_integral()) {
       if (op == "median" && args.empty()) return median_int_device_(self);

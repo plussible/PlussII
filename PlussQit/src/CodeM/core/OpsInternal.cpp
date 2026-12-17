@@ -76,6 +76,8 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 #include <mutex>
 #include <set>
 #include "CodeM/native/cpu/KernelTable.h"
+#include "CodeM/native/IntegerOps.h"
+#include "CodeM/native/cuda/SpecialOps.h"
 #include "CodeM/native/cpu/ArithmeticKernels.h"
 #include "CodeM/native/cpu/BitwiseKernels.h"
 #include "CodeM/native/cpu/UnaryBasicOps.h"
@@ -100,6 +102,8 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 #include "CodeM/native/mps/Gather.h"
 #include "CodeM/native/mps/MPSRuntime.h"
 #include "CodeM/native/mps/Cast.h"
+#include "CodeM/native/IntegerOps.h"
+#include "CodeM/native/cuda/SpecialOps.h"
 #include "CodeM/native/mps/Cum.h"
 #include "CodeM/native/mps/Reductions.h"
 #include "CodeM/native/mps/Scatter.h"
@@ -5775,9 +5779,6 @@ Series unique(const Series& a, bool sorted) {
     int_hi = a.max().item<std::int64_t>();
   }
   const bool int_counting_route = integral_input && a.numel() > 0 && int_lo >= 0 && int_hi < (std::int64_t{1} << 22);
-  const bool int64_fits_device_sort =
-      a.scalar_type() != ScalarType::Int64 ||
-      (int_lo >= std::numeric_limits<std::int32_t>::min() && int_hi <= std::numeric_limits<std::int32_t>::max());
   if (a.platform() == Platform::MPS && sorted && int_counting_route) {
     auto x = (a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous();
     if (x.scalar_type() == ScalarType::Int32) {
@@ -5791,7 +5792,7 @@ Series unique(const Series& a, bool sorted) {
     }
     return nz.squeeze(-1).to(ScalarType::Int64);
   }
-  if (a.platform() == Platform::MPS && sorted && int64_fits_device_sort) {
+  if (a.platform() == Platform::MPS && sorted) {
     // Stay on the device: sort, keep the first of every run of equal values (NaNs count as one value), and compact with
     // a mask. Reading the mask's count back is the one host sync, and an output of data-dependent length needs it anyway.
     const Series x = (a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous();
@@ -5810,10 +5811,6 @@ Series unique(const Series& a, bool sorted) {
     return ordered.masked_select(keep);
   }
   if (a.platform() == Platform::MPS) {
-    if (!int64_fits_device_sort) {
-      // Metal sorts int64 through 32 bits, which these values do not fit.
-      require_mps_native_dispatch_supported_("unique of int64 values beyond 32 bits");
-    }
     // In order of first appearance: a stable sort keeps the earliest of every run first; its positions, sorted, give
     // the values back in the order they were met.
     const Series x = (a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous();
@@ -5991,30 +5988,93 @@ inline std::uint64_t hash_row_bytes_fast_(const std::uint8_t* p, std::size_t n) 
   return h;
 }
 
+// The order that sorts rows (dim 0 of a 2-D key matrix) lexicographically: stable sorts from the last column to the first.
+Series lexicographic_order_(const Series& keys) {
+  Series order = pluss::codem::factory::arange(0, static_cast<double>(keys.size(0)), 1, ScalarType::Int64, keys.platform());
+  for (std::int64_t k = keys.size(1) - 1; k >= 0; --k) {
+    const Series column = keys.select(1, k).index_select(0, order).contiguous();
+    order = order.index_select(0, column.argsort(0, false, true)).contiguous();
+  }
+  return order;
+}
+
+// True where each row of `rows` differs from the row before it (the first row always does). NaN equals NaN.
+Series starts_of_runs_(const Series& rows) {
+  const std::int64_t n = rows.size(0);
+  Series first = pluss::codem::factory::ones({1}, ScalarType::Int64).to(rows.platform());
+  if (n == 1) return first;
+  const Series now = rows.slice(0, 1, n, 1).contiguous(), before = rows.slice(0, 0, n - 1, 1).contiguous();
+  Series differs = now.ne(before);
+  if (rows.dtype().is_floating()) differs = differs.logical_and(now.isnan().logical_and(before.isnan()).logical_not());
+  differs = differs.to(ScalarType::Int64).reshape({n - 1, rows.numel() / n});
+  const Series any = differs.sum(1).gt(0).to(ScalarType::Int64).contiguous();
+  return pluss::series::unite({first, any}, 0).contiguous();
+}
+
+UniqueDimResult_ unique_dim_device_(const Series& a, std::int64_t dim, bool sorted, bool need_inverse, bool need_counts) {
+  const std::int64_t nd = a.dim();
+  PLUSS_CHECK(nd > 0, "unique(dim): expected rank >= 1");
+  if (dim < 0) dim += nd;
+  PLUSS_CHECK(dim >= 0 && dim < nd, "unique(dim): dim out of range");
+  const Platform where = a.platform();
+
+  Series x = a.detach();
+  if (dim != 0) x = x.transpose(0, dim);
+  x = x.contiguous();
+  const std::int64_t rows = x.size(0);
+  const auto index_of = [&](const Series& s) { return s.to(ScalarType::Int64).contiguous(); };
+  const auto back = [&](const Series& values) { return dim == 0 ? values : values.transpose(0, dim).contiguous(); };
+
+  UniqueDimResult_ out{};
+  if (rows == 0) {
+    out.values = back(x);
+    if (need_inverse) out.inverse = pluss::codem::factory::empty({0}, ScalarType::Int64, where);
+    if (need_counts) out.counts = pluss::codem::factory::empty({0}, ScalarType::Int64, where);
+    return out;
+  }
+
+  const std::int64_t width = x.numel() / rows;
+  Series keys = x.reshape({rows, width});
+  if (x.dtype().is_complex()) {
+    keys = pluss::series::unite({keys.real().contiguous(), keys.imag().contiguous()}, 1);
+  } else if (x.scalar_type() == ScalarType::Bool) {
+    keys = keys.to(ScalarType::UInt8);
+  }
+  keys = keys.contiguous();
+
+  const Series order = lexicographic_order_(keys);
+  const Series starts = starts_of_runs_(keys.index_select(0, order).contiguous());
+  const Series group = starts.cumsum(0).sub(scalar_like_(starts, 1.0)).contiguous();  // of each sorted row
+  const std::int64_t groups = [&] {
+    const ::pluss::detail::ResultRead size;  // how many distinct rows there are, which shapes the results
+    return starts.sum().item<std::int64_t>();
+  }();
+  // Stable sorts keep equal rows in their original order, so a run starts at the earliest row of its group.
+  Series first = order.index_select(0, index_of(nonzero(starts).reshape({groups}))).contiguous();
+  Series counts = bincount(group, groups).to(ScalarType::Int64).contiguous();
+  Series rank;  // the output position of each sorted-order group, when the order of first appearance is wanted
+  if (!sorted) {
+    const Series appearance = first.argsort(0, false, true).contiguous();
+    first = first.index_select(0, appearance).contiguous();
+    counts = counts.index_select(0, appearance).contiguous();
+    rank = appearance.argsort(0, false, true).contiguous();
+  }
+  out.values = back(x.index_select(0, first).contiguous());
+  if (need_counts) out.counts = counts;
+  if (need_inverse) {
+    const Series ids = sorted ? group : rank.index_select(0, group).contiguous();
+    // order is a permutation, so sorting it gives the place of every original row
+    out.inverse = ids.index_select(0, order.argsort(0, false, true)).contiguous();
+  }
+  return out;
+}
+
 UniqueDimResult_ unique_dim_impl_(const Series& a,
                                   std::int64_t dim,
                                   bool sorted,
                                   bool need_inverse,
                                   bool need_counts) {
-  if (a.platform() == Platform::CUDA) {
-    require_backend_dispatch_supported_(a.platform(), "unique(dim)");
-    UniqueDimResult_ cpu = unique_dim_impl_(a.to(Platform::CPU), dim, sorted, need_inverse, need_counts);
-    UniqueDimResult_ out{};
-    out.values = cpu.values.to(Platform::CUDA);
-    if (need_inverse) out.inverse = cpu.inverse.to(Platform::CUDA);
-    if (need_counts) out.counts = cpu.counts.to(Platform::CUDA);
-    return out;
-  }
-
-  if (a.platform() == Platform::MPS) {
-    require_backend_dispatch_supported_(a.platform(), "unique(dim)");
-    UniqueDimResult_ cpu = unique_dim_impl_(a.to(Platform::CPU), dim, sorted, need_inverse, need_counts);
-    UniqueDimResult_ out{};
-    out.values = cpu.values.to(Platform::MPS);
-    if (need_inverse) out.inverse = cpu.inverse.to(Platform::MPS);
-    if (need_counts) out.counts = cpu.counts.to(Platform::MPS);
-    return out;
-  }
+  if (a.platform() != Platform::CPU) return unique_dim_device_(a, dim, sorted, need_inverse, need_counts);
 
   const std::int64_t nd = a.dim();
   PLUSS_CHECK(nd > 0, "unique(dim): expected rank >= 1");
@@ -6449,14 +6509,25 @@ Series as_i64_cpu_for_number_theory_(const Series& input, std::string_view op) {
   if (src.scalar_type() != ScalarType::Int64) {
     src = src.to(ScalarType::Int64);
   }
-  if (src.platform() != Platform::CPU) {
-    require_backend_dispatch_supported_(src.platform(), "integer number theory");
-    src = src.to(Platform::CPU);
-  }
   return src;
 }
 
+// IsPrime or LeastFactor of an Int64 Series, computed on the GPU that holds it.
+Series number_theory_on_gpu_(native::Integer op, const Series& input, std::string_view name) {
+  PLUSS_CHECK(number_theory_dtype_supported_(input.scalar_type()),
+              std::string(name) + ": expects integral/bool dtype (UInt64 currently unsupported)");
+  const Series x = input.to(ScalarType::Int64).contiguous();
+  Series out = pluss::codem::factory::empty(x.sizes(), ScalarType::Int64, x.platform());
+  const bool ran = x.platform() == Platform::CUDA ? native::cuda::run_integer(op, x, x, out)
+                                                   : native::mps::run_integer(op, x, x, out);
+  PLUSS_CHECK(ran, std::string(name) + ": the GPU kernel refused the operands");
+  return out;
+}
+
 Series is_prime_series_fast_(const Series& input) {
+  if (input.platform() != Platform::CPU) {
+    return number_theory_on_gpu_(native::Integer::IsPrime, input, "is_prime").to(ScalarType::Bool);
+  }
   const Series src = as_i64_cpu_for_number_theory_(input, "is_prime");
   Series out = pluss::codem::factory::empty(src.sizes(), ScalarType::Bool, Platform::CPU);
 
@@ -6504,6 +6575,29 @@ Series is_prime_series_fast_(const Series& input) {
 }
 
 Series nth_prime_series_fast_(const Series& input) {
+  if (input.platform() != Platform::CPU) {
+    // The primes up to a bound past the largest index asked for are picked out on the device.
+    PLUSS_CHECK(number_theory_dtype_supported_(input.scalar_type()),
+                "prime: expects integral/bool dtype (UInt64 currently unsupported)");
+    const Series n = input.to(ScalarType::Int64).contiguous();
+    if (n.numel() == 0) return n;
+    std::int64_t low = 0, high = 0;
+    {
+      const ::pluss::detail::ResultRead checking;  // the range of the indices, which sizes the table
+      low = n.min().item<std::int64_t>();
+      high = n.max().item<std::int64_t>();
+    }
+    PLUSS_CHECK(low >= 1, "prime: expects n >= 1");
+    PLUSS_CHECK(high <= 200000, "prime: n too large for direct nth-prime routine");
+    const double top = static_cast<double>(high);
+    const auto bound = high < 6 ? std::int64_t{15}
+                                : static_cast<std::int64_t>(std::ceil(top * (std::log(top) + std::log(std::log(top))) + 16.0));
+    const Series every = pluss::codem::factory::arange(0, static_cast<double>(bound + 1), 1, ScalarType::Int64, n.platform());
+    const Series prime = number_theory_on_gpu_(native::Integer::IsPrime, every, "prime");
+    const Series table = every.index_select(0, nonzero(prime).reshape({-1})).contiguous();
+    const Series at = n.reshape({n.numel()}).sub(pluss::series::full_like(n.reshape({n.numel()}), 1.0, ScalarType::Int64));
+    return table.index_select(0, at.contiguous()).reshape(n.sizes());
+  }
   const Series src = as_i64_cpu_for_number_theory_(input, "prime");
   const std::int64_t* ip = reinterpret_cast<const std::int64_t*>(src.raw_data());
   const std::int64_t n = src.numel();
@@ -6529,6 +6623,14 @@ Series nth_prime_series_fast_(const Series& input) {
 }
 
 Series least_prime_factor_series_fast_(const Series& input) {
+  if (input.platform() != Platform::CPU) {
+    if (input.numel() > 0) {
+      const ::pluss::detail::ResultRead checking;  // the smallest value, which has no magnitude in int64
+      PLUSS_CHECK(input.to(ScalarType::Int64).min().item<std::int64_t>() != std::numeric_limits<std::int64_t>::min(),
+                  "factor: value too small to factor safely");
+    }
+    return number_theory_on_gpu_(native::Integer::LeastFactor, input, "factor");
+  }
   const Series src = as_i64_cpu_for_number_theory_(input, "factor");
   const std::int64_t* ip = reinterpret_cast<const std::int64_t*>(src.raw_data());
   const std::int64_t n = src.numel();
@@ -10640,17 +10742,102 @@ Series Series::grouped_max(const Series& group_ids, std::int64_t group_count) co
       .scatter_reduce(0, ids, values, "amax", true);
 }
 
+// A group's values sorted: by value, then stably by group, so equal values keep their row order.
+struct GroupedOrder_ {
+  Series order, ids, values, counts, offsets;
+};
+
+GroupedOrder_ sort_groups_(const Series& values, const Series& group_ids, std::int64_t group_count) {
+  const Platform where = values.platform();
+  const Series flat = values.detach().reshape({values.numel()}).contiguous();
+  const Series keys = flat.to(flat.scalar_type() == ScalarType::Bool ? ScalarType::UInt8 : flat.scalar_type());
+  const Series ids = group_ids.to(where).to(ScalarType::Int64).reshape({values.numel()}).contiguous();
+  Series order = keys.argsort(0, false, true).contiguous();
+  order = order.index_select(0, ids.index_select(0, order).contiguous().argsort(0, false, true)).contiguous();
+  GroupedOrder_ out;
+  out.order = order;
+  out.ids = ids.index_select(0, order).contiguous();
+  out.values = flat.index_select(0, order).contiguous();
+  out.counts = ops_internal::bincount(ids, group_count).to(ScalarType::Int64).contiguous();
+  out.offsets = out.counts.cumsum(0).sub(out.counts).contiguous();
+  return out;
+}
+
+ScalarType grouped_work_dtype_(Platform where) {
+  return where == Platform::MPS ? ScalarType::Float32 : ScalarType::Float64;
+}
+
+// values[at] for each group, in the work dtype; NaN for a group with no rows.
+Series pick_per_group_(const GroupedOrder_& sorted, const Series& at) {
+  const Series safe = at.clamp(0, static_cast<double>(sorted.values.numel() - 1)).to(ScalarType::Int64).contiguous();
+  const Series picked = sorted.values.index_select(0, safe).to(grouped_work_dtype_(at.platform())).contiguous();
+  const Series none = pluss::series::full_like(picked, std::numeric_limits<double>::quiet_NaN(), picked.scalar_type());
+  return ops_internal::where(sorted.counts.gt(0), picked, none).contiguous();
+}
+
+// The lower and upper middle value of every group (the same value for an odd-sized one).
+std::pair<Series, Series> grouped_median_bounds_device_(const Series& values, const Series& group_ids, std::int64_t group_count) {
+  if (values.numel() == 0) {
+    const Series none = pluss::codem::factory::full({group_count}, std::numeric_limits<double>::quiet_NaN(),
+                                                    grouped_work_dtype_(values.platform()), values.platform());
+    return {none, none};
+  }
+  const GroupedOrder_ sorted = sort_groups_(values, group_ids, group_count);
+  const Series two = scalar_like_(sorted.counts, 2.0);
+  const Series lower = sorted.offsets.add(sorted.counts.sub(scalar_like_(sorted.counts, 1.0)).floor_divide(two));
+  const Series upper = sorted.offsets.add(sorted.counts.floor_divide(two));
+  return {pick_per_group_(sorted, lower), pick_per_group_(sorted, upper)};
+}
+
+Series grouped_median_device_(const Series& values, const Series& group_ids, std::int64_t group_count) {
+  const auto [lower, upper] = grouped_median_bounds_device_(values, group_ids, group_count);
+  return lower.add(upper).mul(0.5);
+}
+
+// The most frequent value of each group; among equally frequent ones, the one seen first.
+Series grouped_mode_device_(const Series& values, const Series& group_ids, std::int64_t group_count) {
+  const Platform where = values.platform();
+  const ScalarType work = grouped_work_dtype_(where);
+  if (values.numel() == 0) {
+    return pluss::codem::factory::full({group_count}, std::numeric_limits<double>::quiet_NaN(), work, where);
+  }
+  const GroupedOrder_ sorted = sort_groups_(values, group_ids, group_count);
+  const std::int64_t n = sorted.values.numel();
+  const Series value_starts = starts_of_runs_(sorted.values);
+  const Series group_starts = starts_of_runs_(sorted.ids);
+  const Series starts = value_starts.add(group_starts).gt(0).to(ScalarType::Int64).contiguous();
+  const std::int64_t runs = [&] {
+    const ::pluss::detail::ResultRead size;  // how many runs of equal values there are
+    return starts.sum().item<std::int64_t>();
+  }();
+  const Series run = starts.cumsum(0).sub(scalar_like_(starts, 1.0)).contiguous();
+  const Series begin = nonzero(starts).reshape({runs}).to(ScalarType::Int64).contiguous();
+  const Series length = bincount(run, runs).to(ScalarType::Int64).contiguous();
+  const Series first_row = sorted.order.index_select(0, begin).contiguous();
+  const Series run_group = sorted.ids.index_select(0, begin).contiguous();
+  // Order the runs by group, then longest first, then earliest row: the first run of each group is its mode.
+  Series best = first_row.argsort(0, false, true).contiguous();
+  const Series shortness = scalar_like_(length, static_cast<double>(n)).sub(length).contiguous();
+  best = best.index_select(0, shortness.index_select(0, best).contiguous().argsort(0, false, true)).contiguous();
+  best = best.index_select(0, run_group.index_select(0, best).contiguous().argsort(0, false, true)).contiguous();
+  const Series run_counts = bincount(run_group, group_count).to(ScalarType::Int64).contiguous();
+  const Series head = run_counts.cumsum(0).sub(run_counts).clamp(0, static_cast<double>(runs - 1))
+                          .to(ScalarType::Int64).contiguous();
+  const Series chosen = begin.index_select(0, best.index_select(0, head).contiguous()).contiguous();
+  return pick_per_group_(sorted, chosen);
+}
+
 Series Series::grouped_median(const Series& group_ids, std::int64_t group_count) const {
   PLUSS_CALL_GUARD();
   ops_internal::PlatformScope platform_scope{platform()};
   require_grouped_reduce_args_(*this, group_ids, group_count, "Series::grouped_median");
   PLUSS_CHECK(grouped_numeric_dtype_(*this),
               "Series::grouped_median: values must be bool, integral, or floating");
-  require_backend_dispatch_supported_(platform(), "grouped_median");
-  const auto values_cpu = to(Platform::CPU).contiguous();
-  const auto ids_cpu = group_ids.to(Platform::CPU, ScalarType::Int64).contiguous();
-  const auto out_cpu = native::cpu::grouped_median(values_cpu, ids_cpu, group_count);
-  const Series out = (platform() == Platform::CPU) ? out_cpu : out_cpu.to(ScalarType::Float32).to(platform());
+  const bool host = platform() == Platform::CPU;
+  const auto values_cpu = host ? contiguous() : Series{};
+  const auto ids_cpu = host ? group_ids.to(Platform::CPU, ScalarType::Int64).contiguous() : Series{};
+  const Series out = host ? native::cpu::grouped_median(values_cpu, ids_cpu, group_count)
+                          : grouped_median_device_(*this, group_ids, group_count);
 
   if (!series_tape::recording_enabled() || !series_tape::tracks_slope(*this)) return out;
 
@@ -10665,24 +10852,24 @@ Series Series::grouped_median(const Series& group_ids, std::int64_t group_count)
   // grouped_median_bounds (an independent reselection, not a read-back from
   // `out_cpu`), so this is correct however many times `.reverse()` runs.
   const Series self_copy = *this;
+  const Series values = detach().contiguous();
+  const Series ids = group_ids.to(platform(), ScalarType::Int64).contiguous();
   auto link = std::make_shared<series_tape::SourceLink>();
   link->op_name = "grouped_median";
   link->parents = {self_copy};
-  link->propagate = [self_copy, values_cpu, ids_cpu, group_count](const Series& out_sens) {
-    const auto [lower, upper] = native::cpu::grouped_median_bounds(values_cpu, ids_cpu, group_count);
-    const Series lower_per_elem = lower.to(values_cpu.scalar_type()).index_select(0, ids_cpu);
-    const Series upper_per_elem = upper.to(values_cpu.scalar_type()).index_select(0, ids_cpu);
-    const Series lower_mask = ops_internal::eq(values_cpu, lower_per_elem).to(values_cpu.scalar_type());
-    const Series upper_mask = ops_internal::eq(values_cpu, upper_per_elem).to(values_cpu.scalar_type());
-    const Series lower_counts_per_elem = lower_mask.grouped_sum(ids_cpu, group_count).index_select(0, ids_cpu);
-    const Series upper_counts_per_elem = upper_mask.grouped_sum(ids_cpu, group_count).index_select(0, ids_cpu);
-    const Series sens_per_elem = out_sens.to(Platform::CPU, values_cpu.scalar_type()).index_select(0, ids_cpu);
-    const Series lower_grad = ops_internal::div(ops_internal::mul(lower_mask, sens_per_elem), lower_counts_per_elem);
-    const Series upper_grad = ops_internal::div(ops_internal::mul(upper_mask, sens_per_elem), upper_counts_per_elem);
-    Series grad = ops_internal::add(lower_grad, upper_grad).mul(0.5);
-    if (grad.platform() != self_copy.platform() || grad.scalar_type() != self_copy.scalar_type()) {
-      grad = grad.to(self_copy.platform(), self_copy.scalar_type());
-    }
+  link->propagate = [self_copy, values, ids, group_count](const Series& out_sens) {
+    const auto [lower, upper] = values.platform() == Platform::CPU
+                                    ? native::cpu::grouped_median_bounds(values, ids, group_count)
+                                    : grouped_median_bounds_device_(values, ids, group_count);
+    const Series lower_mask = ops_internal::eq(values, lower.to(values.scalar_type()).index_select(0, ids)).to(values.scalar_type());
+    const Series upper_mask = ops_internal::eq(values, upper.to(values.scalar_type()).index_select(0, ids)).to(values.scalar_type());
+    const Series lower_counts = lower_mask.grouped_sum(ids, group_count).index_select(0, ids);
+    const Series upper_counts = upper_mask.grouped_sum(ids, group_count).index_select(0, ids);
+    const Series sens = out_sens.to(values.platform(), values.scalar_type()).index_select(0, ids);
+    Series grad = ops_internal::add(ops_internal::div(ops_internal::mul(lower_mask, sens), lower_counts),
+                                    ops_internal::div(ops_internal::mul(upper_mask, sens), upper_counts))
+                      .mul(0.5);
+    if (grad.scalar_type() != self_copy.scalar_type()) grad = grad.to(self_copy.scalar_type());
     series_tape::accumulate_sensitivity(self_copy, grad);
   };
   series_tape::bind_source_link(out, std::move(link));
@@ -10695,11 +10882,11 @@ Series Series::grouped_mode(const Series& group_ids, std::int64_t group_count) c
   require_grouped_reduce_args_(*this, group_ids, group_count, "Series::grouped_mode");
   PLUSS_CHECK(grouped_numeric_dtype_(*this),
               "Series::grouped_mode: values must be bool, integral, or floating");
-  require_backend_dispatch_supported_(platform(), "grouped_mode");
-  const auto values_cpu = to(Platform::CPU).contiguous();
-  const auto ids_cpu = group_ids.to(Platform::CPU, ScalarType::Int64).contiguous();
-  const auto out_cpu = native::cpu::grouped_mode(values_cpu, ids_cpu, group_count);
-  const Series out = (platform() == Platform::CPU) ? out_cpu : out_cpu.to(ScalarType::Float32).to(platform());
+  const bool host = platform() == Platform::CPU;
+  const auto values_cpu = host ? contiguous() : Series{};
+  const auto ids_cpu = host ? group_ids.to(Platform::CPU, ScalarType::Int64).contiguous() : Series{};
+  const Series out = host ? native::cpu::grouped_mode(values_cpu, ids_cpu, group_count)
+                          : grouped_mode_device_(*this, group_ids, group_count);
 
   if (!series_tape::recording_enabled() || !series_tape::tracks_slope(*this)) return out;
 
@@ -10714,21 +10901,19 @@ Series Series::grouped_mode(const Series& group_ids, std::int64_t group_count) c
   // (CPU copies of already-detached data, not the tracked receiver) so this
   // is correct however many times `.reverse()` runs.
   const Series self_copy = *this;
+  const Series values = detach().contiguous();
+  const Series ids = group_ids.to(platform(), ScalarType::Int64).contiguous();
+  const Series modes = out.detach();
   auto link = std::make_shared<series_tape::SourceLink>();
   link->op_name = "grouped_mode";
   link->parents = {self_copy};
-  link->propagate = [self_copy, values_cpu, ids_cpu, out_cpu, group_count](const Series& out_sens) {
-    const Series out_per_elem = out_cpu.to(values_cpu.scalar_type()).index_select(0, ids_cpu);
-    const Series mask = ops_internal::eq(values_cpu, out_per_elem);
-    const Series weights = mask.to(values_cpu.scalar_type());
-    const Series group_counts = weights.grouped_sum(ids_cpu, group_count);
-    const Series counts_per_elem = group_counts.index_select(0, ids_cpu);
-    const Series sens_cpu = out_sens.to(Platform::CPU, values_cpu.scalar_type());
-    const Series sens_per_elem = sens_cpu.index_select(0, ids_cpu);
-    Series grad = ops_internal::div(ops_internal::mul(weights, sens_per_elem), counts_per_elem);
-    if (grad.platform() != self_copy.platform() || grad.scalar_type() != self_copy.scalar_type()) {
-      grad = grad.to(self_copy.platform(), self_copy.scalar_type());
-    }
+  link->propagate = [self_copy, values, ids, modes, group_count](const Series& out_sens) {
+    const Series mask = ops_internal::eq(values, modes.to(values.scalar_type()).index_select(0, ids));
+    const Series weights = mask.to(values.scalar_type());
+    const Series counts = weights.grouped_sum(ids, group_count).index_select(0, ids);
+    const Series sens = out_sens.to(values.platform(), values.scalar_type()).index_select(0, ids);
+    Series grad = ops_internal::div(ops_internal::mul(weights, sens), counts);
+    if (grad.scalar_type() != self_copy.scalar_type()) grad = grad.to(self_copy.scalar_type());
     series_tape::accumulate_sensitivity(self_copy, grad);
   };
   series_tape::bind_source_link(out, std::move(link));

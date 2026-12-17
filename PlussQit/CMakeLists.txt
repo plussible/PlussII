@@ -264,6 +264,7 @@ if(APPLE AND PLUSSQIT_ENABLE_MPS)
     src/CodeM/native/mps/MPSGraphCache.mm
     src/CodeM/native/mps/MPSRuntime.mm
     src/CodeM/native/mps/Cast.mm
+    src/CodeM/native/mps/Integer.mm
     src/CodeM/native/mps/Cum.mm
     src/CodeM/native/mps/Elementwise.mm
     src/CodeM/native/mps/Fourier.mm
@@ -283,6 +284,7 @@ else()
     src/CodeM/native/mps/MPSGraphCacheStub.cpp
     src/CodeM/native/mps/MPSRuntimeStub.cpp
     src/CodeM/native/mps/CastStub.cpp
+    src/CodeM/native/mps/IntegerStub.cpp
     src/CodeM/native/mps/CumStub.cpp
     src/CodeM/native/mps/ElementwiseStub.cpp
     src/CodeM/native/mps/FourierStub.cpp

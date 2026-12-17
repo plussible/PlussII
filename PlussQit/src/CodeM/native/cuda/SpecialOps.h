@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CodeM/native/IntegerOps.h"
+
 namespace pluss::codem {
 class Series;
 }
@@ -13,8 +15,8 @@ enum class Special { ErfInv, ErfcInv, I0, I1, IntegerBesselI, Sinc, Digamma, Pol
                      BesselK, MvLGamma, Zeta, IGamma, IGammaC, SignBit, NextAfter, NextAfterF, FrexpMantissa, FrexpExponent };
 bool run_special(Special op, const Series& x, const Series& y, double p, Series& out);
 
-// The integer functions of two Series on the device; all three are contiguous Int64 of one shape.
-enum class Integer { Gcd, Lcm, ShiftLeft, ShiftRight };
+// The integer functions on the device; all three are contiguous Int64 of one shape.
+using native::Integer;
 bool run_integer(Integer op, const Series& x, const Series& y, Series& out);
 
 }  // namespace pluss::codem::native::cuda

@@ -764,8 +764,11 @@ Series index_put(const Series& a, pluss::msharp::RangeView::Of<Series> indices, 
     const Series positions = chosen.reshape({chosen.numel()});
     const Series flat = a.detach().contiguous().reshape({a.numel()});
     if (positions.numel() == 0) return flat.clone().reshape(a.sizes());
-    const Series written = values.detach().to(a.platform()).to(a.scalar_type())
-                               .expand(chosen.sizes()).contiguous().reshape({positions.numel()});
+    // values are one per chosen element in row-major order, or broadcast to the shape of the selection
+    Series given = values.detach().to(a.platform()).to(a.scalar_type());
+    given = given.numel() == positions.numel() ? given.contiguous().reshape({positions.numel()})
+                                               : given.expand(chosen.sizes()).contiguous().reshape({positions.numel()});
+    const Series& written = given;
     return (accumulate ? ops_internal::scatter_add(flat, 0, positions, written)
                        : ops_internal::scatter(flat, 0, positions, written))
         .reshape(a.sizes());
@@ -1136,6 +1139,10 @@ Series index_put(const Series& a, pluss::msharp::RangeView::Of<Series> indices, 
 
 void index_put_inplace(Series& a, pluss::msharp::RangeView::Of<Series> indices, const Series& values, bool accumulate) {
   Series out = index_put(a, indices, values, accumulate);
+  if (a.platform() != Platform::CPU) {
+    a.copy_(out);  // on the device
+    return;
+  }
   copy_into(a, out);
 }
 

@@ -343,15 +343,11 @@ void note_cpu_fallback(std::string_view op) {
   PLUSS_FAIL(pluss::codem::gpu_fallback::error_message("CUDA", op));
 }
 
-void note_host_access(const char* function) {
+void note_host_access(const char*) {
   synchronize();
   if (host_scope_depth > 0) return;
-  // "ret ns::name(args)" -> "ns::name"
-  std::string_view name(function ? function : "an operation");
-  name = name.substr(0, name.find('('));
-  const auto space = name.rfind(' ');
-  if (space != std::string_view::npos) name.remove_prefix(space + 1);
-  note_cpu_fallback(name);
+  // The function reaching for the values is an internal helper, so the error does not name it.
+  note_cpu_fallback({});
 }
 
 void synchronize() noexcept {

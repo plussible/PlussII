@@ -3,6 +3,7 @@
 #include "CodeM/core/Complex.h"
 #include "CodeM/core/Half.h"
 #include "CodeM/core/ScalarType.h"
+#include <pluss/detail/result_read.h>
 
 #include <algorithm>
 #include <cmath>
@@ -949,7 +950,9 @@ static std::string render_series_string_(const Series& s,
     return oss.str();
   }
 
-  auto c = s.contiguous();
+  // Printing is a read the caller asked for: the values of a GPU Series are brought to the host to be written out.
+  const ::pluss::detail::ResultRead showing;
+  auto c = (s.platform() == Platform::CPU ? s : s.to(Platform::CPU)).contiguous();
   const std::vector<std::int64_t> sizes(c.sizes().begin(), c.sizes().end());
   const std::vector<std::int64_t> strides(c.strides().begin(), c.strides().end());
 

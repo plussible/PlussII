@@ -60,10 +60,67 @@ __device__ double one_(Special op, double x, double y, double p) {
   return NAN;
 }
 
+// a, b < m < 2^63, so no sum here overflows
+__device__ std::uint64_t mulmod_(std::uint64_t a, std::uint64_t b, std::uint64_t m) {
+  std::uint64_t r = 0;
+  while (b != 0) {
+    if (b & 1) { r += a; if (r >= m) r -= m; }
+    a += a; if (a >= m) a -= m;
+    b >>= 1;
+  }
+  return r;
+}
+
+// Miller-Rabin with bases that are exact for every 64-bit value.
+__device__ bool is_prime_(std::int64_t value) {
+  if (value <= 1) return false;
+  const std::uint64_t n = static_cast<std::uint64_t>(value);
+  const unsigned small[12] = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37};
+  for (int i = 0; i < 12; ++i) {
+    if (n % small[i] == 0) return n == small[i];
+  }
+  if (n < 1369) return true;
+  std::uint64_t d = n - 1;
+  int s = 0;
+  while ((d & 1) == 0) { d >>= 1; ++s; }
+  for (int i = 0; i < 12; ++i) {
+    std::uint64_t x = 1, base = small[i], e = d;
+    while (e != 0) {
+      if (e & 1) x = mulmod_(x, base, n);
+      base = mulmod_(base, base, n);
+      e >>= 1;
+    }
+    if (x == 1 || x == n - 1) continue;
+    bool composite = true;
+    for (int r = 1; r < s && composite; ++r) {
+      x = mulmod_(x, x, n);
+      if (x == n - 1) composite = false;
+    }
+    if (composite) return false;
+  }
+  return true;
+}
+
+__device__ std::int64_t least_factor_(std::int64_t value) {
+  if (value == 0) return 0;
+  const std::uint64_t x = value < 0 ? 0 - static_cast<std::uint64_t>(value) : static_cast<std::uint64_t>(value);
+  if (x == 1) return 1;
+  if (x % 2 == 0) return 2;
+  if (x % 3 == 0) return 3;
+  if (is_prime_(static_cast<std::int64_t>(x))) return static_cast<std::int64_t>(x);
+  for (std::uint64_t d = 5; d <= x / d; d += 6) {
+    if (x % d == 0) return static_cast<std::int64_t>(d);
+    if (x % (d + 2) == 0) return static_cast<std::int64_t>(d + 2);
+  }
+  return static_cast<std::int64_t>(x);
+}
+
 // As the CPU loops: gcd is of the magnitudes, lcm is |a / gcd * b| with two's-complement wrap.
 __device__ std::int64_t one_(Integer op, std::int64_t a, std::int64_t b) {
   if (op == Integer::ShiftLeft) return a << b;
   if (op == Integer::ShiftRight) return a >> b;
+  if (op == Integer::IsPrime) return is_prime_(a) ? 1 : 0;
+  if (op == Integer::LeastFactor) return least_factor_(a);
   const std::uint64_t ua = a < 0 ? 0 - static_cast<std::uint64_t>(a) : static_cast<std::uint64_t>(a);
   const std::uint64_t ub = b < 0 ? 0 - static_cast<std::uint64_t>(b) : static_cast<std::uint64_t>(b);
   std::uint64_t x = ua, y = ub;

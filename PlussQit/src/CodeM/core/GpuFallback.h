@@ -11,9 +11,11 @@
 
 namespace pluss::codem::gpu_fallback {
 
-inline std::string error_message(std::string_view platform, std::string_view op) {
-  return std::string(platform) + ": '" + std::string(op) +
-         "' has no GPU kernel implementation yet. Please move the Series to the CPU with .to(Platform::CPU) to run it there";
+// `op` is the name of a public method or function; pass nothing where no public name is at hand, never an internal one.
+inline std::string error_message(std::string_view platform, std::string_view op = {}) {
+  const std::string what = op.empty() ? std::string("this operation") : "'" + std::string(op) + "'";
+  return std::string(platform) + ": " + what +
+         " has no GPU kernel implementation yet. Please move the Series to the CPU with .to(Platform::CPU) to run it there";
 }
 
 }  // namespace pluss::codem::gpu_fallback

@@ -408,7 +408,7 @@ void SeriesIterator::copy_out_from_in(const Series& in, Series& out) const {
   if (in.platform() == Platform::CUDA && out.platform() == Platform::CUDA && native::cuda::run_copy(in, out)) return;
   std::optional<native::cuda::HostScope> scope;
   if (in.platform() == Platform::CUDA) {
-    native::cuda::note_host_access("contiguous/clone of a strided view");
+    native::cuda::note_host_access("contiguous");
     scope.emplace();
   }
   switch (dt.itemsize) {
