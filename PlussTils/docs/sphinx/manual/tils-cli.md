@@ -307,6 +307,247 @@ rename = { app = "shop" }
 
 **Shared libraries on Windows** export only what is marked `__declspec(dllexport)`, as with any DLL.
 
+**Source from elsewhere.** A dependency may be another project in a folder, a commit or an archive, which `pluss` builds with yours. A commit and a checksum name the source exactly. See [source from elsewhere](../api/cli-dependencies.md).
+
+**Following the machine.** A [feature check](../api/cli-checks.md) turns an option on when the machine has a header or a library. A [platform](../api/cli-platforms.md) builds for another machine.
+
+**Finding mistakes.** A test takes a time limit, can be expected to fail or run by itself, and the `asan`, `tsan` and `ubsan` profiles need no table. See [`pluss test`](../api/cli-test.md).
+
+**A file of your own.** `pluss run file.cpp --project folder` tries a single file against a project's libraries. See [`pluss run`](../api/cli-run.md).
+
+**What is rebuilt.** A source is compiled again when its text, or the text of a header it includes, has changed. Changing the flags, the compiler or the download rebuilds as well. Saving a file without changing it rebuilds nothing.
+- **At once.** Sources are compiled together, up to one per core and at most eight; `--jobs N` sets the number. When several programs are named, everything they need is compiled together before the first one runs.
+
+Set `PLUSS_USE_CMAKE=1` to build programs with CMake instead. Setting `PLUSS_CMAKE_ARGS` does the same, since only CMake reads those arguments.
+
+**Windows.** The download is built with ClangCL, so `pluss` compiles with `clang++`: the one on your `PATH`, from LLVM, or the one Visual Studio installs with its "C++ Clang tools for Windows" component. The Visual Studio C++ build tools must be installed either way. Without a `clang++`, `pluss` stops and says how to install one; `winget install LLVM.LLVM` is one way.
+
+## Typing `pluss` from anywhere
+
+The one-line installer on the [download page](https://plussible.org/download) downloads PlussII and does this for
+you. With a ZIP you unpacked yourself, `pluss` is a file in its `bin` folder. Set it up once, from that folder:
+
+```bash
+./pluss setup
+```
+
+On Windows, `.\pluss.exe setup` in PowerShell. Open a new terminal, and `pluss` works from every folder.
+
+`pluss setup` adds one folder of your own, `~/.pluss/bin`, to your `PATH` and puts a pointer to the download there. It
+says which file it changed. The line is added once: after unpacking a newer download somewhere else, run `setup` from
+that one and only the pointer moves. `pluss setup --remove` takes the pointer and the line away and leaves the download
+alone. Use `--no-path` to make the pointer and change your `PATH` yourself.
+
+To keep the pointer somewhere other than `~/.pluss`, name a folder of your own. Its `bin` goes on the `PATH`:
+
+```bash
+./pluss setup --dir /opt/tools/pluss
+```
+
+## Projects with no build file
+
+A folder laid out as below needs no `plussmap.toml` and no `CMakeLists.txt`. `pluss run`, `pluss build` and
+`pluss test` work in it as they are.
+
+| Folder | What `pluss` takes it to be |
+| --- | --- |
+| `src/` | The program. Each file with a `main()` is a program; the other files are shared by the programs and the tests. |
+| `lib/<name>/` | A library called `<name>`. Source files directly in `lib/` form one more library. |
+| `include/` | Headers that every part can include. |
+| `tests/` | Each file with a `main()` is a test; the other files there are helpers shared by the tests. |
+
+A file that includes a `<pluss/...>` header is enough for PlussII to be used; nothing has to declare it. For
+example, a folder `weather` holding `src/main.cpp`, `lib/convert/temperature.cpp`,
+`lib/convert/convert/temperature.h` and `tests/temperature_test.cpp`:
+
+```bash
+pluss run
+```
+
+```text
+mean: 57.2 F
+```
+
+```bash
+pluss test
+```
+
+```text
+passed  temperature_test
+1 of 1 tests passed
+```
+
+When the project needs something the layout cannot say, such as a shared library, a generated file or a third-party
+library, write the layout out and edit it:
+
+```bash
+pluss init
+```
+
+```toml
+[project]
+name = "weather"
+
+[all]
+include = ["src", "lib", "lib/convert", "tests"]
+
+[target.convert]
+type = "static"
+sources = ["lib/convert/**/*.cpp"]
+deps = ["pluss"]
+
+[target.weather]
+sources = ["src/**/*.cpp"]
+deps = ["convert", "pluss"]
+
+[target.temperature_test]
+type = "test"
+sources = ["tests/temperature_test.cpp"]
+deps = ["convert", "pluss"]
+```
+
+From then on `plussmap.toml` is what is built, and the folders no longer decide anything: a new library or test gets its own
+table. New source files inside a folder that a pattern covers are still picked up.
+
+A folder that has a `CMakeLists.txt` and no `plussmap.toml` is built with CMake, as before. The two files can also sit side
+by side: `pluss` reads `plussmap.toml`, and CMake reads `CMakeLists.txt`.
+
+## Projects: plussmap.toml
+
+A project of any size is described by one file, `plussmap.toml`, at its top. It says what the targets are and what each is made of; `pluss` works out the order, builds as much at once as the machine takes, and rebuilds only what a change affects. No CMake is involved, on macOS, Linux and Windows.
+
+The shortest one names the project and what it depends on. The targets then come from the folders:
+
+```toml
+[project]
+name = "sms_intelligence"
+deps = ["pluss"]
+```
+
+`src/main.cpp` and the other sources under `src/` make the program, `lib/<name>/` makes a library and each file with a
+`main()` under `tests/` makes a test. `deps` under `[project]` is given to every target.
+
+`include/` is on the include path, in this form and when you write the targets yourself. Folders below it need no entry:
+a header at `include/text/clean/words.h` is included as `#include <text/clean/words.h>`.
+
+The [project file page](../api/cli-project-file.md) has a complete example of this form. Write `[target.<name>]` tables,
+as below, when a project needs more than its folders say.
+
+| Command | What it does |
+|---|---|
+| `pluss run [--target name] [-- arguments]` | builds a program and what it needs, then runs it; `--target` is needed when there are several |
+| `pluss build [target ...]` | builds every target that is not a test, or the ones named |
+| `pluss test [name ...]` | builds the targets of type `test` (those whose name contains one of the words) and runs them, several at once; one the system kills for lack of memory runs again on its own |
+| `pluss package [--out folder] [--suffix name]` | builds what `[package]` names, in the release profile, and zips it with its headers and files, into `dist/` unless told otherwise |
+
+The commands find `plussmap.toml` in the current folder or any folder above it. After `build` and `test`, a bare word is a target or test name; write a folder as a path, such as `./tools`. `--release`, `--debug` and `--profile name` choose the build; `--with name` and `--without name` turn the project's options on and off; `--jobs N`, `--build-dir path`, `--clean`, `--verbose` and `-k` (carry on after a failure) do what they say.
+
+```toml
+[project]
+name = "shop"
+standard = 20
+
+[all]                                  # added to every target
+define = ["SHOP=1"]
+
+[target.core]
+type = "static"                        # executable (default), static, shared or test
+sources = ["src/core/**/*.cpp"]        # * stays in one folder, ** crosses folders
+exclude = ["src/core/experimental/*"]
+public-include = ["include"]           # public-: also given to whatever depends on core
+
+[target.app]
+sources = ["src/app.cpp"]
+deps = ["core", "pluss", "compression"]  # targets, dependencies, and "pluss" for PlussII (unless a target of yours has that name)
+args = ["--data", "data"]
+cwd = "."
+
+[target.core_tests]
+type = "test"
+sources = ["tests/*.cpp"]
+deps = ["core"]
+
+[dependency.compression]               # something not built here
+link = ["-lz"]
+
+[dependency.tls]
+pkg-config = "openssl"
+version = ">=3"
+
+[generate.version]                     # a file filled in from a template
+template = "version.h.in"
+output = "shop/version.h"
+values = { VERSION = "1.2" }
+
+[generate.table]                       # a file a program makes; a list of words, never a shell line
+command = ["python3", "tools/table.py", "${gen}/shop/table.h"]
+inputs = ["tools/table.py"]
+outputs = ["shop/table.h"]
+
+[profile.checked]
+flags = ["-O1", "-g", "-fsanitize=address"]
+link = ["-fsanitize=address"]
+```
+
+**Keys of a target.** `type`, `sources`, `exclude`, `deps`, `include`, `define`, `flags`, `link`, their `public-` forms, `objcxx-flags` (for `.mm` files), `standard`, `pch` (a header to precompile; targets that use `pluss` precompile it unless this is `"none"`), `args` (what `pluss run` and `pluss test` give the program; words after `--` follow them), `cwd`, `needs` (generators to run first) and `default` (`false` leaves the target out of a bare `pluss build`, `run` or `test`; name it to build it). A table such as `[target.core.macos]`, `[target.core.linux]` or `[target.core.windows]` adds to the target on that system only.
+
+**Words that stand for something.** `${project}`, `${build}`, `${gen}` (where generated files go; it is on every target's include path), `${env:NAME}` (`${env:NAME:-text}` gives `text` when the variable is not set), `${pack}` (the folder of the project's third-party libraries, below), and `${target:name}` (the built file of a target, so a generator can run a program the project builds).
+
+**One program for every file.** A `[programs.<group>]` table makes a target from each file that matches, so adding an example or a test is adding a file. It takes the keys of a target, with `each` in place of `sources`, and `name`, where `{file}` stands for the file's name without its ending. Its `type` is `executable` or `test`.
+
+```toml
+[programs.examples]
+each = ["examples/*.cpp"]
+exclude = ["examples/draft_*"]
+name = "example_{file}"
+deps = ["core"]
+default = false                        # built when named: pluss run --target example_orders
+
+[programs.checks]
+type = "test"
+each = ["tests/*_test.cpp"]
+deps = ["core"]
+```
+
+**Options.** An option is a part of the build that can be left out. `default` lists the systems where it is on; `[x.<option>]` adds to `[x]` when it is on, and `[x.no-<option>]` when it is off.
+
+```toml
+[option.gpu]
+default = ["macos"]                    # pluss build --without gpu turns it off
+
+[target.core.gpu]
+sources = ["src/gpu/*.mm"]
+
+[target.core.no-gpu]
+sources = ["src/gpu/none.cpp"]
+```
+
+**Third-party libraries as a download.** A `[pack]` table names an archive of ready-made libraries for each system. `pluss` downloads it once, checks it, and `${pack}` stands for where it was unpacked; `PLUSS_DEPS` names a folder to use in its place. `${host}` in the address is the system, such as `Linux-x86_64`, and each system needs its SHA-256.
+
+```toml
+[pack]
+name = "libs-1"
+url = "https://example.com/libs-1-${host}.tar.gz"
+sha256 = { "Darwin-arm64" = "…", "Linux-x86_64" = "…", "Windows-AMD64" = "…" }
+```
+
+**Making a download.** `[package]` says what `pluss package` puts in the zip: the targets (programs go to `bin/`, libraries to `lib/`), the include folders their users get, other files by folder, and `share/pluss/sdk.txt`, which tells `pluss` on the user's machine how to build against the download. The libraries of the pack that the targets link are copied in with them.
+
+```toml
+[package]
+name = "shop"
+version = "1.2.0"
+targets = ["app", "core"]
+include = ["include"]
+rename = { app = "shop" }
+
+[package.files]
+"include" = ["include/**/*.h"]
+"licenses" = ["LICENSE"]
+```
+
+**Shared libraries on Windows** export only what is marked `__declspec(dllexport)`, as with any DLL.
+
 **Source from elsewhere.** A dependency may be source that `pluss` builds with the project: another project in a folder, a commit, or an archive. Name it in `deps` like any library.
 
 ```toml

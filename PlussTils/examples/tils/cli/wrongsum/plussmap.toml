@@ -1,0 +1,11 @@
+[project]
+name = "wrongsum"
+
+[dependency.greeting]
+url = "https://raw.githubusercontent.com/plussible/PlussII/8a6201b670c1c8b1adae98e9a1e72a47b26b11fe/PlussTils/examples/tils/cli/greeting-1.0.tar.gz"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+sources = ["src/*.cpp"]
+
+[target.wrongsum]
+sources = ["main.cpp"]
+deps = ["greeting"]

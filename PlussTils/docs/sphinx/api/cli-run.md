@@ -20,11 +20,67 @@ pluss run [--target name] [options] [-- arguments]
 | `--verbose` | show the build as it happens |
 | `--parallel` | with several source files, run the programs at the same time |
 | `--report`, `--report=page.html` | also write one page holding everything the program printed and showed |
-| `--target name` | in a project, which program to run |
+| `--target name` | in a project, which program to run; with `--project`, which library to link |
+| `--project folder` | build the file against the libraries of the project in that folder |
+| `--platform name` | in a project, build and run for a [`[platform.name]`](cli-platforms.md) |
 | `--` | everything after it belongs to your program |
 
 The exit code of `pluss run` is the exit code of your program. A build that fails prints the compiler's messages and
 ends with exit code 1.
+
+## A file of your own against a project
+
+`pluss run file.cpp --project folder` builds the file against that project's libraries, from anywhere, without adding
+it to the project file. It links the library called `pluss` when the project has one, and otherwise all its libraries.
+It runs in the folder you are in.
+
+`../shapes/plussmap.toml`:
+
+```toml
+[project]
+name = "shapes"
+
+[target.core]
+type = "static"
+sources = ["src/*.cpp"]
+```
+
+`try.cpp`:
+
+```cpp
+#include <iostream>
+#include <shapes/area.h>
+
+int main(int argc, char** argv) {
+  std::cout << "area " << area(7) << (argc > 1 ? argv[1] : "") << std::endl;
+}
+```
+
+```bash
+pluss run try.cpp --project ../shapes
+```
+
+```text
+area 49
+```
+
+```bash
+pluss run try.cpp --project ../shapes -- " tiles"
+```
+
+```text
+area 49 tiles
+```
+
+```bash
+pluss run --project ../shapes
+```
+
+```text
+pluss run: --project goes with a source file (pluss run file.cpp --project folder)
+```
+
+The command ends with exit code 2.
 
 ## What it does for you
 

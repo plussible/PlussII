@@ -24,3 +24,8 @@ serial = true
 type = "test"
 sources = ["report.cpp"]
 serial = true
+
+[target.lagging]
+type = "test"
+sources = ["stuck.cpp"]
+default = false

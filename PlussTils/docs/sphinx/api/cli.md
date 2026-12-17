@@ -25,6 +25,9 @@ Version numbers, paths and compiler names will be those of your own machine.
 | `pluss init` | writes the project file a folder's layout stands for | [init](cli-init.md) |
 | `pluss package` | lays out and zips a download of your own | [package](cli-package.md) |
 | `plussmap.toml` | the project file | [plussmap.toml](cli-project-file.md) |
+| in `plussmap.toml` | other projects, commits and archives as dependencies | [source from elsewhere](cli-dependencies.md) |
+| in `plussmap.toml` | options that follow what the machine has | [feature checks](cli-checks.md) |
+| `--platform` | building for another machine | [other machines](cli-platforms.md) |
 
 ## Your machine
 
@@ -56,6 +59,9 @@ cli-new
 cli-init
 cli-package
 cli-project-file
+cli-dependencies
+cli-checks
+cli-platforms
 cli-setup
 cli-doctor
 cli-version

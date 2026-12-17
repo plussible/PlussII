@@ -1,0 +1,10 @@
+[project]
+name = "shortrev"
+
+[dependency.greeting]
+git = "https://github.com/plussible/PlussII.git"
+rev = "8a6201b67"
+
+[target.shortrev]
+sources = ["main.cpp"]
+deps = ["greeting"]

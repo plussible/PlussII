@@ -1,0 +1,12 @@
+[project]
+name = "commit"
+
+[dependency.greeting]
+git = "https://github.com/plussible/PlussII.git"
+rev = "8a6201b670c1c8b1adae98e9a1e72a47b26b11fe"
+sources = ["PlussTils/examples/tils/cli/greeting/src/*.cpp"]
+include = ["PlussTils/examples/tils/cli/greeting/include"]
+
+[target.commit]
+sources = ["main.cpp"]
+deps = ["greeting"]

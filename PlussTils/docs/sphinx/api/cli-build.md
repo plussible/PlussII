@@ -16,11 +16,16 @@ pluss build [target ...] [options]
 |---|---|
 | `--release`, `--debug`, `--profile name` | which way to build; each is kept apart, so switching back costs nothing |
 | `--with name`, `--without name` | turn one of the project's options on or off |
+| `--platform name` | build for a [`[platform.name]`](cli-platforms.md) |
 | `--jobs N` | how many files to compile at once |
 | `-k`, `--keep-going` | carry on past a failure and report everything that fails |
 | `--build-dir path` | put the results in a folder of your choosing |
 | `--clean` | discard what was built and start again |
 | `--verbose` | show every command as it runs |
+
+Three profiles need no `[profile.name]` table: `asan` checks memory use, `tsan` checks threads and `ubsan` stops on
+undefined behaviour. A project's own profile of the same name comes first. [`pluss test`](cli-test.md) shows one at
+work.
 
 Without `--build-dir` the results go to a cache folder, and nothing is written beside your sources. Tests are built by
 [`pluss test`](cli-test.md), and targets marked `default = false` only when named.

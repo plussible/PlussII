@@ -27,11 +27,13 @@ list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]
 
 | Table | What it says |
 |---|---|
-| `[project]` | `name`, `standard` (the C++ standard, 20 unless said) and `deps` (what every target depends on) |
+| `[project]` | `name`, `standard` (the C++ standard, 20 unless said), `deps` (what every target depends on) and `requires` (the oldest `pluss` that can build it) |
 | `[all]` | settings added to every target |
 | `[target.name]` | one library, program or test |
 | `[programs.name]` | one program or test for every file that matches |
-| `[dependency.name]` | something not built here: libraries to link, or a `pkg-config` name |
+| `[dependency.name]` | something not built here: libraries to link or a `pkg-config` name, or [source from elsewhere](cli-dependencies.md) |
+| `[check.name]` | something the machine may have, [tried by compiling](cli-checks.md) |
+| `[platform.name]` | [another machine](cli-platforms.md) to build for, with `--platform` |
 | `[generate.name]` | a file made before compiling, from a template or by a command |
 | `[profile.name]` | a way of building, chosen with `--profile name` |
 | `[option.name]` | a part that can be left out, with `--with` and `--without` |
@@ -47,6 +49,7 @@ list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]
 | `args`, `cwd` | what `pluss run` and `pluss test` give the program, and where |
 | `needs` | generators to run first |
 | `default` | `false` leaves it out unless it is named |
+| `timeout`, `expect-fail`, `serial` | how [`pluss test`](cli-test.md) runs it |
 
 A table such as `[target.name.macos]`, `.linux` or `.windows` adds to a target on that system only. In values,
 `${project}`, `${build}`, `${gen}`, `${env:NAME}`, `${env:NAME:-fallback}`, `${pack}` and `${target:name}` stand for
@@ -458,6 +461,31 @@ pluss run
 ```text
 characters: 60
 ```
+
+### Example 8: the oldest `pluss` a project needs
+
+An older `pluss` says what is missing instead of stopping at a key it does not know.
+
+`plussmap.toml`:
+
+```toml
+[project]
+name = "newer"
+requires = "99.0"
+
+[target.newer]
+sources = ["main.cpp"]
+```
+
+```bash
+pluss build
+```
+
+```text
+pluss: plussmap.toml: this project needs pluss 99.0 or newer, and this is pluss 0.0.6 (pluss update)
+```
+
+The command ends with exit code 2.
 
 ## Third-party libraries as a download
 

@@ -12,7 +12,20 @@ pluss test [name ...] [options]
 ```
 
 Give words to run only the tests whose names contain one of them. The options are those of
-[`pluss build`](cli-build.md).
+[`pluss build`](cli-build.md), and two of its own:
+
+| Option | Meaning |
+|---|---|
+| `--timeout N` | stop a test after `N` seconds, when it names no limit of its own |
+| `--test-jobs N` | run at most `N` tests at once, without limiting how many files compile at once |
+
+A test target in `plussmap.toml` also takes:
+
+| Key | Default | Meaning | When to set it |
+|---|---|---|---|
+| `timeout` | none | seconds after which the program is stopped; it counts as failed | a test that could hang |
+| `expect-fail` | `false` | the test passes by failing; running out of time still fails it | something that must be refused |
+| `serial` | `false` | the test runs by itself, after the others | tests that share a file or a port |
 
 A test is a target with `type = "test"` in [`plussmap.toml`](cli-project-file.md), or, in a folder without one, a file
 with a `main()` under `tests/`. Each test's output is kept apart and shown only if it fails. The command ends with exit
@@ -227,6 +240,223 @@ pluss test
 passed  reads_prices
 1 of 1 tests passed
 ```
+
+### Example 5: time limits, a test that must fail, and tests run alone
+
+`plussmap.toml`:
+
+```toml
+[project]
+name = "limits"
+
+[target.quick]
+type = "test"
+sources = ["quick.cpp"]
+
+[target.stuck]
+type = "test"
+sources = ["stuck.cpp"]
+timeout = 2
+
+[target.refuses]
+type = "test"
+sources = ["refuses.cpp"]
+expect-fail = true
+
+[target.writes_first]
+type = "test"
+sources = ["report.cpp"]
+serial = true
+
+[target.writes_second]
+type = "test"
+sources = ["report.cpp"]
+serial = true
+
+[target.lagging]
+type = "test"
+sources = ["stuck.cpp"]
+default = false
+```
+
+`quick.cpp`:
+
+```cpp
+int main() { return 0; }
+```
+
+`stuck.cpp`:
+
+```cpp
+#include <chrono>
+#include <thread>
+
+int main() { std::this_thread::sleep_for(std::chrono::seconds(60)); }
+```
+
+`refuses.cpp`:
+
+```cpp
+// A program that must refuse a negative size.
+int main() {
+  const int size = -1;
+  return size < 0 ? 1 : 0;
+}
+```
+
+`report.cpp`:
+
+```cpp
+// Both tests write the same file, so they must not run beside each other.
+#include <cstdio>
+#include <fstream>
+
+int main() {
+  if (std::ifstream("report.tmp")) return 1;
+  std::ofstream("report.tmp") << "busy";
+  std::remove("report.tmp");
+}
+```
+
+```bash
+pluss test --test-jobs 1
+```
+
+```text
+passed  quick
+FAILED  stuck (exit code 124)
+stopped after 2 s
+passed  refuses
+passed  writes_first
+passed  writes_second
+4 of 5 tests passed
+```
+
+The command ends with exit code 1.
+
+The two `writes` tests share a file and are marked `serial`; `lagging` is left out unless it is named.
+
+```bash
+pluss test quick refuses --test-jobs 1
+```
+
+```text
+passed  quick
+passed  refuses
+2 of 2 tests passed
+```
+
+A test's own limit comes before `--timeout`:
+
+```bash
+pluss test stuck --timeout 30
+```
+
+```text
+FAILED  stuck (exit code 124)
+stopped after 2 s
+0 of 1 tests passed
+```
+
+The command ends with exit code 1.
+
+`--timeout` limits a test that names none:
+
+```bash
+pluss test lagging --timeout 3
+```
+
+```text
+FAILED  lagging (exit code 124)
+stopped after 3 s
+0 of 1 tests passed
+```
+
+The command ends with exit code 1.
+
+```bash
+pluss test writes --test-jobs 0
+```
+
+```text
+pluss test: --test-jobs needs a number from 1 to 999
+```
+
+The command ends with exit code 2.
+
+### Example 6: a sanitizer profile
+
+The test is expected to fail. With `--profile ubsan` the overflow stops the program, so it passes. The other two
+profiles look for other mistakes, and a build without a profile looks for none.
+
+`plussmap.toml`:
+
+```toml
+[project]
+name = "overflow"
+
+[target.total_overflows]
+type = "test"
+sources = ["main.cpp"]
+expect-fail = true
+```
+
+`main.cpp`:
+
+```cpp
+#include <climits>
+
+int main(int argc, char**) {
+  int total = INT_MAX;
+  total += argc;  // signed overflow: the undefined behaviour checker stops here
+  return 0;
+}
+```
+
+```bash
+pluss test --profile ubsan
+```
+
+```text
+passed  total_overflows
+1 of 1 tests passed
+```
+
+```bash
+pluss test
+```
+
+```text
+FAILED  total_overflows (exit code 1)
+it was expected to fail, and passed
+0 of 1 tests passed
+```
+
+The command ends with exit code 1.
+
+```bash
+pluss test --profile asan
+```
+
+```text
+FAILED  total_overflows (exit code 1)
+it was expected to fail, and passed
+0 of 1 tests passed
+```
+
+The command ends with exit code 1.
+
+```bash
+pluss test --profile tsan
+```
+
+```text
+FAILED  total_overflows (exit code 1)
+it was expected to fail, and passed
+0 of 1 tests passed
+```
+
+The command ends with exit code 1.
 
 ## See also
 
