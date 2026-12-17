@@ -907,6 +907,7 @@ class Planner {
         output = done.output;
         if (done.code != 0) {
           output += owners_of_missing(output, user, includes);
+          output += untracked_note(source);
           fs::remove(staged, failed);
           fs::remove(object, failed);
           return false;
@@ -947,6 +948,14 @@ class Planner {
       include_folders_ = std::move(found);
     }
     return include_folders_;
+  }
+
+  // Said under a failed compile: a pattern picks up a half-written file as readily as a finished one.
+  std::string untracked_note(const fs::path& source) const {
+    const std::string root = project_.root.string();
+    if (options_.run({"git", "-C", root, "rev-parse", "--is-inside-work-tree"}).code != 0) return {};
+    if (options_.run({"git", "-C", root, "ls-files", "--error-unmatch", "--", source.string()}).code == 0) return {};
+    return "pluss: " + source.string() + " is not tracked by git; a pattern in the project file picked it up\n";
   }
 
   // What to add to a compiler's "file not found": the target whose folders hold the header, when another one does.

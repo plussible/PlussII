@@ -513,6 +513,19 @@ check("--target must name a library of the project", r.returncode == 2 and "has 
 r = run("run", "try.cpp", "--project", str(try_it), cwd=try_it)
 check("--project needs a project", r.returncode == 2 and "there is no plussmap.toml" in r.stderr, r)
 
+# ---- tests: arguments, a file no target names, a file git does not know -----------------------------------------
+given = TOP / "given"
+write(given, "tests/args_test.cpp", '#include <cstring>\nint main(int n, char** v) { return n == 2 && std::strcmp(v[1], "one case") == 0 ? 0 : 1; }\n')
+write(given, "tests/forgotten_test.cpp", "int main() {}\n")
+write(given, "plussmap.toml", '[project]\nname = "given"\n[target.args_test]\ntype = "test"\nsources = ["tests/args_test.cpp"]\n')
+r = run("test", "args", "--", "one case", cwd=given)
+check("pluss test passes arguments to the test", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
+check("a test file in no target is mentioned", "tests/forgotten_test.cpp is in no target" in r.stderr, r)
+subprocess.run(["git", "init", "-q", str(given)], check=True)
+write(given, "tests/args_test.cpp", "int broken( {\n")
+r = run("test", "args", cwd=given)
+check("a failing file git does not track is said to be", "args_test.cpp is not tracked by git" in r.stdout + r.stderr, r)
+
 # ---- source from elsewhere --------------------------------------------------------------------------------------
 import hashlib
 import tarfile

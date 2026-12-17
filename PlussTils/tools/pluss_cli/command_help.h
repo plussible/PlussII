@@ -66,6 +66,11 @@ A PROJECT
 
   A CMake folder takes only --target, --build-dir, --jobs (1 to 256), --release, --debug, --clean and --verbose.
 
+A FILE AGAINST A PROJECT
+  pluss run file.cpp --project <folder> builds that file against the project's libraries, without adding it to
+  plussmap.toml. It links the library called pluss when there is one, and otherwise all of them; --target, once for
+  each, names others.
+
 WHAT IT WRITES
   Objects and programs go into a cache folder, not beside your sources; only what changed is rebuilt.
   PLUSS_CACHE_DIR moves the cache (see: pluss help environment).
@@ -181,6 +186,9 @@ OPTIONS
   --release, --debug, --profile name, --with name, --without name, --build-dir path, --clean, --verbose, -k
                         as for pluss build
   --jobs N              files compiled at once, and tests run at once, 1 to 999
+  --test-jobs N         tests run at once, without limiting the compiles
+  --timeout N           seconds after which a test that names no limit of its own is stopped
+  -- arguments          given to every test program chosen, after its "args"
 
 OUTPUT AND EXIT CODE
   One line per test: passed or FAILED. A failed test's output is shown under its line. A test the system stops for

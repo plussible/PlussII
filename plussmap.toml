@@ -1585,6 +1585,7 @@ sources = [
   "PlussQit/tests/CodeM/test_random_sampling_family.cpp",
   "PlussQit/tests/CodeM/test_scalar_operand_semantics.cpp",
   "PlussQit/tests/CodeM/test_scatter_index_ii_family.cpp",
+  "PlussQit/tests/CodeM/test_series_torch_parity.cpp",
   "PlussQit/tests/CodeM/test_series_backward_manifest.cpp",
   "PlussQit/tests/CodeM/test_series_contraction.cpp",
   "PlussQit/tests/CodeM/test_series_default_undefined.cpp",

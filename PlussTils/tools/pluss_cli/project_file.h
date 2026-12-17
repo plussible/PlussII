@@ -450,6 +450,44 @@ class ProjectReader {
     return project;
   }
 
+  // Files that look like tests, lie in a folder a test comes from, and belong to no target: nothing builds them.
+  static std::vector<std::string> unlisted_tests(const Project& project) {
+    std::set<std::string> folders, listed;
+    std::set<std::string> excluded;
+    std::map<std::string, std::vector<std::string>> found;  // a pattern is walked once, however many targets use it
+    for (const Target& target : project.targets) {
+      for (const auto& pattern : target.sources) {
+        std::vector<std::string> named{pattern};
+        if (pattern.find_first_of("*?") != std::string::npos) {
+          auto at = found.find(pattern);
+          if (at == found.end()) at = found.emplace(pattern, files_matching(project.root, pattern)).first;
+          named = at->second;
+        }
+        for (const auto& file : named) {
+          listed.insert(file);
+          if (target.type == "test") folders.insert(fs::path(file).parent_path().generic_string());
+        }
+      }
+      excluded.insert(target.exclude.begin(), target.exclude.end());
+    }
+    std::vector<std::string> out;
+    for (const auto& folder : folders) {
+      std::error_code ec;
+      for (fs::directory_iterator it(folder.empty() ? project.root : project.root / folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const fs::path name = it->path().filename();
+        const std::string stem = name.stem().string(), file = folder.empty() ? name.string() : folder + "/" + name.string();
+        const auto ends = [&](const std::string& end_of) {
+          return stem.size() >= end_of.size() && stem.compare(stem.size() - end_of.size(), end_of.size(), end_of) == 0;
+        };
+        if (name.extension() != ".cpp" || (stem.rfind("test_", 0) != 0 && !ends("_test") && !ends("_tests"))) continue;
+        if (listed.count(file) != 0 || std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
+        out.push_back(file);
+      }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+  }
+
   // The [platform.<name>] tables, read before the rest: the system one builds for decides what the file means.
   static std::map<std::string, Platform> platforms(const fs::path& file, const std::string& text) {
     ProjectReader reader;
