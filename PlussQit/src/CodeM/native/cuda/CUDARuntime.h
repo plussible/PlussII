@@ -40,6 +40,8 @@ void note_cpu_fallback(std::string_view op);
 // host code is about to read or write CUDA memory (SeriesBase::raw_data()). Waits for the GPU, then reports it as
 // above unless a HostScope says it was already reported or asked for.
 void note_host_access(const char* function);
+// True while a HostScope or a ResultRead says the CPU may read GPU values on this thread.
+bool host_access_allowed() noexcept;
 class HostScope {
  public:
   HostScope() noexcept;

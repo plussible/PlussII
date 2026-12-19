@@ -1,5 +1,7 @@
 #pragma once
 
+#include <pluss/detail/result_read.h>
+
 #include "pluss/config.h"
 #include "pluss/codem/codem.h"
 #include "pluss/tils/kit/rng_seed.h"
@@ -127,7 +129,7 @@ struct FactoryCore final {
     // result to its shared host storage before replacing its metadata view so
     // the new impl cannot observe an uninitialized host mirror.
     if (result.platform() == Platform::MPS) {
-      (void)static_cast<const Series&>(result).raw_data();
+      { const ::pluss::detail::ResultRead sync_; (void)static_cast<const Series&>(result).raw_data(); }
     }
     Series view = result.as_strided(like.sizes(), pluss::msharp::RangeView::Int(strides));
     view.detach_();

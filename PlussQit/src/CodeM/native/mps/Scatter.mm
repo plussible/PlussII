@@ -1,4 +1,5 @@
 #include "CodeM/native/mps/Scatter.h"
+#include "CodeM/native/mps/Gather.h"
 #include "CodeM/native/mps/BufferCacheMM.h"
 
 #include "CodeM/core/Errors.h"
@@ -472,13 +473,8 @@ void validate_inputs_(const Series& out,
     }
   }
 
-  const auto* idx_ptr = reinterpret_cast<const std::int64_t*>(index.raw_data());
-  const auto dim_size = out_sizes[static_cast<std::size_t>(d)];
-  for (std::int64_t i = 0; i < index.numel(); ++i) {
-    const auto v = idx_ptr[i];
-    if (v < -dim_size || v >= dim_size) {
-      fail_(std::string(op) + ": index out of range");
-    }
+  if (!index_in_range(index, out_sizes[static_cast<std::size_t>(d)])) {
+    fail_(std::string(op) + ": index out of range");
   }
 
   meta.dim = static_cast<std::uint32_t>(d);

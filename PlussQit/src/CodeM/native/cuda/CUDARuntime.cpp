@@ -343,6 +343,8 @@ void note_cpu_fallback(std::string_view op) {
   PLUSS_FAIL(pluss::codem::gpu_fallback::error_message("CUDA", op));
 }
 
+bool host_access_allowed() noexcept { return host_scope_depth > 0 || result_read_depth > 0; }
+
 void note_host_access(const char*) {
   synchronize();
   if (host_scope_depth > 0) return;

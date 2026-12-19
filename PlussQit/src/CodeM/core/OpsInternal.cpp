@@ -2475,7 +2475,7 @@ Series& masked_fill_(Series& a, const Series& mask, const Series& value) {
     Series out = a.contiguous();
     Series out_flat = out.reshape(std::span<const std::int64_t>(flat_shape.data(), flat_shape.size()));
     out_flat = scatter(out_flat, 0, idx, ss);
-    (void)static_cast<const Series&>(out_flat).raw_data();
+    { const ::pluss::detail::ResultRead sync_; (void)static_cast<const Series&>(out_flat).raw_data(); }
     out = out_flat.reshape(shape);
     a.copy_(out);
     return a;
@@ -5419,7 +5419,7 @@ Series square(const Series& a) {
       if (a_snapshot.platform() == Platform::MPS) {
         // Force materialization before parent accumulation to avoid transient
         // MPS alias/cache hazards across adjacent backward nodes.
-        (void)static_cast<const Series&>(grad).raw_data();
+        { const ::pluss::detail::ResultRead sync_; (void)static_cast<const Series&>(grad).raw_data(); }
       }
       return grad;
     });
@@ -5685,7 +5685,7 @@ Series& masked_scatter_(Series& a, const Series& mask, const Series& src) {
                           .slice(0, 0, count).contiguous().to(a.scalar_type()).reshape(std::span<const std::int64_t>(src_shape.data(), src_shape.size()));
     Series a_flat = a.reshape(std::span<const std::int64_t>(flat_shape.data(), flat_shape.size()));
     a_flat = scatter(a_flat, 0, idx, ss);
-    (void)static_cast<const Series&>(a_flat).raw_data();
+    { const ::pluss::detail::ResultRead sync_; (void)static_cast<const Series&>(a_flat).raw_data(); }
     a = a_flat.reshape(shape);
     return a;
   }
@@ -7807,6 +7807,7 @@ static Series transfer_platform_(const Series& self, Platform target) {
     return self.contiguous();
   }();
   Series out = pluss::codem::factory::empty(src.sizes(), src.scalar_type(), target);
+  const ::pluss::detail::ResultRead explicit_transfer;  // the caller asked for the values to move
   const auto nbytes =
       static_cast<std::size_t>(src.numel()) * static_cast<std::size_t>(src.itemsize());
   if (nbytes > 0) {
@@ -8497,21 +8498,17 @@ static Series bitwise_binary_mps_(const Series& a, const Series& b, MpsBitwiseOp
   PLUSS_CHECK(is_integral_or_bool_dtype_(out_dt), "bitwise op: unsupported promoted dtype");
 
   const auto shape = SeriesIterator::broadcast_shape(a.sizes(), b.sizes());
-  const Series aa = a.expand(shape, true).to(ScalarType::Int64).contiguous();
-  const Series bb = b.expand(shape, true).to(ScalarType::Int64).contiguous();
+  // Copy only what the kernel cannot read as it is: another shape, another type, or strided values.
+  const auto ready = [&](const Series& s) {
+    Series r = std::equal(s.sizes().begin(), s.sizes().end(), shape.begin(), shape.end()) ? s : s.expand(shape, true);
+    if (r.scalar_type() != ScalarType::Int64) r = r.to(ScalarType::Int64);
+    return r.is_contiguous() ? r : r.contiguous();
+  };
+  const Series aa = ready(a);
+  const Series bb = ready(b);
   Series out_i64 = pluss::codem::factory::empty(shape, ScalarType::Int64, a.platform());
 
-  const auto* ap = reinterpret_cast<const std::int64_t*>(aa.raw_data());
-  const auto* bp = reinterpret_cast<const std::int64_t*>(bb.raw_data());
-  auto* optr = reinterpret_cast<std::int64_t*>(out_i64.raw_mutable_data());
-  const auto n = out_i64.numel();
-  for (std::int64_t i = 0; i < n; ++i) {
-    switch (op) {
-      case MpsBitwiseOp::And: optr[i] = ap[i] & bp[i]; break;
-      case MpsBitwiseOp::Or: optr[i] = ap[i] | bp[i]; break;
-      case MpsBitwiseOp::Xor: optr[i] = ap[i] ^ bp[i]; break;
-    }
-  }
+  native::mps::bitwise(op == MpsBitwiseOp::And ? "bitand" : op == MpsBitwiseOp::Or ? "bitor" : "bitxor", aa, bb, out_i64);
 
   if (out_dt == ScalarType::Int64) return out_i64;
   if (out_dt == ScalarType::Bool) return out_i64.ne(0.0);
@@ -8525,10 +8522,7 @@ static Series bitwise_not_mps_(const Series& a) {
   }
   const Series ai = a.to(ScalarType::Int64).contiguous();
   Series out_i = pluss::codem::factory::empty(ai.sizes(), ScalarType::Int64, a.platform());
-  const auto* ip = reinterpret_cast<const std::int64_t*>(ai.raw_data());
-  auto* op = reinterpret_cast<std::int64_t*>(out_i.raw_mutable_data());
-  const auto n = ai.numel();
-  for (std::int64_t i = 0; i < n; ++i) op[i] = ~ip[i];
+  native::mps::bitwise("bitnot", ai, ai, out_i);
   return (a.scalar_type() == ScalarType::Int64) ? out_i : out_i.to(a.scalar_type());
 }
 
@@ -9097,7 +9091,7 @@ Series Series::take(const Series& index) const {
           Platform::MPS);
       native::mps::gather(flat_self, /*dim=*/0, flat_idx, out_flat);
       // Keep reshaped aliases coherent when MPS buffer cache entries are keyed by impl.
-      (void)static_cast<const Series&>(out_flat).raw_data();
+      { const ::pluss::detail::ResultRead sync_; (void)static_cast<const Series&>(out_flat).raw_data(); }
       // Materialize a stable value buffer so downstream autodiff links don't
       // depend on transient reshape aliases around MPS gather outputs.
       out = out_flat.reshape(index.sizes()).clone();
@@ -9229,7 +9223,7 @@ Series Series::put_raw_(const Series& index, const Series& source, bool accumula
         }
       }
       // Keep reshaped aliases coherent when MPS buffer cache entries are keyed by impl.
-      (void)static_cast<const Series&>(flat_out).raw_data();
+      { const ::pluss::detail::ResultRead sync_; (void)static_cast<const Series&>(flat_out).raw_data(); }
 
       Series out = flat_out.reshape(sizes());
       if (work_dt != scalar_type()) {

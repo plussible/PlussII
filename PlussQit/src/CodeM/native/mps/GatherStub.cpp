@@ -16,6 +16,8 @@ void flip(const Series&, std::int64_t, Series&) { throw_error("mps::flip: MPS ba
 bool supports_strided_copy(const Series&) noexcept { return false; }
 void strided_copy(const Series&, Series&) { throw_error("mps::strided_copy: MPS backend unavailable"); }
 void strided_place(const Series&, Series&) { throw_error("mps::strided_place: MPS backend unavailable"); }
+void bitwise(const char*, const Series&, const Series&, Series&) { throw_error("mps::bitwise: MPS backend unavailable"); }
+bool index_in_range(const Series&, std::int64_t) { throw_error("mps::index_in_range: MPS backend unavailable"); }
 void fill(Series&, const void*) { throw_error("mps::fill: MPS backend unavailable"); }
 void ramp(Series&, float, float) { throw_error("mps::ramp: MPS backend unavailable"); }
 void ramp(Series&, std::int64_t, std::int64_t) { throw_error("mps::ramp: MPS backend unavailable"); }

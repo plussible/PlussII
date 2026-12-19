@@ -2,6 +2,7 @@
 #include "CodeM/native/mps/BufferCacheMM.h"
 
 #include "CodeM/core/Errors.h"
+#include <pluss/detail/result_read.h>
 
 #include <Foundation/Foundation.h>
 #include <Metal/Metal.h>
@@ -344,14 +345,8 @@ void validate_inputs_(const Series& input, const Series& index, const Series& ou
     }
   }
 
-  const auto* idx_ptr = reinterpret_cast<const std::int64_t*>(index.raw_data());
-  const auto dim_size = in_sizes[static_cast<std::size_t>(d)];
-  const std::int64_t count = index.numel();
-  for (std::int64_t i = 0; i < count; ++i) {
-    const auto v = idx_ptr[i];
-    if (v < -dim_size || v >= dim_size) {
-      fail_("mps::gather: index out of range");
-    }
+  if (!index_in_range(index, in_sizes[static_cast<std::size_t>(d)])) {
+    fail_("mps::gather: index out of range");
   }
 
   meta.dim = static_cast<std::uint32_t>(d);
@@ -487,6 +482,22 @@ MOVE_KERNELS(1, uchar)
 MOVE_KERNELS(2, ushort)
 MOVE_KERNELS(4, uint)
 MOVE_KERNELS(8, uint2)
+
+// Sets the flag if an int64 index lies outside [-n, n).
+kernel void indexrange_8(const device long* idx [[buffer(0)]], device atomic_uint* bad [[buffer(1)]],
+                         constant long& n [[buffer(2)]], uint gid [[thread_position_in_grid]]) {
+  const long v = idx[gid];
+  if (v < -n || v >= n) atomic_store_explicit(bad, 1u, memory_order_relaxed);
+}
+
+kernel void bitand_8(const device long* a [[buffer(0)]], const device long* b [[buffer(1)]], device long* out [[buffer(2)]],
+                     uint gid [[thread_position_in_grid]]) { out[gid] = a[gid] & b[gid]; }
+kernel void bitor_8(const device long* a [[buffer(0)]], const device long* b [[buffer(1)]], device long* out [[buffer(2)]],
+                    uint gid [[thread_position_in_grid]]) { out[gid] = a[gid] | b[gid]; }
+kernel void bitxor_8(const device long* a [[buffer(0)]], const device long* b [[buffer(1)]], device long* out [[buffer(2)]],
+                     uint gid [[thread_position_in_grid]]) { out[gid] = a[gid] ^ b[gid]; }
+kernel void bitnot_8(const device long* a [[buffer(0)]], const device long* unused [[buffer(1)]], device long* out [[buffer(2)]],
+                     uint gid [[thread_position_in_grid]]) { out[gid] = ~a[gid]; }
 
 kernel void ramp_f32(device float* out [[buffer(0)]], constant float2& s [[buffer(1)]],
                      uint gid [[thread_position_in_grid]]) {
@@ -649,5 +660,51 @@ void ramp(Series& out, std::int64_t start, std::int64_t step) {
   const std::int64_t terms[2] = {start, step};
   generate_("ramp", 1, out, terms, sizeof(terms));
 }
+
+namespace {
+
+// A kernel over int64 values, one thread per element.
+void dispatch_i64_(const char* kind, const Series& first, const Series* second, Series* out, Series* flag, std::int64_t size) {
+  const std::int64_t n = first.numel();
+  if (n == 0) return;
+  if (n > kMostPositions) throw_error("mps: more than 2^32 elements");
+  @autoreleasepool {
+    id<MTLComputePipelineState> pipeline = move_pipeline_(shared_device_mm(), kind, 8);
+    const std::size_t bytes = static_cast<std::size_t>(n) * sizeof(std::int64_t);
+    const Bound one = bind_read_mm(first, bytes);
+    const Bound two = second != nullptr ? bind_read_mm(*second, bytes) : one;
+    const Bound result = out != nullptr ? bind_write_mm(*out, bytes) : bind_write_mm(*flag, sizeof(std::int32_t));
+    id<MTLCommandBuffer> cb = create_command_buffer_mm(shared_queue_mm());
+    id<MTLComputeCommandEncoder> enc = create_compute_encoder_mm(cb);
+    if (one.buffer == nil || two.buffer == nil || result.buffer == nil || enc == nil) throw_error("mps: failed to set up an int64 pass");
+    [enc setComputePipelineState:pipeline];
+    set_buffer(enc, one, 0);
+    if (flag != nullptr) {
+      set_buffer(enc, result, 1);
+      [enc setBytes:&size length:sizeof(size) atIndex:2];
+    } else {
+      set_buffer(enc, two, 1);
+      set_buffer(enc, result, 2);
+    }
+    [enc dispatchThreads:MTLSizeMake(static_cast<NSUInteger>(n), 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(pipeline.threadExecutionWidth, 1, 1)];
+    [enc endEncoding];
+    submit_command_buffer_mm(cb, n);
+    device_wrote_mm(out != nullptr ? *out : *flag, cb);
+  }
+}
+
+} // namespace
+
+bool index_in_range(const Series& index, std::int64_t size) {
+  if (index.numel() == 0) return true;
+  Series bad = pluss::codem::factory::zeros({1}, ScalarType::Int32, Platform::MPS);
+  dispatch_i64_("indexrange", index, nullptr, nullptr, &bad, size);
+  // One number comes back: whether any index was out of range.
+  const ::pluss::detail::ResultRead reading;
+  return bad.to(Platform::CPU).contiguous().host<std::int32_t>()[0] == 0;
+}
+
+void bitwise(const char* op, const Series& a, const Series& b, Series& out) { dispatch_i64_(op, a, &b, &out, nullptr, 0); }
 
 } // namespace pluss::codem::native::mps
