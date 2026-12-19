@@ -5,136 +5,269 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Catalog Catalog::set(std::string_view key, const Stream& value) const
-Catalog Catalog::set(std::initializer_list<std::pair<std::string_view, Stream>> items) const
-Catalog Catalog::set(std::initializer_list<NamedStream> items) const
+LetSlot pluss::kindle::Catalog::set(std::string_view key)
+LetSlots pluss::kindle::Catalog::set(pluss::msharp::RangeView::Of<std::string_view> keys)
+LetSlots pluss::kindle::Catalog::set(std::initializer_list<std::string_view> keys)
 ```
 
 ## What It Does
 
-Adds a stream under a new key, or overwrites the stream already at an existing key — an
-upsert, unlike [`drop()`](drop.md)/[`rename()`](rename.md), which throw on an unknown
-key. A new key is appended at the end of the catalog's key order; an existing key keeps
-its original position, with only its stream replaced.
-
-```{important} Braced-list literals can be ambiguous between the two multi-item overloads
-`{"key", stream}`-style braces can match *either* `std::pair<string_view, Stream>` or
-`NamedStream`, so a multi-item call like `ct.set({{"a", s1}, {"b", s2}})` fails to compile
-with an ambiguous-overload error. Use the `"key"_k = stream` literal syntax (which
-unambiguously builds a `NamedStream`) for multi-item calls instead — see Example 3.
-```
+Stores streams under keys in place, with assignment: `catalog.set("x") = stream`. An existing key is replaced and a new one is added at the end. Use `assign` for the form that gives a new catalog.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The stream name to add or overwrite (single-item overload).
-
-**value** (`const Stream&`)
-
-The stream to store under `key` (single-item overload).
-
-**items** (`std::initializer_list<std::pair<std::string_view, Stream>>` or
-`std::initializer_list<NamedStream>`)
-
-Several `key -> stream` entries to add or overwrite in one call.
+| Parameter | Meaning |
+|---|---|
+| `key` | The key to write. |
+| `keys` | Several keys, assigned from a list of streams in the same order. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with the requested key(s) set to the given stream(s); every other stream
-    unchanged.
+An assignment target; assign a `Stream`, a one-key `Catalog`, or for several keys a list of streams.
 
-## Examples
+## Errors
 
-Example 1. Adding a new key appends it to the catalog.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Store a stream under a new key; the catalog changes in place.
+
+<!-- example: kindle/reference/catalog/set_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <iostream>
 
-auto out = ct.set("flag", pluss::kindle::Stream(pluss::make_series({1.0, 0.0, 1.0})));
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set("double") = data.keys("score") * 2.0;
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [score, visits, double]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+double                   | Series       | Series[float64]  | 4       | [6, 2, 8, 4]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+An existing key is replaced.
+
+<!-- example: kindle/reference/catalog/set_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set("score") = Stream(pluss::make_series({0.0, 0.0, 0.0, 0.0}));
+  std::cout << data << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, flag]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
-flag                     | Series       | Series[float64]  | 3       | [1, 0, 1]                                        
+score                    | Series       | Series[float64]  | 4       | [0, 0, 0, 0]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Setting an existing key overwrites its stream in place — the key count and
-position don't change.
+### Example 3
 
+Keys keep their own lengths; nothing is padded.
+
+<!-- example: kindle/reference/catalog/set_3.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.set("id", pluss::kindle::Stream(pluss::make_series({9.0, 9.0, 9.0})));
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set("short") = Stream(pluss::make_series({1.0, 2.0}));
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+kindle::Catalog  keys=3
+keys: [score, visits, short]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [9, 9, 9]                                        
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+short                    | Series       | Series[float64]  | 2       | [1, 2]                                           
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. Set several streams at once using `"key"_k = stream` literals — the
-unambiguous syntax for the multi-item overload. See the important callout above for why
-plain braces don't work here.
+### Example 4
 
+Several keys at once from a list of streams.
+
+<!-- example: kindle/reference/catalog/set_4.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.set({
-    "a"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-    "b"_k = pluss::kindle::Stream(pluss::make_series({2.0})),
-});
-std::cout << out.nkeys();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set({"a", "b"}) = {Stream(pluss::make_series({1.0, 2.0})), Stream(pluss::make_series({3.0, 4.0}))};
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-3
+========================================================================================================================
+kindle::Catalog  keys=4
+keys: [score, visits, a, b]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+a                        | Series       | Series[float64]  | 2       | [1, 2]                                           
+b                        | Series       | Series[float64]  | 2       | [3, 4]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A catalog with one key can be stored the same way.
+
+<!-- example: kindle/reference/catalog/set_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set("score") = data.keys({"visits"});
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Upsert semantics: adds a new key or overwrites an existing one, never throws on an
-  unknown key (unlike `select()`/`drop()`/`rename()`).
-- New keys are appended at the end; existing keys keep their position.
-- Prefer `"key"_k = stream` literals for multi-item calls — see the important callout
-  above.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/set_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  Catalog data;
+  try {
+    data.set("x") = Stream(pluss::make_series({1.0}));
+  } catch (const pluss::Error& e) {
+    std::cout << "set: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+set: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::drop`](drop.md): remove a stream, the inverse of adding one.
+- [`assign`](assign.md): the same on a copy
+- [`put`](put.md): write where a mask is true
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="select.html">

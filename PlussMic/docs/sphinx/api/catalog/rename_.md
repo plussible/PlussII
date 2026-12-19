@@ -8,73 +8,174 @@
 ## Signature
 
 ```cpp
-Catalog& Catalog::rename_(std::string_view from, std::string_view to)
+pluss::kindle::Catalog& pluss::kindle::Catalog::rename_(std::string_view from, std::string_view to)
 ```
 
 ## What It Does
 
-The in-place counterpart to [`rename(from, to)`](rename.md) — reassigns `*this` to the
-renamed result and returns a reference to it, rather than returning a new `Catalog`.
-Internally it's exactly `*this = rename(from, to); return *this;`, so every validation rule
-and throw condition from `rename()` applies unchanged.
+Gives a key a new name in place, like `rename` but changing this catalog and returning it.
 
 ## Parameters
 
-**from** (`std::string_view`)
-
-The existing stream name.
-
-**to** (`std::string_view`)
-
-The new name for that stream.
+| Parameter | Meaning |
+|---|---|
+| `from, to` | The old name and the new one. |
 
 ## Returns
 
-`Catalog&`
-    A reference to `*this`, after the rename.
+A reference to this catalog.
 
-## Examples
+## Errors
 
-Example 1. Rename a stream in place; the return value is a reference to the same object.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Rename in place; the catalog itself changes.
+
+<!-- example: kindle/reference/catalog/rename__1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-});
+#include <iostream>
 
-ct.rename_("id", "identifier");
-std::cout << ct;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.rename_("score", "points");
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [identifier, metric]
+keys: [points, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-identifier               | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
-metric                   | Series       | Series[float64]  | 3       | [10, 20, 30]                                     
+points                   | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Implemented as `*this = rename(from, to)` — every throw condition documented on
-  [`rename()`](rename.md) (unknown source key, empty target name, colliding target name)
-  applies here unchanged.
-- Only the single-pair form has a mutating counterpart — there is no `rename_` overload
-  taking a mapping.
+The call returns the catalog, so it chains.
+
+<!-- example: kindle/reference/catalog/rename__2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.rename_("score", "points").rename_("visits", "views");
+  std::cout << data << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [points, views]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+points                   | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+views                    | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the old name must exist.
+
+<!-- example: kindle/reference/catalog/rename__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    data.rename_("height", "tall");
+  } catch (const pluss::Error& e) {
+    std::cout << "rename_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rename_: Catalog::rename_: unknown key 'height'
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/rename__4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog data;
+  try {
+    data.rename_("a", "b");
+  } catch (const pluss::Error& e) {
+    std::cout << "rename_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rename_: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::rename`](rename.md): the non-mutating form, with the full set of overloads
-  and throw conditions.
+- [`rename`](rename.md): a new catalog instead
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rename.html">

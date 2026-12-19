@@ -8,103 +8,129 @@
 ## Signature
 
 ```cpp
-std::optional<Stream> Catalog::get(std::string_view key) const
+std::optional<pluss::kindle::Stream> pluss::kindle::Catalog::get(std::string_view key) const
 ```
 
 ## What It Does
 
-Fetches the named stream, returning `std::nullopt` instead of throwing if the key is
-missing — the non-throwing counterpart to [`keys(key)`](keys.md). Also tolerant of an undefined
-catalog: calling `get()` on one returns `std::nullopt` rather than throwing
-`"Catalog: undefined handle"`, unlike almost every other `Catalog` method.
-
-```{important} get() is one of the few methods that tolerates an undefined catalog
-Most `Catalog` methods throw `"Catalog: undefined handle"` when called on a
-default-constructed catalog (see [`defined()`](defined.md)). `get()` is an exception: on an
-undefined catalog it simply returns `std::nullopt`, the same as a missing key would. See
-Example 3.
-```
+Looks a key up and gives its stream, or nothing when the key is not there.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The stream name to fetch.
+| Parameter | Meaning |
+|---|---|
+| `key` | The name to look up. |
 
 ## Returns
 
-`std::optional<Stream>`
-    The stream stored under `key`, or `std::nullopt` if no such key exists (or the catalog
-    itself is undefined).
+A `std::optional<Stream>`: the stream, or empty.
 
-## Examples
+## Errors
 
-Example 1. Fetching an existing key returns an engaged `optional`.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A key that exists gives its stream.
+
+<!-- example: kindle/reference/catalog/get_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-});
+#include <iostream>
 
-auto out = ct.get("metric");
-std::cout << std::boolalpha << out.has_value();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.get("score").has_value() << "\n";
+  std::cout << *data.get("score") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
+0  3
+1  1
+2  4
+3  2
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. A missing key returns `std::nullopt` — no throw, unlike [`keys(key)`](keys.md).
+### Example 2
 
+A key that does not exist gives nothing, not an error.
+
+<!-- example: kindle/reference/catalog/get_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.get("zzz");
-std::cout << std::boolalpha << out.has_value();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.get("height").has_value() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-Example 3. Calling `get()` on an undefined catalog also returns `std::nullopt`, rather
-than throwing the way most other methods would.
+### Example 3
 
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/get_3.cpp -->
 ```cpp
-pluss::kindle::Catalog ct;
-auto out = ct.get("anything");
-std::cout << std::boolalpha << out.has_value();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << std::boolalpha << data.get("score").has_value() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "get: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
-
-## Notes
-
-- Returns `std::nullopt` both for a missing key and for an undefined catalog — see the
-  important callout above.
-- Unwrap the result with `*out`, `out.value()`, or `out.value_or(...)` once you've checked
-  `has_value()`.
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::keys`](keys.md): `keys(key)` is the throwing counterpart — use it when a missing key should be
-  treated as an error.
-- [`Catalog::has`](has.md): check presence without fetching the stream at all.
-- [`Catalog::defined`](defined.md): the general undefined-handle check that most other
-  methods enforce but `get()` deliberately doesn't.
+- [`keys`](keys.md): the same, but an unknown key is an error
+- [`contains`](contains.md): only test for the key
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ge.html">

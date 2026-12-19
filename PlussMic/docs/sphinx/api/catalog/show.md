@@ -8,122 +8,164 @@
 ## Signature
 
 ```cpp
-void Catalog::show(std::ostream& os) const
-void Catalog::show() const
+void pluss::kindle::Catalog::show(std::ostream& os) const
+void pluss::kindle::Catalog::show() const
 ```
 
 ## What It Does
 
-Two ways to look at a catalog:
-
-- **`show(os)`** writes the catalog's ASCII-table view to the stream you give it — the same
-  rendering `operator<<`, [`display()`](display.md), and [`info()`](info.md) all use.
-- **`show()`** opens the catalog in the viewer window as a **ragged grid**: the keys side by side, each
-  column exactly as long as its own stream. Nothing is padded to make the columns equal. Past the end of a
-  stream a cell is *absent*: nothing is drawn there, and it is not a NULL (a NULL is an entry whose value is
-  unknown; an absent cell is no entry at all). A real NULL inside a stream is still shown in bold red, and NaN
-  and infinity are values like any other. Each header carries the key and how many entries it really has
-  (`ages · 3`), with a thin bar under it showing how much of the longest key it covers. The left column counts
-  entries. The View menu aligns keys of different lengths by their **head** (every key from the top, the
-  default) or their **tail** (every key ending at the bottom), and the Filter and Visit entries work on the
-  grid as they do on a DataFrame. The columns of a ragged catalog are independent, so the headers have no sort
-  arrows. The View menu also lists views computed from the streams as they are, never from a padded rectangle:
-  Summary and Outliers per key, Validity (each key's NULLs, NaNs and infinities, and separately the entries it
-  does not have), Correlation over the entries every key shares, and Raggedness, which says how ragged the
-  catalog is: the longest, shortest and spread, the mean length, how many keys are full length, and for each
-  key its entries, absent entries, coverage of the longest key and where it sits. When no window can be opened (a terminal-only session), `show()` prints the ASCII view to
-  `std::cout` instead. Calling it on an undefined catalog throws.
-
-```{important} display(), info(), and show(os) all render identically — there is no separate metadata summary
-Unlike Shelf::info(), which prints a name/kind/dtype/null-count summary distinct from
-Shelf::to_string()'s row rendering, Catalog::info() and Catalog::display() both call the exact
-same underlying render as show(os) and operator<<. All four produce byte-identical output;
-there is currently no metadata-only summary view for Catalog.
-```
+Shows the catalog. With a stream it writes the text to that stream. With no stream it opens the viewer, one card per key, or an inline grid in a notebook, and writes the text to standard output only when no window is available.
 
 ## Parameters
 
-**os** (`std::ostream&`)
-
-The destination stream, for `show(os)`. `show()` takes no parameters.
+| Parameter | Meaning |
+|---|---|
+| `os` | The stream to write the text to; without it the viewer is used. |
 
 ## Returns
 
-`void`
-    Writes to `os` as a side effect; produces no return value.
+Nothing.
 
-## Examples
+## Errors
 
-Example 1. Render to an explicit stream.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Print to standard output.
+
+<!-- example: kindle/reference/catalog/show_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <iostream>
 
-ct.show(std::cout);
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.show(std::cout);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+kindle::Catalog  keys=2
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Capture the same rendering into a `std::ostringstream` instead of the console.
+### Example 2
 
+With no stream the catalog goes to the viewer, not to standard output, so this run prints nothing here.
+
+<!-- example: kindle/reference/catalog/show_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <pluss/pluss.h>
 
-std::ostringstream captured;
-ct.show(captured);
-std::cout << "captured " << captured.str().size() << " characters";
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.show();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-captured 761 characters
+
 ```
+<!-- /example -->
 
-Example 3. Open the catalog in the viewer as a ragged grid.
+### Example 3
 
+Print into text.
+
+<!-- example: kindle/reference/catalog/show_3.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "names"_k = pluss::kindle::Stream(pluss::note::make({"John", "Pele", "Mensah"})),
-    "scores"_k = pluss::kindle::Stream(pluss::make_series({1.5, 2.5, 3.5, 4.5, 5.5})),
-});
+#include <pluss/pluss.h>
 
-ct.show();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::ostringstream out;
+  data.show(out);
+  std::cout << out.str().size() << "\n";
+  return 0;
+}
 ```
 
-The window shows the two keys side by side: `names` ends after three entries and `scores` carries on to
-five, with nothing drawn under `names`. Nothing is written to the console when a window opens.
+Output
 
-## Notes
+```text
+893
+```
+<!-- /example -->
 
-- `show()` opens a window, so there is no printed output to capture; use `show(os)` or
-  [`to_string()`](to_string.md) when you need the text.
-- `show(os)` gives identical output to [`display()`](display.md), [`info()`](info.md), and `operator<<` —
-  see the important callout above.
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/show_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    data.show();
+  } catch (const pluss::Error& e) {
+    std::cout << "show: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+show: Catalog::show: catalog undefined
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::display`](display.md) / [`Catalog::info`](info.md): equivalent renders that
-  write straight to `std::cout` instead of an explicit stream.
-- [`Catalog::to_string`](to_string.md): the same rendering, returned as a `std::string`
-  instead of written to a stream.
+- [`display`](display.md): print text
+- [`to_string`](to_string.md): the same as text
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="shift.html">

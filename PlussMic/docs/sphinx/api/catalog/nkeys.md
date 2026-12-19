@@ -8,97 +8,150 @@
 ## Signature
 
 ```cpp
-std::int64_t Catalog::nkeys() const
+std::int64_t pluss::kindle::Catalog::nkeys() const
 ```
 
 ## What It Does
 
-Returns the number of named streams (columns) in the catalog — the "width" of the catalog,
-not its row count. `size()` is a pure alias for this same value; use whichever
-name reads better at the call site. Requires a defined catalog; throws otherwise.
-
-```{important} This counts streams, not rows
-`nkeys()` (and its alias `size()`) count the number of named streams the catalog holds —
-they say nothing about how many rows each stream has. For row counts, see
-[`nentries()`](nentries.md)/[`minentries()`](minentries.md)/[`maxentries()`](maxentries.md),
-or the row half of [`shape()`](shape.md).
-```
+Gives the number of keys.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The number of named streams in the catalog.
+A whole number.
 
-## Examples
+## Errors
 
-Example 1. A three-stream catalog reports `nkeys() == 3`, regardless of how many rows each
-stream holds.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The number of keys.
+
+<!-- example: kindle/reference/catalog/nkeys_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-    "city"_k   = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-std::cout << ct.nkeys();
-```
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-3
-```
-
-Example 2. An explicitly empty catalog (defined, but with no streams) reports
-`nkeys() == 0`.
-
-```cpp
-pluss::kindle::Catalog ct(std::vector<std::pair<std::string, pluss::kindle::Stream>>{});
-std::cout << ct.nkeys();
-```
-
-### Output
-
-```text
-0
-```
-
-Example 3. Calling `nkeys()` on an undefined catalog throws.
-
-```cpp
-pluss::kindle::Catalog ct;
-try {
-  auto n = ct.nkeys();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.nkeys() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog: undefined handle
+2
+```
+<!-- /example -->
+
+### Example 2
+
+Keys of different lengths.
+
+<!-- example: kindle/reference/catalog/nkeys_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.nkeys() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Counts streams, not rows — see the important callout above.
-- Throws `"Catalog: undefined handle"` on an undefined catalog — see
-  [`defined()`](defined.md).
+```text
+2
+```
+<!-- /example -->
+
+### Example 3
+
+One key.
+
+<!-- example: kindle/reference/catalog/nkeys_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+  });
+  std::cout << data.nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+1
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/nkeys_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.nkeys() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nkeys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nkeys: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::nentries`](nentries.md) / [`Catalog::minentries`](minentries.md) /
-  [`Catalog::maxentries`](maxentries.md): the row-count counterparts.
-- [`Catalog::shape`](shape.md): both dimensions (rows, streams) in one call.
-- [`Catalog::empty`](empty.md): shorthand for `nkeys() == 0`.
+- [`shape`](shape.md): both counts
+- [`empty`](empty.md): whether there is nothing
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="nentries.html">

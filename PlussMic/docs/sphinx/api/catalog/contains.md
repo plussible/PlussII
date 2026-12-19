@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::contains
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,44 +7,153 @@
 ## Signature
 
 ```cpp
-bool Catalog::contains(std::string_view key)
+bool pluss::kindle::Catalog::contains(std::string_view key) const
 ```
 
 ## What It Does
 
-This is part of the text-processing surface for note-backed or text-oriented data.
+Tells whether the catalog has a key of this name.
 
 ## Parameters
 
-**key**
-
-Name of the target slot or stream.
+| Parameter | Meaning |
+|---|---|
+| `key` | The name to look for; case counts. |
 
 ## Returns
 
-`bool`
-    Boolean status or membership result.
+`true` when the key exists.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A key that exists.
+
+<!-- example: kindle/reference/catalog/contains_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.contains();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.contains("score") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A key that does not.
+
+<!-- example: kindle/reference/catalog/contains_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.contains("height") << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+Names are exact: case counts.
+
+<!-- example: kindle/reference/catalog/contains_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.contains("Score") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/contains_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << std::boolalpha << data.contains("score") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "contains: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+contains: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`get`](get.md): read it if present
+- [`has`](has.md): test the values, not the names
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="conform.html">

@@ -97,6 +97,9 @@ Catalog Catalog::filter(const pluss::Series& condition) const try {
 Catalog Catalog::where(const pluss::Series& condition) const try {
   return filter(condition);
 } catch (const pluss::Error& e) {
+  // where is filter under another name: the error names the call that was made.
+  std::string message = pluss::mic::replace_word(e.message(), "Catalog::filter", "Catalog::where");
+  if (message != e.message()) PLUSS_FAIL(message);
   pluss::mic::rethrow_as(e, "Catalog");
 }
 
@@ -196,6 +199,8 @@ Catalog& Catalog::rename_(std::string_view from, std::string_view to) try {
   *this = rename(from, to);
   return *this;
 } catch (const pluss::Error& e) {
+  std::string message = pluss::mic::replace_word(e.message(), "Catalog::rename", "Catalog::rename_");
+  if (message != e.message()) PLUSS_FAIL(message);
   pluss::mic::rethrow_as(e, "Catalog");
 }
 

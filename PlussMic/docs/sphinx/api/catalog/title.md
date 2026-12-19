@@ -1,70 +1,164 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::title
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Catalog Catalog::title(std::string title)
-
-std::string Catalog::title()
+std::string pluss::kindle::Catalog::title() const
+pluss::kindle::Catalog pluss::kindle::Catalog::title(std::string title) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Reads the display title, or gives a copy with a new one. The title is shown when the catalog is displayed and is kept by copies.
 
 ## Parameters
 
-**title**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `title` | The new title; an empty text clears it. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+The title as text, or a new `Catalog` with the title set.
 
-`std::string`
-    Rendered string result.
+## Errors
 
-## Examples
+Raises `pluss::Error` when the catalog was declared without a value.
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+## Practical Examples
 
+### Example 1
+
+A catalog starts without a title.
+
+<!-- example: kindle/reference/catalog/title_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.title();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << "[" << data.title() << "]\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+[]
 ```
-Example 2. Call the simplest overload.
+<!-- /example -->
 
+### Example 2
+
+Give it a title; the call returns a new catalog.
+
+<!-- example: kindle/reference/catalog/title_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.title();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto named = data.title("Sales");
+  std::cout << named.title() << "\n";
+  std::cout << "[" << data.title() << "]\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+Sales
+[]
+```
+<!-- /example -->
+
+### Example 3
+
+The title is kept by copies.
+
+<!-- example: kindle/reference/catalog/title_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto copy = data.title("Sales").copy();
+  std::cout << copy.title() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+Sales
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/title_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.title("Sales") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "title: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+title: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`title_`](title_.md): set it in place
+- [`show`](show.md): print the catalog
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tfidf.html">

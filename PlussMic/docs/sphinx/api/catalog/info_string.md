@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::info_string
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,42 +7,137 @@
 ## Signature
 
 ```cpp
-std::string Catalog::info_string()
+std::string pluss::kindle::Catalog::info_string() const
 ```
 
 ## What It Does
 
-Serializes or renders the current object into a text form you can inspect, log, or export.
+Gives the text that `info` prints, as a string.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    Rendered string result.
+The summary as a string.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The text as a string.
+
+<!-- example: kindle/reference/catalog/info_string_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.info_string();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.info_string();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Keys of different kinds.
+
+<!-- example: kindle/reference/catalog/info_string_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.info_string();
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/info_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.info_string();
+  } catch (const pluss::Error& e) {
+    std::cout << "info_string: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kindle::Catalog <undefined>
+```
+<!-- /example -->
+
+## See Also
+
+- [`info`](info.md): print it
+- [`to_string`](to_string.md): the catalog as text
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="info.html">

@@ -8,69 +8,137 @@
 ## Signature
 
 ```cpp
-void Catalog::display() const
+void pluss::kindle::Catalog::display() const
 ```
 
 ## What It Does
 
-Renders the catalog's ASCII-table view to `std::cout` — a convenience wrapper equivalent
-to `show(std::cout)`.
-
-```{important} Identical to info(), show(), and operator<< — no separate metadata view
-`display()`, [`info()`](info.md), [`show()`](show.md) (when passed `std::cout`), and
-`operator<<` all render byte-identical output. There is no metadata-only summary view for
-`Catalog` the way `Shelf::info()` provides a name/kind/dtype/null-count summary distinct
-from `Shelf::to_string()`'s row rendering — pick whichever of these four names reads best at
-the call site; the result is the same either way.
-```
+Prints the catalog as text to standard output, the same text as `std::cout << catalog`. Use `show` for the viewer.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`void`
-    Writes to `std::cout` as a side effect; produces no return value.
+Nothing.
 
-## Examples
+## Errors
 
-Example 1. Render a catalog to the console.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Print the catalog as text.
+
+<!-- example: kindle/reference/catalog/display_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <iostream>
 
-ct.display();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.display();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+kindle::Catalog  keys=2
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Equivalent to `show(std::cout)` — see the important callout above for how this relates
-  to `info()`/`show()`/`operator<<`.
-- Always writes to `std::cout`; use [`show(os)`](show.md) directly for any other stream.
+The same text as streaming the catalog.
+
+<!-- example: kindle/reference/catalog/display_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data;
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/display_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    data.display();
+  } catch (const pluss::Error& e) {
+    std::cout << "display: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kindle::Catalog <undefined>
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::info`](info.md) / [`Catalog::show`](show.md): equivalent renders — `info()`
-  also targets `std::cout`; `show()` takes an explicit stream.
-- [`Catalog::to_string`](to_string.md): the same rendering, returned as a `std::string`.
+- [`show`](show.md): open the viewer
+- [`to_string`](to_string.md): the text as a string
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="describe.html">

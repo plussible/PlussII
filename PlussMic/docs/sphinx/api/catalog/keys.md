@@ -5,194 +5,248 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-const std::vector<std::string>& Catalog::keys() const
-Stream Catalog::keys(std::string_view key) const
-Catalog Catalog::keys(std::span<const std::string_view> field_names) const
-Catalog Catalog::keys(std::initializer_list<std::string_view> field_names) const
+const std::vector<std::string>& pluss::kindle::Catalog::keys() const
+pluss::kindle::Stream pluss::kindle::Catalog::keys(std::string_view key) const
+pluss::kindle::Catalog pluss::kindle::Catalog::keys(std::span<const std::string_view> field_names) const
+pluss::kindle::Catalog pluss::kindle::Catalog::keys(std::initializer_list<std::string_view> field_names) const
+pluss::kindle::Catalog pluss::kindle::Catalog::keys(const NameRange& field_names) const
 ```
 
 ## What It Does
 
-Three genuinely different operations share this one overloaded name:
-
-- **`keys()`** (no arguments) returns the catalog's stream names as a plain
-  `const std::vector<std::string>&` — a read-only view, in the catalog's own
-  key order.
-- **`keys(key)`** (a single name) extracts **one stream directly** and
-  returns it as a `Stream` — not a one-key catalog.
-- **`keys(field_names)`** (a span or initializer list of several names)
-  projects the catalog down to those streams and returns that smaller
-  `Catalog`.
-
-```{important} The single-key overload returns a Stream, not a one-key Catalog
-`ct.keys("score")` returns `Stream`, so chaining continues on the `Stream`
-surface (`.fillnull()`, `.nt()`, `.tl()`, ...), not the `Catalog` surface.
-This is easy to get backwards from the multi-name overloads, which *do*
-return a `Catalog` — pass an `initializer_list`/`span` (even of one name,
-`ct.keys({"score"})`) if you specifically want a one-key `Catalog` back
-instead of a bare `Stream`.
-```
+Reads the keys: the list of names, one stream by name, or a catalog of some of them.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-A single stream name to extract as a `Stream`.
-
-**field_names** (`std::span<const std::string_view>` or
-`std::initializer_list<std::string_view>`)
-
-Several stream names to project down to, returned as a `Catalog`.
+| Parameter | Meaning |
+|---|---|
+| `key` | The name of the stream to read. |
+| `names` | The keys to keep, in the order wanted; the result has them in that order. |
 
 ## Returns
 
-`const std::vector<std::string>&` (no-argument overload)
-    A read-only reference to the catalog's stream names, in key order.
+A vector of names, a `Stream`, or a new `Catalog`, by overload.
 
-`Stream` (single-key overload)
-    The named stream, extracted directly.
+## Errors
 
-`Catalog` (multi-name overloads)
-    A smaller catalog containing exactly the requested streams, in the
-    requested order.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-## Examples
+## Practical Examples
 
-Example 1. The no-argument overload returns every stream name, in order.
+### Example 1
 
+The names of the keys, in order.
+
+<!-- example: kindle/reference/catalog/keys_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-    "city"_k   = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-for (const auto& name : ct.keys()) {
-  std::cout << name << " ";
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto& names = data.keys();
+  for (const auto& name : names) std::cout << name << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-id metric city 
+score
+visits
 ```
+<!-- /example -->
 
-Example 2. `keys(key)` extracts a single stream directly — see the important
-callout above.
+### Example 2
 
+One key by name gives its stream.
+
+<!-- example: kindle/reference/catalog/keys_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "score"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-auto out = ct.keys("score").fillnull(0.0);
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.keys("score") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  0
-2  3
-ptype: Series
+0  3
+1  1
+2  4
+3  2
+Name: score, ptype: Series
 ```
+<!-- /example -->
 
-`.fillnull(0.0)` is a `Stream` method here — `keys("score")` handed back a
-bare `Stream`, not a catalog to keep projecting.
+### Example 3
 
-Example 3. `keys({...})` with an `initializer_list` selects several streams
-at once, returning a `Catalog`.
+Several keys give a smaller catalog, in the order asked.
 
+<!-- example: kindle/reference/catalog/keys_3.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "score"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-    "id"_k = pluss::kindle::Stream(pluss::make_series({7.0, 8.0, 9.0})),
-});
+#include <iostream>
 
-auto out = ct.keys({"city", "score"});
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.keys({"visits", "score"}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [city, score]
+keys: [visits, score]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-city                     | Note         | Note             | 3       | [Accra, Tema, Kumasi]                            
-score                    | Series       | Series[float64]  | 3       | [1, NULL, 3]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 4 (edge case). Selecting an unknown key throws — with a different
-message on the single-key overload than on the multi-name overloads.
+### Example 4
 
+A vector of names works the same way.
+
+<!-- example: kindle/reference/catalog/keys_4.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0})),
-});
-try {
-  auto bad = ct.keys("nope");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << "single: " << msg.substr(0, msg.find('\n')) << "\n";
-}
-try {
-  auto bad = ct.keys({"nope"});
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << "multi: " << msg.substr(0, msg.find('\n'));
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::string_view> wanted = {"visits"};
+  std::cout << data.keys(wanted) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-single: Catalog: key 'nope' not found
-multi: Catalog::keys: unknown key 'nope'
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a key that is not there is refused.
+
+<!-- example: kindle/reference/catalog/keys_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.keys("height") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "keys: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — the single-key overload's return type is
-  the most common source of confusion on this method.
-- The no-argument overload returns a reference into the catalog's own
-  storage — no copy.
-- The multi-name overloads return a projected `Catalog`; pass a
-  single-element list (`ct.keys({"score"})`) if you want a one-key `Catalog`
-  instead of the single-key overload's bare `Stream`.
-- Selecting an unknown key name throws, with a different message on the
-  single-key overload (`"Catalog: key 'nope' not found"`) than the multi-name
-  overloads (`"Catalog::keys: unknown key 'nope'"`) — see
-  [`has()`](has.md) to check first.
+```text
+keys: Catalog: key 'height' not found
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/keys_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.keys("score") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+keys: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::has`](has.md): check whether a key exists before selecting it.
-- [`Catalog::drop`](drop.md): remove names instead of projecting them.
-- [`Catalog::get`](get.md): the non-throwing single-stream extraction path.
-- [`Catalog::select`](select.md): static row-wise conditional choose between
-  whole catalogs.
+- [`get`](get.md): a stream that may be absent
+- [`contains`](contains.md): whether a key exists
+- [`drop`](drop.md): remove keys
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="keyaxis.html">

@@ -8,101 +8,254 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::head(std::int64_t n = 5) const
+pluss::kindle::Catalog pluss::kindle::Catalog::head(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Keeps the first `n` rows of **every** stream in the catalog, delegating directly to each
-stream's own `head(n)`. Because it applies uniformly across every stream regardless of
-their individual lengths, `head()` works even on a ragged catalog — each stream is
-independently clipped to its own first `n` rows (or fewer, if a stream is already shorter
-than `n`).
+Keeps the first entries of every key.
 
 ## Parameters
 
-**n** (`std::int64_t`, default `5`)
-
-Number of leading rows to keep from each stream.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many entries to keep from the front; default 5. Zero keeps none. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream trimmed to its first `n` rows.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Keep the first two rows of every stream.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The default is five entries; a short catalog is returned whole.
+
+<!-- example: kindle/reference/catalog/head_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi", "Ho", "Cape Coast"})),
-});
+#include <iostream>
 
-auto out = ct.head(2);
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.head() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview
+key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 2]
-city                     | Note         | Note             | 2       | [Accra, Tema]
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Call `head()` with no argument on a catalog whose `id` stream has seven entries and whose `city` stream has three; `n` defaults to 5.
+### Example 2
 
+The first two entries.
+
+<!-- example: kindle/reference/catalog/head_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-std::cout << ct.head();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.head(2) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview
+key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 5       | [1, 2, 3, ..., 5]
-city                     | Note         | Note             | 3       | [Accra, Tema, Kumasi]
+score                    | Series       | Series[float64]  | 2       | [3, 1]                                           
+visits                   | Series       | Series[float64]  | 2       | [10, 20]                                         
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Each stream is cut on its own: `id` keeps its first five entries, while `city` already has fewer than five and keeps all three.
+### Example 3
 
-## Notes
+Asking for more than there are gives them all.
 
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
-- Applies independently to each stream — works even on a ragged catalog, since it never
-  compares stream lengths against each other.
-- Requesting more rows than a stream has simply returns that stream unchanged (up to its
-  own full length), rather than throwing or padding.
+<!-- example: kindle/reference/catalog/head_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.head(10) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Zero entries gives empty keys.
+
+<!-- example: kindle/reference/catalog/head_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.head(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 0       | []                                               
+visits                   | Series       | Series[float64]  | 0       | []                                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Keys of different lengths each give what they have within the window.
+
+<!-- example: kindle/reference/catalog/head_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.head(3) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, 1, 4]                                        
+visits                   | Series       | Series[float64]  | 2       | [10, 20]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/head_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.head() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "head: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+head: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::tail`](tail.md): the same idea, from the end of each stream instead of the
-  start.
-- [`Catalog::slice`](slice.md): an arbitrary `[start, stop)` row range, rather than a fixed
-  count from the beginning.
+- [`tail`](tail.md): the other end
+- [`slice`](slice.md): a range
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="has.html">

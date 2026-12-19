@@ -8,68 +8,137 @@
 ## Signature
 
 ```cpp
-std::string Catalog::to_string() const
+std::string pluss::kindle::Catalog::to_string() const
 ```
 
 ## What It Does
 
-Renders the catalog's ASCII-table view as a `std::string` — the same rendering
-`operator<<`, [`display()`](display.md), [`info()`](info.md), and [`show()`](show.md) all
-write to a stream; `to_string()` returns it instead.
+Gives the text that printing the catalog shows.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    The rendered catalog table.
+The text as a string.
 
-## Examples
+## Errors
 
-Example 1. Render a catalog to a string.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The catalog as text.
+
+<!-- example: kindle/reference/catalog/to_string_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <iostream>
 
-auto out = ct.to_string();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+kindle::Catalog  keys=2
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Same rendering as `operator<<`/[`display()`](display.md)/[`info()`](info.md)/
-  [`show()`](show.md) — see [`display()`](display.md)'s important callout for how these
-  all relate — but not quite byte-identical: `show()`/`operator<<` append a trailing
-  newline that `to_string()` does not have. Verified directly: `to_string()` is one byte
-  shorter than an `ostringstream` populated via `show()` for the same catalog.
-- A distinct text representation from [`to_json()`](to_json.md), which returns a
-  structural JSON document rather than this plain-text table.
+With a title.
+
+<!-- example: kindle/reference/catalog/to_string_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.title("Sales").to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/to_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.to_string() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "to_string: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kindle::Catalog <undefined>
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::show`](show.md): the same rendering, written to a stream instead of
-  returned as a string, with a trailing newline this method omits.
-- [`Catalog::to_json`](to_json.md): a structural JSON dump of the same catalog, distinct
-  from this plain-text rendering.
+- [`show`](show.md): print it
+- [`info_string`](info_string.md): a summary
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_json.html">

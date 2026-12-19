@@ -8,95 +8,149 @@
 ## Signature
 
 ```cpp
-bool Catalog::empty() const
+bool pluss::kindle::Catalog::empty() const
 ```
 
 ## What It Does
 
-Reports whether the catalog has **zero streams** — `nkeys() == 0`. This is a question about
-the catalog's *width* (how many named streams it holds), not about whether any individual
-stream has zero rows.
-
-```{important} A catalog with streams that each have zero rows is not empty()
-`empty()` only looks at `nkeys()`. A catalog holding one or more streams, each of which
-happens to have zero elements, still reports `empty() == false` — it has streams, they're
-just short. See Example 2.
-```
+Tells whether the catalog has no keys. A catalog whose keys have no entries is not empty.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the catalog has no named streams; `false` otherwise. Requires a defined
-    catalog; throws on an undefined one.
+`true` when there are no keys.
 
-## Examples
+## Errors
 
-Example 1. A catalog with streams is not empty.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A catalog with data.
+
+<!-- example: kindle/reference/catalog/empty_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <iostream>
 
-std::cout << std::boolalpha << ct.empty();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.empty() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-Example 2. A stream with zero rows still counts as a stream — the catalog is not
-`empty()`, even though the stream itself is short.
+### Example 2
 
+A catalog with no keys.
+
+<!-- example: kindle/reference/catalog/empty_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series(std::vector<double>{})),
-});
+#include <pluss/pluss.h>
 
-std::cout << std::boolalpha << ct.empty() << "\n";
-std::cout << ct.nkeys();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog(std::vector<std::pair<std::string, Stream>>{});
+  std::cout << std::boolalpha << data.empty() << "\n";
+  return 0;
+}
 ```
 
-### Output
-
-```text
-false
-1
-```
-
-Example 3. An explicitly empty stream list (zero streams) is `empty()`.
-
-```cpp
-pluss::kindle::Catalog ct(std::vector<std::pair<std::string, pluss::kindle::Stream>>{});
-std::cout << std::boolalpha << ct.empty();
-```
-
-### Output
+Output
 
 ```text
 true
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Equivalent to `nkeys() == 0` — a question about stream count, not row count. See the
-  important callout above.
-- Throws `"Catalog: undefined handle"` on an undefined catalog — see
-  [`defined()`](defined.md).
+Keys with no entries.
+
+<!-- example: kindle/reference/catalog/empty_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto none = data.head(0);
+  std::cout << std::boolalpha << none.empty() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/empty_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << std::boolalpha << data.empty() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "empty: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+empty: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::nkeys`](nkeys.md): the value `empty()` compares against zero.
-- [`Catalog::defined`](defined.md): a different, prerequisite question — whether the
-  catalog has a backing handle at all.
+- [`nkeys`](nkeys.md): count the keys
+- [`shape`](shape.md): both counts
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="duplicated.html">

@@ -8,127 +8,242 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::sample(std::int64_t n, std::optional<std::uint64_t> random_state = std::nullopt) const
+pluss::kindle::Catalog pluss::kindle::Catalog::sample(std::int64_t n, std::optional<std::uint64_t> random_state = std::nullopt) const
 ```
 
 ## What It Does
 
-Selects `n` rows at random, without replacement, from every stream in the catalog —
-shuffling row positions with a Mersenne Twister engine, then keeping the first `n`
-positions via [`take()`](take.md). Unlike the purely positional selectors
-(`head`/`tail`/`slice`/`take`), `sample()` requires every stream to share the *same*
-length; it throws on a ragged catalog rather than sampling each stream independently.
-
-```{important} Omitting random_state makes the result non-deterministic
-Without a `random_state`, `sample()` seeds its shuffle from `std::random_device`, so two
-calls — even on the same catalog — can return different rows. Pass an explicit
-`random_state` whenever you need reproducible output (tests, documentation, debugging). See
-Example 2, where the same seed reliably reproduces the same sample.
-```
+Picks `n` entries at random without repeating one, keeping the rows whole across keys.
 
 ## Parameters
 
-**n** (`std::int64_t`)
-
-Number of rows to sample. Clamped to `[0, nentries]` — requesting more rows than the
-catalog has simply returns all of them (still shuffled), rather than throwing.
-
-**random_state** (`std::optional<std::uint64_t>`, default `std::nullopt`)
-
-An explicit seed for reproducible sampling. Omit it for a non-deterministic sample
-seeded from the system's random device.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many entries to pick; more than there are gives all of them. |
+| `random_state` | A seed. The same seed gives the same choice; without it the choice differs from run to run. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream restricted to the same `n` randomly chosen row
-    positions.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Sample 2 of 5 rows with an explicit seed.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Two entries chosen at random; the same seed gives the same choice.
+
+<!-- example: kindle/reference/catalog/sample_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi", "Ho", "Cape Coast"})),
-});
+#include <iostream>
 
-auto out = ct.sample(2, 42);
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.sample(2, 7) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 4]                                           
-city                     | Note         | Note             | 2       | [Accra, Ho]                                      
+score                    | Series       | Series[float64]  | 2       | [2, 3]                                           
+visits                   | Series       | Series[float64]  | 2       | [40, 10]                                         
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. The same `random_state` reliably reproduces the same sample.
+### Example 2
 
+The same seed again gives the same entries.
+
+<!-- example: kindle/reference/catalog/sample_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0})),
-});
+#include <pluss/pluss.h>
 
-auto first = ct.sample(2, 42);
-auto second = ct.sample(2, 42);
-std::cout << std::boolalpha << (first.keys("id").to_string() == second.keys("id").to_string());
-```
+#include <iostream>
 
-### Output
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-```text
-true
-```
-
-Example 3. Sampling requires every stream to share the same length — a ragged catalog
-throws.
-
-```cpp
-auto ragged = pluss::kindle::Catalog({
-    "a"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "b"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
-
-try {
-  auto out = ragged.sample(1);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.sample(2, 7) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::sample: requires aligned stream lengths
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 2       | [2, 3]                                           
+visits                   | Series       | Series[float64]  | 2       | [40, 10]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A different seed may choose differently.
+
+<!-- example: kindle/reference/catalog/sample_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.sample(2, 8) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Sampling is without replacement — each row position appears at most once in the result.
-- Requires aligned stream lengths, unlike `head`/`tail`/`slice`/`take`; throws on a ragged
-  catalog rather than sampling per-stream.
-- `n` is clamped to `[0, nentries]`; requesting more rows than exist returns every row
-  (shuffled), not an error.
-- Non-deterministic unless `random_state` is set — see the important callout above.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 2       | [1, 2]                                           
+visits                   | Series       | Series[float64]  | 2       | [20, 40]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Asking for more than there are gives all of them, in random order; the entries kept are counted.
+
+<!-- example: kindle/reference/catalog/sample_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.sample(10, 1).keys("score").size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a negative count is refused.
+
+<!-- example: kindle/reference/catalog/sample_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.sample(-1, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "sample: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sample: Catalog::sample: n must be >= 0
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/sample_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.sample(1, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "sample: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sample: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::take`](take.md): the positional mechanism `sample()` uses internally, for when
-  you already know which positions you want.
-- [`Catalog::nentries`](nentries.md): the aligned row-length check `sample()` performs
-  before shuffling.
+- [`take`](take.md): chosen positions
+- [`shuffle`](shuffle.md): reorder every entry
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rxor.html">

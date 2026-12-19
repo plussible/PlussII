@@ -8,83 +8,152 @@
 ## Signature
 
 ```cpp
-std::pair<std::int64_t, std::int64_t> Catalog::shape() const
+std::pair<std::int64_t, std::int64_t> pluss::kindle::Catalog::shape() const
 ```
 
 ## What It Does
 
-Returns a `(rows, streams)` pair summarizing the catalog's overall size in one call —
-`{maxentries(), nkeys()}`. Because it's built from [`maxentries()`](maxentries.md) rather
-than [`nentries()`](nentries.md), `shape()` never throws on a ragged catalog (one whose
-streams don't all share the same length); the row count it reports is the *longest*
-stream's length in that case, not an assertion that all streams agree.
+Gives the number of entries and the number of keys as a pair. With keys of different lengths the entries are those of the longest key.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::pair<std::int64_t, std::int64_t>`
-    `{maxentries(), nkeys()}` — the first element is the longest stream's length, the
-    second is the number of streams.
+A pair: entries first, keys second.
 
-## Examples
+## Errors
 
-Example 1. A catalog whose streams all share the same length.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Entries and keys as a pair.
+
+<!-- example: kindle/reference/catalog/shape_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-    "city"_k   = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-auto [rows, streams] = ct.shape();
-std::cout << "(" << rows << ", " << streams << ")";
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto [entries, keys] = data.shape();
+  std::cout << entries << " " << keys << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-(3, 3)
+4 2
 ```
+<!-- /example -->
 
-Example 2. On a ragged catalog, `shape()` reports the longest stream's length as the row
-count — it does not throw the way [`nentries()`](nentries.md) would.
+### Example 2
 
+Keys of different lengths: the entries are those of the longest key.
+
+<!-- example: kindle/reference/catalog/shape_2.cpp -->
 ```cpp
-auto ragged = pluss::kindle::Catalog({
-    "a"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "b"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-});
+#include <pluss/pluss.h>
 
-auto [rows, streams] = ragged.shape();
-std::cout << "(" << rows << ", " << streams << ")";
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  const auto [entries, keys] = data.shape();
+  std::cout << entries << " " << keys << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-(3, 2)
+4 2
+```
+<!-- /example -->
+
+### Example 3
+
+A catalog with no keys.
+
+<!-- example: kindle/reference/catalog/shape_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog(std::vector<std::pair<std::string, Stream>>{});
+  const auto [entries, keys] = data.shape();
+  std::cout << entries << " " << keys << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Built from [`maxentries()`](maxentries.md), not `nentries()` — never throws on a ragged
-  catalog.
-- The pair order is `(rows, streams)`, matching typical row-by-column shape conventions —
-  not `(streams, rows)`.
-- An explicitly empty catalog reports `(0, 0)`.
+```text
+0 0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/shape_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    const auto [entries, keys] = data.shape();
+    std::cout << entries << keys << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shape: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shape: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::nkeys`](nkeys.md) / [`Catalog::maxentries`](maxentries.md): the two values
-  `shape()` combines.
-- [`Catalog::nentries`](nentries.md): the strict, throwing row-count check this method
-  deliberately avoids.
+- [`nkeys`](nkeys.md): keys only
+- [`maxentries`](maxentries.md): entries only
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="set.html">

@@ -8,43 +8,122 @@
 ## Signature
 
 ```cpp
-std::uint64_t Catalog::stamp() const
+std::uint64_t pluss::kindle::Catalog::stamp() const
 ```
 
 ## What It Does
 
-Returns a cache token: a 64-bit number that identifies this stored data as of now, not what it contains. It changes whenever the contents can have changed (any of the streams was replaced or edited), so a copy of the catalog has the same stamp while a catalog rebuilt from equal values has its own.
-
-It costs O(1): the data is never read. It is meant for caches that must notice edits cheaply, such as the join cache, which keys its reusable hashed right-hand sides on stamps. It is valid only while a copy of the catalog is kept alive, because it folds in the handle's address. To ask whether two catalogs hold the same data, use [`fingerprint()`](fingerprint.md).
+Gives a cheap token for the storage behind the catalog: the same for handles that share it while nothing is edited, different for a separate rebuild with the same values. Use it as a cache key while a copy of the catalog is kept alive; use `fingerprint` to compare contents.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::uint64_t`
-    A change token. Compare two stamps for equality; the number has no other meaning.
+A 64-bit number.
 
-## Examples
+## Errors
 
-Example 1. A copy shares the stamp; a catalog rebuilt from the same values does not.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A catalog and a copy of the handle share storage, so the stamp is the same.
+
+<!-- example: kindle/reference/catalog/stamp_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-pluss::kindle::Catalog c1({"id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3}))});
-auto copy = c1;
-pluss::kindle::Catalog c2({"id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3}))});
-std::cout << "copy stamp equal: " << (copy.stamp() == c1.stamp()) << "\n";
-std::cout << "separately built, stamp equal: " << (c2.stamp() == c1.stamp());
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto same = data;
+  std::cout << std::boolalpha << (data.stamp() == same.stamp()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-copy stamp equal: 1
-separately built, stamp equal: 0
+true
 ```
+<!-- /example -->
+
+### Example 2
+
+A deep copy has its own storage, so its stamp differs although the contents are equal.
+
+<!-- example: kindle/reference/catalog/stamp_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << (data.stamp() == data.copy().stamp()) << " " << (data.fingerprint() == data.copy().fingerprint()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false true
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/stamp_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.stamp() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "stamp: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+stamp: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`fingerprint`](fingerprint.md): compare contents
+- [`identity`](identity.md): the handle itself
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="stack.html">

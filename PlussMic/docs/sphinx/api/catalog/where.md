@@ -8,73 +8,216 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::where(const pluss::Series& condition) const
+pluss::kindle::Catalog pluss::kindle::Catalog::where(const pluss::Series& condition) const
 ```
 
 ## What It Does
 
-A pure alias for [`filter()`](filter.md) — identical behavior, different name. Pick
-whichever reads better at the call site (`where()` reads naturally in a SQL-flavored
-context; `filter()` reads naturally elsewhere). See [`filter()`](filter.md) for the full
-explanation, including the important callout about per-stream length checking on a ragged
-catalog.
+Keeps the entries where the condition is true, from every key at once. Same result as `filter`.
 
 ## Parameters
 
-**condition** (`const pluss::Series&`)
-
-A `Bool`-dtype mask, `true` for rows to keep. Same requirements as
-[`filter()`](filter.md).
+| Parameter | Meaning |
+|---|---|
+| `condition` | A Bool `Series` with one flag per entry. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream restricted to the rows where `condition` is `true` —
-    identical to what `filter(condition)` would return.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Keep rows matching a boolean mask.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Entries where the flag is true.
+
+<!-- example: kindle/reference/catalog/where_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi", "Ho", "Cape Coast"})),
-});
+#include <iostream>
 
-auto mask = pluss::make_series({true, false, true, false, true}, pluss::codem::ScalarType::Bool);
-auto out = ct.where(mask);
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto flags = pluss::make_series({true, false, true, false});
+  std::cout << data.where(flags) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 3, 5]                                        
-city                     | Note         | Note             | 3       | [Accra, Kumasi, Cape Coast]                      
+score                    | Series       | Series[float64]  | 2       | [3, 4]                                           
+visits                   | Series       | Series[float64]  | 2       | [10, 30]                                         
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- A pure alias for [`filter()`](filter.md) — no behavioral difference whatsoever.
-- See `filter()`'s page for the full parameter/error-handling details, including the
-  per-stream mask-length check.
+A condition built from the data itself.
+
+<!-- example: kindle/reference/catalog/where_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto flags = data.keys("score").to_shelf().as_series() > 1.5;
+  std::cout << data.where(flags) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, 4, 2]                                        
+visits                   | Series       | Series[float64]  | 3       | [10, 30, 40]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+All false gives empty keys.
+
+<!-- example: kindle/reference/catalog/where_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto flags = pluss::make_series({false, false, false, false});
+  std::cout << data.where(flags) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 0       | []                                               
+visits                   | Series       | Series[float64]  | 0       | []                                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the condition must have as many entries as the catalog.
+
+<!-- example: kindle/reference/catalog/where_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto flags = pluss::make_series({true, false});
+  try {
+    std::cout << data.where(flags) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "where: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+where: Catalog::where: the condition needs one flag per row
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/where_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    const auto flags = pluss::make_series({true});
+    std::cout << data.where(flags) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "where: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+where: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::filter`](filter.md): the method this is an alias for — see that page for the
-  full documentation.
-- [`Catalog::query`](query.md): build the mask from a callback instead of constructing it
-  beforehand.
+- [`filter`](filter.md): the same
+- [`mask`](mask.md): keep the shape, blank the rest
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="view.html">

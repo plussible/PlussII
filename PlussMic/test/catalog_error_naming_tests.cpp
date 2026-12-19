@@ -85,3 +85,14 @@ TEST_CASE("a reduction across keys honours skipnull and names errors for Catalog
   CHECK(strict.nnull() == 1);
   CHECK(message_of([&] { (void)gap.all(); }).rfind("Catalog::all", 0) == 0);
 }
+
+TEST_CASE("an error names the Catalog call that was made", "[catalog][errors]") {
+  const auto data = Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))}});
+  const auto short_flags = pluss::make_series({true, false});
+  CHECK(message_of([&] { (void)data.where(short_flags); }).rfind("Catalog::where", 0) == 0);
+  CHECK(message_of([&] { (void)data.filter(short_flags); }).rfind("Catalog::filter", 0) == 0);
+  auto edited = data;
+  CHECK(message_of([&] { edited.rename_("height", "tall"); }).rfind("Catalog::rename_", 0) == 0);
+  CHECK(message_of([&] { (void)data.rename("height", "tall"); }).rfind("Catalog::rename:", 0) == 0);
+  CHECK(message_of([&] { (void)data.tally(std::vector<std::string_view>{"height"}); }).find("unknown key 'height'") != std::string::npos);
+}

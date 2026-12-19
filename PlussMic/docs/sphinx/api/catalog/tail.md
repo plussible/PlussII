@@ -8,96 +8,254 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::tail(std::int64_t n = 5) const
+pluss::kindle::Catalog pluss::kindle::Catalog::tail(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Keeps the last `n` rows of **every** stream in the catalog — the mirror image of
-[`head()`](head.md), delegating to each stream's own `tail(n)`. Like `head()`, it applies
-independently per stream, so it works even on a ragged catalog.
+Keeps the last entries of every key.
 
 ## Parameters
 
-**n** (`std::int64_t`, default `5`)
-
-Number of trailing rows to keep from each stream.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many entries to keep from the back; default 5. Zero keeps none. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream trimmed to its last `n` rows.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Keep the last two rows of every stream.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The default is five entries; a short catalog is returned whole.
+
+<!-- example: kindle/reference/catalog/tail_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi", "Ho", "Cape Coast"})),
-});
+#include <iostream>
 
-auto out = ct.tail(2);
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tail() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview
+key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [4, 5]
-city                     | Note         | Note             | 2       | [Ho, Cape Coast]
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Call `tail()` with no argument on a catalog whose `id` stream has seven entries and whose `city` stream has three; `n` defaults to 5.
+### Example 2
 
+The last two entries.
+
+<!-- example: kindle/reference/catalog/tail_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-std::cout << ct.tail();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tail(2) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview
+key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 5       | [3, 4, 5, ..., 7]
-city                     | Note         | Note             | 3       | [Accra, Tema, Kumasi]
+score                    | Series       | Series[float64]  | 2       | [4, 2]                                           
+visits                   | Series       | Series[float64]  | 2       | [30, 40]                                         
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Each stream is cut on its own: `id` keeps its last five entries, 3 to 7, while `city` has fewer than five and keeps all three.
+### Example 3
 
-## Notes
+Asking for more than there are gives them all.
 
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
-- Applies independently to each stream — works even on a ragged catalog.
-- Requesting more rows than a stream has simply returns that stream unchanged.
+<!-- example: kindle/reference/catalog/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tail(10) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Zero entries gives empty keys.
+
+<!-- example: kindle/reference/catalog/tail_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tail(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 0       | []                                               
+visits                   | Series       | Series[float64]  | 0       | []                                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Keys of different lengths each give what they have within the window.
+
+<!-- example: kindle/reference/catalog/tail_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.tail(3) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [1, 4, 2]                                        
+visits                   | Series       | Series[float64]  | 1       | [20]                                             
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/tail_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.tail() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::head`](head.md): the same idea, from the start of each stream instead of the
-  end.
-- [`Catalog::slice`](slice.md): an arbitrary `[start, stop)` row range.
+- [`head`](head.md): the other end
+- [`slice`](slice.md): a range
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tabelize_fill_.html">

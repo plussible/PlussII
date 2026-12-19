@@ -8,83 +8,120 @@
 ## Signature
 
 ```cpp
-const_iterator Catalog::end() const
+const_iterator pluss::kindle::Catalog::end() const
 ```
 
 ## What It Does
 
-Returns the past-the-end iterator over the catalog's **key names**, pairing with
-[`begin()`](begin.md) to make `Catalog` usable in range-`for` loops and with standard
-algorithms. See [`begin()`](begin.md) for the full explanation of what iteration yields
-(key names, not streams or row values) and why this makes `Catalog` interoperate with
-`<algorithm>` functions directly.
+Marks the end of the walk over the key names started by `begin`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const_iterator`
-    An iterator one past the last key name. Equal to `begin()` if the catalog has no
-    streams.
+A constant iterator one past the last name.
 
-## Examples
+## Errors
 
-Example 1. Manual iteration with `begin()`/`end()`, instead of range-`for`.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The walk ends after the last key.
+
+<!-- example: kindle/reference/catalog/end_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-});
+#include <iostream>
 
-for (auto it = ct.begin(); it != ct.end(); ++it) {
-  std::cout << *it << " ";
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::size_t count = 0;
+  for (auto it = data.begin(); it != data.end(); ++it) ++count;
+  std::cout << count << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-id metric 
+2
 ```
+<!-- /example -->
 
-Example 2. `std::distance(begin(), end())` gives the key count — the same value
-[`nkeys()`](nkeys.md) reports directly, without iterators.
+### Example 2
 
+An empty catalog begins at its end.
+
+<!-- example: kindle/reference/catalog/end_2.cpp -->
 ```cpp
-#include <iterator>
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-    "city"_k   = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-std::cout << std::distance(ct.begin(), ct.end());
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog(std::vector<std::pair<std::string, Stream>>{});
+  std::cout << std::boolalpha << (data.begin() == data.end()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-3
+true
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/end_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << (data.begin() == data.end()) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "end: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See [`begin()`](begin.md) for what iteration actually yields (key names) and the
-  important callout about not confusing them with `Stream` objects.
-- `end()` equals `begin()` on a catalog with zero streams — the loop simply doesn't
-  execute, rather than throwing.
+```text
+end: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::begin`](begin.md): the matching start-of-range iterator, with the full
-  explanation of what iterating a `Catalog` yields.
-- [`Catalog::nkeys`](nkeys.md): the direct way to get the key count without iterators.
+- [`begin`](begin.md): the start
+- [`keys`](keys.md): the names as a list
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="encode.html">

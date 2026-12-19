@@ -8,71 +8,133 @@
 ## Signature
 
 ```cpp
-void Catalog::info() const
+void pluss::kindle::Catalog::info() const
 ```
 
 ## What It Does
 
-Renders the catalog's ASCII-table view to `std::cout`.
-
-```{important} No separate metadata summary — identical to display()/show()/operator<<
-Despite the name suggesting a metadata-only summary (the way `Shelf::info()` prints a
-name/kind/dtype/null-count block distinct from `Shelf::to_string()`'s row rendering),
-`Catalog::info()` renders **exactly** the same full row-and-column table as
-[`display()`](display.md), [`show()`](show.md), and `operator<<`. There is currently no
-lighter-weight metadata view for `Catalog` — if you only want counts, use
-[`nkeys()`](nkeys.md)/[`nentries()`](nentries.md)/[`shape()`](shape.md) directly instead of
-`info()`.
-```
+Prints the catalog as text to standard output: its keys, and for each its kind, element type, length and a preview. The text is the same as `std::cout << catalog` and `display`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`void`
-    Writes to `std::cout` as a side effect; produces no return value.
+Nothing; the summary goes to standard output.
 
-## Examples
+## Errors
 
-Example 1. `info()` renders the full table, not a metadata summary.
+Never raises.
 
+## Practical Examples
+
+### Example 1
+
+The summary: one line per key.
+
+<!-- example: kindle/reference/catalog/info_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <iostream>
 
-ct.info();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.info();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
+kindle::Catalog  keys=2
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Renders identically to [`display()`](display.md)/[`show()`](show.md)/`operator<<` — see
-  the important callout above.
-- For counts alone (row count, stream count) without the full table, use
-  [`nkeys()`](nkeys.md), [`nentries()`](nentries.md), or [`shape()`](shape.md) directly.
+Keys of different kinds.
+
+<!-- example: kindle/reference/catalog/info_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.info();
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A catalog without a value prints as undefined; nothing is raised.
+
+<!-- example: kindle/reference/catalog/info_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog data;
+  data.info();
+  return 0;
+}
+```
+
+Output
+
+```text
+kindle::Catalog <undefined>
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::display`](display.md) / [`Catalog::show`](show.md): equivalent renders.
-- [`Catalog::shape`](shape.md): a lightweight `(rows, streams)` summary, if that's what
-  you actually want instead of the full rendered table.
+- [`info_string`](info_string.md): the same as text
+- [`show`](show.md): open the viewer
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="identity.html">
