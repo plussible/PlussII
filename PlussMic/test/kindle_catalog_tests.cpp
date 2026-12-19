@@ -823,11 +823,10 @@ void test_catalog_reductions() {
       },
       "Catalog::sum(Key, Strict) should reject unequal lengths");
 
-  expect_throw(
-      [&]() {
-        (void)make_base_catalog().keys({"id", "city"}).sum(Axis::Key);
-      },
-      "Catalog::sum(Key) should reject non-Series streams");
+  // A key that is not numbers is left out of a reduction, as DataFrame leaves out a column.
+  expect(make_base_catalog().keys({"id", "city"}).sum(Axis::Key).fingerprint() ==
+             make_base_catalog().keys({"id"}).sum(Axis::Key).fingerprint(),
+         "Catalog::sum(Key) should leave a non-Series key out");
 }
 
 

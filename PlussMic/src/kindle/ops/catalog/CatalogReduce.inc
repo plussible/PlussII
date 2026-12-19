@@ -6,21 +6,29 @@ CatalogReduceOptions with_reduce_axis(CatalogReduceOptions options, Axis axis) {
 }
 
 Stream reduce_recordwise(const Catalog& catalog,
-                         const std::function<StreamValue(const Stream&)>& reducer) {
+                         const std::function<StreamValue(const Stream&)>& reducer, bool skipnull = true) {
   PLUSS_CHECK(catalog.defined(), "Catalog: undefined handle");
   PLUSS_CHECK(static_cast<bool>(reducer), "Catalog reduction: reducer is empty");
   std::vector<double> values;
   std::vector<double> valid;
+  std::vector<std::string> kept;
   values.reserve(static_cast<std::size_t>(catalog.nkeys()));
   valid.reserve(static_cast<std::size_t>(catalog.nkeys()));
   for (const auto& key : catalog.keys()) {
     const auto& input = catalog.keys(key);
-    PLUSS_CHECK(input.kind() == StreamKind::Series,
-                "Catalog reduction: key '" + key + "' must contain numeric values");
+    // A key that is not numbers is left out of the result, as DataFrame leaves a non-numeric column out.
+    if (input.kind() != StreamKind::Series) continue;
+    kept.push_back(key);
     const auto result = reducer(input);
     const auto& scalar = result.stream();
-    const bool present = !detail::has_mask(scalar) ||
-                         detail::validity_mask(scalar)->host<bool>()[0];
+    // skipnull = false: a missing value in the key makes its result missing.
+    bool has_missing = false;
+    if (!skipnull && detail::has_mask(input)) {
+      const auto flags = detail::validity_mask(input)->host<bool>();
+      has_missing = std::find(flags.begin(), flags.end(), false) != flags.end();
+    }
+    const bool present = !has_missing && (!detail::has_mask(scalar) ||
+                         detail::validity_mask(scalar)->host<bool>()[0]);
     values.push_back(present ? result.to_dbl() : 0.0);
     valid.push_back(present ? 1.0 : 0.0);
   }
@@ -30,7 +38,7 @@ Stream reduce_recordwise(const Catalog& catalog,
     mask = pluss::make_series(std::move(valid), {size}).to(pluss::codem::ScalarType::Bool);
   }
   return Stream(pluss::make_series(std::move(values), {size}), std::move(mask),
-                pluss::table::Shelf(pluss::make_note(catalog.keys())));
+                pluss::table::Shelf(pluss::make_note(kept)));
 }
 
 // The options a cross-key reduction runs with: options.ragged when set, else
@@ -67,11 +75,18 @@ TabelizePolicy reduce_tabelize_policy(const CatalogReduceOptions& options) {
   return policy;
 }
 
-void require_series_streams(const Catalog& catalog, std::string_view where) {
-  for (const auto& key : catalog.keys()) {
-    PLUSS_CHECK(catalog.keys(key).kind() == StreamKind::Series,
-                std::string(where) + ": key '" + key + "' must be a Series stream for cross-key reduction");
-  }
+// A key that is not numbers takes no part in a reduction, as a non-numeric column takes none in DataFrame.
+bool all_series_streams(const Catalog& catalog) {
+  for (const auto& key : catalog.keys())
+    if (catalog.keys(key).kind() != StreamKind::Series) return false;
+  return true;
+}
+
+Catalog series_streams_only(const Catalog& catalog) {
+  std::vector<std::pair<std::string, Stream>> kept;
+  for (const auto& key : catalog.keys())
+    if (catalog.keys(key).kind() == StreamKind::Series) kept.emplace_back(key, catalog.keys(key));
+  return carry_policy(Catalog(std::move(kept)), catalog);
 }
 
 
@@ -309,7 +324,7 @@ Stream reduce_jagged(const Catalog& catalog, std::string_view out_key, JaggedOp 
                       const CatalogReduceOptions& options, std::string_view where) {
   PLUSS_CHECK(catalog.defined(), std::string(where) + ": undefined handle");
   if (catalog.empty()) return Stream(pluss::make_series(std::vector<double>{}, {0}));
-  require_series_streams(catalog, where);
+  if (!all_series_streams(catalog)) return reduce_jagged(series_streams_only(catalog), out_key, op, options, where);
   return jagged_reduce(catalog, op, options);
 }
 
@@ -350,7 +365,7 @@ Stream reduce_keywise(const Catalog& catalog,
   PLUSS_CHECK(static_cast<bool>(reducer), std::string(where) + ": reducer is empty");
   if (catalog.empty()) return Stream(pluss::make_series(std::vector<double>{}, {0}));
 
-  require_series_streams(catalog, where);
+  if (!all_series_streams(catalog)) return reduce_keywise(series_streams_only(catalog), out_key, options, reducer, where);
   const auto frame = catalog.tabelize(reduce_tabelize_policy(options));
   const auto reduced = reducer(frame, options);
   if (options.align_by == AlignBy::Label && reduced.size() == frame.ncases()) {
@@ -373,7 +388,7 @@ Stream reduce_catalog(const Catalog& catalog,
     case Axis::Entry:
       return reduce_recordwise(
           catalog,
-          std::function<StreamValue(const Stream&)>(std::forward<RecordFn>(record_fn)));
+          std::function<StreamValue(const Stream&)>(std::forward<RecordFn>(record_fn)), options.skipnull);
     case Axis::Key:
       return reduce_keywise(
           catalog,
@@ -427,7 +442,7 @@ Catalog Catalog::reduce(const std::vector<std::string>& ops, const CatalogReduce
   PLUSS_CHECK(jagged_applicable(options),
               "Catalog::reduce: label alignment and fill_scalar need the padding path; call the single reductions");
   if (empty()) return Catalog{};
-  require_series_streams(*this, "Catalog::reduce");
+  if (!all_series_streams(*this)) return series_streams_only(*this).reduce(ops, options);
   auto streams = jagged_reduce_many(*this, kinds, options);
   std::vector<std::pair<std::string, Stream>> out;
   for (std::size_t i = 0; i < ops.size(); ++i) out.emplace_back(ops[i], std::move(streams[i]));
@@ -685,11 +700,13 @@ Stream Catalog::count(Axis axis) const try {
 }
 
 #define PLUSS_CATALOG_FRAME_REDUCE(method)                                                       \
-  Stream Catalog::method(Axis axis, bool skipnull) const {                                         \
+  Stream Catalog::method(Axis axis, bool skipnull) const try {                                     \
     return catalog_frame_reduce(*this, axis, skipnull,                                             \
                                 [](const pluss::table::DataFrame& f, pluss::table::Axis a, bool s) { \
                                   return f.method(a, s);                                            \
                                 });                                                                \
+  } catch (const pluss::Error& e) {                                                                \
+    pluss::mic::rethrow_as(e, "Catalog");                                                          \
   }
 PLUSS_CATALOG_FRAME_REDUCE(median)
 PLUSS_CATALOG_FRAME_REDUCE(prod)

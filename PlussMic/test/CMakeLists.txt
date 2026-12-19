@@ -175,4 +175,11 @@ if(Catch2_FOUND)
   )
   target_link_libraries(plussmic_catalog_error_naming_tests PRIVATE PlussMic Catch2::Catch2WithMain)
   add_test(NAME plussmic_catalog_error_naming COMMAND plussmic_catalog_error_naming_tests)
+
+  # Catalog-with-catalog arithmetic under every alignment and padding the pair path supports.
+  add_executable(plussmic_catalog_ragged_binary_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/catalog_ragged_binary_tests.cpp
+  )
+  target_link_libraries(plussmic_catalog_ragged_binary_tests PRIVATE PlussMic Catch2::Catch2WithMain)
+  add_test(NAME plussmic_catalog_ragged_binary COMMAND plussmic_catalog_ragged_binary_tests)
 endif()

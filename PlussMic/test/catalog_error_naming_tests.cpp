@@ -61,3 +61,27 @@ TEST_CASE("top and bottom keep whole rows, and ignore a missing value", "[catalo
   const auto worst = data.bottom("score", 2);
   CHECK(worst.keys("visits").as_series().host<double>() == std::vector<double>{40.0, 10.0});
 }
+
+TEST_CASE("a reduction leaves a key that is not numbers out, as DataFrame leaves out a column", "[catalog][reduce]") {
+  const auto words = Catalog({{"city", Stream(pluss::make_note({"Accra", "Tema"}))}, {"score", Stream(pluss::make_series({1.0, 2.0}))}});
+  const auto frame = pluss::table::DataFrame({{"city", pluss::table::Shelf(pluss::make_note({"Accra", "Tema"}))},
+                                              {"score", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))}});
+  const auto first = [](const pluss::table::Shelf& shelf) { return shelf.as_series().host<double>().at(0); };
+  for (const auto& total : {words.sum(), words.mean(), words.min(), words.max(), words.std(), words.var()}) {
+    CHECK(total.size() == 1);
+  }
+  CHECK(first(words.sum().to_shelf()) == first(frame.sum()));
+  CHECK(first(words.mean().to_shelf()) == first(frame.mean()));
+  CHECK(first(words.std().to_shelf()) == first(frame.std()));
+}
+
+TEST_CASE("a reduction across keys honours skipnull and names errors for Catalog", "[catalog][reduce]") {
+  const auto gap = Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+                            {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))}});
+  CHECK(gap.sum().size() == 2);
+  pluss::kindle::CatalogReduceOptions strict_options;
+  strict_options.skipnull = false;
+  const auto strict = gap.sum(strict_options);
+  CHECK(strict.nnull() == 1);
+  CHECK(message_of([&] { (void)gap.all(); }).rfind("Catalog::all", 0) == 0);
+}

@@ -510,6 +510,7 @@ Catalog Catalog::tally(pluss::msharp::RangeView::Of<std::string_view> keys_view,
   PLUSS_CHECK(defined(), "Catalog::tally: undefined handle");
   const auto names = owned_names(keys_view);
   PLUSS_CHECK(!names.empty(), "Catalog::tally: at least one key is required");
+  for (const auto& key : names) PLUSS_CHECK(contains(key), "Catalog::tally: unknown key '" + key + "'", key, keys());
   const auto rf = catalog_row_frame(*this);
   std::vector<std::pair<std::string, Shelf>> columns;
   std::vector<std::pair<std::string, std::string>> markers;  // key, marker

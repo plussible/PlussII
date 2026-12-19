@@ -1,0 +1,19 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 0.0}))},
+  });
+  const auto other = Catalog({
+      {"y", Stream(pluss::make_series({1.0, 0.0}))},
+  });
+  const auto a = data.gt(0.5);
+  const auto b = other.gt(0.5);
+  std::cout << a.land(b) << "\n";
+  return 0;
+}

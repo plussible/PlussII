@@ -98,8 +98,13 @@ AlignedPair align_pair(const Stream& a, const Stream& b, const RaggedPolicy& pol
     if (left.has_label()) labels = *left.label();
     return {left.clear_label().to_shelf(), right.clear_label().to_shelf(), labels};
   }
-  PLUSS_CHECK(!tail, std::string(where) + ": tail alignment with absent = Null or Fill is not supported yet; "
-                                          "use absent = Skip or head alignment");
+  // Tail alignment pads at the head: line the streams up from their last entries by reversing both, padding as
+  // from the head, and reversing the result back.
+  const auto reversed = [](const Stream& s) {
+    std::vector<std::int64_t> order(static_cast<std::size_t>(s.size()));
+    std::iota(order.rbegin(), order.rend(), std::int64_t{0});
+    return s.take(order);
+  };
   TabelizePolicy tp;
   tp.align = Align::Outer;
   tp.align_by = AlignBy::Pos;
@@ -107,9 +112,15 @@ AlignedPair align_pair(const Stream& a, const Stream& b, const RaggedPolicy& pol
     tp.fill = FillPolicy::Scalar;
     tp.fill_scalar = policy.fill;
   }
-  const auto frame = Catalog(std::vector<std::pair<std::string, Stream>>{{"l", a.clear_label()}, {"r", b.clear_label()}})
-                         .tabelize(tp);
-  return {frame.features("l"), frame.features("r"), std::nullopt};
+  const auto left_in = tail ? reversed(a.clear_label()) : a.clear_label();
+  const auto right_in = tail ? reversed(b.clear_label()) : b.clear_label();
+  const auto frame = Catalog(std::vector<std::pair<std::string, Stream>>{{"l", left_in}, {"r", right_in}}).tabelize(tp);
+  if (!tail) return {frame.features("l"), frame.features("r"), std::nullopt};
+  const auto back = [&](const char* name) {
+    const auto padded = Stream::from_shelf(frame.features(name));
+    return reversed(padded).to_shelf();
+  };
+  return {back("l"), back("r"), std::nullopt};
 }
 
 }  // namespace
@@ -181,7 +192,7 @@ Catalog catalog_binary(const Catalog& lhs, const Catalog& rhs, const RaggedPolic
   std::vector<std::pair<std::string, Stream>> out;
   out.reserve(lhs.keys().size() + rhs.keys().size());
   for (std::size_t i = 0; i < names.size(); ++i) {
-    if (!outcomes[i].error.empty()) PLUSS_FAIL(outcomes[i].error);
+    if (!outcomes[i].error.empty()) PLUSS_FAIL(pluss::mic::replace_word(outcomes[i].error, "Shelf", "Catalog"));
     out.emplace_back(names[i], std::move(*outcomes[i].stream));
   }
   for (const auto& key : rhs.keys())

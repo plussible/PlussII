@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::prod
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,48 +7,260 @@
 ## Signature
 
 ```cpp
-Stream Catalog::prod(Axis axis = Axis::Entry, bool skipnull = true)
+pluss::kindle::Stream pluss::kindle::Catalog::prod(pluss::kindle::Axis axis = pluss::kindle::Axis::Entry, bool skipnull = true) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Multiplies the numbers of each key, or of each entry across keys.
 
 ## Parameters
 
-**axis**
-
-Axis selector. On `DataFrame`, `0` usually means rows/cases and `1` means features/columns.
-
-**skipnull**
-
-When `true`, missing values are skipped during the reduction. When `false`, missing state can affect the result.
+| Parameter | Meaning |
+|---|---|
+| `axis` | `Axis::Entry` (default) reduces each key; `Axis::Key` reduces across the keys at each entry. |
+| `skipnull` | True (default) leaves missing values out; false makes the result missing wherever a missing value took part. |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A `Stream`: one value for each key with the default axis, one value for each entry with `Axis::Key`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The product of each key.
+
+<!-- example: kindle/reference/catalog/prod_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.prod();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.prod() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+ score  24
+visits  240000
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Across the keys: one value for every entry.
+
+<!-- example: kindle/reference/catalog/prod_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.prod(pluss::kindle::Axis::Key) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  30
+1  20
+2  120
+3  80
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A key that is not numbers is left out.
+
+<!-- example: kindle/reference/catalog/prod_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.prod() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+score  24
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+A missing value is left out by default.
+
+<!-- example: kindle/reference/catalog/prod_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.prod() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+ score  24
+visits  240000
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+With `skipnull` false, a missing value makes the result missing.
+
+<!-- example: kindle/reference/catalog/prod_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.prod(pluss::kindle::Axis::Entry, false) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+ score  NULL
+visits  240000
+ptype: Series
+```
+<!-- /example -->
+
+### Example 6
+
+Across keys of different lengths, each entry uses the keys that have it.
+
+<!-- example: kindle/reference/catalog/prod_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.prod(pluss::kindle::Axis::Key) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  30
+1  20
+2  4
+3  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/prod_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.prod() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "prod: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+prod: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`sum`](sum.md): a related reduction
+- [`mean`](mean.md): a related reduction
+- [`median`](median.md): a related reduction
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="pow.html">

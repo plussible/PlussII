@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::shownull
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,48 +7,290 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::shownull(Axis axis = Axis::Entry, bool all = false)
+pluss::kindle::Catalog pluss::kindle::Catalog::shownull(pluss::kindle::Axis axis = pluss::kindle::Axis::Entry, bool all = false) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Shows the rows that hold a missing value, or with `Axis::Key` the keys that hold one. An entry a ragged key does not have is absent, not missing, and does not count.
 
 ## Parameters
 
-**axis**
-
-Axis selector. On `DataFrame`, `0` usually means rows/cases and `1` means features/columns.
-
-**all**
-
-Boolean switch that changes how this overload behaves. Read the method notes and examples to see the effect of `true` versus `false`.
+| Parameter | Meaning |
+|---|---|
+| `axis` | `Entry` (default) selects rows; `Key` selects keys. |
+| `all` | False (default) finds rows or keys with any missing value; true finds only those whose existing values are all missing. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog` of the rows (or keys) that were found; empty when there are none.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The rows that hold a missing value, with every key.
+
+<!-- example: kindle/reference/catalog/shownull_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.shownull();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.shownull() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 1       | [NULL]                                           
+visits                   | Series       | Series[float64]  | 1       | [20]                                             
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A catalog without missing values gives no rows.
+
+<!-- example: kindle/reference/catalog/shownull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.shownull() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 0       | []                                               
+visits                   | Series       | Series[float64]  | 0       | []                                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+`all` true keeps only rows where every key is missing.
+
+<!-- example: kindle/reference/catalog/shownull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({false, false, false}))},
+      {"b", Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}))},
+  });
+  std::cout << data.shownull(pluss::kindle::Axis::Entry, true) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [a, b]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+a                        | Series       | Series[float64]  | 1       | [NULL]                                           
+b                        | Series       | Series[float64]  | 1       | [NULL]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+With `Key`, the keys that hold a missing value.
+
+<!-- example: kindle/reference/catalog/shownull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.shownull(pluss::kindle::Axis::Key) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, NULL, 4, 2]                                  
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+With `Key` and `all`, the keys whose values are all missing.
+
+<!-- example: kindle/reference/catalog/shownull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({false, false, false}))},
+      {"b", Stream(pluss::make_series({1.0, 2.0, 3.0}), pluss::make_series({true, false, true}))},
+  });
+  std::cout << data.shownull(pluss::kindle::Axis::Key, true) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [a]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+a                        | Series       | Series[float64]  | 3       | [NULL, NULL, NULL]                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+A ragged catalog: a row a key does not have is absent, not missing, and is not shown.
+
+<!-- example: kindle/reference/catalog/shownull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.shownull() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 1       | [NULL]                                           
+visits                   | Series       | Series[float64]  | 1       | [20]                                             
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/shownull_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.shownull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shownull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shownull: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`dropnull`](dropnull.md): remove missing values
+- [`count_kinds`](count_kinds.md): count the kinds of values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="show.html">

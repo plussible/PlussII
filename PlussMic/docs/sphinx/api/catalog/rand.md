@@ -1,71 +1,195 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::rand
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Catalog Catalog::rand(const Catalog& other)
-
-Catalog Catalog::rand(const Catalog& other, const RaggedPolicy& policy)
+pluss::kindle::Catalog pluss::kindle::Catalog::rand(const pluss::kindle::Catalog& other) const
+pluss::kindle::Catalog pluss::kindle::Catalog::rand(const pluss::kindle::Catalog& other, const pluss::mic::Policy::Ragged& policy) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+The reflected form of `land`: `a.rand(b)` is `b.land(a)`. The result is the same for these symmetric operations.
 
 ## Parameters
 
-**other**
-
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
-
-**policy**
-
-Policy object that changes the structural behavior of this overload.
+| Parameter | Meaning |
+|---|---|
+| `other` | A catalog of true and false with the same keys. |
+| `policy` | How a ragged catalog is lined up with the other. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The right-hand form of the same operation.
+
+<!-- example: kindle/reference/catalog/rand_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.rand();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 0.0, 1.0, 0.0}))},
+  });
+  const auto other = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 1.0, 0.0, 0.0}))},
+  });
+  const auto a = data.gt(0.5);
+  const auto b = other.gt(0.5);
+  std::cout << a.rand(b) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[bool]     | 4       | [true, false, false, false]                      
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Same result as the `l` form for these symmetric operations.
+
+<!-- example: kindle/reference/catalog/rand_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.rand();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 0.0, 1.0, 0.0}))},
+  });
+  const auto other = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 1.0, 0.0, 0.0}))},
+  });
+  const auto a = data.gt(0.5);
+  const auto b = other.gt(0.5);
+  std::cout << a.land(b) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[bool]     | 4       | [true, false, false, false]                      
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A policy for a shorter catalog.
+
+<!-- example: kindle/reference/catalog/rand_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 0.0, 1.0, 0.0}))},
+  });
+  const auto other = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 1.0}))},
+  });
+  const auto a = data.gt(0.5);
+  const auto b = other.gt(0.5);
+  pluss::mic::Policy::Ragged policy;
+  policy.absent = pluss::mic::Policy::Absent::Null;
+  std::cout << a.rand(b, policy) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[bool]     | 4       | [true, false, NULL, NULL]                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/rand_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.rand(data) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rand: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rand: Catalog::rand: undefined catalog. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`land`](land.md): the plain form
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ragged.html">

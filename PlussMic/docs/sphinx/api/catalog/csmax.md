@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::csmax
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,48 +7,291 @@
 ## Signature
 
 ```cpp
-Stream Catalog::csmax(Axis axis = Axis::Entry, bool skipnull = true)
+pluss::kindle::Stream pluss::kindle::Catalog::csmax(pluss::kindle::Axis axis = pluss::kindle::Axis::Entry, bool skipnull = true) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Finds where the largest value is: its position in each key, or with `Axis::Key` the name of the key that holds the largest value at each entry. Use `max` for the value itself.
 
 ## Parameters
 
-**axis**
-
-Axis selector. On `DataFrame`, `0` usually means rows/cases and `1` means features/columns.
-
-**skipnull**
-
-When `true`, missing values are skipped during the reduction. When `false`, missing state can affect the result.
+| Parameter | Meaning |
+|---|---|
+| `axis` | `Axis::Entry` (default) gives the position of the value in each key; `Axis::Key` gives, for each entry, the name of the key that holds it. |
+| `skipnull` | True (default) leaves missing values out; false makes the result missing for a key that has one. |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A `Stream`: positions with the default axis (numbers), key names with `Axis::Key` (text).
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The position of the largest value in each key.
+
+<!-- example: kindle/reference/catalog/csmax_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.csmax();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.csmax() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+ score  2
+visits  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+Across the keys: the name of the key that holds the largest value at each entry.
+
+<!-- example: kindle/reference/catalog/csmax_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.csmax(pluss::kindle::Axis::Key) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  visits
+1  visits
+2  visits
+3  visits
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+With equal values, the first position is given.
+
+<!-- example: kindle/reference/catalog/csmax_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({4.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.csmax() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+ score  0
+visits  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+A missing value is left out by default.
+
+<!-- example: kindle/reference/catalog/csmax_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.csmax() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+ score  2
+visits  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+With `skipnull` false, a missing value makes the result missing.
+
+<!-- example: kindle/reference/catalog/csmax_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.csmax(pluss::kindle::Axis::Entry, false) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+ score  NULL
+visits  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 6
+
+Across keys of different lengths, each entry uses the keys that have it.
+
+<!-- example: kindle/reference/catalog/csmax_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.csmax(pluss::kindle::Axis::Key) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  visits
+1  visits
+2  score
+3  score
+ptype: Note
+```
+<!-- /example -->
+
+### Example 7
+
+A key that is not numbers is left out.
+
+<!-- example: kindle/reference/catalog/csmax_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.csmax() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+score  2
+ptype: Series
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/csmax_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.csmax() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "csmax: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+csmax: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`csmin`](csmin.md): the other end
+- [`max`](max.md): the value itself
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="covar.html">
