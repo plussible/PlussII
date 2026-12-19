@@ -227,8 +227,9 @@ namespace metrics::detail {
 // is the first caller).
 [[nodiscard]] inline Series regression_metric_series(const Series& truth,
                                                      const Series& prediction,
-                                                     const std::vector<MetricKind>& metrics = {}) {
-  return resolve(::pluss::ai::nodej::regression_metrics(truth, prediction, metrics), "regression_metric_series");
+                                                     const std::vector<MetricKind>& metrics = {},
+                                                     double quantile = 0.5) {
+  return resolve(::pluss::ai::nodej::regression_metrics(truth, prediction, metrics, quantile), "regression_metric_series");
 }
 
 [[nodiscard]] inline SplitOptions make_validation_split_options(const selection::CrossValOptions& options) {
@@ -458,10 +459,11 @@ namespace regression {
 // the task default set. Read `report.values` for the raw Series.
 [[nodiscard]] inline MetricReport report(const Series& truth,
                                          const Series& prediction,
-                                         std::vector<MetricKind> requested = {}) {
+                                         std::vector<MetricKind> requested = {},
+                                         double quantile = 0.5) {
   if (requested.empty()) requested = default_regression_metrics_();
   return ::pluss::ai::lymph::metric_report_from_series_(
-      ::pluss::ai::lymph::regression_metric_series(truth, prediction, requested),
+      ::pluss::ai::lymph::regression_metric_series(truth, prediction, requested, quantile),
       requested);
 }
 

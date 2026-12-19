@@ -16,7 +16,8 @@ the requested metrics — there is no separate `*_metric_series` spelling.
 lymph::metrics::MetricReport lymph::metrics::regression::report(
     const pluss::Series& truth,
     const pluss::Series& prediction,
-    std::vector<lymph::MetricKind> requested = {});
+    std::vector<lymph::MetricKind> requested = {},
+    double quantile = 0.5);
 ```
 
 ## What It Does
@@ -38,6 +39,12 @@ Computes the requested regression `MetricKind`s in order and packs them into a
 `requested` — `std::vector<MetricKind>`
 : Which regression `MetricKind`s to compute, in order. Empty → the default set.
 
+`quantile` — `double`, default `0.5`
+: The level `MetricKind::QuantileLoss` scores, strictly between 0 and 1. At
+  `0.5` the loss is half the mean absolute error; raising it charges
+  under-prediction more than over-prediction. It changes no other metric, and a
+  value outside (0, 1) raises on every call.
+
 ## Returns
 
 A [`MetricReport`](MetricReport.md) with the regression slots filled. Read
@@ -46,12 +53,13 @@ A [`MetricReport`](MetricReport.md) with the regression slots filled. Read
 ## Errors
 
 - `truth` and `prediction` of different lengths raise.
+- `quantile` outside (0, 1) raises.
 - A classification `MetricKind` (e.g. `F1`) passed here is not a regression
   metric and is not computed.
 
 ## Practical Examples
 
-<!-- these examples establish: report({...}) + .values, the default set, and reading named slots. -->
+<!-- these examples establish: report({...}) + .values, the default set, reading named slots, and QuantileLoss with its quantile. -->
 
 ### Example 1
 
@@ -181,6 +189,53 @@ Output
 ```text
 report values (r2, rmse, mae) = pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
 data=[0.99642857, 0.27386128, 0.25]
+```
+
+### Example 4
+
+`QuantileLoss` at the default level and at `0.8`, then a level outside (0, 1).
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/ai/lymph.h>
+
+#include <iostream>
+
+int main() {
+  namespace lymph = pluss::ai::lymph;
+  namespace regression = lymph::metrics::regression;
+  using pluss::ScalarType;
+
+  const pluss::Config f64 =
+      pluss::Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+
+  const pluss::Series truth = pluss::make_series({1.0, 2.0, 3.0, 4.0}, {4}, f64);
+  const pluss::Series predicted = pluss::make_series({1.0, 3.0, 3.0, 6.0}, {4}, f64);
+
+  const lymph::metrics::MetricReport median =
+      regression::report(truth, predicted, {lymph::MetricKind::QuantileLoss});
+  std::cout << "quantile loss at 0.5 = " << median.quantile_loss.item<double>() << "\n";
+
+  const lymph::metrics::MetricReport high =
+      regression::report(truth, predicted, {lymph::MetricKind::QuantileLoss}, 0.8);
+  std::cout << "quantile loss at 0.8 = " << high.quantile_loss.item<double>() << "\n";
+
+  try {
+    (void)regression::report(truth, predicted, {lymph::MetricKind::QuantileLoss}, 1.5);
+  } catch (const pluss::Error& e) {
+    std::cout << "quantile 1.5: " << e.message() << "\n";
+  }
+
+  return 0;
+}
+```
+
+Output
+
+```text
+quantile loss at 0.5 = 0.375
+quantile loss at 0.8 = 0.15
+quantile 1.5: regression_metric_series: regression_metrics: quantile must satisfy 0 < q < 1.
 ```
 
 ## See Also

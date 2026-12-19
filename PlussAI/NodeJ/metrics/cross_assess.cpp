@@ -722,7 +722,10 @@ StatusOr<Series> classification_metrics(const Series& truth_labels,
   return StatusOr<Series>(merged.reshape({static_cast<std::int64_t>(out.size())}).to(platform, wide_on(platform)));
 }
 
-StatusOr<Series> regression_metrics(const Series& truth, const Series& prediction, const std::vector<MetricKind>& metrics) {
+StatusOr<Series> regression_metrics(const Series& truth,
+                                    const Series& prediction,
+                                    const std::vector<MetricKind>& metrics,
+                                    double quantile) {
   if (!truth.defined() || !prediction.defined()) {
     return StatusOr<Series>(Status::invalid_argument("regression_metrics requires defined truth/prediction vectors."));
   }
@@ -733,6 +736,10 @@ StatusOr<Series> regression_metrics(const Series& truth, const Series& predictio
   }
   if (y.numel() == 0) {
     return StatusOr<Series>(Status::invalid_argument("regression_metrics requires at least one sample."));
+  }
+
+  if (!(quantile > 0.0 && quantile < 1.0)) {
+    return StatusOr<Series>(Status::invalid_argument("regression_metrics: quantile must satisfy 0 < q < 1."));
   }
 
   std::vector<MetricKind> requested = metrics;
@@ -764,9 +771,16 @@ StatusOr<Series> regression_metrics(const Series& truth, const Series& predictio
       case MetricKind::R2:
         out.push_back(r2.reshape({1}));
         break;
+      case MetricKind::QuantileLoss: {
+        // Pinball loss: q * residual when the prediction is low, (q - 1) * residual when it is high.
+        const Series residual = y.sub(yhat);
+        const Series high = residual.lt(0.0).to(residual.scalar_type());
+        out.push_back(residual.mul(quantile).sub(residual.mul(high)).mean().reshape({1}));
+        break;
+      }
       default:
         return StatusOr<Series>(
-            Status::invalid_argument("regression_metrics supports Mse/Rmse/Mae/R2 only."));
+            Status::invalid_argument("regression_metrics supports Mse/Rmse/Mae/R2/QuantileLoss only."));
     }
   }
   Series merged = out.front();

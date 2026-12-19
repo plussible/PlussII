@@ -1,5 +1,6 @@
 set(NODEJ_CLASSIC_DEMOS
   classic_core_status_example_1
+  classic_metrics_regressionmetrics_example_4
   classic_core_statusor_example_1
   classic_core_statusor_example_2
   classic_core_statusor_example_3

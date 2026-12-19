@@ -415,7 +415,7 @@ public:
       const Series predicted =
           infer(batch.features, InferOptions{.platform = options.platform, .precision = options.precision});
       return regression_metric_series(placed_values(batch.y, call_place(options, place_)), predicted,
-                                      resolved_metrics_(options));
+                                      resolved_metrics_(options), options.regression_quantile);
     }
     const Runner_ run = runner_(options);
     return resolve(run.flow().assess(placed(batch, run.place), placed(options, run.place)), "assess");
@@ -729,6 +729,15 @@ private:
     if (options.sample_weight_feature.has_value()) {
       names.erase(std::remove(names.begin(), names.end(), *options.sample_weight_feature), names.end());
     }
+    if (options.note_policy == DataNotePolicy::Drop) {
+      // The batch skips Note columns under Drop, so a route must count columns without them.
+      names.erase(std::remove_if(names.begin(), names.end(),
+                                 [&](const std::string& name) {
+                                   const auto shelf = frame.get(name);
+                                   return shelf.has_value() && shelf->kind() == pluss::table::ShelfKind::Note;
+                                 }),
+                  names.end());
+    }
     if (names.empty()) {
       ::pluss::throw_error(std::string(where) + ": resolved zero feature names.");
     }
@@ -774,6 +783,11 @@ private:
           .remainder = router.remainder,
       };
       resolve(append_transform_from_spec_(workflow_, spec), "append(pending stage)");
+      // The route's remainder policy belongs to the stage just added; the add_* calls only take the route.
+      if (spec.remainder != RouteRemainderPolicy::PassThrough) {
+        resolve(workflow_.set_stage_remainder(workflow_.stage_count() - 1, spec.remainder),
+                "append(pending stage).remainder");
+      }
     }
     pending_stages_.clear();
   }

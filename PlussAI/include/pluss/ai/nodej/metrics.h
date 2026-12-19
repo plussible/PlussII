@@ -153,11 +153,12 @@ StatusOr<Series> classification_metrics(const ClassifierBase& classifier,
 // truth/prediction vectors rather than a model + batch -- the shape a caller
 // needs whenever predictions came from somewhere other than a plain
 // RegressorBase::infer (e.g. after inverse-transforming them back out of a
-// rescaled label space). An empty `metrics` list defaults to {Mse, Rmse, R2},
+// rescaled label space). `quantile` is the level QuantileLoss scores (0 < q < 1). An empty `metrics` list defaults to {Mse, Rmse, R2},
 // matching every other regression assess() default in this file.
 StatusOr<Series> regression_metrics(const Series& truth,
                                     const Series& prediction,
-                                    const std::vector<MetricKind>& metrics = {});
+                                    const std::vector<MetricKind>& metrics = {},
+                                    double quantile = 0.5);
 
 namespace detail {
 

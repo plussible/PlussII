@@ -304,6 +304,7 @@ set(NODEJ_LYMPH_DEMOS
   lymph_metrics_regression_example_1
   lymph_metrics_regression_example_2
   lymph_metrics_regression_example_3
+  lymph_metrics_regression_example_4
   lymph_metrics_class_report_example_1
   lymph_metrics_class_report_example_2
   lymph_metrics_class_report_example_3
