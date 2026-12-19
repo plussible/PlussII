@@ -360,3 +360,59 @@ TEST_CASE("MPS diagonal and trace of a higher-rank Series match CPU, and bad arg
   REQUIRE_THROWS_WITH(one.argmax(1, false), Catch::Matchers::ContainsSubstring("dim out of range"));
   REQUIRE_THROWS_WITH(one.argmin(1, false), Catch::Matchers::ContainsSubstring("dim out of range"));
 }
+
+TEST_CASE("MPS sort, argsort, topk and kthvalue match CPU for every dtype, length and direction", "[mps][sort]") {
+  if (!pluss::mps::is_ready()) { SUCCEED("MPS runtime unavailable"); return; }
+  using pluss::Series;
+  using pluss::ScalarType;
+  const auto same = [](const std::string& label, const Series& gpu, const Series& cpu) {
+    INFO(label);
+    REQUIRE(gpu.platform() == pluss::pMPS);
+    REQUIRE(gpu.scalar_type() == cpu.scalar_type());
+    const auto got = gpu.to(pluss::pCPU).to(ScalarType::Float64).flatten(0, -1).items<double>();
+    const auto want = cpu.to(ScalarType::Float64).flatten(0, -1).items<double>();
+    REQUIRE(got.size() == want.size());
+    for (std::size_t i = 0; i < got.size(); ++i) {
+      INFO("i=" << i << " got " << got[i] << " want " << want[i]);
+      REQUIRE(((std::isnan(got[i]) && std::isnan(want[i])) || got[i] == want[i]));
+    }
+  };
+  const std::vector<ScalarType> dtypes{ScalarType::Float32, ScalarType::Float16, ScalarType::Int64, ScalarType::Int32,
+                                       ScalarType::Int16,   ScalarType::Int8,    ScalarType::UInt8, ScalarType::Bool};
+  for (const std::int64_t length : {1, 2, 5, 33, 129, 1000, 1025, 5000}) {
+    for (const ScalarType dt : dtypes) {
+      Series base = pluss::series::rand({3, length}, ScalarType::Float32, 7 + length, pluss::pCPU).mul(7.0).floor();  // many ties
+      if (dt == ScalarType::Float32) {
+        const Series hole = pluss::series::rand({3, length}, ScalarType::Float32, 99 + length, pluss::pCPU).lt(0.9);
+        base = base.where(hole, pluss::series::full({3, length}, std::nan(""), ScalarType::Float32, pluss::pCPU));
+      }
+      if (dt == ScalarType::Int64) base = base.mul(3.0e11).sub(1.0e12);  // beyond what 32 bits or a float keeps exactly
+      if (dt == ScalarType::Bool) base = base.gt(3.0);
+      INFO("length " << length << " dtype " << static_cast<int>(dt));
+      const Series cpu = base.to(dt);
+      const Series gpu = cpu.to(pluss::pMPS);
+      // The CPU reference sorts in a wider type of the same kind, then casts the values back.
+      const bool is_float = dt == ScalarType::Float32 || dt == ScalarType::Float16;
+      const Series ref = cpu.to(is_float ? ScalarType::Float32 : ScalarType::Int64);
+      for (const bool descending : {false, true}) {
+        const std::string label = "length " + std::to_string(length) + " dtype " + std::to_string(static_cast<int>(dt)) +
+                                  (descending ? " descending" : " ascending");
+        INFO(label);
+        same("sort " + label, gpu.sort(1, descending, true), ref.sort(1, descending, true).to(dt));
+        same("argsort " + label, gpu.argsort(1, descending, true), ref.argsort(1, descending, true));
+      }
+      if (length >= 3) {
+        same("topk", gpu.topk(3, 1, true, true), ref.topk(3, 1, true, true).to(dt));
+        same("kthvalue", gpu.kthvalue(2, 1, false), ref.kthvalue(2, 1, false).to(dt));
+      }
+    }
+  }
+  const Series cpu = pluss::series::rand({6, 5, 4}, ScalarType::Float32, 3, pluss::pCPU);
+  const Series gpu = cpu.to(pluss::pMPS);
+  for (const std::int64_t d : {0, 1, 2}) {
+    same("sort dim", gpu.sort(d, false, true), cpu.sort(d, false, true));
+    same("argsort dim", gpu.argsort(d, true, true), cpu.argsort(d, true, true));
+  }
+  const Series empty = pluss::series::zeros({0, 4}, ScalarType::Float32, pluss::pMPS);
+  REQUIRE(empty.sort(1, false, true).sizes()[0] == 0);
+}

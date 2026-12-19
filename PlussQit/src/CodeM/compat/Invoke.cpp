@@ -4886,18 +4886,6 @@ static bool parse_bool_env_(const char* name, bool default_value) {
   return default_value;
 }
 
-static bool mps_native_sort_selection_enabled_() {
-  return parse_bool_env_("PLUSS_MPS_NATIVE_SORT_SELECTION", true);
-}
-
-static bool mps_native_sort_selection_strict_() {
-  return parse_bool_env_("PLUSS_MPS_NATIVE_SORT_SELECTION_STRICT", false);
-}
-
-static bool mps_native_topk_selection_enabled_() {
-  return parse_bool_env_("PLUSS_MPS_NATIVE_TOPK_SELECTION", true);
-}
-
 static std::pair<Series, bool> prepare_cpu_sort_input_(const Series& self) {
   require_host_(self, "sort");
   auto cpu = self.to(Platform::CPU);
@@ -4917,138 +4905,14 @@ static Series restore_sorted_value_dtype_(Series values_cpu, const Series& self,
   return values_cpu;
 }
 
-struct MpsSelectionCacheKey {
-  const pluss::codem::SeriesImpl* impl_ptr{nullptr};
-  std::uint64_t impl_instance_id{0};
-  const void* storage_handle{nullptr};
-  ScalarType dtype{ScalarType::Float32};
-  const void* raw_ptr{nullptr};
-  std::int64_t storage_version{0};
-  std::int64_t storage_offset{0};
-  std::uint64_t layout_signature{0};
-  std::int64_t dim{0};
-  std::int64_t k{0};
-  bool flag0{false};
-  bool flag1{false};
-  bool flag2{false};
-};
-
-struct MpsSelectionCacheEntry {
-  bool valid{false};
-  MpsSelectionCacheKey key{};
-  Series value{pluss::series::undefined()};
-};
-
-static std::uint64_t hash_layout_signature_(const Series& self) {
-  constexpr std::uint64_t kOffset = 1469598103934665603ULL;
-  constexpr std::uint64_t kPrime = 1099511628211ULL;
-  std::uint64_t h = kOffset;
-  h ^= static_cast<std::uint64_t>(self.dim());
-  h *= kPrime;
-  for (std::int64_t d = 0; d < self.dim(); ++d) {
-    h ^= static_cast<std::uint64_t>(self.sizes()[static_cast<std::size_t>(d)]);
-    h *= kPrime;
-    h ^= static_cast<std::uint64_t>(self.strides()[static_cast<std::size_t>(d)]);
-    h *= kPrime;
-  }
-  h ^= static_cast<std::uint64_t>(self.numel());
-  h *= kPrime;
-  return h;
-}
-
-static MpsSelectionCacheKey make_mps_selection_cache_key_(
-    const Series& self,
-    std::int64_t dim,
-    std::int64_t k,
-    bool flag0,
-    bool flag1,
-    bool flag2) {
-  MpsSelectionCacheKey key{};
-  key.impl_ptr = self.unsafe_impl();
-  key.impl_instance_id = (key.impl_ptr != nullptr) ? key.impl_ptr->instance_id() : 0;
-  key.storage_handle = self.storage().handle().get();
-  key.dtype = self.scalar_type();
-  key.raw_ptr =
-      (self.platform() == Platform::MPS || key.impl_ptr == nullptr) ? nullptr : static_cast<const void*>(key.impl_ptr->raw_data());
-  key.storage_version = self.storage_version();
-  key.storage_offset = self.storage_offset();
-  key.layout_signature = hash_layout_signature_(self);
-  key.dim = dim;
-  key.k = k;
-  key.flag0 = flag0;
-  key.flag1 = flag1;
-  key.flag2 = flag2;
-  return key;
-}
-
-static bool mps_selection_cache_matches_(
-    const MpsSelectionCacheEntry& entry,
-    const Series& self,
-    std::int64_t dim,
-    std::int64_t k,
-    bool flag0,
-    bool flag1,
-    bool flag2) {
-  if (!entry.valid) {
-    return false;
-  }
-  const auto key = make_mps_selection_cache_key_(self, dim, k, flag0, flag1, flag2);
-  return entry.key.impl_ptr == key.impl_ptr &&
-      entry.key.impl_instance_id == key.impl_instance_id &&
-      entry.key.storage_handle == key.storage_handle &&
-      entry.key.dtype == key.dtype &&
-      entry.key.raw_ptr == key.raw_ptr &&
-      entry.key.storage_version == key.storage_version &&
-      entry.key.storage_offset == key.storage_offset &&
-      entry.key.layout_signature == key.layout_signature &&
-      entry.key.dim == key.dim &&
-      entry.key.k == key.k &&
-      entry.key.flag0 == key.flag0 &&
-      entry.key.flag1 == key.flag1 &&
-      entry.key.flag2 == key.flag2;
-}
-
 static Series sort_values_only_impl_(const Series& self, std::int64_t dim, bool descending, bool stable) {
   dim = wrap_dim(dim, self.dim(), "sort");
   if (self.platform() == Platform::MPS && (self.numel() == 0 || self.dim() == 0)) {  // nothing to order
     return self.clone();
   }
   if (self.platform() == Platform::MPS) {
-    static thread_local MpsSelectionCacheEntry cache{};
-    if (mps_selection_cache_matches_(cache, self, dim, /*k=*/0, descending, stable, false)) {
-      return cache.value.clone();
-    }
-    const bool native_enabled = mps_native_sort_selection_enabled_();
-    const bool native_strict = mps_native_sort_selection_strict_();
-    if (native_strict && self.scalar_type() != ScalarType::Float32) {
-      throw_error("sort: strict native MPS route rejects cast-assisted dtype lane");
-    }
-    if (native_enabled && native::mps::supports_sort_selection(self, dim, stable)) {
-      try {
-        Series out = native::mps::sort_with_indices(self, dim, descending).first;
-        cache.valid = true;
-        cache.key = make_mps_selection_cache_key_(self, dim, /*k=*/0, descending, stable, false);
-        cache.value = out.clone();
-        return out;
-      } catch (const std::exception& e) {
-        if (native_strict) {
-          throw_error(std::string("sort: strict native MPS route failed: ") + e.what());
-        }
-      } catch (...) {
-        if (native_strict) {
-          throw_error("sort: strict native MPS route failed");
-        }
-      }
-    } else if (native_strict) {
-      throw_error("sort: strict native MPS route requested but kernel is unsupported");
-    }
-    auto [cpu, casted_for_sorting] = prepare_cpu_sort_input_(self);
-    auto pair = native::cpu::sort(cpu, dim, descending, stable);
-    auto values = restore_sorted_value_dtype_(pair.first, self, casted_for_sorting);
-    Series out = values.to(Platform::MPS);
-    cache.valid = true;
-    cache.key = make_mps_selection_cache_key_(self, dim, /*k=*/0, descending, stable, false);
-    cache.value = out.clone();
+    if (!(native::mps::supports_sort_selection(self, dim, stable))) throw_error(pluss::codem::gpu_fallback::error_message("MPS", "sort"));
+    Series out = native::mps::sort_with_indices(self, dim, descending).first;
     return out;
   }
   if (self.platform() == Platform::CUDA) {
@@ -5103,43 +4967,9 @@ static Series topk_values_only_impl_(const Series& self, std::int64_t k, std::in
     return pluss::codem::factory::zeros(shape, self.scalar_type()).to(self.platform());
   }
   if (self.platform() == Platform::MPS) {
-    static thread_local MpsSelectionCacheEntry cache{};
-    if (mps_selection_cache_matches_(cache, self, dim, k, largest, sorted, false)) {
-      return cache.value.clone();
-    }
-    const bool native_enabled = mps_native_sort_selection_enabled_();
-    const bool native_topk_enabled = mps_native_topk_selection_enabled_();
-    const bool native_strict = mps_native_sort_selection_strict_();
-    if (native_strict && self.scalar_type() != ScalarType::Float32) {
-      throw_error("topk: strict native MPS route rejects cast-assisted dtype lane");
-    }
+    if (!(native::mps::supports_sort_selection(self, dim, /*stable=*/false))) throw_error(pluss::codem::gpu_fallback::error_message("MPS", "topk"));
     // An unsorted topk may come back in any order, so the sorted kernel answers it too.
-    if (native_enabled && native_topk_enabled && native::mps::supports_sort_selection(self, dim, /*stable=*/false)) {
-      try {
-        Series out = native::mps::topk_with_indices(self, k, dim, largest).first;
-        cache.valid = true;
-        cache.key = make_mps_selection_cache_key_(self, dim, k, largest, sorted, false);
-        cache.value = out.clone();
-        return out;
-      } catch (const std::exception& e) {
-        if (native_strict) {
-          throw_error(std::string("topk: strict native MPS route failed: ") + e.what());
-        }
-      } catch (...) {
-        if (native_strict) {
-          throw_error("topk: strict native MPS route failed");
-        }
-      }
-    } else if (native_strict && native_topk_enabled && sorted && k > 0) {
-      throw_error("topk: strict native MPS route requested but kernel is unsupported");
-    }
-    auto [cpu, casted_for_sorting] = prepare_cpu_sort_input_(self);
-    auto pair = native::cpu::topk(cpu, k, dim, largest, sorted);
-    auto values = restore_sorted_value_dtype_(pair.first, self, casted_for_sorting);
-    Series out = values.to(Platform::MPS);
-    cache.valid = true;
-    cache.key = make_mps_selection_cache_key_(self, dim, k, largest, sorted, false);
-    cache.value = out.clone();
+    Series out = native::mps::topk_with_indices(self, k, dim, largest).first;
     return out;
   }
   if (self.platform() == Platform::CUDA) {
@@ -5209,45 +5039,9 @@ static Series kthvalue_values_only(const Series& self, std::int64_t k, std::int6
   dim = wrap_dim(dim, self.dim(), "kthvalue");
   PLUSS_CHECK(k <= self.sizes()[(std::size_t)dim], "kthvalue: k must be <= size(dim)");
   if (self.platform() == Platform::MPS) {
-    static thread_local MpsSelectionCacheEntry cache{};
-    if (mps_selection_cache_matches_(cache, self, dim, k, keepdim, false, false)) {
-      return cache.value.clone();
-    }
-    const bool native_enabled = mps_native_sort_selection_enabled_();
-    const bool native_topk_enabled = mps_native_topk_selection_enabled_();
-    const bool native_strict = mps_native_sort_selection_strict_();
-    if (native_strict && self.scalar_type() != ScalarType::Float32) {
-      throw_error("kthvalue: strict native MPS route rejects cast-assisted dtype lane");
-    }
-    if (native_enabled && native_topk_enabled && native::mps::supports_sort_selection(self, dim, /*stable=*/false)) {
-      try {
-        Series value = native::mps::kthvalue(self, k, dim, keepdim);
-        cache.valid = true;
-        cache.key = make_mps_selection_cache_key_(self, dim, k, keepdim, false, false);
-        cache.value = value.clone();
-        return value;
-      } catch (const std::exception& e) {
-        if (native_strict) {
-          throw_error(std::string("kthvalue: strict native MPS route failed: ") + e.what());
-        }
-      } catch (...) {
-        if (native_strict) {
-          throw_error("kthvalue: strict native MPS route failed");
-        }
-      }
-    } else if (native_strict && native_topk_enabled) {
-      throw_error("kthvalue: strict native MPS route requested but kernel is unsupported");
-    }
-    auto [cpu, casted_for_sorting] = prepare_cpu_sort_input_(self);
-    auto pair = native::cpu::topk(cpu, k, dim, /*largest=*/false, /*sorted=*/true);
-    Series value = pair.first.select(dim, k - 1);
-    if (keepdim) value = value.unsqueeze(dim);
-    value = restore_sorted_value_dtype_(std::move(value), self, casted_for_sorting);
-    Series out = value.to(Platform::MPS);
-    cache.valid = true;
-    cache.key = make_mps_selection_cache_key_(self, dim, k, keepdim, false, false);
-    cache.value = out.clone();
-    return out;
+    if (!(native::mps::supports_sort_selection(self, dim, /*stable=*/false))) throw_error(pluss::codem::gpu_fallback::error_message("MPS", "kthvalue"));
+    Series value = native::mps::kthvalue(self, k, dim, keepdim);
+    return value;
   }
   if (self.platform() == Platform::CUDA) {
     if (k >= 1 && k <= self.size(dim)) {
@@ -5303,40 +5097,8 @@ static Series argsort_values_only(const Series& self, std::int64_t dim, bool des
     return pluss::codem::factory::zeros(self.sizes(), ScalarType::Int64).to(self.platform());
   }
   if (self.platform() == Platform::MPS) {
-    static thread_local MpsSelectionCacheEntry cache{};
-    if (mps_selection_cache_matches_(cache, self, dim, /*k=*/0, descending, stable, true)) {
-      return cache.value.clone();
-    }
-    const bool native_enabled = mps_native_sort_selection_enabled_();
-    const bool native_strict = mps_native_sort_selection_strict_();
-    if (native_strict && self.scalar_type() != ScalarType::Float32) {
-      throw_error("argsort: strict native MPS route rejects cast-assisted dtype lane");
-    }
-    if (native_enabled && native::mps::supports_sort_selection(self, dim, stable)) {
-      try {
-        Series out = native::mps::argsort(self, dim, descending);
-        cache.valid = true;
-        cache.key = make_mps_selection_cache_key_(self, dim, /*k=*/0, descending, stable, true);
-        cache.value = out.clone();
-        return out;
-      } catch (const std::exception& e) {
-        if (native_strict) {
-          throw_error(std::string("argsort: strict native MPS route failed: ") + e.what());
-        }
-      } catch (...) {
-        if (native_strict) {
-          throw_error("argsort: strict native MPS route failed");
-        }
-      }
-    } else if (native_strict) {
-      throw_error("argsort: strict native MPS route requested but kernel is unsupported");
-    }
-    auto [cpu, casted_for_sorting] = prepare_cpu_sort_input_(self);
-    (void)casted_for_sorting;
-    Series out = native::cpu::argsort(cpu, dim, descending, stable).to(Platform::MPS);
-    cache.valid = true;
-    cache.key = make_mps_selection_cache_key_(self, dim, /*k=*/0, descending, stable, true);
-    cache.value = out.clone();
+    if (!(native::mps::supports_sort_selection(self, dim, stable))) throw_error(pluss::codem::gpu_fallback::error_message("MPS", "argsort"));
+    Series out = native::mps::argsort(self, dim, descending);
     return out;
   }
   if (self.platform() == Platform::CUDA) {
@@ -5412,31 +5174,11 @@ std::pair<Series, Series> sort_pair(
       pluss::series::undefined(), pluss::series::undefined()};
   if (self.platform() == Platform::CPU) {
     result = native::cpu::sort(self, d, descending, stable);
+  } else if (self.platform() == Platform::MPS && (self.numel() == 0 || self.dim() == 0)) {  // nothing to order
+    result = {self.clone(), pluss::codem::factory::zeros(self.sizes(), ScalarType::Int64).to(self.platform())};
   } else if (self.platform() == Platform::MPS) {
-    const bool native_enabled = mps_native_sort_selection_enabled_();
-    const bool native_strict = mps_native_sort_selection_strict_();
-    if (native_strict && self.scalar_type() != ScalarType::Float32) {
-      throw_error("sort_pair: strict native MPS route rejects cast-assisted dtype lane");
-    }
-    bool completed = false;
-    if (native_enabled && native::mps::supports_sort_selection(self, d, stable)) {
-      try {
-        result = native::mps::sort_with_indices(self, d, descending);
-        completed = true;
-      } catch (const std::exception& e) {
-        if (native_strict) {
-          throw_error(std::string("sort_pair: strict native MPS route failed: ") + e.what());
-        }
-      }
-    } else if (native_strict) {
-      throw_error("sort_pair: strict native MPS route requested but kernel is unsupported");
-    }
-    if (!completed) {
-      auto [cpu, casted] = prepare_cpu_sort_input_(self);
-      auto cpu_result = native::cpu::sort(cpu, d, descending, stable);
-      result.first = restore_sorted_value_dtype_(cpu_result.first, self, casted).to(Platform::MPS);
-      result.second = cpu_result.second.to(Platform::MPS);
-    }
+    if (!(native::mps::supports_sort_selection(self, d, stable))) throw_error(pluss::codem::gpu_fallback::error_message("MPS", "sort"));
+    result = native::mps::sort_with_indices(self, d, descending);
   } else if (const auto sorted_pair = self.platform() == Platform::CUDA
                                           ? native::cuda::run_sort(self, d, descending)
                                           : std::pair<Series, Series>{pluss::series::undefined(), pluss::series::undefined()};
@@ -5479,33 +5221,14 @@ std::pair<Series, Series> topk_pair(
       pluss::series::undefined(), pluss::series::undefined()};
   if (self.platform() == Platform::CPU) {
     result = native::cpu::topk(self, k, d, largest, sorted);
+  } else if (self.platform() == Platform::MPS && (k == 0 || self.numel() == 0)) {  // nothing to pick
+    std::vector<std::int64_t> shape(self.sizes().begin(), self.sizes().end());
+    shape[static_cast<std::size_t>(d)] = k;
+    result = {pluss::codem::factory::zeros(shape, self.scalar_type()).to(self.platform()),
+              pluss::codem::factory::zeros(shape, ScalarType::Int64).to(self.platform())};
   } else if (self.platform() == Platform::MPS) {
-    const bool native_enabled = mps_native_sort_selection_enabled_();
-    const bool topk_enabled = mps_native_topk_selection_enabled_();
-    const bool native_strict = mps_native_sort_selection_strict_();
-    if (native_strict && self.scalar_type() != ScalarType::Float32) {
-      throw_error("topk_pair: strict native MPS route rejects cast-assisted dtype lane");
-    }
-    bool completed = false;
-    if (native_enabled && topk_enabled && sorted && k > 0 &&
-        native::mps::supports_sort_selection(self, d, /*stable=*/false)) {
-      try {
-        result = native::mps::topk_with_indices(self, k, d, largest);
-        completed = true;
-      } catch (const std::exception& e) {
-        if (native_strict) {
-          throw_error(std::string("topk_pair: strict native MPS route failed: ") + e.what());
-        }
-      }
-    } else if (native_strict && topk_enabled && sorted && k > 0) {
-      throw_error("topk_pair: strict native MPS route requested but kernel is unsupported");
-    }
-    if (!completed) {
-      auto [cpu, casted] = prepare_cpu_sort_input_(self);
-      auto cpu_result = native::cpu::topk(cpu, k, d, largest, sorted);
-      result.first = restore_sorted_value_dtype_(cpu_result.first, self, casted).to(Platform::MPS);
-      result.second = cpu_result.second.to(Platform::MPS);
-    }
+    if (!(native::mps::supports_sort_selection(self, d, /*stable=*/false))) throw_error(pluss::codem::gpu_fallback::error_message("MPS", "topk"));
+    result = native::mps::topk_with_indices(self, k, d, largest);
   } else if (const auto sorted_pair = self.platform() == Platform::CUDA && k >= 0 && k <= self.size(d)
                                           ? native::cuda::run_sort(self, d, largest)
                                           : std::pair<Series, Series>{pluss::series::undefined(), pluss::series::undefined()};

@@ -91,24 +91,20 @@ TEST_CASE("MPS strict native selection supports non-last dim lane", "[mps][parit
       x_cpu.kthvalue(/*k=*/2, /*dim=*/0, /*keepdim=*/true).host<float>().array().data);
 }
 
-TEST_CASE("MPS strict native selection rejects cast-assisted dtype lanes", "[mps][parity][torch][strict][selection][policy]") {
-  const ScopedEnvVar fallback_off("PLUSS_MPS_ALLOW_CPU_FALLBACK", "0");
-  const ScopedEnvVar native_sort("PLUSS_MPS_NATIVE_SORT_SELECTION", "1");
-  const ScopedEnvVar native_sort_strict("PLUSS_MPS_NATIVE_SORT_SELECTION_STRICT", "1");
-
+TEST_CASE("MPS sorts narrow integer types on the GPU like the CPU", "[mps][parity][torch][selection][policy]") {
   if (!pluss::mps::is_ready()) {
     SUCCEED("MPS runtime unavailable on this host");
     return;
   }
 
-  const auto x_i16 =
-      pluss::make_series(std::vector<std::int16_t>{3, -1, 2, 7, 0, 5}, {2, 3}).to(pluss::pMPS);
-  try {
-    (void)x_i16.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false);
-    FAIL("Expected strict native selection to reject cast-assisted dtype lane");
-  } catch (const std::exception& e) {
-    REQUIRE(std::string(e.what()).find("cast-assisted") != std::string::npos);
-  }
+  const auto x_cpu = pluss::make_series(std::vector<std::int16_t>{3, -1, 2, 7, 0, 5}, {2, 3});
+  const auto x_mps = x_cpu.to(pluss::pMPS);
+  const auto got = x_mps.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false);
+  REQUIRE(got.platform() == pluss::pMPS);
+  REQUIRE(got.scalar_type() == pluss::ScalarType::Int16);
+  require_equal_(
+      got.to(pluss::pCPU).to(pluss::ScalarType::Int64).host<std::int64_t>().array().data,
+      x_cpu.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false).to(pluss::ScalarType::Int64).host<std::int64_t>().array().data);
 }
 
 TEST_CASE("MPS strict native selection soak stays parity-stable", "[mps][parity][torch][strict][selection][soak][perf]") {
