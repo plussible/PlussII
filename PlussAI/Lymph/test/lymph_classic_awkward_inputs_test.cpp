@@ -6,6 +6,7 @@
 #include <pluss/pluss.h>
 
 #include <cmath>
+#include <filesystem>
 #include <cstdint>
 #include <iostream>
 #include <string>
@@ -154,6 +155,33 @@ int main() {
       codes = codes && predicted[i] == code;
     }
     check(codes, "string labels are coded alphabetically (bird 0, cat 1, dog 2) and predictions keep their rows");
+    const std::vector<std::string> names = model.categories("kind");
+    check(names == std::vector<std::string>({"bird", "cat", "dog"}), "categories(label) lists the labels in code order");
+    const std::vector<std::string> words = model.decode(model.infer(frame, opts), "kind");
+    check(words == animal, "decode() turns predicted codes back into the original labels");
+    try {
+      (void)model.categories("size");
+      check(false, "categories() of a numeric column raises");
+    } catch (const pluss::Error&) {
+    }
+    try {
+      (void)model.decode(pluss::make_series(std::vector<double>{7.0}, {1}, f64), "kind");
+      check(false, "decode() of an unknown code raises");
+    } catch (const pluss::Error&) {
+    }
+    check(model.clone().categories("kind") == names, "a clone keeps the categories");
+    {
+      const std::string path = (std::filesystem::temp_directory_path() / "lymph_categories_audit.bundle").string();
+      model.save(path);
+      const lymph::models::Model loaded = lymph::models::Model::load(path);
+      bool same_categories = false;
+      try {
+        same_categories = loaded.categories("kind") == names && loaded.decode(model.infer(frame, opts), "kind") == animal;
+      } catch (const pluss::Error&) {
+      }
+      check(same_categories, "a saved and loaded model keeps the categories");
+      std::filesystem::remove(path);
+    }
     // Rows in another order get their own predictions.
     const DataFrame shuffled = frame.take(std::vector<std::int64_t>{11, 3, 0, 5, 7, 1, 2, 4, 6, 8, 9, 10});
     const std::vector<double> again = flat(model.infer(shuffled, opts));

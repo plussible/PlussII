@@ -753,7 +753,10 @@ StatusOr<Series> regression_metrics(const Series& truth,
   const Series sst = y.sub(y.mean()).square().sum();
   const Series one = pluss::series::ones({1}, f64_on(platform));
   const Series zero = pluss::series::zeros({1}, f64_on(platform));
-  const Series r2 = pluss::series::where(sst.gt(std::numeric_limits<double>::epsilon()), one.sub(sse.div(sst)), zero);
+  // A constant truth has no variance to explain: R2 is 1 for an exact fit and 0 otherwise.
+  const Series exact = sse.le(std::numeric_limits<double>::epsilon());
+  const Series r2 = pluss::series::where(sst.gt(std::numeric_limits<double>::epsilon()), one.sub(sse.div(sst)),
+                                         pluss::series::where(exact, one, zero));
 
   std::vector<Series> out{};
   out.reserve(requested.size());

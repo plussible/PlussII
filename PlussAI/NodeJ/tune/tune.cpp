@@ -60,6 +60,23 @@ void populate_tune_ledger(TuneReport& report);
   return seed;
 }
 
+// The objective is read from the assessed metrics, so it has to be among them. With no list the task's own defaults
+// are assessed (accuracy; MSE, RMSE and R2), and the objective is added to them when they do not include it; a list
+// the caller gave gets the objective added at the end when it is missing.
+[[nodiscard]] AssessOptions with_objective_metric(AssessOptions options, MetricKind objective_metric, TaskKind task) {
+  if (options.metrics.empty()) {
+    const std::vector<MetricKind> defaults = task == TaskKind::Classification
+                                                 ? std::vector<MetricKind>{MetricKind::Accuracy}
+                                                 : std::vector<MetricKind>{MetricKind::Mse, MetricKind::Rmse, MetricKind::R2};
+    if (std::find(defaults.begin(), defaults.end(), objective_metric) != defaults.end()) return options;
+    options.metrics = defaults;
+  }
+  if (std::find(options.metrics.begin(), options.metrics.end(), objective_metric) == options.metrics.end()) {
+    options.metrics.push_back(objective_metric);
+  }
+  return options;
+}
+
 [[nodiscard]] StatusOr<std::int64_t> metric_index(const CrossAssessReport& assess, MetricKind metric) {
   for (std::size_t i = 0; i < assess.metrics.size(); ++i) {
     if (assess.metrics[i] == metric) return StatusOr<std::int64_t>(static_cast<std::int64_t>(i));
@@ -623,7 +640,7 @@ void normalize_feature_matrix(std::vector<std::vector<double>>& features) {
                                              MetricKind objective_metric) {
   TuneTrialResult trial{};
   trial.spec = spec;
-  StatusOr<CrossAssessReport> assess_or = cross_assess(spec, batch, split, train_options, assess_options);
+  StatusOr<CrossAssessReport> assess_or = cross_assess(spec, batch, split, train_options, with_objective_metric(assess_options, objective_metric, spec.task));
   if (!assess_or.ok()) {
     return make_failed_trial(spec, assess_or.status());
   }
@@ -786,7 +803,7 @@ StatusOr<TuneReport> sweep(pluss::msharp::RangeView::Of<ModelSpec> candidates,
       trial_split.max_parallel = fold_parallel_budget;
     }
     StatusOr<CrossAssessReport> assess_or =
-        cross_assess(candidates[i], batch, trial_split, train_options, assess_options);
+        cross_assess(candidates[i], batch, trial_split, train_options, with_objective_metric(assess_options, objective_metric, candidates[i].task));
     if (!assess_or.ok()) {
       return make_failed_trial(candidates[i], assess_or.status());
     }
@@ -1033,7 +1050,7 @@ StatusOr<TuneReport> probe(const ProbeSpecSampler& sampler,
       trial_split.max_parallel = fold_parallel_budget;
     }
     StatusOr<CrossAssessReport> assess_or =
-        cross_assess(trial.spec, batch, trial_split, train_options, assess_options);
+        cross_assess(trial.spec, batch, trial_split, train_options, with_objective_metric(assess_options, objective_metric, trial.spec.task));
     if (!assess_or.ok()) {
       trial.status = assess_or.status();
       trial.objective = std::numeric_limits<double>::quiet_NaN();

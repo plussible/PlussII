@@ -217,6 +217,11 @@ public:
                                              const TrainOptions& learn_options = {},
                                              const InferOptions& infer_options = {});
 
+  // The fitted forest and its cut-off as plain tensors, and the way back: dump_state() then load_state() on a fresh
+  // isolator (built with the same options) gives one that scores and labels identically.
+  [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const;
+  Status load_state(pluss::msharp::RangeView::Series state);
+
   [[nodiscard]] double decision_offset() const noexcept { return offset_; }
   [[nodiscard]] std::int64_t max_samples_used() const noexcept { return max_samples_used_; }
   [[nodiscard]] std::int64_t max_features_used() const noexcept { return max_features_used_; }

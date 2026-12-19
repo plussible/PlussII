@@ -515,12 +515,14 @@ inline void assign_objective_ranks_(CompareReport& report) {
     }
   }
 
-  result.report.best_index = best_index;
-  result.report.best_name = candidates[static_cast<std::size_t>(best_index)].name;
   assign_objective_ranks_(result.report);
   if (result.report.ranked_indices.empty()) {
     ::pluss::throw_error("selection::compare: no finite objective candidate was available to fit.");
   }
+  // The winner is the first-ranked finite objective: a trial whose objective is NaN is never the best.
+  best_index = result.report.ranked_indices.front();
+  result.report.best_index = best_index;
+  result.report.best_name = candidates[static_cast<std::size_t>(best_index)].name;
 
   if (fit_options.fit_top > 0) {
     const std::int64_t fit_count =
@@ -733,12 +735,14 @@ struct FoldFramePair_ {
     }
   }
 
-  result.report.best_index = best_index;
-  result.report.best_name = candidates[static_cast<std::size_t>(best_index)].name;
   assign_objective_ranks_(result.report);
   if (result.report.ranked_indices.empty()) {
     ::pluss::throw_error("selection::compare: no finite objective candidate was available to fit.");
   }
+  // The winner is the first-ranked finite objective: a trial whose objective is NaN is never the best.
+  best_index = result.report.ranked_indices.front();
+  result.report.best_index = best_index;
+  result.report.best_name = candidates[static_cast<std::size_t>(best_index)].name;
 
   if (fit_options.fit_top > 0) {
     const std::int64_t fit_count =
@@ -1189,7 +1193,7 @@ class GridPoint {
 
 // Mixed-radix decode: point `index`'s value on axis `a` is
 // `axes[a].values[(index / stride_a) % axes[a].values.size()]`, where
-// stride_a is the product of every earlier axis's size -- so the last axis
+// stride_a is the product of every later axis's size -- so the last axis
 // varies fastest as `index` counts up, matching itertools.product's own
 // iteration order for an equivalent nested-loop expansion. This computes one
 // point directly, without ever materializing the other grid_size(axes) - 1
@@ -1198,7 +1202,7 @@ class GridPoint {
 [[nodiscard]] inline GridPoint grid_point_at(std::int64_t index, const std::vector<GridAxis>& axes) {
   std::vector<double> point(axes.size());
   std::int64_t stride = 1;
-  for (std::size_t a = 0; a < axes.size(); ++a) {
+  for (std::size_t a = axes.size(); a-- > 0;) {
     const auto n = static_cast<std::int64_t>(axes[a].values.size());
     point[a] = axes[a].values[static_cast<std::size_t>((index / stride) % n)];
     stride *= n;

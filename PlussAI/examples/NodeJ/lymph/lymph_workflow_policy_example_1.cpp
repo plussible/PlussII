@@ -39,8 +39,8 @@ int main() {
   try {
     (void)strict.apply(raw);
     std::cout << "strict.apply: no error (unexpected)\n";
-  } catch (const std::exception& e) {
-    std::cout << "strict.apply threw: " << e.what() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "strict.apply threw: " << e.message() << "\n";
   }
 
   return 0;

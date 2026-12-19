@@ -349,7 +349,7 @@ Output
 grid points = 4
 top(2):
   regularization_strength=0.010000, fit_intercept=0.000000  trained=true
-  regularization_strength=1.000000, fit_intercept=0.000000  trained=true
+  regularization_strength=0.010000, fit_intercept=1.000000  trained=true
 ```
 
 ## See Also

@@ -30,8 +30,8 @@ int main() {
   try {
     (void)forbidding.apply(raw);
     std::cout << "forbid: no error (unexpected)\n";
-  } catch (const std::exception& e) {
-    std::cout << "forbid threw: " << e.what() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "forbid threw: " << e.message() << "\n";
   }
 
   // reject_missing(...): rows null in a named column are dropped -- narrow,

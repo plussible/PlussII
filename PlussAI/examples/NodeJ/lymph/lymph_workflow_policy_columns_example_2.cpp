@@ -31,8 +31,8 @@ int main() {
   try {
     (void)missing.apply(raw);
     std::cout << "require(missing): no error (unexpected)\n";
-  } catch (const std::exception& e) {
-    std::cout << "require(missing) threw: " << e.what() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "require(missing) threw: " << e.message() << "\n";
   }
 
   return 0;

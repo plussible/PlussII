@@ -248,9 +248,9 @@ Output
 ```text
 grid_size = 8, sampling 3
 trials run = 3
-  regularization_strength=0.100000, fit_intercept=0.000000
+  regularization_strength=0.001000, fit_intercept=0.000000
+  regularization_strength=0.100000, fit_intercept=1.000000
   regularization_strength=1.000000, fit_intercept=0.000000
-  regularization_strength=1.000000, fit_intercept=1.000000
 ```
 
 ### Example 3
@@ -322,7 +322,7 @@ int main() {
 Output
 
 ```text
-trials run = 3, best = regularization_strength=0.100000, fit_intercept=0.000000
+trials run = 3, best = regularization_strength=0.001000, fit_intercept=0.000000
 ```
 
 ### Example 4

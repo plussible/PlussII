@@ -72,6 +72,33 @@ class Model final {
   [[nodiscard]] TaskKind task_kind() const noexcept { return core_().task_kind(); }
   [[nodiscard]] const std::optional<ModelSpec>& model_spec() const noexcept { return core_().model_spec(); }
   [[nodiscard]] const std::vector<TransformSpec>& transform_specs() const noexcept { return core_().transform_specs(); }
+  // The categories of a column that learn_() factorized (text features and the label), in code order:
+  // categories(column)[code] is the text that code stands for. Raises pluss::Error for a column with no categories.
+  [[nodiscard]] std::vector<std::string> categories(const std::string& column) const {
+    const auto& maps = core_().category_maps();
+    const auto found = maps.find(column);
+    if (found == maps.end()) {
+      ::pluss::throw_error("Model::categories: column '" + column + "' was not factorized by learn_().");
+    }
+    return found->second.categories;
+  }
+  // The text for each code of a Series, for a factorized column: decode(model.infer(frame, options), "label").
+  // Raises pluss::Error for a code outside the categories or a column that was not factorized.
+  [[nodiscard]] std::vector<std::string> decode(const ::pluss::Series& codes, const std::string& column) const {
+    const std::vector<std::string> names = categories(column);
+    const std::vector<double> values =
+        codes.to(::pluss::pCPU, ::pluss::ScalarType::Float64).reshape({-1}).contiguous().template items<double>();
+    std::vector<std::string> out;
+    out.reserve(values.size());
+    for (const double value : values) {
+      const auto index = static_cast<std::int64_t>(value);
+      if (static_cast<double>(index) != value || index < 0 || index >= static_cast<std::int64_t>(names.size())) {
+        ::pluss::throw_error("Model::decode: code " + std::to_string(value) + " is not a category of column '" + column + "'.");
+      }
+      out.push_back(names[static_cast<std::size_t>(index)]);
+    }
+    return out;
+  }
   [[nodiscard]] FlowGraphInfo graph_info() const { return core_().graph_info(); }
   [[nodiscard]] std::vector<std::string> nested_param_keys() const { return core_().nested_param_keys(); }
   [[nodiscard]] double nested_param(std::string_view path) const { return core_().nested_param(path); }

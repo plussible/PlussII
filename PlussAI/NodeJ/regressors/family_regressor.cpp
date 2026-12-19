@@ -553,7 +553,7 @@ struct LinearPenalty {
   const Series zero = pluss::series::zeros_like(sst);
   const Series one = pluss::series::ones_like(sst);
   const Series sse_small = sse.le(std::numeric_limits<double>::epsilon()).to(type);
-  const Series r2 = pluss::series::where(sst.gt(std::numeric_limits<double>::epsilon()), one.sub(sse.div(sst)), pluss::series::where(one, zero, sse_small));
+  const Series r2 = pluss::series::where(sst.gt(std::numeric_limits<double>::epsilon()), one.sub(sse.div(sst)), pluss::series::where(sse_small, one, zero));
 
   std::vector<Series> out{};
   out.reserve(requested.size());

@@ -27,8 +27,8 @@ int main() {
   try {
     (void)strict.apply(raw);
     std::cout << "forbid alone: no error (unexpected)\n";
-  } catch (const std::exception& e) {
-    std::cout << "forbid alone threw: " << e.what() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "forbid alone threw: " << e.message() << "\n";
   }
 
   // forbid + drop the same column: acknowledged, stripped, no error.

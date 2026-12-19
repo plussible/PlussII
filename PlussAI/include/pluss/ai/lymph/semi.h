@@ -69,6 +69,16 @@ inline void validate_options_(const Options& options) {
     const std::int64_t n = raw_scores.sizes()[0];
     const std::int64_t c = raw_scores.sizes()[1];
     const Series scores = raw_scores.to(::pluss::ai::compute_type(raw_scores)).reshape({n, c});
+    // A model that already returns class probabilities (every row in [0, 1] and summing to 1) is read as it is; a
+    // softmax over probabilities would flatten them and no row could ever pass a confidence threshold.
+    const double lo_all = scores.amin().reshape({1}).host<double>().front();
+    const double hi_all = scores.amax().reshape({1}).host<double>().front();
+    if (std::isfinite(lo_all) && std::isfinite(hi_all) && lo_all >= 0.0 && hi_all <= 1.0) {
+      const Series sums = scores.sum(1, false);
+      if (sums.sub(1.0).abs().amax().reshape({1}).host<double>().front() < 1e-6) {
+        return scores.amax(1, false).reshape({n});
+      }
+    }
     const Series shifted = scores.sub(scores.amax(1, true));
     const Series expv = shifted.exp();
     return expv.div(expv.sum(1, true).clamp_min(1e-12)).amax(1, false).reshape({n});
@@ -167,7 +177,8 @@ class Runner final {
 
     const ::pluss::Platform label_platform = batch.y.platform();
     const Series all_idx = detail::index_series_(n, label_platform);
-    Series labels = batch.y.to(::pluss::ai::compute_type(batch.y)).reshape({n});
+    // An owned copy: the pseudo-labels are written into it, and the caller's labels must stay as they were given.
+    Series labels = batch.y.to(::pluss::ai::compute_type(batch.y)).reshape({n}).clone();
     Series has_label = labels.ne(options.unlabeled_label).reshape({n});
     if (has_label.to(ScalarType::Int64).sum().item<std::int64_t>() == 0) {
       ::pluss::throw_error("semi::model(...).run requires at least one initially labeled sample.");

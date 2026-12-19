@@ -5,9 +5,18 @@
 
 namespace pluss::ai::lymph::models::online {
 
+// A classifier with no options given is a logistic one; the option type's own default objective is least squares,
+// which a classifier cannot use.
+[[nodiscard]] inline OnlineLinearOptions default_classifier_options_() {
+  OnlineLinearOptions options{};
+  options.family.objective = LinearObjective::Logistic;
+  return options;
+}
+
 class OnlineLinearClassifier final {
  public:
-  explicit OnlineLinearClassifier(OnlineLinearOptions options = {})
+  OnlineLinearClassifier() : OnlineLinearClassifier(default_classifier_options_()) {}
+  explicit OnlineLinearClassifier(OnlineLinearOptions options)
       : core_(resolve(::pluss::ai::nodej::online::make_online_linear_classifier(options), "online.make_online_linear_classifier")) {}
 
   explicit OnlineLinearClassifier(::pluss::ai::nodej::online::OnlineLinearClassifier core)
@@ -332,7 +341,11 @@ private:
   std::vector<std::string> feature_names_{};
 };
 
-[[nodiscard]] inline OnlineLinearClassifier linear_classifier(OnlineLinearOptions options = {}) {
+[[nodiscard]] inline OnlineLinearClassifier linear_classifier() {
+  return OnlineLinearClassifier();
+}
+
+[[nodiscard]] inline OnlineLinearClassifier linear_classifier(OnlineLinearOptions options) {
   return OnlineLinearClassifier(options);
 }
 
@@ -346,7 +359,11 @@ namespace pluss::ai::lymph::models {
 using OnlineLinearClassifier = online::OnlineLinearClassifier;
 using OnlineLinearRegressor = online::OnlineLinearRegressor;
 
-[[nodiscard]] inline OnlineLinearClassifier linear_classifier(OnlineLinearOptions options = {}) {
+[[nodiscard]] inline OnlineLinearClassifier linear_classifier() {
+  return online::linear_classifier();
+}
+
+[[nodiscard]] inline OnlineLinearClassifier linear_classifier(OnlineLinearOptions options) {
   return online::linear_classifier(options);
 }
 

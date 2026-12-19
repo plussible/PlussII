@@ -64,9 +64,12 @@ int main() {
     auto gpu = lymph::models::linear::linear_regression().standard_scaler();
     raises([&] { gpu.learn_(batch, {.platform = lymph::TrainPlatform::GPU}); }, "MPS does not support Float64",
            "the default precision on MPS");
-    // MPS has no solver kernel for the least-squares step, and nothing is solved on the CPU in its place.
-    raises([&] { gpu.learn_(batch, {.platform = lymph::TrainPlatform::GPU, .precision = ScalarType::Float32}); },
-           "has no GPU kernel", "a linear model learning on MPS");
+    // Float32 on MPS learns on the device, and predicts what the CPU model predicts.
+    gpu.learn_(batch, {.platform = lymph::TrainPlatform::GPU, .precision = ScalarType::Float32});
+    const Series on_gpu = gpu.infer(features);
+    check(on_gpu.platform() == pluss::pMPS && on_gpu.scalar_type() == ScalarType::Float32,
+          "a linear model learned on MPS predicts on MPS in Float32");
+    check(gap(on_gpu.to(pluss::pCPU, ScalarType::Float64), wide) < 1e-3, "and matches the CPU Float64 model");
   }
 
   const double cv = lymph::metrics::detail::cross_validate_score(

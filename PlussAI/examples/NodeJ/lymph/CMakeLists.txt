@@ -283,6 +283,12 @@ set(NODEJ_LYMPH_DEMOS
   lymph_options_example_3
   lymph_selection_gridaxis_example_1
   lymph_selection_gridaxis_example_2
+  lymph_models_model_categories_example_1
+  lymph_models_model_categories_example_2
+  lymph_models_model_categories_example_3
+  lymph_models_model_decode_example_1
+  lymph_models_model_decode_example_2
+  lymph_models_model_decode_example_3
   lymph_selection_gridaxis_example_3
   lymph_selection_tune_specs_example_1
   lymph_selection_tune_specs_example_2

@@ -98,6 +98,8 @@ feature work; [`learn`](Model/learn.md) fits it.
 |--------|---------|
 | [`append`](Model/append.md) | Attach one preparation stage, routed at chosen columns. |
 | [`assess`](Model/assess.md) | Run the model on a labelled frame; return a `MetricReport`. |
+| [`categories`](Model/categories.md) | The text behind each integer code of a factorized column. |
+| [`decode`](Model/decode.md) | Turn a `Series` of codes back into text. |
 | [`feature_transformer`](Model/feature_transformer.md) | Attach a pre-built multi-branch `prep::FeatureTransformer` (`function_transformer` for a single whole-frame fn). |
 | [`infer`](Model/infer.md) | Predict for new feature rows (`infer_scores` for raw scores). |
 | [`learn`](Model/learn.md) | Fit the preparation, then the estimator (`learn_` in place). |
@@ -113,6 +115,8 @@ feature work; [`learn`](Model/learn.md) fits it.
 Model/Introduction
 Model/append
 Model/assess
+Model/categories
+Model/decode
 Model/feature_transformer
 Model/infer
 Model/learn

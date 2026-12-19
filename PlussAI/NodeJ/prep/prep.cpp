@@ -3674,6 +3674,73 @@ StatusOr<Series> OutlierIsolator::score_dense_(const Series& x,
   return StatusOr<Series>(scores);
 }
 
+StatusOr<std::vector<Series>> OutlierIsolator::dump_state() const {
+  const auto f64 = [](std::vector<double> values) {
+    const std::int64_t n = static_cast<std::int64_t>(values.size());
+    return pluss::make_series(std::move(values), {n}, Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU));
+  };
+  std::vector<double> sizes, feature, value, left, right, size, missing;
+  for (const IsolationTree& tree : forest_) {
+    sizes.push_back(static_cast<double>(tree.split_feature.size()));
+    for (const auto v : tree.split_feature) feature.push_back(static_cast<double>(v));
+    for (const auto v : tree.split_value) value.push_back(v);
+    for (const auto v : tree.left_child) left.push_back(static_cast<double>(v));
+    for (const auto v : tree.right_child) right.push_back(static_cast<double>(v));
+    for (const auto v : tree.node_size) size.push_back(static_cast<double>(v));
+    for (const auto v : tree.missing_go_left) missing.push_back(static_cast<double>(v));
+  }
+  return StatusOr<std::vector<Series>>(std::vector<Series>{
+      f64({learned_ ? 1.0 : 0.0, static_cast<double>(static_cast<std::int64_t>(layout_)),
+           static_cast<double>(feature_count_), static_cast<double>(max_samples_used_),
+           static_cast<double>(max_features_used_), static_cast<double>(max_depth_), offset_,
+           static_cast<double>(forest_.size())}),
+      f64(std::move(sizes)), f64(std::move(feature)), f64(std::move(value)), f64(std::move(left)),
+      f64(std::move(right)), f64(std::move(size)), f64(std::move(missing))});
+}
+
+Status OutlierIsolator::load_state(pluss::msharp::RangeView::Series state) {
+  if (state.size() < 8) return Status::invalid_argument("OutlierIsolator::load_state expects 8 tensors.");
+  const auto vec = [](const Series& x) {
+    if (!x.defined()) return std::vector<double>{};
+    return x.to(pluss::pCPU, ScalarType::Float64).reshape({x.numel()}).host<double>().array().data;
+  };
+  const std::vector<double> meta = vec(state[0]);
+  if (meta.size() < 8) return Status::invalid_argument("OutlierIsolator::load_state invalid metadata.");
+  const std::vector<double> sizes = vec(state[1]), feature = vec(state[2]), value = vec(state[3]), left = vec(state[4]),
+                            right = vec(state[5]), size = vec(state[6]), missing = vec(state[7]);
+  if (static_cast<std::size_t>(meta[7]) != sizes.size()) {
+    return Status::invalid_argument("OutlierIsolator::load_state tree count does not match the tree sizes.");
+  }
+  std::vector<IsolationTree> forest(sizes.size());
+  std::size_t at = 0;
+  for (std::size_t t = 0; t < sizes.size(); ++t) {
+    const auto nodes = static_cast<std::size_t>(sizes[t]);
+    if (at + nodes > feature.size() || at + nodes > value.size() || at + nodes > left.size() || at + nodes > right.size() ||
+        at + nodes > size.size() || at + nodes > missing.size()) {
+      return Status::invalid_argument("OutlierIsolator::load_state tree arrays are shorter than the tree sizes.");
+    }
+    IsolationTree& tree = forest[t];
+    for (std::size_t k = 0; k < nodes; ++k) {
+      tree.split_feature.push_back(static_cast<std::int32_t>(feature[at + k]));
+      tree.split_value.push_back(value[at + k]);
+      tree.left_child.push_back(static_cast<std::int32_t>(left[at + k]));
+      tree.right_child.push_back(static_cast<std::int32_t>(right[at + k]));
+      tree.node_size.push_back(static_cast<std::int32_t>(size[at + k]));
+      tree.missing_go_left.push_back(static_cast<std::uint8_t>(missing[at + k]));
+    }
+    at += nodes;
+  }
+  learned_ = meta[0] > 0.5;
+  layout_ = static_cast<ObservationLayout>(static_cast<std::int64_t>(meta[1]));
+  feature_count_ = static_cast<std::int64_t>(meta[2]);
+  max_samples_used_ = static_cast<std::int64_t>(meta[3]);
+  max_features_used_ = static_cast<std::int64_t>(meta[4]);
+  max_depth_ = static_cast<std::int64_t>(meta[5]);
+  offset_ = meta[6];
+  forest_ = std::move(forest);
+  return Status::success();
+}
+
 StatusOr<Series> OutlierIsolator::score_samples(const FeatureBatch& batch, const InferOptions& options) const {
   (void)options;
   StatusOr<Series> scores_or = score_dense_(batch.x, batch.layout, "OutlierIsolator::score_samples");

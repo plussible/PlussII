@@ -279,9 +279,9 @@ Output
 ```text
 grid_size = 8, sampling 3
 trials run = 3
-  strength=0.01 intercept=false
+  strength=1e-06 intercept=false
+  strength=0.01 intercept=true
   strength=1 intercept=false
-  strength=1 intercept=true
 ```
 
 ### Example 3

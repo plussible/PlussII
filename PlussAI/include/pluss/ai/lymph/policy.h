@@ -173,7 +173,9 @@ struct Policy {
     if (!drop.has_value()) {
       return frame;
     }
-    return frame.filter(pluss::table::Shelf(drop->as_series().logical_not()));
+    // A Series mask is positional. A Shelf mask would be aligned on the frame's row labels, which a frame that was
+    // filtered or reordered before it got here no longer has as 0..n-1, so rows would be dropped that nobody rejected.
+    return frame.filter(drop->as_series().logical_not());
   }
 
   [[nodiscard]] static bool contains_(const std::vector<std::string>& names, std::string_view name) noexcept {

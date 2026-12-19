@@ -51,10 +51,11 @@ default list), one value per requested metric in request order:
 - `Rmse` — `sqrt(Mse)`.
 - `Mae` — mean absolute error, `mean(|prediction - truth|)`.
 - `R2` — the coefficient of determination,
-  `1 - sum((prediction - truth)^2) / sum((truth - mean(truth))^2)`. `0.0`
-  when `truth`'s own variance is at or below machine epsilon (a constant or
-  near-constant truth vector, where R2 is otherwise undefined) — this
-  fallback triggers on `truth`'s variance alone, never on `prediction`'s.
+  `1 - sum((prediction - truth)^2) / sum((truth - mean(truth))^2)`. When
+  `truth`'s own variance is at or below machine epsilon (a constant or
+  near-constant truth vector, where R2 is otherwise undefined) it is `1.0` if
+  the predictions match the truth to machine epsilon and `0.0` otherwise; this
+  fallback is chosen by `truth`'s variance alone, never by `prediction`'s.
 - `QuantileLoss` — the pinball loss at `quantile`: the mean of
   `quantile * r` where `r = truth - prediction` is not negative, and
   `(quantile - 1) * r` where it is.
@@ -141,8 +142,8 @@ data=[0.75, 1.25]
 
 ### Example 3
 
-A constant truth vector: `R2` falls back to `0.0` instead of dividing by a
-zero total sum of squares.
+A constant truth vector: `R2` is `0.0` for an inexact prediction (and `1.0` for
+an exact one) instead of dividing by a zero total sum of squares.
 
 ```cpp
 #include <pluss/pluss.h>

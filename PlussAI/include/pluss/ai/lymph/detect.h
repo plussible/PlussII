@@ -27,6 +27,13 @@ inline void require_anomaly_model_(const Model& model, std::string_view where) {
   } catch (const ::pluss::Error&) {
     return std::numeric_limits<double>::quiet_NaN();
   }
+  if (model.model_spec()->family == ModelFamily::Detect) {
+    // The isolation detector keeps its cut-off in its metadata tensor: [learned, layout, features, samples, ..., offset].
+    if (states.empty() || states.front().empty() || !states.front()[0].defined() || states.front()[0].numel() < 7) {
+      return std::numeric_limits<double>::quiet_NaN();
+    }
+    return small_values(states.front()[0])[6];
+  }
   if (states.empty() || states.front().size() < 3 || !states.front()[2].defined()) {
     return std::numeric_limits<double>::quiet_NaN();
   }

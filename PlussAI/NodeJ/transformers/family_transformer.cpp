@@ -457,6 +457,10 @@ public:
     return StatusOr<Series>(labels_or.move_value().reshape({batch.sample_count(), 1}));
   }
 
+  [[nodiscard]] StatusOr<std::vector<Series>> dump_state() const override { return core_.dump_state(); }
+
+  Status load_state(pluss::msharp::RangeView::Series state) override { return core_.load_state(state); }
+
   Status place(const Placement& where) override {
     (void)where;  // holds plain numbers, which follow the data
     return Status::success();

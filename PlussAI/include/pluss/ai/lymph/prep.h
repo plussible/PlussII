@@ -3,6 +3,7 @@
 #include "pluss/ai/lymph/common.h"
 
 #include <array>
+#include <numeric>
 
 namespace pluss::ai::lymph {
 
@@ -194,8 +195,43 @@ struct TimeSeriesSplit {
         "prep::timeseries_split(frame,time_feature): time feature \"" + std::string(time_feature) +
         "\" must be timeline. Cast it first.");
   }
-  const pluss::table::DataFrame ordered = frame.arrange(std::array<std::string_view, 1>{time_feature}, true, true);
-  return timeseries_split(ordered, options);
+  // Fold in time order, but name rows by their place in the frame as given: a column of row numbers travels through the
+  // sort, and the plan's positions in time order are mapped back through it.
+  std::string row_column = "__row__";
+  while (frame.get(row_column).has_value()) row_column += "_";
+  std::vector<double> row_numbers(static_cast<std::size_t>(frame.ncases()));
+  std::iota(row_numbers.begin(), row_numbers.end(), 0.0);
+  const Config host = Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+  const pluss::table::DataFrame numbered =
+      frame.assign({{row_column, pluss::table::Shelf(pluss::make_series(row_numbers, {frame.ncases()}, host))}});
+  const pluss::table::DataFrame ordered = numbered.arrange(std::array<std::string_view, 1>{time_feature}, true, true);
+  const std::vector<double> origin = ordered.features(row_column).as_series().host<double>().array().data;
+
+  const SplitOptions split = make_time_series_split_options(options);
+  const SplitPlan plan = resolve(pluss::ai::nodej::ts_crossval_plan(frame.ncases(), split), "ts_crossval_plan");
+  const auto to_rows = [&](const Series& positions) {
+    const std::vector<std::int64_t> in_time_order = positions.to(pluss::pCPU, ScalarType::Int64)
+                                                        .reshape({positions.numel()})
+                                                        .host<std::int64_t>().array().data;
+    std::vector<std::int64_t> rows{};
+    rows.reserve(in_time_order.size());
+    for (const std::int64_t position : in_time_order) rows.push_back(static_cast<std::int64_t>(origin[static_cast<std::size_t>(position)]));
+    return rows;
+  };
+  std::vector<TimeSeriesSplit> out{};
+  out.reserve(plan.folds.size());
+  for (const IndexSplit& positions : plan.folds) {
+    const std::vector<std::int64_t> train_rows = to_rows(positions.train_indices);
+    const std::vector<std::int64_t> test_rows = to_rows(positions.test_indices);
+    const Config ints = Config{}.with_dtype(ScalarType::Int64).with_platform(pluss::pCPU);
+    out.push_back(TimeSeriesSplit{
+        .train_set = frame.take(train_rows),
+        .test_set = frame.take(test_rows),
+        .indices = IndexSplit{.train_indices = pluss::make_series(train_rows, {static_cast<std::int64_t>(train_rows.size())}, ints),
+                              .test_indices = pluss::make_series(test_rows, {static_cast<std::int64_t>(test_rows.size())}, ints)},
+    });
+  }
+  return out;
 }
 
 [[nodiscard]] inline std::vector<TimeSeriesSplit> timeseries_split(const LabeledBatch& batch,

@@ -472,12 +472,14 @@ class search::Search final {
     }
   }
 
-  result.report.best_index = best_index;
-  result.report.best_name = result.report.trials[static_cast<std::size_t>(best_index)].name;
   assign_objective_ranks_(result.report);
   if (result.report.ranked_indices.empty()) {
     ::pluss::throw_error("Search::run: no finite objective trial was available to fit.");
   }
+  // The winner is the first-ranked finite objective: a trial whose objective is NaN is never the best.
+  best_index = result.report.ranked_indices.front();
+  result.report.best_index = best_index;
+  result.report.best_name = result.report.trials[static_cast<std::size_t>(best_index)].name;
 
   if (fit_options.fit_top > 0) {
     const std::int64_t fit_count =

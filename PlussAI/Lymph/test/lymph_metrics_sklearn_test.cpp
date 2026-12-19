@@ -11,7 +11,7 @@
 //   - Sensitivity and Specificity are likewise the mean over the classes.
 //   - Multiclass Precision, Recall and F1 are macro averages. Multiclass Brier is the summed squared error over the
 //     class columns (scikit-learn's brier_score_loss is binary only).
-//   - R2 is 0 when the truth is constant, documented in classic::regression_metrics.
+//   - R2 is 0 for a constant truth that is predicted inexactly and 1 when predicted exactly (as scikit-learn), documented in classic::regression_metrics.
 
 #include <pluss/ai/lymph/api.h>
 #include <pluss/pluss.h>
@@ -234,6 +234,9 @@ int main() {
     // Pinball loss, scikit-learn's mean_pinball_loss(alpha=0.8).
     const auto q = mr::report(vec(kRegTruth), vec(kRegPrediction), {MetricKind::QuantileLoss}, 0.8);
     near(q.quantile_loss.item<double>(), 0.31352541258980515, "quantile loss at 0.8");
+    // A constant truth: R2 is 1 when predicted exactly, 0 otherwise (scikit-learn's convention).
+    check(mr::report(vec({5.0, 5.0, 5.0}), vec({5.0, 5.0, 5.0}), {MetricKind::R2}).r2.item<double>() == 1.0, "constant truth, exact fit");
+    check(mr::report(vec({5.0, 5.0, 5.0}), vec({4.0, 5.0, 6.0}), {MetricKind::R2}).r2.item<double>() == 0.0, "constant truth, inexact fit");
     // The same number through a model's assess(), with and without a target transform that leaves values alone.
     lymph::LabeledBatch batch{};
     batch.features.x = vec(kRegPrediction).reshape({40, 1});

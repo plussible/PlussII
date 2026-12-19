@@ -86,15 +86,14 @@ struct PermutationImportance {
 
 namespace detail {
 
-[[nodiscard]] inline double score_prediction_(const selection::Scorer& objective,
-                                              TaskKind task,
-                                              const Series& truth,
-                                              const Series& prediction) {
-  if (objective.is_custom()) return objective.fn(truth, prediction);
-  return small_values(task == TaskKind::Classification
-                          ? metrics::classification::report(truth, prediction, {*objective.builtin}).values
-                          : metrics::regression::report(truth, prediction, {*objective.builtin}).values)
-      .front();
+// The objective's value for `model` on `batch`. A built-in metric is computed the way assess() and compare() compute
+// it, so a score-based metric (RocAuc, LogLoss, Brier, ...) reads the model's scores and not its hard labels; a custom
+// scorer receives the truth and the model's predictions.
+[[nodiscard]] inline double score_batch_(const models::Model& model,
+                                         const selection::Scorer& objective,
+                                         const LabeledBatch& batch) {
+  if (objective.is_custom()) return objective.fn(batch.y, model.infer(batch.features));
+  return small_values(model.assess_series(batch, AssessOptions{.metrics = {*objective.builtin}})).front();
 }
 
 [[nodiscard]] inline std::uint64_t splitmix64_(std::uint64_t x) {
@@ -154,10 +153,9 @@ namespace detail {
     ::pluss::throw_error("features::permutation_importance: only ObservationLayout::Rows is supported.");
   }
 
-  const TaskKind task = model.task_kind();
   const bool prefers_max = objective.is_custom() ? objective.greater_is_better
                                                   : ::pluss::ai::nodej::metric_prefers_max(*objective.builtin);
-  const double baseline = detail::score_prediction_(objective, task, eval.y, model.infer(eval.features));
+  const double baseline = detail::score_batch_(model, objective, eval);
 
   const Platform platform = eval.features.x.platform();
   const Series x = eval.features.x.to(platform, ::pluss::ai::compute_type(eval.features.x));
@@ -183,8 +181,9 @@ namespace detail {
         (static_cast<std::uint64_t>(cell.repeat) * 0xD1B54A32D192ED03ULL));
     const Series perm_idx = detail::random_permutation_(samples, cell_seed, platform);
     const Series permuted_x = detail::permuted_feature_matrix_(x, cell.feature, perm_idx);
-    const Series prediction = model.infer(FeatureBatch{.x = permuted_x, .layout = ObservationLayout::Rows});
-    const double permuted_score = detail::score_prediction_(objective, task, eval.y, prediction);
+    LabeledBatch permuted = eval;
+    permuted.features = FeatureBatch{.x = permuted_x, .layout = ObservationLayout::Rows};
+    const double permuted_score = detail::score_batch_(model, objective, permuted);
     return prefers_max ? (baseline - permuted_score) : (permuted_score - baseline);
   };
 
@@ -319,8 +318,7 @@ struct RFEReport {
   const FeatureBatch final_features = features::take_features(batch.features, pluss::msharp::RangeView::Int(selected));
   const LabeledBatch final_batch{.features = final_features, .y = batch.y, .sample_weights = batch.sample_weights};
   const models::Model final_model = model.learn(final_batch, options.train_options);
-  const double final_score =
-      detail::score_prediction_(objective, model.task_kind(), final_batch.y, final_model.infer(final_features));
+  const double final_score = detail::score_batch_(final_model, objective, final_batch);
 
   return RFEReport{
       .support = std::move(support),

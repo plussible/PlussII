@@ -99,8 +99,8 @@ Output
 
 ```text
 grid_size = 6
-point 2: reg=1, intercept=0, size=2
-point 2 label: regularization_strength=1.000000, fit_intercept=0.000000
+point 2: reg=0.1, intercept=0, size=2
+point 2 label: regularization_strength=0.100000, fit_intercept=0.000000
 ```
 
 ### Example 2
@@ -140,10 +140,10 @@ Output
 ```text
 points = 6
   depth=1.000000, leaf=5.000000
-  depth=2.000000, leaf=5.000000
   depth=1.000000, leaf=10.000000
-  depth=2.000000, leaf=10.000000
   depth=1.000000, leaf=20.000000
+  depth=2.000000, leaf=5.000000
+  depth=2.000000, leaf=10.000000
   depth=2.000000, leaf=20.000000
 ```
 
@@ -190,8 +190,8 @@ Output
 
 ```text
 cell 0 [regularization_strength=0.010000, fit_intercept=0.000000] -> task 0
-cell 1 [regularization_strength=1.000000, fit_intercept=0.000000] -> task 0
-cell 2 [regularization_strength=0.010000, fit_intercept=1.000000] -> task 0
+cell 1 [regularization_strength=0.010000, fit_intercept=1.000000] -> task 0
+cell 2 [regularization_strength=1.000000, fit_intercept=0.000000] -> task 0
 cell 3 [regularization_strength=1.000000, fit_intercept=1.000000] -> task 0
 ```
 
