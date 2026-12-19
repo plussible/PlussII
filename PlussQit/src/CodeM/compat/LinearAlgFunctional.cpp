@@ -1759,12 +1759,7 @@ inline std::uint64_t decomp_data_signature_(const Series& a) {
         a.raw_data(),
         static_cast<std::size_t>(a.numel()) * static_cast<std::size_t>(a.itemsize()));
   }
-  if (a.platform() == Platform::MPS) {
-    const Series cpu = a.to(Platform::CPU).contiguous();
-    return hash_bytes_sample_(
-        cpu.raw_data(),
-        static_cast<std::size_t>(cpu.numel()) * static_cast<std::size_t>(cpu.itemsize()));
-  }
+  // Metal data is never read back to hash it: the Metal path does not use the cache that this signature keys.
   return 0;
 }
 

@@ -113,7 +113,8 @@ Context& context_() {
       NSError* error = nil;
       id<MTLLibrary> library = [device newLibraryWithSource:[NSString stringWithUTF8String:kShaderSrc] options:nil error:&error];
       if (library != nil) {
-        c.pipeline = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"integer_op"] error:&error];
+        id<MTLFunction> fn = [library newFunctionWithName:@"integer_op"];
+        if (fn != nil) c.pipeline = [device newComputePipelineStateWithFunction:fn error:&error];
       }
       if (c.pipeline == nil) c.error = error != nil ? [error.localizedDescription UTF8String] : "no kernel";
     }

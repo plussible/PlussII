@@ -75,7 +75,9 @@ id<MTLComputePipelineState> random_pipeline_(const char* name) {
   }
   NSString* key = [NSString stringWithUTF8String:name];
   if (made[key] == nil) {
-    made[key] = [shared_device_mm() newComputePipelineStateWithFunction:[library newFunctionWithName:key] error:&error];
+    id<MTLFunction> fn = [library newFunctionWithName:key];
+    if (fn == nil) fail_("mps::stochastic: could not build the random kernel");
+    made[key] = [shared_device_mm() newComputePipelineStateWithFunction:fn error:&error];
     if (made[key] == nil) fail_("mps::stochastic: could not build the random kernel");
   }
   return made[key];

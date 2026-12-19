@@ -526,7 +526,9 @@ id<MTLComputePipelineState> move_pipeline_(id<MTLDevice> device, const char* kin
   NSString* name = [NSString stringWithFormat:@"%s_%zu", kind, item];
   if (std::string_view(kind) == "ramp") name = item == 0 ? @"ramp_f32" : @"ramp_i64";
   if (made[name] == nil) {
-    made[name] = [device newComputePipelineStateWithFunction:[library newFunctionWithName:name] error:&error];
+    id<MTLFunction> fn = [library newFunctionWithName:name];
+    if (fn == nil) throw_error("mps: unsupported element size");
+    made[name] = [device newComputePipelineStateWithFunction:fn error:&error];
     if (made[name] == nil) throw_error("mps: unsupported element size");
   }
   return made[name];

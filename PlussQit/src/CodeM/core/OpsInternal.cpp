@@ -100,6 +100,7 @@ std::atomic<bool>& stop_requested_flag() noexcept {
 #include "CodeM/native/cuda/IndexingOps.h"
 #include "CodeM/native/cuda/ScatterGatherOps.h"
 #include "CodeM/native/mps/Gather.h"
+#include "CodeM/native/mps/Special.h"
 #include "CodeM/native/mps/MPSRuntime.h"
 #include "CodeM/native/mps/Cast.h"
 #include "CodeM/native/IntegerOps.h"
@@ -2076,8 +2077,10 @@ Series digamma(const Series& a) {
       PLUSS_CHECK(native::cuda::run_special(native::cuda::Special::Digamma, x, x, 0.0, wide), "digamma: CUDA kernel refused the operand");
       out = wide.to(dtype_of(a.scalar_type()).is_floating() ? a.scalar_type() : ScalarType::Float64);
     } else {
-      require_backend_dispatch_supported_(a.platform(), "digamma");
-      out = unary_op_(native::cpu::UnaryOpId::Digamma, a.to(Platform::CPU)).to(a.platform());
+      const Series x = a.to(ScalarType::Float32).contiguous();
+      Series wide = pluss::codem::factory::empty(x.sizes(), ScalarType::Float32, Platform::MPS);
+      PLUSS_CHECK(native::mps::run_special(native::mps::Special::Digamma, x, x, 0.0, wide), "digamma: the Metal kernel refused the operand");
+      out = wide.to(dtype_of(a.scalar_type()).is_floating() ? a.scalar_type() : ScalarType::Float32);
     }
   } else {
     out = unary_op_(native::cpu::UnaryOpId::Digamma, a);
@@ -4944,7 +4947,7 @@ Series gather(const Series& input, std::int64_t dim, const Series& index) {
 Series maximum(const Series& a, const Series& b) {
   require_same_platform(a, b, "maximum");
   if (a.scalar_type() == ScalarType::Bool && b.scalar_type() == ScalarType::Bool)
-    return maximum(a.to(ScalarType::UInt8), b.to(ScalarType::UInt8)).to(ScalarType::Bool);
+    return logical_or(a, b);  // the larger of two Bools is their "or"
   auto out = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(a.sizes(), b.sizes()), promote_types(a.scalar_type(), b.scalar_type()), a.platform());
   auto aa = a.contiguous().to(out.scalar_type());
   auto bb = b.contiguous().to(out.scalar_type());
@@ -4989,7 +4992,7 @@ Series maximum(const Series& a, const Series& b) {
 Series minimum(const Series& a, const Series& b) {
   require_same_platform(a, b, "minimum");
   if (a.scalar_type() == ScalarType::Bool && b.scalar_type() == ScalarType::Bool)
-    return minimum(a.to(ScalarType::UInt8), b.to(ScalarType::UInt8)).to(ScalarType::Bool);
+    return logical_and(a, b);  // the smaller of two Bools is their "and"
   auto out = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(a.sizes(), b.sizes()), promote_types(a.scalar_type(), b.scalar_type()), a.platform());
   auto aa = a.contiguous().to(out.scalar_type());
   auto bb = b.contiguous().to(out.scalar_type());
@@ -9811,6 +9814,13 @@ std::pair<Series, Series> Series::frexp() const {
                 "frexp: CUDA kernel refused the operand");
     mant = m.to(scalar_type() == ScalarType::Float64 ? ScalarType::Float64 : ScalarType::Float32);
     expo = e.to(ScalarType::Int32);
+  } else if (platform() == Platform::MPS) {
+    const Series x = to(ScalarType::Float32).contiguous();
+    mant = pluss::codem::factory::empty(x.sizes(), ScalarType::Float32, Platform::MPS);
+    expo = pluss::codem::factory::empty(x.sizes(), ScalarType::Int32, Platform::MPS);
+    PLUSS_CHECK(native::mps::run_special(native::mps::Special::FrexpMantissa, x, x, 0.0, mant) &&
+                    native::mps::run_special(native::mps::Special::FrexpExponent, x, x, 0.0, expo),
+                "frexp: the Metal kernel refused the operand");
   } else {
     if (platform() != Platform::CPU && numel() > 0) {
       require_backend_dispatch_supported_(platform(), "frexp");

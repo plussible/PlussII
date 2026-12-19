@@ -416,3 +416,53 @@ TEST_CASE("MPS sort, argsort, topk and kthvalue match CPU for every dtype, lengt
   const Series empty = pluss::series::zeros({0, 4}, ScalarType::Float32, pluss::pMPS);
   REQUIRE(empty.sort(1, false, true).sizes()[0] == 0);
 }
+
+TEST_CASE("MPS sort keeps -0.0 and 0.0 in their original order, and kthvalue of an empty Series is empty", "[mps][sort]") {
+  if (!pluss::mps::is_ready()) { SUCCEED("MPS runtime unavailable"); return; }
+  const auto x = pluss::make_series(std::vector<float>{0.0f, -0.0f, 0.0f, -0.0f, 1.0f, -1.0f}, {6});
+  const auto got = x.to(pluss::pMPS).argsort(0, false, true).to(pluss::pCPU).items<std::int64_t>();
+  const auto want = x.argsort(0, false, true).items<std::int64_t>();
+  REQUIRE(got == want);
+  const auto empty = pluss::series::zeros({0, 4}, pluss::ScalarType::Float32, pluss::pMPS);
+  const auto kth = empty.kthvalue(1, -1, false);
+  REQUIRE(kth.platform() == pluss::pMPS);
+  REQUIRE(kth.numel() == 0);
+}
+
+TEST_CASE("MPS special functions match the CPU in float32", "[mps][special]") {
+  if (!pluss::mps::is_ready()) { SUCCEED("MPS runtime unavailable"); return; }
+  using pluss::Series;
+  const auto close = [](const std::string& label, const Series& gpu, const Series& cpu, double rel) {
+    INFO(label);
+    REQUIRE(gpu.platform() == pluss::pMPS);
+    const auto got = gpu.to(pluss::pCPU).to(pluss::ScalarType::Float64).flatten(0, -1).items<double>();
+    const auto want = cpu.to(pluss::ScalarType::Float64).flatten(0, -1).items<double>();
+    REQUIRE(got.size() == want.size());
+    for (std::size_t i = 0; i < got.size(); ++i) {
+      INFO("i=" << i << " got " << got[i] << " want " << want[i]);
+      if (std::isnan(want[i])) { REQUIRE(std::isnan(got[i])); continue; }
+      if (std::isinf(want[i])) { REQUIRE(got[i] == want[i]); continue; }
+      REQUIRE(std::fabs(got[i] - want[i]) <= rel * (1.0 + std::fabs(want[i])));
+    }
+  };
+  const Series pos = pluss::make_series(std::vector<float>{0.1f, 0.5f, 1.0f, 2.5f, 7.0f, 20.0f}, {6});
+  const Series unit = pluss::make_series(std::vector<float>{-0.99f, -0.5f, 0.0f, 0.3f, 0.9f, 0.999f}, {6});
+  const Series wide = pluss::make_series(std::vector<float>{-3.5f, -0.5f, 0.0f, 0.5f, 3.0f, 12.0f}, {6});
+  close("digamma", pos.to(pluss::pMPS).digamma(), pos.digamma(), 1e-5);
+  close("digamma negative", wide.to(pluss::pMPS).add(0.25).digamma(), wide.add(0.25).digamma(), 1e-4);
+  close("erfinv", unit.to(pluss::pMPS).erfinv(), unit.erfinv(), 1e-5);
+  close("i0", wide.to(pluss::pMPS).i0(), wide.i0(), 1e-5);
+  close("sinc", wide.to(pluss::pMPS).sinc(), wide.sinc(), 1e-4);
+  close("polygamma", pos.to(pluss::pMPS).polygamma(2), pos.polygamma(2), 1e-4);
+  close("igamma", pos.to(pluss::pMPS).igamma(pos.to(pluss::pMPS).flip(0)), pos.igamma(pos.flip(0)), 1e-4);
+  close("igammac", pos.to(pluss::pMPS).igammac(pos.to(pluss::pMPS).flip(0)), pos.igammac(pos.flip(0)), 1e-4);
+  close("mvlgamma", pos.add(2.0).to(pluss::pMPS).mvlgamma(3), pos.add(2.0).mvlgamma(3), 1e-4);
+  const auto fr = wide.to(pluss::pMPS).frexp();
+  const auto fc = wide.frexp();
+  close("frexp mantissa", fr.first, fc.first, 1e-6);
+  REQUIRE(fr.second.to(pluss::pCPU).items<std::int32_t>() == fc.second.items<std::int32_t>());
+  const auto b1 = pluss::make_series(std::vector<bool>{true, false, true}, {3});
+  const auto b2 = pluss::make_series(std::vector<bool>{false, false, true}, {3});
+  REQUIRE(b1.to(pluss::pMPS).maximum(b2.to(pluss::pMPS)).to(pluss::pCPU).items<bool>() == b1.maximum(b2).items<bool>());
+  REQUIRE(b1.to(pluss::pMPS).minimum(b2.to(pluss::pMPS)).to(pluss::pCPU).items<bool>() == b1.minimum(b2).items<bool>());
+}

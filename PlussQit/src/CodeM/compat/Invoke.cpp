@@ -25,6 +25,7 @@
 #include "CodeM/native/mps/BufferCache.h"
 #include "CodeM/native/mps/Elementwise.h"
 #include "CodeM/native/mps/Matmul.h"
+#include "CodeM/native/mps/Special.h"
 #include "CodeM/native/mps/Sorting.h"
 #include "CodeM/native/mps/Stochastic.h"
 #include "CodeM/native/cuda/ElementwiseOps.h"
@@ -77,6 +78,8 @@ using special::igamma_p_scalar;
 
 static Series special_cuda_(native::cuda::Special op, const Series& x, ScalarType dt, double p = 0.0,
                             const Series* y = nullptr);
+static Series special_mps_(native::mps::Special op, const Series& x, ScalarType dt, double p = 0.0,
+                           const Series* y = nullptr);
 static Series integer_gpu_(native::Integer op, const Series& aa, const Series& bb);
 static void require_host_(const Series& s, std::string_view op);
 
@@ -1430,6 +1433,15 @@ static Series special_cuda_(native::cuda::Special op, const Series& x, ScalarTyp
   return out.to(dt);
 }
 
+// A special function on a Metal Series: computed in float32 on the device, returned in `dt`.
+static Series special_mps_(native::mps::Special op, const Series& x, ScalarType dt, double p, const Series* y) {
+  const Series in = x.to(ScalarType::Float32).contiguous();
+  const Series second = y != nullptr ? y->to(ScalarType::Float32).contiguous() : in;
+  Series out = pluss::codem::factory::empty(in.sizes(), ScalarType::Float32, Platform::MPS);
+  PLUSS_CHECK(native::mps::run_special(op, in, second, p, out), "special function: the Metal kernel refused the operands");
+  return out.to(dt);
+}
+
 static double read_real_(const Series& s, std::int64_t i) {
   if (s.scalar_type() == ScalarType::Float16) {
     return static_cast<double>(float16_to_float(reinterpret_cast<const Float16*>(s.raw_data())[i]));
@@ -2725,6 +2737,7 @@ static Series unary_special_impl_(const Series& self, Fn&& fn) {
 
 static Series erfcinv_impl(const Series& self) {
   if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::ErfcInv, self, compat_real_dtype_for_(self));
+  if (self.platform() == Platform::MPS) return special_mps_(native::mps::Special::ErfcInv, self, compat_real_dtype_for_(self));
   return unary_f64_impl(self, [](double x) { return erfcinv_approx(x); });
 }
 
@@ -2756,6 +2769,7 @@ static Series zeta_impl(const Series& s, const Series& q) {
   auto sse = expand_impl(ss, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   auto qqe = expand_impl(qq, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   if (sse.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::Zeta, sse, dt, 0.0, &qqe);
+  if (sse.platform() == Platform::MPS) return special_mps_(native::mps::Special::Zeta, sse, dt, 0.0, &qqe);
   require_host_(sse, "zeta");
   auto out = pluss::codem::factory::empty(shape, dt);
   const auto n = out.numel();
@@ -4120,6 +4134,7 @@ static Series floor_divide_impl_(const Series& a, const Series& b) {
 
 static Series sinc_impl(const Series& self) {
   if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::Sinc, self, special_real_dtype_for_(self));
+  if (self.platform() == Platform::MPS) return special_mps_(native::mps::Special::Sinc, self, special_real_dtype_for_(self));
   return unary_special_impl_(self, [](double x) { return special::sinc_scalar(x); });
 }
 
@@ -5039,6 +5054,11 @@ static Series kthvalue_values_only(const Series& self, std::int64_t k, std::int6
   dim = wrap_dim(dim, self.dim(), "kthvalue");
   PLUSS_CHECK(k <= self.sizes()[(std::size_t)dim], "kthvalue: k must be <= size(dim)");
   if (self.platform() == Platform::MPS) {
+    if (self.numel() == 0) {  // nothing to select from: an empty result of the reduced shape
+      std::vector<std::int64_t> shape(self.sizes().begin(), self.sizes().end());
+      if (keepdim) shape[(std::size_t)dim] = 1; else shape.erase(shape.begin() + dim);
+      return pluss::codem::factory::empty(shape, self.scalar_type(), Platform::MPS);
+    }
     if (!(native::mps::supports_sort_selection(self, dim, /*stable=*/false))) throw_error(pluss::codem::gpu_fallback::error_message("MPS", "kthvalue"));
     Series value = native::mps::kthvalue(self, k, dim, keepdim);
     return value;
@@ -5792,11 +5812,13 @@ static double sinc_deriv_scalar(double x) {
 
 static Series digamma_impl(const Series& self) {
   if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::Digamma, self, special_real_dtype_for_(self));
+  if (self.platform() == Platform::MPS) return special_mps_(native::mps::Special::Digamma, self, special_real_dtype_for_(self));
   return unary_special_impl_(self, [](double x) { return digamma_scalar(x); });
 }
 
 static Series erfinv_impl(const Series& self) {
   if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::ErfInv, self, special_real_dtype_for_(self));
+  if (self.platform() == Platform::MPS) return special_mps_(native::mps::Special::ErfInv, self, special_real_dtype_for_(self));
   return unary_special_impl_(self, [](double x) { return erfinv_approx(x); });
 }
 
@@ -5842,6 +5864,7 @@ static Series factorial_impl(const Series& self) {
 
 static Series i0_impl(const Series& self) {
   if (self.platform() == Platform::CUDA) return special_cuda_(native::cuda::Special::I0, self, special_real_dtype_for_(self));
+  if (self.platform() == Platform::MPS) return special_mps_(native::mps::Special::I0, self, special_real_dtype_for_(self));
   return unary_special_impl_(self, [](double x) { return i0_scalar(x); });
 }
 
@@ -5849,6 +5872,16 @@ static Series mvlgamma_impl(const Series& self, std::int64_t p) {
   PLUSS_CHECK(p >= 1, "mvlgamma: p must be >= 1");
   if (self.platform() == Platform::CUDA) {
     return special_cuda_(native::cuda::Special::MvLGamma, self, special_real_dtype_for_(self), static_cast<double>(p));
+  }
+  if (self.platform() == Platform::MPS) {  // the sum of lgamma terms, from the Metal lgamma
+    const Series x = self.to(special_real_dtype_for_(self));
+    Series acc = ops_internal::add(ops_internal::mul(x, scalar_like(x, 0.0)),
+                                   scalar_like(x, 0.25 * static_cast<double>(p) * static_cast<double>(p - 1) * std::log(kPi)));
+    for (std::int64_t j = 1; j <= p; ++j) {
+      acc = ops_internal::add(acc, ops_internal::lgamma(ops_internal::add(x, scalar_like(x, 0.5 * (1.0 - static_cast<double>(j))))));
+    }
+    const Series ok = ops_internal::gt(x, scalar_like(x, 0.5 * static_cast<double>(p - 1)));
+    return ops_internal::where(ok, acc, ops_internal::add(ops_internal::mul(acc, scalar_like(acc, 0.0)), scalar_like(acc, std::nan(""))));
   }
   return unary_special_impl_(self, [p](double x) { return special::mvlgamma_scalar(x, p); });
 }
@@ -5858,6 +5891,9 @@ static Series polygamma_impl(const Series& self, std::int64_t n) {
   if (n == 0) return digamma_impl(self);
   if (self.platform() == Platform::CUDA) {
     return special_cuda_(native::cuda::Special::Polygamma, self, special_real_dtype_for_(self), static_cast<double>(n));
+  }
+  if (self.platform() == Platform::MPS) {
+    return special_mps_(native::mps::Special::Polygamma, self, special_real_dtype_for_(self), static_cast<double>(n));
   }
   // psi^(n)(x) = (-1)^(n+1) * n! * zeta(n+1, x) for n >= 1.
   double fact = 1.0;
@@ -5899,6 +5935,9 @@ static Series bessel_i_tracked_impl_(const Series& self, std::int64_t n) {
   } else if (self.platform() == Platform::CUDA) {
     out = special_cuda_(n == 1 ? native::cuda::Special::I1 : native::cuda::Special::IntegerBesselI, self,
                         special_real_dtype_for_(self), static_cast<double>(n));
+  } else if (self.platform() == Platform::MPS) {
+    out = special_mps_(n == 1 ? native::mps::Special::I1 : native::mps::Special::IntegerBesselI, self,
+                       special_real_dtype_for_(self), static_cast<double>(n));
   } else if (n == 1) {
     out = unary_special_impl_(self, [](double x) { return i1_scalar(x); });
   } else {
@@ -6137,6 +6176,9 @@ static Series igamma_impl(const Series& a, const Series& x, bool complement) {
   auto xbb = expand_impl(xx, std::span<const std::int64_t>(shape.data(), shape.size())).contiguous();
   if (abb.platform() == Platform::CUDA) {
     return special_cuda_(complement ? native::cuda::Special::IGammaC : native::cuda::Special::IGamma, abb, dt, 0.0, &xbb);
+  }
+  if (abb.platform() == Platform::MPS) {
+    return special_mps_(complement ? native::mps::Special::IGammaC : native::mps::Special::IGamma, abb, dt, 0.0, &xbb);
   }
   require_host_(abb, "igamma");
   auto out = pluss::codem::factory::empty(shape, dt, aa.platform());

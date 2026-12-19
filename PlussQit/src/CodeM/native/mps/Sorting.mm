@@ -34,6 +34,7 @@ struct SortParams { uint length; uint width; uint descending; uint n; uint tile;
 inline bool before(ulong ka, uint ia, ulong kb, uint ib) { return ka < kb || (ka == kb && ia < ib); }
 inline ulong key_of_float(float f) {
   if (isnan(f)) return 0xFFFFFFFFul;
+  if (f == 0.0f) f = 0.0f;  // -0.0 and 0.0 are equal, so they keep their original order
   const uint u = as_type<uint>(f);
   return ulong((u & 0x80000000u) ? ~u : (u | 0x80000000u));
 }
@@ -216,7 +217,9 @@ id<MTLComputePipelineState> sort_pipeline_(const char* name) {
   }
   NSString* key = [NSString stringWithUTF8String:name];
   if (made[key] == nil) {
-    made[key] = [shared_device_mm() newComputePipelineStateWithFunction:[library newFunctionWithName:key] error:&error];
+    id<MTLFunction> fn = [library newFunctionWithName:key];
+    if (fn == nil) throw_error(std::string("mps::sorting: could not build ") + name);
+    made[key] = [shared_device_mm() newComputePipelineStateWithFunction:fn error:&error];
     if (made[key] == nil) throw_error(std::string("mps::sorting: could not build ") + name);
   }
   return made[key];
