@@ -30,7 +30,7 @@ list that folder too, as `include = ["include/folder1/subfolder1"]` under `[all]
 | `[project]` | `name`, `standard` (the C++ standard, 20 unless said), `deps` (what every target depends on) and `requires` (the oldest `pluss` that can build it) |
 | `[all]` | settings added to every target |
 | `[target.name]` | one library, program or test |
-| `[programs.name]` | one program or test for every file that matches |
+| `[programs.name]` | one program or test for every file that matches; `{file}` in its `name` is the file's name and `{folder}` the folder it lies in |
 | `[dependency.name]` | something not built here: libraries to link or a `pkg-config` name, or [source from elsewhere](cli-dependencies.md) |
 | `[check.name]` | something the machine may have, [tried by compiling](cli-checks.md) |
 | `[platform.name]` | [another machine](cli-platforms.md) to build for, with `--platform` |
@@ -483,6 +483,56 @@ pluss build
 
 ```text
 pluss: plussmap.toml: this project needs pluss 99.0 or newer, and this is pluss 0.0.6 (pluss update)
+```
+
+The command ends with exit code 2.
+
+### Example 9: the same file name in two folders
+
+Two folders each hold a `first.cpp`. `{folder}` in the name keeps their programs apart, and one group covers every folder that is added later.
+
+`plussmap.toml`:
+
+```toml
+[project]
+name = "folders"
+
+[programs.examples]
+each = ["examples/*/*.cpp"]
+name = "{folder}_{file}"
+default = false
+```
+
+`examples/soups/first.cpp`:
+
+```cpp
+#include <iostream>
+
+int main() { std::cout << "soup, first" << std::endl; }
+```
+
+`examples/breads/first.cpp`:
+
+```cpp
+#include <iostream>
+
+int main() { std::cout << "bread, first" << std::endl; }
+```
+
+```bash
+pluss run --target breads_first
+```
+
+```text
+bread, first
+```
+
+```bash
+pluss run --target first
+```
+
+```text
+pluss: there is no target 'first' (the targets are: breads_first, soups_first)
 ```
 
 The command ends with exit code 2.

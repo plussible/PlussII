@@ -1,0 +1,11 @@
+[project]
+name = "envs"
+
+[target.hello]
+sources = ["hello.cpp"]
+
+[target.crash]
+sources = ["crash.cpp"]
+
+[target.shout]
+sources = ["shout.cpp"]

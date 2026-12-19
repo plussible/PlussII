@@ -1,0 +1,7 @@
+[project]
+name = "folders"
+
+[programs.examples]
+each = ["examples/*/*.cpp"]
+name = "{folder}_{file}"
+default = false

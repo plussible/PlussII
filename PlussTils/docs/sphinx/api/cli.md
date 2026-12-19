@@ -35,7 +35,9 @@ Version numbers, paths and compiler names will be those of your own machine.
 |---|---|---|
 | `pluss setup` | makes `pluss` a command in every terminal | [setup](cli-setup.md) |
 | `pluss doctor` | checks that this machine can build | [doctor](cli-doctor.md) |
-| `pluss version`, `pluss help` | the version, and the list of commands | [version and help](cli-version.md) |
+| `pluss version` | the version | [version](cli-version.md) |
+| `pluss help` | the list of commands, and one command in full | [help](cli-help.md) |
+| `pluss help environment` | the variables `pluss` reads | [environment variables](cli-environment.md) |
 
 ## Notebooks
 
@@ -65,5 +67,7 @@ cli-platforms
 cli-setup
 cli-doctor
 cli-version
+cli-help
+cli-environment
 cli-kernel
 ```

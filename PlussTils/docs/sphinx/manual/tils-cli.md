@@ -878,7 +878,7 @@ pluss 0.0.6 (development)
   pluss build [target ...]                          build the project's targets
 ```
 
-The [version and help page](../api/cli-version.md) shows the whole list.
+The [help page](../api/cli-help.md) shows the whole list.
 
 Use `pluss kernel check` to diagnose notebook and VS Code integration before installing a kernel. It can report missing Python packages or an outdated editor extension independently of the C++ build. The [notebook guide](tils-notebook.md) covers installation, naming, checking, and removal in detail.
 

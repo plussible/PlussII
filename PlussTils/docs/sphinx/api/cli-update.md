@@ -67,5 +67,6 @@ with `tar`, which Windows provides.
 
 ## See also
 
-- [pluss version and help](cli-version.md)
+- [pluss version](cli-version.md)
+- [pluss help](cli-help.md)
 - [pluss setup](cli-setup.md)

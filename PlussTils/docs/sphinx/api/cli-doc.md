@@ -269,4 +269,4 @@ Series::sum
 ## See also
 
 - [`pluss ask`](cli-ask.md): find a method from a description of what you want.
-- [`pluss help`](cli-version.md): the commands themselves.
+- [`pluss help`](cli-help.md): the commands themselves.

@@ -148,7 +148,9 @@
         { label: "plussmap.toml", path: "api/cli-project-file.html" },
         { label: "setup", path: "api/cli-setup.html" },
         { label: "doctor", path: "api/cli-doctor.html" },
-        { label: "version and help", path: "api/cli-version.html" },
+        { label: "version", path: "api/cli-version.html" },
+        { label: "help", path: "api/cli-help.html" },
+        { label: "environment variables", path: "api/cli-environment.html" },
         { label: "kernel", path: "api/cli-kernel.html", children: [
           { label: "install", path: "api/cli-kernel/install.html" },
           { label: "check", path: "api/cli-kernel/check.html" },
