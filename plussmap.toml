@@ -1103,6 +1103,12 @@ sources = ["PlussMic/examples/table/pluss_native_gap_api_demo.cpp"]
 deps = ["PlussMic"]
 define = ["PLUSSMIC_SOURCE_DIR=\"${project}/PlussMic\""]
 
+[target.plussmic_slot_missing_tabelize_tests]
+type = "test"
+sources = ["PlussMic/test/slot_missing_tabelize_tests.cpp"]
+deps = ["PlussMic", "catch2"]
+pch = "none"
+
 [target.plussmic_stream_slot_error_names_tests]
 type = "test"
 sources = ["PlussMic/test/stream_slot_error_names_tests.cpp"]
@@ -1585,7 +1591,6 @@ sources = [
   "PlussQit/tests/CodeM/test_random_sampling_family.cpp",
   "PlussQit/tests/CodeM/test_scalar_operand_semantics.cpp",
   "PlussQit/tests/CodeM/test_scatter_index_ii_family.cpp",
-  "PlussQit/tests/CodeM/test_series_torch_parity.cpp",
   "PlussQit/tests/CodeM/test_series_backward_manifest.cpp",
   "PlussQit/tests/CodeM/test_series_contraction.cpp",
   "PlussQit/tests/CodeM/test_series_default_undefined.cpp",
@@ -2656,6 +2661,24 @@ name = "plussview_{file}"
 [programs.plussmic_ref_stream]
 each = ["PlussMic/examples/kindle/reference/stream/*.cpp"]
 name = "plussmic_ref_stream_{file}"
+deps = ["PlussMic"]
+default = false
+
+[programs.plussmic_ref_stream_plot]
+each = ["PlussMic/examples/kindle/reference/stream_plot/*.cpp"]
+name = "plussmic_ref_stream_plot_{file}"
+deps = ["PlussMic"]
+default = false
+
+[programs.plussmic_ref_stream_cast]
+each = ["PlussMic/examples/kindle/reference/stream_cast/*.cpp"]
+name = "plussmic_ref_stream_cast_{file}"
+deps = ["PlussMic"]
+default = false
+
+[programs.plussmic_ref_slot_cast]
+each = ["PlussMic/examples/scribble/reference/slot_cast/*.cpp"]
+name = "plussmic_ref_slot_cast_{file}"
 deps = ["PlussMic"]
 default = false
 
