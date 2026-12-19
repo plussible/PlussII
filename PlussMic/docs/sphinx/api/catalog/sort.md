@@ -160,8 +160,8 @@ metric                   | Series       | Series[float64]  | 4       | [40, 30, 
     <span class="label">Previous</span>
     <span class="title">slice</span>
   </a>
-  <a class="next-link" href="stamp.html">
+  <a class="next-link" href="split.html">
     <span class="label">Next</span>
-    <span class="title">stamp</span>
+    <span class="title">split</span>
   </a>
 </div>

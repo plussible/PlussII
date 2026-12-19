@@ -107,12 +107,12 @@ Catalog::query: query function is empty
 - [`Catalog::keys`](keys.md): the usual way to reach a stream (`keys(key)`) inside the callback.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="plot3d.html">
+  <a class="prev-link" href="put_.html">
     <span class="label">Previous</span>
-    <span class="title">plot3d</span>
+    <span class="title">put_</span>
   </a>
-  <a class="next-link" href="reduce.html">
+  <a class="next-link" href="radd.html">
     <span class="label">Next</span>
-    <span class="title">reduce</span>
+    <span class="title">radd</span>
   </a>
 </div>

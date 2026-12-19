@@ -117,9 +117,9 @@ Catalog: undefined handle
 - [`Catalog::shape`](shape.md): `{maxentries(), nkeys()}` in one call.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ndistinct.html">
+  <a class="prev-link" href="ne.html">
     <span class="label">Previous</span>
-    <span class="title">ndistinct</span>
+    <span class="title">ne</span>
   </a>
   <a class="next-link" href="nkeys.html">
     <span class="label">Next</span>

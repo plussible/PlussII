@@ -3358,7 +3358,9 @@ std::optional<std::int64_t> cast_duration_nanos_from_text_(std::string_view text
   std::int64_t nanos = 0;
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), nanos);
   if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::nullopt;
+    // Not whole nanoseconds: the ISO 8601 form a duration prints as (PT1S, P2DT3H) is read back exactly. Text with
+    // abbreviated units such as "1s" is still refused, because no unit is guessed.
+    return pluss::codeh::detail::impl_duration_from_iso(text);
   }
   return nanos;
 }

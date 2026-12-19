@@ -188,6 +188,19 @@ void test_duration_shelf_foundation() {
       },
       "Note-to-Duration cast must not guess units from formatted duration text");
 
+  // The printed ISO form reads back to the same duration, so print-then-cast round-trips.
+  const auto printed = pluss::table::Shelf(pluss::duration::nanos(std::vector<std::int64_t>{
+      1'000'000'000LL, -90'000'000'000LL, 183'600'000'000'000LL, 1'500'000'000LL}));
+  const auto round_trip = printed.cast().note().cast().duration();
+  expect(round_trip.as_duration().host() == printed.as_duration().host(),
+         "Duration printed as ISO text must cast back to the same Duration");
+  const auto iso_text = pluss::table::Shelf(pluss::make_note({"PT1S", "-PT1M30S", " P2DT3H ", "PT1.5S"})).cast().duration();
+  expect(iso_text.as_duration().host() ==
+             std::vector<std::int64_t>{1'000'000'000LL, -90'000'000'000LL, 183'600'000'000'000LL, 1'500'000'000LL},
+         "ISO 8601 duration text must parse to exact nanoseconds");
+  expect_throw([&] { (void)pluss::table::Shelf(pluss::make_note({"P1M"})).cast().duration(); },
+               "ISO months have no fixed length and must not become a Duration");
+
   const auto nullable = pluss::table::Shelf(
       pluss::make_note({"12", "invalid", "-9"}))
                             .cast({.invalid = pluss::table::ParseInvalid::Null})

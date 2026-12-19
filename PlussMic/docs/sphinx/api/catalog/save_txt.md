@@ -77,8 +77,8 @@ id	city
     <span class="label">Previous</span>
     <span class="title">save_streams</span>
   </a>
-  <a class="next-link" href="scribbelize.html">
+  <a class="next-link" href="scan.html">
     <span class="label">Next</span>
-    <span class="title">scribbelize</span>
+    <span class="title">scan</span>
   </a>
 </div>

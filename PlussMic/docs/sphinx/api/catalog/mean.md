@@ -37,8 +37,8 @@ The default is `Axis::Entry`, which yields one result per key.
     <span class="label">Previous</span>
     <span class="title">maxentries</span>
   </a>
-  <a class="next-link" href="merge.html">
+  <a class="next-link" href="median.html">
     <span class="label">Next</span>
-    <span class="title">merge</span>
+    <span class="title">median</span>
   </a>
 </div>

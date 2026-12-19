@@ -279,12 +279,22 @@ Catalog catalog_from_rows(const Catalog& catalog, const RowFrame& rf, const plus
   return catalog_from_rows_at(catalog, rf, out, catalog_frame_rows(rf, out), false, true);
 }
 
+// A key the caller named must exist; the frame used inside would call it a feature or a column.
+void require_keys_(const Catalog& catalog, const std::vector<std::string_view>& names, std::string_view where) {
+  for (const auto name : names)
+    PLUSS_CHECK(catalog.contains(name), std::string(where) + ": unknown key '" + std::string(name) + "'");
+}
+
 template <typename FrameOp>
 Catalog catalog_row_op(const Catalog& catalog, FrameOp&& op) {
   PLUSS_CHECK(catalog.defined(), "Catalog: undefined handle");
   if (catalog.empty()) return catalog;
-  const auto rf = catalog_row_frame(catalog);
-  return catalog_from_rows(catalog, rf, op(rf.frame));
+  try {
+    const auto rf = catalog_row_frame(catalog);
+    return catalog_from_rows(catalog, rf, op(rf.frame));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Catalog");
+  }
 }
 
 // Duplicate detection must tell an absent entry from a null one: the padded
@@ -312,29 +322,41 @@ std::vector<std::string_view> as_views(pluss::msharp::RangeView::Of<std::string_
 
 } // namespace
 
-Catalog Catalog::arrange(pluss::msharp::RangeView::Of<std::string_view> keys, bool ascending, bool nulls_last) const {
+Catalog Catalog::arrange(pluss::msharp::RangeView::Of<std::string_view> keys, bool ascending, bool nulls_last) const try {
   const auto names = as_views(keys);
+  if (defined()) require_keys_(*this, names, "Catalog::arrange");
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) { return f.arrange(names, ascending, nulls_last); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::top(std::string_view key, std::int64_t n) const {
+Catalog Catalog::top(std::string_view key, std::int64_t n) const try {
+  if (defined()) require_keys_(*this, {key}, "Catalog::top");
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) { return f.top(key, n); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::bottom(std::string_view key, std::int64_t n) const {
+Catalog Catalog::bottom(std::string_view key, std::int64_t n) const try {
+  if (defined()) require_keys_(*this, {key}, "Catalog::bottom");
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) { return f.bottom(key, n); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::drop_duplicates(bool keep_first, bool keep_last) const {
+Catalog Catalog::drop_duplicates(bool keep_first, bool keep_last) const try {
   return drop_duplicates(pluss::msharp::RangeView::Of<std::string_view>{}, keep_first, keep_last);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::drop_duplicates(pluss::msharp::RangeView::Of<std::string_view> keys, bool keep_first,
-                                 bool keep_last) const {
+                                 bool keep_last) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   if (empty()) return *this;
   const auto rf = catalog_row_frame(*this);
   std::vector<std::string_view> chosen = as_views(keys);
+  require_keys_(*this, chosen, "Catalog::drop_duplicates");
   if (chosen.empty()) chosen.assign(this->keys().begin(), this->keys().end());
   std::vector<std::string> markers;
   auto frame = rf.rectangular ? rf.frame : frame_with_absence(rf, this->keys(), markers);
@@ -346,9 +368,11 @@ Catalog Catalog::drop_duplicates(pluss::msharp::RangeView::Of<std::string_view> 
     kept = kept.drop(drop);
   }
   return catalog_from_rows(*this, rf, kept);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Stream Catalog::duplicated(bool keep_first, bool keep_last) const {
+Stream Catalog::duplicated(bool keep_first, bool keep_last) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto rf = catalog_row_frame(*this);
   std::vector<std::string> markers;
@@ -356,35 +380,45 @@ Stream Catalog::duplicated(bool keep_first, bool keep_last) const {
   const auto flags = frame.duplicated(keep_first, keep_last);
   auto out = Stream::from_shelf(pluss::table::detail::clear_labels(flags));
   return rf.rectangular && !rf.labelled ? out : out.with_label(rf.frame.labels().values());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Stream Catalog::repeated() const {
+Stream Catalog::repeated() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto rf = catalog_row_frame(*this);
   std::vector<std::string> markers;
   const auto frame = rf.rectangular ? rf.frame : frame_with_absence(rf, keys(), markers);
   auto out = Stream::from_shelf(pluss::table::detail::clear_labels(frame.repeated()));
   return rf.rectangular && !rf.labelled ? out : out.with_label(rf.frame.labels().values());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::mask(const Stream& bool_mask, pluss::msharp::RangeView::Of<std::string_view> keys) const {
+Catalog Catalog::mask(const Stream& bool_mask, pluss::msharp::RangeView::Of<std::string_view> keys) const try {
   const auto names = as_views(keys);
   const auto m = row_mask_shelf(bool_mask);
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) { return f.mask(m, names); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::put(const Stream& bool_mask, const Stream& value) const {
+Catalog Catalog::put(const Stream& bool_mask, const Stream& value) const try {
   const auto m = row_mask_shelf(bool_mask);
   const auto v = pluss::table::detail::clear_labels(value.to_shelf());
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) { return f.put(m, v); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::put(const Stream& bool_mask, double value) const {
+Catalog Catalog::put(const Stream& bool_mask, double value) const try {
   const auto m = row_mask_shelf(bool_mask);
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) { return f.put(m, value); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::put_(std::string_view key, const Stream& bool_mask, const Stream& value) {
+Catalog& Catalog::put_(std::string_view key, const Stream& bool_mask, const Stream& value) try {
   const auto m = row_mask_shelf(bool_mask);
   const auto v = pluss::table::detail::clear_labels(value.to_shelf());
   const std::string k(key);
@@ -392,23 +426,29 @@ Catalog& Catalog::put_(std::string_view key, const Stream& bool_mask, const Stre
     auto g = f;
     return g.put_(k, m, v);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::put_(std::string_view key, const Stream& bool_mask, double value) {
+Catalog& Catalog::put_(std::string_view key, const Stream& bool_mask, double value) try {
   const auto m = row_mask_shelf(bool_mask);
   const std::string k(key);
   return *this = catalog_row_op(*this, [&](const pluss::table::DataFrame& f) {
     auto g = f;
     return g.put_(k, m, value);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::shuffle(std::optional<std::uint64_t> random_state) const {
+Catalog Catalog::shuffle(std::optional<std::uint64_t> random_state) const try {
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) { return f.shuffle(random_state); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Axis::Entry shuffles the rows; Axis::Key shuffles the key order.
-Catalog Catalog::reshuffle(Axis axis, std::optional<std::uint64_t> random_state) const {
+Catalog Catalog::reshuffle(Axis axis, std::optional<std::uint64_t> random_state) const try {
   if (axis == Axis::Entry) return shuffle(random_state);
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   std::vector<std::int64_t> order(keys().size());
@@ -419,25 +459,31 @@ Catalog Catalog::reshuffle(Axis axis, std::optional<std::uint64_t> random_state)
   out.reserve(order.size());
   for (const auto i : order) out.emplace_back(keys()[static_cast<std::size_t>(i)], this->keys(keys()[static_cast<std::size_t>(i)]));
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::view(std::int64_t start, std::int64_t stop) const {
+Catalog Catalog::view(std::int64_t start, std::int64_t stop) const try {
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) {
     return pluss::table::DataFrame(f.view(start, stop));
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::zoom(std::int64_t entry_start, std::int64_t entry_stop, std::int64_t key_start,
-                      std::int64_t key_stop) const {
+                      std::int64_t key_stop) const try {
   return catalog_row_op(*this, [&](const pluss::table::DataFrame& f) {
     return f.zoom(entry_start, entry_stop, key_start, key_stop);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // One row seen as text: a "dtype" and a "value" per key, labelled by the key names (DataFrame's table). It is a
 // description of the row, not a selection of it, so it does not go through the row mapping; a key with no entry at
 // the row shows "<absent>" (an existing null shows "<null>").
-Catalog Catalog::observe(std::int64_t row) const {
+Catalog Catalog::observe(std::int64_t row) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   if (empty()) return *this;
   const auto rf = catalog_row_frame(*this);
@@ -462,10 +508,14 @@ Catalog Catalog::observe(std::int64_t row) const {
   out.emplace_back("dtype", result.keys("dtype"));
   out.emplace_back("value", Stream::from_shelf(pluss::table::Shelf(pluss::make_note(values))).with_label(seen.labels().values()));
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-std::pair<Catalog, Catalog> Catalog::split(double frac) const {
+std::pair<Catalog, Catalog> Catalog::split(double frac) const try {
   return split(frac, Axis::Entry, false);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 namespace {
@@ -495,23 +545,29 @@ std::pair<Catalog, Catalog> split_catalog(const Catalog& catalog, double frac, A
 
 } // namespace
 
-std::pair<Catalog, Catalog> Catalog::split(double frac, Axis axis, bool shuffle) const {
+std::pair<Catalog, Catalog> Catalog::split(double frac, Axis axis, bool shuffle) const try {
   return split_catalog(*this, frac, axis, shuffle, std::nullopt);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-std::pair<Catalog, Catalog> Catalog::split(double frac, std::uint64_t random_state, Axis axis, bool shuffle) const {
+std::pair<Catalog, Catalog> Catalog::split(double frac, std::uint64_t random_state, Axis axis, bool shuffle) const try {
   return split_catalog(*this, frac, axis, shuffle, random_state);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-std::pair<Catalog, Catalog> Catalog::split(double frac, const pluss::table::DataFrame::SplitOptions& options) const {
+std::pair<Catalog, Catalog> Catalog::split(double frac, const pluss::table::DataFrame::SplitOptions& options) const try {
   const auto axis = options.axis == pluss::table::Axis::Feature ? Axis::Key : Axis::Entry;
   return split_catalog(*this, frac, axis, options.shuffle, options.random_state);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Rows (Axis::Entry) or keys (Axis::Key) that hold an existing null; with
 // all = true, only those whose existing cells are all null. An absent entry is
 // not a null and never counts.
-Catalog Catalog::shownull(Axis axis, bool all) const {
+Catalog Catalog::shownull(Axis axis, bool all) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   if (axis == Axis::Key) {
     std::vector<std::pair<std::string, Stream>> out;
@@ -539,10 +595,12 @@ Catalog Catalog::shownull(Axis axis, bool all) const {
     if (all ? (p > 0 && n == p) : n > 0) keep.push_back(r);
   }
   return catalog_from_rows(*this, rf, rf.frame.take(keep));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // An independent catalog: each key's stream is copied.
-Catalog Catalog::copy() const {
+Catalog Catalog::copy() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   std::vector<std::pair<std::string, Stream>> out;
   out.reserve(keys().size());
@@ -555,6 +613,8 @@ Catalog Catalog::copy() const {
   auto result = Catalog(std::move(out));
   if (!title().empty()) result.title_(title());
   return result;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Row selections of CatalogCoreOps.inc: each key cut directly when every key
@@ -577,24 +637,30 @@ Catalog select_rows(const Catalog& catalog, PerKey&& per_key, PerRow&& per_row) 
 
 } // namespace
 
-Catalog Catalog::ragged(const RaggedPolicy& policy) const {
+Catalog Catalog::ragged(const RaggedPolicy& policy) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   policy.validate("Catalog::ragged");
   auto out = *this;
   out.mut_impl_().policy_ = policy;
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::ragged(std::nullopt_t) const {
+Catalog Catalog::ragged(std::nullopt_t) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   auto out = *this;
   out.mut_impl_().policy_.reset();
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-std::optional<RaggedPolicy> Catalog::ragged() const {
+std::optional<RaggedPolicy> Catalog::ragged() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   return impl_ref_().policy_;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 namespace {
@@ -608,7 +674,7 @@ pluss::table::DataFrame catalog_frame(const Catalog& catalog) {
 
 Catalog Catalog::similarity(std::string_view field1,
                             std::string_view field2,
-                            std::string_view method) const {
+                            std::string_view method) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto left_name = trim_copy(field1);
   const auto right_name = trim_copy(field2);
@@ -661,6 +727,8 @@ Catalog Catalog::similarity(std::string_view field1,
   if (static_cast<std::int64_t>(rows.size()) != rf.frame.ncases() || rf.labelled)
     result = result.with_label(pluss::table::detail::clear_labels(rf.frame.labels().values()).take(rows));
   return assign(sim_name, result);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // ---- the drop family (DataFrame's rule on the row engine) ----------------------------------------------------
@@ -734,9 +802,11 @@ PLUSS_CATALOG_DROP(dropinvalid, invalid)
 #undef PLUSS_CATALOG_DROP
 
 // DataFrame's DropOptions: Axis::Case drops entries (rows), Axis::Feature drops keys; `all` and `threshold` as there.
-Catalog Catalog::dropnull(const pluss::table::DataFrame::DropOptions& options) const {
+Catalog Catalog::dropnull(const pluss::table::DataFrame::DropOptions& options) const try {
   PLUSS_CHECK(options.axis == pluss::table::Axis::Case || options.axis == pluss::table::Axis::Feature,
               "Catalog::dropnull: axis must be Axis::Case or Axis::Feature");
   return catalog_drop(*this, "Catalog::dropnull", [](const Stream& s) { return s.isnull(); }, options.features,
                       options.all, options.threshold, options.axis == pluss::table::Axis::Feature);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }

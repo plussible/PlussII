@@ -82,8 +82,8 @@ city                     | Note         | Note             | 3       | [Accra, K
     <span class="label">Previous</span>
     <span class="title">tail</span>
   </a>
-  <a class="next-link" href="tfidf.html">
+  <a class="next-link" href="tally.html">
     <span class="label">Next</span>
-    <span class="title">tfidf</span>
+    <span class="title">tally</span>
   </a>
 </div>

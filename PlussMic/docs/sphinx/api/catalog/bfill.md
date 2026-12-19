@@ -81,8 +81,8 @@ Row `1`'s `NULL` in `id` becomes `3` (pulled backward from row `2`). Row `2`'s `
     <span class="label">Previous</span>
     <span class="title">begin</span>
   </a>
-  <a class="next-link" href="cache_stats.html">
+  <a class="next-link" href="bottom.html">
     <span class="label">Next</span>
-    <span class="title">cache_stats</span>
+    <span class="title">bottom</span>
   </a>
 </div>

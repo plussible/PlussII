@@ -18,9 +18,11 @@ Catalog catalog_case(const Catalog& catalog, std::string_view where, Select&& se
 
 }  // namespace
 
-CatalogSearchAccessor Catalog::search() const {
+CatalogSearchAccessor Catalog::search() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   return CatalogSearchAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 CatalogSearchAccessor::CatalogSearchAccessor(Catalog base) : base_(std::move(base)) {}

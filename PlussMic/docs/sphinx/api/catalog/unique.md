@@ -106,12 +106,12 @@ false
   to be confused with this method's storage-sharing check.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ts.html">
+  <a class="prev-link" href="unify.html">
     <span class="label">Previous</span>
-    <span class="title">ts</span>
+    <span class="title">unify</span>
   </a>
-  <a class="next-link" href="var.html">
+  <a class="next-link" href="unsqueeze.html">
     <span class="label">Next</span>
-    <span class="title">var</span>
+    <span class="title">unsqueeze</span>
   </a>
 </div>

@@ -33,8 +33,8 @@ or one result per aligned entry across the selected numeric keys (`Axis::Key`).
     <span class="label">Previous</span>
     <span class="title">stats</span>
   </a>
-  <a class="next-link" href="sum.html">
+  <a class="next-link" href="sub.html">
     <span class="label">Next</span>
-    <span class="title">sum</span>
+    <span class="title">sub</span>
   </a>
 </div>

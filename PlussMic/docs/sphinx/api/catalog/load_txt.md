@@ -85,8 +85,8 @@ population               | Series       | Series[int64]    | 3       | [2500000,
     <span class="label">Previous</span>
     <span class="title">load_streams</span>
   </a>
-  <a class="next-link" href="map.html">
+  <a class="next-link" href="log.html">
     <span class="label">Next</span>
-    <span class="title">map</span>
+    <span class="title">log</span>
   </a>
 </div>

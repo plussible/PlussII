@@ -15,16 +15,22 @@ struct SortedRows {
 
 CatalogSortBuilder Catalog::sort() const { return CatalogSortBuilder(*this); }
 
-Catalog Catalog::arrange(pluss::msharp::RangeView::Of<pluss::table::DataFrame::ArrangeSpec> specs) const {
+Catalog Catalog::arrange(pluss::msharp::RangeView::Of<pluss::table::DataFrame::ArrangeSpec> specs) const try {
   return sort().by(specs).yield();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogSortBuilder Catalog::sort(bool ascending, bool nulls_last) const {
+CatalogSortBuilder Catalog::sort(bool ascending, bool nulls_last) const try {
   return CatalogSortBuilder(*this, ascending, nulls_last);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogSortBuilder Catalog::sort(const RaggedPolicy& policy, bool ascending, bool nulls_last) const {
+CatalogSortBuilder Catalog::sort(const RaggedPolicy& policy, bool ascending, bool nulls_last) const try {
   return CatalogSortBuilder(*this, ascending, nulls_last, policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 CatalogSortBuilder::CatalogSortBuilder(Catalog base, bool ascending, bool nulls_last, std::optional<RaggedPolicy> policy)

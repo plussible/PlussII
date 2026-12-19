@@ -29,29 +29,37 @@ Catalog select_rows(const Catalog& catalog, PerKey&& per_key, PerRow&& per_row);
 
 } // namespace
 
-Catalog Catalog::head(std::int64_t n) const {
+Catalog Catalog::head(std::int64_t n) const try {
   return select_rows(*this, [&](const Stream& s) { return s.head(n); },
                      [&](const pluss::table::DataFrame& f) { return pluss::table::DataFrame(f.head(n, false)); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::tail(std::int64_t n) const {
+Catalog Catalog::tail(std::int64_t n) const try {
   return select_rows(*this, [&](const Stream& s) { return s.tail(n); },
                      [&](const pluss::table::DataFrame& f) { return pluss::table::DataFrame(f.tail(n, false)); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::slice(std::int64_t start, std::int64_t stop) const {
+Catalog Catalog::slice(std::int64_t start, std::int64_t stop) const try {
   return select_rows(*this, [&](const Stream& s) { return s.slice(start, stop); },
                      [&](const pluss::table::DataFrame& f) { return f.slice(start, stop); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::take(std::span<const std::int64_t> indices) const {
+Catalog Catalog::take(std::span<const std::int64_t> indices) const try {
   const std::vector<std::int64_t> rows(indices.begin(), indices.end());
   return select_rows(*this, [&](const Stream& s) { return s.take(rows); },
                      [&](const pluss::table::DataFrame& f) { return f.take(pluss::msharp::RangeView::Int(rows)); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // n rows at random (a row keeps every key's entries together).
-Catalog Catalog::sample(std::int64_t n, std::optional<std::uint64_t> random_state) const {
+Catalog Catalog::sample(std::int64_t n, std::optional<std::uint64_t> random_state) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   PLUSS_CHECK(n >= 0, "Catalog::sample: n must be >= 0");
   if (empty()) {
@@ -65,10 +73,12 @@ Catalog Catalog::sample(std::int64_t n, std::optional<std::uint64_t> random_stat
   std::shuffle(idx.begin(), idx.end(), rng);
   idx.resize(static_cast<std::size_t>(clipped));
   return take(idx);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // The rows where `condition` is true (one flag per row).
-Catalog Catalog::filter(const pluss::Series& condition) const {
+Catalog Catalog::filter(const pluss::Series& condition) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   PLUSS_CHECK(condition.defined(), "Catalog::filter: condition is undefined");
   return select_rows(*this,
@@ -80,22 +90,28 @@ Catalog Catalog::filter(const pluss::Series& condition) const {
                        PLUSS_CHECK(f.ncases() == condition.numel(), "Catalog::filter: the condition needs one flag per row");
                        return f.filter(condition);
                      });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::where(const pluss::Series& condition) const {
+Catalog Catalog::where(const pluss::Series& condition) const try {
   return filter(condition);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::query(const QueryFn& fn) const {
+Catalog Catalog::query(const QueryFn& fn) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Catalog::query: query function is empty");
   const auto mask = fn(*this);
   return filter(mask);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> conditions,
                         pluss::msharp::RangeView::Of<Catalog> choices,
-                        const Catalog& default_value) {
+                        const Catalog& default_value) try {
   PLUSS_CHECK(!choices.empty(), "Catalog::select: at least one choice is required");
   PLUSS_CHECK(default_value.defined(), "Catalog::select: default value is undefined");
   PLUSS_CHECK(conditions.size() == choices.size(),
@@ -124,18 +140,24 @@ Catalog Catalog::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> condit
             default_value.keys(key)));
   }
   return carry_policy(Catalog(std::move(out)), default_value);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::drop(std::string_view field_name) const {
+Catalog Catalog::drop(std::string_view field_name) const try {
   return drop(std::vector<std::string>{std::string(field_name)});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::drop(std::span<const std::string_view> field_names) const {
+Catalog Catalog::drop(std::span<const std::string_view> field_names) const try {
   const auto names = normalize_names(field_names);
   return drop(names);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::drop(const std::vector<std::string>& field_names) const {
+Catalog Catalog::drop(const std::vector<std::string>& field_names) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto drop_set = normalize_name_set(field_names);
   for (const auto& n : drop_set) {
@@ -148,9 +170,11 @@ Catalog Catalog::drop(const std::vector<std::string>& field_names) const {
     if (drop_set.find(k) == drop_set.end()) kept.emplace_back(k, impl_ref_().streams_[i]);
   }
   return carry_policy(Catalog(std::move(kept)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::rename(std::initializer_list<std::pair<std::string_view, std::string_view>> mapping) const {
+Catalog Catalog::rename(std::initializer_list<std::pair<std::string_view, std::string_view>> mapping) const try {
   std::unordered_map<std::string, std::string> out;
   out.reserve(mapping.size());
   for (const auto& [from, to] : mapping) {
@@ -158,18 +182,24 @@ Catalog Catalog::rename(std::initializer_list<std::pair<std::string_view, std::s
     PLUSS_CHECK(inserted, "Catalog::rename: duplicate source key in mapping");
   }
   return rename(out);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::rename(std::string_view from, std::string_view to) const {
+Catalog Catalog::rename(std::string_view from, std::string_view to) const try {
   return rename({{from, to}});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::rename_(std::string_view from, std::string_view to) {
+Catalog& Catalog::rename_(std::string_view from, std::string_view to) try {
   *this = rename(from, to);
   return *this;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::rename(const std::unordered_map<std::string, std::string>& mapping) const {
+Catalog Catalog::rename(const std::unordered_map<std::string, std::string>& mapping) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   if (mapping.empty()) return *this;
 
@@ -190,34 +220,42 @@ Catalog Catalog::rename(const std::unordered_map<std::string, std::string>& mapp
     PLUSS_CHECK(contains(old_key), "Catalog::rename: unknown key '" + old_key + "'");
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::sort(std::string_view by_field, bool ascending) const {
+Catalog Catalog::sort(std::string_view by_field, bool ascending) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(by_field);
   PLUSS_CHECK(!key.empty(), "Catalog::sort: by_field cannot be empty");
   return sort(std::vector<std::string>{key}, {ascending});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::sort(std::span<const std::string_view> fields,
-                      const std::vector<bool>& ascending) const {
+                      const std::vector<bool>& ascending) const try {
   std::vector<std::string> names;
   names.reserve(fields.size());
   for (const auto name : fields) {
     names.emplace_back(name);
   }
   return sort(names, ascending);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::sort(std::initializer_list<std::string_view> fields,
-                      const std::vector<bool>& ascending) const {
+                      const std::vector<bool>& ascending) const try {
   return sort(std::span<const std::string_view>(fields.begin(), fields.size()), ascending);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // By keys, each ascending or descending: the sort builder's rows (D2), so a
 // ragged Catalog sorts too and the policy applies.
 Catalog Catalog::sort(const std::vector<std::string>& fields,
-                      const std::vector<bool>& ascending) const {
+                      const std::vector<bool>& ascending) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto names = normalize_names(fields);
   PLUSS_CHECK(!names.empty(), "Catalog::sort: at least one field is required");
@@ -229,9 +267,11 @@ Catalog Catalog::sort(const std::vector<std::string>& fields,
     specs.push_back({names[i], ascending.empty() ? true : static_cast<bool>(ascending[i]), true});
   }
   return CatalogSortBuilder(*this).by(pluss::msharp::RangeView::Of<pluss::table::DataFrame::ArrangeSpec>(specs)).yield();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillnull(double value) const {
+Catalog Catalog::fillnull(double value) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -243,9 +283,11 @@ Catalog Catalog::fillnull(double value) const {
     out.emplace_back(key, selected ? stream.fillnull(value) : stream);
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillnull(std::string_view value) const {
+Catalog Catalog::fillnull(std::string_view value) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -257,9 +299,11 @@ Catalog Catalog::fillnull(std::string_view value) const {
     out.emplace_back(key, selected ? stream.fillnull(value) : stream);
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillnull(const pluss::Timeline& value) const {
+Catalog Catalog::fillnull(const pluss::Timeline& value) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -271,9 +315,11 @@ Catalog Catalog::fillnull(const pluss::Timeline& value) const {
     out.emplace_back(key, selected ? stream.fillnull(value) : stream);
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillnull(const pluss::Duration& value) const {
+Catalog Catalog::fillnull(const pluss::Duration& value) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -285,9 +331,11 @@ Catalog Catalog::fillnull(const pluss::Duration& value) const {
     out.emplace_back(key, selected ? stream.fillnull(value) : stream);
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::isnan() const {
+Catalog Catalog::isnan() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -296,9 +344,11 @@ Catalog Catalog::isnan() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].isnan());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::notnan() const {
+Catalog Catalog::notnan() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -307,9 +357,11 @@ Catalog Catalog::notnan() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].notnan());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::isinf() const {
+Catalog Catalog::isinf() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -318,9 +370,11 @@ Catalog Catalog::isinf() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].isinf());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::isposinf() const {
+Catalog Catalog::isposinf() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -329,9 +383,11 @@ Catalog Catalog::isposinf() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].isposinf());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::isneginf() const {
+Catalog Catalog::isneginf() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -340,9 +396,11 @@ Catalog Catalog::isneginf() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].isneginf());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::notinf() const {
+Catalog Catalog::notinf() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -351,9 +409,11 @@ Catalog Catalog::notinf() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].notinf());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillnan(const pluss::mic::FillValue& fill_value) const {
+Catalog Catalog::fillnan(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Catalog::fillnan");
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
@@ -363,9 +423,11 @@ Catalog Catalog::fillnan(const pluss::mic::FillValue& fill_value) const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].fillnan(value));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillinvalid(const pluss::mic::FillValue& fill_value) const {
+Catalog Catalog::fillinvalid(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Catalog::fillinvalid");
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
@@ -375,9 +437,11 @@ Catalog Catalog::fillinvalid(const pluss::mic::FillValue& fill_value) const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].fillinvalid(value));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillinf(const pluss::mic::FillValue& fill_value) const {
+Catalog Catalog::fillinf(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Catalog::fillinf");
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
@@ -387,9 +451,11 @@ Catalog Catalog::fillinf(const pluss::mic::FillValue& fill_value) const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].fillinf(value));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillposinf(const pluss::mic::FillValue& fill_value) const {
+Catalog Catalog::fillposinf(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Catalog::fillposinf");
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
@@ -399,9 +465,11 @@ Catalog Catalog::fillposinf(const pluss::mic::FillValue& fill_value) const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].fillposinf(value));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillneginf(const pluss::mic::FillValue& fill_value) const {
+Catalog Catalog::fillneginf(const pluss::mic::FillValue& fill_value) const try {
   const double value = fill_value.number("Catalog::fillneginf");
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
@@ -411,9 +479,11 @@ Catalog Catalog::fillneginf(const pluss::mic::FillValue& fill_value) const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].fillneginf(value));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::ffill() const {
+Catalog Catalog::ffill() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -422,9 +492,11 @@ Catalog Catalog::ffill() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].ffill());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::bfill() const {
+Catalog Catalog::bfill() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -433,21 +505,25 @@ Catalog Catalog::bfill() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].bfill());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // One entry per key (labelled by the key) and one key per count: null, nan,
 // posinf, neginf, finite, total. Counted by the shared Table helper, returned
 // as a Catalog.
-Catalog Catalog::count_kinds() const {
+Catalog Catalog::count_kinds() const try {
   std::vector<pluss::table::Shelf> columns;
   columns.reserve(keys().size());
   for (const auto& key : keys()) {
     columns.push_back(this->keys(key).to_shelf());
   }
   return pluss::table::detail::kind_counts_frame(keys(), columns).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-PayloadValues Catalog::payloads() const {
+PayloadValues Catalog::payloads() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   PayloadValues out;
   for (const auto& key : keys()) {
@@ -472,31 +548,41 @@ PayloadValues Catalog::payloads() const {
     }
   }
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::abs() const {
+Catalog Catalog::abs() const try {
   return transform([](const Stream& stream) {
     return stream.kind() == StreamKind::Series ? stream.abs() : stream;
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::clip(double min_value, double max_value) const {
+Catalog Catalog::clip(double min_value, double max_value) const try {
   return transform([&](const Stream& stream) {
     return stream.kind() == StreamKind::Series
                ? stream.clip(min_value, max_value) : stream;
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::log() const {
+Catalog Catalog::log() const try {
   return transform([](const Stream& stream) {
     return stream.kind() == StreamKind::Series ? stream.log() : stream;
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::exp() const {
+Catalog Catalog::exp() const try {
   return transform([](const Stream& stream) {
     return stream.kind() == StreamKind::Series ? stream.exp() : stream;
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 namespace {
@@ -508,116 +594,164 @@ auto numeric_stream_operation(Fn fn) {
 }
 } // namespace
 
-Catalog Catalog::round(std::int64_t decimals) const {
+Catalog Catalog::round(std::int64_t decimals) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.round(decimals); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::add(double other) const {
+Catalog Catalog::add(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.add(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::radd(double other) const {
+Catalog Catalog::radd(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.radd(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::sub(double other) const {
+Catalog Catalog::sub(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.sub(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::rsub(double other) const {
+Catalog Catalog::rsub(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.rsub(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::mul(double other) const {
+Catalog Catalog::mul(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.mul(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::rmul(double other) const {
+Catalog Catalog::rmul(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.rmul(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::div(double other) const {
+Catalog Catalog::div(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.div(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::rdiv(double other) const {
+Catalog Catalog::rdiv(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.rdiv(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::pow(double other) const {
+Catalog Catalog::pow(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.pow(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::rpow(double other) const {
+Catalog Catalog::rpow(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.rpow(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::eq(double other) const {
+Catalog Catalog::eq(double other) const try {
   return transform([=](const Stream& s) { return s.eq(other); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::eq(std::string_view other) const {
+Catalog Catalog::eq(std::string_view other) const try {
   const std::string text(other);
   return transform([=](const Stream& s) { return s.eq(text); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::has(double value) const { return eq(value); }
 
 Catalog Catalog::has(std::string_view value) const { return eq(value); }
 
-Catalog Catalog::has(const Stream& values) const {
+Catalog Catalog::has(const Stream& values) const try {
   PLUSS_CHECK(values.defined(), "Catalog::has: values are undefined");
   const auto probe = values.to_shelf();
   return transform([&](const Stream& s) {
     auto flags = Stream::from_shelf(pluss::table::detail::clear_labels(s.to_shelf().has(probe)));
     return s.has_label() ? flags.with_label(*s.label()) : flags;
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::ne(double other) const {
+Catalog Catalog::ne(double other) const try {
   return transform([=](const Stream& s) { return s.ne(other); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::ne(std::string_view other) const {
+Catalog Catalog::ne(std::string_view other) const try {
   const std::string text(other);
   return transform([=](const Stream& s) { return s.ne(text); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::lt(double other, bool strict) const {
+Catalog Catalog::lt(double other, bool strict) const try {
   return transform([=](const Stream& s) { return strict ? s.lt(other) : s.le(other); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::lt(std::string_view other, bool strict) const {
+Catalog Catalog::lt(std::string_view other, bool strict) const try {
   const std::string text(other);
   return transform([=](const Stream& s) { return strict ? s.lt(text) : s.le(text); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::gt(double other, bool strict) const {
+Catalog Catalog::gt(double other, bool strict) const try {
   return transform([=](const Stream& s) { return strict ? s.gt(other) : s.ge(other); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::gt(std::string_view other, bool strict) const {
+Catalog Catalog::gt(std::string_view other, bool strict) const try {
   const std::string text(other);
   return transform([=](const Stream& s) { return strict ? s.gt(text) : s.ge(text); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::cumsum(bool skip_nulls) const {
+Catalog Catalog::cumsum(bool skip_nulls) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.cumsum(skip_nulls); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::cumprod(bool skip_nulls) const {
+Catalog Catalog::cumprod(bool skip_nulls) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.cumprod(skip_nulls); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::cummin(bool skip_nulls) const {
+Catalog Catalog::cummin(bool skip_nulls) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.cummin(skip_nulls); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::cummax(bool skip_nulls) const {
+Catalog Catalog::cummax(bool skip_nulls) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.cummax(skip_nulls); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::isnull() const {
+Catalog Catalog::isnull() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -626,6 +760,8 @@ Catalog Catalog::isnull() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].isnull());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 namespace {
@@ -660,19 +796,25 @@ Catalog catalog_observation_state(const Catalog& catalog, pluss::mic::Observatio
 }
 } // namespace
 
-Catalog Catalog::isnull(const TabelizePolicy& policy) const {
+Catalog Catalog::isnull(const TabelizePolicy& policy) const try {
   return catalog_observation_state(*this, pluss::mic::ObservationState::Null, policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::isabsent(const TabelizePolicy& policy) const {
+Catalog Catalog::isabsent(const TabelizePolicy& policy) const try {
   return catalog_observation_state(*this, pluss::mic::ObservationState::Absent, policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::notnull(const TabelizePolicy& policy) const {
+Catalog Catalog::notnull(const TabelizePolicy& policy) const try {
   return catalog_observation_state(*this, pluss::mic::ObservationState::Value, policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::fillabsent(const pluss::mic::FillValue& fill_value, const TabelizePolicy& requested) const {
+Catalog Catalog::fillabsent(const pluss::mic::FillValue& fill_value, const TabelizePolicy& requested) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   TabelizePolicy policy = requested;
   PLUSS_CHECK(policy.align == Align::Outer,
@@ -717,9 +859,11 @@ Catalog Catalog::fillabsent(const pluss::mic::FillValue& fill_value, const Tabel
     out.emplace_back(impl_ref_().keys_[i], Stream::from_shelf(padded, plan.label_axis));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::notnull() const {
+Catalog Catalog::notnull() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -728,9 +872,11 @@ Catalog Catalog::notnull() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].notnull());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::invalid() const {
+Catalog Catalog::invalid() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
 
   std::vector<std::pair<std::string, Stream>> out;
@@ -739,10 +885,12 @@ Catalog Catalog::invalid() const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].invalid());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::cast(pluss::table::ShelfCastTarget target,
-                      const pluss::table::ShelfCastOptions& options) const {
+                      const pluss::table::ShelfCastOptions& options) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   std::vector<std::pair<std::string, Stream>> out;
   out.reserve(static_cast<std::size_t>(nstreams()));
@@ -750,21 +898,27 @@ Catalog Catalog::cast(pluss::table::ShelfCastTarget target,
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].cast(target, options));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::astype(pluss::codem::ScalarType dtype) const {
+Catalog Catalog::astype(pluss::codem::ScalarType dtype) const try {
   return cast(pluss::table::ShelfCastTarget::Series,
               pluss::table::ShelfCastOptions{.series_dtype = dtype});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::astype(
-    std::initializer_list<std::pair<std::string_view, pluss::codem::ScalarType>> key_dtypes) const {
+    std::initializer_list<std::pair<std::string_view, pluss::codem::ScalarType>> key_dtypes) const try {
   return astype(pluss::msharp::RangeView::Of<std::pair<std::string_view, pluss::codem::ScalarType>>(key_dtypes));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Each named key to its dtype, the others untouched (DataFrame's astype with feature dtypes).
 Catalog Catalog::astype(
-    pluss::msharp::RangeView::Of<std::pair<std::string_view, pluss::codem::ScalarType>> key_dtypes) const {
+    pluss::msharp::RangeView::Of<std::pair<std::string_view, pluss::codem::ScalarType>> key_dtypes) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   auto out = *this;
   for (const auto& [key, dtype] : key_dtypes) {
@@ -772,9 +926,11 @@ Catalog Catalog::astype(
     out = out.assign(key, this->keys(key).astype(dtype));
   }
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::distinct(DistinctOptions options) const {
+Catalog Catalog::distinct(DistinctOptions options) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   std::vector<std::pair<std::string, Stream>> out;
   out.reserve(static_cast<std::size_t>(nstreams()));
@@ -782,9 +938,11 @@ Catalog Catalog::distinct(DistinctOptions options) const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].distinct(options));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::freq(FreqOptions options) const {
+Catalog Catalog::freq(FreqOptions options) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   std::vector<std::pair<std::string, Stream>> out;
   out.reserve(static_cast<std::size_t>(nstreams()));
@@ -792,9 +950,11 @@ Catalog Catalog::freq(FreqOptions options) const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].freq(options));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::ndistinct(DistinctOptions options) const {
+Catalog Catalog::ndistinct(DistinctOptions options) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   std::vector<std::pair<std::string, Stream>> out;
   out.reserve(static_cast<std::size_t>(nstreams()));
@@ -802,18 +962,24 @@ Catalog Catalog::ndistinct(DistinctOptions options) const {
     out.emplace_back(impl_ref_().keys_[i], impl_ref_().streams_[i].ndistinct(options).stream());
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::map(const std::function<Stream(const Stream&)>& fn) const {
+Catalog Catalog::map(const std::function<Stream(const Stream&)>& fn) const try {
   return transform(fn);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::map_(const std::function<Stream(const Stream&)>& fn) {
+Catalog& Catalog::map_(const std::function<Stream(const Stream&)>& fn) try {
   *this = transform(fn);
   return *this;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::transform(const std::function<Stream(const Stream&)>& fn) const {
+Catalog Catalog::transform(const std::function<Stream(const Stream&)>& fn) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Catalog::transform: function is empty");
   std::vector<std::pair<std::string, Stream>> out;
@@ -824,12 +990,16 @@ Catalog Catalog::transform(const std::function<Stream(const Stream&)>& fn) const
     out.emplace_back(key, src.map(fn));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-std::string Catalog::info_string() const {
+std::string Catalog::info_string() const try {
   std::ostringstream os;
   display::print(os, *this);
   return os.str();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 namespace {
@@ -842,34 +1012,46 @@ Stream catalog_key_strings(const Catalog& catalog, const std::function<std::stri
 }
 } // namespace
 
-Stream Catalog::ptypes() const {
+Stream Catalog::ptypes() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   return catalog_key_strings(*this, [](const Stream& s) { return s.ptype(); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Stream Catalog::dtypes() const {
+Stream Catalog::dtypes() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   return catalog_key_strings(*this, [](const Stream& s) { return s.ptype() + "<" + s.to_shelf().dtype() + ">"; });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-std::string Catalog::title() const {
+std::string Catalog::title() const try {
   return defined() ? impl_ref_().title_ : std::string{};
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::title(std::string title) const {
+Catalog Catalog::title(std::string title) const try {
   auto out = *this;
   out.title_(std::move(title));
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::title_(std::string title) {
+Catalog& Catalog::title_(std::string title) try {
   mut_impl_().title_ = std::move(title);
   return *this;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::kindelize() const {
+Catalog Catalog::kindelize() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   return *this;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // ---- DataFrame parity: per-key elementwise family (F2) and size words.
@@ -877,38 +1059,58 @@ Catalog Catalog::kindelize() const {
 // of every key is preserved, and keys the operation does not apply to pass
 // through unchanged, as DataFrame does with its columns.
 
-Catalog Catalog::truediv(double other) const {
+Catalog Catalog::truediv(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.truediv(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::rtruediv(double other) const {
+Catalog Catalog::rtruediv(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.rtruediv(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::floordiv(double other) const {
+Catalog Catalog::floordiv(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.floordiv(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::rfloordiv(double other) const {
+Catalog Catalog::rfloordiv(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.rfloordiv(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::mod(double other) const {
+Catalog Catalog::mod(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.mod(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::rmod(double other) const {
+Catalog Catalog::rmod(double other) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.rmod(other); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::ge(double other) const {
+Catalog Catalog::ge(double other) const try {
   return transform([=](const Stream& s) { return s.ge(other); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::ge(std::string_view other) const {
+Catalog Catalog::ge(std::string_view other) const try {
   const std::string text(other);
   return transform([=](const Stream& s) { return s.ge(text); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::le(double other) const {
+Catalog Catalog::le(double other) const try {
   return transform([=](const Stream& s) { return s.le(other); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::le(std::string_view other) const {
+Catalog Catalog::le(std::string_view other) const try {
   const std::string text(other);
   return transform([=](const Stream& s) { return s.le(text); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 Catalog Catalog::compare(double other) const { return ne(other); }
 
@@ -939,37 +1141,51 @@ Catalog catalog_apply_keys(const Catalog& catalog, pluss::msharp::RangeView::Of<
 bool catalog_numeric_key(const Stream& s) { return s.kind() == StreamKind::Series; }
 } // namespace
 
-Catalog Catalog::replace(double from, double to, pluss::msharp::RangeView::Of<std::string_view> keys) const {
+Catalog Catalog::replace(double from, double to, pluss::msharp::RangeView::Of<std::string_view> keys) const try {
   return catalog_apply_keys(*this, keys, catalog_numeric_key, [&](const Stream& s) { return s.replace(from, to); },
                             "Catalog::replace", "is not numeric");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::replace(double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> keys) const {
+Catalog Catalog::replace(double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> keys) const try {
   return catalog_apply_keys(*this, keys, catalog_numeric_key, [&](const Stream& s) { return s.replace(from, to); },
                             "Catalog::replace", "is not numeric");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::replace(pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> keys) const {
+Catalog Catalog::replace(pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> keys) const try {
   return catalog_apply_keys(*this, keys, catalog_numeric_key, [&](const Stream& s) { return s.replace(from, to); },
                             "Catalog::replace", "is not numeric");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::interp(pluss::msharp::RangeView::Of<std::string_view> keys, std::int64_t limit) const {
+Catalog Catalog::interp(pluss::msharp::RangeView::Of<std::string_view> keys, std::int64_t limit) const try {
   PLUSS_CHECK(limit == -1 || limit >= 0, "Catalog::interp: limit must be -1 or >= 0");
   return catalog_apply_keys(*this, keys, catalog_numeric_key, [&](const Stream& s) { return s.interp(limit); },
                             "Catalog::interp", "is not numeric");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::shift(std::int64_t periods) const {
+Catalog Catalog::shift(std::int64_t periods) const try {
   return transform([=](const Stream& s) { return s.shift(periods); });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::rank(pluss::table::RankTieRule ties, pluss::table::RankNullRule nulls, bool ascending,
-                      bool percentage) const {
+                      bool percentage) const try {
   return transform(numeric_stream_operation(
       [=](const Stream& s) { return s.rank(ties, nulls, ascending, percentage); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::scan(pluss::table::ScanStatistic statistic, bool skip_nulls) const {
+Catalog Catalog::scan(pluss::table::ScanStatistic statistic, bool skip_nulls) const try {
   return transform(numeric_stream_operation([=](const Stream& s) { return s.scan(statistic, skip_nulls); }));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog& Catalog::fillnull_(double value) { return *this = fillnull(value); }

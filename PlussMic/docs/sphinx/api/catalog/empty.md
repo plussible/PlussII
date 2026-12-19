@@ -99,12 +99,12 @@ true
   catalog has a backing handle at all.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="dropposinf.html">
+  <a class="prev-link" href="duplicated.html">
     <span class="label">Previous</span>
-    <span class="title">dropposinf</span>
+    <span class="title">duplicated</span>
   </a>
-  <a class="next-link" href="end.html">
+  <a class="next-link" href="encode.html">
     <span class="label">Next</span>
-    <span class="title">end</span>
+    <span class="title">encode</span>
   </a>
 </div>

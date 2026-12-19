@@ -652,71 +652,103 @@ pluss::Series catalog_matrix_series_from_rows(const std::vector<std::vector<doub
 
 // The key's stream, named after the key, as DataFrame::features(name) names its column: it prints its name, and a
 // catalog or frame it goes into takes that name.
-Stream Catalog::keys(std::string_view key) const {
+Stream Catalog::keys(std::string_view key) const try {
   return at(key).name(std::string(key));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::keys(std::span<const std::string_view> field_names) const {
+Catalog Catalog::keys(std::span<const std::string_view> field_names) const try {
   return project_catalog(*this, normalize_names(field_names), "Catalog::keys");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::keys(std::initializer_list<std::string_view> field_names) const {
+Catalog Catalog::keys(std::initializer_list<std::string_view> field_names) const try {
   return keys(std::span<const std::string_view>(field_names.begin(), field_names.size()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogKeyAxisAccessor Catalog::keyaxis() const {
+CatalogKeyAxisAccessor Catalog::keyaxis() const try {
   return CatalogKeyAxisAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 
-CatalogCastAccessor Catalog::cast() const {
+CatalogCastAccessor Catalog::cast() const try {
   return CatalogCastAccessor(*this, keys(), {});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogCastAccessor Catalog::cast(const pluss::table::ShelfCastOptions& options) const {
+CatalogCastAccessor Catalog::cast(const pluss::table::ShelfCastOptions& options) const try {
   return CatalogCastAccessor(*this, keys(), options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogNoteAccessor Catalog::nt() const {
+CatalogNoteAccessor Catalog::nt() const try {
   return CatalogNoteAccessor(*this, keys());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogTimelineAccessor Catalog::tl() const {
+CatalogTimelineAccessor Catalog::tl() const try {
   return CatalogTimelineAccessor(*this, keys());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogTimeSeriesAccessor Catalog::ts() const {
+CatalogTimeSeriesAccessor Catalog::ts() const try {
   return CatalogTimeSeriesAccessor(*this, keys());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogTimeSeriesAccessor Catalog::ts(const CatalogTsOptions& options) const {
+CatalogTimeSeriesAccessor Catalog::ts(const CatalogTsOptions& options) const try {
   return CatalogTimeSeriesAccessor(*this, keys(), options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogPlotAccessor Catalog::plot() const {
+CatalogPlotAccessor Catalog::plot() const try {
   return CatalogPlotAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogPlotAccessor Catalog::plot(const KeySelection& keys) const {
+CatalogPlotAccessor Catalog::plot(const KeySelection& keys) const try {
   return CatalogPlotAccessor(*this, keys);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogPlotAccessor Catalog::plot(const pluss::table::DataFramePlotOptions& options) const {
+CatalogPlotAccessor Catalog::plot(const pluss::table::DataFramePlotOptions& options) const try {
   catalog_reject_feature_selection(options.selection(), "Catalog::plot");
   return CatalogPlotAccessor(*this, KeySelection{}, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogPlotAccessor Catalog::plot(const KeySelection& keys, const pluss::table::DataFramePlotOptions& options) const {
+CatalogPlotAccessor Catalog::plot(const KeySelection& keys, const pluss::table::DataFramePlotOptions& options) const try {
   catalog_reject_feature_selection(options.selection(), "Catalog::plot");
   return CatalogPlotAccessor(*this, keys, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogPlot3DAccessor Catalog::plot3d() const {
+CatalogPlot3DAccessor Catalog::plot3d() const try {
   return CatalogPlot3DAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogPlot3DAccessor Catalog::plot3d(const pluss::table::DataFramePlotOptions& options) const {
+CatalogPlot3DAccessor Catalog::plot3d(const pluss::table::DataFramePlotOptions& options) const try {
   return CatalogPlot3DAccessor(*this, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 CatalogPlotAccessor::CatalogPlotAccessor(Catalog base, KeySelection keys, pluss::table::DataFramePlotOptions options)

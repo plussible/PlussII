@@ -77,8 +77,12 @@ city                     | Note         | Note             | 3       | [Accra, K
   beforehand.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="var.html">
+  <a class="prev-link" href="view.html">
     <span class="label">Previous</span>
-    <span class="title">var</span>
+    <span class="title">view</span>
+  </a>
+  <a class="next-link" href="zoom.html">
+    <span class="label">Next</span>
+    <span class="title">zoom</span>
   </a>
 </div>

@@ -101,9 +101,9 @@ Catalog: undefined handle
 - [`Catalog::empty`](empty.md): shorthand for `nkeys() == 0`.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ndistinct.html">
+  <a class="prev-link" href="nentries.html">
     <span class="label">Previous</span>
-    <span class="title">ndistinct</span>
+    <span class="title">nentries</span>
   </a>
   <a class="next-link" href="notinf.html">
     <span class="label">Next</span>

@@ -362,12 +362,16 @@ std::vector<std::string> spec_keys(const std::vector<std::string>& keys, pluss::
 
 CatalogGroupBuilder Catalog::group() const { return CatalogGroupBuilder(*this); }
 
-CatalogGroupBuilder Catalog::group(const pluss::table::DataFrame::GroupOptions& options) const {
+CatalogGroupBuilder Catalog::group(const pluss::table::DataFrame::GroupOptions& options) const try {
   return CatalogGroupBuilder(*this, options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-CatalogGroupBuilder Catalog::group(const pluss::table::DataFrame::GroupOptions& options, const RaggedPolicy& policy) const {
+CatalogGroupBuilder Catalog::group(const pluss::table::DataFrame::GroupOptions& options, const RaggedPolicy& policy) const try {
   return CatalogGroupBuilder(*this, options, policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 CatalogGroupBuilder::CatalogGroupBuilder(Catalog base, pluss::table::DataFrame::GroupOptions options,

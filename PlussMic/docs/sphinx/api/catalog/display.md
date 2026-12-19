@@ -73,9 +73,9 @@ id                       | Series       | Series[float64]  | 3       | [1, 2, 3]
 - [`Catalog::to_string`](to_string.md): the same rendering, returned as a `std::string`.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="defined.html">
+  <a class="prev-link" href="describe.html">
     <span class="label">Previous</span>
-    <span class="title">defined</span>
+    <span class="title">describe</span>
   </a>
   <a class="next-link" href="distinct.html">
     <span class="label">Next</span>

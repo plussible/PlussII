@@ -86,12 +86,12 @@ similarly high (but not identical, due to differing word counts) norm.
   field, without IDF weighting.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="take.html">
+  <a class="prev-link" href="tally.html">
     <span class="label">Previous</span>
-    <span class="title">take</span>
+    <span class="title">tally</span>
   </a>
-  <a class="next-link" href="tl.html">
+  <a class="next-link" href="title.html">
     <span class="label">Next</span>
-    <span class="title">tl</span>
+    <span class="title">title</span>
   </a>
 </div>

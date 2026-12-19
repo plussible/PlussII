@@ -133,8 +133,8 @@ Catalog::group().by: key field cannot be empty
     <span class="label">Previous</span>
     <span class="title">grep</span>
   </a>
-  <a class="next-link" href="has.html">
+  <a class="next-link" href="gt.html">
     <span class="label">Next</span>
-    <span class="title">has</span>
+    <span class="title">gt</span>
   </a>
 </div>

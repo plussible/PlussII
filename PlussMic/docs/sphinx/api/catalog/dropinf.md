@@ -190,9 +190,9 @@ Every value is an ordinary number, so there is nothing to drop and every row is 
 - [`Stream::dropinf`](../stream/dropinf.md): the one-dimensional rule this type delegates to.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="drop.html">
+  <a class="prev-link" href="drop_duplicates.html">
     <span class="label">Previous</span>
-    <span class="title">drop</span>
+    <span class="title">drop_duplicates</span>
   </a>
   <a class="next-link" href="dropinvalid.html">
     <span class="label">Next</span>

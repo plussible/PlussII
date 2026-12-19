@@ -142,12 +142,12 @@ Integer streams cannot hold `NaN` or an infinity and this data has no missing en
 - [`invalid`](invalid.md): `true` for all three kinds at once.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="combine.html">
+  <a class="prev-link" href="count.html">
     <span class="label">Previous</span>
-    <span class="title">combine</span>
+    <span class="title">count</span>
   </a>
-  <a class="next-link" href="defined.html">
+  <a class="next-link" href="covar.html">
     <span class="label">Next</span>
-    <span class="title">defined</span>
+    <span class="title">covar</span>
   </a>
 </div>

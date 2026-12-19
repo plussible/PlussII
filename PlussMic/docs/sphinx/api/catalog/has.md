@@ -97,9 +97,9 @@ false true
   presence check and the fetch into one call.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="group.html">
+  <a class="prev-link" href="gt.html">
     <span class="label">Previous</span>
-    <span class="title">group</span>
+    <span class="title">gt</span>
   </a>
   <a class="next-link" href="head.html">
     <span class="label">Next</span>

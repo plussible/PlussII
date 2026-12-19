@@ -15,7 +15,7 @@ DataFrame DataFrameCastAccessor::duration() const
 Casts every feature currently bound on the accessor to `Duration` (signed nanoseconds), using the shared
 `ShelfCastOptions` from `DataFrame::cast(...)`. Each feature follows the rules of
 [`ShelfCastAccessor::duration`](../shelf-cast/duration.md): an `Int64` series is read as nanoseconds, and a
-`Note` must hold exact signed nanoseconds as decimal text.
+`Note` must hold exact signed nanoseconds as decimal text or ISO 8601 duration text such as `PT1S`.
 
 ## Returns
 

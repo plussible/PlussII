@@ -12,7 +12,7 @@ pluss::kindle::Stream pluss::kindle::StreamCastAccessor::duration() const
 
 ## What It Does
 
-Converts the values to lengths of time. Numbers and text are both read as whole nanoseconds, so that no unit is ever guessed; the `PT1S` form that a duration prints as is not read back. The options given to `cast` say what to do with a value that cannot be read.
+Converts the values to lengths of time. Numbers are read as whole nanoseconds. Text is read as whole nanoseconds or in the ISO 8601 form that a duration prints as (`PT1S`, `-PT1M30S`, `P2DT3H`, `PT1.5S`), so that printing a duration and casting the text back gives the same duration. Text with abbreviated units such as `1s` is refused, because no unit is guessed, and so are years and months, which have no fixed length. The options given to `cast` say what to do with a value that cannot be read.
 
 ## Parameters
 
@@ -142,6 +142,43 @@ Output
 0  PT0.0000015S
 1  NULL
 ptype: Duration
+```
+<!-- /example -->
+
+### Example 5
+
+Text in the form a duration prints as is read back exactly.
+
+<!-- example: kindle/reference/stream_cast/duration_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Stream;
+
+int main() {
+  const auto spans = Stream(pluss::duration::nanos(std::vector<std::int64_t>{1'000'000'000LL, -90'000'000'000LL, 183'600'000'000'000LL}));
+  const auto text = spans.cast().note();
+  const auto back = text.cast().duration();
+  std::cout << text.to_string() << "\n" << back.to_string() << "\n";
+  std::cout << std::boolalpha << (back.to_string() == spans.to_string()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  PT1S
+1  -PT1M30S
+2  P2DT3H
+ptype: Note
+0  PT1S
+1  -PT1M30S
+2  P2DT3H
+ptype: Duration
+true
 ```
 <!-- /example -->
 

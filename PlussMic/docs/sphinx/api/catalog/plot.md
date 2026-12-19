@@ -78,9 +78,9 @@ auto chart = ct.plot().line("sales", "day");
   canonical documentation.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="nt.html">
+  <a class="prev-link" href="place.html">
     <span class="label">Previous</span>
-    <span class="title">nt</span>
+    <span class="title">place</span>
   </a>
   <a class="next-link" href="plot3d.html">
     <span class="label">Next</span>

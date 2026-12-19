@@ -116,9 +116,11 @@ auto query_labels(const Catalog& catalog, Query&& query) {
 
 } // namespace
 
-CatalogLabelAccessor Catalog::labels() const {
+CatalogLabelAccessor Catalog::labels() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   return CatalogLabelAccessor(*this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 CatalogLabelAccessor::CatalogLabelAccessor(const Catalog& catalog) : base_(catalog) {}
@@ -314,7 +316,7 @@ Stream CatalogLabelAccessor::repeated(std::initializer_list<std::string_view> na
 
 // ---- unstack: a label level becomes keys ----------------------------------------------------------------------------
 
-Catalog Catalog::unstack(const pluss::table::DataFrame::UnstackOptions& options) const {
+Catalog Catalog::unstack(const pluss::table::DataFrame::UnstackOptions& options) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   if (empty()) return *this;
   const auto rf = catalog_row_frame(*this);
@@ -334,5 +336,7 @@ Catalog Catalog::unstack(const pluss::table::DataFrame::UnstackOptions& options)
     if (!levels) levels = detail::CatalogLevels::get(one);
   }
   return detail::CatalogLevels::with(carry_policy(Catalog(std::move(made)), *this), levels);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 

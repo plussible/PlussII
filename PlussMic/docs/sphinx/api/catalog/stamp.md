@@ -47,9 +47,9 @@ separately built, stamp equal: 0
 ```
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="sort.html">
+  <a class="prev-link" href="stack.html">
     <span class="label">Previous</span>
-    <span class="title">sort</span>
+    <span class="title">stack</span>
   </a>
   <a class="next-link" href="stats.html">
     <span class="label">Next</span>

@@ -228,9 +228,9 @@ An integer record is never a `NaN` and never infinite, so `isinf` is `false` for
 - [`Stream::isinf`](../stream/isinf.md): the one-dimensional rule this type delegates to.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="invalid.html">
+  <a class="prev-link" href="isabsent.html">
     <span class="label">Previous</span>
-    <span class="title">invalid</span>
+    <span class="title">isabsent</span>
   </a>
   <a class="next-link" href="isnan.html">
     <span class="label">Next</span>

@@ -80,12 +80,12 @@ region                   | Series       | Series[int64]    | 1       | [2]
   number of distinct *values* within one.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="minentries.html">
+  <a class="prev-link" href="mul.html">
     <span class="label">Previous</span>
-    <span class="title">minentries</span>
+    <span class="title">mul</span>
   </a>
-  <a class="next-link" href="nkeys.html">
+  <a class="next-link" href="ne.html">
     <span class="label">Next</span>
-    <span class="title">nkeys</span>
+    <span class="title">ne</span>
   </a>
 </div>

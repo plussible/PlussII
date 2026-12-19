@@ -1,4 +1,4 @@
-pluss::table::DataFrame Catalog::tabelize(const TabelizePolicy& policy) const {
+pluss::table::DataFrame Catalog::tabelize(const TabelizePolicy& policy) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   if (empty()) return pluss::table::DataFrame(std::vector<std::pair<std::string, pluss::table::Shelf>>{});
   // Called with the default policy: the policy the Catalog carries decides.
@@ -58,22 +58,30 @@ pluss::table::DataFrame Catalog::tabelize(const TabelizePolicy& policy) const {
     }
   }
   return pluss::table::DataFrame(std::move(out_cols), std::move(case_axis));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog::const_iterator Catalog::begin() const {
+Catalog::const_iterator Catalog::begin() const try {
   return keys().begin();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog::const_iterator Catalog::end() const {
+Catalog::const_iterator Catalog::end() const try {
   return keys().end();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-const detail::CatalogImpl& Catalog::impl_ref_() const {
+const detail::CatalogImpl& Catalog::impl_ref_() const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   return *impl_;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-detail::CatalogImpl& Catalog::mut_impl_() {
+detail::CatalogImpl& Catalog::mut_impl_() try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   if (impl_.use_count() > 1) {
     std::vector<std::pair<std::string, Stream>> copied;
@@ -90,9 +98,11 @@ detail::CatalogImpl& Catalog::mut_impl_() {
     impl_->levels_ = std::move(levels);
   }
   return *impl_;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-pluss::table::DataFrame Catalog::tabelize(const RaggedPolicy& policy) const {
+pluss::table::DataFrame Catalog::tabelize(const RaggedPolicy& policy) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto layout = RaggedLayout::of(*this, policy, "Catalog::tabelize");  // Exact / loss = Error are enforced here
   // Padding is opt-in: a ragged Catalog needs absent = Null, Fill or a fill
@@ -111,19 +121,25 @@ pluss::table::DataFrame Catalog::tabelize(const RaggedPolicy& policy) const {
   }
   (void)layout;
   return tabelize(to_tabelize(policy, "Catalog::tabelize"));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-pluss::table::DataFrame Catalog::tabelize_fill_(const pluss::mic::FillValue& fill) const {
+pluss::table::DataFrame Catalog::tabelize_fill_(const pluss::mic::FillValue& fill) const try {
   TabelizePolicy policy;
   policy.fill = FillPolicy::Scalar;
   policy.fill_scalar = fill;
   return tabelize(policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-pluss::table::DataFrame Catalog::tabelize(const std::unordered_map<std::string, pluss::mic::FillValue>& fills) const {
+pluss::table::DataFrame Catalog::tabelize(const std::unordered_map<std::string, pluss::mic::FillValue>& fills) const try {
   for (const auto& [key, value] : fills) PLUSS_CHECK(contains(key), "Catalog::tabelize: fills names an unknown key '" + key + "'", key, keys());
   TabelizePolicy policy;
   policy.fill = FillPolicy::Scalar;
   policy.fills = fills;
   return tabelize(policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }

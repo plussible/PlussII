@@ -112,12 +112,12 @@ Shelf::strip is only valid for Note payload
   which *does* let you narrow to a key subset before binding.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="nentries.html">
+  <a class="prev-link" href="notnull.html">
     <span class="label">Previous</span>
-    <span class="title">nentries</span>
+    <span class="title">notnull</span>
   </a>
-  <a class="next-link" href="plot.html">
+  <a class="next-link" href="observe.html">
     <span class="label">Next</span>
-    <span class="title">plot</span>
+    <span class="title">observe</span>
   </a>
 </div>

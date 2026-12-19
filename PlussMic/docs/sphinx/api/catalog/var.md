@@ -31,12 +31,12 @@ or one result per aligned entry across the selected numeric keys (`Axis::Key`).
 - [`Catalog::mean`](mean.md)
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="unique.html">
+  <a class="prev-link" href="update.html">
     <span class="label">Previous</span>
-    <span class="title">unique</span>
+    <span class="title">update</span>
   </a>
-  <a class="next-link" href="where.html">
+  <a class="next-link" href="view.html">
     <span class="label">Next</span>
-    <span class="title">where</span>
+    <span class="title">view</span>
   </a>
 </div>

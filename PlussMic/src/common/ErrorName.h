@@ -34,6 +34,9 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
   const std::string message = error.message();
   std::string renamed = replace_word(message, "Shelf", owner);
   if (owner != "Stream") renamed = replace_word(std::move(renamed), "Stream", owner);
+  // A catalog or registry hands its rows to a DataFrame; the caller used the catalog's own method.
+  if (owner == "Catalog" || owner == "Registry" || owner == "Archive" || owner == "Axel")
+    renamed = replace_word(std::move(renamed), "DataFrame", owner);
   if (renamed == message) throw;
   PLUSS_FAIL(renamed);
 }

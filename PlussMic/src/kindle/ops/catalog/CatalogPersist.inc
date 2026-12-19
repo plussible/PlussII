@@ -28,7 +28,7 @@ std::string stream_kind_text(StreamKind k) {
 
 }  // namespace
 
-void Catalog::save_streams(std::string_view directory, std::string_view store_kind) const {
+void Catalog::save_streams(std::string_view directory, std::string_view store_kind) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto kind = lowercase_copy(trim_copy(store_kind));
   const auto ext = stream_store_extension(kind);
@@ -69,9 +69,11 @@ void Catalog::save_streams(std::string_view directory, std::string_view store_ki
       {"store", pluss::table::Shelf(pluss::make_note(std::vector<std::string>(keys.size(), kind)))},
   });
   manifest.save_csv((dir / kStreamManifest).string());
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::load_streams(std::string_view directory) {
+Catalog Catalog::load_streams(std::string_view directory) try {
   namespace snap = pluss::table::snapshot;
   const std::filesystem::path dir{std::string(directory)};
   const auto manifest_path = dir / kStreamManifest;
@@ -97,4 +99,6 @@ Catalog Catalog::load_streams(std::string_view directory) {
     streams.emplace_back(key, Stream::from_shelf(frame.features(kStreamValue), std::move(label)));
   }
   return Catalog(std::move(streams));  // loaded from disk: no policy yet
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }

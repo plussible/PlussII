@@ -43,9 +43,9 @@ To keep only named keys, do **not** use this method anymore. Project them with
 - [`Catalog::drop`](drop.md): remove named streams from one catalog.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="scribbelize.html">
+  <a class="prev-link" href="search.html">
     <span class="label">Previous</span>
-    <span class="title">scribbelize</span>
+    <span class="title">search</span>
   </a>
   <a class="next-link" href="set.html">
     <span class="label">Next</span>

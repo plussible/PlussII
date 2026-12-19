@@ -131,9 +131,9 @@ Catalog::sample: requires aligned stream lengths
   before shuffling.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="rename_.html">
+  <a class="prev-link" href="rxor.html">
     <span class="label">Previous</span>
-    <span class="title">rename_</span>
+    <span class="title">rxor</span>
   </a>
   <a class="next-link" href="save_as.html">
     <span class="label">Next</span>

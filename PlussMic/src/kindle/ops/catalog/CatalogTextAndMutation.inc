@@ -1,4 +1,4 @@
-Catalog Catalog::clean(std::string_view field) const {
+Catalog Catalog::clean(std::string_view field) const try {
   return keys({field}).map([](const Stream& s) {
     const auto t = s.to_shelf().cast().note().as_note();
     std::vector<std::string> out;
@@ -14,9 +14,11 @@ Catalog Catalog::clean(std::string_view field) const {
     }
     return Stream(pluss::make_note(out), detail::validity_mask(s), s.label());
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::keywords(std::string_view field, int top_n) const {
+Catalog Catalog::keywords(std::string_view field, int top_n) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
   PLUSS_CHECK(!key.empty(), "Catalog::keywords: field cannot be empty");
@@ -56,10 +58,12 @@ Catalog Catalog::keywords(std::string_view field, int top_n) const {
   out_cols.emplace_back("count",
                         Stream(pluss::make_series(freqs, {static_cast<std::int64_t>(freqs.size())})));
   return carry_policy(Catalog(std::move(out_cols)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 
-Catalog Catalog::grep(std::string_view field, std::string_view pattern) const {
+Catalog Catalog::grep(std::string_view field, std::string_view pattern) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
   const auto pat = lowercase_copy(trim_copy(pattern));
@@ -72,9 +76,11 @@ Catalog Catalog::grep(std::string_view field, std::string_view pattern) const {
     keep[static_cast<std::size_t>(i)] = (txt.find(pat) != std::string::npos);
   }
   return filter(bool_series_from_mask(keep));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::featurize(std::string_view field) const {
+Catalog Catalog::featurize(std::string_view field) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
   PLUSS_CHECK(!key.empty(), "Catalog::featurize: field cannot be empty");
@@ -97,9 +103,11 @@ Catalog Catalog::featurize(std::string_view field) const {
   out = out.assign(key + "_word_count",
                 Stream(pluss::make_series(word_count, {static_cast<std::int64_t>(word_count.size())})));
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::stats(std::string_view field, std::string_view stat_type) const {
+Catalog Catalog::stats(std::string_view field, std::string_view stat_type) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
   const auto stat = lowercase_copy(trim_copy(stat_type));
@@ -139,9 +147,11 @@ Catalog Catalog::stats(std::string_view field, std::string_view stat_type) const
   out_cols.emplace_back("stat", Stream(pluss::make_note(std::vector<std::string>{stat})));
   out_cols.emplace_back("value", Stream(pluss::make_series(std::vector<double>{value}, {1})));
   return carry_policy(Catalog(std::move(out_cols)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::tfidf(std::string_view field) const {
+Catalog Catalog::tfidf(std::string_view field) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
   PLUSS_CHECK(!key.empty(), "Catalog::tfidf: field cannot be empty");
@@ -179,16 +189,20 @@ Catalog Catalog::tfidf(std::string_view field) const {
 
   return assign(key + "_tfidf_norm",
              Stream(pluss::make_series(norm, {static_cast<std::int64_t>(norm.size())})));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::set_stream(std::string_view key, const Stream& value) const {
+Catalog Catalog::set_stream(std::string_view key, const Stream& value) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   auto out = *this;
   out.set_stream_(key, value);
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::set_stream_(std::string_view key, const Stream& value) {
+Catalog& Catalog::set_stream_(std::string_view key, const Stream& value) try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   PLUSS_CHECK(value.defined(), "Catalog::set_stream_: stream is undefined");
   std::string k(key);
@@ -205,6 +219,8 @@ Catalog& Catalog::set_stream_(std::string_view key, const Stream& value) {
     w.streams_[static_cast<std::size_t>(it->second)] = value;
   }
   return *this;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog::LetSlot::LetSlot(Catalog& owner, std::string key) : owner_(&owner), key_(std::move(key)) {}
@@ -241,38 +257,50 @@ Catalog::LetSlots& Catalog::LetSlots::operator=(const Catalog& other) {
   return *this = values;
 }
 
-Catalog::LetSlot Catalog::set(std::string_view key) {
+Catalog::LetSlot Catalog::set(std::string_view key) try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   return LetSlot(*this, std::string(key));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog::LetSlots Catalog::set(pluss::msharp::RangeView::Of<std::string_view> keys) {
+Catalog::LetSlots Catalog::set(pluss::msharp::RangeView::Of<std::string_view> keys) try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   std::vector<std::string> names;
   for (const auto key : keys) names.emplace_back(key);
   return LetSlots(*this, std::move(names));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::set_(std::string_view key, const Stream& value) {
+Catalog& Catalog::set_(std::string_view key, const Stream& value) try {
   return set_stream_(key, value);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::set_(std::initializer_list<std::pair<std::string_view, Stream>> items) {
+Catalog& Catalog::set_(std::initializer_list<std::pair<std::string_view, Stream>> items) try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   for (const auto& [k, s] : items) {
     set_stream_(k, s);
   }
   return *this;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog& Catalog::set_(std::initializer_list<NamedStream> items) {
+Catalog& Catalog::set_(std::initializer_list<NamedStream> items) try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   for (const auto& kv : items) {
     set_stream_(kv.key, kv.value);
   }
   return *this;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::drop(std::initializer_list<std::string_view> keys_drop) const {
+Catalog Catalog::drop(std::initializer_list<std::string_view> keys_drop) const try {
   return drop(std::span<const std::string_view>(keys_drop.begin(), keys_drop.size()));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }

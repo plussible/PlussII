@@ -105,9 +105,9 @@ x
 x
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="bfill.html">
+  <a class="prev-link" href="bucketize.html">
     <span class="label">Previous</span>
-    <span class="title">bfill</span>
+    <span class="title">bucketize</span>
   </a>
   <a class="next-link" href="cast.html">
     <span class="label">Next</span>

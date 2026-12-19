@@ -72,6 +72,10 @@ id                       | Series       | Series[int64]    | 3       | [1, 2, 3]
   method applies uniformly.
 
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="assign.html">
+    <span class="label">Previous</span>
+    <span class="title">assign</span>
+  </a>
   <a class="next-link" href="audit_keys.html">
     <span class="label">Next</span>
     <span class="title">audit_keys</span>

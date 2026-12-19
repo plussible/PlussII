@@ -100,9 +100,9 @@ Each stream is cut on its own: `id` keeps its last five entries, 3 to 7, while `
 - [`Catalog::slice`](slice.md): an arbitrary `[start, stop)` row range.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="tabelize.html">
+  <a class="prev-link" href="tabelize_fill_.html">
     <span class="label">Previous</span>
-    <span class="title">tabelize</span>
+    <span class="title">tabelize_fill_</span>
   </a>
   <a class="next-link" href="take.html">
     <span class="label">Next</span>

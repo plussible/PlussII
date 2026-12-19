@@ -107,9 +107,9 @@ false
   methods enforce but `get()` deliberately doesn't.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="from_json.html">
+  <a class="prev-link" href="ge.html">
     <span class="label">Previous</span>
-    <span class="title">from_json</span>
+    <span class="title">ge</span>
   </a>
   <a class="next-link" href="grep.html">
     <span class="label">Next</span>

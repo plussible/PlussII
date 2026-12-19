@@ -135,12 +135,12 @@ Catalog::scribbelize: catalog undefined
 - [`Catalog::keys`](keys.md): what determines the field order this method preserves.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="save_txt.html">
+  <a class="prev-link" href="scan.html">
     <span class="label">Previous</span>
-    <span class="title">save_txt</span>
+    <span class="title">scan</span>
   </a>
-  <a class="next-link" href="select.html">
+  <a class="next-link" href="se.html">
     <span class="label">Next</span>
-    <span class="title">select</span>
+    <span class="title">se</span>
   </a>
 </div>

@@ -99,12 +99,12 @@ metric                   | Series       | Series[float64]  | 3       | [NULL, 10
   narrowing pattern (Registry's scribble model has no direct `ts()` counterpart).
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="transform.html">
+  <a class="prev-link" href="truediv.html">
     <span class="label">Previous</span>
-    <span class="title">transform</span>
+    <span class="title">truediv</span>
   </a>
-  <a class="next-link" href="unique.html">
+  <a class="next-link" href="unify.html">
     <span class="label">Next</span>
-    <span class="title">unique</span>
+    <span class="title">unify</span>
   </a>
 </div>

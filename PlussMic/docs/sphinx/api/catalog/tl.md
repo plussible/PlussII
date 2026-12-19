@@ -93,9 +93,9 @@ ts                       | Series       | Series[int32]    | 2       | [2024, 20
   which *does* let you narrow to a key subset before binding.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="tfidf.html">
+  <a class="prev-link" href="title_.html">
     <span class="label">Previous</span>
-    <span class="title">tfidf</span>
+    <span class="title">title_</span>
   </a>
   <a class="next-link" href="to_json.html">
     <span class="label">Next</span>

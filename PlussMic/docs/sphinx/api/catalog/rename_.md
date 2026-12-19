@@ -81,8 +81,8 @@ metric                   | Series       | Series[float64]  | 3       | [10, 20, 
     <span class="label">Previous</span>
     <span class="title">rename</span>
   </a>
-  <a class="next-link" href="sample.html">
+  <a class="next-link" href="reorder.html">
     <span class="label">Next</span>
-    <span class="title">sample</span>
+    <span class="title">reorder</span>
   </a>
 </div>

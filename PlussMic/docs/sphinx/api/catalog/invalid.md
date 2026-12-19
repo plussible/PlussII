@@ -109,12 +109,12 @@ id                       | Series       | Series[bool]     | 3       | [false, f
   per-cell validity checks.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="info.html">
+  <a class="prev-link" href="interp.html">
     <span class="label">Previous</span>
-    <span class="title">info</span>
+    <span class="title">interp</span>
   </a>
-  <a class="next-link" href="isinf.html">
+  <a class="next-link" href="isabsent.html">
     <span class="label">Next</span>
-    <span class="title">isinf</span>
+    <span class="title">isabsent</span>
   </a>
 </div>

@@ -115,8 +115,8 @@ Catalog: undefined handle
     <span class="label">Previous</span>
     <span class="title">min</span>
   </a>
-  <a class="next-link" href="ndistinct.html">
+  <a class="next-link" href="mod.html">
     <span class="label">Next</span>
-    <span class="title">ndistinct</span>
+    <span class="title">mod</span>
   </a>
 </div>

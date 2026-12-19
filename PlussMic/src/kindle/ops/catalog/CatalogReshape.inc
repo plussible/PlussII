@@ -128,39 +128,49 @@ std::vector<std::string> owned_names(pluss::msharp::RangeView::Of<std::string_vi
 
 } // namespace
 
-Catalog Catalog::assign(std::string_view key, const Stream& value) const {
+Catalog Catalog::assign(std::string_view key, const Stream& value) const try {
   PLUSS_CHECK(defined(), "Catalog::assign: undefined handle");
   return set_stream(key, value);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::assign(std::string_view key, const std::function<Stream(const Catalog&)>& expr) const {
+Catalog Catalog::assign(std::string_view key, const std::function<Stream(const Catalog&)>& expr) const try {
   PLUSS_CHECK(defined(), "Catalog::assign: undefined handle");
   PLUSS_CHECK(static_cast<bool>(expr), "Catalog::assign: expression is empty");
   return set_stream(key, expr(*this));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::assign(pluss::msharp::RangeView::Of<std::pair<std::string, Stream>> assignments) const {
+Catalog Catalog::assign(pluss::msharp::RangeView::Of<std::pair<std::string, Stream>> assignments) const try {
   PLUSS_CHECK(defined(), "Catalog::assign: undefined handle");
   auto out = *this;
   for (const auto& [key, value] : assignments) out.set_stream_(key, value);
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::assign(std::initializer_list<std::pair<std::string_view, Stream>> assignments) const {
+Catalog Catalog::assign(std::initializer_list<std::pair<std::string_view, Stream>> assignments) const try {
   PLUSS_CHECK(defined(), "Catalog::assign: undefined handle");
   auto out = *this;
   out.set_(assignments);
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::assign(std::initializer_list<NamedStream> assignments) const {
+Catalog Catalog::assign(std::initializer_list<NamedStream> assignments) const try {
   PLUSS_CHECK(defined(), "Catalog::assign: undefined handle");
   auto out = *this;
   out.set_(assignments);
   return out;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::insert(std::int64_t key_index, std::string key, const Stream& value) const {
+Catalog Catalog::insert(std::int64_t key_index, std::string key, const Stream& value) const try {
   PLUSS_CHECK(defined(), "Catalog::insert: undefined handle");
   PLUSS_CHECK(!key.empty(), "Catalog::insert: key cannot be empty");
   PLUSS_CHECK(value.defined(), "Catalog::insert: stream is undefined");
@@ -169,36 +179,50 @@ Catalog Catalog::insert(std::int64_t key_index, std::string key, const Stream& v
   // Entries are per key, so the stream's length is its own.
   const auto order = key_order_frame(*this).insert(key_index, key, Shelf(pluss::make_series(std::vector<std::int64_t>{-1})));
   return catalog_in_key_order(*this, order, key, &value);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::place(std::string key, const Stream& value, std::string_view anchor_key, bool after) const {
+Catalog Catalog::place(std::string key, const Stream& value, std::string_view anchor_key, bool after) const try {
   PLUSS_CHECK(defined(), "Catalog::place: undefined handle");
   PLUSS_CHECK(value.defined(), "Catalog::place: stream is undefined");
   const auto order = key_order_frame(*this).place(key, Shelf(pluss::make_series(std::vector<std::int64_t>{-1})),
                                                   anchor_key, after);
   return catalog_in_key_order(*this, order, key, &value);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::place(std::string_view key, std::string_view anchor_key, bool after) const {
+Catalog Catalog::place(std::string_view key, std::string_view anchor_key, bool after) const try {
   PLUSS_CHECK(defined(), "Catalog::place: undefined handle");
   return catalog_in_key_order(*this, key_order_frame(*this).place(key, anchor_key, after));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::reorder(pluss::msharp::RangeView::Of<std::string_view> keys) const {
+Catalog Catalog::reorder(pluss::msharp::RangeView::Of<std::string_view> keys) const try {
   PLUSS_CHECK(defined(), "Catalog::reorder: undefined handle");
+  {
+    const auto names = as_views(keys);
+    for (const auto name : names) PLUSS_CHECK(contains(name), "Catalog::reorder: unknown key '" + std::string(name) + "'");
+  }
   return catalog_in_key_order(*this, key_order_frame(*this).reorder(keys));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::align(const Stream& new_labels) const { return labels().align(new_labels); }
 
-Catalog Catalog::align(const Stream& new_labels, std::optional<double> fill) const {
+Catalog Catalog::align(const Stream& new_labels, std::optional<double> fill) const try {
   return labels().align(new_labels, fill);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Rows of `other` after rows of this catalog. A key one side lacks is absent
 // in that side's rows (never null).
 Catalog Catalog::extend(const Catalog& other, pluss::table::FrameMatchRule keys_rule, bool fresh_labels,
-                        bool reject_repeated_labels) const {
+                        bool reject_repeated_labels) const try {
   PLUSS_CHECK(defined() && other.defined(), "Catalog::extend: undefined handle");
   if (other.empty()) return *this;
   if (empty()) return other;
@@ -226,23 +250,27 @@ Catalog Catalog::extend(const Catalog& other, pluss::table::FrameMatchRule keys_
     absent.emplace(key, std::move(flags));
   }
   return catalog_from_frame(out, absent, labelled);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::unify(std::string_view left_on, const Catalog& right, std::string_view right_on, std::string_view how,
-                       std::string right_suffix, std::string_view validate) const {
+                       std::string right_suffix, std::string_view validate) const try {
   const std::array<std::string_view, 1> l{left_on};
   const std::array<std::string_view, 1> r{right_on};
   return unify(pluss::msharp::RangeView::Of<std::string_view>(l), right,
                right_on.empty() ? pluss::msharp::RangeView::Of<std::string_view>{}
                                 : pluss::msharp::RangeView::Of<std::string_view>(r),
                how, std::move(right_suffix), validate);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // A join on key values. A row missing a join key takes no part in the join;
 // a cell from a side the result row did not match is absent, not null.
 Catalog Catalog::unify(pluss::msharp::RangeView::Of<std::string_view> left_on, const Catalog& right,
                        pluss::msharp::RangeView::Of<std::string_view> right_on, std::string_view how,
-                       std::string right_suffix, std::string_view validate) const {
+                       std::string right_suffix, std::string_view validate) const try {
   PLUSS_CHECK(defined() && right.defined(), "Catalog::unify: undefined handle");
   const auto lon = owned_names(left_on);
   const auto ron = right_on.size() == 0 ? lon : owned_names(right_on);
@@ -314,9 +342,11 @@ Catalog Catalog::unify(pluss::msharp::RangeView::Of<std::string_view> left_on, c
       absent.emplace(key, flags_for(right, rf, source, rrows));
   }
   return catalog_from_frame(out, absent, lf.labelled && rf.labelled);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::stack(std::string key_name, std::string value_name) const {
+Catalog Catalog::stack(std::string key_name, std::string value_name) const try {
   PLUSS_CHECK(defined(), "Catalog::stack: undefined handle");
   const auto rf = catalog_row_frame(*this);
   auto out = rf.frame.stack(key_name, value_name);
@@ -327,11 +357,13 @@ Catalog Catalog::stack(std::string key_name, std::string value_name) const {
     out = out.filter(pluss::make_series(keep));
   }
   return out.kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::lengthen(pluss::msharp::RangeView::Of<std::string_view> id_keys,
                           pluss::msharp::RangeView::Of<std::string_view> value_keys, std::string key_name,
-                          std::string value_name, bool fresh_labels) const {
+                          std::string value_name, bool fresh_labels) const try {
   PLUSS_CHECK(defined(), "Catalog::lengthen: undefined handle");
   const auto rf = catalog_row_frame(*this);
   auto out = rf.frame.lengthen(id_keys, value_keys, key_name, value_name, fresh_labels);
@@ -349,12 +381,14 @@ Catalog Catalog::lengthen(pluss::msharp::RangeView::Of<std::string_view> id_keys
   for (const auto& key : out.features())
     if (key != key_name && key != value_name) absent.emplace(key, shelf_flags(kept.features(key)));
   return catalog_from_frame(out, absent, !fresh_labels || rf.labelled);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Entries become keys and keys become entries. A kindle Stream holds one
 // kind, so keys of different kinds cannot share a new key: that is a
 // Registry's job.
-Catalog Catalog::transpose() const {
+Catalog Catalog::transpose() const try {
   PLUSS_CHECK(defined(), "Catalog::transpose: undefined handle");
   if (empty()) return *this;
   const auto first = keys(keys().front()).kind();
@@ -385,6 +419,8 @@ Catalog Catalog::transpose() const {
     keyed.emplace_back(std::string(names.at(r)), Stream::from_shelf(cells.take(at)).with_label(key_labels.take(take)));
   }
   return carry_policy(Catalog(std::move(keyed)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 namespace {
@@ -418,41 +454,51 @@ Catalog pivot_cells(const Catalog& catalog, std::string_view label_key, std::str
 } // namespace
 
 Catalog Catalog::pivot(std::string_view label_key, std::string_view key_key, std::string_view value_key,
-                       bool dropnull_keys) const {
+                       bool dropnull_keys) const try {
   PLUSS_CHECK(defined(), "Catalog::pivot: undefined handle");
   return pivot_cells(*this, label_key, key_key, value_key, [&](const DataFrame& f) {
     return DataFrame(f.pivot(label_key, key_key, value_key, dropnull_keys));
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::pivot_table(std::string_view label_key, std::string_view key_key, std::string_view value_key,
-                             pluss::table::DataFrame::GroupOp op, bool dropnull_keys) const {
+                             pluss::table::DataFrame::GroupOp op, bool dropnull_keys) const try {
   PLUSS_CHECK(defined(), "Catalog::pivot_table: undefined handle");
   return pivot_cells(*this, label_key, key_key, value_key, [&](const DataFrame& f) {
     return DataFrame(f.pivot_table(label_key, key_key, value_key, op, dropnull_keys));
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::contingency(std::string_view row_key, std::string_view column_key) const {
+Catalog Catalog::contingency(std::string_view row_key, std::string_view column_key) const try {
   const std::array<std::string_view, 1> r{row_key};
   const std::array<std::string_view, 1> c{column_key};
   return contingency(pluss::msharp::RangeView::Of<std::string_view>(r), pluss::msharp::RangeView::Of<std::string_view>(c));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Counts over the rows that have every key named; a zero count is a count.
 Catalog Catalog::contingency(pluss::msharp::RangeView::Of<std::string_view> row_keys,
-                             pluss::msharp::RangeView::Of<std::string_view> column_keys) const {
+                             pluss::msharp::RangeView::Of<std::string_view> column_keys) const try {
   PLUSS_CHECK(defined(), "Catalog::contingency: undefined handle");
   auto used = owned_names(row_keys);
   for (const auto& key : column_keys) used.emplace_back(key);
   const auto rf = catalog_row_frame(*this);
   const auto frame = observed_rows(*this, rf, used);
   return plain_catalog(frame.contingency(row_keys, column_keys).to_frame(row_keys, column_keys));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::tally(std::int64_t top_n, bool dropnull) const {
+Catalog Catalog::tally(std::int64_t top_n, bool dropnull) const try {
   return tally(pluss::msharp::RangeView::Of<std::string_view>(std::vector<std::string_view>(keys().begin(), keys().end())),
                top_n, dropnull);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Counts of distinct rows over `keys`, through DataFrame::tally (its order,
@@ -460,7 +506,7 @@ Catalog Catalog::tally(std::int64_t top_n, bool dropnull) const {
 // marker of its absent rows, so a row missing a key is its own combination
 // with that key absent; dropnull leaves out rows with a null or missing entry.
 Catalog Catalog::tally(pluss::msharp::RangeView::Of<std::string_view> keys_view, std::int64_t top_n,
-                       bool dropnull) const {
+                       bool dropnull) const try {
   PLUSS_CHECK(defined(), "Catalog::tally: undefined handle");
   const auto names = owned_names(keys_view);
   PLUSS_CHECK(!names.empty(), "Catalog::tally: at least one key is required");
@@ -495,10 +541,12 @@ Catalog Catalog::tally(pluss::msharp::RangeView::Of<std::string_view> keys_view,
   }
   if (!drop.empty()) out = out.drop(drop);
   return catalog_from_frame(out, absent, false);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // One entry per summary, each computed on its key's own entries.
-Catalog Catalog::aggregate(pluss::msharp::RangeView::Of<pluss::table::DataFrame::SummarySpec> specs) const {
+Catalog Catalog::aggregate(pluss::msharp::RangeView::Of<pluss::table::DataFrame::SummarySpec> specs) const try {
   PLUSS_CHECK(defined(), "Catalog::aggregate: undefined handle");
   std::vector<std::pair<std::string, Shelf>> columns;
   std::optional<Shelf> label;
@@ -512,11 +560,13 @@ Catalog Catalog::aggregate(pluss::msharp::RangeView::Of<pluss::table::DataFrame:
   }
   PLUSS_CHECK(!columns.empty(), "Catalog::aggregate: expected at least one summary");
   return DataFrame(std::move(columns), *label).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Codes (one per entry, with the key's labels) and levels (one per distinct
 // value): two keys of different lengths.
-Catalog Catalog::factor(std::string_view key, bool ordered, bool sort_levels) const {
+Catalog Catalog::factor(std::string_view key, bool ordered, bool sort_levels) const try {
   PLUSS_CHECK(defined(), "Catalog::factor: undefined handle");
   const auto stream = keys(key);
   const DataFrame one({{std::string(key), pluss::table::detail::clear_labels(stream.to_shelf())}});
@@ -526,17 +576,21 @@ Catalog Catalog::factor(std::string_view key, bool ordered, bool sort_levels) co
   return Catalog(std::vector<std::pair<std::string, Stream>>{
       {"codes", std::move(codes)},
       {"levels", Stream::from_shelf(pluss::table::detail::clear_labels(encoding.levels))}});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::flow(const std::function<Catalog(const Catalog&)>& fn) const {
+Catalog Catalog::flow(const std::function<Catalog(const Catalog&)>& fn) const try {
   PLUSS_CHECK(defined(), "Catalog::flow: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Catalog::flow: callback is empty");
   auto result = fn(*this);
   PLUSS_CHECK(result.defined(), "Catalog::flow: callback returned undefined");
   return result;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Stream Catalog::fold(const std::function<Stream(const Catalog&)>& fn, pluss::table::ResultShape shape) const {
+Stream Catalog::fold(const std::function<Stream(const Catalog&)>& fn, pluss::table::ResultShape shape) const try {
   PLUSS_CHECK(defined(), "Catalog::fold: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Catalog::fold: callback is empty");
   auto result = fn(*this);
@@ -547,18 +601,24 @@ Stream Catalog::fold(const std::function<Stream(const Catalog&)>& fn, pluss::tab
     PLUSS_CHECK(result.size() == maxentries(), "Catalog::fold: Preserve requires one value per row");
   }
   return result;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Archive Catalog::unsqueeze() const {
+Archive Catalog::unsqueeze() const try {
   PLUSS_CHECK(defined(), "Catalog::unsqueeze: undefined handle");
   return Archive({*this});
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Archive Catalog::unsqueeze(const Stream& depth_labels) const {
+Archive Catalog::unsqueeze(const Stream& depth_labels) const try {
   PLUSS_CHECK(defined(), "Catalog::unsqueeze: undefined handle");
   PLUSS_CHECK(depth_labels.defined(), "Catalog::unsqueeze: depth labels are undefined");
   PLUSS_CHECK(depth_labels.size() == 1, "Catalog::unsqueeze: depth labels must have size 1");
   return Archive({*this}, depth_labels);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // ---- bucketize and encode: DataFrame's, one key at a time ----------------------------------------------------------
@@ -608,24 +668,30 @@ Catalog bucketize_keys(const Catalog& base, const std::vector<std::string>& name
 
 // Every numeric key (a key of text, times or flags is left as it is), each on its own entries.
 Catalog Catalog::bucketize(pluss::msharp::RangeView::Double bins, pluss::msharp::RangeView::Int labels, bool right,
-                           bool include_lowest) const {
+                           bool include_lowest) const try {
   return bucketize_keys(*this, keys(), true, bins, labels, right, include_lowest);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::bucketize(std::string_view key, pluss::msharp::RangeView::Double bins, pluss::msharp::RangeView::Int labels,
-                           bool right, bool include_lowest) const {
+                           bool right, bool include_lowest) const try {
   return bucketize_keys(*this, {std::string(key)}, false, bins, labels, right, include_lowest);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::bucketize(pluss::msharp::RangeView::Of<std::string_view> names, pluss::msharp::RangeView::Double bins,
-                           pluss::msharp::RangeView::Int labels, bool right, bool include_lowest) const {
+                           pluss::msharp::RangeView::Int labels, bool right, bool include_lowest) const try {
   std::vector<std::string> named;
   for (const auto name : names) named.emplace_back(name);
   return bucketize_keys(*this, named, false, bins, labels, right, include_lowest);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // The key becomes its indicator keys (one-hot) or its codes (ordinal), where it stood; the other keys are untouched.
-Catalog Catalog::encode(std::string_view key, pluss::table::EncodeMode mode, const pluss::table::EncodeOptions& options) const {
+Catalog Catalog::encode(std::string_view key, pluss::table::EncodeMode mode, const pluss::table::EncodeOptions& options) const try {
   PLUSS_CHECK(defined(), "Catalog::encode: undefined handle");
   PLUSS_CHECK(contains(key), "Catalog::encode: unknown key '" + std::string(key) + "'", key, keys());
   const auto stream = keys(key);
@@ -640,6 +706,8 @@ Catalog Catalog::encode(std::string_view key, pluss::table::EncodeMode mode, con
       out.emplace_back(made, with_key_label(Stream::from_shelf(pluss::table::detail::clear_labels(encoded.features(made))), stream));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // ---- match: both catalogs on one set of rows and keys --------------------------------------------------------------
@@ -678,7 +746,7 @@ Catalog matched_side(const Catalog& source, const RowFrame& rf, const DataFrame&
 
 }  // namespace
 
-CatalogFrameMatch Catalog::match(const Catalog& other, const pluss::table::FrameMatchOptions& options) const {
+CatalogFrameMatch Catalog::match(const Catalog& other, const pluss::table::FrameMatchOptions& options) const try {
   PLUSS_CHECK(defined() && other.defined(), "Catalog::match: undefined handle");
   if (empty() || other.empty()) return {*this, other};
   const auto left = catalog_row_frame(*this);
@@ -686,11 +754,13 @@ CatalogFrameMatch Catalog::match(const Catalog& other, const pluss::table::Frame
   const auto matched = left.frame.match(right.frame, options);
   const bool labelled = left.labelled && right.labelled;
   return {matched_side(*this, left, matched.left, labelled), matched_side(other, right, matched.right, labelled)};
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // ---- join(other, suffix) and combine(other): DataFrame's, key by key -----------------------------------------------
 
-Catalog Catalog::join(const Catalog& other, std::string collision_suffix) const {
+Catalog Catalog::join(const Catalog& other, std::string collision_suffix) const try {
   PLUSS_CHECK(defined() && other.defined(), "Catalog::join: undefined handle");
   std::vector<std::pair<std::string, Stream>> out;
   std::unordered_set<std::string> used;
@@ -710,12 +780,16 @@ Catalog Catalog::join(const Catalog& other, std::string collision_suffix) const 
     out.emplace_back(std::move(name), other.keys(key));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::combine(const Catalog& other) const { return join(other); }
 
-Catalog Catalog::combine(const Catalog& other, const pluss::table::DataFrame::CombineSpec& spec) const {
+Catalog Catalog::combine(const Catalog& other, const pluss::table::DataFrame::CombineSpec& spec) const try {
   return spec.op == pluss::table::DataFrame::CombineOp::Update ? update(other, spec.overwrite)
                                                                : join(other, spec.collision_suffix);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 

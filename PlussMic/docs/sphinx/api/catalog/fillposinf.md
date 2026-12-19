@@ -202,9 +202,9 @@ ptype: Series
 - [`Stream::fillposinf`](../stream/fillposinf.md): the one-dimensional rule this type delegates to.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="fillnull.html">
+  <a class="prev-link" href="fillnull_.html">
     <span class="label">Previous</span>
-    <span class="title">fillnull</span>
+    <span class="title">fillnull_</span>
   </a>
   <a class="next-link" href="filter.html">
     <span class="label">Next</span>

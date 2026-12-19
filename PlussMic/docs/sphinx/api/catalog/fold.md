@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::fold
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,48 +7,202 @@
 ## Signature
 
 ```cpp
-Stream Catalog::fold(const std::function<Stream(const Catalog&)>& fn, pluss::table::ResultShape shape = pluss::table::ResultShape::Reduce)
+pluss::kindle::Stream pluss::kindle::Catalog::fold(const std::function<pluss::kindle::Stream(const pluss::kindle::Catalog&)>& fn, pluss::table::ResultShape shape = pluss::table::ResultShape::Reduce) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives your function the whole catalog and checks the shape of the stream it returns.
 
 ## Parameters
 
-**fn**
-
-Callback function used by this overload. The callable signature shown in the type tells you what input is provided and what you must return.
-
-**shape**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function of the whole catalog. |
+| `shape` | `Reduce` (default, one value), `Preserve` (one per row), `Expand`, or `Infer`. |
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A `Stream`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the function is empty, or when the result does not have the shape asked for.
 
+## Practical Examples
+
+### Example 1
+
+One value for each row.
+
+<!-- example: kindle/reference/catalog/fold_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.fold();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  const auto total = [](const Catalog& all) { return all.keys("score").add(all.keys("visits")); };
+  std::cout << data.fold(total, pluss::table::ResultShape::Preserve) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  13
+1  21
+2  34
+3  41
+4  55
+Name: score, ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+One value for the whole catalog.
+
+<!-- example: kindle/reference/catalog/fold_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.fold([](const Catalog& all) { return Stream(pluss::make_series({all.keys("score").sum().to_dbl()})); }) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  14
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Let the result decide.
+
+<!-- example: kindle/reference/catalog/fold_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  const auto total = [](const Catalog& all) { return all.keys("score").add(all.keys("visits")); };
+  std::cout << data.fold(total, pluss::table::ResultShape::Infer) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  13
+1  21
+2  34
+3  41
+4  55
+Name: score, ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the shape asked for must be the shape returned.
+
+<!-- example: kindle/reference/catalog/fold_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  const auto total = [](const Catalog& all) { return all.keys("score").add(all.keys("visits")); };
+  try {
+    std::cout << data.fold(total, pluss::table::ResultShape::Reduce) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fold: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fold: Catalog::fold: Reduce requires one value
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/fold_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.fold([](const Catalog& all) { return all.keys("score"); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fold: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fold: Catalog::fold: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`flow`](flow.md): a catalog result without the check
+- [`transform`](transform.md): apply a function to every key
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="flow.html">

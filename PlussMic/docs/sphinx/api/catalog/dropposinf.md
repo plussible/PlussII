@@ -196,8 +196,8 @@ Every value is an ordinary number, so there is nothing to drop and every row is 
     <span class="label">Previous</span>
     <span class="title">dropnull</span>
   </a>
-  <a class="next-link" href="empty.html">
+  <a class="next-link" href="dtypes.html">
     <span class="label">Next</span>
-    <span class="title">empty</span>
+    <span class="title">dtypes</span>
   </a>
 </div>

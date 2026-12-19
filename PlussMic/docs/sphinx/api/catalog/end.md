@@ -87,12 +87,12 @@ std::cout << std::distance(ct.begin(), ct.end());
 - [`Catalog::nkeys`](nkeys.md): the direct way to get the key count without iterators.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="empty.html">
+  <a class="prev-link" href="encode.html">
     <span class="label">Previous</span>
-    <span class="title">empty</span>
+    <span class="title">encode</span>
   </a>
-  <a class="next-link" href="featurize.html">
+  <a class="next-link" href="eq.html">
     <span class="label">Next</span>
-    <span class="title">featurize</span>
+    <span class="title">eq</span>
   </a>
 </div>

@@ -214,25 +214,33 @@ PLUSS_CATALOG_BINARY(le)
 PLUSS_CATALOG_BINARY(ge)
 #undef PLUSS_CATALOG_BINARY
 
-Catalog Catalog::lt(const Catalog& other, bool strict) const {
+Catalog Catalog::lt(const Catalog& other, bool strict) const try {
   return strict ? catalog_binary(*this, other, catalog_binary_default(), true, "Catalog::lt",
                                  [](const pluss::table::Shelf& a, const pluss::table::Shelf& b) { return a.lt(b); })
                 : le(other);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::lt(const Catalog& other, const RaggedPolicy& policy, bool strict) const {
+Catalog Catalog::lt(const Catalog& other, const RaggedPolicy& policy, bool strict) const try {
   return strict ? catalog_binary(*this, other, policy, false, "Catalog::lt",
                                  [](const pluss::table::Shelf& a, const pluss::table::Shelf& b) { return a.lt(b); })
                 : le(other, policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::gt(const Catalog& other, bool strict) const {
+Catalog Catalog::gt(const Catalog& other, bool strict) const try {
   return strict ? catalog_binary(*this, other, catalog_binary_default(), true, "Catalog::gt",
                                  [](const pluss::table::Shelf& a, const pluss::table::Shelf& b) { return a.gt(b); })
                 : ge(other);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
-Catalog Catalog::gt(const Catalog& other, const RaggedPolicy& policy, bool strict) const {
+Catalog Catalog::gt(const Catalog& other, const RaggedPolicy& policy, bool strict) const try {
   return strict ? catalog_binary(*this, other, policy, false, "Catalog::gt",
                                  [](const pluss::table::Shelf& a, const pluss::table::Shelf& b) { return a.gt(b); })
                 : ge(other, policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::compare(const Catalog& other) const { return ne(other); }
@@ -256,17 +264,19 @@ PLUSS_CATALOG_LOGIC(rxor)
 #undef PLUSS_CATALOG_LOGIC
 
 // A matrix product needs rectangles: both catalogs must tabelize strictly.
-Catalog Catalog::matmul(const Catalog& other) const {
+Catalog Catalog::matmul(const Catalog& other) const try {
   TabelizePolicy strict;
   strict.align = Align::Strict;
   return tabelize(strict).matmul(other.tabelize(strict)).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // Each key of this catalog keeps its entries; where the other catalog has the
 // same key and a matching entry (label, else position from the head), its
 // value replaces this one (overwrite) or fills this one's null (no overwrite),
 // exactly as DataFrame::update decides per column.
-Catalog Catalog::update(const Catalog& other, bool overwrite) const {
+Catalog Catalog::update(const Catalog& other, bool overwrite) const try {
   PLUSS_CHECK(defined() && other.defined(), "Catalog::update: undefined catalog");
   std::vector<std::pair<std::string, Stream>> out;
   out.reserve(keys().size());
@@ -293,6 +303,8 @@ Catalog Catalog::update(const Catalog& other, bool overwrite) const {
     out.emplace_back(key, std::move(updated));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 namespace {
@@ -303,27 +315,31 @@ pluss::table::DataFrame catalog_key_frame(const std::string& key, const Stream& 
 
 // Same keys in the same order, and each key's stream equal (values, nulls,
 // labels), compared as DataFrame::equals compares a column.
-bool Catalog::equals(const Catalog& other) const {
+bool Catalog::equals(const Catalog& other) const try {
   PLUSS_CHECK(defined() && other.defined(), "Catalog::equals: undefined catalog");
   if (keys() != other.keys()) return false;
   for (const auto& key : keys())
     if (!catalog_key_frame(key, this->keys(key)).equals(catalog_key_frame(key, other.keys(key)))) return false;
   return true;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-bool Catalog::equals(const Catalog& other, double atol, double rtol) const {
+bool Catalog::equals(const Catalog& other, double atol, double rtol) const try {
   PLUSS_CHECK(defined() && other.defined(), "Catalog::equals: undefined catalog");
   if (keys() != other.keys()) return false;
   for (const auto& key : keys())
     if (!catalog_key_frame(key, this->keys(key)).equals(catalog_key_frame(key, other.keys(key)), atol, rtol))
       return false;
   return true;
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // This catalog's keys in the other catalog's key order (the same set of keys
 // is required); a key whose streams are both labelled is aligned to the other
 // key's labels, as DataFrame::conform aligns its case labels.
-Catalog Catalog::conform(const Catalog& other) const {
+Catalog Catalog::conform(const Catalog& other) const try {
   PLUSS_CHECK(defined() && other.defined(), "Catalog::conform: undefined catalog");
   PLUSS_CHECK(other.keys().size() == keys().size(), "Catalog::conform: both catalogs must have the same number of keys");
   std::vector<std::pair<std::string, Stream>> out;
@@ -336,4 +352,6 @@ Catalog Catalog::conform(const Catalog& other) const {
     out.emplace_back(key, std::move(stream));
   }
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }

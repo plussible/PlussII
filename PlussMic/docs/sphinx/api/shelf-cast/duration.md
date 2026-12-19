@@ -18,7 +18,7 @@ is exact:
 
 - a `Duration` shelf is returned unchanged;
 - a `Series` shelf must have the `Int64` dtype, and each value is read as signed nanoseconds;
-- a `Note` shelf must hold exact signed nanoseconds written as decimal text.
+- a `Note` shelf must hold exact signed nanoseconds written as decimal text, or ISO 8601 duration text such as `PT1S`, `-PT1M30S` or `P2DT3H` (the form a duration prints as). Abbreviated units such as `1s`, and years and months, are refused.
 
 Calling `duration()` on a `Timeline` shelf throws, because a timestamp is a point in time, not an elapsed
 length. `ShelfCastOptions::format` is not accepted here and throws if it is set.

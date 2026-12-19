@@ -79,8 +79,8 @@ id                       | Series       | Series[float64]  | 3       | [1, 2, 3]
     <span class="label">Previous</span>
     <span class="title">identity</span>
   </a>
-  <a class="next-link" href="invalid.html">
+  <a class="next-link" href="info_string.html">
     <span class="label">Next</span>
-    <span class="title">invalid</span>
+    <span class="title">info_string</span>
   </a>
 </div>

@@ -29,9 +29,9 @@ per aligned entry across the selected numeric keys (`Axis::Key`).
 - [`Catalog::sum`](sum.md)
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="match_keys.html">
+  <a class="prev-link" href="matmul.html">
     <span class="label">Previous</span>
-    <span class="title">match_keys</span>
+    <span class="title">matmul</span>
   </a>
   <a class="next-link" href="maxentries.html">
     <span class="label">Next</span>

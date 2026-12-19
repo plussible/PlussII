@@ -396,12 +396,14 @@ Stream reduce_catalog(const Catalog& catalog,
     return method(with_reduce_axis(CatalogReduceOptions{}, axis)); \
   }
 
-Catalog Catalog::reduce(std::initializer_list<std::string_view> ops, const CatalogReduceOptions& options_in) const {
+Catalog Catalog::reduce(std::initializer_list<std::string_view> ops, const CatalogReduceOptions& options_in) const try {
   const auto options = effective_reduce_options(*this, options_in);
   return reduce(std::vector<std::string>(ops.begin(), ops.end()), options);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::reduce(const std::vector<std::string>& ops, const CatalogReduceOptions& requested) const {
+Catalog Catalog::reduce(const std::vector<std::string>& ops, const CatalogReduceOptions& requested) const try {
   // Fused reductions are always across keys, whatever `axis` says.
   auto options = requested;
   options.axis = Axis::Key;
@@ -430,20 +432,24 @@ Catalog Catalog::reduce(const std::vector<std::string>& ops, const CatalogReduce
   std::vector<std::pair<std::string, Stream>> out;
   for (std::size_t i = 0; i < ops.size(); ++i) out.emplace_back(ops[i], std::move(streams[i]));
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::derive(std::string_view lhs, std::string_view rhs, std::string_view op,
-                         std::string_view out_key, const RaggedPolicy& policy) const {
+                         std::string_view out_key, const RaggedPolicy& policy) const try {
   PLUSS_CHECK(defined(), "Catalog::derive: undefined handle");
   const auto a = get(lhs), b = get(rhs);
   PLUSS_CHECK(a.has_value(), "Catalog::derive: unknown key '" + std::string(lhs) + "'");
   PLUSS_CHECK(b.has_value(), "Catalog::derive: unknown key '" + std::string(rhs) + "'");
   const std::string name = out_key.empty() ? std::string(lhs) + std::string(op) + std::string(rhs) : std::string(out_key);
   return assign(name, ragged_binary(*a, *b, op, policy));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 PLUSS_CATALOG_REDUCE_OVERLOADS(sum)
-Stream Catalog::sum(const CatalogReduceOptions& options_in) const {
+Stream Catalog::sum(const CatalogReduceOptions& options_in) const try {
   const auto options = effective_reduce_options(*this, options_in);
   if (auto shared = reduce_shared_labels(*this, JaggedOp::Sum, options)) return *shared;
   if (jagged_applicable(options)) {
@@ -458,10 +464,12 @@ Stream Catalog::sum(const CatalogReduceOptions& options_in) const {
         return frame.sum(pluss::table::Axis::Feature, reduce.skipnull);
       },
       "Catalog::sum");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 PLUSS_CATALOG_REDUCE_OVERLOADS(mean)
-Stream Catalog::mean(const CatalogReduceOptions& options_in) const {
+Stream Catalog::mean(const CatalogReduceOptions& options_in) const try {
   const auto options = effective_reduce_options(*this, options_in);
   if (auto shared = reduce_shared_labels(*this, JaggedOp::Mean, options)) return *shared;
   if (jagged_applicable(options)) {
@@ -476,10 +484,12 @@ Stream Catalog::mean(const CatalogReduceOptions& options_in) const {
         return frame.mean(pluss::table::Axis::Feature, reduce.skipnull);
       },
       "Catalog::mean");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 PLUSS_CATALOG_REDUCE_OVERLOADS(min)
-Stream Catalog::min(const CatalogReduceOptions& options_in) const {
+Stream Catalog::min(const CatalogReduceOptions& options_in) const try {
   const auto options = effective_reduce_options(*this, options_in);
   if (auto shared = reduce_shared_labels(*this, JaggedOp::Min, options)) return *shared;
   if (jagged_applicable(options)) {
@@ -494,10 +504,12 @@ Stream Catalog::min(const CatalogReduceOptions& options_in) const {
         return frame.min(pluss::table::Axis::Feature, reduce.skipnull);
       },
       "Catalog::min");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 PLUSS_CATALOG_REDUCE_OVERLOADS(max)
-Stream Catalog::max(const CatalogReduceOptions& options_in) const {
+Stream Catalog::max(const CatalogReduceOptions& options_in) const try {
   const auto options = effective_reduce_options(*this, options_in);
   if (auto shared = reduce_shared_labels(*this, JaggedOp::Max, options)) return *shared;
   if (jagged_applicable(options)) {
@@ -512,10 +524,12 @@ Stream Catalog::max(const CatalogReduceOptions& options_in) const {
         return frame.max(pluss::table::Axis::Feature, reduce.skipnull);
       },
       "Catalog::max");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 PLUSS_CATALOG_REDUCE_OVERLOADS(var)
-Stream Catalog::var(const CatalogReduceOptions& options_in) const {
+Stream Catalog::var(const CatalogReduceOptions& options_in) const try {
   const auto options = effective_reduce_options(*this, options_in);
   if (auto shared = reduce_shared_labels(*this, JaggedOp::Var, options)) return *shared;
   if (jagged_applicable(options)) {
@@ -535,10 +549,12 @@ Stream Catalog::var(const CatalogReduceOptions& options_in) const {
             });
       },
       "Catalog::var");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 PLUSS_CATALOG_REDUCE_OVERLOADS(std)
-Stream Catalog::std(const CatalogReduceOptions& options_in) const {
+Stream Catalog::std(const CatalogReduceOptions& options_in) const try {
   const auto options = effective_reduce_options(*this, options_in);
   if (auto shared = reduce_shared_labels(*this, JaggedOp::Std, options)) return *shared;
   if (jagged_applicable(options)) {
@@ -558,6 +574,8 @@ Stream Catalog::std(const CatalogReduceOptions& options_in) const {
             });
       },
       "Catalog::std");
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 #undef PLUSS_CATALOG_REDUCE_OVERLOADS
@@ -658,10 +676,12 @@ pluss::table::DataFrame::CorrMethod frame_corr_method(pluss::table::ShelfCorrMet
 
 } // namespace
 
-Stream Catalog::count(Axis axis) const {
+Stream Catalog::count(Axis axis) const try {
   return catalog_frame_reduce(*this, axis, true, [](const pluss::table::DataFrame& f, pluss::table::Axis a, bool) {
     return f.count(a);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 #define PLUSS_CATALOG_FRAME_REDUCE(method)                                                       \
@@ -682,49 +702,65 @@ PLUSS_CATALOG_FRAME_REDUCE(csmax)
 Stream Catalog::any(bool skipnull) const { return any(Axis::Entry, skipnull); }
 Stream Catalog::all(bool skipnull) const { return all(Axis::Entry, skipnull); }
 
-Stream Catalog::skew(Axis axis, std::int64_t min_count) const {
+Stream Catalog::skew(Axis axis, std::int64_t min_count) const try {
   return catalog_frame_reduce(*this, axis, true, [=](const pluss::table::DataFrame& f, pluss::table::Axis a, bool) {
     return f.skew(a, min_count);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Stream Catalog::kurtosis(Axis axis, std::int64_t min_count) const {
+Stream Catalog::kurtosis(Axis axis, std::int64_t min_count) const try {
   return catalog_frame_reduce(*this, axis, true, [=](const pluss::table::DataFrame& f, pluss::table::Axis a, bool) {
     return f.kurtosis(a, min_count);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Stream Catalog::se(Axis axis, pluss::table::ErrorTarget target, const pluss::table::StatisticOptions& options) const {
+Stream Catalog::se(Axis axis, pluss::table::ErrorTarget target, const pluss::table::StatisticOptions& options) const try {
   return catalog_frame_reduce(*this, axis, true, [&](const pluss::table::DataFrame& f, pluss::table::Axis a, bool) {
     return f.se(a, target, options);
   });
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::percentiles(pluss::msharp::RangeView::Double points, std::int64_t min_count) const {
+Catalog Catalog::percentiles(pluss::msharp::RangeView::Double points, std::int64_t min_count) const try {
   return catalog_frame(*this).percentiles(points, min_count).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::mode(bool drop_nulls) const {
+Catalog Catalog::mode(bool drop_nulls) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   std::vector<std::pair<std::string, Stream>> out;
   out.reserve(keys().size());
   for (const auto& key : keys()) out.emplace_back(key, this->keys(key).mode(drop_nulls));
   return carry_policy(Catalog(std::move(out)), *this);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::describe() const {
+Catalog Catalog::describe() const try {
   return pluss::table::DataFrame(catalog_frame(*this).describe()).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::corr(pluss::table::ShelfCorrMethod method) const {
+Catalog Catalog::corr(pluss::table::ShelfCorrMethod method) const try {
   return pluss::table::DataFrame(catalog_frame(*this).corr(frame_corr_method(method))).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::covar(const pluss::table::StatisticOptions& options) const {
+Catalog Catalog::covar(const pluss::table::StatisticOptions& options) const try {
   return pluss::table::DataFrame(catalog_frame(*this).covar(options)).kindelize();
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Stream Catalog::corr_with(const Catalog& other, pluss::table::ShelfCorrMethod method, std::int64_t min_count) const {
+Stream Catalog::corr_with(const Catalog& other, pluss::table::ShelfCorrMethod method, std::int64_t min_count) const try {
   PLUSS_CHECK(defined() && other.defined(), "Catalog: undefined handle");
   std::vector<std::string> names;
   std::optional<Stream> values;
@@ -737,13 +773,17 @@ Stream Catalog::corr_with(const Catalog& other, pluss::table::ShelfCorrMethod me
   PLUSS_CHECK(values.has_value(), "Catalog::corr_with: the catalogs share no key");
   const auto n = static_cast<std::int64_t>(names.size());
   return values->with_label(pluss::table::Shelf(pluss::make_note(names, {n})));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 Catalog Catalog::corr_with(pluss::msharp::RangeView::Of<Catalog> others, pluss::table::ShelfCorrMethod method,
-                           std::int64_t min_count) const {
+                           std::int64_t min_count) const try {
   PLUSS_CHECK(others.size() > 0, "Catalog::corr_with: expected at least one comparison catalog");
   std::vector<std::pair<std::string, Stream>> out;
   for (std::size_t i = 0; i < others.size(); ++i)
     out.emplace_back("frame_" + std::to_string(i), corr_with(others[i], method, min_count));
   return Catalog(std::move(out));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }

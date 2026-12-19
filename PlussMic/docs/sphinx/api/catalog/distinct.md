@@ -94,8 +94,8 @@ region                   | Note         | Note             | 2       | [east, we
     <span class="label">Previous</span>
     <span class="title">display</span>
   </a>
-  <a class="next-link" href="drop.html">
+  <a class="next-link" href="div.html">
     <span class="label">Next</span>
-    <span class="title">drop</span>
+    <span class="title">div</span>
   </a>
 </div>

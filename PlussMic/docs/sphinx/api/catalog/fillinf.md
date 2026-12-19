@@ -204,9 +204,9 @@ ptype: Series
 - [`Stream::fillinf`](../stream/fillinf.md): the one-dimensional rule this type delegates to.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ffill.html">
+  <a class="prev-link" href="fillabsent.html">
     <span class="label">Previous</span>
-    <span class="title">ffill</span>
+    <span class="title">fillabsent</span>
   </a>
   <a class="next-link" href="fillinvalid.html">
     <span class="label">Next</span>

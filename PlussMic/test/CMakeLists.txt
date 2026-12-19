@@ -168,4 +168,11 @@ if(Catch2_FOUND)
   )
   target_link_libraries(plussmic_slot_missing_tabelize_tests PRIVATE PlussMic Catch2::Catch2WithMain)
   add_test(NAME plussmic_slot_missing_tabelize COMMAND plussmic_slot_missing_tabelize_tests)
+
+  # Errors from catalog row methods name the catalog, never the frame used inside.
+  add_executable(plussmic_catalog_error_naming_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/catalog_error_naming_tests.cpp
+  )
+  target_link_libraries(plussmic_catalog_error_naming_tests PRIVATE PlussMic Catch2::Catch2WithMain)
+  add_test(NAME plussmic_catalog_error_naming COMMAND plussmic_catalog_error_naming_tests)
 endif()

@@ -126,12 +126,12 @@ five, with nothing drawn under `names`. Nothing is written to the console when a
   instead of written to a stream.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="shape.html">
+  <a class="prev-link" href="shift.html">
     <span class="label">Previous</span>
-    <span class="title">shape</span>
+    <span class="title">shift</span>
   </a>
-  <a class="next-link" href="similarity.html">
+  <a class="next-link" href="shownull.html">
     <span class="label">Next</span>
-    <span class="title">similarity</span>
+    <span class="title">shownull</span>
   </a>
 </div>

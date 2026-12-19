@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::view
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,48 +7,254 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::view(std::int64_t start, std::int64_t stop)
+pluss::kindle::Catalog pluss::kindle::Catalog::view(std::int64_t start, std::int64_t stop) const
 ```
 
 ## What It Does
 
-Returns a smaller preview cut from the current object so you can inspect rows or depth items without carrying the full payload forward.
+Selects the rows from `start` up to but not including `stop`. A range that runs past the end stops at the end, and one that ends before it starts is empty. Use `slice` for an independent copy.
 
 ## Parameters
 
-**start**
-
-Inclusive starting position of the slice.
-
-**stop**
-
-Exclusive ending position of the slice.
+| Parameter | Meaning |
+|---|---|
+| `start` | The first row to keep. |
+| `stop` | One past the last row to keep. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` only when the catalog was declared without a value. A range that is empty, or that runs past the end, is not an error.
 
+## Practical Examples
+
+### Example 1
+
+The first rows of every key, a quick look at all of them.
+
+<!-- example: kindle/reference/catalog/view_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.view();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.view(1, 3) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 2       | [1, 4]                                           
+visits                   | Series       | Series[float64]  | 2       | [20, 30]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+From the start.
+
+<!-- example: kindle/reference/catalog/view_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.view(0, 2) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 2       | [3, 1]                                           
+visits                   | Series       | Series[float64]  | 2       | [10, 20]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A range that runs past the end stops at the end.
+
+<!-- example: kindle/reference/catalog/view_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.view(3, 99) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 2       | [1, 5]                                           
+visits                   | Series       | Series[float64]  | 2       | [40, 50]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A ragged catalog: each key gives what it has in the range.
+
+<!-- example: kindle/reference/catalog/view_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))},
+  });
+  std::cout << data.view(2, 5) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [4, 1, 5]                                        
+visits                   | Series       | Series[float64]  | 1       | [30]                                             
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A range that ends before it starts is empty, not an error.
+
+<!-- example: kindle/reference/catalog/view_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.view(3, 1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 0       | []                                               
+visits                   | Series       | Series[float64]  | 0       | []                                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/view_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.view(0, 2) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "view: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+view: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`slice`](slice.md): an independent copy
+- [`head`](head.md): the first rows
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="var.html">

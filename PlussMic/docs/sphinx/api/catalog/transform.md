@@ -85,12 +85,12 @@ metric                   | Series       | Series[float64]  | 3       | [11, 21, 
   selection with accessor `map(...)`.
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="to_string.html">
+  <a class="prev-link" href="top.html">
     <span class="label">Previous</span>
-    <span class="title">to_string</span>
+    <span class="title">top</span>
   </a>
-  <a class="next-link" href="ts.html">
+  <a class="next-link" href="transpose.html">
     <span class="label">Next</span>
-    <span class="title">ts</span>
+    <span class="title">transpose</span>
   </a>
 </div>

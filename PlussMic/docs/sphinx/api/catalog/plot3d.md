@@ -71,8 +71,8 @@ auto chart = ct.plot3d().scatter("id", "metric", "score");
     <span class="label">Previous</span>
     <span class="title">plot</span>
   </a>
-  <a class="next-link" href="query.html">
+  <a class="next-link" href="pow.html">
     <span class="label">Next</span>
-    <span class="title">query</span>
+    <span class="title">pow</span>
   </a>
 </div>
