@@ -2658,32 +2658,8 @@ each = ["PlussTils/view/test/*.mm"]
 name = "plussview_{file}"
 
 # The reference pages' example programs, built when named: pluss run --target plussmic_ref_stream_abs_1
-[programs.plussmic_ref_stream]
-each = ["PlussMic/examples/kindle/reference/stream/*.cpp"]
-name = "plussmic_ref_stream_{file}"
-deps = ["PlussMic"]
-default = false
-
-[programs.plussmic_ref_stream_plot]
-each = ["PlussMic/examples/kindle/reference/stream_plot/*.cpp"]
-name = "plussmic_ref_stream_plot_{file}"
-deps = ["PlussMic"]
-default = false
-
-[programs.plussmic_ref_stream_cast]
-each = ["PlussMic/examples/kindle/reference/stream_cast/*.cpp"]
-name = "plussmic_ref_stream_cast_{file}"
-deps = ["PlussMic"]
-default = false
-
-[programs.plussmic_ref_slot_cast]
-each = ["PlussMic/examples/scribble/reference/slot_cast/*.cpp"]
-name = "plussmic_ref_slot_cast_{file}"
-deps = ["PlussMic"]
-default = false
-
-[programs.plussmic_ref_slot]
-each = ["PlussMic/examples/scribble/reference/slot/*.cpp"]
-name = "plussmic_ref_slot_{file}"
+[programs.plussmic_ref]
+each = ["PlussMic/examples/*/reference/*/*.cpp"]
+name = "plussmic_ref_{folder}_{file}"
 deps = ["PlussMic"]
 default = false

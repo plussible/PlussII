@@ -293,6 +293,8 @@ for n in ("one", "two"):
     write(many, "examples/%s.cpp" % n, '#include <iostream>\n#include "greet.h"\nint main() { std::cout << "%s " << answer() + SEEN << std::endl; }\n' % n)
 write(many, "checks/ok.cpp", '#include "greet.h"\nint main() { return answer() == 42 ? 0 : 1; }\n')
 write(many, "checks/slow.cpp", "int main() { return 1; }\n")
+write(many, "deep/alpha/first.cpp", '#include <iostream>\nint main() { std::cout << "first" << std::endl; }\n')
+write(many, "deep/beta/first.cpp", '#include <iostream>\nint main() { std::cout << "other first" << std::endl; }\n')
 write(many, "plussmap.toml", """[project]
 name = "many"
 
@@ -308,6 +310,11 @@ each = ["examples/*.cpp"]
 name = "ex_{file}"
 default = false
 deps = ["greet"]
+
+[programs.deep]
+each = ["deep/*/*.cpp"]
+name = "deep_{folder}_{file}"
+default = false
 
 [programs.checks]
 type = "test"
@@ -329,6 +336,8 @@ r = run("build", cwd=many)
 check("a bare build leaves out targets with default = false", r.returncode == 0 and "ex_one" not in r.stderr, r)
 r = run("run", "--target", "ex_two", cwd=many)
 check("one program per file, given its library's public parts", r.returncode == 0 and last_line(r) == "two 43", r)
+r = run("run", "--target", "deep_beta_first", cwd=many)
+check("{folder} in a program group's name tells equal file names apart", r.returncode == 0 and last_line(r) == "other first", r)
 r = run("test", cwd=many)
 check("a program group of tests, with one file left out", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
 r = run("package", "--out", str(TOP / "dist"), cwd=many)

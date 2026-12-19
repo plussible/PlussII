@@ -932,7 +932,7 @@ class ProjectReader {
     return package;
   }
 
-  // [programs.<group>]: one program for every source file matching `each`, named by `name` with {file} for the file's stem.
+  // [programs.<group>]: one program for every source file matching `each`, named by `name` with {file} for the file's stem and, if wanted, {folder} for the folder it lies in.
   void programs_of(const std::string& group, const Value& table, Project& project) const {
     const std::string where = "[programs." + group + "]";
     const auto known = setting_keys({"type", "each", "exclude", "name", "deps", "needs", "args", "cwd", "standard", "pch", "default", "timeout", "expect-fail", "serial"});
@@ -946,6 +946,7 @@ class ProjectReader {
     const std::string name = string_of(table, "name", "{file}");
     const std::size_t slot = name.find("{file}");
     if (slot == std::string::npos) fail(table, where + ": 'name' must hold {file}, so that each program has its own name");
+    const std::size_t where_folder = name.find("{folder}");
     std::vector<std::string> each_of, excluded;
     list_into(table, "each", each_of);
     list_into(table, "exclude", excluded);
@@ -957,7 +958,11 @@ class ProjectReader {
         if (std::any_of(excluded.begin(), excluded.end(), [&](const std::string& e) { return matches(e, file); })) continue;
         Target target = base;
         target.name = name;
-        target.name.replace(slot, 6, fs::path(file).stem().string());
+        // {file} is the file's stem and {folder} the name of the folder it lies in; the later one is replaced first
+        const std::string stem = fs::path(file).stem().string(), folder = fs::path(file).parent_path().filename().string();
+        if (where_folder != std::string::npos && where_folder > slot) target.name.replace(where_folder, 8, folder);
+        target.name.replace(target.name.find("{file}"), 6, stem);
+        if (where_folder != std::string::npos && where_folder < slot) target.name.replace(target.name.find("{folder}"), 8, folder);
         target.sources = {file};
         if (project.target(target.name) != nullptr) fail(table, where + ": two targets are called '" + target.name + "'");
         project.targets.push_back(std::move(target));
