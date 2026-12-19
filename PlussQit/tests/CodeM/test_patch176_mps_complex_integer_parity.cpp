@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <pluss/pluss.h>
 
 #include <cmath>
@@ -344,4 +345,18 @@ TEST_CASE("MPS Cholesky and LU solvers match CPU, singly, batched and with gradi
       {"det", [](const Series& a) { return la::det(a); }},
   };
   for (const auto& [name, op] : ops) close(name + " gradient", slope(op, M(spd)), slope(op, spd), 2e-3);
+}
+
+TEST_CASE("MPS diagonal and trace of a higher-rank Series match CPU, and bad arguments raise clearly", "[mps][diagonal]") {
+  if (!pluss::mps::is_ready()) return;
+  const pluss::Series cpu = pluss::series::arange(0, 60, 1, pluss::ScalarType::Float32, pluss::pCPU).reshape({3, 4, 5});
+  const pluss::Series gpu = cpu.to(pluss::pMPS);
+  require_same_("diagonal 0,1", gpu.diagonal(0, 0, 1), cpu.diagonal(0, 0, 1));
+  require_same_("diagonal offset", gpu.diagonal(1, 1, 2), cpu.diagonal(1, 1, 2));
+  require_same_("diagonal negative offset", gpu.diagonal(-1, 0, 2), cpu.diagonal(-1, 0, 2));
+  require_same_("trace", gpu.trace(), cpu.trace());
+  const pluss::Series one = pluss::series::arange(0, 1, 1, pluss::ScalarType::Float32, pluss::pMPS);
+  REQUIRE_THROWS_WITH(one.mean(1, false), Catch::Matchers::ContainsSubstring("dim out of range"));
+  REQUIRE_THROWS_WITH(one.argmax(1, false), Catch::Matchers::ContainsSubstring("dim out of range"));
+  REQUIRE_THROWS_WITH(one.argmin(1, false), Catch::Matchers::ContainsSubstring("dim out of range"));
 }

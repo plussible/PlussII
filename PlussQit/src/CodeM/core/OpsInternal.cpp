@@ -3115,6 +3115,7 @@ Series mean(const Series& a, std::int64_t dim, bool keepdim) {
   Series aa = a.contiguous();
   const auto nd = aa.dim();
   if (dim < 0) dim += nd;
+  PLUSS_CHECK(dim >= 0 && dim < nd, "reduce: dim out of range");
   const auto reduce_n = aa.sizes()[(std::size_t)dim];
   if (aa.platform() != Platform::CPU) {
     if (aa.platform() == Platform::MPS || dtype_of(aa.scalar_type()).is_complex()) {  // the sum, divided by the count
@@ -3576,6 +3577,7 @@ Series argmax(const Series& a, std::int64_t dim, bool keepdim) {
     return native::cpu::argmax(a, dim, keepdim);
   }
   if (a.platform() == Platform::CUDA) {
+    if (a.dim() > 0) PLUSS_CHECK((dim < 0 ? dim + a.dim() : dim) >= 0 && (dim < 0 ? dim + a.dim() : dim) < a.dim(), "argmax: dim out of range");
     const bool native_enabled = native::cuda::native_reduction_enabled();
     const bool native_strict = native::cuda::native_reduction_strict();
     const bool route_supported = native::cuda::supports_arg_extrema_reduction(a, dim);
@@ -3638,6 +3640,7 @@ Series argmin(const Series& a, std::int64_t dim, bool keepdim) {
     return native::cpu::argmin(a, dim, keepdim);
   }
   if (a.platform() == Platform::CUDA) {
+    if (a.dim() > 0) PLUSS_CHECK((dim < 0 ? dim + a.dim() : dim) >= 0 && (dim < 0 ? dim + a.dim() : dim) < a.dim(), "argmin: dim out of range");
     const bool native_enabled = native::cuda::native_reduction_enabled();
     const bool native_strict = native::cuda::native_reduction_strict();
     const bool route_supported = native::cuda::supports_arg_extrema_reduction(a, dim);

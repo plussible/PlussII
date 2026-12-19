@@ -5092,6 +5092,10 @@ static Series bind_selection_permutation_backward_(
     const char* op_name);
 
 static Series topk_values_only_impl_(const Series& self, std::int64_t k, std::int64_t dim, bool largest, bool sorted) {
+  if (self.platform() == Platform::CUDA) {  // the same checks the CPU makes, before any kernel is chosen
+    PLUSS_CHECK(k >= 0, "topk: k must be >= 0");
+    PLUSS_CHECK(self.size(wrap_dim(dim, self.dim(), "topk")) >= k, "topk: k must be <= size(dim)");
+  }
   dim = wrap_dim(dim, self.dim(), "topk");
   if (self.platform() == Platform::MPS && (k == 0 || self.numel() == 0)) {  // nothing to pick
     std::vector<std::int64_t> shape(self.sizes().begin(), self.sizes().end());
@@ -5468,6 +5472,7 @@ std::pair<Series, Series> topk_pair(
     bool sorted) {
   const std::int64_t d = wrap_dim(dim, self.dim(), "topk_pair");
   PLUSS_CHECK(k >= 0, "topk_pair: k must be >= 0");
+  PLUSS_CHECK(k <= self.size(d), "topk: k must be <= size(dim)");
   PLUSS_CHECK(k <= self.size(d), "topk_pair: k must be <= size(dim)");
 
   std::pair<Series, Series> result{
@@ -5709,12 +5714,19 @@ static Series diagonal_nd_(const Series& self, std::int64_t offset, std::int64_t
   for (std::size_t i = 0; i + 2 < perm.size(); ++i)
     flat_shape[i] = self.sizes()[static_cast<std::size_t>(perm[i])];
   flat_shape.back() = n1 * n2;
-  auto idx = pluss::codem::factory::empty({len}, ScalarType::Int64);
-  auto* ip = reinterpret_cast<std::int64_t*>(idx.raw_data());
-  for (std::int64_t i = 0; i < len; ++i) ip[i] = (row0 + i) * n2 + (col0 + i);
+  Series idx;
+  if (self.platform() != Platform::CPU) {  // the places of the diagonal, counted out where the values are
+    idx = add_scalar(mul_scalar(pluss::codem::factory::arange(0, len, 1, ScalarType::Int64, self.platform()),
+                                static_cast<double>(n2 + 1)),
+                     static_cast<double>(row0 * n2 + col0));
+  } else {
+    idx = pluss::codem::factory::empty({len}, ScalarType::Int64);
+    auto* ip = reinterpret_cast<std::int64_t*>(idx.raw_data());
+    for (std::int64_t i = 0; i < len; ++i) ip[i] = (row0 + i) * n2 + (col0 + i);
+  }
   return self.permute(std::span<const std::int64_t>(perm.data(), perm.size()))
       .reshape(flat_shape)
-      .index_select(static_cast<std::int64_t>(flat_shape.size()) - 1, idx.to(self.platform()));
+      .index_select(static_cast<std::int64_t>(flat_shape.size()) - 1, idx);
 }
 
 static Series diag_embed_from_1d(const Series& self, std::int64_t diagonal) {
