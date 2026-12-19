@@ -8,174 +8,174 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::fillinvalid(double value) const
+} pluss::kindle::Catalog pluss::kindle::Catalog::fillinvalid(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every `NULL`, `NaN` and infinity cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillinvalid(value)` does to each kind of cell:
-
-| A cell holding | After `fillinvalid(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | `value` |
-| `+inf` | `value` |
-| `-inf` | `value` |
-| `NULL` (missing) | `value` |
-
-`fillinvalid` is the **all-in-one** filler: it puts the same value everywhere. If a missing reading, an invalid computation and an unbounded one should become different values, chain the single-kind fills instead: `x.fillnull(a).fillnan(b).fillposinf(c).fillneginf(d)`.
-
-`Catalog` applies the [`Stream`](../stream/fillinvalid.md) method to every stream. Streams may have different lengths; nothing is padded.
+Replaces missing, NaN and infinite values with one value, in every key that can hold it.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The replacement: a number, text or other `pluss::mic::FillValue`. Keys of a type that cannot hold it are left as they are. |
 
 ## Returns
 
-`Catalog`
-    A catalog of the same shape; every stream is filled.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Replace every NULL, NaN and infinity with `0.0`.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Replaces missing, NaN and infinite values with a number.
+
+<!-- example: kindle/reference/catalog/fillinvalid_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.fillinvalid(0.0);
-std::cout << out.keys("a") << "\n" << out.keys("b") << "\n";
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}), pluss::make_series({true, true, false, true}))},
+  });
+  std::cout << data.fillinvalid(0.0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  0
-2  0
-3  0
-4  0
-5  5
-ptype: Series
-
-0  10
-1  0
-2  0
-3  40
-4  50
-5  60
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 0, 0, 0]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 0, 40]                                  
+========================================================================================================================
 ```
+<!-- /example -->
 
-Every matching cell now holds `0.0`: stream `a` is [1, 0, 0, 0, 0, 5] and stream `b` is [10, 0, 0, 40, 50, 60]. The `NULL` is filled too, because `fillinvalid` covers all three kinds.
+### Example 2
 
-Example 2. A different value for each kind: chain the single-kind fills instead.
+A fill value built from a number.
 
+<!-- example: kindle/reference/catalog/fillinvalid_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out.keys("a") << "\n" << out.keys("b") << "\n";
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}), pluss::make_series({true, true, false, true}))},
+  });
+  std::cout << data.fillinvalid(pluss::mic::FillValue(-1)) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  -1
-2  100
-3  -100
-4  0
-5  5
-ptype: Series
-
-0  10
-1  -1
-2  -1
-3  40
-4  50
-5  60
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, -1, -1, -1]                                  
+visits                   | Series       | Series[float64]  | 4       | [10, 20, -1, 40]                                 
+========================================================================================================================
 ```
+<!-- /example -->
 
-`fillinvalid(value)` puts the **same** value everywhere, which is rarely what an analysis wants: a missing reading, an invalid computation and an unbounded one mean different things. Chaining `fillnull`, `fillnan`, `fillposinf` and `fillneginf` lets each kind get its own value: here `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100.
+### Example 3
 
-Example 3. Integer data holds nothing to fill (and has no NULL here), so it is unchanged.
+An error: these fills need a number, and text is refused.
 
+<!-- example: kindle/reference/catalog/fillinvalid_3.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-auto x = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Stream(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
+#include <iostream>
 
-auto out = x.fillinvalid(0.0);
-std::cout << out.keys("a") << "\n" << out.keys("b") << "\n";
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}), pluss::make_series({true, true, false, true}))},
+  });
+  pluss::mic::FillValue text("none");
+  try {
+    std::cout << data.fillinvalid(text) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+fillinvalid: Catalog::fillinvalid: this fill needs a number, not text
+```
+<!-- /example -->
 
-0  10
-1  20
-2  30
-3  40
-4  50
-5  60
-ptype: Series
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/fillinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.fillinvalid(0.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-An integer cell cannot be `NaN` or infinite, and this data has no missing entries, so the call changes nothing.
+Output
 
-## Notes
-
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- A catalog's streams may differ in length. For `drop...` the decision is made per position: a position is removed from **every** stream when **any** stream holds the targeted kind there, which keeps the streams aligned with one another.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+```text
+fillinvalid: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::invalid`](invalid.md)
-- [`Catalog::dropinvalid`](dropinvalid.md)
-- [`Catalog::fillnull`](fillnull.md)
-- [`Catalog::fillnan`](fillnan.md)
-- [`Catalog::fillinf`](fillinf.md)
-- [`Stream::fillinvalid`](../stream/fillinvalid.md): the one-dimensional rule this type delegates to.
+- [`fillnull`](fillnull.md): fill missing values
+- [`dropinvalid`](dropinvalid.md): drop the rows instead
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillinf.html">

@@ -8,188 +8,251 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::dropneginf() const
+} pluss::kindle::Catalog pluss::kindle::Catalog::dropneginf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
+pluss::kindle::Catalog pluss::kindle::Catalog::dropneginf(const NameRange& keys, bool all = false) const  pluss::detail::with_name_span(keys, [&](auto names)  dropneginf(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
 ```
 
 ## What It Does
 
-Removes every record that holds `-inf` and returns the rest, in their original order. Nothing is repaired or replaced: the offending records are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropneginf()` does to each kind of cell:
-
-| A cell holding | After `dropneginf()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | kept |
-| `+inf` | kept |
-| `-inf` | removed |
-| `NULL` (missing) | kept |
-
-It is the exact counterpart of the matching `is...` method: `x.dropneginf()` keeps the positions where `x.isneginf()` is `false`.
-
-`Catalog` applies the [`Stream`](../stream/dropneginf.md) method to every stream. Streams may have different lengths; nothing is padded.
+Removes the rows where a key holds negative infinity, from every key at once, so the keys stay the same length.
 
 ## Parameters
 
-`None`
+| Parameter | Meaning |
+|---|---|
+| `keys` | The keys to look at; without them every key. A key that is not numbers cannot hold this value, so it never causes a drop. |
+| `all` | False (default) drops a row when any of the keys looked at holds the value; true drops it only when all of them do. |
 
 ## Returns
 
-`Catalog`
-    A new catalog in which every stream keeps the same positions; the streams stay aligned with one another.
+A new `Catalog` with the rows removed. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Remove the records that hold -inf.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Drops every row where a key holds negative infinity.
+
+<!-- example: kindle/reference/catalog/dropneginf_1.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto out = x.dropneginf();
-std::cout << out.keys("a") << "\n" << out.keys("b") << "\n";
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.dropneginf() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  NaN
-2  inf
-3  NULL
-4  5
-ptype: Series
-
-0  10
-1  NaN
-2  NaN
-3  50
-4  60
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, NaN, inf]                                    
+visits                   | Series       | Series[float64]  | 3       | [10, 20, 40]                                     
+========================================================================================================================
 ```
+<!-- /example -->
 
-A row goes when **any** of its features holds the targeted kind: row 3 is removed and rows 0, 1, 2, 4, 5 remain, in their original order.
+### Example 2
 
-Example 2. `dropnull` and `dropneginf` remove different things.
+Looks only at the keys named.
 
+<!-- example: kindle/reference/catalog/dropneginf_2.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto x = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(values, present)},
-    {"b", Stream(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto without_missing = x.dropnull();
-auto without_this = x.dropneginf();
-std::cout << "dropnull\n";
-std::cout << without_missing.keys("a") << "\n" << without_missing.keys("b") << "\n";
-std::cout << "dropneginf\n";
-std::cout << without_this.keys("a") << "\n" << without_this.keys("b") << "\n";
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.dropneginf(std::vector<std::string_view>{"score"}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull
-0  1
-1  NaN
-2  inf
-3  -inf
-4  5
-ptype: Series
-
-0  10
-1  NaN
-2  NaN
-3  40
-4  60
-ptype: Series
-
-dropneginf
-0  1
-1  NaN
-2  inf
-3  NULL
-4  5
-ptype: Series
-
-0  10
-1  NaN
-2  NaN
-3  50
-4  60
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, NaN, inf]                                    
+visits                   | Series       | Series[float64]  | 3       | [10, 20, 40]                                     
+========================================================================================================================
 ```
+<!-- /example -->
 
-`dropnull()` removes only the `NULL` position (4) and leaves the `NaN` and the infinities where they are. `dropneginf()` removes only the -inf positions and leaves the `NULL` in place. Neither one is a replacement for the other.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+With `all` true, a row goes only when every key looked at holds it.
 
+<!-- example: kindle/reference/catalog/dropneginf_3.cpp -->
 ```cpp
-using namespace pluss::kindle;
+#include <pluss/pluss.h>
 
-auto x = Catalog(std::vector<std::pair<std::string, Stream>>{
-    {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
+#include <iostream>
 
-auto out = x.dropneginf();
-std::cout << out.keys("a") << "\n" << out.keys("b") << "\n";
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({1.0, -std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 4.0}))},
+      {"b", Stream(pluss::make_series({5.0, -std::numeric_limits<double>::infinity(), 7.0, 8.0}))},
+  });
+  std::cout << data.dropneginf({}, true) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [a, b]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+a                        | Series       | Series[float64]  | 3       | [1, -inf, 4]                                     
+b                        | Series       | Series[float64]  | 3       | [5, 7, 8]                                        
+========================================================================================================================
+```
+<!-- /example -->
 
-0  10
-1  20
-2  30
-3  40
-4  50
-5  60
-ptype: Series
+### Example 4
+
+Without `all`, a row goes when any key holds it.
+
+<!-- example: kindle/reference/catalog/dropneginf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({1.0, -std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), 4.0}))},
+      {"b", Stream(pluss::make_series({5.0, -std::numeric_limits<double>::infinity(), 7.0, 8.0}))},
+  });
+  std::cout << data.dropneginf() << "\n";
+  return 0;
+}
 ```
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+Output
 
-## Notes
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [a, b]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+a                        | Series       | Series[float64]  | 2       | [1, 4]                                           
+b                        | Series       | Series[float64]  | 2       | [5, 8]                                           
+========================================================================================================================
+```
+<!-- /example -->
 
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- A catalog's streams may differ in length. For `drop...` the decision is made per position: a position is removed from **every** stream when **any** stream holds the targeted kind there, which keeps the streams aligned with one another.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+An error: a named key must exist.
+
+<!-- example: kindle/reference/catalog/dropneginf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.dropneginf(std::vector<std::string_view>{"height"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropneginf: Catalog::dropneginf: unknown key 'height'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/dropneginf_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.dropneginf() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropneginf: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::isneginf`](isneginf.md)
-- [`Catalog::fillneginf`](fillneginf.md)
-- [`Catalog::dropposinf`](dropposinf.md)
-- [`Catalog::dropinf`](dropinf.md)
-- [`Stream::dropneginf`](../stream/dropneginf.md): the one-dimensional rule this type delegates to.
+- [`dropnull`](dropnull.md): drop missing values
+- [`fillneginf`](fillneginf.md): fill instead of drop
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropnan.html">

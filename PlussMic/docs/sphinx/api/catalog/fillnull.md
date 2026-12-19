@@ -5,130 +5,223 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Catalog Catalog::fillnull(double value) const
-Catalog Catalog::fillnull(std::string_view value) const
-Catalog Catalog::fillnull(const char* value) const
-Catalog Catalog::fillnull(const pluss::Timeline& value) const
-Catalog Catalog::fillnull(const pluss::Duration& value) const
+} pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(double value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(T value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const pluss::mic::FillValue& value) const  value.dispatch([&](const auto& v)  fillnull(v); }); } pluss::kindle::Catalog fillnull(std::string_view value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const char* value) const  fillnull(std::string_view{value != nullptr ? value : ""})
+} pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const pluss::Timeline& value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::fillnull(const pluss::Duration& value) const
 ```
 
 ## What It Does
 
-Fills `NULL` cells across the catalog with `value` — but **only** in streams whose payload
-kind matches `value`'s type. Every other stream passes through completely untouched, with
-no error. This lets you call `ct.fillnull(0.0)` on a whole catalog and have it affect only
-the numeric streams, in one call, without first selecting them by name.
-
-```{important} Only streams matching value's kind are touched — silently, no throw
-- `fillnull(double)` fills only `Series`-kind streams.
-- `fillnull(std::string_view)` fills only `Note`-kind streams.
-- `fillnull(const pluss::Timeline&)` fills only `Timeline`-kind streams.
-- `fillnull(const pluss::Duration&)` fills only `Duration`-kind streams.
-
-Streams of every other kind are returned exactly as they were — not skipped with a
-warning, not thrown on, just left alone. This silent skip is specific to calling
-`fillnull()` on the whole `Catalog`; the keyed accessor path
-[`Catalog::keys(name)`](keys.md)`.fillnull(...)` follows the same rule now. A selected
-stream whose kind does not match `value` is left untouched rather than throwing.
-```
+Replaces every missing value with a number, a text, a duration or a timeline value; the type that fits each key is the one used.
 
 ## Parameters
 
-**value** (`double` / `std::string_view` / `const char*` / `const pluss::Timeline&` /
-`const pluss::Duration&`)
-
-The fill value. Its C++ type selects both the overload and which streams are eligible
-to be filled — see the important callout above.
+| Parameter | Meaning |
+|---|---|
+| `value` | What goes into a missing slot: a number (any numeric type), text, `pluss::Duration`, `pluss::Timeline` or `pluss::mic::FillValue`. A key of another type is left as it is. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with `NULL` cells filled in every kind-matching stream; every other
-    stream unchanged.
+A new `Catalog` with the missing values filled. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. `fillnull(0.0)` fills only the numeric stream — the `Note`-kind stream's own
-`NULL` is left as-is.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Fill missing numbers with a number.
+
+<!-- example: kindle/reference/catalog/fillnull_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}),
-        pluss::make_series(std::vector<bool>{true, true, false})),
-});
+#include <iostream>
 
-auto out = ct.fillnull(0.0);
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.fillnull(0.0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 0, 3]                                        
-city                     | Note         | Note             | 3       | [Accra, Tema, NULL]                              
+score                    | Series       | Series[float64]  | 4       | [3, 0, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `fillnull("MISSING")` is the mirror image — it fills only the `Note`-kind
-stream, leaving the numeric stream's `NULL` untouched.
+### Example 2
 
+A whole number fills the same way.
+
+<!-- example: kindle/reference/catalog/fillnull_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}),
-        pluss::make_series(std::vector<bool>{true, true, false})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.fillnull("MISSING");
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.fillnull(7) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, NULL, 3]                                     
-city                     | Note         | Note             | 3       | [Accra, Tema, MISSING]                           
+score                    | Series       | Series[float64]  | 4       | [3, 7, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `fillnull` fills missing cells only; a `NaN` or an infinity is a value and is left as it is. Use [`fillnan`](fillnan.md), [`fillinf`](fillinf.md) / [`fillposinf`](fillposinf.md) / [`fillneginf`](fillneginf.md) or [`fillinvalid`](fillinvalid.md) for those, and chain them to give each kind its own value. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Kind-selective and silent about it — see the important callout above. This is the
-  single most important thing to know about this method before relying on it.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
-- To fill a specific named stream, use [`Catalog::keys(name)`](keys.md)`.fillnull(...)`
-  instead; it preserves the rest of the catalog and uses the same kind-selective skip
-  semantics on the selected stream(s).
+A text fill leaves number keys, and text keys with nothing missing, as they are.
+
+<!-- example: kindle/reference/catalog/fillnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto base = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto data = base.fillnull("none");
+  std::cout << data << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [city]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A fill value built from a number, as other calls take it.
+
+<!-- example: kindle/reference/catalog/fillnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.fillnull(pluss::mic::FillValue(-1)) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, -1, 4, 2]                                    
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/fillnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.fillnull(0.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::dropnull`](dropnull.md): remove rows with any `NULL`, instead of filling them.
-- [`Catalog::ffill`](ffill.md) / [`Catalog::bfill`](bfill.md): fill using neighboring
-  values instead of a fixed scalar.
-- [`Catalog::keys`](keys.md): scope a fill (or any other transform) to an explicit
-  selection of streams while preserving the rest of the catalog, using the same
-  kind-selective skip semantics.
+- [`fillnull_`](fillnull_.md): fill in place
+- [`dropnull`](dropnull.md): drop instead
+- [`ffill`](ffill.md): carry the last value forward
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillneginf.html">

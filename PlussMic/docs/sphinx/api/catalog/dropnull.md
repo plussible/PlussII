@@ -8,76 +8,293 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::dropnull() const
+pluss::kindle::Catalog pluss::kindle::Catalog::dropnull(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
+pluss::kindle::Catalog pluss::kindle::Catalog::dropnull(const NameRange& keys, bool all = false) const  pluss::detail::with_name_span(keys, [&](auto names)  dropnull(pluss::msharp::RangeView::Of<std::string_view>(names), all); })
+} pluss::kindle::Catalog pluss::kindle::Catalog::dropnull(const pluss::table::DataFrame::DropOptions& options) const
 ```
 
 ## What It Does
 
-Drops every row that is `NULL` in **any** stream — combining each stream's own validity
-mask with a logical AND across the whole catalog, then filtering every stream by that
-combined mask. A row survives only if it's valid in every single stream; a row with a
-`NULL` in just one stream is dropped from all of them, keeping every stream aligned to the
-same reduced row set.
+Removes the rows where a key holds a missing value, from every key at once, so the keys stay the same length.
 
 ## Parameters
 
-`None`
+| Parameter | Meaning |
+|---|---|
+| `keys` | The keys to look at; without them every key. |
+| `all` | False (default) drops a row when any of the keys looked at holds the value; true drops it only when all of them do. |
+| `options` | The same choices as one value: `features` (the keys), `all`, `axis` and `threshold` (the number of present values a row needs; default off). |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream restricted to the rows that were valid across every
-    other stream too.
+A new `Catalog` with the rows removed. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. A row that's `NULL` in either stream is dropped from both.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Drops every row where a key holds a missing value.
+
+<!-- example: kindle/reference/catalog/dropnull_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}),
-        pluss::make_series(std::vector<bool>{true, true, false})),
-});
+#include <iostream>
 
-auto out = ct.dropnull();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.dropnull() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 1       | [1]                                              
-city                     | Note         | Note             | 1       | [Accra]                                          
+score                    | Series       | Series[float64]  | 3       | [3, 4, 2]                                        
+visits                   | Series       | Series[float64]  | 3       | [10, 30, 40]                                     
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Only row `0` is valid in both `id` (rows `1` and `2` have one invalid entry each between
-the two streams) — rows `1` and `2` are dropped entirely, from every stream, even though
-each was only `NULL` in *one* of the two streams.
+### Example 2
 
-## Notes
+Looks only at the keys named.
 
-- `dropnull` removes missing cells only; a `NaN` or an infinity is a value and stays. Use [`dropnan`](dropnan.md), [`dropinf`](dropinf.md) or [`dropinvalid`](dropinvalid.md) for those. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- A row is kept only if it's valid in **every** stream — a single `NULL` anywhere in that
-  row drops it from the whole catalog.
-- Every stream stays aligned to the same reduced row set afterward.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
+<!-- example: kindle/reference/catalog/dropnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.dropnull(std::vector<std::string_view>{"score"}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, 4, 2]                                        
+visits                   | Series       | Series[float64]  | 3       | [10, 30, 40]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+With `all` true, a row goes only when every key looked at holds it.
+
+<!-- example: kindle/reference/catalog/dropnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}), pluss::make_series({true, false, false, true}))},
+      {"b", Stream(pluss::make_series({5.0, 6.0, 7.0, 8.0}), pluss::make_series({true, false, true, true}))},
+  });
+  std::cout << data.dropnull({}, true) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [a, b]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+a                        | Series       | Series[float64]  | 3       | [1, NULL, 4]                                     
+b                        | Series       | Series[float64]  | 3       | [5, 7, 8]                                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Without `all`, a row goes when any key holds it.
+
+<!-- example: kindle/reference/catalog/dropnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}), pluss::make_series({true, false, false, true}))},
+      {"b", Stream(pluss::make_series({5.0, 6.0, 7.0, 8.0}), pluss::make_series({true, false, true, true}))},
+  });
+  std::cout << data.dropnull() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [a, b]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+a                        | Series       | Series[float64]  | 2       | [1, 4]                                           
+b                        | Series       | Series[float64]  | 2       | [5, 8]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a named key must exist.
+
+<!-- example: kindle/reference/catalog/dropnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.dropnull(std::vector<std::string_view>{"height"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropnull: Catalog::dropnull: unknown key 'height'
+```
+<!-- /example -->
+
+### Example 6
+
+Drop options as one value: `threshold` keeps rows with at least that many present values.
+
+<!-- example: kindle/reference/catalog/dropnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  pluss::table::DataFrame::DropOptions options;
+  options.threshold = 2;
+  std::cout << data.dropnull(options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, 4, 2]                                        
+visits                   | Series       | Series[float64]  | 3       | [10, 30, 40]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/dropnull_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.dropnull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropnull: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::fillnull`](fillnull.md): fill `NULL` cells instead of dropping their rows.
-- [`Catalog::isnull`](isnull.md) / [`Catalog::notnull`](notnull.md): inspect per-cell
-  validity without dropping any rows.
+- [`fillnull`](fillnull.md): fill instead of drop
+- [`shownull`](shownull.md): show the rows
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropneginf.html">

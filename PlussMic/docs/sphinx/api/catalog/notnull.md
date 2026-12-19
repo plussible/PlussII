@@ -8,71 +8,141 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::notnull() const
+pluss::kindle::Catalog pluss::kindle::Catalog::notnull(const TabelizePolicy& policy) const
+pluss::kindle::Catalog pluss::kindle::Catalog::notnull() const
 ```
 
 ## What It Does
 
-The logical inverse of [`isnull()`](isnull.md) — reports per-cell validity across every
-stream, `true` wherever the source was **valid** (not `NULL`). Each stream's own
-`notnull()`, applied independently.
+Gives true where a value is present and false where it is missing, for every key.
 
 ## Parameters
 
-`None`
+| Parameter | Meaning |
+|---|---|
+| `policy` | How ragged keys line up before the test; without it the keys are tested as they are. |
 
 ## Returns
 
-`Catalog`
-    A new catalog, same keys and row count as `*this`, with every stream replaced by its
-    own boolean `notnull()` result.
+A new `Catalog` of true and false with the same keys.
 
-## Examples
+## Errors
 
-Example 1. Check validity across a mixed numeric/text catalog.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+True where a value is present.
+
+<!-- example: kindle/reference/catalog/notnull_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}),
-        pluss::make_series(std::vector<bool>{true, true, false})),
-});
+#include <iostream>
 
-auto out = ct.notnull();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.notnull() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[bool]     | 3       | [true, false, true]                              
-city                     | Series       | Series[bool]     | 3       | [true, true, false]                              
+score                    | Series       | Series[bool]     | 4       | [true, false, true, true]                        
+visits                   | Series       | Series[bool]     | 4       | [true, true, true, true]                         
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- `notnull` is `true` for every cell that is not missing, including a `NaN` or an infinity (they are values). Use [`notnan`](notnan.md) / [`notinf`](notinf.md) to ask about those, and see [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Every resulting stream is `Series[bool]`, regardless of the source stream's own payload
-  kind.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
-- [`dropnull()`](dropnull.md) is conceptually this method's result ANDed across every
-  stream, then used as a row filter.
+A policy lines up ragged keys first; padding is absent, so it is neither missing nor present, and gives false.
+
+<!-- example: kindle/reference/catalog/notnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.notnull(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[bool]     | 4       | [true, true, true, true]                         
+visits                   | Series       | Series[bool]     | 4       | [true, true, false, false]                       
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/notnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.notnull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "notnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+notnull: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::isnull`](isnull.md): the logical inverse.
-- [`Catalog::dropnull`](dropnull.md): use validity to filter rows directly, rather than
-  just reporting it.
+- [`isnull`](isnull.md): the opposite
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="notnan.html">

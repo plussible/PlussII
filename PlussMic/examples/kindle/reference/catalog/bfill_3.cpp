@@ -1,0 +1,15 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}), pluss::make_series({true, false, true, true}))},
+      {"y", Stream(pluss::make_series({5.0, 6.0, 7.0, 8.0}), pluss::make_series({true, true, false, true}))},
+  });
+  std::cout << data.bfill() << "\n";
+  return 0;
+}

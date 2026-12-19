@@ -8,105 +8,99 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::invalid() const
+pluss::kindle::Catalog pluss::kindle::Catalog::invalid() const
 ```
 
 ## What It Does
 
-Reports, for every stream, which records are not ordinary numbers — each stream's own
-`invalid()`, applied independently, returning a `Bool`-dtype result stream per key. A record
-is invalid when it is missing (`NULL`), a `NaN`, or an infinity: `invalid()` is the union of
-[`isnull()`](isnull.md), [`isnan()`](isnan.md) and [`isinf()`](isinf.md). It therefore
-agrees with `isnull()` for a missing record and **also** flags a `NaN`, which `isnull()` does
-not, because a `NaN` is a value and not a missing record.
+Gives true where a value cannot be used as a number: missing, NaN or infinite.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Catalog`
-    A new catalog, same keys and row count as `*this`, with every stream replaced by its
-    own boolean `invalid()` result.
+A new `Catalog` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Check validity across a mixed numeric/text catalog.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+True where a value is missing, NaN or infinite.
+
+<!-- example: kindle/reference/catalog/invalid_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}),
-        pluss::make_series(std::vector<bool>{true, true, false})),
-});
+#include <iostream>
 
-auto out = ct.invalid();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), 4.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}), pluss::make_series({true, true, true, false}))},
+  });
+  std::cout << data.invalid() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[bool]     | 3       | [false, true, false]                             
-city                     | Series       | Series[bool]     | 3       | [false, false, true]                             
+score                    | Series       | Series[bool]     | 4       | [false, true, true, false]                       
+visits                   | Series       | Series[bool]     | 4       | [false, false, false, true]                      
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. A `NaN` in a numeric stream (no validity mask at all) is reported as invalid,
-even though it is not missing: `isnull()` is `false` for the same stream.
+### Example 2
 
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/invalid_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, std::nan(""), 3.0})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.invalid();
-std::cout << out;
-std::cout << ct.isnull();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.invalid() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "invalid: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[bool]     | 3       | [false, true, false]                             
-========================================================================================================================
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[bool]     | 3       | [false, false, false]                            
-========================================================================================================================
+invalid: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Every resulting stream is `Series[bool]`, regardless of the source stream's own payload
-  kind.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::isnull`](isnull.md) / [`Catalog::notnull`](notnull.md): the closely related
-  per-cell validity checks.
+- [`dropinvalid`](dropinvalid.md): drop those rows
+- [`fillinvalid`](fillinvalid.md): fill them
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="interp.html">

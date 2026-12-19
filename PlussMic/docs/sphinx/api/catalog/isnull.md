@@ -8,74 +8,179 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::isnull() const
+pluss::kindle::Catalog pluss::kindle::Catalog::isnull() const
+pluss::kindle::Catalog pluss::kindle::Catalog::isnull(const TabelizePolicy& policy) const
 ```
 
 ## What It Does
 
-Reports per-cell validity across **every** stream — each stream's own `isnull()`, applied
-independently. The result is a same-shaped catalog of `Bool`-dtype streams, `true`
-wherever the source was `NULL`.
+Gives true where a value is missing and false elsewhere, for every key.
 
 ## Parameters
 
-`None`
+| Parameter | Meaning |
+|---|---|
+| `policy` | How ragged keys line up before the test; without it the keys are tested as they are. Fields as in `fillabsent`. |
 
 ## Returns
 
-`Catalog`
-    A new catalog, same keys and row count as `*this`, with every stream replaced by its
-    own boolean `isnull()` result.
+A new `Catalog` of true and false with the same keys.
 
-## Examples
+## Errors
 
-Example 1. Check validity across a mixed numeric/text catalog.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+True where a value is missing.
+
+<!-- example: kindle/reference/catalog/isnull_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}),
-        pluss::make_series(std::vector<bool>{true, true, false})),
-});
+#include <iostream>
 
-auto out = ct.isnull();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.isnull() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[bool]     | 3       | [false, true, false]                             
-city                     | Series       | Series[bool]     | 3       | [false, false, true]                             
+score                    | Series       | Series[bool]     | 4       | [false, true, false, false]                      
+visits                   | Series       | Series[bool]     | 4       | [false, false, false, false]                     
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Note that the *kind* of every resulting stream is `Series[bool]`, even though `city` was
-originally `Note`-kind — validity results are always boolean series, regardless of the
-source stream's own kind.
+### Example 2
 
-## Notes
+A catalog without missing values gives all false.
 
-- `isnull` finds missing cells only. A `NaN` or an infinity is a **value**, so it is not flagged here: ask [`isnan`](isnan.md) or [`isinf`](isinf.md) for those, and [`invalid`](invalid.md) for all three at once. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Every resulting stream is `Series[bool]`, regardless of the source stream's own payload
-  kind.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
+<!-- example: kindle/reference/catalog/isnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  std::cout << data.isnull() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[bool]     | 2       | [false, false]                                   
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A policy lines up ragged keys first; the padding is absent, not missing, so it gives false.
+
+<!-- example: kindle/reference/catalog/isnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.isnull(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[bool]     | 4       | [false, false, false, false]                     
+visits                   | Series       | Series[bool]     | 4       | [false, false, false, false]                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/isnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.isnull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnull: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::notnull`](notnull.md): the logical inverse.
-- [`Catalog::invalid`](invalid.md): a related per-cell validity check.
-- [`Catalog::dropnull`](dropnull.md) / [`Catalog::fillnull`](fillnull.md): act on `NULL`
-  cells directly, rather than just reporting where they are.
+- [`notnull`](notnull.md): the opposite
+- [`isabsent`](isabsent.md): entries a key does not have
+- [`shownull`](shownull.md): only the rows that have one
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="isneginf.html">

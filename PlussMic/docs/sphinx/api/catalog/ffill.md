@@ -8,76 +8,174 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::ffill() const
+pluss::kindle::Catalog pluss::kindle::Catalog::ffill() const
 ```
 
 ## What It Does
 
-Forward-fills `NULL` cells in **every** stream — each stream's own `ffill()`, applied
-independently, regardless of payload kind. Unlike [`fillnull()`](fillnull.md), there's no
-kind-matching restriction here: every stream, numeric or text or temporal, gets its own
-`NULL`s replaced with the most recent preceding valid value.
+Fills each missing value with the last present value before it, key by key.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream's `NULL` cells forward-filled.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Forward-fill across a mixed numeric/text catalog — both streams are filled,
-regardless of kind.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Carry the last present value forward.
+
+<!-- example: kindle/reference/catalog/ffill_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"}),
-        pluss::make_series(std::vector<bool>{true, true, false})),
-});
+#include <iostream>
 
-auto out = ct.ffill();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.ffill() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [score, visits]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 1, 3]                                        
-city                     | Note         | Note             | 3       | [Accra, Tema, Tema]                              
+score                    | Series       | Series[float64]  | 4       | [3, 3, 4, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Row `1`'s `NULL` in `id` becomes `1` (carried forward from row `0`); row `2`'s `NULL` in
-`city` becomes `"Tema"` (carried forward from row `1`) — each stream fills independently
-from its own preceding values.
+### Example 2
 
-## Notes
+A leading gap stays missing: there is nothing before it.
 
-- Unlike [`fillnull()`](fillnull.md), `ffill()` has no kind-matching restriction — every
-  stream is filled, regardless of payload kind.
-- A leading `NULL` with nothing valid before it in that stream stays `NULL` — there's
-  nothing to carry forward.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
+<!-- example: kindle/reference/catalog/ffill_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}), pluss::make_series({false, true, false, true}))},
+  });
+  std::cout << data.ffill() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[float64]  | 4       | [NULL, 2, 2, 4]                                  
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Each key is filled on its own.
+
+<!-- example: kindle/reference/catalog/ffill_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}), pluss::make_series({true, false, true, true}))},
+      {"y", Stream(pluss::make_series({5.0, 6.0, 7.0, 8.0}), pluss::make_series({true, true, false, true}))},
+  });
+  std::cout << data.ffill() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [x, y]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[float64]  | 4       | [1, 1, 3, 4]                                     
+y                        | Series       | Series[float64]  | 4       | [5, 6, 6, 8]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/ffill_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.ffill() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ffill: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ffill: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::bfill`](bfill.md): the mirror operation, filling from the next valid value
-  instead of the previous one.
-- [`Catalog::fillnull`](fillnull.md): fill with a fixed scalar instead of a neighboring
-  value.
+- [`bfill`](bfill.md): fill from after
+- [`fillnull`](fillnull.md): fill with a fixed value
+- [`interp`](interp.md): fill by interpolation
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="featurize.html">
