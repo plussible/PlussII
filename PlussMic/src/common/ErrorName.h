@@ -63,4 +63,13 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
   PLUSS_FAIL(own + std::string(method) + ": " + message.substr(pos));
 }
 
+// Called from a catch block of `owner`'s call that hands its work to another call of the same owner: the error is raised again with
+// that call's name (`inner`, such as "Catalog::join") replaced by the call that was made (`outer`, such as "Catalog::merge").
+[[noreturn]] inline void rethrow_calling(const pluss::Error& error, std::string_view owner, std::string_view inner, std::string_view outer) {
+  const std::string message = error.message();
+  const std::string renamed = replace_word(message, inner, outer);
+  if (renamed != message) PLUSS_FAIL(renamed);
+  rethrow_as(error, owner);
+}
+
 }  // namespace pluss::mic

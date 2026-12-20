@@ -8,133 +8,324 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::merge(const Catalog& other, std::string_view on, std::string_view how = "inner") const
+pluss::kindle::Catalog pluss::kindle::Catalog::merge(const pluss::kindle::Catalog& other, std::string_view on, std::string_view how = "inner") const
 ```
 
 ## What It Does
 
-Joins two catalogs on a shared key stream — internally, both catalogs are
-[`tabelize()`](tabelize.md)d into `DataFrame`s, joined via `DataFrame::unify`, and the
-result is [`DataFrame::kindelize()`](../dataframe/kindelize.md)d back into a `Catalog`.
-
-```{important} how currently only accepts "inner" — every other value throws
-Despite the parameter existing for future flexibility, the current implementation supports
-**only** `how = "inner"` (the default). Passing anything else — `"left"`, `"outer"`, or any
-other join mode `DataFrame::unify` itself supports — throws immediately, before any joining
-happens. See Example 2.
-```
+Joins two catalogs on one key that has the same name in both. A short form of `join`.
 
 ## Parameters
 
-**other** (`const Catalog&`)
-
-The right-hand catalog to join against. Must be defined.
-
-**on** (`std::string_view`)
-
-The shared key stream name. Must be non-empty, and must exist in **both** catalogs.
-
-**how** (`std::string_view`, default `"inner"`)
-
-The join mode. Only `"inner"` is currently supported — see the important callout
-above.
+| Parameter | Meaning |
+|---|---|
+| `other` | The right-hand catalog. |
+| `on` | The key, present in both catalogs. |
+| `how` | `inner` (default), `left`, `right` or `outer`. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with the streams from both inputs, restricted to rows whose `on` value
-    matched on both sides.
+A new `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Inner-join two catalogs on a shared `id` key — only rows present in both survive.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Inner by default: the rows both have.
+
+<!-- example: kindle/reference/catalog/merge_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto left = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "name"_k = pluss::kindle::Stream(pluss::make_note({"Ada", "Bola", "Chen"})),
-});
-auto right = pluss::kindle::Catalog({
-    "id"_k    = pluss::kindle::Stream(pluss::make_series({2.0, 3.0, 4.0})),
-    "score"_k = pluss::kindle::Stream(pluss::make_series({80.0, 90.0, 70.0})),
-});
+#include <iostream>
 
-auto out = left.merge(right, "id");
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto people = Catalog({
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Catalog({
+      {"id", Stream(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Stream(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  std::cout << people.merge(scores, "id") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=3
-keys: [id, name, score]
+keys: [id, city, score]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
 id                       | Series       | Series[float64]  | 2       | [2, 3]                                           
-name                     | Note         | Note             | 2       | [Bola, Chen]                                     
-score                    | Series       | Series[float64]  | 2       | [80, 90]                                         
+city                     | Note         | Note             | 2       | [Tema, Ho]                                       
+score                    | Series       | Series[float64]  | 2       | [20, 30]                                         
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Only `id` values `2` and `3` (present on both sides) survive; `1` (left-only) and `4`
-(right-only) are dropped.
+### Example 2
 
-Example 2. Requesting any `how` other than `"inner"` throws.
+`left` keeps every left row.
 
+<!-- example: kindle/reference/catalog/merge_2.cpp -->
 ```cpp
-auto left = pluss::kindle::Catalog({"id"_k = pluss::kindle::Stream(pluss::make_series({1.0}))});
-auto right = pluss::kindle::Catalog({"id"_k = pluss::kindle::Stream(pluss::make_series({1.0}))});
+#include <pluss/pluss.h>
 
-try {
-  auto out = left.merge(right, "id", "left");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto people = Catalog({
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Catalog({
+      {"id", Stream(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Stream(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  std::cout << people.merge(scores, "id", "left") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [id, city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+id                       | Series       | Series[float64]  | 4       | [1, 2, 3, 4]                                     
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[float64]  | 4       | [NULL, 20, 30, NULL]                             
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. A key that doesn't exist on one side throws, naming which side.
+### Example 3
 
+`right` keeps every right row.
+
+<!-- example: kindle/reference/catalog/merge_3.cpp -->
 ```cpp
-auto left = pluss::kindle::Catalog({"id"_k = pluss::kindle::Stream(pluss::make_series({1.0}))});
-auto right = pluss::kindle::Catalog({"other_id"_k = pluss::kindle::Stream(pluss::make_series({1.0}))});
+#include <pluss/pluss.h>
 
-try {
-  auto out = left.merge(right, "id");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto people = Catalog({
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Catalog({
+      {"id", Stream(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Stream(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  std::cout << people.merge(scores, "id", "right") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::join: right catalog has no key 'id'
+========================================================================================================================
+kindle::Catalog  keys=4
+keys: [id, city, id_right, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+id                       | Series       | Series[float64]  | 3       | [2, 3, NULL]                                     
+city                     | Note         | Note             | 3       | [Tema, Ho, NULL]                                 
+id_right                 | Series       | Series[float64]  | 3       | [2, 3, 5]                                        
+score                    | Series       | Series[float64]  | 3       | [20, 30, 50]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+`outer` keeps every row of both.
+
+<!-- example: kindle/reference/catalog/merge_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto people = Catalog({
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Catalog({
+      {"id", Stream(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Stream(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  std::cout << people.merge(scores, "id", "outer") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Only `how = "inner"` is currently supported — see the important callout above.
-- `on` must exist in both catalogs; the throw message names which side ("left" or
-  "right") is missing it.
-- Implemented via [`tabelize()`](tabelize.md) + `DataFrame::unify` +
-  [`DataFrame::kindelize()`](../dataframe/kindelize.md) — a round trip through
-  `DataFrame`, not a direct
-  stream-to-stream join.
+```text
+========================================================================================================================
+kindle::Catalog  keys=4
+keys: [id, city, id_right, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+id                       | Series       | Series[float64]  | 5       | [1, 2, 3, ..., NULL]                             
+city                     | Note         | Note             | 5       | [Accra, Tema, Ho, ..., NULL]                     
+id_right                 | Series       | Series[float64]  | 5       | [NULL, 2, 3, ..., 5]                             
+score                    | Series       | Series[float64]  | 5       | [NULL, 20, 30, ..., 50]                          
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the key must exist in both catalogs.
+
+<!-- example: kindle/reference/catalog/merge_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto people = Catalog({
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Catalog({
+      {"id", Stream(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Stream(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  try {
+    std::cout << people.merge(scores, "height") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "merge: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+merge: Catalog::merge: left catalog has no key 'height'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the way must be one that is known.
+
+<!-- example: kindle/reference/catalog/merge_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto people = Catalog({
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Catalog({
+      {"id", Stream(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Stream(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  try {
+    std::cout << people.merge(scores, "id", "sideways") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "merge: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+merge: Catalog::merge: how must be inner, left, right or outer, got 'sideways'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/merge_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto people = Catalog({
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Catalog({
+      {"id", Stream(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Stream(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  Catalog none;
+  try {
+    std::cout << none.merge(none, "id") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "merge: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+merge: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::tabelize`](tabelize.md) / [`DataFrame::kindelize`](../dataframe/kindelize.md):
-  the two conversions this method uses internally.
+- [`join`](join.md): several keys and a contract
+- [`unify`](unify.md): keys with different names
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="median.html">

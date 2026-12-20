@@ -254,7 +254,9 @@ Catalog Catalog::extend(const Catalog& other, pluss::table::FrameMatchRule keys_
   }
   return catalog_from_frame(out, absent, labelled);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  if (e.message().find("repeated cases on the combined frame") != std::string::npos)
+    PLUSS_FAIL("Catalog::extend: a label appears in both catalogs, and reject_repeated_labels is true");
+  pluss::mic::rethrow_calling(e, "Catalog", "Catalog::match", "Catalog::extend");
 }
 
 Catalog Catalog::unify(std::string_view left_on, const Catalog& right, std::string_view right_on, std::string_view how,

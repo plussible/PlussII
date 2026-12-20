@@ -113,3 +113,23 @@ TEST_CASE("file errors name the Catalog call, not the loader inside", "[catalog]
   const auto data = Catalog({{"a", Stream(pluss::make_series({1.0}))}});
   CHECK(message_of([&] { data.save_as("xyz", "never_written.xyz"); }).rfind("Catalog::save_as:", 0) == 0);
 }
+
+TEST_CASE("join family errors name the call that was made", "[catalog][errors]") {
+  const auto left = Catalog({{"id", Stream(pluss::make_series({1.0, 2.0}))}});
+  const auto right = Catalog({{"id", Stream(pluss::make_series({2.0, 3.0}))}});
+  pluss::kindle::CatalogJoinSpec spec;
+  spec.left_keys = {"height"};
+  spec.right_keys = {"id"};
+  CHECK(message_of([&] { (void)left.join(right, spec); }).rfind("Catalog::join:", 0) == 0);
+  CHECK(message_of([&] { (void)left.join_detailed(right, spec); }).rfind("Catalog::join_detailed:", 0) == 0);
+  CHECK(message_of([&] { (void)left.merge(right, "height"); }).rfind("Catalog::merge:", 0) == 0);
+  const Catalog none;
+  CHECK(message_of([&] { (void)none.compare(right); }).rfind("Catalog::compare", 0) == 0);
+}
+
+TEST_CASE("extend refuses a repeated label in its own words", "[catalog][errors]") {
+  const auto left = Catalog({{"v", Stream(pluss::make_series({1.0, 2.0})).with_label(pluss::table::Shelf(pluss::make_note({"a", "b"})))}});
+  const auto right = Catalog({{"v", Stream(pluss::make_series({3.0, 4.0})).with_label(pluss::table::Shelf(pluss::make_note({"b", "c"})))}});
+  CHECK(message_of([&] { (void)left.extend(right, pluss::table::FrameMatchRule::Unite, false, true); }).rfind("Catalog::extend: a label appears in both", 0) == 0);
+  CHECK(left.extend(right).keys("v").size() == 4);
+}

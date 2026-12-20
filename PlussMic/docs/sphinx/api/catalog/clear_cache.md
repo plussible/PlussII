@@ -8,66 +8,58 @@
 ## Signature
 
 ```cpp
-static void Catalog::clear_cache()
+static void pluss::kindle::Catalog::clear_cache()
 ```
 
 ## What It Does
 
-Empties the join cache of hashed right-hand sides, which every catalog shares. Clearing never changes a join's result; it only means the next join on the same data starts cold (and counts as a miss in [`cache_stats`](cache_stats.md)). Use it to start a measurement from zero, or to release the memory a large right-hand side occupied.
+Drops the prepared right-hand sides that joins keep for reuse, and resets the counts.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`void`
+Nothing.
 
-## Examples
+## Errors
 
-Example 1. Clear the cache between measurements.
+Never raises.
 
+## Practical Examples
+
+### Example 1
+
+Drop the cache and the counts.
+
+<!-- example: kindle/reference/catalog/clear_cache_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
-using pluss::kindle::Catalog;
-using pluss::kindle::Stream;
+#include <pluss/pluss.h>
 
-const std::int64_t n = 20000;
-std::vector<std::int64_t> left_ids(n), right_ids(n / 2);
-std::vector<double> left_values(n), right_values(n / 2);
-for (std::int64_t i = 0; i < n; ++i) { left_ids[i] = i % (n / 2 + 100); left_values[i] = static_cast<double>(i); }
-for (std::int64_t i = 0; i < n / 2; ++i) { right_ids[i] = i; right_values[i] = 0.5 * static_cast<double>(i); }
-Catalog left({"id"_k = Stream(pluss::make_series(left_ids)), "a"_k = Stream(pluss::make_series(left_values))});
-Catalog right({"id"_k = Stream(pluss::make_series(right_ids)), "b"_k = Stream(pluss::make_series(right_values))});
-pluss::kindle::CatalogJoinSpec spec;
-spec.how = pluss::relational::JoinHow::Left;
-spec.left_keys = {"id"};
-spec.right_keys = {"id"};
-(void)left.join(right, spec);
-Catalog::clear_cache();
-auto after_clear = Catalog::cache_stats();
-(void)left.join(right, spec);
-auto rebuilt = Catalog::cache_stats();
-std::cout << "after clear:  hits " << after_clear.first << ", misses " << after_clear.second << "\n";
-std::cout << "next join:    hits " << rebuilt.first << ", misses " << rebuilt.second << "\n";
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog::clear_cache();
+  const auto [hits, misses] = Catalog::cache_stats();
+  std::cout << hits << " " << misses << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-after clear:  hits 0, misses 1
-next join:    hits 0, misses 2
+0 0
 ```
-
-Clearing resets the counters and drops the cached side, so the next join is a miss again rather than a hit.
-
-## Notes
-
-x
+<!-- /example -->
 
 ## See Also
 
-x
+- [`cache_stats`](cache_stats.md): read the counts
+- [`join`](join.md): the call that fills it
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="clean.html">

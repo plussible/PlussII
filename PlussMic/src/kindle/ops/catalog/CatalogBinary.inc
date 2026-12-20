@@ -254,8 +254,16 @@ Catalog Catalog::gt(const Catalog& other, const RaggedPolicy& policy, bool stric
   pluss::mic::rethrow_as(e, "Catalog");
 }
 
-Catalog Catalog::compare(const Catalog& other) const { return ne(other); }
-Catalog Catalog::compare(const Catalog& other, const RaggedPolicy& policy) const { return ne(other, policy); }
+Catalog Catalog::compare(const Catalog& other) const try {
+  return ne(other);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_calling(e, "Catalog", "Catalog::ne", "Catalog::compare");
+}
+Catalog Catalog::compare(const Catalog& other, const RaggedPolicy& policy) const try {
+  return ne(other, policy);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_calling(e, "Catalog", "Catalog::ne", "Catalog::compare");
+}
 
 #define PLUSS_CATALOG_LOGIC(method)                                                                  \
   Catalog Catalog::method(const Catalog& other) const {                                              \

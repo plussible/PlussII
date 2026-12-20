@@ -282,9 +282,9 @@ std::string CatalogJoinReport::summary() const {
 
 CatalogJoinResult Catalog::join_detailed(const Catalog& other, const CatalogJoinSpec& spec,
                                          const CatalogJoinOptions& options) const try {
-  constexpr std::string_view where = "Catalog::join";
+  constexpr std::string_view where = "Catalog::join_detailed";
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
-  PLUSS_CHECK(other.defined(), "Catalog::join: other catalog is undefined");
+  PLUSS_CHECK(other.defined(), "Catalog::join_detailed: other catalog is undefined");
   const bool cross = spec.how == relational::JoinHow::Cross;
 
   auto matched_all = compute_match(*this, other, spec.left_keys, spec.right_keys, spec.how, spec.validate,
@@ -383,7 +383,7 @@ CatalogMatch Catalog::match_keys(const Catalog& other, const std::vector<std::st
 Catalog Catalog::join(const Catalog& other, const CatalogJoinSpec& spec, const CatalogJoinOptions& options) const try {
   return join_detailed(other, spec, options).catalog;
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_calling(e, "Catalog", "Catalog::join_detailed", "Catalog::join");
 }
 
 CatalogKeyAudit Catalog::audit_keys(const Catalog& other, const std::vector<std::string>& left_keys,
@@ -436,7 +436,7 @@ Catalog Catalog::merge(const Catalog& other, std::string_view on, std::string_vi
   spec.right_keys = {key};
   return join(other, spec);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_calling(e, "Catalog", "Catalog::join", "Catalog::merge");
 }
 
 
