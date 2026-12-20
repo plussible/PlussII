@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::clean
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,56 +7,68 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::clean(std::string_view field)
+pluss::kindle::Catalog pluss::kindle::Catalog::clean(std::string_view field) const
 ```
 
 ## What It Does
 
-Cleans one named text stream and returns the updated catalog.
+Tidies one key of text: each entry is cut into words, lower-cased, stripped of punctuation and joined with single spaces. Every other key is kept.
 
 ## Parameters
 
-**field**
-
-Name of the target stream in the catalog.
+| Parameter | Meaning |
+|---|---|
+| `field` | The key to tidy. A key of numbers is first turned into text. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog` with the key replaced; the original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
+## Practical Examples
 
-auto ct = pluss::kindle::Catalog({
-    "text"_k = pluss::kindle::Stream(pluss::make_note({
-        "heavy rain on road",
-        "clear weather downtown",
-        "storm warning issued",
-    })),
-});
+### Example 1
 
-auto out = ct.clean("text");
-```
+Words are lower-cased, punctuation is dropped and spaces are single.
 
-### Output
+<!-- example: kindle/reference/catalog/clean_1.cpp -->
+<!-- /example -->
 
-```text
-ct.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
+### Example 2
 
-out.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
-```
+Other keys are unchanged.
 
+<!-- example: kindle/reference/catalog/clean_2.cpp -->
+<!-- /example -->
+
+### Example 3
+
+A key of numbers is turned into text.
+
+<!-- example: kindle/reference/catalog/clean_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: the key must exist.
+
+<!-- example: kindle/reference/catalog/clean_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/clean_5.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`grep`](grep.md): keep entries by pattern
+- [`keywords`](keywords.md): count words
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cast.html">

@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::similarity
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,63 +7,77 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::similarity(std::string_view field1, std::string_view field2, std::string_view method = "cosine")
+pluss::kindle::Catalog pluss::kindle::Catalog::similarity(std::string_view field1, std::string_view field2, std::string_view method = "cosine") const
 ```
 
 ## What It Does
 
-Computes row-wise text similarity between two named text streams.
+Compares two keys of text entry by entry: 1 means the same words, 0 no word in common. The result is added as `<first>__<second>_similarity`.
 
 ## Parameters
 
-**field1**
-
-First named field used by this overload.
-
-**field2**
-
-Second named field used by this overload.
-
-**method**
-
-Method selector string understood by this overload.
+| Parameter | Meaning |
+|---|---|
+| `field1` | The first key of text. |
+| `field2` | The second key of text. |
+| `method` | How the words are compared; only `cosine` (default). |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog` with the key added.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
+## Practical Examples
 
-auto ct = pluss::kindle::Catalog({
-    "text"_k = pluss::kindle::Stream(pluss::make_note({
-        "heavy rain on road",
-        "clear weather downtown",
-        "storm warning issued",
-    })),
-});
+### Example 1
 
-auto out = ct.similarity("text", "text", "cosine");
-```
+Cosine similarity of the words of two keys, entry by entry.
 
-### Output
+<!-- example: kindle/reference/catalog/similarity_1.cpp -->
+<!-- /example -->
 
-```text
-text__text_similarity -> Series([1.0, 1.0, 1.0])
-```
+### Example 2
 
-## Practical Behavior
+The method may be named; `cosine` is the one that exists.
 
-- `similarity(field1, field2, "cosine")` computes row-wise text similarity and appends the result as a numeric stream.
-- At the moment the supported similarity method is cosine.
-- Both fields must have the same length.
+<!-- example: kindle/reference/catalog/similarity_2.cpp -->
+<!-- /example -->
 
+### Example 3
 
+The new key is named after both keys.
+
+<!-- example: kindle/reference/catalog/similarity_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: only the cosine method exists.
+
+<!-- example: kindle/reference/catalog/similarity_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: the key must exist.
+
+<!-- example: kindle/reference/catalog/similarity_5.cpp -->
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/similarity_6.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`tfidf`](tfidf.md): weigh words
+- [`keywords`](keywords.md): count words
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="shuffle.html">

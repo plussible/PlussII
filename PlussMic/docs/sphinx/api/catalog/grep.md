@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::grep
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,60 +7,69 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::grep(std::string_view field, std::string_view pattern)
+pluss::kindle::Catalog pluss::kindle::Catalog::grep(std::string_view field, std::string_view pattern) const
 ```
 
 ## What It Does
 
-Keeps only the rows where one named text stream matches the pattern.
+Keeps the entries whose text contains a pattern, ignoring capitals. Every key is cut to the same entries.
 
 ## Parameters
 
-**field**
-
-Name of the target stream in the catalog.
-
-**pattern**
-
-Pattern string used for matching or extraction.
+| Parameter | Meaning |
+|---|---|
+| `field` | The key of text that is searched. |
+| `pattern` | The text to look for; it is a plain piece of text, not an expression. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
+## Practical Examples
 
-auto ct = pluss::kindle::Catalog({
-    "text"_k = pluss::kindle::Stream(pluss::make_note({
-        "heavy rain on road",
-        "clear weather downtown",
-        "storm warning issued",
-    })),
-});
+### Example 1
 
-auto out = ct.grep("text", "rain");
-```
+Keep the entries whose text holds the pattern; capitals do not matter.
 
-### Output
+<!-- example: kindle/reference/catalog/grep_1.cpp -->
+<!-- /example -->
 
-```text
-ct.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
+### Example 2
 
-out.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
-```
+A pattern nothing holds gives an empty catalog.
 
+<!-- example: kindle/reference/catalog/grep_2.cpp -->
+<!-- /example -->
+
+### Example 3
+
+An empty pattern holds in every entry.
+
+<!-- example: kindle/reference/catalog/grep_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: the key must exist.
+
+<!-- example: kindle/reference/catalog/grep_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/grep_5.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`query`](query.md): keep entries by any test
+- [`clean`](clean.md): tidy the text
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="get.html">

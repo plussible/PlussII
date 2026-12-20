@@ -8,82 +8,209 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::tfidf(std::string_view field) const
+pluss::kindle::Catalog pluss::kindle::Catalog::tfidf(std::string_view field) const
 ```
 
 ## What It Does
 
-Computes a per-row TF-IDF vector norm for a text field, and appends the result as a new
-numeric stream, `"<field>_tfidf_norm"`, via [`set()`](set.md) — every original stream,
-including `field` itself, is preserved. Each row's term frequencies are weighted by inverse
-document frequency across the whole field (smoothed: `log((n + 1) / (df + 1)) + 1`), then
-the resulting weighted-term vector is reduced to its Euclidean norm — one number
-summarizing how distinctive that row's vocabulary is relative to the rest of the field, not
-a full per-term TF-IDF vector.
+Weighs the words of each entry of a text key by how rare they are across all entries, and adds the length of each entry's weight vector as `<key>_tfidf_norm`.
 
 ## Parameters
 
-**field** (`std::string_view`)
-
-The text stream to compute TF-IDF norms for. Must already exist.
+| Parameter | Meaning |
+|---|---|
+| `field` | The key of text. |
 
 ## Returns
 
-`Catalog`
-    The original catalog with a new stream, `"<field>_tfidf_norm"`, appended.
+A new `Catalog` with the key added.
 
-## Examples
+## Errors
 
-Example 1. Compute a TF-IDF norm per row.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Each entry gets one number: how distinctive its words are among all entries.
+
+<!-- example: kindle/reference/catalog/tfidf_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "text"_k = pluss::kindle::Stream(pluss::make_note({
-        "heavy rain on road",
-        "clear weather downtown",
-        "storm warning issued",
-    })),
-});
+#include <iostream>
 
-auto out = ct.tfidf("text");
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"text", Stream(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Stream(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  std::cout << data.tfidf("text") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
-kindle::Catalog  keys=2
-keys: [text, text_tfidf_norm]
+kindle::Catalog  keys=4
+keys: [text, id, other, text_tfidf_norm]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-text                     | Note         | Note             | 3       | [heavy rain on road, clear weather downtown, sto~
-text_tfidf_norm          | Series       | Series[float64]  | 3       | [0.84657359028, 0.977538980474, 0.977538980474]  
+text                     | Note         | Note             | 3       | [Hello, World!, hello again,   Fine   day  ]     
+id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
+other                    | Note         | Note             | 3       | [hello there, again hello, fine]                 
+text_tfidf_norm          | Series       | Series[float64]  | 3       | [1.06358738413, 1.06358738413, 1.19723585292]    
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Every word in this small corpus is unique to its own row, so all three rows get a
-similarly high (but not identical, due to differing word counts) norm.
+### Example 2
 
-## Notes
+The other keys are kept and the new key is added at the end.
 
-- Adds one new stream via [`set()`](set.md) rather than replacing the catalog's
-  structure.
-- The result is a single per-row **norm**, not the full per-term TF-IDF vector — use it as
-  a row-level "distinctiveness" score, not as feature columns per vocabulary term.
-- `field` must already exist, or the call throws.
-- IDF uses add-one smoothing (`log((n + 1) / (df + 1)) + 1`) so a term appearing in every
-  row still gets a nonzero weight.
+<!-- example: kindle/reference/catalog/tfidf_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"text", Stream(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Stream(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  const auto weighed = data.tfidf("text");
+  std::cout << weighed.nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 3
+
+Words that every entry has get the lowest weight; here both entries are the same.
+
+<!-- example: kindle/reference/catalog/tfidf_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"t", Stream(pluss::make_note({"a b", "a b"}))},
+      {"id", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  std::cout << data.tfidf("t") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [t, id, t_tfidf_norm]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+t                        | Note         | Note             | 2       | [a b, a b]                                       
+id                       | Series       | Series[float64]  | 2       | [1, 2]                                           
+t_tfidf_norm             | Series       | Series[float64]  | 2       | [0.707106781187, 0.707106781187]                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the key must exist.
+
+<!-- example: kindle/reference/catalog/tfidf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"text", Stream(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Stream(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  try {
+    std::cout << data.tfidf("zzz") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tfidf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tfidf: Catalog::tfidf: unknown key 'zzz'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/tfidf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.tfidf("text") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tfidf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tfidf: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::similarity`](similarity.md): a related bag-of-words text
-  metric, comparing two fields directly instead of summarizing one.
-- [`Catalog::keywords`](keywords.md): raw term frequencies across the
-  field, without IDF weighting.
+- [`keywords`](keywords.md): count words
+- [`similarity`](similarity.md): compare two keys
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tally.html">

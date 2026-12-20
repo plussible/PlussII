@@ -1,67 +1,74 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::unsqueeze
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Archive Catalog::unsqueeze()
-
-Archive Catalog::unsqueeze(const Stream& depth_labels)
+Archive pluss::kindle::Catalog::unsqueeze() const
+Archive pluss::kindle::Catalog::unsqueeze(const pluss::kindle::Stream& depth_labels) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Wraps a catalog in an `Archive` of depth one. An archive is a stack of catalogs; this is how a catalog enters one.
 
 ## Parameters
 
-**depth_labels**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `depth_labels` | One label for the depth; without it the depth is numbered. |
 
 ## Returns
 
-`Archive`
-    Value produced by this call.
+An `Archive` holding this catalog.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+## Practical Examples
 
-auto out = ct.unsqueeze();
-```
+### Example 1
 
-### Output
+A catalog becomes a one-depth archive.
 
-```text
-The call completes and returns the contract described under Output.
-```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- example: kindle/reference/catalog/unsqueeze_1.cpp -->
+<!-- /example -->
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+### Example 2
 
-auto out = ct.unsqueeze();
-```
+With a label for that depth.
 
-### Output
+<!-- example: kindle/reference/catalog/unsqueeze_2.cpp -->
+<!-- /example -->
 
-```text
-The call completes and returns the contract described under Output.
-```
+### Example 3
 
+The catalog comes back with `squeeze`.
+
+<!-- example: kindle/reference/catalog/unsqueeze_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: the depth label must be one value.
+
+<!-- example: kindle/reference/catalog/unsqueeze_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/unsqueeze_5.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`stack`](stack.md): put keys end to end
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="unique.html">

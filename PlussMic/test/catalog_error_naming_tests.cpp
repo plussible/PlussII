@@ -162,3 +162,14 @@ TEST_CASE("factor and query errors name the call made", "[catalog][errors]") {
   CHECK(message_of([&] { (void)data.factor("zzz"); }).rfind("Catalog::factor: unknown key 'zzz'", 0) == 0);
   CHECK(message_of([&] { (void)data.query([](const Catalog&) { return pluss::make_series({1.0, 2.0}); }); }).rfind("Catalog::query:", 0) == 0);
 }
+
+TEST_CASE("text methods name the call and say key", "[catalog][errors]") {
+  const auto data = Catalog({{"t", Stream(pluss::make_note({"a b", "c"}))}});
+  CHECK(message_of([&] { (void)data.clean("zzz"); }).rfind("Catalog::clean: unknown key 'zzz'", 0) == 0);
+  CHECK(message_of([&] { (void)data.grep("zzz", "a"); }).rfind("Catalog::grep: unknown key 'zzz'", 0) == 0);
+  CHECK(message_of([&] { (void)data.featurize("zzz"); }).rfind("Catalog::featurize: unknown key 'zzz'", 0) == 0);
+  CHECK(message_of([&] { (void)data.tfidf("zzz"); }).rfind("Catalog::tfidf: unknown key 'zzz'", 0) == 0);
+  CHECK(message_of([&] { (void)data.stats("zzz", "mean"); }).rfind("Catalog::stats: unknown key 'zzz'", 0) == 0);
+  CHECK(message_of([&] { (void)data.keywords("zzz"); }).rfind("Catalog::keywords: unknown key 'zzz'", 0) == 0);
+  CHECK(message_of([&] { (void)data.similarity("t", "zzz"); }).rfind("Catalog::similarity: unknown key 'zzz'", 0) == 0);
+}

@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::keywords
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,59 +7,69 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::keywords(std::string_view field, int top_n = 10)
+pluss::kindle::Catalog pluss::kindle::Catalog::keywords(std::string_view field, int top_n = 10) const
 ```
 
 ## What It Does
 
-Extracts high-frequency keywords from one text stream.
+Counts the words of one key of text, over all entries. The result is a catalog with a `keyword` key and a `count` key.
 
 ## Parameters
 
-**field**
-
-Name of the target stream in the catalog.
-
-**top_n**
-
-Optional cap on how many grouped rows to keep after sorting. Use `0` to keep every group.
+| Parameter | Meaning |
+|---|---|
+| `field` | The key of text. |
+| `top_n` | How many words to keep; default 10. Zero or less keeps every word. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog` with `keyword` and `count`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
+## Practical Examples
 
-auto ct = pluss::kindle::Catalog({
-    "text"_k = pluss::kindle::Stream(pluss::make_note({
-        "heavy rain on road",
-        "clear weather downtown",
-        "storm warning issued",
-    })),
-});
+### Example 1
 
-auto out = ct.keywords("text", 5);
-```
+The words of the key, most common first; ties are in alphabetical order.
 
-### Output
+<!-- example: kindle/reference/catalog/keywords_1.cpp -->
+<!-- /example -->
 
-```text
-keyword -> Note(["clear", "downtown", "heavy", "issued", "on"])
-count   -> Series([1, 1, 1, 1, 1])
-```
+### Example 2
 
-## Practical Behavior
+Only the most common two.
 
-- `keywords(field, top_n)` tokenizes the text field, counts tokens, sorts by frequency descending then alphabetically, and returns a small keyword/count catalog.
-- Use it for quick corpus-level keyword previews rather than row-wise text features.
+<!-- example: kindle/reference/catalog/keywords_2.cpp -->
+<!-- /example -->
 
+### Example 3
 
+A `top_n` of 0 keeps every word.
+
+<!-- example: kindle/reference/catalog/keywords_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: the key must exist.
+
+<!-- example: kindle/reference/catalog/keywords_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/keywords_5.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`freq`](freq.md): count whole values
+- [`tfidf`](tfidf.md): weigh words by rarity
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="keys.html">

@@ -1,4 +1,6 @@
 Catalog Catalog::clean(std::string_view field) const try {
+  PLUSS_CHECK(defined(), "Catalog: undefined handle");
+  PLUSS_CHECK(contains(std::string(field)), "Catalog::clean: unknown key '" + std::string(field) + "'", std::string(field), keys());
   return keys({field}).map([](const Stream& s) {
     const auto t = s.to_shelf().cast().note().as_note();
     std::vector<std::string> out;
@@ -21,7 +23,7 @@ Catalog Catalog::clean(std::string_view field) const try {
 Catalog Catalog::keywords(std::string_view field, int top_n) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
-  PLUSS_CHECK(!key.empty(), "Catalog::keywords: field cannot be empty");
+  PLUSS_CHECK(!key.empty(), "Catalog::keywords: key cannot be empty");
   PLUSS_CHECK(contains(key), "Catalog::keywords: unknown key '" + key + "'", key, keys());
   const auto src = at(key).to_shelf().cast().note().as_note();
 
@@ -67,8 +69,8 @@ Catalog Catalog::grep(std::string_view field, std::string_view pattern) const tr
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
   const auto pat = lowercase_copy(trim_copy(pattern));
-  PLUSS_CHECK(!key.empty(), "Catalog::grep: field cannot be empty");
-  PLUSS_CHECK(contains(key), "Catalog::grep: unknown field '" + key + "'", key, keys());
+  PLUSS_CHECK(!key.empty(), "Catalog::grep: key cannot be empty");
+  PLUSS_CHECK(contains(key), "Catalog::grep: unknown key '" + key + "'", key, keys());
   const auto src = at(key).to_shelf().cast().note().as_note();
   std::vector<bool> keep(static_cast<std::size_t>(src.numel()), false);
   for (std::int64_t i = 0; i < src.numel(); ++i) {
@@ -83,8 +85,8 @@ Catalog Catalog::grep(std::string_view field, std::string_view pattern) const tr
 Catalog Catalog::featurize(std::string_view field) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
-  PLUSS_CHECK(!key.empty(), "Catalog::featurize: field cannot be empty");
-  PLUSS_CHECK(contains(key), "Catalog::featurize: unknown field '" + key + "'", key, keys());
+  PLUSS_CHECK(!key.empty(), "Catalog::featurize: key cannot be empty");
+  PLUSS_CHECK(contains(key), "Catalog::featurize: unknown key '" + key + "'", key, keys());
   const auto src = at(key).to_shelf().cast().note().as_note();
 
   std::vector<std::int64_t> char_len;
@@ -111,8 +113,8 @@ Catalog Catalog::stats(std::string_view field, std::string_view stat_type) const
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
   const auto stat = lowercase_copy(trim_copy(stat_type));
-  PLUSS_CHECK(!key.empty(), "Catalog::stats: field cannot be empty");
-  PLUSS_CHECK(contains(key), "Catalog::stats: unknown field '" + key + "'", key, keys());
+  PLUSS_CHECK(!key.empty(), "Catalog::stats: key cannot be empty");
+  PLUSS_CHECK(contains(key), "Catalog::stats: unknown key '" + key + "'", key, keys());
   const auto src = at(key).to_shelf().cast().note().as_note();
 
   std::vector<std::int64_t> lens;
@@ -154,8 +156,8 @@ Catalog Catalog::stats(std::string_view field, std::string_view stat_type) const
 Catalog Catalog::tfidf(std::string_view field) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   const auto key = trim_copy(field);
-  PLUSS_CHECK(!key.empty(), "Catalog::tfidf: field cannot be empty");
-  PLUSS_CHECK(contains(key), "Catalog::tfidf: unknown field '" + key + "'", key, keys());
+  PLUSS_CHECK(!key.empty(), "Catalog::tfidf: key cannot be empty");
+  PLUSS_CHECK(contains(key), "Catalog::tfidf: unknown key '" + key + "'", key, keys());
   const auto src = at(key).to_shelf().cast().note().as_note();
   const auto n = src.numel();
 

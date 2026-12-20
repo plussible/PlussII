@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::featurize
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,60 +7,61 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::featurize(std::string_view field)
+pluss::kindle::Catalog pluss::kindle::Catalog::featurize(std::string_view field) const
 ```
 
 ## What It Does
 
-Adds derived text features from one named text stream.
+Adds two keys that describe one key of text: `<key>_char_len`, the length of each entry in characters, and `<key>_word_count`, the number of words.
 
 ## Parameters
 
-**field**
-
-Name of the target stream in the catalog.
+| Parameter | Meaning |
+|---|---|
+| `field` | The key of text to describe. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog` with the two keys added.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
+## Practical Examples
 
-auto ct = pluss::kindle::Catalog({
-    "text"_k = pluss::kindle::Stream(pluss::make_note({
-        "heavy rain on road",
-        "clear weather downtown",
-        "storm warning issued",
-    })),
-});
+### Example 1
 
-auto out = ct.featurize("text");
-```
+Two keys are added: the length in characters and the number of words.
 
-### Output
+<!-- example: kindle/reference/catalog/featurize_1.cpp -->
+<!-- /example -->
 
-```text
-ct.head():
-text -> Note(["heavy rain on road", "clear weather downtown", "storm warning issued"])
+### Example 2
 
-out.head():
-text            -> Note(["heavy rain on road", "clear weather downtown", "storm warning issued"])
-text_char_len   -> Series([18, 22, 20])
-text_word_count -> Series([4, 3, 3])
-```
+The original key is kept as it is.
 
-## Practical Behavior
+<!-- example: kindle/reference/catalog/featurize_2.cpp -->
+<!-- /example -->
 
-- `featurize(field)` adds `<field>_char_len` and `<field>_word_count` streams.
-- The source field is coerced through note/text handling before the text statistics are computed.
+### Example 3
 
+An error: the key must exist.
 
+<!-- example: kindle/reference/catalog/featurize_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/featurize_4.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`stats`](stats.md): summaries over all entries
+- [`clean`](clean.md): tidy the text
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="factor.html">

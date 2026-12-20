@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::stats
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,58 +7,90 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::stats(std::string_view field, std::string_view stat_type)
+pluss::kindle::Catalog pluss::kindle::Catalog::stats(std::string_view field, std::string_view stat_type) const
 ```
 
 ## What It Does
 
-Computes one text summary statistic for a named text stream.
+Computes one summary number for a key of text: its mean, shortest or longest length, the number of entries, or the number of distinct words.
 
 ## Parameters
 
-**field**
-
-Name of the target stream in the catalog.
-
-**stat_type**
-
-Statistic selector string understood by this overload.
+| Parameter | Meaning |
+|---|---|
+| `field` | The key of text. |
+| `stat_type` | `mean` (or `avg`), `min`, `max`, `count`, `vocab` (or `vocab_size`). |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog` with a `stat` key (the name of the statistic) and a `value` key.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
+## Practical Examples
 
-auto ct = pluss::kindle::Catalog({
-    "text"_k = pluss::kindle::Stream(pluss::make_note({
-        "heavy rain on road",
-        "clear weather downtown",
-        "storm warning issued",
-    })),
-});
+### Example 1
 
-auto out = ct.stats("text", "mean");
-```
+The mean length of an entry in characters.
 
-### Output
+<!-- example: kindle/reference/catalog/stats_1.cpp -->
+<!-- /example -->
 
-```text
-text_mean_char_len -> Series([20.0])
-```
+### Example 2
 
-## Practical Behavior
+`min` and `max` give the shortest and longest entry.
 
-- `stats(field, stat_type)` collapses one text field into a one-value summary stream.
-- Supported statistics include common length-based summaries such as mean/min/max/count, along with vocabulary size.
+<!-- example: kindle/reference/catalog/stats_2.cpp -->
+<!-- /example -->
 
+### Example 3
 
+`count` is the number of entries.
+
+<!-- example: kindle/reference/catalog/stats_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+`vocab` is the number of distinct words over all entries.
+
+<!-- example: kindle/reference/catalog/stats_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+`avg` and `vocab_size` are other names for `mean` and `vocab`.
+
+<!-- example: kindle/reference/catalog/stats_5.cpp -->
+<!-- /example -->
+
+### Example 6
+
+An error: the statistic must be one that is known.
+
+<!-- example: kindle/reference/catalog/stats_6.cpp -->
+<!-- /example -->
+
+### Example 7
+
+An error: the key must exist.
+
+<!-- example: kindle/reference/catalog/stats_7.cpp -->
+<!-- /example -->
+
+### Example 8
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/stats_8.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`featurize`](featurize.md): the same lengths for each entry
+- [`keywords`](keywords.md): the words
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="stamp.html">
