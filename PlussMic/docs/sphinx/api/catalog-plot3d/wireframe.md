@@ -8,117 +8,501 @@
 ## Signature
 
 ```cpp
-pluss::pl::Studio CatalogPlot3DAccessor::wireframe(
-    std::string_view x_key,
-    std::string_view y_key,
-    std::string_view z_key,
-    pluss::table::DataFrame::GroupOp op = pluss::table::DataFrame::GroupOp::Mean,
-    const pluss::table::Wireframe3DPlotOptions& options = {}) const
-
-pluss::pl::Studio CatalogPlot3DAccessor::wireframe(
-    std::string_view x_key,
-    std::string_view y_key,
-    std::string_view z_key,
-    pluss::table::DataFrame::GroupOp op,
-    const pluss::kindle::CatalogWireframe3DPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::wireframe(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::GroupOp op = pluss::table::GroupOp::Mean, const pluss::table::Wireframe3DPlotOptions& options = {}) const
+pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::wireframe(std::string_view x_key, std::string_view y_key, std::string_view z_key, pluss::table::GroupOp op, const pluss::kindle::CatalogWireframe3DPlotOptions& options) const
 ```
 
 ## What It Does
 
-Lines the three keys up row by row, exactly as [`surface`](surface.md) does (a passed `options.ragged`, else the catalog's
-own policy, else the rows all three keys have), then draws the grid's mesh edges with
-[`DataFramePlot3DAccessor::wireframe`](../dataframe-plot3d/wireframe.md).
+Draws z over a grid of x and y as a wire grid. Where several rows fall in one cell of the grid, `op` combines their z values.
 
 ## Parameters
 
-**x_key**, **y_key**, **z_key** (`std::string_view`, required)
-
-Must all exist in the catalog — an unknown key throws before anything is drawn.
-
-**op** (`pluss::table::DataFrame::GroupOp`, default `Mean`)
-
-The aggregation applied per grid cell — see
-[`surface()`](surface.md)/[`DataFramePlot3DAccessor::surface`](../dataframe-plot3d/surface.md)
-for the remaining numeric-rendering constraints after pivoting.
-
-**options** (`const Wireframe3DPlotOptions&`)
-
-Same `scene`/`trace` shape documented on
-[`CatalogPlot3DAccessor::scatter`](scatter.md).
-
-**options** (`const pluss::kindle::CatalogWireframe3DPlotOptions&`)
-
-| Field | Meaning |
+| Parameter | Meaning |
 |---|---|
-| `wireframe` | the scene and trace settings of the first overload |
-| `ragged` | the policy that lines the keys up; unset leaves it to the catalog |
+| `x_key / y_key / z_key` | The keys: the grid positions and the height. |
+| `op` | How several z values in one cell are combined: `Count`, `Ndistinct`, `Sum`, `Mean` (default), `Median`, `Min`, `Max`, `Std`, `Var` or `Mode`. |
+| `options` | Drawing settings, or the catalog settings that hold them. |
+
+### Fields of `pluss::kindle::CatalogWireframe3DPlotOptions` (the drawing fields are those of `pluss::table::Wireframe3DPlotOptions`)
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `scene` | ``pluss::table::Plot3DSceneOptions`` | `defaults` | The look of the whole scene: `preset` (`Survey`, `Presentation`, `Studio`, `Topology`), `theme` (`Paper`, `Ocean`, `Slate`, `Mist`), `camera_preset` (`Spatial`, `TopDown`, `Front`, `Side`, `Isometric`), `camera` (exact angles; wins over the preset), `lighting` (explicit lights), `grid_style` (`None`, `Major`, `MajorMinor`). Unset parts follow the preset. |
+| `trace` | ``pluss::table::Plot3DTraceOptions`` | `defaults` | The look of the drawn shape: `preset` (`Path`, `Cloud`, `Surface`, `Wireframe`, `Spire`, `Volume`), `shade` (`Faceted`, `Flat`, `Smooth`), `lighting` (`None`, `Flat`, `Gouraud`), `material` (`Default`, `Dull`, `Shiny`, `Metal`), `line_width`, `transparent`. |
+| `ragged` | ``std::optional<pluss::mic::Policy::Ragged>`` | `none` | How keys of different lengths line up; unset uses the catalog's carried policy, else the rows every key has. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one 3D pane containing a single wireframe (lattice) trace over the
-    aggregated grid.
+A `pluss::pl::Studio` holding the figure. Save it with `save_pdf` or display it with `show`.
 
-## Examples
+## Errors
 
-Example 1. Default `op` (`Mean`): the same grid as [`surface()`](surface.md)'s Example 1,
-drawn as a mesh instead of a filled sheet.
+Raises `pluss::Error` when a named key does not exist or is not made of numbers, when keys of different lengths cannot be lined up, or when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Values of z over a grid of x and y, as a wire grid.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto grid_data = pluss::kindle::Catalog({
-    "hour"_k = pluss::kindle::Stream(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0})),
-    "depth_m"_k = pluss::kindle::Stream(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0})),
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5})),
-});
+#include <iostream>
+#include <pluss/pl.h>
 
-auto chart = grid_data.plot3d().wireframe("hour", "depth_m", "temp_c");
-chart.show();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  data.plot3d().wireframe("x", "y", "z").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
 ```
 
-![Output of Example 1](img/wireframe-1.svg)
+Output
 
-Example 2. A different aggregation (`Max`) with a `Studio`-preset scene.
+```text
+saved chart.pdf
+```
+<!-- /example -->
 
+### Example 2
+
+Several z values fall in one cell of the grid; the operation combines them. Each operation in turn.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto grid_data = pluss::kindle::Catalog({
-    "hour"_k = pluss::kindle::Stream(pluss::make_series({0.0, 12.0, 0.0, 12.0, 0.0, 12.0})),
-    "depth_m"_k = pluss::kindle::Stream(pluss::make_series({10.0, 10.0, 20.0, 20.0, 30.0, 30.0})),
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 20.0, 15.0, 16.5, 12.0, 12.5})),
-});
+#include <iostream>
+#include <pluss/pl.h>
 
-pluss::table::Wireframe3DPlotOptions options;
-options.scene.preset = pluss::pl::flash::ScenePreset3D::Studio;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto chart = grid_data.plot3d().wireframe(
-    "hour", "depth_m", "temp_c", pluss::table::DataFrame::GroupOp::Max, options);
-chart.show();
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 0.0, 1.0}))},
+      {"y", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"z", Stream(pluss::make_series({1.0, 3.0, 2.0, 4.0, 6.0, 5.0, 7.0, 8.0, 9.0}))},
+  });
+  const std::vector<std::pair<std::string, pluss::table::GroupOp>> ops = {{"count", pluss::table::GroupOp::Count}, {"ndistinct", pluss::table::GroupOp::Ndistinct}, {"sum", pluss::table::GroupOp::Sum}, {"mean", pluss::table::GroupOp::Mean}, {"median", pluss::table::GroupOp::Median}, {"min", pluss::table::GroupOp::Min}, {"max", pluss::table::GroupOp::Max}, {"std", pluss::table::GroupOp::Std}, {"var", pluss::table::GroupOp::Var}, {"mode", pluss::table::GroupOp::Mode}};
+  for (const auto& [name, op] : ops) {
+    data.plot3d().wireframe("x", "y", "z", op).save_pdf(name + ".pdf");
+    std::cout << "saved " << name << ".pdf\n";
+  }
+  return 0;
+}
 ```
 
-![Output of Example 2](img/wireframe-2.svg)
+Output
 
-## Notes
+```text
+saved count.pdf
+saved ndistinct.pdf
+saved sum.pdf
+saved mean.pdf
+saved median.pdf
+saved min.pdf
+saved max.pdf
+saved std.pdf
+saved var.pdf
+saved mode.pdf
+```
+<!-- /example -->
 
-- All three keys must exist in the catalog — an unknown key throws
-  `"Catalog::plot3d().wireframe: unknown x key '<name>'"` (or `y`/`z`) before any tabelize
-  work runs.
-- Delegates to [`DataFramePlot3DAccessor::wireframe`](../dataframe-plot3d/wireframe.md)
-  after projecting to exactly the three requested keys — see
-  [`surface()`](surface.md)'s important callout for why the projection happens before
-  `tabelize()`.
-- Returns a `pluss::pl::Studio` — see
-  [`CatalogPlotAccessor::line`](../catalog-plot/line.md)'s important callout for how to view
-  or save the result.
+### Example 3
+
+The drawing settings through the table options.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  pluss::table::Wireframe3DPlotOptions options;
+  options.trace.line_width = 2.0F;
+  data.plot3d().wireframe("x", "y", "z", pluss::table::GroupOp::Mean, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+Each scene preset in turn.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  const std::vector<std::pair<std::string, pluss::pl::flash::ScenePreset3D>> presets = {{"survey", pluss::pl::flash::ScenePreset3D::Survey}, {"presentation", pluss::pl::flash::ScenePreset3D::Presentation}, {"studio", pluss::pl::flash::ScenePreset3D::Studio}, {"topology", pluss::pl::flash::ScenePreset3D::Topology}};
+  for (const auto& [name, preset] : presets) {
+    pluss::kindle::CatalogWireframe3DPlotOptions options;
+    options.wireframe.scene.preset = preset;
+    data.plot3d().wireframe("x", "y", "z", pluss::table::GroupOp::Mean, options).save_pdf(name + ".pdf");
+    std::cout << "saved " << name << ".pdf\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+saved survey.pdf
+saved presentation.pdf
+saved studio.pdf
+saved topology.pdf
+```
+<!-- /example -->
+
+### Example 5
+
+Each camera angle in turn.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  const std::vector<std::pair<std::string, pluss::pl::flash::CameraPreset3D>> cameras = {{"spatial", pluss::pl::flash::CameraPreset3D::Spatial}, {"top_down", pluss::pl::flash::CameraPreset3D::TopDown}, {"front", pluss::pl::flash::CameraPreset3D::Front}, {"side", pluss::pl::flash::CameraPreset3D::Side}, {"isometric", pluss::pl::flash::CameraPreset3D::Isometric}};
+  for (const auto& [name, camera] : cameras) {
+    pluss::kindle::CatalogWireframe3DPlotOptions options;
+    options.wireframe.scene.camera_preset = camera;
+    data.plot3d().wireframe("x", "y", "z", pluss::table::GroupOp::Mean, options).save_pdf(name + ".pdf");
+    std::cout << "saved " << name << ".pdf\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+saved spatial.pdf
+saved top_down.pdf
+saved front.pdf
+saved side.pdf
+saved isometric.pdf
+```
+<!-- /example -->
+
+### Example 6
+
+Each theme in turn.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  const std::vector<std::pair<std::string, pluss::pl::flash::ThemePreset3D>> themes = {{"paper", pluss::pl::flash::ThemePreset3D::Paper}, {"ocean", pluss::pl::flash::ThemePreset3D::Ocean}, {"slate", pluss::pl::flash::ThemePreset3D::Slate}, {"mist", pluss::pl::flash::ThemePreset3D::Mist}};
+  for (const auto& [name, theme] : themes) {
+    pluss::kindle::CatalogWireframe3DPlotOptions options;
+    options.wireframe.scene.theme = theme;
+    data.plot3d().wireframe("x", "y", "z", pluss::table::GroupOp::Mean, options).save_pdf(name + ".pdf");
+    std::cout << "saved " << name << ".pdf\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+saved paper.pdf
+saved ocean.pdf
+saved slate.pdf
+saved mist.pdf
+```
+<!-- /example -->
+
+### Example 7
+
+Grid lines, and exact camera angles that win over a preset.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  pluss::kindle::CatalogWireframe3DPlotOptions options;
+  options.wireframe.scene.grid_style = pluss::pl::GridStyle::MajorMinor;
+  options.wireframe.scene.camera = pluss::pl::flash::Camera3DOptions{};
+  options.wireframe.scene.camera->azimuth_deg = 30.0;
+  data.plot3d().wireframe("x", "y", "z", pluss::table::GroupOp::Mean, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 8
+
+The look of the shape: shading, lighting, material, line width and see-through.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  pluss::kindle::CatalogWireframe3DPlotOptions options;
+  options.wireframe.trace.shade = pluss::pl::ShadeMode::Smooth;
+  options.wireframe.trace.lighting = pluss::pl::LightingMode::Gouraud;
+  options.wireframe.trace.material = pluss::pl::MaterialProfile::Shiny;
+  options.wireframe.trace.line_width = 2.0F;
+  options.wireframe.trace.transparent = true;
+  data.plot3d().wireframe("x", "y", "z", pluss::table::GroupOp::Mean, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 9
+
+Every shape preset in turn.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  const std::vector<std::pair<std::string, pluss::pl::flash::TracePreset3D>> shapes = {{"path", pluss::pl::flash::TracePreset3D::Path}, {"cloud", pluss::pl::flash::TracePreset3D::Cloud}, {"surface", pluss::pl::flash::TracePreset3D::Surface}, {"wireframe", pluss::pl::flash::TracePreset3D::Wireframe}, {"spire", pluss::pl::flash::TracePreset3D::Spire}, {"volume", pluss::pl::flash::TracePreset3D::Volume}};
+  for (const auto& [name, shape] : shapes) {
+    pluss::kindle::CatalogWireframe3DPlotOptions options;
+    options.wireframe.trace.preset = shape;
+    data.plot3d().wireframe("x", "y", "z", pluss::table::GroupOp::Mean, options).save_pdf(name + ".pdf");
+    std::cout << "saved " << name << ".pdf\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+saved path.pdf
+saved cloud.pdf
+saved surface.pdf
+saved wireframe.pdf
+saved spire.pdf
+saved volume.pdf
+```
+<!-- /example -->
+
+### Example 10
+
+A ragged policy decides how keys of different lengths line up; a row without all three keys is left out.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+  });
+  pluss::kindle::CatalogWireframe3DPlotOptions options;
+  options.ragged = pluss::kindle::RaggedPolicy::defaults(pluss::kindle::OpClass::Pairwise);
+  data.plot3d().wireframe("x", "y", "z", pluss::table::GroupOp::Mean, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 11
+
+An error: a key must exist.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0}))},
+      {"y", Stream(pluss::make_series({0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0}))},
+      {"z", Stream(pluss::make_series({0.0, 1.0, 4.0, 1.0, 2.0, 5.0, 4.0, 5.0, 8.0}))},
+  });
+  try {
+    data.plot3d().wireframe("x", "y", "zzz").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "wireframe: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+wireframe: Catalog::plot3d().wireframe: unknown z key 'zzz'
+```
+<!-- /example -->
+
+### Example 12
+
+An error: a catalog declared without a value cannot be drawn.
+
+<!-- example: kindle/reference/catalog_plot3d/wireframe_12.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    none.plot3d().wireframe("x", "y", "z").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "wireframe: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+wireframe: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
-
-- [`CatalogPlot3DAccessor::surface`](surface.md): the identical grid construction, rendered
-  as a filled sheet instead of mesh edges.
-- [`DataFramePlot3DAccessor::wireframe`](../dataframe-plot3d/wireframe.md): the full
-  mechanics this method delegates to.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="surface.html">

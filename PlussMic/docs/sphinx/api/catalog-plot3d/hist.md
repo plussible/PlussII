@@ -5,148 +5,649 @@
 
 [Back to CatalogPlot3DAccessor API Reference](../../catalog_plot3d_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio CatalogPlot3DAccessor::hist(std::string_view x_key,
-                                               std::string_view y_key,
-                                               const pluss::table::Hist3DPlotOptions& options = {}) const
-
-pluss::pl::Studio CatalogPlot3DAccessor::hist(std::string_view x_key,
-                                               std::string_view y_key,
-                                               const CatalogHist3DPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::hist(std::string_view x_key, std::string_view y_key, const pluss::table::Hist3DPlotOptions& options = {}) const
+pluss::pl::Studio pluss::kindle::CatalogPlot3DAccessor::hist(std::string_view x_key, std::string_view y_key, const pluss::kindle::CatalogHist3DPlotOptions& options) const
 ```
 
 ## What It Does
 
-Builds a 2D-binned histogram over `(x_key, y_key)` and renders each bin's count (or, with
-`normalize = true`, density) as a 3D bar/surface/wireframe grid, depending on
-`Hist3DPlotOptions::as_surface`/`as_wireframe`. Reuses the same all-keys-reconciled-together
-alignment [`CatalogPlot3DAccessor::scatter`](scatter.md) uses, over just the two
-requested keys.
+Counts how often pairs of values of two keys occur and draws the counts in space.
 
 ## Parameters
 
-**x_key**, **y_key** (`std::string_view`, required)
+| Parameter | Meaning |
+|---|---|
+| `x_key / y_key` | The two keys that are counted together. |
+| `options` | Drawing settings, or the catalog settings that hold them. |
 
-The two keys binned into the 2D histogram grid.
+### Fields of `pluss::kindle::CatalogHist3DPlotOptions` (the drawing fields are those of `pluss::table::Hist3DPlotOptions`)
 
-**options** (`pluss::table::Hist3DPlotOptions` or `CatalogHist3DPlotOptions`)
-
-| Option | Default | Purpose |
-|---|---|---|
-| `bins_x` | 26 | Number of bins along x. |
-| `bins_y` | 20 | Number of bins along y. |
-| `normalize` | false | Show each cell as a share of the total. |
-| `smooth` | false | Smooth the binned grid. |
-| `smooth_passes` | 1 | Number of smoothing passes. |
-| `as_surface` | false | Draw a continuous surface. |
-| `as_wireframe` | false | Draw a wireframe; takes precedence over `as_surface`. |
-| `scene` | Pane defaults | Camera, theme, lighting, and grid settings. |
-| `trace` | Trace defaults | Trace shading and material settings. |
-| `align` | Inner | Reconciles the two keys before plotting. |
-| `align_by` | Auto | Chooses label or position matching. |
-| `pad_scalar` | 0 | Fill value when scalar padding is selected. |
-| `ragged` | unset | A full [ragged policy](../catalog/ragged.md). It comes before the three settings above; with it unset and those three at their defaults, the catalog's own policy applies. |
-
-Pass histogram settings through `Hist3DPlotOptions`; the Catalog wrapper also exposes the alignment settings directly.
-
-`bins_x`/`bins_y` set the grid resolution independently per axis. `normalize = true`
-switches the z-axis (and its label) from `"count"` to `"density"`. `smooth`/
-`smooth_passes` optionally blur the grid before rendering. `as_surface`/`as_wireframe`
-change the grid's render style; both `false` (the default) renders it as 3D bars.
-`align`/`align_by`/`pad_scalar` govern how `x_key`/`y_key` are reconciled — same
-`XYAlignMode`/`XYAlignBy` trio [`scatter()`](scatter.md) uses, defaulting to
-`Inner`.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `bins_x / bins_y` | ``std::int64_t`` | `26 / 20` | Intervals along each of the two keys. |
+| `normalize` | ``bool`` | `false` | True shows shares instead of counts. |
+| `smooth / smooth_passes` | ``bool` / `std::int64_t`` | `false / 1` | True blurs the counts, that many times. |
+| `as_surface / as_wireframe` | ``bool`` | `false` | Draw the counts as a surface, or as a wire grid, instead of bars. |
+| `scene` | ``pluss::table::Plot3DSceneOptions`` | `defaults` | The look of the whole scene: `preset` (`Survey`, `Presentation`, `Studio`, `Topology`), `theme` (`Paper`, `Ocean`, `Slate`, `Mist`), `camera_preset` (`Spatial`, `TopDown`, `Front`, `Side`, `Isometric`), `camera` (exact angles; wins over the preset), `lighting` (explicit lights), `grid_style` (`None`, `Major`, `MajorMinor`). Unset parts follow the preset. |
+| `trace` | ``pluss::table::Plot3DTraceOptions`` | `defaults` | The look of the drawn shape: `preset` (`Path`, `Cloud`, `Surface`, `Wireframe`, `Spire`, `Volume`), `shade` (`Faceted`, `Flat`, `Smooth`), `lighting` (`None`, `Flat`, `Gouraud`), `material` (`Default`, `Dull`, `Shiny`, `Metal`), `line_width`, `transparent`. |
+| `align` | ``pluss::table::XYAlignMode`` | `Inner` | How keys of different lengths are paired: `Strict` (the lengths must match), `Inner` (only positions all keys have) or `PadScalar` (shorter keys are padded with `pad_scalar`). |
+| `align_by` | ``pluss::table::XYAlignBy`` | `Auto` | Whether entries are paired by `Label`, by `Pos`ition, or `Auto`. |
+| `pad_scalar` | ``double`` | `0.0` | The pad value for `PadScalar`. |
+| `ragged` | ``std::optional<pluss::mic::Policy::Ragged>`` | `none` | How keys of different lengths line up, as for `Catalog::add`; unset uses the catalog's carried policy. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one 3D pane containing a single binned-grid trace, z-labeled `"count"` or
-    `"density"` depending on `normalize`.
+A `pluss::pl::Studio` holding the figure. Save it with `save_pdf` or display it with `show`.
 
-## Examples
+## Errors
 
-Example 1. Default options: a 2D-binned count grid over `temp_c`/`humidity`.
+Raises `pluss::Error` when a named key does not exist or is not made of numbers, when keys of different lengths cannot be lined up, or when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Counts of pairs of two keys, as bars in space.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto measurements = pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5, 23.0, 17.5, 24.0})),
-    "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0, 60.0, 65.0, 62.0, 58.0, 54.0, 50.0, 68.0})),
-});
+#include <iostream>
+#include <pluss/pl.h>
 
-auto chart = measurements.plot3d().hist("temp_c", "humidity");
-chart.show();
-```
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-![Output of Example 1](img/hist-1.svg)
-
-Example 2. `CatalogHist3DPlotOptions` with `normalize = true` and a coarser grid.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto measurements = pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5, 23.0, 17.5, 24.0})),
-    "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0, 60.0, 65.0, 62.0, 58.0, 54.0, 50.0, 68.0})),
-});
-
-pluss::kindle::CatalogHist3DPlotOptions options;
-options.hist.normalize = true;
-options.hist.bins_x = 10;
-options.hist.bins_y = 8;
-
-auto chart = measurements.plot3d().hist("temp_c", "humidity", options);
-chart.show();
-```
-
-The z-axis is now `"density"` instead of `"count"`, over a coarser `10 × 8` grid.
-
-![Output of Example 2](img/hist-2.svg)
-
-Example 3. An unknown key throws.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto measurements = pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0})),
-    "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0, 60.0, 65.0})),
-});
-
-try {
-  auto bad = measurements.plot3d().hist("nope", "humidity");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0, 6.0, 5.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+      {"size", Stream(pluss::make_series({5.0, 10.0, 15.0, 20.0, 25.0, 30.0}))},
+      {"heat", Stream(pluss::make_series({0.1, 0.4, 0.2, 0.9, 0.5, 0.7}))},
+  });
+  data.plot3d().hist("x", "y").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::plot3d().hist: unknown x key 'nope'
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 2
+
+Intervals, shares and smoothing through the table options.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0, 6.0, 5.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+      {"size", Stream(pluss::make_series({5.0, 10.0, 15.0, 20.0, 25.0, 30.0}))},
+      {"heat", Stream(pluss::make_series({0.1, 0.4, 0.2, 0.9, 0.5, 0.7}))},
+  });
+  pluss::table::Hist3DPlotOptions options;
+  options.bins_x = 6;
+  options.bins_y = 6;
+  options.normalize = true;
+  options.smooth = true;
+  options.smooth_passes = 2;
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `normalize` changes both the computed values and the z-axis label (`"count"` vs.
-  `"density"`).
-- `as_surface`/`as_wireframe` change render style but not the underlying binning.
-- Uses the same all-keys-reconciled-together alignment as
-  [`CatalogPlot3DAccessor::scatter`](scatter.md), over `x_key`/`y_key` only.
-- Returns a `pluss::pl::Studio` — see
-  [`CatalogPlotAccessor::line`](../catalog-plot/line.md)'s important callout for how to view
-  or save the result.
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+The counts as a surface.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0, 6.0, 5.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+      {"size", Stream(pluss::make_series({5.0, 10.0, 15.0, 20.0, 25.0, 30.0}))},
+      {"heat", Stream(pluss::make_series({0.1, 0.4, 0.2, 0.9, 0.5, 0.7}))},
+  });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.hist.as_surface = true;
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+The counts as a wire grid.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0, 6.0, 5.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+      {"size", Stream(pluss::make_series({5.0, 10.0, 15.0, 20.0, 25.0, 30.0}))},
+      {"heat", Stream(pluss::make_series({0.1, 0.4, 0.2, 0.9, 0.5, 0.7}))},
+  });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.hist.as_wireframe = true;
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 5
+
+The catalog settings with an own number of intervals.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0, 6.0, 5.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+      {"size", Stream(pluss::make_series({5.0, 10.0, 15.0, 20.0, 25.0, 30.0}))},
+      {"heat", Stream(pluss::make_series({0.1, 0.4, 0.2, 0.9, 0.5, 0.7}))},
+  });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.hist.bins_x = 8;
+  options.hist.bins_y = 8;
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 6
+
+Each scene preset in turn.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0, 6.0, 5.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+      {"size", Stream(pluss::make_series({5.0, 10.0, 15.0, 20.0, 25.0, 30.0}))},
+      {"heat", Stream(pluss::make_series({0.1, 0.4, 0.2, 0.9, 0.5, 0.7}))},
+  });
+  const std::vector<std::pair<std::string, pluss::pl::flash::ScenePreset3D>> presets = {{"survey", pluss::pl::flash::ScenePreset3D::Survey}, {"presentation", pluss::pl::flash::ScenePreset3D::Presentation}, {"studio", pluss::pl::flash::ScenePreset3D::Studio}, {"topology", pluss::pl::flash::ScenePreset3D::Topology}};
+  for (const auto& [name, preset] : presets) {
+    pluss::kindle::CatalogHist3DPlotOptions options;
+    options.hist.scene.preset = preset;
+    data.plot3d().hist("x", "y", options).save_pdf(name + ".pdf");
+    std::cout << "saved " << name << ".pdf\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+saved survey.pdf
+saved presentation.pdf
+saved studio.pdf
+saved topology.pdf
+```
+<!-- /example -->
+
+### Example 7
+
+Each camera angle in turn.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0, 6.0, 5.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+      {"size", Stream(pluss::make_series({5.0, 10.0, 15.0, 20.0, 25.0, 30.0}))},
+      {"heat", Stream(pluss::make_series({0.1, 0.4, 0.2, 0.9, 0.5, 0.7}))},
+  });
+  const std::vector<std::pair<std::string, pluss::pl::flash::CameraPreset3D>> cameras = {{"spatial", pluss::pl::flash::CameraPreset3D::Spatial}, {"top_down", pluss::pl::flash::CameraPreset3D::TopDown}, {"front", pluss::pl::flash::CameraPreset3D::Front}, {"side", pluss::pl::flash::CameraPreset3D::Side}, {"isometric", pluss::pl::flash::CameraPreset3D::Isometric}};
+  for (const auto& [name, camera] : cameras) {
+    pluss::kindle::CatalogHist3DPlotOptions options;
+    options.hist.scene.camera_preset = camera;
+    data.plot3d().hist("x", "y", options).save_pdf(name + ".pdf");
+    std::cout << "saved " << name << ".pdf\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+saved spatial.pdf
+saved top_down.pdf
+saved front.pdf
+saved side.pdf
+saved isometric.pdf
+```
+<!-- /example -->
+
+### Example 8
+
+Keys of different lengths: `Inner` keeps the positions all keys have.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0}))},
+      });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.align = pluss::table::XYAlignMode::Inner;
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 9
+
+`PadScalar` pads the shorter keys with a chosen number.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0}))},
+      });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.align = pluss::table::XYAlignMode::PadScalar;
+  options.pad_scalar = 0.0;
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 10
+
+`align_by` pairs entries by position.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0}))},
+      });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.align = pluss::table::XYAlignMode::Inner;
+  options.align_by = pluss::table::XYAlignBy::Pos;
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 11
+
+`align_by` pairs entries by label; every key must carry labels.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const pluss::table::Shelf labels(pluss::make_note({"p", "q", "r", "s"}));
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0})).with_label(labels)},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0})).with_label(labels)},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0})).with_label(labels)},
+  });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.align = pluss::table::XYAlignMode::Inner;
+  options.align_by = pluss::table::XYAlignBy::Label;
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 12
+
+An error: pairing by label needs labels on every key.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_12.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0}))},
+      });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.align = pluss::table::XYAlignMode::Inner;
+  options.align_by = pluss::table::XYAlignBy::Label;
+  try {
+    data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "label: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+label: Catalog::plot: label alignment requires labels on every plotted key
+```
+<!-- /example -->
+
+### Example 13
+
+An error: with `Strict` alignment keys of different lengths are refused.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_13.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0}))},
+      });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.align = pluss::table::XYAlignMode::Strict;
+  try {
+    data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "strict: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+strict: Catalog::plot3d().hist: key 'y' lacks rows the others have (domain Exact)
+```
+<!-- /example -->
+
+### Example 14
+
+A ragged policy that decides how keys of different lengths line up.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_14.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+  });
+  pluss::kindle::CatalogHist3DPlotOptions options;
+  options.ragged = pluss::kindle::RaggedPolicy::defaults(pluss::kindle::OpClass::Pairwise);
+  data.plot3d().hist("x", "y", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 15
+
+An error: a key must exist.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_15.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"y", Stream(pluss::make_series({2.0, 1.0, 4.0, 3.0, 6.0, 5.0}))},
+      {"z", Stream(pluss::make_series({1.0, 4.0, 2.0, 6.0, 3.0, 8.0}))},
+      {"size", Stream(pluss::make_series({5.0, 10.0, 15.0, 20.0, 25.0, 30.0}))},
+      {"heat", Stream(pluss::make_series({0.1, 0.4, 0.2, 0.9, 0.5, 0.7}))},
+  });
+  try {
+    data.plot3d().hist("x", "zzz").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "hist: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hist: Catalog::plot3d().hist: unknown y key 'zzz'
+```
+<!-- /example -->
+
+### Example 16
+
+An error: a catalog declared without a value cannot be drawn.
+
+<!-- example: kindle/reference/catalog_plot3d/hist_16.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    none.plot3d().hist("x", "y").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "hist: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hist: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
-
-- [`CatalogPlotAccessor::hist`](../catalog-plot/hist.md): the 1D per-key histogram this
-  method generalizes to a 2D grid.
-- [`CatalogPlot3DAccessor::surface`](surface.md)/[`wireframe`](wireframe.md): a different
-  kind of aggregated grid, built from an explicit `GroupOp` over a `z_key` rather than a
-  binned count.
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="line.html">

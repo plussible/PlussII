@@ -5,179 +5,357 @@
 
 [Back to CatalogPlotAccessor API Reference](../../catalog_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio CatalogPlotAccessor::hist(std::string_view key, std::int64_t bins = 20) const
-
-pluss::pl::Studio CatalogPlotAccessor::hist(pluss::RangeView<std::string_view> keys = {},
-                                             std::int64_t bins = 20) const
-
-pluss::pl::Studio CatalogPlotAccessor::hist(std::initializer_list<std::string_view> keys,
-                                             std::int64_t bins = 20) const
-
-pluss::pl::Studio CatalogPlotAccessor::hist(std::string_view key, const CatalogHistPlotOptions& options) const
-
-pluss::pl::Studio CatalogPlotAccessor::hist(pluss::RangeView<std::string_view> keys,
-                                             const CatalogHistPlotOptions& options) const
-
-pluss::pl::Studio CatalogPlotAccessor::hist(std::initializer_list<std::string_view> keys,
-                                             const CatalogHistPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::hist(std::string_view key, std::int64_t bins = 20) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::hist(std::initializer_list<std::string_view> keys, std::int64_t bins = 20) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::hist(std::string_view key, const pluss::kindle::CatalogHistPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::hist(pluss::RangeView<std::string_view> keys, const pluss::kindle::CatalogHistPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::hist(std::initializer_list<std::string_view> keys, const pluss::kindle::CatalogHistPlotOptions& options) const
 ```
 
 ## What It Does
 
-Draws one binned-count histogram trace per requested key, all overlaid on one pane (each
-key's own value distribution). Unlike `line()`/`step()`/`area()`/`bar()`, there is no x-axis
-resolution at all here — every histogram shares the same x-axis meaning ("value") and
-y-axis meaning ("count"), regardless of key count.
+Draws how the values of each chosen key are spread: counts per interval.
 
 ## Parameters
 
-**key** / **keys** (`std::string_view` / `pluss::RangeView<std::string_view>` /
-`std::initializer_list<std::string_view>`, `keys` defaults to `{}`)
+| Parameter | Meaning |
+|---|---|
+| `key / keys` | The key, or keys, whose values are drawn. |
+| `bins` | The number of intervals. |
+| `options` | Settings; see the fields below. |
 
-Same resolution as [`line()`](line.md): an empty `keys` takes the keys of the selection (`options.keys`, else the accessor's), or, with none set, every
-plottable (Series/Timeline/TimeIndex) key in the catalog; an explicitly named unknown
-key throws `"Catalog::plot().hist: unknown key '<name>'"`.
+### Fields of `pluss::kindle::CatalogHistPlotOptions`
 
-**bins** (`std::int64_t`, default `20`)
-
-Bin count, forwarded straight into a `CatalogHistPlotOptions{.bins = bins}`. Unlike
-`DataFrame::plot().hist()`, there is no ambiguity between "explicit 20" and "the
-accessor's own default" here — `Catalog::plot().hist()` never reads
-`options().default_bins` at all; `20` is simply this parameter's own default value.
-
-**options** (`CatalogHistPlotOptions`)
-
-### `CatalogHistPlotOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `bins` | `std::int64_t` | `20` |
-| `alpha` | `double` | `0.95` |
-| `line_width` | `double` | `1.0` |
-| `keys` | `KeySelection` | no knob set |
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `bins` | ``std::int64_t`` | `20` | Number of intervals. |
+| `alpha` | ``double`` | `0.95` | How opaque the drawing is, from 0 to 1. |
+| `line_width` | ``double`` | `1.0` | Thickness of the lines and outlines. |
+| `keys` | ``pluss::kindle::KeySelection`` | `all numeric keys` | Which keys are drawn when none are named: `all_keys`, `include_keys`, `exclude_keys`. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one pane containing one histogram trace per requested key.
+A `pluss::pl::Studio` holding the figure. Save it with `save_pdf` or display it with `show`.
 
-## Examples
+## Errors
 
-Example 1. A single key, default bin count (`20`).
+Raises `pluss::Error` when a named key does not exist or is not made of numbers, or when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One key.
+
+<!-- example: kindle/reference/catalog_plot/hist_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto weather = pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5, 17.5, 23.0, 19.0})),
-    "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0, 60.0, 65.0, 62.0, 58.0, 53.0, 66.0, 59.0})),
-    "pressure"_k = pluss::kindle::Stream(pluss::make_series({1005.0, 1008.0, 1010.0, 1009.0, 1012.0, 1004.0, 1013.0, 1007.0})),
-});
+#include <iostream>
+#include <pluss/pl.h>
 
-auto chart = weather.plot().hist("temp_c");
-chart.show();
-```
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-![Output of Example 1](img/hist-1.svg)
-
-Example 2. An explicit, smaller bin count.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto weather = pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5, 17.5, 23.0, 19.0})),
-});
-
-auto chart = weather.plot().hist("temp_c", 5);
-chart.show();
-```
-
-![Output of Example 2](img/hist-2.svg)
-
-Example 3. Multiple keys via a brace-init list, default bin count, all overlaid on the same
-pane.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto weather = pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5, 17.5, 23.0, 19.0})),
-    "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0, 60.0, 65.0, 62.0, 58.0, 53.0, 66.0, 59.0})),
-    "pressure"_k = pluss::kindle::Stream(pluss::make_series({1005.0, 1008.0, 1010.0, 1009.0, 1012.0, 1004.0, 1013.0, 1007.0})),
-});
-
-auto chart = weather.plot().hist({"temp_c", "humidity", "pressure"});
-chart.show();
-```
-
-![Output of Example 3](img/hist-3.svg)
-
-Example 4. An explicit `CatalogHistPlotOptions`, tuning bin count, opacity, and stroke width, on a
-`RangeView`-supplied key list.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto weather = pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5, 17.5, 23.0, 19.0})),
-    "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0, 60.0, 65.0, 62.0, 58.0, 53.0, 66.0, 59.0})),
-});
-
-std::vector<std::string_view> keys{"temp_c", "humidity"};
-pluss::kindle::CatalogHistPlotOptions hist_options;
-hist_options.bins = 8;
-hist_options.alpha = 0.7;
-hist_options.line_width = 1.5;
-
-auto chart = weather.plot().hist(keys, hist_options);
-chart.show();
-```
-
-![Output of Example 4](img/hist-4.svg)
-
-Example 5. An unknown key throws.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto weather = pluss::kindle::Catalog({
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5})),
-});
-
-try {
-  auto bad = weather.plot().hist("nope");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().hist("a").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::plot().hist: unknown key 'nope'
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 2
+
+One key with a chosen number of intervals.
+
+<!-- example: kindle/reference/catalog_plot/hist_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().hist("a", 10).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- An empty `keys` selects every plottable key in the catalog, the same rule
-  [`line()`](line.md) uses — an explicitly named unknown key throws instead.
-- `bins` has no accessor-level default the way `DataFrame::plot().hist()`'s does — `20` here
-  is just this parameter's own default value, not read from `options().default_bins`.
-- Every requested key's histogram is drawn on the same pane, sharing one `"value"`/`"count"`
-  axis pair — there's no per-key axis story the way `line()`/`step()`/`area()`/`bar()` have.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+Several keys, as a braced list.
+
+<!-- example: kindle/reference/catalog_plot/hist_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().hist({"a", "b"}).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+Several keys with a chosen number of intervals.
+
+<!-- example: kindle/reference/catalog_plot/hist_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().hist({"a", "b"}, 10).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 5
+
+One key with settings.
+
+<!-- example: kindle/reference/catalog_plot/hist_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogHistPlotOptions options;
+  options.bins = 8;
+  options.alpha = 0.6;
+  options.line_width = 2.0;
+  data.plot().hist("a", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 6
+
+Several keys with settings: a vector.
+
+<!-- example: kindle/reference/catalog_plot/hist_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  const std::vector<std::string_view> ys = {"a", "b"};
+  pluss::kindle::CatalogHistPlotOptions options;
+  options.alpha = 0.5;
+  data.plot().hist(ys, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 7
+
+Several keys with settings: a braced list.
+
+<!-- example: kindle/reference/catalog_plot/hist_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogHistPlotOptions options;
+  options.alpha = 0.5;
+  data.plot().hist({"a", "b"}, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a key must exist.
+
+<!-- example: kindle/reference/catalog_plot/hist_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  try {
+    data.plot().hist("zzz").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "hist: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hist: Catalog::plot().hist: unknown key 'zzz'
+```
+<!-- /example -->
+
+### Example 9
+
+An error: a catalog declared without a value cannot be drawn.
+
+<!-- example: kindle/reference/catalog_plot/hist_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    none.plot().hist("a").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "hist: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hist: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
-
-- [`CatalogPlotAccessor::density`](density.md): the same per-key distribution idea, as a
-  smoothed density curve instead of binned counts.
-- [`CatalogPlotAccessor::line`](line.md): the canonical explanation of this accessor's
-  shared mechanics.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="density.html">

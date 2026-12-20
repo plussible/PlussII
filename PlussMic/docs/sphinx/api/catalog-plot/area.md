@@ -5,179 +5,792 @@
 
 [Back to CatalogPlotAccessor API Reference](../../catalog_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio CatalogPlotAccessor::area() const
-
-pluss::pl::Studio CatalogPlotAccessor::area(const CatalogAreaPlotOptions& options) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::string_view x_key, const CatalogAreaPlotOptions& options) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::string_view y_key) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(pluss::RangeView<std::string_view> y_keys) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::initializer_list<std::string_view> y_keys) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::string_view x_key, std::string_view y_key) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::string_view x_key, pluss::RangeView<std::string_view> y_keys) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::string_view x_key, std::initializer_list<std::string_view> y_keys) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::string_view x_key, std::string_view y_key, const CatalogAreaPlotOptions& options) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::string_view x_key, pluss::RangeView<std::string_view> y_keys, const CatalogAreaPlotOptions& options) const
-
-pluss::pl::Studio CatalogPlotAccessor::area(std::string_view x_key, std::initializer_list<std::string_view> y_keys, const CatalogAreaPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area() const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(const pluss::kindle::CatalogAreaPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::string_view x_key, const pluss::kindle::CatalogAreaPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(pluss::RangeView<std::string_view> y_keys, const pluss::kindle::CatalogAreaPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::initializer_list<std::string_view> y_keys, const pluss::kindle::CatalogAreaPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::string_view y_key) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(pluss::RangeView<std::string_view> y_keys) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::initializer_list<std::string_view> y_keys) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::string_view x_key, std::string_view y_key) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::string_view x_key, pluss::RangeView<std::string_view> y_keys) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::string_view x_key, std::initializer_list<std::string_view> y_keys) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::string_view x_key, std::string_view y_key, const pluss::kindle::CatalogAreaPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::string_view x_key, pluss::RangeView<std::string_view> y_keys, const pluss::kindle::CatalogAreaPlotOptions& options) const
+pluss::pl::Studio pluss::kindle::CatalogPlotAccessor::area(std::string_view x_key, std::initializer_list<std::string_view> y_keys, const pluss::kindle::CatalogAreaPlotOptions& options) const
 ```
 
 ## What It Does
 
-Exactly [`line()`](line.md)'s shape — one trace per y-key over a shared x-axis — filled down
-to zero instead of drawn as a bare line. Every mechanic on this page (x-axis resolution, the
-empty-`y_keys` default, the independent-per-key-axis gotcha with multiple keys and no shared
-`x_key`, the `Studio`-return/no-`cout` behavior) is identical to `line()` — see that page for
-the full explanation; only what's specific to `area()` is repeated here.
-
-## Argument order and which keys are drawn
-
-The order is **x first, then y**: `area("day", "temp_c")` puts `day` on the x-axis; `area("day", {"temp_c",
-"humidity"})` draws two traces against `day`; a single key, `area("temp_c")`, is a y key drawn against the
-record labels. With no y key named, the keys come from a key selection (`all_keys`, `include_keys` or `exclude_keys`) in the `keys` field of
-`CatalogAreaPlotOptions`, else the accessor-level selection passed to `Catalog::plot(keys)`, else every numeric key. Names in
-the call win over both, and a plot's own selection wins over the accessor's. See [Selecting keys](line.md#selecting-keys)
-for the knobs, the precedence, the examples and the errors.
+Draws each chosen key as a line with the region under it filled.
 
 ## Parameters
 
-**y_key** / **y_keys** (`std::string_view` / `pluss::RangeView<std::string_view>` /
-`std::initializer_list<std::string_view>`, `y_keys` defaults to `{}`)
+| Parameter | Meaning |
+|---|---|
+| `x_key` | The key drawn along the horizontal axis; without it, the position of each entry. |
+| `y_key / y_keys` | The key, or keys, drawn; without them every numeric key. |
+| `options` | Settings for this chart; see the fields below. |
 
-Same resolution as [`line()`](line.md).
+### Fields of `pluss::kindle::CatalogAreaPlotOptions`
 
-**x_key** (`std::optional<std::string_view>`, default `std::nullopt`)
-
-Same three-step resolution as [`line()`](line.md).
-
-**options** (`CatalogAreaPlotOptions`)
-
-### `CatalogAreaPlotOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `alpha` | `double` | `0.88` |
-| `line_width` | `double` | `1.3` |
-| `align` | `XYAlignOptions` | default constructed |
-| `keys` | `KeySelection` | no knob set |
-
-Note the higher default `alpha` (`0.88` vs. `line()`'s `1.0`) — a filled area reads
-better slightly translucent than fully opaque. `align` controls how a mismatched-length
-explicit `x_key`/y-key pair is reconciled — see
-[`line()`](line.md) for the full explanation.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `alpha` | ``double`` | `0.88` | How opaque the drawing is, from 0 to 1. |
+| `line_width` | ``double`` | `1.3` | Thickness of the lines and outlines. |
+| `align` | ``pluss::table::XYAlignOptions`` | `Strict` | How keys of different lengths are paired with the x values. `mode` is `Strict` (the lengths must match), `Inner` (only positions both have) or `PadScalar` (the shorter key is padded with `pad_scalar`); `align_by` is `Auto`, `Label` or `Pos`. |
+| `keys` | ``pluss::kindle::KeySelection`` | `all numeric keys` | Which keys are drawn when none are named: `all_keys`, `include_keys`, `exclude_keys`. |
+| `ragged` | ``std::optional<pluss::mic::Policy::Ragged>`` | `none` | How keys of different lengths line up, as for `Catalog::add`; unset uses the catalog's carried policy. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one pane containing one filled-area trace per requested y-key.
+A `pluss::pl::Studio` holding the figure. Save it with `save_pdf` or display it with `show`.
 
-## Examples
+## Errors
 
-Example 1. Explicit x-key, single y-key.
+Raises `pluss::Error` when a named key does not exist or is not made of numbers, when keys of different lengths cannot be lined up under the `align` setting, or when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Every numeric key is drawn against the position.
+
+<!-- example: kindle/reference/catalog_plot/area_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto weather = pluss::kindle::Catalog({
-    "day"_k = pluss::kindle::Stream(pluss::make_note({"Mon", "Tue", "Wed", "Thu", "Fri"})),
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5})),
-    "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0, 60.0, 65.0, 62.0, 58.0})),
-});
+#include <iostream>
+#include <pluss/pl.h>
 
-auto chart = weather.plot().area("day", "temp_c");
-chart.show();
-```
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-![Output of Example 1](img/area-1.svg)
-
-Example 2. Multiple y-keys via a `RangeView`, same shared x-key.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto weather = pluss::kindle::Catalog({
-    "day"_k = pluss::kindle::Stream(pluss::make_note({"Mon", "Tue", "Wed", "Thu", "Fri"})),
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5})),
-    "humidity"_k = pluss::kindle::Stream(pluss::make_series({55.0, 60.0, 65.0, 62.0, 58.0})),
-});
-
-std::vector<std::string_view> y_names{"temp_c", "humidity"};
-auto chart = weather.plot().area("day", y_names);
-chart.show();
-```
-
-![Output of Example 2](img/area-2.svg)
-
-Example 3. An explicit `CatalogAreaPlotOptions`, lowering opacity further.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto weather = pluss::kindle::Catalog({
-    "day"_k = pluss::kindle::Stream(pluss::make_note({"Mon", "Tue", "Wed", "Thu", "Fri"})),
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5})),
-});
-
-pluss::kindle::CatalogAreaPlotOptions area_options;
-area_options.alpha = 0.4;
-area_options.line_width = 2.0;
-
-auto chart = weather.plot().area("day", "temp_c", area_options);
-chart.show();
-```
-
-![Output of Example 3](img/area-3.svg)
-
-Example 4. An unknown key throws.
-
-```cpp
-using namespace pluss::kindle::literals;
-
-auto weather = pluss::kindle::Catalog({
-    "day"_k = pluss::kindle::Stream(pluss::make_note({"Mon", "Tue", "Wed", "Thu", "Fri"})),
-    "temp_c"_k = pluss::kindle::Stream(pluss::make_series({18.0, 19.5, 21.0, 20.0, 22.5})),
-});
-
-try {
-  auto bad = weather.plot().area("nonexistent");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().area().save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::plot().area: unknown key 'nonexistent'
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 2
+
+One key against the position.
+
+<!-- example: kindle/reference/catalog_plot/area_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().area("a").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every mechanic besides the fill and the higher default `alpha` is shared with
-  [`line()`](line.md) — see that page for the full x-axis resolution and multi-key gotchas.
-- Returns a `pluss::pl::Studio` — see [`line()`](line.md)'s important callout for how to
-  view or save the result.
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+One key against another key.
+
+<!-- example: kindle/reference/catalog_plot/area_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().area("x", "a").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+One key against another key, with settings.
+
+<!-- example: kindle/reference/catalog_plot/area_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.alpha = 0.6;
+  data.plot().area("x", "a", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 5
+
+Several keys, as a braced list.
+
+<!-- example: kindle/reference/catalog_plot/area_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().area({"a", "b"}).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 6
+
+Several keys, as a vector.
+
+<!-- example: kindle/reference/catalog_plot/area_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  const std::vector<std::string_view> ys = {"a", "b"};
+  data.plot().area(ys).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 7
+
+Several keys against an x key, as a braced list.
+
+<!-- example: kindle/reference/catalog_plot/area_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().area("x", {"a", "b"}).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 8
+
+Several keys against an x key, as a vector.
+
+<!-- example: kindle/reference/catalog_plot/area_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  const std::vector<std::string_view> ys = {"a", "b"};
+  data.plot().area("x", ys).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 9
+
+Several keys against an x key, with settings.
+
+<!-- example: kindle/reference/catalog_plot/area_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  const std::vector<std::string_view> ys = {"a", "b"};
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.alpha = 0.6;
+  data.plot().area("x", ys, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 10
+
+Several keys with settings: a braced list.
+
+<!-- example: kindle/reference/catalog_plot/area_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.alpha = 0.6;
+  data.plot().area({"a", "b"}, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 11
+
+Several keys with settings: a vector.
+
+<!-- example: kindle/reference/catalog_plot/area_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  const std::vector<std::string_view> ys = {"a", "b"};
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.alpha = 0.6;
+  data.plot().area(ys, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 12
+
+An x key with settings; the other keys are drawn against it.
+
+<!-- example: kindle/reference/catalog_plot/area_12.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.alpha = 0.6;
+  data.plot().area("x", options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 13
+
+Settings alone: opacity and thickness.
+
+<!-- example: kindle/reference/catalog_plot/area_13.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.alpha = 0.5;
+  options.line_width = 3.0;
+  data.plot().area(options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 14
+
+Choose the keys through the settings: include, exclude or all.
+
+<!-- example: kindle/reference/catalog_plot/area_14.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::KeySelection chosen;
+  chosen.exclude_keys = {"x"};
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.keys = chosen;
+  data.plot().area(options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 15
+
+Keys of different lengths: `Inner` keeps the positions both have.
+
+<!-- example: kindle/reference/catalog_plot/area_15.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.align.mode = pluss::table::XYAlignMode::Inner;
+  data.plot().area("x", {"a", "b"}, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 16
+
+`PadScalar` pads the shorter key with a chosen number.
+
+<!-- example: kindle/reference/catalog_plot/area_16.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.align.mode = pluss::table::XYAlignMode::PadScalar;
+  options.align.pad_scalar = 0.0;
+  data.plot().area("x", {"a", "b"}, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 17
+
+An error: with the default `Strict` alignment, keys of different lengths are refused.
+
+<!-- example: kindle/reference/catalog_plot/area_17.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0}))},
+  });
+  try {
+    data.plot().area("x", {"a", "b"}).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "strict: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+strict: Catalog::plot().area: key 'b' lacks rows the others have (domain Exact)
+```
+<!-- /example -->
+
+### Example 18
+
+`align_by` chooses how entries are paired: by `Label`, by `Pos`ition or `Auto`.
+
+<!-- example: kindle/reference/catalog_plot/area_18.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.align.mode = pluss::table::XYAlignMode::Inner;
+  options.align.align_by = pluss::table::XYAlignBy::Pos;
+  data.plot().area("x", {"a", "b"}, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 19
+
+A ragged policy decides how keys of different lengths line up; here the missing entries are left out.
+
+<!-- example: kindle/reference/catalog_plot/area_19.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::CatalogAreaPlotOptions options;
+  options.ragged = pluss::kindle::RaggedPolicy::defaults(pluss::kindle::OpClass::Pairwise);
+  data.plot().area("x", {"a", "b"}, options).save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 20
+
+An error: a key must exist.
+
+<!-- example: kindle/reference/catalog_plot/area_20.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  try {
+    data.plot().area("zzz").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "area: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+area: Catalog::plot().area: unknown key 'zzz'
+```
+<!-- /example -->
+
+### Example 21
+
+An error: a catalog declared without a value cannot be drawn.
+
+<!-- example: kindle/reference/catalog_plot/area_21.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    none.plot().area().save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "area: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+area: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogPlotAccessor::line`](line.md): the canonical explanation of this accessor's
-  shared mechanics.
-- [`CatalogPlotAccessor::step`](step.md): a step-function variant of the same shape.
-
 <div class="pluss-inline-prev-next">
-  <a class="next-link" href="auto_plot.html">
+  <a class="next-link" href="area_stacked.html">
     <span class="label">Next</span>
-    <span class="title">auto_plot</span>
+    <span class="title">area_stacked</span>
   </a>
 </div>
