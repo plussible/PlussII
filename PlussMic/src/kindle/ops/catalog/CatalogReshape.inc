@@ -186,6 +186,7 @@ Catalog Catalog::insert(std::int64_t key_index, std::string key, const Stream& v
 Catalog Catalog::place(std::string key, const Stream& value, std::string_view anchor_key, bool after) const try {
   PLUSS_CHECK(defined(), "Catalog::place: undefined handle");
   PLUSS_CHECK(value.defined(), "Catalog::place: stream is undefined");
+  PLUSS_CHECK(contains(anchor_key), "Catalog::place: unknown anchor key '" + std::string(anchor_key) + "'");
   const auto order = key_order_frame(*this).place(key, Shelf(pluss::make_series(std::vector<std::int64_t>{-1})),
                                                   anchor_key, after);
   return catalog_in_key_order(*this, order, key, &value);
@@ -195,6 +196,8 @@ Catalog Catalog::place(std::string key, const Stream& value, std::string_view an
 
 Catalog Catalog::place(std::string_view key, std::string_view anchor_key, bool after) const try {
   PLUSS_CHECK(defined(), "Catalog::place: undefined handle");
+  PLUSS_CHECK(contains(key), "Catalog::place: unknown key '" + std::string(key) + "'");
+  PLUSS_CHECK(contains(anchor_key), "Catalog::place: unknown anchor key '" + std::string(anchor_key) + "'");
   return catalog_in_key_order(*this, key_order_frame(*this).place(key, anchor_key, after));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Catalog");

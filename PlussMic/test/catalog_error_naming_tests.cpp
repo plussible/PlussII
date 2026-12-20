@@ -96,3 +96,10 @@ TEST_CASE("an error names the Catalog call that was made", "[catalog][errors]") 
   CHECK(message_of([&] { (void)data.rename("height", "tall"); }).rfind("Catalog::rename:", 0) == 0);
   CHECK(message_of([&] { (void)data.tally(std::vector<std::string_view>{"height"}); }).find("unknown key 'height'") != std::string::npos);
 }
+
+TEST_CASE("place names a missing anchor as a key", "[catalog][errors]") {
+  const auto data = Catalog({{"a", Stream(pluss::make_series({1.0}))}, {"b", Stream(pluss::make_series({2.0}))}});
+  CHECK(message_of([&] { (void)data.place("b", "height"); }).find("unknown anchor key 'height'") != std::string::npos);
+  CHECK(message_of([&] { (void)data.place("c", Stream(pluss::make_series({3.0})), "height"); }).find("unknown anchor key 'height'") != std::string::npos);
+  CHECK(data.place("b", "a").keys() == std::vector<std::string>({"b", "a"}));
+}

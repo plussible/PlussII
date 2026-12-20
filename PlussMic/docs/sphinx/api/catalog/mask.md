@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::mask
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,48 +7,70 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::mask(const Stream& bool_mask, pluss::RangeView<std::string_view> keys = {})
+pluss::kindle::Catalog pluss::kindle::Catalog::mask(const pluss::kindle::Stream& bool_mask, pluss::msharp::RangeView::Of<std::string_view> keys = {}) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Makes the entries missing where a flag is true; the others stay. The catalog keeps its shape.
 
 ## Parameters
 
-**bool_mask**
-
-Boolean row mask. `true` keeps or rewrites the corresponding row, while `false` leaves it out or leaves the original value unchanged depending on the method.
-
-**keys**
-
-Collection of slot or stream names to keep, drop, or rewrite together.
+| Parameter | Meaning |
+|---|---|
+| `bool_mask` | A Bool stream with one flag per entry; true blanks the entry. |
+| `keys` | The keys to blank; without them every key. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+## Practical Examples
 
-auto out = ct.mask();
-```
+### Example 1
 
-### Output
+Blank the entries where the flag is true.
 
-```text
-The call completes and returns the contract described under Output.
-```
+<!-- example: kindle/reference/catalog/mask_1.cpp -->
+<!-- /example -->
 
+### Example 2
+
+Only some keys.
+
+<!-- example: kindle/reference/catalog/mask_2.cpp -->
+<!-- /example -->
+
+### Example 3
+
+A flag that is all false changes nothing.
+
+<!-- example: kindle/reference/catalog/mask_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: the flag needs one entry per row.
+
+<!-- example: kindle/reference/catalog/mask_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/mask_5.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`where`](where.md): keep only the flagged rows
+- [`replace`](replace.md): replace values
+- [`put`](put.md): write values where a flag is true
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="map_.html">

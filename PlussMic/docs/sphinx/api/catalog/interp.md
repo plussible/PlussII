@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::interp
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,48 +7,76 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::interp(pluss::RangeView<std::string_view> keys = {}, std::int64_t limit = -1)
+pluss::kindle::Catalog pluss::kindle::Catalog::interp(pluss::msharp::RangeView::Of<std::string_view> keys = {}, std::int64_t limit = -1) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Fills missing numbers by drawing a straight line between the present values on each side of a gap.
 
 ## Parameters
 
-**keys**
-
-Collection of slot or stream names to keep, drop, or rewrite together.
-
-**limit**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `keys` | The keys to fill; without them every key. |
+| `limit` | The most missing values to fill in one gap; -1 (default) fills them all. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+## Practical Examples
 
-auto out = ct.interp();
-```
+### Example 1
 
-### Output
+Fill missing values on a straight line between the present neighbours.
 
-```text
-The call completes and returns the contract described under Output.
-```
+<!-- example: kindle/reference/catalog/interp_1.cpp -->
+<!-- /example -->
 
+### Example 2
+
+`limit` fills at most that many in a row.
+
+<!-- example: kindle/reference/catalog/interp_2.cpp -->
+<!-- /example -->
+
+### Example 3
+
+Only some keys.
+
+<!-- example: kindle/reference/catalog/interp_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+A gap at the start or end has no neighbour on one side and stays missing.
+
+<!-- example: kindle/reference/catalog/interp_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: a named key must exist.
+
+<!-- example: kindle/reference/catalog/interp_5.cpp -->
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/interp_6.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`ffill`](ffill.md): carry the last value forward
+- [`fillnull`](fillnull.md): fill with one value
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="insert.html">

@@ -5,129 +5,82 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Catalog Catalog::drop(std::string_view field_name) const
-Catalog Catalog::drop(std::span<const std::string_view> field_names) const
-Catalog Catalog::drop(std::initializer_list<std::string_view> field_names) const
-Catalog Catalog::drop(const std::vector<std::string>& field_names) const
+pluss::kindle::Catalog pluss::kindle::Catalog::drop(std::string_view field_name) const
+pluss::kindle::Catalog pluss::kindle::Catalog::drop(std::span<const std::string_view> field_names) const
+pluss::kindle::Catalog pluss::kindle::Catalog::drop(const std::vector<std::string>& field_names) const
+pluss::kindle::Catalog pluss::kindle::Catalog::drop(const NameRange& field_names) const  pluss::detail::with_name_span(field_names, [&](auto names)  drop(names); })
+pluss::kindle::Catalog pluss::kindle::Catalog::drop(std::initializer_list<std::string_view> keys) const
 ```
 
 ## What It Does
 
-Removes the named stream(s), keeping every other stream. The remaining streams preserve
-their original relative order. To keep *only* specific names, project them first with
-[`keys(...)`](keys.md).
-
-```{important} Every requested key must exist
-`drop()` throws immediately if any requested name isn't present in the catalog — it never
-silently ignores an unknown name.
-```
+Removes keys, keeping the others in their order.
 
 ## Parameters
 
-**field_name** (`std::string_view`)
-
-A single stream name to remove.
-
-**field_names** (`std::span<const std::string_view>` / `std::initializer_list<std::string_view>` /
-`const std::vector<std::string>&`)
-
-Several stream names to remove at once.
+| Parameter | Meaning |
+|---|---|
+| `field_name, field_names, keys` | The key, or keys, to remove. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with the named stream(s) removed, everything else in its original order.
+A new `Catalog` without those keys. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Drop a single stream by name.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
+## Practical Examples
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-    "city"_k   = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+### Example 1
 
-auto out = ct.drop("metric");
-std::cout << out;
-```
+Remove one key.
 
-### Output
+<!-- example: kindle/reference/catalog/drop_1.cpp -->
+<!-- /example -->
 
-```text
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [id, city]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
-city                     | Note         | Note             | 3       | [Accra, Tema, Kumasi]                            
-========================================================================================================================
-```
+### Example 2
 
-Example 2. Drop several streams at once, inline.
+Remove several keys.
 
-```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-    "city"_k   = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+<!-- example: kindle/reference/catalog/drop_2.cpp -->
+<!-- /example -->
 
-auto out = ct.drop({"metric", "city"});
-std::cout << out;
-```
+### Example 3
 
-### Output
+A vector of names works the same way.
 
-```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
-========================================================================================================================
-```
+<!-- example: kindle/reference/catalog/drop_3.cpp -->
+<!-- /example -->
 
-Example 3. Dropping an unknown key throws.
+### Example 4
 
-```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+A vector of strings too.
 
-try {
-  auto out = ct.drop("zzz");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
-}
-```
+<!-- example: kindle/reference/catalog/drop_4.cpp -->
+<!-- /example -->
 
-### Output
+### Example 5
 
-```text
-Catalog::drop: unknown key 'zzz'
-```
+An error: every name must be a key.
 
-## Notes
+<!-- example: kindle/reference/catalog/drop_5.cpp -->
+<!-- /example -->
 
-- Every requested name must exist — see the important callout above.
-- The remaining streams keep their original relative order.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/drop_6.cpp -->
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::keys`](keys.md): keep only the named streams instead of dropping them.
-- [`Catalog::has`](has.md): check a name's existence before dropping it.
+- [`keys`](keys.md): keep the ones named
+- [`rename`](rename.md): change names
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="div.html">

@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::map_
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,52 +7,53 @@
 ## Signature
 
 ```cpp
-Catalog& Catalog::map_(const std::function<Stream(const Stream&)>& fn)
+pluss::kindle::Catalog& pluss::kindle::Catalog::map_(const std::function<pluss::kindle::Stream(const pluss::kindle::Stream&)>& fn)
 ```
 
 ## What It Does
 
-Applies the same function to every stream in place.
+Applies a function to every key in place, like `map` but changing this catalog and returning it.
 
 ## Parameters
 
-**fn**
-
-Callback function used by this overload. The callable signature shown in the type tells you what input is provided and what you must return.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function from a `Stream` to a `Stream`, called once for each key. |
 
 ## Returns
 
-`Catalog&`
-    Value produced by this call.
+A reference to this catalog.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+## Practical Examples
 
-ct.map_([](const pluss::kindle::Stream& s) { return s.kind() == pluss::kindle::StreamKind::Series ? s.clip(0.0, 25.0) : s; });
-```
+### Example 1
 
-### Output
+Change the catalog in place.
 
-```text
-ct.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
+<!-- example: kindle/reference/catalog/map__1.cpp -->
+<!-- /example -->
 
-out.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
-```
+### Example 2
 
+The call returns the catalog, so it chains.
+
+<!-- example: kindle/reference/catalog/map__2.cpp -->
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/map__3.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`map`](map.md): a new catalog instead
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="map.html">

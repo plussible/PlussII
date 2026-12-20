@@ -1,136 +1,89 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::assign
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Catalog Catalog::assign(pluss::RangeView<std::pair<std::string, Stream>> assignments)
-
-Catalog Catalog::assign(std::initializer_list<NamedStream> assignments)
-
-Catalog Catalog::assign(std::initializer_list<std::pair<std::string_view, Stream>> assignments)
-
-Catalog Catalog::assign(std::string_view key, const std::function<Stream(const Catalog&)>& expr)
-
-Catalog Catalog::assign(std::string_view key, const Stream& value)
+pluss::kindle::Catalog pluss::kindle::Catalog::assign(std::string_view key, const pluss::kindle::Stream& value) const
+pluss::kindle::Catalog pluss::kindle::Catalog::assign(std::string_view key, const std::function<pluss::kindle::Stream(const pluss::kindle::Catalog&)>& expr) const
+pluss::kindle::Catalog pluss::kindle::Catalog::assign(pluss::msharp::RangeView::Of<std::pair<std::string, pluss::kindle::Stream>> assignments) const
+pluss::kindle::Catalog pluss::kindle::Catalog::assign(std::initializer_list<std::pair<std::string_view, pluss::kindle::Stream>> assignments) const
+pluss::kindle::Catalog pluss::kindle::Catalog::assign(std::initializer_list<NamedStream> assignments) const
 ```
 
 ## What It Does
 
-Adds, replaces, filters, or rewrites part of the current object while preserving the surrounding alignment model. Methods ending with `_` perform the change in place.
+Gives a catalog with keys added or replaced. The original is unchanged; for in-place writing use `set`.
 
 ## Parameters
 
-**assignments**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**key**
-
-Name of the target slot or stream.
-
-**expr**
-
-Callback function used by this overload. The callable signature shown in the type tells you what input is provided and what you must return.
-
-**value**
-
-Replacement, fill, or write value used by mutation-style methods such as `put(...)`, `fillnull(...)`, or `replace(...)`.
+| Parameter | Meaning |
+|---|---|
+| `key` | The key to add or replace. |
+| `value` | The stream to store under it. |
+| `expr` | A function from the catalog to the stream, so the new key can be computed from the others. |
+| `assignments` | Several keys at once: name and stream pairs. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+## Practical Examples
 
-auto out = ct.assign();
-```
+### Example 1
 
-### Output
+Add a key from a stream.
 
-```text
-The call completes and returns the contract described under Output.
-```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- example: kindle/reference/catalog/assign_1.cpp -->
+<!-- /example -->
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+### Example 2
 
-auto out = ct.assign();
-```
+Add a key computed from the whole catalog.
 
-### Output
+<!-- example: kindle/reference/catalog/assign_2.cpp -->
+<!-- /example -->
 
-```text
-The call completes and returns the contract described under Output.
-```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+### Example 3
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+Several keys at once.
 
-auto out = ct.assign();
-```
+<!-- example: kindle/reference/catalog/assign_3.cpp -->
+<!-- /example -->
 
-### Output
+### Example 4
 
-```text
-The call completes and returns the contract described under Output.
-```
-Example 4. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+An existing key is replaced, where it is.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+<!-- example: kindle/reference/catalog/assign_4.cpp -->
+<!-- /example -->
 
-auto out = ct.assign();
-```
+### Example 5
 
-### Output
+Keys keep their own lengths; nothing is padded.
 
-```text
-The call completes and returns the contract described under Output.
-```
-Example 5. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- example: kindle/reference/catalog/assign_5.cpp -->
+<!-- /example -->
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+### Example 6
 
-auto out = ct.assign();
-```
+An error: a catalog declared without a value cannot be used.
 
-### Output
+<!-- example: kindle/reference/catalog/assign_6.cpp -->
+<!-- /example -->
 
-```text
-The call completes and returns the contract described under Output.
-```
+## See Also
 
+- [`set`](set.md): write in place
+- [`insert`](insert.md): add at a position
+- [`place`](place.md): add next to a key
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="arrange.html">

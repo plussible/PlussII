@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::map
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,59 +7,61 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::map(const std::function<Stream(const Stream&)>& fn)
+pluss::kindle::Catalog pluss::kindle::Catalog::map(const std::function<pluss::kindle::Stream(const pluss::kindle::Stream&)>& fn) const
 ```
 
 ## What It Does
 
-Applies the same function to every stream and returns the updated catalog.
+Applies a function to every key and gives a new catalog of the results.
 
 ## Parameters
 
-**fn**
-
-Callback function used by this overload. The callable signature shown in the type tells you what input is provided and what you must return.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function from a `Stream` to a `Stream`, called once for each key. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog` with the same keys. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Apply a user function and inspect the transformed result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+## Practical Examples
 
-auto out = ct.map([](const pluss::kindle::Stream& s) { return s.kind() == pluss::kindle::StreamKind::Series ? s.clip(0.0, 25.0) : s; });
-```
+### Example 1
 
-### Output
+Double every key.
 
-```text
-ct.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
+<!-- example: kindle/reference/catalog/map_1.cpp -->
+<!-- /example -->
 
-out.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
-```
+### Example 2
 
-## Practical Behavior
+The function sees one whole key at a time, so it can use running values.
 
-- `apply(...)` rewrites one named stream; `map(...)` rewrites every stream.
-- The transform must return a defined stream with the same length as the input stream.
-- Use the underscore form when you want the mutation in place.
+<!-- example: kindle/reference/catalog/map_2.cpp -->
+<!-- /example -->
 
+### Example 3
 
+An error: the results must keep the length of the key.
+
+<!-- example: kindle/reference/catalog/map_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/map_4.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`map_`](map_.md): in place
+- [`assign`](assign.md): add one computed key
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="lxor.html">

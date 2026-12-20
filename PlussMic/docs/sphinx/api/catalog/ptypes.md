@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::ptypes
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,42 +7,51 @@
 ## Signature
 
 ```cpp
-Stream Catalog::ptypes()
+pluss::kindle::Stream pluss::kindle::Catalog::ptypes() const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives the kind of each key (`Series`, `Note`, ...), as text, labelled by the key.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Stream`
-    Value produced by this call.
+A `Stream` of text, one entry per key.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+## Practical Examples
 
-auto out = ct.ptypes();
-```
+### Example 1
 
-### Output
+The kind of each key.
 
-```text
-The call completes and returns the contract described under Output.
-```
+<!-- example: kindle/reference/catalog/ptypes_1.cpp -->
+<!-- /example -->
 
+### Example 2
+
+Different kinds of key.
+
+<!-- example: kindle/reference/catalog/ptypes_2.cpp -->
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/ptypes_3.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`dtypes`](dtypes.md): kind and element type
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="prod.html">

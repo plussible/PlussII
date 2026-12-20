@@ -1,94 +1,92 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::replace
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Catalog Catalog::replace(double from, double to, pluss::RangeView<std::string_view> keys = {})
-
-Catalog Catalog::replace(double from, pluss::null_t to, pluss::RangeView<std::string_view> keys = {})
-
-Catalog Catalog::replace(pluss::null_t from, double to, pluss::RangeView<std::string_view> keys = {})
+pluss::kindle::Catalog pluss::kindle::Catalog::replace(double from, double to, pluss::msharp::RangeView::Of<std::string_view> keys = {}) const
+pluss::kindle::Catalog pluss::kindle::Catalog::replace(double from, pluss::null_t to, pluss::msharp::RangeView::Of<std::string_view> keys = {}) const
+pluss::kindle::Catalog pluss::kindle::Catalog::replace(pluss::null_t from, double to, pluss::msharp::RangeView::Of<std::string_view> keys = {}) const
 ```
 
 ## What It Does
 
-This is part of the text-processing surface for note-backed or text-oriented data.
+Replaces every value equal to one number with another, or with missing, or replaces missing with a number.
 
 ## Parameters
 
-**from**
-
-Boundary or replacement value used by this overload. Its type determines which payload family participates.
-
-**to**
-
-Boundary or replacement value used by this overload. Its type determines which payload family participates.
-
-**keys**
-
-Collection of slot or stream names to keep, drop, or rewrite together.
+| Parameter | Meaning |
+|---|---|
+| `from` | The number to replace, or `pluss::series::null` to replace missing values. |
+| `to` | The new number, or `pluss::series::null` to make the values missing. |
+| `keys` | The keys to change; without them every key. |
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+## Practical Examples
 
-auto out = ct.replace();
-```
+### Example 1
 
-### Output
+Replace one number with another.
 
-```text
-The call completes and returns the contract described under Output.
-```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- example: kindle/reference/catalog/replace_1.cpp -->
+<!-- /example -->
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+### Example 2
 
-auto out = ct.replace();
-```
+Replace a number with missing.
 
-### Output
+<!-- example: kindle/reference/catalog/replace_2.cpp -->
+<!-- /example -->
 
-```text
-The call completes and returns the contract described under Output.
-```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+### Example 3
 
-```cpp
-using namespace pluss::kindle::literals;
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+Replace missing with a number.
 
-auto out = ct.replace();
-```
+<!-- example: kindle/reference/catalog/replace_3.cpp -->
+<!-- /example -->
 
-### Output
+### Example 4
 
-```text
-The call completes and returns the contract described under Output.
-```
+Only some keys.
 
+<!-- example: kindle/reference/catalog/replace_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+A number that is not there changes nothing.
+
+<!-- example: kindle/reference/catalog/replace_5.cpp -->
+<!-- /example -->
+
+### Example 6
+
+An error: a named key must exist.
+
+<!-- example: kindle/reference/catalog/replace_6.cpp -->
+<!-- /example -->
+
+### Example 7
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/replace_7.cpp -->
+<!-- /example -->
+
+## See Also
+
+- [`fillnull`](fillnull.md): fill missing values
+- [`mask`](mask.md): blank by a flag
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="repeated.html">

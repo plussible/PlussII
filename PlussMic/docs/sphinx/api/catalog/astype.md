@@ -8,68 +8,71 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::astype(pluss::codem::ScalarType dtype) const
+pluss::kindle::Catalog pluss::kindle::Catalog::astype(pluss::codem::ScalarType dtype) const
+pluss::kindle::Catalog pluss::kindle::Catalog::astype(std::initializer_list<std::pair<std::string_view, pluss::codem::ScalarType>> key_dtypes) const
+pluss::kindle::Catalog pluss::kindle::Catalog::astype(pluss::msharp::RangeView::Of<std::pair<std::string_view, pluss::codem::ScalarType>> key_dtypes) const
 ```
 
 ## What It Does
 
-A single-argument shorthand for [`cast()`](cast.md), applied across every stream:
-`astype(dtype)` is exactly `cast(ShelfCastTarget::Series, {.series_dtype = dtype})`.
-Everything documented on `cast()`'s page — including the important callout that it applies
-uniformly to every stream, not just the ones that obviously need it — applies here too.
+Converts the values of every key, or of chosen keys, to another number type.
 
 ## Parameters
 
-**dtype** (`pluss::codem::ScalarType`)
-
-The target scalar dtype for every stream's numeric conversion.
+| Parameter | Meaning |
+|---|---|
+| `dtype` | The type for every key. |
+| `key_dtypes` | Key and type pairs, for chosen keys only. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream cast to `Series` at the requested `dtype`.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Parse `Note`-kind numeric text into `Int64`.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-```cpp
-using namespace pluss::kindle::literals;
+## Practical Examples
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_note({"1", "2", "3"})),
-});
+### Example 1
 
-auto out = ct.astype(pluss::codem::ScalarType::Int64);
-std::cout << out;
-```
+Every key to another type.
 
-### Output
+<!-- example: kindle/reference/catalog/astype_1.cpp -->
+<!-- /example -->
 
-```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[int64]    | 3       | [1, 2, 3]                                        
-========================================================================================================================
-```
+### Example 2
 
-## Notes
+Chosen keys to chosen types.
 
-- A thin shorthand for [`cast()`](cast.md) — see that page for the full conversion rules
-  and the important callout about applying to every stream unconditionally.
-- Always targets `Series` — use [`cast()`](cast.md) directly for `Note`/`Timeline`/
-  `TimeIndex` targets.
+<!-- example: kindle/reference/catalog/astype_2.cpp -->
+<!-- /example -->
+
+### Example 3
+
+Values are converted, not just relabelled.
+
+<!-- example: kindle/reference/catalog/astype_3.cpp -->
+<!-- /example -->
+
+### Example 4
+
+An error: a named key must exist.
+
+<!-- example: kindle/reference/catalog/astype_4.cpp -->
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/astype_5.cpp -->
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::cast`](cast.md): the full, target-configurable casting method this is a
-  shorthand for.
-- [`Shelf::astype`](../shelf/astype.md): the underlying single-stream conversion this
-  method applies uniformly.
+- [`dtypes`](dtypes.md): read the types
+- [`cast`](cast.md): more conversions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="assign.html">

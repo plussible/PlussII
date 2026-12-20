@@ -8,86 +8,214 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::distinct(DistinctOptions options = {}) const
+pluss::kindle::Catalog pluss::kindle::Catalog::distinct(DistinctOptions options = {}) const
 ```
-
-### `DistinctOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `dropnull` | `bool` | `true` |
 
 ## What It Does
 
-Reduces **every** stream to its own distinct values, independently — each stream's own
-`distinct()`, applied one at a time. This is not a row-level "unique combinations across
-the whole catalog" operation the way a SQL `DISTINCT` over several columns would be; each
-stream is de-duplicated on its own, with no relationship preserved between one stream's
-distinct values and another's.
-
-```{important} The result is very likely ragged — streams end up with different lengths
-Because each stream is de-duplicated independently, two streams that started at the same
-length will almost always end up at *different* lengths after `distinct()` — one might
-have 3 distinct values, another 7. The resulting `Catalog` no longer has row-aligned
-streams; don't treat row `i` of one stream as corresponding to row `i` of another after
-calling this. See Example 1.
-```
+Keeps the distinct values of each key, in the order first seen. Each key is treated on its own, so the keys can end up with different lengths; to remove repeated rows use `drop_duplicates`.
 
 ## Parameters
 
-**options** (`DistinctOptions`, optional)
-
-`dropnull` (default `true`) excludes `NULL` from each stream's distinct-value list.
+| Parameter | Meaning |
+|---|---|
+| `options` | `dropnull` (default true) leaves missing values out; false keeps one missing value as a value of its own. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream replaced by its own list of distinct values — streams
-    are very likely to end up different lengths (ragged) as a result.
+A new `Catalog`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Two streams with different numbers of distinct values end up with different
-lengths — `id` has 3 distinct values, `region` has 2.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Each key keeps its distinct values, in first-seen order.
+
+<!-- example: kindle/reference/catalog/distinct_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 2.0})),
-    "region"_k = pluss::kindle::Stream(pluss::make_note({"east", "west", "east", "east"})),
-});
+#include <iostream>
 
-auto out = ct.distinct();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Ho"}))},
+      {"n", Stream(pluss::make_series({1.0, 2.0, 1.0, 3.0}))},
+  });
+  std::cout << data.distinct() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, region]
+keys: [city, n]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
-region                   | Note         | Note             | 2       | [east, west]                                     
+city                     | Note         | Note             | 3       | [Accra, Tema, Ho]                                
+n                        | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Each stream is de-duplicated independently — see the important callout above. The
-  resulting catalog is very likely ragged.
-- `dropnull` (default `true`) excludes `NULL` from each stream's own distinct-value list.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
+Missing values are left out by default.
+
+<!-- example: kindle/reference/catalog/distinct_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))},
+  });
+  std::cout << data.distinct() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[float64]  | 2       | [1, 4]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+With `dropnull` false, a missing value counts as a value.
+
+<!-- example: kindle/reference/catalog/distinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))},
+  });
+  pluss::kindle::DistinctOptions options;
+  options.dropnull = false;
+  std::cout << data.distinct(options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[float64]  | 3       | [1, NULL, 4]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Keys end up with their own lengths: `score` repeats 1, `visits` does not.
+
+<!-- example: kindle/reference/catalog/distinct_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.distinct() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 3       | [3, 1, 4]                                        
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/distinct_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.distinct() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "distinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+distinct: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::ndistinct`](ndistinct.md): the distinct-value *count* per stream, rather than
-  the values themselves.
-- [`Catalog::freq`](freq.md): distinct values paired with how often each occurred.
+- [`drop_duplicates`](drop_duplicates.md): remove repeated rows
+- [`duplicated`](duplicated.md): mark the repeats
+- [`ndistinct`](ndistinct.md): count the distinct values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="display.html">
