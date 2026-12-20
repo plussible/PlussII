@@ -173,3 +173,12 @@ TEST_CASE("text methods name the call and say key", "[catalog][errors]") {
   CHECK(message_of([&] { (void)data.keywords("zzz"); }).rfind("Catalog::keywords: unknown key 'zzz'", 0) == 0);
   CHECK(message_of([&] { (void)data.similarity("t", "zzz"); }).rfind("Catalog::similarity: unknown key 'zzz'", 0) == 0);
 }
+
+TEST_CASE("cast errors name the Catalog", "[catalog][errors]") {
+  const auto words = Catalog({{"n", Stream(pluss::make_note({"x"}))}});
+  const auto dur = message_of([&] { (void)words.cast().duration(); });
+  CHECK(dur.rfind("Catalog", 0) == 0);
+  CHECK(dur.find("Stream") == std::string::npos);
+  const auto when = message_of([&] { (void)words.cast().timeline(); });
+  CHECK(when.rfind("Catalog::cast(Timeline):", 0) == 0);
+}

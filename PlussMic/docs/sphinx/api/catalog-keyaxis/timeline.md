@@ -8,66 +8,136 @@
 ## Signature
 
 ```cpp
-Catalog CatalogKeyAxisAccessor::timeline() const
+pluss::kindle::Catalog pluss::kindle::CatalogKeyAxisAccessor::timeline() const
 ```
 
 ## What It Does
 
-Returns a new catalog containing only the keys whose `Stream::kind()` is
-`StreamKind::Timeline`.
+Keeps the keys whose values are points in time.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Catalog`
-    A new catalog containing only the `Timeline`-kind keys.
+A new `Catalog` with the keys of that kind.
 
-## Examples
+## Errors
 
-Example 1. Select the timestamp key(s) out of a mixed-kind catalog.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keep the keys that hold points in time.
+
+<!-- example: kindle/reference/catalog_keyaxis/timeline_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})),
-    "ts"_k = pluss::kindle::Stream(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"})),
-});
-auto out = ct.keyaxis().timeline();
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"id", Stream(pluss::make_series({1.0}))},
+      {"when", Stream(pluss::make_note({"2024-01-01"}))},
+  });
+  const auto dated = data.keys({"when"}).cast().timeline();
+  const auto picked = dated.keyaxis().timeline();
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [ts]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-ts                       | Timeline     | Timeline         | 2       | [2024-01-01T00:00:00.000~, 2024-01-02T00:00:00.0~
-========================================================================================================================
+when 
+```
+<!-- /example -->
+
+### Example 2
+
+A catalog with none gives an empty catalog.
+
+<!-- example: kindle/reference/catalog_keyaxis/timeline_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"user_id", Stream(pluss::make_series({1.0, 2.0}))},
+      {"user_name", Stream(pluss::make_note({"Ama", "Kofi"}))},
+      {"Score_raw", Stream(pluss::make_series({7.0, 8.0}))},
+  });
+  const auto picked = data.keyaxis().timeline();
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- A `Timeline`-kind filter, not a cast — a `TimeIndex` key doesn't count as
-  `Timeline` here, per the important callout on .
-- An empty result is a valid, defined, empty catalog — not a throw.
+```text
+(no keys)
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog_keyaxis/timeline_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    const auto picked = none.keyaxis().timeline();
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "timeline: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+timeline: Catalog::keyaxis: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogKeyAxisAccessor::series`](series.md) / [`note()`](note.md): the
-  shorthands for the other scalar kinds.
-- [`Catalog::keyaxis`](../catalog/keyaxis.md): the entry point this accessor
-  is reached from.
-- [`RegistryFieldAxisAccessor::timeline`](../registry-fieldaxis/timeline.md):
-  the scribble-model equivalent.
+- [`duration`](duration.md): lengths of time
+- [`series`](series.md): numbers
 
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="suffix.html">
+    <span class="label">Previous</span>
+    <span class="title">suffix</span>
+  </a>
 </div>

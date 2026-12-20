@@ -8,70 +8,182 @@
 ## Signature
 
 ```cpp
-Catalog CatalogCastAccessor::note() const
+pluss::kindle::Catalog pluss::kindle::CatalogCastAccessor::note() const
 ```
 
 ## What It Does
 
-Casts every bound key's values to `Note`-kind (text) and returns a new catalog
-with those keys replaced. Unlike casting toward `Series`, `Note`-conversion
-always succeeds — every domain kind has a printable text form.
+Turns the chosen keys into text. Every value has a text form, so this never fails.
 
 ## Parameters
 
-`None`
+| Parameter | Meaning |
+|---|---|
+| `(options)` | As for `series`. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every bound key cast to `Note`-kind.
+A new `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Cast a numeric key to text.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Numbers become text.
+
+<!-- example: kindle/reference/catalog_cast/note_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-});
-auto out = ct.cast().note();
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"n", Stream(pluss::make_note({"1", "2", "x"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"when", Stream(pluss::make_note({"2024-01-01", "2024-02-01", "2024-03-01"}))},
+  });
+  std::cout << data.keys({"v"}).cast().note() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [id]
+keys: [v]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Note         | Note             | 3       | [1, 2, 3]                                        
+v                        | Note         | Note             | 3       | [1, 2, 3]                                        
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Bound via [`Catalog::cast()`](../catalog/cast.md) — remember that entry
-  point applies to *every* key of the catalog it's called on, so scope it with
-  [`Catalog::keys(names)`](../catalog/keys.md) first if you only want to cast
-  some keys.
-- Unlike [`series()`](series.md), casting to `Note` doesn't have a
-  silent-failure mode — any value can be rendered as text.
+Every key at once.
+
+<!-- example: kindle/reference/catalog_cast/note_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"n", Stream(pluss::make_note({"1", "2", "x"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"when", Stream(pluss::make_note({"2024-01-01", "2024-02-01", "2024-03-01"}))},
+  });
+  std::cout << data.cast().note() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [n, v, when]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+n                        | Note         | Note             | 3       | [1, 2, x]                                        
+v                        | Note         | Note             | 3       | [1, 2, 3]                                        
+when                     | Note         | Note             | 3       | [2024-01-01, 2024-02-01, 2024-03-01]             
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Dates become text in their usual form.
+
+<!-- example: kindle/reference/catalog_cast/note_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"d", Stream(pluss::make_note({"2024-01-01"}))}});
+  const auto when = data.cast().timeline();
+  std::cout << when.cast().note() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [d]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+d                        | Note         | Note             | 1       | [2024-01-01T00:00:00.000~]                       
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog_cast/note_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.cast().note() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "note: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+note: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogCastAccessor::series`](series.md): the inverse direction, with a
-  silent-null failure mode for unparseable text.
-- [`Catalog::cast`](../catalog/cast.md): the entry point this accessor is
-  reached from.
-- [`RegistryCastAccessor::note`](../registry-cast/note.md): the scribble-model
-  equivalent.
+- [`series`](series.md): to numbers
+- [`timeline`](timeline.md): to points in time
 
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="duration.html">
+    <span class="label">Previous</span>
+    <span class="title">duration</span>
+  </a>
   <a class="next-link" href="series.html">
     <span class="label">Next</span>
     <span class="title">series</span>

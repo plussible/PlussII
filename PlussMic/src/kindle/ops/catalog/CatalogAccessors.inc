@@ -1638,20 +1638,38 @@ CatalogCastAccessor::CatalogCastAccessor(Catalog base,
     : keysel_(std::move(base), std::move(keys)),
       options_(std::move(options)) {}
 
-Catalog CatalogCastAccessor::series() const {
+namespace {
+// A cast that fails below raises in the stream layer's name, or in none ("moment: failed to parse datetime"); the caller used the
+// catalog's cast, so the error is raised again under that name.
+[[noreturn]] void cast_failed(const pluss::Error& e, std::string_view target) {
+  auto message = pluss::mic::replace_word(e.message(), "Stream", "Catalog");
+  if (message.rfind("Catalog", 0) != 0) message = "Catalog::cast(" + std::string(target) + "): " + message;
+  PLUSS_FAIL(message);
+}
+}  // namespace
+
+Catalog CatalogCastAccessor::series() const try {
   return keysel_.map_selected_([&](const Stream& stream) { return stream.cast(options_).series(); });
+} catch (const pluss::Error& e) {
+  cast_failed(e, "Series");
 }
 
-Catalog CatalogCastAccessor::note() const {
+Catalog CatalogCastAccessor::note() const try {
   return keysel_.map_selected_([&](const Stream& stream) { return stream.cast(options_).note(); });
+} catch (const pluss::Error& e) {
+  cast_failed(e, "Note");
 }
 
-Catalog CatalogCastAccessor::timeline() const {
+Catalog CatalogCastAccessor::timeline() const try {
   return keysel_.map_selected_([&](const Stream& stream) { return stream.cast(options_).timeline(); });
+} catch (const pluss::Error& e) {
+  cast_failed(e, "Timeline");
 }
 
-Catalog CatalogCastAccessor::duration() const {
+Catalog CatalogCastAccessor::duration() const try {
   return keysel_.map_selected_([&](const Stream& stream) { return stream.cast(options_).duration(); });
+} catch (const pluss::Error& e) {
+  cast_failed(e, "Duration");
 }
 
 CatalogNoteAccessor::CatalogNoteAccessor(Catalog base, std::vector<std::string> keys)

@@ -8,97 +8,216 @@
 ## Signature
 
 ```cpp
-Catalog CatalogCastAccessor::timeline() const
+pluss::kindle::Catalog pluss::kindle::CatalogCastAccessor::timeline() const
 ```
 
 ## What It Does
 
-Casts every bound key's values to `Timeline`-kind and returns a new catalog
-with those keys replaced.
-
-```{important} Unparseable text throws — unlike casting toward Series
-Casting toward `Timeline` behaves differently from [`series()`](series.md)'s
-silent-null failure mode: text that doesn't parse as a datetime throws
-`"moment: failed to parse datetime"` immediately, rather than producing a
-null value.
-```
+Turns the chosen keys into points in time.
 
 ## Parameters
 
-`None`
+| Parameter | Meaning |
+|---|---|
+| `(options)` | As for `series`; `format` is the layout of the text. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every bound key cast to `Timeline`-kind.
+A new `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Cast a `Note` key of date-looking text to `Timeline`.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Text in the date form `YYYY-MM-DD`.
+
+<!-- example: kindle/reference/catalog_cast/timeline_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "created_at"_k = pluss::kindle::Stream(pluss::make_note({"2024-01-01", "2024-01-02"})),
-});
-auto out = ct.cast().timeline();
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"n", Stream(pluss::make_note({"1", "2", "x"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"when", Stream(pluss::make_note({"2024-01-01", "2024-02-01", "2024-03-01"}))},
+  });
+  std::cout << data.keys({"when"}).cast().timeline() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [created_at]
+keys: [when]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-created_at               | Timeline     | Timeline         | 2       | [2024-01-01T00:00:00.000~, 2024-01-02T00:00:00.0~
+when                     | Timeline     | Timeline         | 3       | [2024-01-01T00:00:00.000~, 2024-02-01T00:00:00.0~
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2 (edge case). Text that doesn't parse as a datetime throws — see the
-important callout above.
+### Example 2
 
+A format that tells how the text is laid out.
+
+<!-- example: kindle/reference/catalog_cast/timeline_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})),
-});
-try {
-  auto out = ct.cast().timeline();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"d", Stream(pluss::make_note({"01/02/2024"}))}});
+  pluss::table::ShelfCastOptions options;
+  options.format = "%d/%m/%Y";
+  std::cout << data.cast(options).timeline() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-moment: failed to parse datetime
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [d]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+d                        | Timeline     | Timeline         | 1       | [2024-02-01T00:00:00.000~]                       
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+With `invalid` set to `Null`, text that is not a date becomes missing.
+
+<!-- example: kindle/reference/catalog_cast/timeline_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"n", Stream(pluss::make_note({"1", "2", "x"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"when", Stream(pluss::make_note({"2024-01-01", "2024-02-01", "2024-03-01"}))},
+  });
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Null;
+  std::cout << data.keys({"n"}).cast(options).timeline() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Bound via [`Catalog::cast()`](../catalog/cast.md) — remember that entry
-  point applies to *every* key of the catalog it's called on, so scope it with
-  [`Catalog::keys(names)`](../catalog/keys.md) first if you only want to cast
-  some keys.
-- Throws on parse failure — see the important callout above, and compare with
-  [`series()`](series.md)'s silent-null behavior for the same kind of input.
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [n]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+n                        | Timeline     | Timeline         | 3       | [NULL, NULL, NULL]                               
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: text that is not a date raises with the default options.
+
+<!-- example: kindle/reference/catalog_cast/timeline_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"n", Stream(pluss::make_note({"1", "2", "x"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"when", Stream(pluss::make_note({"2024-01-01", "2024-02-01", "2024-03-01"}))},
+  });
+  try {
+    std::cout << data.keys({"n"}).cast().timeline() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "timeline: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+timeline: Catalog::cast(Timeline): moment: failed to parse datetime
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog_cast/timeline_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.cast().timeline() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "timeline: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+timeline: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogCastAccessor::series`](series.md): the numeric cast target, with a
-  different (silent-null) failure mode for unparseable input.
-- [`Catalog::cast`](../catalog/cast.md): the entry point this accessor is
-  reached from.
-- [`RegistryCastAccessor::timeline`](../registry-cast/timeline.md): the
-  scribble-model equivalent.
+- [`series`](series.md): to numbers
+- [`duration`](duration.md): to lengths of time
 
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="series.html">
+    <span class="label">Previous</span>
+    <span class="title">series</span>
+  </a>
 </div>

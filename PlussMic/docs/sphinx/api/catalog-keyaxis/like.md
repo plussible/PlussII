@@ -8,135 +8,176 @@
 ## Signature
 
 ```cpp
-Catalog CatalogKeyAxisAccessor::like(std::string_view needle, bool case_sensitive = true) const
+pluss::kindle::Catalog pluss::kindle::CatalogKeyAxisAccessor::like(std::string_view needle, bool case_sensitive = true) const
 ```
 
 ## What It Does
 
-Returns a new catalog containing only the keys whose **name** contains
-`needle` as a substring.
-
-```{important} Defaults to case-sensitive, unlike RegistryFieldAxisAccessor::like
-`CatalogKeyAxisAccessor::like()` defaults `case_sensitive` to `true`. The
-scribble-model equivalent, [`RegistryFieldAxisAccessor::like`](../registry-fieldaxis/like.md),
-defaults to `false` (case-insensitive) instead — a real asymmetry between the
-two models' accessors, not just a naming difference. Pass `false` explicitly
-here for a case-insensitive substring search.
-```
+Keeps the keys whose name contains a piece of text.
 
 ## Parameters
 
-**needle** (`std::string_view`)
-
-The substring to search for within each key name.
-
-**case_sensitive** (`bool`, optional, defaults to `true`)
-
-Whether the substring search is case-sensitive.
+| Parameter | Meaning |
+|---|---|
+| `needle` | The text to look for in the name. |
+| `case_sensitive` | True (default) distinguishes capitals; false does not. |
 
 ## Returns
 
-`Catalog`
-    A new catalog containing only the keys whose name contains `needle`.
+A new `Catalog` with the keys that match.
 
-## Examples
+## Errors
 
-Example 1. Default (case-sensitive) search matches both `id` and `user_id`.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keep the keys whose name holds a piece of text.
+
+<!-- example: kindle/reference/catalog_keyaxis/like_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "user_id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})),
-});
-auto out = ct.keyaxis().like("id");
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"user_id", Stream(pluss::make_series({1.0, 2.0}))},
+      {"user_name", Stream(pluss::make_note({"Ama", "Kofi"}))},
+      {"Score_raw", Stream(pluss::make_series({7.0, 8.0}))},
+  });
+  const auto picked = data.keyaxis().like("user");
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [id, user_id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 2]                                           
-user_id                  | Series       | Series[float64]  | 2       | [3, 4]                                           
-========================================================================================================================
+user_id user_name 
 ```
+<!-- /example -->
 
-Example 2 (edge case). A case-mismatched search against the default
-`case_sensitive = true` matches nothing — see the important callout above.
+### Example 2
 
+The default is case sensitive: `SCORE` matches nothing.
+
+<!-- example: kindle/reference/catalog_keyaxis/like_2.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "user_id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-});
-auto out = ct.keyaxis().like("ID");
-std::cout << "nkeys=" << out.nkeys();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"user_id", Stream(pluss::make_series({1.0, 2.0}))},
+      {"user_name", Stream(pluss::make_note({"Ama", "Kofi"}))},
+      {"Score_raw", Stream(pluss::make_series({7.0, 8.0}))},
+  });
+  const auto picked = data.keyaxis().like("SCORE");
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-nkeys=0
+(no keys)
 ```
+<!-- /example -->
 
-Example 3. Pass `false` explicitly to get case-insensitive matching.
+### Example 3
 
+With `case_sensitive` false it matches.
+
+<!-- example: kindle/reference/catalog_keyaxis/like_3.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "user_id"_k = pluss::kindle::Stream(pluss::make_series({3.0, 4.0})),
-});
-auto out = ct.keyaxis().like("ID", false);
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"user_id", Stream(pluss::make_series({1.0, 2.0}))},
+      {"user_name", Stream(pluss::make_note({"Ama", "Kofi"}))},
+      {"Score_raw", Stream(pluss::make_series({7.0, 8.0}))},
+  });
+  const auto picked = data.keyaxis().like("SCORE", false);
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [id, user_id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 2]                                           
-user_id                  | Series       | Series[float64]  | 2       | [3, 4]                                           
-========================================================================================================================
+Score_raw 
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog_keyaxis/like_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    const auto picked = none.keyaxis().like("a");
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "like: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — this method's default differs from its
-  scribble-model counterpart.
-- Matches against key **names**, not key values.
-- An empty result is a valid, defined, empty catalog — not a throw.
+```text
+like: Catalog::keyaxis: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogKeyAxisAccessor::match`](match.md): the regex-based counterpart,
-  for more precise patterns than a plain substring.
-- [`CatalogKeyAxisAccessor::prefix`](prefix.md) / [`suffix()`](suffix.md):
-  anchored variants of this same substring search.
-- [`Catalog::keyaxis`](../catalog/keyaxis.md): the entry point this accessor
-  is reached from.
-- [`Catalog::keys`](../catalog/keys.md): select keys you already know the
-  exact names of, rather than by pattern.
-- [`RegistryFieldAxisAccessor::like`](../registry-fieldaxis/like.md): the
-  scribble-model equivalent, with the opposite default.
+- [`match`](match.md): match with a pattern
+- [`prefix`](prefix.md): names that start with text
+- [`suffix`](suffix.md): names that end with text
 
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="duration.html">
+    <span class="label">Previous</span>
+    <span class="title">duration</span>
+  </a>
   <a class="next-link" href="match.html">
     <span class="label">Next</span>
     <span class="title">match</span>

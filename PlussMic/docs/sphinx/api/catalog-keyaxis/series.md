@@ -8,67 +8,132 @@
 ## Signature
 
 ```cpp
-Catalog CatalogKeyAxisAccessor::series() const
+pluss::kindle::Catalog pluss::kindle::CatalogKeyAxisAccessor::series() const
 ```
 
 ## What It Does
 
-Returns a new catalog containing only the keys whose `Stream::kind()` is
-`StreamKind::Series`.
+Keeps the keys whose values are numbers.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Catalog`
-    A new catalog containing only the `Series`-kind keys.
+A new `Catalog` with the keys of that kind.
 
-## Examples
+## Errors
 
-Example 1. Select the numeric key(s) out of a mixed-kind catalog.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keep the keys that hold numbers.
+
+<!-- example: kindle/reference/catalog_keyaxis/series_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema"})),
-    "ts"_k = pluss::kindle::Stream(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"})),
-});
-auto out = ct.keyaxis().series();
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"user_id", Stream(pluss::make_series({1.0, 2.0}))},
+      {"user_name", Stream(pluss::make_note({"Ama", "Kofi"}))},
+      {"Score_raw", Stream(pluss::make_series({7.0, 8.0}))},
+  });
+  const auto picked = data.keyaxis().series();
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [id]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 2       | [1, 2]                                           
-========================================================================================================================
+user_id Score_raw 
+```
+<!-- /example -->
+
+### Example 2
+
+Another kind leaves the other keys out.
+
+<!-- example: kindle/reference/catalog_keyaxis/series_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"user_id", Stream(pluss::make_series({1.0, 2.0}))},
+      {"user_name", Stream(pluss::make_note({"Ama", "Kofi"}))},
+      {"Score_raw", Stream(pluss::make_series({7.0, 8.0}))},
+  });
+  const auto picked = data.keyaxis().timeline();
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- A `Series`-kind filter, not a cast — a `Note` key doesn't become `Series`
-  here; it's simply excluded. Use [`Catalog::cast().series()`](../catalog-cast/series.md)
-  to actually convert kinds.
-- An empty result is a valid, defined, empty catalog — not a throw.
+```text
+(no keys)
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog_keyaxis/series_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    const auto picked = none.keyaxis().series();
+  if (picked.keys().empty()) std::cout << "(no keys)";
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+series: Catalog::keyaxis: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`CatalogKeyAxisAccessor::note`](note.md) / [`timeline()`](timeline.md) /
-  : the shorthands for the other scalar kinds.
-- [`Catalog::keyaxis`](../catalog/keyaxis.md): the entry point this accessor
-  is reached from.
-- [`RegistryFieldAxisAccessor::series`](../registry-fieldaxis/series.md): the
-  scribble-model equivalent.
+- [`like`](like.md): select by name
+- [`prefix`](prefix.md): select by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="prefix.html">

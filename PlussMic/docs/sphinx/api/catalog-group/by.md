@@ -7,107 +7,293 @@
 ## Signature
 
 ```cpp
-std::unordered_map<std::string, Catalog> CatalogGroupBuilder::by(std::string_view key_field) const
+pluss::kindle::CatalogGrouped pluss::kindle::CatalogGroupBuilder::by(std::string_view key) const
+pluss::kindle::CatalogGrouped pluss::kindle::CatalogGroupBuilder::by(std::initializer_list<std::string_view> keys) const
+pluss::kindle::CatalogGrouped pluss::kindle::CatalogGroupBuilder::by(pluss::msharp::RangeView::Of<std::string_view> keys) const
 ```
 
 ## What It Does
 
-Splits a catalog by the values of one stream. `Catalog::group()` only binds the catalog; `by` reads the stream named
-`key_field` as the grouping key and returns one complete sub-catalog for every distinct key value. Each sub-catalog keeps
-every stream, including the key stream itself, restricted to the rows of that group.
+Names the key or keys to group by and gives back a grouped catalog, on which `sum`, `mean`, `count` and the other group operations run.
 
 ## Parameters
 
-**key_field** (`std::string_view`)
-
-The name of the stream to group by.
+| Parameter | Meaning |
+|---|---|
+| `key / keys` | The key, or keys, whose values define the groups. |
 
 ## Returns
 
-`std::unordered_map<std::string, Catalog>`
-    One catalog per distinct key value, keyed by the value written as text. The map is unordered, so look groups up by
-    key (`groups.at("east")`) and do not rely on iteration order.
+A `CatalogGrouped`.
 
 ## Errors
 
-- A name that is not a stream of the catalog is refused with `Catalog::group().by: unknown key '<name>'`.
-- An empty name is refused with `Catalog::group().by: key field cannot be empty`.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-## Examples
+## Practical Examples
 
-Example 1. Split a catalog into one sub-catalog per value of a text stream.
+### Example 1
 
+Group by one key and add up the others.
+
+<!-- example: kindle/reference/catalog_group/by_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "region"_k = pluss::kindle::Stream(pluss::make_note({"east", "west", "east", "west"})),
-    "sales"_k  = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0})),
-});
+#include <iostream>
 
-auto groups = ct.group().by("region");
-std::cout << "groups: " << groups.size() << "\n";
-std::cout << groups.at("east");
-```
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-### Output
-
-```text
-groups: 2
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [region, sales]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-region                   | Note         | Note             | 2       | [east, east]                                     
-sales                    | Series       | Series[float64]  | 2       | [10, 30]                                         
-========================================================================================================================
-```
-
-Example 2. The other group.
-
-```cpp
-std::cout << groups.at("west");
-```
-
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [region, sales]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-region                   | Note         | Note             | 2       | [west, west]                                     
-sales                    | Series       | Series[float64]  | 2       | [20, 40]                                         
-========================================================================================================================
-```
-
-Example 3. An unknown key is refused.
-
-```cpp
-try {
-  auto out = ct.group().by("nope");
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}))},
+      {"kind", Stream(pluss::make_note({"a", "a", "b", "b", "a"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.group().by("city").sum("sales") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::group().by: unknown key 'nope'
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, sales_sum]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+sales_sum                | Series       | Series[float64]  | 2       | [90, 60]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The groups as separate catalogs; the map has no order, so the names are sorted before printing.
+
+<!-- example: kindle/reference/catalog_group/by_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}))},
+      {"kind", Stream(pluss::make_note({"a", "a", "b", "b", "a"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  auto groups = data.group().by("city").split();
+  std::vector<std::string> names;
+  for (const auto& entry : groups) names.push_back(entry.first);
+  std::sort(names.begin(), names.end());
+  for (const auto& name : names) std::cout << name << " " << groups.at(name).nentries() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every stream of the catalog is carried into each sub-catalog, so the grouping key can still be read there.
+```text
+Accra 3
+Tema 2
+```
+<!-- /example -->
+
+### Example 3
+
+Several keys with a braced list.
+
+<!-- example: kindle/reference/catalog_group/by_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}))},
+      {"kind", Stream(pluss::make_note({"a", "a", "b", "b", "a"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.group().by({"city", "kind"}).sum("sales") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [city, kind, sales_sum]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Accra, Tema]                       
+kind                     | Note         | Note             | 4       | [a, a, b, b]                                     
+sales_sum                | Series       | Series[float64]  | 4       | [60, 20, 30, 40]                                 
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Several keys with a vector.
+
+<!-- example: kindle/reference/catalog_group/by_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}))},
+      {"kind", Stream(pluss::make_note({"a", "a", "b", "b", "a"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  const std::vector<std::string_view> keys = {"city", "kind"};
+  std::cout << data.group().by(keys).count() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [city, kind, sales_count]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Accra, Tema]                       
+kind                     | Note         | Note             | 4       | [a, a, b, b]                                     
+sales_count              | Series       | Series[int64]    | 4       | [2, 1, 1, 1]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Group options set in `group(options)`.
+
+<!-- example: kindle/reference/catalog_group/by_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}))},
+      {"kind", Stream(pluss::make_note({"a", "a", "b", "b", "a"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  pluss::table::DataFrame::GroupOptions options;
+  std::cout << data.group(options).by("city").mean("sales") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, sales_mean]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+sales_mean               | Series       | Series[float64]  | 2       | [30, 30]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the key must exist.
+
+<!-- example: kindle/reference/catalog_group/by_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Accra"}))},
+      {"kind", Stream(pluss::make_note({"a", "a", "b", "b", "a"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  try {
+    std::cout << data.group().by("zzz").sum("sales") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "by: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+by: Catalog::group().by: unknown key 'zzz'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog_group/by_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.group().by("a").count() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "by: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+by: Catalog::group: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
-
-- [`Catalog::group`](../catalog/group.md): enters the builder.
 
 <div class="pluss-inline-prev-next">
 </div>
