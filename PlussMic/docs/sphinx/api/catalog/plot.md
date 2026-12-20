@@ -5,77 +5,210 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-CatalogPlotAccessor Catalog::plot() const
-CatalogPlotAccessor Catalog::plot(const KeySelection& keys) const
-CatalogPlotAccessor Catalog::plot(const pluss::table::DataFramePlotOptions& options) const
-CatalogPlotAccessor Catalog::plot(const KeySelection& keys, const pluss::table::DataFramePlotOptions& options) const
+CatalogPlotAccessor pluss::kindle::Catalog::plot() const
+CatalogPlotAccessor pluss::kindle::Catalog::plot(const KeySelection& keys) const
+CatalogPlotAccessor pluss::kindle::Catalog::plot(const pluss::table::DataFramePlotOptions& options) const
+CatalogPlotAccessor pluss::kindle::Catalog::plot(const KeySelection& keys, const pluss::table::DataFramePlotOptions& options) const
 ```
 
 ## What It Does
 
-The entry point into the catalog-level 2D plotting accessor — key-based line/step/area/
-scatter/bar/hist/density/corr_heatmap/scatter_matrix/auto_plot charts, returning
-`pluss::pl::Studio` figures. The accessor
-takes its style from `pluss::table::DataFramePlotOptions`, the same value
-[`DataFrame::plot`](../dataframe/plot.md) takes, so fields like `default_x_feature` still
-apply even though what they resolve is a catalog key rather than a frame feature. Every
-method on the returned `CatalogPlotAccessor` has its own page, with real rendered charts,
-under [`CatalogPlotAccessor` API Reference](../../catalog_plot_accessor_api_reference).
+Starts a chart. `plot()` gives an accessor with one method for each kind of chart; the keys it draws and the settings shared by every chart can be given here.
 
 ## Parameters
 
-**keys** (`const KeySelection&`, optional)
-
-Which keys every plot of the accessor draws when a call names none: `all_keys`,
-`include_keys` or `exclude_keys`. A plot's own `keys` overrides it, and keys named in the call
-override both. See [Selecting keys](../catalog-plot/line.md#selecting-keys). Passing the frame
-fields `all_features`, `include_features` or `exclude_features` in `options` throws an error
-that names the key knobs to use instead.
-
-**options** (`const pluss::table::DataFramePlotOptions&`, optional)
-
-Shared defaults (`default_x_feature`, `default_hue_feature`, tick/label formatting,
-figure size, ...) applied to every chart method called on the returned accessor.
+| Parameter | Meaning |
+|---|---|
+| `keys` | Which keys the charts draw by default: `all_keys`, `include_keys`, `exclude_keys`. |
+| `options` | Settings shared by every chart: `default_x_feature`, `default_hue_feature`, `default_bins`, tick and label rotation and format, `width`, `height`, `use_tight_layout` and `tight_layout_padding`. |
 
 ## Returns
 
-`CatalogPlotAccessor`
-    A binder for the current catalog — call one of its methods to build a specific chart.
+A `CatalogPlotAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `plot()` binds without rendering; the returned accessor's methods do the actual
-chart-building.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Every numeric key.
+
+<!-- example: kindle/reference/catalog/plot_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "day"_k = pluss::kindle::Stream(pluss::make_note({"Mon", "Tue", "Wed"})),
-    "sales"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 1.5})),
-});
+#include <iostream>
+#include <pluss/pl.h>
 
-auto chart = ct.plot().line("sales", "day");
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot().line().save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `plot()` alone does no work — it only binds the catalog; call one of the returned
-  accessor's methods to actually build a chart.
-- Style comes from `pluss::table::DataFramePlotOptions`; the selection of keys is the separate `KeySelection`.
-- For 3D charts (scatter3d/line3d/hist3d/surface/wireframe), see
-  [`Catalog::plot3d`](plot3d.md) instead.
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 2
+
+Only chosen keys.
+
+<!-- example: kindle/reference/catalog/plot_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::KeySelection keys;
+  keys.include_keys = {"a", "b"};
+  data.plot(keys).line().save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+Settings that apply to every chart: size and tick format.
+
+<!-- example: kindle/reference/catalog/plot_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::table::DataFramePlotOptions options;
+  options.width = 8.0;
+  options.height = 4.0;
+  options.use_tight_layout = true;
+  data.plot(options).line().save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+Keys and settings together.
+
+<!-- example: kindle/reference/catalog/plot_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::kindle::KeySelection keys;
+  keys.exclude_keys = {"x"};
+  pluss::table::DataFramePlotOptions options;
+  options.max_labeled_ticks = 6;
+  data.plot(keys, options).line().save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/plot_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    none.plot().line().save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "plot: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+plot: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
-
-- [`CatalogPlotAccessor` API Reference](../../catalog_plot_accessor_api_reference): every
-  chart method on the accessor this call returns, each with a real rendered example.
-- [`Catalog::plot3d`](plot3d.md): the 3D counterpart of this entry point.
-- [`DataFrame::plot`](../dataframe/plot.md): the shared `DataFramePlotOptions`'s
-  canonical documentation.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="place.html">

@@ -12,7 +12,15 @@ Catalog catalog_case(const Catalog& catalog, std::string_view where, Select&& se
   if (catalog.empty()) return catalog;
   const auto rf = catalog_row_frame(catalog);
   // On the frame with the labels' named levels, as DataFrame keeps them; the result carries the levels it has left.
-  const pluss::table::DataFrame out = select(level_frame(catalog, rf).case_study());
+  const pluss::table::DataFrame out = [&] {
+    try {
+      return select(level_frame(catalog, rf).case_study());
+    } catch (const pluss::Error& e) {
+      auto message = pluss::mic::replace_word(e.message(), "DataFrame::case_study", where);
+      message = pluss::mic::replace_word(std::move(message), "case label", "label");
+      PLUSS_FAIL(message);
+    }
+  }();
   return detail::CatalogLevels::with(catalog_from_rows(catalog, rf, out), result_levels(catalog, out, std::nullopt));
 }
 

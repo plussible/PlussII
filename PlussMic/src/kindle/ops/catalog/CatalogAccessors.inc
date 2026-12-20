@@ -1448,6 +1448,8 @@ CatalogTimeSeriesAccessor CatalogKeyAccessor::ts(const CatalogTsOptions& options
   return CatalogTimeSeriesAccessor(base_, keys_, options);
 }
 
+void CatalogKeyAccessor::rethrow_in_catalog_(const pluss::Error& error) { pluss::mic::rethrow_as(error, "Catalog"); }
+
 Catalog CatalogKeyAccessor::fillnull(double value) const {
   return map_selected_([&](const Stream& stream) {
     return stream.kind() == StreamKind::Series ? stream.fillnull(value) : stream;

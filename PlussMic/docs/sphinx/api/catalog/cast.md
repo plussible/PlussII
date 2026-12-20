@@ -5,166 +5,284 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-CatalogCastAccessor Catalog::cast() const
-CatalogCastAccessor Catalog::cast(const pluss::table::ShelfCastOptions& options) const
-Catalog Catalog::cast(pluss::table::ShelfCastTarget target,
-                      const pluss::table::ShelfCastOptions& options = {}) const
+pluss::kindle::CatalogCastAccessor pluss::kindle::Catalog::cast() const
+pluss::kindle::CatalogCastAccessor pluss::kindle::Catalog::cast(const pluss::table::ShelfCastOptions& options) const
+pluss::kindle::Catalog pluss::kindle::Catalog::cast(pluss::table::ShelfCastTarget target, const pluss::table::ShelfCastOptions& options = {}) const
 ```
 
 ## What It Does
 
-Casting now has two entry styles:
-
-- accessor-first: `ct.cast().series()` / `.note()` / `.timeline()` / `.timeindex()`
-- direct root overload: `ct.cast(target, options)`
-
-Both apply each stream's own cast machinery uniformly across the catalog. This is the
-whole-catalog counterpart to [`Shelf::cast()`](../shelf/cast.md); see that page for
-the full explanation of what each `ShelfCastTarget` means and how
-`ShelfCastOptions` (dtype selection, parse-failure handling) affects the conversion.
-
-```{important} Preferred surface
-Prefer the accessor form in new code: `ct.cast().timeline()` or
-`ct.cast(options).series()`. The direct root overload still exists and returns the same
-result, but the accessor is the cleaner public surface.
-```
-
-```{important} Applies to every stream uniformly — not just the ones that need it
-`cast()` doesn't skip streams that are already the target kind (that conversion is a cheap
-identity) or streams for which the target doesn't make obvious sense — it calls `cast()`
-on all of them. If you only want to cast specific streams, use
-[`Catalog::keys(names)`](keys.md) followed by `.cast(options).series()` (or `.note()` /
-`.timeline()` / `.timeindex()`) instead — that path returns a
-`CatalogCastAccessor` scoped to your selection, with the target picked by which method
-you call rather than a `target` argument.
-```
+Starts a conversion of the keys to another kind of value. `cast()` gives an accessor on which you choose the target; the form with a target does it in one call. The accessor and its four targets are described on their own pages.
 
 ## Parameters
 
-**options** (`const pluss::table::ShelfCastOptions&`, optional)
-
-For the accessor overload, stores conversion policy on the accessor before you pick
-the terminal target with `.series()` / `.note()` / `.timeline()` / `.timeindex()`.
-
-**target** (`pluss::table::ShelfCastTarget`)
-
-For the direct root overload, the payload kind to cast every stream to — `Series`,
-`Note`, `Timeline`, or `TimeIndex`.
-
-**options** (`const pluss::table::ShelfCastOptions&`, optional)
-
-For the direct root overload, conversion policy — `series_dtype` picks the numeric
-dtype for a `Series` target; `invalid` chooses parse-failure behavior. See
-[`Shelf::cast`](../shelf/cast.md) for the full breakdown.
+| Parameter | Meaning |
+|---|---|
+| `options` | Conversion settings: `series_dtype`, `format` and `invalid` (`Raise` or `Null`). |
+| `target` | `Series`, `Note`, `Timeline` or `Duration`, for the one-call form. |
 
 ## Returns
 
-`CatalogCastAccessor` / `Catalog`
-    The no-target overloads return an accessor; the target overload returns the fully
-    cast catalog directly.
+A `CatalogCastAccessor`, or with a target a new `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Cast every `Note`-kind stream of numeric-looking text to `Series`.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Every key to numbers, through the accessor.
+
+<!-- example: kindle/reference/catalog/cast_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k    = pluss::kindle::Stream(pluss::make_note({"1", "2", "3"})),
-    "score"_k = pluss::kindle::Stream(pluss::make_note({"1.5", "2.5", "3.5"})),
-});
+#include <iostream>
 
-auto out = ct.cast().series();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_note({"1", "2.5"}))},
+  });
+  std::cout << data.cast().series() << "\n";
+  return 0;
+}
 ```
 
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [id, score]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
-score                    | Series       | Series[float64]  | 3       | [1.5, 2.5, 3.5]                                  
-========================================================================================================================
-```
-
-Example 2. Parse ISO-formatted text into `Timeline`.
-
-```cpp
-auto ct = pluss::kindle::Catalog({
-    "ts"_k = pluss::kindle::Stream(pluss::make_note({
-        "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z"})),
-});
-
-auto out = ct.cast().timeline();
-std::cout << out;
-```
-
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [ts]
+keys: [a]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-ts                       | Timeline     | Timeline         | 2       | [2024-01-01T00:00:00.000~, 2024-02-01T00:00:00.0~
+a                        | Series       | Series[float64]  | 2       | [1, 2.5]                                         
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. Request a specific numeric dtype via `ShelfCastOptions`.
+### Example 2
 
+With options for the conversion.
+
+<!-- example: kindle/reference/catalog/cast_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_note({"1", "2", "3"})),
-});
+#include <pluss/pluss.h>
 
-pluss::table::ShelfCastOptions options;
-options.series_dtype = pluss::codem::ScalarType::Int64;
+#include <iostream>
 
-auto out = ct.cast(options).series();
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_note({"1", "x"}))},
+  });
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Null;
+  std::cout << data.cast(options).series() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [id]
+keys: [a]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[int64]    | 3       | [1, 2, 3]                                        
+a                        | Series       | Series[float64]  | 2       | [1, NULL]                                        
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Applies to every stream, unconditionally — see the important callout above.
-- `Catalog::cast(target, options)` and `Catalog::cast(options).series()` are equivalent
-  in result; they differ only in surface style.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise.
-- Follows the same per-target conversion rules as [`Shelf::cast`](../shelf/cast.md),
-  including its documented quirk that `ShelfCastOptions::invalid` only actually takes
-  effect for the `Timeline` target.
+The direct form names the target.
+
+<!-- example: kindle/reference/catalog/cast_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"v", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  std::cout << data.cast(pluss::table::ShelfCastTarget::Note) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [v]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+v                        | Note         | Note             | 2       | [1, 2]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+The direct form with options.
+
+<!-- example: kindle/reference/catalog/cast_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"v", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  pluss::table::ShelfCastOptions options;
+  options.series_dtype = pluss::ScalarType::Int64;
+  std::cout << data.cast(pluss::table::ShelfCastTarget::Series, options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [v]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+v                        | Series       | Series[int64]    | 2       | [1, 2]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Only some keys are cast through `keys`.
+
+<!-- example: kindle/reference/catalog/cast_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_note({"1"}))},
+      {"b", Stream(pluss::make_note({"2"}))},
+  });
+  std::cout << data.keys({"a"}).cast().series() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [a]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+a                        | Series       | Series[float64]  | 1       | [1]                                              
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a text that is not a date raises.
+
+<!-- example: kindle/reference/catalog/cast_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_note({"x"}))},
+  });
+  try {
+    std::cout << data.cast(pluss::table::ShelfCastTarget::Timeline) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: Catalog::cast: moment: failed to parse datetime
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/cast_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.cast().series() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
-
-- [`Catalog::astype`](astype.md): the shorthand for `cast(Series, {.series_dtype = dtype})`.
-- [`Shelf::cast`](../shelf/cast.md): the underlying single-stream conversion this method
-  applies uniformly.
-- [`Catalog::keys`](keys.md): scope a cast to specific streams instead of the whole
-  catalog, via its own `cast()` accessor.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cache_stats.html">

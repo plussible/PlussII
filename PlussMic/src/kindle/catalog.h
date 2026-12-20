@@ -1370,6 +1370,8 @@ public:
 private:
   template <class Fn>
   Catalog map_selected_(Fn&& fn) const;
+  // An error raised below in the stream layer's name is raised again in the catalog's.
+  [[noreturn]] static void rethrow_in_catalog_(const pluss::Error& error);
 
   Catalog base_{};
   std::vector<std::string> keys_{};
@@ -2096,12 +2098,14 @@ private:
 };
 
 template <class Fn>
-Catalog CatalogKeyAccessor::map_selected_(Fn&& fn) const {
+Catalog CatalogKeyAccessor::map_selected_(Fn&& fn) const try {
   Catalog out = base_;
   for (const auto& key : keys_) {
     out.set(key) = std::forward<Fn>(fn)(base_.keys(key));
   }
   return out;
+} catch (const pluss::Error& e) {
+  rethrow_in_catalog_(e);
 }
 
 template <pluss::detail::StringViewNameRange NameRange>

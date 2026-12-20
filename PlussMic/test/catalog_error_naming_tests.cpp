@@ -182,3 +182,25 @@ TEST_CASE("cast errors name the Catalog", "[catalog][errors]") {
   const auto when = message_of([&] { (void)words.cast().timeline(); });
   CHECK(when.rfind("Catalog::cast(Timeline):", 0) == 0);
 }
+
+TEST_CASE("accessor and search errors speak of the Catalog", "[catalog][errors]") {
+  const auto mixed = Catalog({{"city", Stream(pluss::make_note({"a"}))}, {"v", Stream(pluss::make_series({1.0}))}});
+  const auto nt = message_of([&] { (void)mixed.nt().upper(); });
+  CHECK(nt.find("Stream") == std::string::npos);
+  CHECK(nt.rfind("Catalog", 0) == 0);
+  const auto tl = message_of([&] { (void)mixed.tl().year(); });
+  CHECK(tl.find("Stream") == std::string::npos);
+  const auto labelled = Catalog({{"v", Stream(pluss::make_series({1.0, 2.0})).with_label(pluss::table::Shelf(pluss::make_note({"a", "b"})))}});
+  const auto found = message_of([&] { (void)labelled.search().labels("zz"); });
+  CHECK(found.find("DataFrame") == std::string::npos);
+  CHECK(found.rfind("Catalog::search().labels:", 0) == 0);
+}
+
+TEST_CASE("sql and direct cast errors speak of the Catalog", "[catalog][errors]") {
+  const auto data = Catalog({{"v", Stream(pluss::make_series({1.0}))}, {"t", Stream(pluss::make_note({"x"}))}});
+  const auto sql = message_of([&] { (void)data.sql().execute("SELECT v FROM nope"); });
+  CHECK(sql.find("DataFrame") == std::string::npos);
+  CHECK(sql.rfind("Catalog::sql().execute", 0) == 0);
+  const auto cast = message_of([&] { (void)data.keys({"t"}).cast(pluss::table::ShelfCastTarget::Timeline); });
+  CHECK(cast.rfind("Catalog", 0) == 0);
+}

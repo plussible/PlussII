@@ -153,20 +153,24 @@ CatalogSqlAccessor Catalog::sql(CatalogSqlOptions options) const { return Catalo
 CatalogSqlAccessor::CatalogSqlAccessor(Catalog base, CatalogSqlOptions options)
     : base_(std::move(base)), options_(std::move(options)) {}
 
-Catalog CatalogSqlAccessor::execute(std::string_view statement) const {
+Catalog CatalogSqlAccessor::execute(std::string_view statement) const try {
   const auto frames = sql_frames(base_, options_, statement, false);
   return sql_result(frames->primary.sql(frames->options).execute(statement), frames->labelled);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 // The prepared statement registers its tables once (identifier parameters may
 // name any key, so every key is offered) and keeps them: it outlives the
 // Catalogs it was prepared from.
-CatalogSqlPrepared CatalogSqlAccessor::prepare(std::string_view statement) const {
+CatalogSqlPrepared CatalogSqlAccessor::prepare(std::string_view statement) const try {
   const bool identifiers = statement.find("{@") != std::string_view::npos;
   auto frames = sql_frames(base_, options_, statement, identifiers);
   auto prepared = frames->primary.sql(frames->options).prepare(statement);
   const bool labelled = frames->labelled;
   return CatalogSqlPrepared(std::move(prepared), labelled, std::move(frames));
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Catalog");
 }
 
 CatalogSqlPrepared::CatalogSqlPrepared(pluss::table::DataFrameSqlPrepared prepared, bool labelled,

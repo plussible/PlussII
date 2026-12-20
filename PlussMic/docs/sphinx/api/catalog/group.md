@@ -8,125 +8,181 @@
 ## Signature
 
 ```cpp
-CatalogGroupBuilder Catalog::group() const
+pluss::kindle::CatalogGroupBuilder pluss::kindle::Catalog::group() const
+pluss::kindle::CatalogGroupBuilder pluss::kindle::Catalog::group(const pluss::table::DataFrame::GroupOptions& options) const
+pluss::kindle::CatalogGroupBuilder pluss::kindle::Catalog::group(const pluss::table::DataFrame::GroupOptions& options, const pluss::mic::Policy::Ragged& policy) const
 ```
 
 ## What It Does
 
-The entry point into `Catalog`'s group-by-key-stream split. `group()` itself binds the
-current catalog and hands back a `CatalogGroupBuilder`, whose single method actually does
-the work:
-
-### `CatalogGroupBuilder` members
-
-| Member | Kind or type | Signature or default |
-|---|---|---|
-| `by` | Method | `std::unordered_map<std::string, Catalog> by(std::string_view key_field) const` |
-
-`.by(key_field)` reads one named stream as the grouping key and partitions the whole
-catalog into one **complete sub-`Catalog`** per distinct key value — each sub-catalog keeps
-every stream (including the grouping key itself), trimmed down to just the rows belonging
-to that group.
-
-```{important} The result is an unordered_map — iteration order is not guaranteed
-`by()` returns `std::unordered_map<std::string, Catalog>`, not an ordered container. Don't
-rely on groups coming back in first-occurrence or sorted order; look them up by key
-(`groups.at("east")` or `groups["east"]`) or accept that iteration order is unspecified.
-```
+Starts a grouping. `group()` only binds the catalog and the options; `by` names the key to group by and gives a grouped catalog on which `sum`, `mean`, `count` and the other group operations run.
 
 ## Parameters
 
-`None` (the grouping key is supplied to the returned builder's `.by(key_field)`, not to
-`group()` itself).
+| Parameter | Meaning |
+|---|---|
+| `options` | Grouping settings; `dropnull` (default true) leaves out entries whose group key is missing. |
+| `policy` | How keys of different lengths line up. |
 
 ## Returns
 
-`CatalogGroupBuilder`
-    A binder for the current catalog — call `.by(key_field)` on it to actually split into
-    groups.
+A `CatalogGroupBuilder`.
 
-## Examples
+## Errors
 
-Example 1. Split a catalog into one sub-catalog per distinct value of a `Note`-kind key
-stream.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Group by a key and add up the others.
+
+<!-- example: kindle/reference/catalog/group_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "region"_k = pluss::kindle::Stream(pluss::make_note({"east", "west", "east", "west"})),
-    "sales"_k  = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0})),
-});
+#include <iostream>
 
-auto groups = ct.group().by("region");
-std::cout << "groups: " << groups.size() << "\n";
-std::cout << groups.at("east");
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.group().by("city").sum("sales") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-groups: 2
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [region, sales]
+keys: [city, sales_sum]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-region                   | Note         | Note             | 2       | [east, east]                                     
-sales                    | Series       | Series[float64]  | 2       | [10, 30]                                         
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+sales_sum                | Series       | Series[float64]  | 2       | [40, 60]                                         
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Every stream — including `region`, the grouping key itself — is carried into each
-sub-catalog, restricted to that group's rows.
+### Example 2
 
-Example 2. An unknown or empty key field throws immediately, before any splitting happens.
+Options for grouping; here missing group keys are kept.
 
+<!-- example: kindle/reference/catalog/group_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "region"_k = pluss::kindle::Stream(pluss::make_note({"east", "west"})),
-    "sales"_k  = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
+#include <pluss/pluss.h>
 
-try {
-  auto out = ct.group().by("nope");
-} catch (const pluss::Error& e) {
-  std::cout << e.message() << "\n";
-}
-try {
-  auto out = ct.group().by("");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  pluss::table::DataFrame::GroupOptions options;
+  options.dropnull = false;
+  std::cout << data.group(options).by("city").count() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::group().by: unknown key 'nope'
-Catalog::group().by: key field cannot be empty
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, sales_count]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+sales_count              | Series       | Series[int64]    | 2       | [2, 2]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Options and a policy for keys of different lengths.
+
+<!-- example: kindle/reference/catalog/group_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Accra", "Tema"}))},
+      {"sales", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  pluss::table::DataFrame::GroupOptions options;
+  const auto policy = pluss::kindle::RaggedPolicy::defaults(pluss::kindle::OpClass::Reduce);
+  std::cout << data.group(options, policy).by("city").mean("sales") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `group()` alone does no work — it only binds the catalog; `.by(key_field)` performs the
-  actual split.
-- The returned `std::unordered_map` has unspecified iteration order — see the important
-  callout above.
-- Every sub-catalog keeps the *full* stream set, including the grouping key, just
-  restricted to its own rows — this is a row-wise partition, not a projection down to a
-  subset of streams.
-- This is a first-cut split into whole sub-catalogs, not an aggregation pipeline — for
-  per-group summary statistics on a single stream, see [`sum`](sum.md)/[`mean`](mean.md)/
-  etc., applied to each group's `Stream` after splitting.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, sales_mean]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+sales_mean               | Series       | Series[float64]  | 2       | [20, 30]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/group_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.group().by("a").count() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "group: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+group: Catalog::group: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
-
-- [`Catalog::keys`](keys.md): select a subset of *streams* rather than partitioning rows by
-  a key value.
-- [`Catalog::has`](has.md): check whether a key field exists before grouping by it, to
-  avoid the unknown-key throw.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="grep.html">

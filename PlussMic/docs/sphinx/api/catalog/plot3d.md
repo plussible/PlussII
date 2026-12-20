@@ -5,66 +5,134 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-CatalogPlot3DAccessor Catalog::plot3d() const
-CatalogPlot3DAccessor Catalog::plot3d(const pluss::table::DataFramePlotOptions& options) const
+CatalogPlot3DAccessor pluss::kindle::Catalog::plot3d() const
+CatalogPlot3DAccessor pluss::kindle::Catalog::plot3d(const pluss::table::DataFramePlotOptions& options) const
 ```
 
 ## What It Does
 
-The entry point into the catalog-level 3D plotting accessor — key-based
-scatter3d/line3d/hist3d/surface/wireframe charts, returning `pluss::pl::Studio` figures. Like
-[`plot()`](plot.md), reuses `pluss::table::DataFramePlotOptions` directly — there is no
-separate `CatalogPlotOptions` type. Every method on the returned `CatalogPlot3DAccessor` has
-its own page, with real rendered charts, under
-[`CatalogPlot3DAccessor` API Reference](../../catalog_plot3d_accessor_api_reference).
+Starts a chart in space: points, paths, counts, surfaces and wire grids over three keys.
 
 ## Parameters
 
-**options** (`const pluss::table::DataFramePlotOptions&`, optional)
-
-Shared defaults applied to every chart method called on the returned accessor. Note that
-`surface()`/`wireframe()` forward this same `options` value on to a `DataFrame::plot3d()`
-call internally (via `tabelize()`), while `scatter()`/`line()`/`hist()` use it only for
-figure-level sizing/layout.
+| Parameter | Meaning |
+|---|---|
+| `options` | Settings shared by every chart, as for `plot`. |
 
 ## Returns
 
-`CatalogPlot3DAccessor`
-    A binder for the current catalog — call one of its methods to build a specific 3D chart.
+A `CatalogPlot3DAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `plot3d()` binds without rendering; the returned accessor's methods do the actual
-chart-building.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The accessor for charts in space.
+
+<!-- example: kindle/reference/catalog/plot3d_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "metric"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0, 30.0})),
-    "score"_k = pluss::kindle::Stream(pluss::make_series({0.5, 0.7, 0.9})),
-});
+#include <iostream>
+#include <pluss/pl.h>
 
-auto chart = ct.plot3d().scatter("id", "metric", "score");
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  data.plot3d().scatter("x", "a", "b").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `plot3d()` alone does no work — it only binds the catalog; call one of the returned
-  accessor's methods to actually build a chart.
-- Reuses `pluss::table::DataFramePlotOptions` directly — there is no `CatalogPlot3DOptions`.
-- For 2D charts (line/step/area/scatter/bar/hist/density/corr_heatmap/scatter_matrix/
-  auto_plot), see [`Catalog::plot`](plot.md) instead.
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 2
+
+With shared settings: the size of the figure.
+
+<!-- example: kindle/reference/catalog/plot3d_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0}))},
+      {"a", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0}))},
+      {"b", Stream(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0}))},
+  });
+  pluss::table::DataFramePlotOptions options;
+  options.width = 8.0;
+  options.height = 6.0;
+  data.plot3d(options).line("x", "a", "b").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved chart.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/plot3d_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    none.plot3d().scatter("x", "a", "b").save_pdf("chart.pdf");
+  std::cout << "saved chart.pdf\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "plot3d: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+plot3d: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
-
-- [`CatalogPlot3DAccessor` API Reference](../../catalog_plot3d_accessor_api_reference): every
-  chart method on the accessor this call returns, each with a real rendered example.
-- [`Catalog::plot`](plot.md): the 2D counterpart of this entry point.
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="plot.html">

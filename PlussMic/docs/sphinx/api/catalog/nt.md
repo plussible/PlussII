@@ -8,55 +8,127 @@
 ## Signature
 
 ```cpp
-CatalogNoteAccessor Catalog::nt() const
+CatalogNoteAccessor pluss::kindle::Catalog::nt() const
 ```
 
 ## What It Does
 
-The entry point into text-processing operations on the catalog's `Note`-kind streams.
-`nt()` binds the current catalog and hands back a `CatalogNoteAccessor`, which exposes
-23 text-transformation methods (trimming, case conversion, length/substring queries,
-pattern matching, splitting, padding, encoding, and replacement) — see the
-[CatalogNoteAccessor API Reference](../../catalog_note_accessor_api_reference) for
-every method's own dedicated page.
-
-```{important} nt() binds EVERY key in the catalog, not just the Note-kind ones
-Unlike Registry's `tracks(keys).nt()` (which lets you pre-select a subset of fields
-before binding), Catalog has no equivalent narrowing step -- `Catalog::nt()` takes no
-arguments and always binds every key currently in the catalog. Calling any
-CatalogNoteAccessor method on a catalog that has even one non-Note-kind key throws --
-see the edge case example below. To operate on only your text columns, pre-filter with
-[`Catalog::keys(names)`](keys.md) or [`Catalog::keyaxis().note()`](keyaxis.md) before
-calling `.nt()`.
-```
+Starts text processing: trimming, case, length, splitting, matching and replacing, applied to every key. Every key must hold text; select the text keys first with `keys` on a mixed catalog. The methods of the accessor are listed in its own reference.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`CatalogNoteAccessor`
-    A binder for the current catalog — call one of its 23 methods to transform every
-    `Note`-kind key's text.
+A `CatalogNoteAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `nt()` binds a catalog and exposes text-processing methods — see
-[`CatalogNoteAccessor::strip`](../catalog-note/strip.md) for this specific method's own
-page.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Text methods work on every key, which must hold text.
+
+<!-- example: kindle/reference/catalog/nt_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"  Accra  ", "  Tema  "})),
-});
-auto out = ct.nt().strip();
-std::cout << out;
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({" Accra ", "tema", "Ho"}))},
+      {"zone", Stream(pluss::make_note({"South", "South", "North"}))},
+  });
+  std::cout << data.nt().strip() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, zone]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 3       | [Accra, tema, Ho]                                
+zone                     | Note         | Note             | 3       | [South, South, North]                            
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Upper case.
+
+<!-- example: kindle/reference/catalog/nt_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({" Accra ", "tema", "Ho"}))},
+      {"zone", Stream(pluss::make_note({"South", "South", "North"}))},
+  });
+  std::cout << data.nt().upper() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, zone]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 3       | [ ACCRA , TEMA, HO]                              
+zone                     | Note         | Note             | 3       | [SOUTH, SOUTH, NORTH]                            
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Pick the text keys first when the catalog is mixed.
+
+<!-- example: kindle/reference/catalog/nt_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({" Accra ", "tema"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  std::cout << data.keys({"city"}).nt().upper() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ========================================================================================================================
@@ -65,51 +137,118 @@ keys: [city]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+city                     | Note         | Note             | 2       | [ ACCRA , TEMA]                                  
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2 (edge case). Calling any `CatalogNoteAccessor` method on a catalog with a
-non-`Note`-kind key throws, since `nt()` binds every key unconditionally.
+### Example 4
 
+Length of each entry.
+
+<!-- example: kindle/reference/catalog/nt_4.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1, 2, 3})),
-});
-try {
-  auto out = ct.nt().strip();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({" Accra ", "tema", "Ho"}))},
+      {"zone", Stream(pluss::make_note({"South", "South", "North"}))},
+  });
+  std::cout << data.nt().length() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::strip is only valid for Note payload
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, zone]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Series       | Series[int64]    | 3       | [7, 4, 2]                                        
+zone                     | Series       | Series[int64]    | 3       | [5, 5, 5]                                        
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a key that is not text.
+
+<!-- example: kindle/reference/catalog/nt_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({" Accra ", "tema"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  try {
+    std::cout << data.nt().upper() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nt: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Not `noexcept`; the returned accessor itself does no work, but every method it
-  exposes eagerly re-checks every bound key's kind.
-- See the important callout above — every one of the 23 methods on the returned
-  accessor shares this every-key-bound, no-narrowing behavior.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise (checked
-  when a method is actually called, not by `nt()` itself).
+```text
+nt: Catalog::upper: expected Note payload
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/nt_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.nt().upper() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nt: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nt: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [CatalogNoteAccessor API Reference](../../catalog_note_accessor_api_reference): the
-  full list of 23 methods this accessor exposes.
-- [`Catalog::tl`](tl.md) / [`Catalog::ts`](ts.md): the sibling accessors for
-  timestamp-feature and time-series operations.
-- [`Catalog::keyaxis`](keyaxis.md): filter down to just the `Note`-kind keys first, via
-  `.note()`, before falling back to per-key operations if you need to mix text and
-  non-text processing in one pipeline.
-- [`Registry::tracks(keys).nt()`](../registry/nt.md): the scribble-model equivalent,
-  which *does* let you narrow to a key subset before binding.
+- [`keys`](keys.md): select keys
+- [`clean`](clean.md): tidy a text key
+- [`keyaxis`](keyaxis.md): select the text keys by kind
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="notnull.html">

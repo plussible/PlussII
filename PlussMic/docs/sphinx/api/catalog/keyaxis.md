@@ -8,184 +8,126 @@
 ## Signature
 
 ```cpp
-CatalogKeyAxisAccessor Catalog::keyaxis() const
+pluss::kindle::CatalogKeyAxisAccessor pluss::kindle::Catalog::keyaxis() const
 ```
 
 ## What It Does
 
-The entry point into operations on the **key axis** — the stream *names* themselves,
-rather than their contents. `keyaxis()` binds the current catalog and hands back a
-`CatalogKeyAxisAccessor`:
-
-### `CatalogKeyAxisAccessor` members
-
-| Member | Kind or type | Signature or default |
-|---|---|---|
-| `like` | Method | `Catalog like(std::string_view needle, bool case_sensitive = true) const` |
-| `match` | Method | `Catalog match(std::string_view pattern) const` |
-| `series` | Method | `Catalog series() const` |
-| `note` | Method | `Catalog note() const` |
-| `timeline` | Method | `Catalog timeline() const` |
-| `timeindex` | Method | `Catalog timeindex() const` |
-| `prefix` | Method | `Catalog prefix(std::string_view prefix) const` |
-| `suffix` | Method | `Catalog suffix(std::string_view suffix) const` |
-
-All eight methods are **filters** on the key axis:
-
-- **`like()`/`match()`** filter by key text.
-- **`series()`/`note()`/`timeline()`/`timeindex()`** filter by stream payload kind.
-- **`prefix()`/`suffix()`** filter by whether a key starts/ends with the requested token.
-
-```{important} prefix()/suffix() are key filters
-`prefix("user_")` means "keep only keys starting with `user_`", and `suffix("_raw")`
-means "keep only keys ending with `_raw`". They do **not** rename keys.
-```
+Starts a selection of keys by their name or kind. The eight selections (`like`, `match`, `prefix`, `suffix`, `series`, `note`, `timeline`, `duration`) are on their own pages.
 
 ## Parameters
 
-`None` (parameters belong to the individual `CatalogKeyAxisAccessor` methods, not to
-`keyaxis()` itself).
+None.
 
 ## Returns
 
-`CatalogKeyAxisAccessor`
-    A binder for the current catalog — call one of its eight methods to filter by
-    key text or stream kind.
+A `CatalogKeyAxisAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `like()` filters keys by substring — case-sensitive by default.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The accessor works on the names and kinds of keys.
+
+<!-- example: kindle/reference/catalog/keyaxis_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "user_id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "user_name"_k   = pluss::kindle::Stream(pluss::make_note({"Ada", "Bola", "Chen"})),
-    "signup_date"_k = pluss::kindle::Stream(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z", "2024-03-01T00:00:00Z"})),
-});
+#include <iostream>
 
-auto out = ct.keyaxis().like("user");
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"user_id", Stream(pluss::make_series({1.0}))},
+      {"score", Stream(pluss::make_series({2.0}))},
+  });
+  const auto picked = data.keyaxis().prefix("user");
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-========================================================================================================================
-kindle::Catalog  keys=2
-keys: [user_id, user_name]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-user_id                  | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
-user_name                | Note         | Note             | 3       | [Ada, Bola, Chen]                                
-========================================================================================================================
+user_id 
 ```
+<!-- /example -->
 
-Example 2. `prefix()` filters to keys that *start with* the requested token.
+### Example 2
 
+Choose keys by the kind of value they hold.
+
+<!-- example: kindle/reference/catalog/keyaxis_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "user_id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "user_name"_k   = pluss::kindle::Stream(pluss::make_note({"Ada", "Bola", "Chen"})),
-    "signup_date"_k = pluss::kindle::Stream(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z", "2024-03-01T00:00:00Z"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.keyaxis().prefix("user_");
-std::cout << out.keys().at(0) << " " << out.keys().at(1);
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({" Accra ", "tema"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  const auto picked = data.keyaxis().note();
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-user_id user_name
+city 
 ```
+<!-- /example -->
 
-Example 3. `suffix()` filters to keys that *end with* the requested token.
+### Example 3
 
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/keyaxis_3.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id_raw"_k       = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "name_raw"_k     = pluss::kindle::Stream(pluss::make_note({"Ada", "Bola", "Chen"})),
-    "signup_date"_k  = pluss::kindle::Stream(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z", "2024-03-01T00:00:00Z"})),
-});
+#include <pluss/pluss.h>
 
-auto out = ct.keyaxis().suffix("_raw");
-std::cout << out.keys().at(0) << " " << out.keys().at(1);
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    const auto picked = none.keyaxis().like("a");
+  for (const auto& key : picked.keys()) std::cout << key << " ";
+  std::cout << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "keyaxis: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id_raw name_raw
+keyaxis: Catalog::keyaxis: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-Example 4. Filter to only streams of a given payload kind with `series()`/`note()`/
-`timeline()`/`timeindex()`, instead of by name.
-
-```cpp
-auto ct = pluss::kindle::Catalog({
-    "user_id"_k     = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "user_name"_k   = pluss::kindle::Stream(pluss::make_note({"Ada", "Bola", "Chen"})),
-    "signup_date"_k = pluss::kindle::Stream(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z", "2024-03-01T00:00:00Z"})),
-});
-
-auto out = ct.keyaxis().note();
-std::cout << out;
-```
-
-### Output
-
-```text
-========================================================================================================================
-kindle::Catalog  keys=1
-keys: [user_name]
-------------------------------------------------------------------------------------------------------------------------
-key                      | kind         | dtype            | cs      | preview                                          
-------------------------------------------------------------------------------------------------------------------------
-user_name                | Note         | Note             | 3       | [Ada, Bola, Chen]                                
-========================================================================================================================
-```
-
-Example 5. A `like()`/`match()`/`prefix()`/`suffix()` filter that matches nothing returns
-an empty catalog
-(zero keys) rather than throwing.
-
-```cpp
-auto ct = pluss::kindle::Catalog({
-    "user_id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "user_name"_k = pluss::kindle::Stream(pluss::make_note({"Ada", "Bola", "Chen"})),
-});
-
-auto out = ct.keyaxis().like("zzz");
-std::cout << out.nkeys();
-```
-
-### Output
-
-```text
-0
-```
-
-## Notes
-
-- All eight methods filter down to a subset of streams; none of them rename keys.
-- `like()` defaults to case-sensitive matching; pass `false` as the second argument for a
-  case-insensitive substring search.
-- `match()` takes a full regular expression rather than a plain substring.
-- A filter that matches nothing returns an empty (zero-key) catalog rather than throwing.
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::keys`](keys.md): select streams by explicit name list, rather than by
-  substring/regex/kind match.
-- [`Catalog::rename`](rename.md): rename specific streams explicitly when you actually want
-  key transformation rather than selection.
+- [`match`](match.md): name matches a pattern
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="join_detailed.html">

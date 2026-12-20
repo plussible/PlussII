@@ -904,7 +904,9 @@ Catalog Catalog::cast(pluss::table::ShelfCastTarget target,
   }
   return carry_policy(Catalog(std::move(out)), *this);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  auto message = pluss::mic::replace_word(e.message(), "Stream", "Catalog");
+  if (message.rfind("Catalog", 0) != 0) message = "Catalog::cast: " + message;
+  PLUSS_FAIL(message);
 }
 
 Catalog Catalog::astype(pluss::codem::ScalarType dtype) const try {

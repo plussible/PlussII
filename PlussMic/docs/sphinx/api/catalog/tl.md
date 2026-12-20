@@ -8,89 +8,197 @@
 ## Signature
 
 ```cpp
-CatalogTimelineAccessor Catalog::tl() const
+CatalogTimelineAccessor pluss::kindle::Catalog::tl() const
 ```
 
 ## What It Does
 
-The entry point into timestamp-feature extraction on the catalog's `Timeline`-kind
-(and `TimeIndex`-kind, for the applicable methods) streams. `tl()` binds the current
-catalog and hands back a `CatalogTimelineAccessor`, which exposes 32 methods: calendar
-field extraction (`year`, `month`, `day`, `hour`, ...), boolean predicates (`isnat`,
-`valid`, `weekend`, `leap`), formatting/conversion (`fmt`, `iso`, `epoch`, `date`,
-`time`), rounding (`floor`, `ceil`, `round`), and timezone/shift operations (`shift`,
-`period`, `tz`, `localize`, `utc`, `index`) — see the
-[CatalogTimelineAccessor API Reference](../../catalog_timeline_accessor_api_reference)
-for every method's own dedicated page.
-
-```{important} tl() binds EVERY key in the catalog, not just the Timeline-kind ones
-Same as [`Catalog::nt()`](nt.md) — `tl()` takes no arguments and always binds every
-key currently in the catalog. Calling any CatalogTimelineAccessor method on a catalog
-that has even one key that isn't `Timeline`- or `TimeIndex`-kind throws. Pre-filter
-with [`Catalog::keys(names)`](keys.md) or [`Catalog::keyaxis().timeline()`](keyaxis.md)
-first if you need to mix timestamp and non-timestamp processing.
-```
+Starts the reading of points in time: calendar parts, weekday, rounding, time zones and formatting, applied to every key. Every key must hold points in time. The methods of the accessor are listed in its own reference.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`CatalogTimelineAccessor`
-    A binder for the current catalog — call one of its 32 methods to extract a
-    calendar feature, reformat, or shift every `Timeline`-kind key.
+A `CatalogTimelineAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `tl().year()` extracts the calendar year from every `Timeline`-kind key —
-see [`CatalogTimelineAccessor::year`](../catalog-timeline/year.md) for this specific
-method's own page.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Calendar parts of every key, which must hold points in time.
+
+<!-- example: kindle/reference/catalog/tl_1.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "ts"_k = pluss::kindle::Stream(pluss::make_timeline({"2024-01-01T09:10:00Z", "2024-02-01T09:10:00Z"})),
-});
-auto out = ct.tl().year();
-std::cout << out;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"when", Stream(pluss::make_note({"2024-05-01", "2023-01-02"}))}}).cast().timeline();
+  std::cout << data.tl().year() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=1
-keys: [ts]
+keys: [when]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-ts                       | Series       | Series[int32]    | 2       | [2024, 2024]                                     
+when                     | Series       | Series[int32]    | 2       | [2024, 2023]                                     
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Not `noexcept`; the returned accessor itself does no work, but every method it
-  exposes eagerly re-checks every bound key's kind.
-- See the important callout above — every one of the 32 methods on the returned
-  accessor shares this every-key-bound, no-narrowing behavior.
-- Requires a defined catalog; throws `"Catalog: undefined handle"` otherwise (checked
-  when a method is actually called, not by `tl()` itself).
-- Calendar-field-extraction methods (`year`, `month`, `day`, ...) return a `Series`-kind
-  key in place of the original `Timeline`-kind key, per the output above — the
-  catalog's key set and order are unchanged, only each bound key's own payload kind
-  changes.
+The month.
+
+<!-- example: kindle/reference/catalog/tl_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"when", Stream(pluss::make_note({"2024-05-01", "2023-01-02"}))}}).cast().timeline();
+  std::cout << data.tl().month() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [when]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+when                     | Series       | Series[int32]    | 2       | [5, 1]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Weekday names.
+
+<!-- example: kindle/reference/catalog/tl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({{"when", Stream(pluss::make_note({"2024-05-01", "2023-01-02"}))}}).cast().timeline();
+  std::cout << data.tl().weekday_name() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [when]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+when                     | Note         | Note             | 2       | [Wednesday, Monday]                              
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a key that is not a point in time.
+
+<!-- example: kindle/reference/catalog/tl_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({" Accra ", "tema"}))},
+      {"v", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  try {
+    std::cout << data.tl().year() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Catalog::tl: expected Timeline payload
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/tl_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.tl().year() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [CatalogTimelineAccessor API Reference](../../catalog_timeline_accessor_api_reference):
-  the full list of 32 methods this accessor exposes.
-- [`Catalog::nt`](nt.md) / [`Catalog::ts`](ts.md): the sibling accessors for
-  text-processing and time-series operations.
-- [`Catalog::keyaxis`](keyaxis.md): filter down to just the `Timeline`-kind keys first,
-  via `.timeline()`.
-- [`Registry::tracks(keys).tl()`](../registry/tl.md): the scribble-model equivalent,
-  which *does* let you narrow to a key subset before binding.
+- [`cast`](cast.md): turn text into points in time
+- [`keys`](keys.md): select keys
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="title_.html">
