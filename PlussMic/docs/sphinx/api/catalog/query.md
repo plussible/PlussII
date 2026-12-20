@@ -8,103 +8,175 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::query(const QueryFn& fn) const
-```
-
-```cpp
-using QueryFn = std::function<pluss::Series(const Catalog&)>;
+pluss::kindle::Catalog pluss::kindle::Catalog::query(const QueryFn& fn) const
 ```
 
 ## What It Does
 
-Builds the filter mask *from the catalog itself*, instead of requiring you to construct it
-beforehand — `query(fn)` calls `fn(*this)` to get a boolean `Series`, then applies it
-exactly the way [`filter()`](filter.md) would. This is the natural way to express a
-row-selection condition that references one or more of the catalog's own streams without
-first pulling them out into local variables.
+Keeps the entries for which a function of the catalog gives true.
 
 ## Parameters
 
-**fn** (`const QueryFn&`, i.e. `std::function<pluss::Series(const Catalog&)>`)
-
-A callback that receives the catalog and returns a `Bool`-dtype mask `Series`. Must not
-be empty.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function that takes the catalog and returns a `pluss::Series` of true and false, one for each entry. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with every stream restricted to the rows where `fn(*this)` returned
-    `true`.
+A new `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Select rows where one of the catalog's own streams exceeds a threshold, without
-naming an intermediate mask variable.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keep the entries where a test on the catalog is true.
+
+<!-- example: kindle/reference/catalog/query_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi", "Ho", "Cape Coast"})),
-});
+#include <iostream>
 
-auto out = ct.query([](const pluss::kindle::Catalog& c) {
-  return c.keys("id").as_series() > 2.0;
-});
-std::cout << out;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"v", Stream(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Stream(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  std::cout << data.query([](const Catalog& c) { return c.get("v")->to_shelf().as_series() > 4.0; }) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, city]
+keys: [v, w]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-id                       | Series       | Series[float64]  | 3       | [3, 4, 5]                                        
-city                     | Note         | Note             | 3       | [Kumasi, Ho, Cape Coast]                         
+v                        | Series       | Series[float64]  | 3       | [5, 9, 12]                                       
+w                        | Series       | Series[float64]  | 3       | [4, 6, 8]                                        
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. An empty (default-constructed) `std::function` throws immediately, before
-attempting to call it.
+### Example 2
 
+The test may use several keys.
+
+<!-- example: kindle/reference/catalog/query_2.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-});
+#include <pluss/pluss.h>
 
-try {
-  Catalog::QueryFn empty_fn;
-  auto out = ct.query(empty_fn);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"v", Stream(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Stream(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  std::cout << data.query([](const Catalog& c) {
+      return (c.get("v")->to_shelf().as_series() > 4.0).logical_and(c.get("w")->to_shelf().as_series() < 8.0);
+    }) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::query: query function is empty
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [v, w]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+v                        | Series       | Series[float64]  | 2       | [5, 9]                                           
+w                        | Series       | Series[float64]  | 2       | [4, 6]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the test must give true and false, not numbers.
+
+<!-- example: kindle/reference/catalog/query_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"v", Stream(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Stream(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  try {
+    std::cout << data.query([](const Catalog& c) { return c.get("v")->to_shelf().as_series(); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "query: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `fn` receives `*this` and must return a `Bool`-dtype `Series` — everything downstream is
-  identical to calling [`filter()`](filter.md) with that returned mask directly, including
-  the per-stream length check.
-- `Catalog::QueryFn` is a plain `std::function<pluss::Series(const Catalog&)>` — any
-  callable with that signature works, not just lambdas.
+```text
+query: Catalog::query: bool mask dtype must be Bool
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/query_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.query([](const Catalog&) { return pluss::make_series({true}); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "query: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+query: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::filter`](filter.md) / [`Catalog::where`](where.md) /
-  [`Catalog::where`](where.md): the underlying row-selection mechanism this
-  method builds its mask for.
-- [`Catalog::keys`](keys.md): the usual way to reach a stream (`keys(key)`) inside the callback.
+- [`filter`](filter.md): give the flags yourself
+- [`where`](where.md): keep the catalog's shape
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="put_.html">

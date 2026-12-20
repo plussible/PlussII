@@ -133,3 +133,32 @@ TEST_CASE("extend refuses a repeated label in its own words", "[catalog][errors]
   CHECK(message_of([&] { (void)left.extend(right, pluss::table::FrameMatchRule::Unite, false, true); }).rfind("Catalog::extend: a label appears in both", 0) == 0);
   CHECK(left.extend(right).keys("v").size() == 4);
 }
+
+TEST_CASE("derive, observe and matmul errors name the Catalog call", "[catalog][errors]") {
+  const auto data = Catalog({{"v", Stream(pluss::make_series({1.0, 2.0}))}, {"w", Stream(pluss::make_series({3.0, 4.0}))}});
+  CHECK(message_of([&] { (void)data.derive("v", "w", "pow3"); }).rfind("Catalog::derive:", 0) == 0);
+  CHECK(message_of([&] { (void)data.observe(9); }).rfind("Catalog::observe:", 0) == 0);
+  CHECK(message_of([&] { (void)data.observe(-3); }).rfind("Catalog::observe:", 0) == 0);
+  CHECK(data.observe(-1).nentries() == 2);
+  const auto three = Catalog({{"a", Stream(pluss::make_series({1.0, 2.0, 3.0}))}});
+  CHECK(message_of([&] { (void)data.matmul(three); }).rfind("Catalog::matmul:", 0) == 0);
+}
+
+TEST_CASE("pivot, contingency and unstack errors speak of keys and levels", "[catalog][errors]") {
+  const auto sales = Catalog({{"region", Stream(pluss::make_note({"N", "S"}))}, {"q", Stream(pluss::make_note({"q1", "q1"}))}, {"amt", Stream(pluss::make_series({1.0, 2.0}))}});
+  const auto pivot_msg = message_of([&] { (void)sales.pivot("region", "zzz", "amt"); });
+  CHECK(pivot_msg.rfind("Catalog::pivot:", 0) == 0);
+  CHECK(pivot_msg.find("unknown key 'zzz'") != std::string::npos);
+  CHECK(message_of([&] { (void)sales.pivot_table("region", "zzz", "amt"); }).rfind("Catalog::pivot_table:", 0) == 0);
+  CHECK(message_of([&] { (void)sales.contingency("region", "zzz"); }).rfind("Catalog::contingency: unknown key 'zzz'", 0) == 0);
+  const auto flat = Catalog({{"v", Stream(pluss::make_series({1.0, 2.0}))}});
+  const auto text = message_of([&] { (void)flat.unstack("v"); });
+  CHECK(text.find("case label") == std::string::npos);
+  CHECK(text.rfind("Catalog::unstack:", 0) == 0);
+}
+
+TEST_CASE("factor and query errors name the call made", "[catalog][errors]") {
+  const auto data = Catalog({{"v", Stream(pluss::make_series({1.0, 2.0}))}});
+  CHECK(message_of([&] { (void)data.factor("zzz"); }).rfind("Catalog::factor: unknown key 'zzz'", 0) == 0);
+  CHECK(message_of([&] { (void)data.query([](const Catalog&) { return pluss::make_series({1.0, 2.0}); }); }).rfind("Catalog::query:", 0) == 0);
+}

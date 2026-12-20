@@ -487,6 +487,10 @@ Catalog Catalog::observe(std::int64_t row) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   if (empty()) return *this;
   const auto rf = catalog_row_frame(*this);
+  {
+    const auto rows_here = rf.frame.ncases();
+    PLUSS_CHECK(row >= -rows_here && row < rows_here, "Catalog::observe: row " + std::to_string(row) + " is outside 0.." + std::to_string(rows_here - 1) + " (a negative row counts from the end)");
+  }
   const auto seen = pluss::table::DataFrame(rf.frame.observe(row));
   auto result = seen.kindelize();
   if (rf.rectangular) return carry_policy(result, *this);

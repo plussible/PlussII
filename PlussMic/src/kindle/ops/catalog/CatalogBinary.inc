@@ -288,6 +288,8 @@ Catalog Catalog::matmul(const Catalog& other) const try {
   strict.align = Align::Strict;
   return tabelize(strict).matmul(other.tabelize(strict)).kindelize();
 } catch (const pluss::Error& e) {
+  if (e.message().find("left feature count must equal right case count") != std::string::npos)
+    PLUSS_FAIL("Catalog::matmul: the number of keys of this catalog must equal the number of entries of the other");
   pluss::mic::rethrow_as(e, "Catalog");
 }
 

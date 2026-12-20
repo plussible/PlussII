@@ -460,7 +460,7 @@ Catalog Catalog::derive(std::string_view lhs, std::string_view rhs, std::string_
   const std::string name = out_key.empty() ? std::string(lhs) + std::string(op) + std::string(rhs) : std::string(out_key);
   return assign(name, ragged_binary(*a, *b, op, policy));
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_calling(e, "Catalog", "ragged_binary", "Catalog::derive");
 }
 
 PLUSS_CATALOG_REDUCE_OVERLOADS(sum)

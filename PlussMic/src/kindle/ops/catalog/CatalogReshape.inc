@@ -433,7 +433,10 @@ namespace {
 // A pivot cell is absent when no observed row fed it (a null value that was
 // observed stays null).
 Catalog pivot_cells(const Catalog& catalog, std::string_view label_key, std::string_view key_key,
-                    std::string_view value_key, const std::function<DataFrame(const DataFrame&)>& pivot) {
+                    std::string_view value_key, std::string_view where,
+                    const std::function<DataFrame(const DataFrame&)>& pivot) {
+  for (const auto name : {label_key, key_key, value_key})
+    PLUSS_CHECK(catalog.contains(std::string(name)), std::string(where) + ": unknown key '" + std::string(name) + "'");
   const auto rf = catalog_row_frame(catalog);
   const std::vector<std::string> used{std::string(label_key), std::string(key_key), std::string(value_key)};
   const auto frame = observed_rows(catalog, rf, used);
@@ -461,7 +464,7 @@ Catalog pivot_cells(const Catalog& catalog, std::string_view label_key, std::str
 Catalog Catalog::pivot(std::string_view label_key, std::string_view key_key, std::string_view value_key,
                        bool dropnull_keys) const try {
   PLUSS_CHECK(defined(), "Catalog::pivot: undefined handle");
-  return pivot_cells(*this, label_key, key_key, value_key, [&](const DataFrame& f) {
+  return pivot_cells(*this, label_key, key_key, value_key, "Catalog::pivot", [&](const DataFrame& f) {
     return DataFrame(f.pivot(label_key, key_key, value_key, dropnull_keys));
   });
 } catch (const pluss::Error& e) {
@@ -471,7 +474,7 @@ Catalog Catalog::pivot(std::string_view label_key, std::string_view key_key, std
 Catalog Catalog::pivot_table(std::string_view label_key, std::string_view key_key, std::string_view value_key,
                              pluss::table::DataFrame::GroupOp op, bool dropnull_keys) const try {
   PLUSS_CHECK(defined(), "Catalog::pivot_table: undefined handle");
-  return pivot_cells(*this, label_key, key_key, value_key, [&](const DataFrame& f) {
+  return pivot_cells(*this, label_key, key_key, value_key, "Catalog::pivot_table", [&](const DataFrame& f) {
     return DataFrame(f.pivot_table(label_key, key_key, value_key, op, dropnull_keys));
   });
 } catch (const pluss::Error& e) {
@@ -492,6 +495,7 @@ Catalog Catalog::contingency(pluss::msharp::RangeView::Of<std::string_view> row_
   PLUSS_CHECK(defined(), "Catalog::contingency: undefined handle");
   auto used = owned_names(row_keys);
   for (const auto& key : column_keys) used.emplace_back(key);
+  for (const auto& key : used) PLUSS_CHECK(contains(key), "Catalog::contingency: unknown key '" + key + "'", key, keys());
   const auto rf = catalog_row_frame(*this);
   const auto frame = observed_rows(*this, rf, used);
   return plain_catalog(frame.contingency(row_keys, column_keys).to_frame(row_keys, column_keys));
@@ -574,6 +578,7 @@ Catalog Catalog::aggregate(pluss::msharp::RangeView::Of<pluss::table::DataFrame:
 // value): two keys of different lengths.
 Catalog Catalog::factor(std::string_view key, bool ordered, bool sort_levels) const try {
   PLUSS_CHECK(defined(), "Catalog::factor: undefined handle");
+  PLUSS_CHECK(contains(std::string(key)), "Catalog::factor: unknown key '" + std::string(key) + "'", std::string(key), keys());
   const auto stream = keys(key);
   const DataFrame one({{std::string(key), pluss::table::detail::clear_labels(stream.to_shelf())}});
   const auto encoding = one.factor(key, ordered, sort_levels);

@@ -337,6 +337,11 @@ Catalog Catalog::unstack(const pluss::table::DataFrame::UnstackOptions& options)
   }
   return detail::CatalogLevels::with(carry_policy(Catalog(std::move(made)), *this), levels);
 } catch (const pluss::Error& e) {
+  auto message = e.message();
+  message = pluss::mic::replace_word(std::move(message), "case labels", "entry labels");
+  message = pluss::mic::replace_word(std::move(message), "case label", "level");
+  message = pluss::mic::replace_word(std::move(message), "DataFrame", "Catalog");
+  if (message != e.message()) PLUSS_FAIL(message);
   pluss::mic::rethrow_as(e, "Catalog");
 }
 

@@ -109,7 +109,7 @@ Catalog Catalog::query(const QueryFn& fn) const try {
   const auto mask = fn(*this);
   return filter(mask);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_calling(e, "Catalog", "Catalog::filter", "Catalog::query");
 }
 
 Catalog Catalog::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> conditions,
