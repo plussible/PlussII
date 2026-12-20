@@ -23,6 +23,7 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 - `ts()` -> [`ts`](catalog_ts_accessor_api_reference.md)
 - `cast()` -> [`cast`](catalog_cast_accessor_api_reference.md)
 - `keyaxis()` -> [`keyaxis`](catalog_keyaxis_accessor_api_reference.md)
+- `group()` -> [`group`](catalog_group_accessor_api_reference.md)
 
 ```{toctree}
 :hidden:
@@ -35,6 +36,7 @@ catalog_timeline_accessor_api_reference
 catalog_ts_accessor_api_reference
 catalog_cast_accessor_api_reference
 catalog_keyaxis_accessor_api_reference
+catalog_group_accessor_api_reference
 api/catalog/abs
 api/catalog/add
 api/catalog/aggregate
