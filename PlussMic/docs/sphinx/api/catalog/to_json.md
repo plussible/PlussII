@@ -8,79 +8,63 @@
 ## Signature
 
 ```cpp
-std::string Catalog::to_json() const
+std::string pluss::kindle::Catalog::to_json() const
 ```
 
 ## What It Does
 
-Serializes the catalog to a JSON string describing its **own structure** — keys, and one
-nested object per stream (kind, dtype, size, values, and a validity mask when the stream
-has one) — not a row-oriented array of records.
-
-```{important} A different JSON shape than save_json()/load_json()/from_json()
-`to_json()`'s output is a structural/metadata-style JSON document (`{"_type": "Catalog",
-"keys": [...], "streams": [...]}`), **not** the row-per-object array
-(`[{"id": 1, "city": "Accra"}, ...]`) that [`save_json()`](save_json.md) writes and
-[`load_json()`](load_json.md)/[`from_json()`](from_json.md) read. The two are not
-round-trip compatible — `to_json()`'s output cannot be fed into `from_json()` to
-reconstruct the same catalog. Use `save_json()`/`load_json()` for the row-oriented
-interchange format; use `to_json()` when you want a full structural dump (useful for
-debugging, logging, or diffing).
-```
+Describes the catalog as JSON text: its type, the number of keys and entries, the key names and each key's kind, type and values. It is a description for reading and logging; to write data that can be loaded again use `save_json`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    A JSON document describing the catalog's keys and, for each stream, its kind, dtype,
-    size, values, and (if present) validity mask.
+The JSON text.
 
-## Examples
+## Errors
 
-Example 1. Serialize a small catalog.
+Never raises: a catalog without a value gives `{ "_type": "Catalog", "defined": false }`.
 
+## Practical Examples
+
+### Example 1
+
+A catalog as a description in JSON: its type, sizes, key names and the values of each key.
+
+<!-- example: kindle/reference/catalog/to_json_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-std::cout << ct.to_json();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 {
   "_type": "Catalog",
   "defined": true,
   "nkeys": 2,
-  "nrecords": 3,
+  "nrecords": 4,
   "keys": [
-    "id",
-    "city"
+    "city",
+    "score"
   ],
   "streams": [
-    {
-      "key": "id",
-      "value": {
-  "_type": "Stream",
-  "defined": true,
-  "kind": "Series",
-  "dtype": "Series[float64]",
-  "size": 3,
-  "values": [
-    1,
-    2,
-    3
-  ]
-}
-    },
     {
       "key": "city",
       "value": {
@@ -88,86 +72,139 @@ std::cout << ct.to_json();
   "defined": true,
   "kind": "Note",
   "dtype": "Note",
-  "size": 3,
+  "size": 4,
   "values": [
     "Accra",
     "Tema",
-    "Kumasi"
+    "Ho",
+    "Wa"
   ]
 }
-    }
-  ]
-}
-```
-
-Example 2. A stream with a validity mask gets an extra `"validity"` array — invalid cells
-still show their underlying stored value in `"values"`, not JSON `null`; `"validity"`
-is what actually marks them invalid.
-
-```cpp
-auto ct = pluss::kindle::Catalog({
-    "id"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0}),
-        pluss::make_series(std::vector<bool>{true, false, true})),
-});
-
-std::cout << ct.to_json();
-```
-
-### Output
-
-```text
-{
-  "_type": "Catalog",
-  "defined": true,
-  "nkeys": 1,
-  "nrecords": 3,
-  "keys": [
-    "id"
-  ],
-  "streams": [
+    },
     {
-      "key": "id",
+      "key": "score",
       "value": {
   "_type": "Stream",
   "defined": true,
   "kind": "Series",
   "dtype": "Series[float64]",
-  "size": 3,
+  "size": 4,
   "values": [
+    3,
     1,
-    2,
-    3
-  ],
-  "validity": [
-    true,
-    false,
-    true
+    4,
+    2
   ]
 }
     }
   ]
 }
 ```
+<!-- /example -->
 
-Row `1` is invalid (per `"validity"`), but `"values"` still shows `2` at that position —
-check `"validity"` to know which entries actually matter.
+### Example 2
 
-## Notes
+Keys of different lengths report the shortest and longest instead of one count.
 
-- Not row-oriented, and not compatible with [`from_json()`](from_json.md)'s expected
-  input shape — see the important callout above.
-- `"validity"` only appears on a stream when that stream actually has a validity mask;
-  a stream with no `NULL`s at all omits the key entirely (see Example 1).
-- Invalid cells keep their underlying stored value in `"values"` — only `"validity"`
-  marks them as not meaningful.
+<!-- example: kindle/reference/catalog/to_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{
+  "_type": "Catalog",
+  "defined": true,
+  "nkeys": 2,
+  "nrecords": null,
+  "min_records": 2,
+  "max_records": 4,
+  "keys": [
+    "score",
+    "visits"
+  ],
+  "streams": [
+    {
+      "key": "score",
+      "value": {
+  "_type": "Stream",
+  "defined": true,
+  "kind": "Series",
+  "dtype": "Series[float64]",
+  "size": 4,
+  "values": [
+    3,
+    1,
+    4,
+    2
+  ]
+}
+    },
+    {
+      "key": "visits",
+      "value": {
+  "_type": "Stream",
+  "defined": true,
+  "kind": "Series",
+  "dtype": "Series[float64]",
+  "size": 2,
+  "values": [
+    10,
+    20
+  ]
+}
+    }
+  ]
+}
+```
+<!-- /example -->
+
+### Example 3
+
+A catalog without a value.
+
+<!-- example: kindle/reference/catalog/to_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog data;
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{ "_type": "Catalog", "defined": false }
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::save_json`](save_json.md) / [`Catalog::load_json`](load_json.md) /
-  [`Catalog::from_json`](from_json.md): the row-oriented JSON interchange format, a
-  different shape from this method's structural dump.
-- [`Catalog::to_string`](to_string.md): the plain ASCII-table rendering, a third
-  distinct text representation.
+- [`from_json`](from_json.md): build a catalog from records
+- [`save_json`](save_json.md): write records to a file
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tl.html">

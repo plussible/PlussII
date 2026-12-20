@@ -41,4 +41,26 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
   PLUSS_FAIL(renamed);
 }
 
+// Called from a catch block of a Catalog (or other owner) call that reads or writes a file. The loader layer names itself in its
+// errors ("loader::read_json_raw_batch: ...", "load_csv: ..."); the caller used `owner`::`method`, so the error is raised again
+// under that name. A message that already begins with `owner::` is passed through rethrow_as.
+[[noreturn]] inline void rethrow_io(const pluss::Error& error, std::string_view owner, std::string_view method) {
+  const std::string message = error.message();
+  const std::string own = std::string(owner) + "::";
+  if (message.rfind(own, 0) == 0) rethrow_as(error, owner);
+  const auto is_name = [](std::string_view token) {
+    if (token.empty()) return false;
+    for (const char c : token)
+      if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == ':')) return false;
+    return true;
+  };
+  std::size_t pos = 0;
+  while (true) {
+    const auto stop = message.find(": ", pos);
+    if (stop == std::string::npos || !is_name(std::string_view(message).substr(pos, stop - pos))) break;
+    pos = stop + 2;
+  }
+  PLUSS_FAIL(own + std::string(method) + ": " + message.substr(pos));
+}
+
 }  // namespace pluss::mic

@@ -8,61 +8,159 @@
 ## Signature
 
 ```cpp
-static Catalog Catalog::from_json(std::string_view json_text)
+static pluss::kindle::Catalog pluss::kindle::Catalog::from_json(std::string_view json_text)
 ```
 
 ## What It Does
 
-Parses a JSON array of flat objects directly from an in-memory string — the same shape and
-dtype-inference rules as [`load_json()`](load_json.md), just without touching the
-filesystem. Useful for JSON that's already in memory (an HTTP response body, a test
-fixture, a string literal) rather than sitting in a file.
+Builds a catalog from JSON text holding a list of records, the form `save_json` writes.
 
 ## Parameters
 
-**json_text** (`std::string_view`)
-
-A JSON array of flat (non-nested) objects.
+| Parameter | Meaning |
+|---|---|
+| `json_text` | A JSON list of records (objects with the same fields). |
 
 ## Returns
 
-`Catalog`
-    A new catalog with one stream per distinct key found across the JSON objects.
+A new `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Parse an inline JSON literal.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Records become keys: each field is one key, each record one entry.
+
+<!-- example: kindle/reference/catalog/from_json_1.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog::from_json(
-    R"([{"id":1,"name":"Ada"},{"id":2,"name":"Bola"}])");
-std::cout << ct;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Catalog::from_json(R"([{"id": 1, "city": "Accra"}, {"id": 2, "city": "Tema"}])");
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [id, name]
+keys: [id, city]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
 id                       | Series       | Series[int64]    | 2       | [1, 2]                                           
-name                     | Note         | Note             | 2       | [Ada, Bola]                                      
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
 ========================================================================================================================
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Expects a flat array-of-objects JSON shape — the same shape [`load_json()`](load_json.md)
-  reads from a file.
-- Column dtype is inferred per-column from its values.
+A field a record lacks is missing for that record.
+
+<!-- example: kindle/reference/catalog/from_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Catalog::from_json(R"([{"id": 1, "city": "Accra"}, {"id": 2}])");
+  std::cout << data << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [id, city]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+id                       | Series       | Series[int64]    | 2       | [1, 2]                                           
+city                     | Note         | Note             | 2       | [Accra, NULL]                                    
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Number fields become numbers, text fields text.
+
+<!-- example: kindle/reference/catalog/from_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const auto data = Catalog::from_json(R"([{"id": 1, "price": 2.5, "city": "Accra"}])");
+  std::cout << data.dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+   id  Series<int64>
+price  Series<float64>
+ city  Note<utf8>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the text must be JSON.
+
+<!-- example: kindle/reference/catalog/from_json_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  try {
+    std::cout << Catalog::from_json("not json") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "from_json: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+from_json: Catalog::from_json: invalid keyword
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::load_json`](load_json.md): the same parsing, reading from a file instead of
-  an in-memory string.
+- [`load_json`](load_json.md): read a file
+- [`to_json`](to_json.md): describe a catalog as JSON
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="freq.html">

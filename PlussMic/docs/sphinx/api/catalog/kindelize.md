@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Catalog::kindelize
 
 [Back to Catalog API Reference](../../catalog_api_reference)
@@ -5,45 +7,91 @@
 ## Signature
 
 ```cpp
-Catalog Catalog::kindelize()
+pluss::kindle::Catalog pluss::kindle::Catalog::kindelize() const
 ```
 
 ## What It Does
 
-This is an explicit bridge between PlussMic models so you can switch to the representation that fits the next task.
+Gives the catalog as a catalog. It exists so the same call turns a table, a stream or a slot into its catalog form and leaves a catalog as it is.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Catalog`
-    Value produced by this call.
+The same `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the catalog was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Plain data: a catalog is itself.
+
+<!-- example: kindle/reference/catalog/kindelize_1.cpp -->
 ```cpp
-auto df = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1, 2, 3}))},
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0, 90.0}))},
-    {"city", pluss::table::Shelf(pluss::make_note({"Accra", "Tema", "Kumasi"}))},
-});
+#include <pluss/pluss.h>
 
-auto out = pluss::kindle::Catalog::kindelize(df);
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  const auto again = data.kindelize();
+  std::cout << std::boolalpha << data.equals(again) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-out.head():
-id     -> Series([1, 2, 3])
-metric -> Series([10.0, 20.0, 30.0])
-city   -> Note(["Accra", "Tema", "Kumasi"])
+true
+```
+<!-- /example -->
+
+### Example 2
+
+An error: a catalog declared without a value cannot be used.
+
+<!-- example: kindle/reference/catalog/kindelize_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.kindelize() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "kindelize: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
+Output
+
+```text
+kindelize: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`tabelize`](tabelize.md): turn a catalog into a DataFrame
+- [`scribbelize`](scribbelize.md): turn it into a Registry
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="keywords.html">

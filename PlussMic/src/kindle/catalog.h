@@ -1071,7 +1071,10 @@ public:
     return tabelize_fill_(pluss::mic::FillValue(fill));
   }
   pluss::table::DataFrame tabelize(const std::unordered_map<std::string, pluss::mic::FillValue>& fills) const;
+private:
+  // Pads every key with one value; the public overloads taking a fill call it.
   pluss::table::DataFrame tabelize_fill_(const pluss::mic::FillValue& fill) const;
+public:
   // The same, decided by a RaggedPolicy (Rectangular defaults): enforces
   // domain = Exact and loss = Error before padding.
   pluss::table::DataFrame tabelize(const RaggedPolicy& policy) const;

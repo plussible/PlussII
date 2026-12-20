@@ -103,3 +103,13 @@ TEST_CASE("place names a missing anchor as a key", "[catalog][errors]") {
   CHECK(message_of([&] { (void)data.place("c", Stream(pluss::make_series({3.0})), "height"); }).find("unknown anchor key 'height'") != std::string::npos);
   CHECK(data.place("b", "a").keys() == std::vector<std::string>({"b", "a"}));
 }
+
+TEST_CASE("file errors name the Catalog call, not the loader inside", "[catalog][errors]") {
+  const auto loads = {message_of([&] { (void)Catalog::load_csv("no_such_file.csv"); }), message_of([&] { (void)Catalog::load_json("no_such_file.json"); }),
+                      message_of([&] { (void)Catalog::from_json("not json"); })};
+  const char* names[] = {"Catalog::load_csv:", "Catalog::load_json:", "Catalog::from_json:"};
+  std::size_t i = 0;
+  for (const auto& text : loads) CHECK(text.rfind(names[i++], 0) == 0);
+  const auto data = Catalog({{"a", Stream(pluss::make_series({1.0}))}});
+  CHECK(message_of([&] { data.save_as("xyz", "never_written.xyz"); }).rfind("Catalog::save_as:", 0) == 0);
+}

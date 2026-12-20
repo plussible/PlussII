@@ -5,101 +5,185 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Catalog::save_csv(std::string_view filename) const
-void Catalog::save_csv(std::string_view filename, const pluss::loader::Config& config) const
+void pluss::kindle::Catalog::save_csv(std::string_view filename) const
+void pluss::kindle::Catalog::save_csv(std::string_view filename, const pluss::loader::Config& config) const
 ```
 
 ## What It Does
 
-Writes the catalog to a CSV file. Internally, every `save_*` method (except
-[`save_as()`](save_as.md)) first aligns the catalog's streams into a `DataFrame` via
-[`tabelize()`](tabelize.md) with an **outer**, positional alignment policy — ragged
-streams (different lengths) are padded with `NULL` rather than truncated or rejected —
-then calls the corresponding `DataFrame::save_csv`.
+Writes the catalog to a CSV file: one column per key, the header holding the key names. Keys of different lengths keep their own lengths, so shorter columns end early. Numbers saved from decimal data come back as whole numbers when every value is whole.
 
 ## Parameters
 
-**filename** (`std::string_view`)
-
-The destination file path.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the underlying CSV writer options.
+| Parameter | Meaning |
+|---|---|
+| `filename` | The file to write; an existing file is replaced. |
+| `config` | Writer settings as `pluss::loader::config_from`; without them the defaults. |
 
 ## Returns
 
-`void`
-    Writes the file as a side effect; produces no return value.
+Nothing; the file is written.
 
-## Examples
+## Errors
 
-Example 1. Save a catalog to CSV and read the file back to confirm its contents.
+Raises `pluss::Error` when the catalog was declared without a value or the file cannot be written.
 
+## Practical Examples
+
+### Example 1
+
+Save a catalog, then read it back.
+
+<!-- example: kindle/reference/catalog/save_csv_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-ct.save_csv("cities.csv");
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-std::ifstream saved("cities.csv");
-std::cout << saved.rdbuf();
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("catalog_demo.csv");
+  std::cout << Catalog::load_csv("catalog_demo.csv") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id,city
-1,Accra
-2,Tema
-3,Kumasi
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Saving a **ragged** catalog (streams of different lengths) pads the shorter
-stream with an empty (`NULL`) cell, rather than truncating or throwing.
+### Example 2
 
+Keys of different lengths are saved with their own lengths.
+
+<!-- example: kindle/reference/catalog/save_csv_2.cpp -->
 ```cpp
-auto ragged = pluss::kindle::Catalog({
-    "a"_k = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "b"_k = pluss::kindle::Stream(pluss::make_series({10.0, 20.0})),
-});
+#include <pluss/pluss.h>
 
-ragged.save_csv("ragged.csv");
+#include <iostream>
 
-std::ifstream saved("ragged.csv");
-std::cout << saved.rdbuf();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_csv("catalog_ragged.csv");
+  std::cout << Catalog::load_csv("catalog_ragged.csv") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-a,b
-1,10
-2,20
-3,
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[int64]    | 2       | [10, 20]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Settings go in a config.
+
+<!-- example: kindle/reference/catalog/save_csv_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("catalog_cfg.csv", pluss::loader::config_from({}));
+  std::cout << Catalog::load_csv("catalog_cfg.csv") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Uses an outer-align, positional [`tabelize()`](tabelize.md) internally, so a ragged
-  catalog saves successfully with `NULL`-padded cells rather than throwing — see
-  Example 2.
-- Column order in the file follows the catalog's own key order.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a catalog declared without a value cannot be saved.
+
+<!-- example: kindle/reference/catalog/save_csv_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog data;
+  try {
+    data.save_csv("catalog_none.csv");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_csv: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_csv: Catalog::save_csv: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::load_csv`](load_csv.md): the read-side counterpart.
-- [`Catalog::save_as`](save_as.md): save to a format chosen by a runtime string, rather
-  than a fixed method name.
-- [`Catalog::tabelize`](tabelize.md): the underlying alignment step every `save_*` method
-  (except `save_as`) performs first.
+- [`load_csv`](load_csv.md): read it back
+- [`save_as`](save_as.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save_as.html">

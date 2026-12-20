@@ -5,86 +5,178 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-static Catalog Catalog::load_parquet(std::string_view filepath)
-static Catalog Catalog::load_parquet(std::string_view filepath, const pluss::loader::Config& config)
+static pluss::kindle::Catalog pluss::kindle::Catalog::load_parquet(std::string_view filepath)
+static pluss::kindle::Catalog pluss::kindle::Catalog::load_parquet(std::string_view filepath, const pluss::loader::Config& config)
 ```
 
 ## What It Does
 
-Loads a `.parquet` file into a new `Catalog`, one stream per column — Parquet already
-carries per-column types, so this generally preserves dtypes more precisely than the
-text-based loaders ([`load_csv()`](load_csv.md)/[`load_txt()`](load_txt.md)/
-[`load_json()`](load_json.md)), which have to infer them.
-
-```{important} Parquet support is an optional build feature (requires Arrow + Parquet C++)
-`load_parquet()` (and `save_parquet()`) require the library to have been built with Apache
-Arrow and Parquet C++ available. In a build without them, both throw
-`"...: built without parquet-cpp support (install Arrow + Parquet C++ and reconfigure)"` on
-any call, regardless of the file path or options passed — this is a build-configuration
-issue, not something fixable by changing your call. If you hit this, rebuild PlussMic with
-Arrow + Parquet C++ available.
-```
+Reads a Parquet file into a catalog, keeping each key's type.
 
 ## Parameters
 
-**filepath** (`std::string_view`)
-
-The `.parquet` file to read.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the underlying reader options.
+| Parameter | Meaning |
+|---|---|
+| `filepath` | The file to read. |
+| `config / options` | Reader settings: `pluss::loader::config_from({...})`, or for CSV `pluss::loader::ReadCsvOptions`. Common settings are `ncases` (read only the first rows). |
 
 ## Returns
 
-`Catalog`
-    A new catalog with one stream per column.
+A new `Catalog` with one key per column.
 
-## Examples
+## Errors
 
-Example 1. Load a Parquet file — the same call shape as [`load_csv()`](load_csv.md), just
-for `.parquet` files.
+Raises `pluss::Error` when the file cannot be opened or read.
 
+## Practical Examples
+
+### Example 1
+
+Load a file written by `save_parquet`.
+
+<!-- example: kindle/reference/catalog/load_parquet_1.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog::load_parquet("cities.parquet");
-std::cout << ct.nkeys();
-```
+#include <pluss/pluss.h>
 
-Example 2. Attempting to load a `.parquet` file in a build without Parquet support
-throws — this is the exact message this documentation environment produces, since it was
-built without Arrow/Parquet C++.
+#include <iostream>
 
-```cpp
-try {
-  auto ct = pluss::kindle::Catalog::load_parquet("cities.parquet");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_parquet("catalog_demo.parquet");
+  std::cout << Catalog::load_parquet("catalog_demo.parquet") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-loader::read_parquet_raw_batch: unable to open file 'cities.parquet'
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Keys of different lengths come back with their own lengths.
+
+<!-- example: kindle/reference/catalog/load_parquet_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_parquet("catalog_ragged.parquet");
+  std::cout << Catalog::load_parquet("catalog_ragged.parquet") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires Apache Arrow + Parquet C++ at build time — see the important callout above.
-  Example 1 shows the intended call shape; only Example 2's throw could actually be
-  verified in this documentation environment.
-- Parquet's own column types generally survive the load more precisely than text-format
-  loaders' inferred types.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[int64]    | 2       | [10, 20]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The element type is kept: float64 stays float64.
+
+<!-- example: kindle/reference/catalog/load_parquet_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"a", Stream(pluss::make_series({1.5, 2.5}))},
+      {"b", Stream(pluss::make_series({1.0, 2.0}))},
+  });
+  data.save_parquet("catalog_types.parquet");
+  std::cout << Catalog::load_parquet("catalog_types.parquet").dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+a  Series<float64>
+b  Series<float64>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the file must exist.
+
+<!-- example: kindle/reference/catalog/load_parquet_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  try {
+    std::cout << Catalog::load_parquet("missing.parquet") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "load_parquet: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load_parquet: Catalog::load_parquet: unable to open file 'missing.parquet'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::load_csv`](load_csv.md): the equivalent CSV loader, with no optional build
-  dependency.
-- [`Catalog::save_parquet`](save_parquet.md): the write-side counterpart, with the same
-  Arrow/Parquet C++ requirement.
+- [`save_parquet`](save_parquet.md): write the same format
+- [`load`](load.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="load_labeled.html">

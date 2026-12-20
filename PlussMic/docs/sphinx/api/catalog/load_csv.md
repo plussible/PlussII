@@ -5,82 +5,186 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-static Catalog Catalog::load_csv(std::string_view filepath)
-static Catalog Catalog::load_csv(std::string_view filepath, const pluss::loader::ReadCsvOptions& options)
+static pluss::kindle::Catalog pluss::kindle::Catalog::load_csv(std::string_view filepath)
+static pluss::kindle::Catalog pluss::kindle::Catalog::load_csv(std::string_view filepath, const pluss::loader::ReadCsvOptions& options)
 ```
 
 ## What It Does
 
-**A `static` factory method** — reads a CSV file into a new `Catalog`, one stream per
-column, with the column's dtype inferred from its values (numeric columns become
-`Series`, everything else becomes `Note`).
+Reads a CSV file into a catalog: one key per column, named by the header. Whole-number columns become integers, decimals numbers, text a `Note`; empty cells are missing.
 
 ## Parameters
 
-**filepath** (`std::string_view`)
-
-The CSV file to read.
-
-**options** (`const pluss::loader::ReadCsvOptions&`, optional)
-
-Fine-grained control over parsing — delimiter detection, quoting, parallel-read
-thresholds, and more.
+| Parameter | Meaning |
+|---|---|
+| `filepath` | The file to read. |
+| `config / options` | Reader settings: `pluss::loader::config_from({...})`, or for CSV `pluss::loader::ReadCsvOptions`. Common settings are `ncases` (read only the first rows). |
 
 ## Returns
 
-`Catalog`
-    A new catalog with one stream per CSV column.
+A new `Catalog` with one key per column.
 
-## Examples
+## Errors
 
-Example 1. Load a CSV file with default options.
+Raises `pluss::Error` when the file cannot be opened or read.
 
-Given `cities.csv`:
+## Practical Examples
 
-```text
-city,population
-Accra,2500000
-Tema,161000
-Kumasi,3000000
-```
+### Example 1
 
+Load a file written by `save_csv`.
+
+<!-- example: kindle/reference/catalog/load_csv_1.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog::load_csv("cities.csv");
-std::cout << ct;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("catalog_demo.csv");
+  std::cout << Catalog::load_csv("catalog_demo.csv") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [city, population]
+keys: [city, score]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-city                     | Note         | Note             | 3       | [Accra, Tema, Kumasi]                            
-population               | Series       | Series[int64]    | 3       | [2500000, 161000, 3000000]                       
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Numeric columns (`id`, `population`) are inferred as `Series`; the text column (`city`)
-becomes `Note`.
+### Example 2
 
-## Notes
+Keys of different lengths come back with their own lengths.
 
-- Column dtype is inferred per-column from its values, not declared up front.
-- [`load()`](load.md)`("csv", filepath)` is equivalent to this method's no-options
-  overload.
+<!-- example: kindle/reference/catalog/load_csv_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_csv("catalog_ragged.csv");
+  std::cout << Catalog::load_csv("catalog_ragged.csv") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[int64]    | 2       | [10, 20]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Read only the first rows.
+
+<!-- example: kindle/reference/catalog/load_csv_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("catalog_rows.csv");
+  pluss::loader::ReadCsvOptions options;
+  options.ncases = 2;
+  std::cout << Catalog::load_csv("catalog_rows.csv", options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+score                    | Series       | Series[int64]    | 2       | [3, 1]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the file must exist.
+
+<!-- example: kindle/reference/catalog/load_csv_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  try {
+    std::cout << Catalog::load_csv("missing.csv") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "load_csv: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load_csv: Catalog::load_csv: failed to open file 'missing.csv'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::load_labeled`](load_labeled.md): the same CSV loading, plus
-  promoting one column to the case-label axis.
-- [`Catalog::load`](load.md): the format-dispatching entry point this method backs.
-- [`Catalog::save_csv`](save_csv.md): the write-side counterpart.
+- [`save_csv`](save_csv.md): write the same format
+- [`load`](load.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="load.html">

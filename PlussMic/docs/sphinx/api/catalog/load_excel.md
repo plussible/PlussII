@@ -5,111 +5,186 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-static Catalog Catalog::load_excel(std::string_view filepath)
-static Catalog Catalog::load_excel(std::string_view filepath, const pluss::loader::ReadExcelOptions& options)
+static pluss::kindle::Catalog pluss::kindle::Catalog::load_excel(std::string_view filepath)
+static pluss::kindle::Catalog pluss::kindle::Catalog::load_excel(std::string_view filepath, const pluss::loader::ReadExcelOptions& options)
 ```
-
-### `ReadExcelOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `header` | `bool` | `true` |
-| `header_row` | `std::int64_t` | `0` |
-| `header_rows` | `std::size_t` | `1` |
-| `header_ffill` | `bool` | `true` |
-| `header_joiner` | `std::string` | `"_"` |
-| `sheet_name` | `std::optional<std::string>` | empty |
-| `sheet_index` | `std::optional<std::int64_t>` | empty |
-| `sheet_names` | `std::vector<std::string>` | empty |
-| `sheet_indices` | `std::vector<std::int64_t>` | empty |
-| `n_sheets` | `std::optional<std::size_t>` | empty |
 
 ## What It Does
 
-Loads an `.xlsx` workbook into a new `Catalog`, one stream per column, following the same
-per-column dtype-inference rules as [`load_csv()`](load_csv.md). `sheet_name`/`sheet_index`
-select a single sheet by name or position; if neither is set, the first sheet is used.
-`header_rows > 1` merges a multi-row header into one column name per column, joined by
-`header_joiner`.
-
-```{important} Excel support is an optional build feature (requires libzip)
-`load_excel()` (and `save_excel()`) require the library to have been built with `libzip`
-available. In a build without it, both throw
-`"...: Excel support not built (libzip not available)"` on any call, regardless of the
-file path or options passed — this is a build-configuration issue, not something fixable
-by changing your call. If you hit this, rebuild PlussMic with `libzip` available.
-```
+Reads an Excel workbook into a catalog, one key per column of the sheet.
 
 ## Parameters
 
-**filepath** (`std::string_view`)
-
-The `.xlsx` file to read.
-
-**options** (`const pluss::loader::ReadExcelOptions&`, optional)
-
-Sheet selection and header-parsing controls — see the value above.
+| Parameter | Meaning |
+|---|---|
+| `filepath` | The file to read. |
+| `config / options` | Reader settings: `pluss::loader::config_from({...})`, or for CSV `pluss::loader::ReadCsvOptions`. Common settings are `ncases` (read only the first rows). |
 
 ## Returns
 
-`Catalog`
-    A new catalog with one stream per column of the selected sheet.
+A new `Catalog` with one key per column.
 
-## Examples
+## Errors
 
-Example 1. Load the first (or only-named) sheet with default options — the same call
-shape as [`load_csv()`](load_csv.md), just for `.xlsx` files.
+Raises `pluss::Error` when the file cannot be opened or read.
 
+## Practical Examples
+
+### Example 1
+
+Load a file written by `save_excel`.
+
+<!-- example: kindle/reference/catalog/load_excel_1.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog::load_excel("cities.xlsx");
-std::cout << ct.nkeys();
-```
+#include <pluss/pluss.h>
 
-Example 2. Select a specific sheet by name.
+#include <iostream>
 
-```cpp
-pluss::loader::ReadExcelOptions options;
-options.sheet_name = "Cities";
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-auto ct = pluss::kindle::Catalog::load_excel("cities.xlsx", options);
-std::cout << ct.nkeys();
-```
-
-Example 3. Attempting to load an `.xlsx` file in a build without Excel support throws —
-this is the exact message this documentation environment produces, since it was built
-without `libzip`.
-
-```cpp
-try {
-  auto ct = pluss::kindle::Catalog::load_excel("cities.xlsx");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_excel("catalog_demo.xlsx");
+  std::cout << Catalog::load_excel("catalog_demo.xlsx") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-read_excel_raw_batch: failed to open workbook
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Keys of different lengths come back with their own lengths.
+
+<!-- example: kindle/reference/catalog/load_excel_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_excel("catalog_ragged.xlsx");
+  std::cout << Catalog::load_excel("catalog_ragged.xlsx") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires `libzip` at build time — see the important callout above. Examples 1 and 2 show
-  the intended call shapes; only Example 3's throw could actually be verified in this
-  documentation environment.
-- Without an explicit `sheet_name`/`sheet_index`, the first sheet is used.
-- Column dtype inference follows the same rules as [`load_csv()`](load_csv.md).
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[int64]    | 2       | [10, 20]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Read from a named sheet through the options.
+
+<!-- example: kindle/reference/catalog/load_excel_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_excel("catalog_sheet.xlsx");
+  pluss::loader::ReadExcelOptions options;
+  options.sheet_index = 0;
+  std::cout << Catalog::load_excel("catalog_sheet.xlsx", options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the file must exist.
+
+<!-- example: kindle/reference/catalog/load_excel_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  try {
+    std::cout << Catalog::load_excel("missing.xlsx") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "load_excel: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load_excel: Catalog::load_excel: failed to open workbook
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::load_csv`](load_csv.md): the equivalent CSV loader, with no optional build
-  dependency.
-- [`Catalog::save_excel`](save_excel.md): the write-side counterpart, with the same
-  `libzip` requirement.
+- [`save_excel`](save_excel.md): write the same format
+- [`load`](load.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="load_csv.html">

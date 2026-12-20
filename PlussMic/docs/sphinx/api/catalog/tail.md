@@ -258,9 +258,9 @@ tail: Catalog: undefined handle. It has no value: it was declared without one, o
 - [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="tabelize_fill_.html">
+  <a class="prev-link" href="tabelize.html">
     <span class="label">Previous</span>
-    <span class="title">tabelize_fill_</span>
+    <span class="title">tabelize</span>
   </a>
   <a class="next-link" href="take.html">
     <span class="label">Next</span>

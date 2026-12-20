@@ -1,3 +1,4 @@
+#include "common/ErrorName.h"
 #include "kindle/catalog.h"
 
 #include <charconv>
@@ -159,7 +160,11 @@ void Catalog::save_csv(std::string_view filename) const {
 }
 
 void Catalog::save_csv(std::string_view filename, const pluss::loader::Config& config) const {
-  io_frame_of(*this).save_csv(filename, config);
+  try {
+    io_frame_of(*this).save_csv(filename, config);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_io(e, "Catalog", "save_csv");
+  }
 }
 
 void Catalog::save_txt(std::string_view filename) const {
@@ -167,7 +172,11 @@ void Catalog::save_txt(std::string_view filename) const {
 }
 
 void Catalog::save_txt(std::string_view filename, const pluss::loader::Config& config) const {
-  io_frame_of(*this).save_txt(filename, config);
+  try {
+    io_frame_of(*this).save_txt(filename, config);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_io(e, "Catalog", "save_txt");
+  }
 }
 
 void Catalog::save_excel(std::string_view filename) const {
@@ -175,7 +184,11 @@ void Catalog::save_excel(std::string_view filename) const {
 }
 
 void Catalog::save_excel(std::string_view filename, const pluss::loader::Config& config) const {
-  io_frame_of(*this).save_excel(filename, config);
+  try {
+    io_frame_of(*this).save_excel(filename, config);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_io(e, "Catalog", "save_excel");
+  }
 }
 
 void Catalog::save_json(std::string_view filename) const {
@@ -183,7 +196,11 @@ void Catalog::save_json(std::string_view filename) const {
 }
 
 void Catalog::save_json(std::string_view filename, const pluss::loader::Config& config) const {
-  io_frame_of(*this).save_json(filename, config);
+  try {
+    io_frame_of(*this).save_json(filename, config);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_io(e, "Catalog", "save_json");
+  }
 }
 
 void Catalog::save_parquet(std::string_view filename) const {
@@ -191,13 +208,21 @@ void Catalog::save_parquet(std::string_view filename) const {
 }
 
 void Catalog::save_parquet(std::string_view filename, const pluss::loader::Config& config) const {
-  io_frame_of(*this).save_parquet(filename, config);
+  try {
+    io_frame_of(*this).save_parquet(filename, config);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_io(e, "Catalog", "save_parquet");
+  }
 }
 
 void Catalog::save_as(std::string_view target_type,
                       std::string_view filename,
                       const pluss::loader::Config& config) const {
-  io_frame_of(*this).save_as(target_type, filename, config);
+  try {
+    io_frame_of(*this).save_as(target_type, filename, config);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_io(e, "Catalog", "save_as");
+  }
 }
 
 std::string Catalog::to_string() const {

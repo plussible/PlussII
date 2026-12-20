@@ -73,26 +73,26 @@ Catalog Catalog::load_csv(std::string_view filepath) try {
   pluss::loader::ReadCsvOptions options;
   return catalog_from_raw_batch(pluss::loader::read_csv_raw_batch(filepath, options), options);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_csv");
 }
 
 Catalog Catalog::load_csv(std::string_view filepath, const pluss::loader::ReadCsvOptions& options) try {
   return catalog_from_raw_batch(pluss::loader::read_csv_raw_batch(filepath, options), options);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_csv");
 }
 
 Catalog Catalog::load_txt(std::string_view filepath) try {
   return load_txt(filepath, pluss::loader::Config{});
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_txt");
 }
 
 Catalog Catalog::load_txt(std::string_view filepath, const pluss::loader::Config& config) try {
   const auto infer_options = pluss::loader::csv_options_from_config(config);
   return catalog_from_raw_batch(pluss::loader::read_txt_raw_batch(filepath, config), infer_options);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_txt");
 }
 
 Catalog Catalog::load_excel(std::string_view filepath) try {
@@ -102,7 +102,7 @@ Catalog Catalog::load_excel(std::string_view filepath) try {
   infer_options.ragged = options.ragged;
   return catalog_from_raw_batch(pluss::loader::read_excel_raw_batch(filepath, options), infer_options);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_excel");
 }
 
 Catalog Catalog::load_excel(std::string_view filepath, const pluss::loader::ReadExcelOptions& options) try {
@@ -111,33 +111,33 @@ Catalog Catalog::load_excel(std::string_view filepath, const pluss::loader::Read
   infer_options.ragged = options.ragged;
   return catalog_from_raw_batch(pluss::loader::read_excel_raw_batch(filepath, options), infer_options);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_excel");
 }
 
 Catalog Catalog::load_parquet(std::string_view filepath) try {
   return load_parquet(filepath, pluss::loader::Config{});
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_parquet");
 }
 
 Catalog Catalog::load_parquet(std::string_view filepath, const pluss::loader::Config& config) try {
   auto infer_options = pluss::loader::csv_options_from_config(config);
   return catalog_from_raw_batch(pluss::loader::read_parquet_raw_batch(filepath, config), infer_options);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_parquet");
 }
 
 Catalog Catalog::load_json(std::string_view filepath) try {
   return load_json(filepath, pluss::loader::Config{});
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_json");
 }
 
 Catalog Catalog::load_json(std::string_view filepath, const pluss::loader::Config& config) try {
   auto infer_options = pluss::loader::csv_options_from_config(config);
   return catalog_from_raw_batch(pluss::loader::read_json_raw_batch(filepath, config), infer_options);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_json");
 }
 
 Catalog Catalog::load_labeled(std::string_view filepath,
@@ -159,7 +159,7 @@ Catalog Catalog::load_labeled(std::string_view filepath,
   policy.label_key = "_label";
   return catalog_from_raw_batch(std::move(raw), options, policy);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "load_labeled");
 }
 
 Catalog Catalog::from_json(std::string_view json_text) try {
@@ -167,7 +167,7 @@ Catalog Catalog::from_json(std::string_view json_text) try {
   const auto infer_options = pluss::loader::csv_options_from_config(config);
   return catalog_from_raw_batch(pluss::loader::read_json_raw_text(json_text, config), infer_options);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_io(e, "Catalog", "from_json");
 }
 
 bool Catalog::defined() const noexcept { return static_cast<bool>(impl_); }

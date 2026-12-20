@@ -245,7 +245,6 @@ api/catalog/std
 api/catalog/sub
 api/catalog/sum
 api/catalog/tabelize
-api/catalog/tabelize_fill_
 api/catalog/tail
 api/catalog/take
 api/catalog/tally

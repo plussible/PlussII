@@ -5,114 +5,185 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-static Catalog Catalog::load(std::string_view source_type, std::string_view filepath)
-static Catalog Catalog::load(std::string_view source_type, std::string_view filepath, const pluss::loader::Config& config)
+static pluss::kindle::Catalog pluss::kindle::Catalog::load(std::string_view source_type, std::string_view filepath)
+static pluss::kindle::Catalog pluss::kindle::Catalog::load(std::string_view source_type, std::string_view filepath, const pluss::loader::Config& config)
 ```
 
 ## What It Does
 
-**A `static` factory method** that dispatches by name to one of the format-specific
-loaders — `"csv"` to [`load_csv()`](load_csv.md), `"txt"`/`"text"` to
-[`load_txt()`](load_txt.md), `"excel"`/`"xlsx"` to [`load_excel()`](load_excel.md),
-`"parquet"` to [`load_parquet()`](load_parquet.md), `"json"` to
-[`load_json()`](load_json.md). Matching is case-insensitive. Use `load()` when the format
-is only known at runtime (e.g. from a user-supplied string); reach for the specific
-`load_*()` method directly otherwise.
+Reads a file whose format is named at run time, instead of calling the loader for that format.
 
 ## Parameters
 
-**source_type** (`std::string_view`)
-
-The format name — `"csv"`, `"txt"`/`"text"`, `"excel"`/`"xlsx"`, `"parquet"`, or
-`"json"` (case-insensitive). Anything else throws.
-
-**filepath** (`std::string_view`)
-
-The file to read.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic, format-agnostic configuration scribble, translated internally into the
-format-specific options (`ReadCsvOptions`, `ReadExcelOptions`, etc.).
+| Parameter | Meaning |
+|---|---|
+| `source_type` | The format: `csv`, `json`, `txt`, `parquet` or `excel`. |
+| `filepath` | The file to read. |
+| `config` | Reader settings. |
 
 ## Returns
 
-`Catalog`
-    A new catalog with one stream per detected column.
+A new `Catalog`.
 
-## Examples
+## Errors
 
-Example 1. Load a CSV file by naming the format explicitly.
+Raises `pluss::Error` when the catalog was declared without a value.
 
-Given `cities.csv`:
+## Practical Examples
 
-```text
-city,population
-Accra,2500000
-Tema,161000
-Kumasi,3000000
-```
+### Example 1
 
+Pick the format by name.
+
+<!-- example: kindle/reference/catalog/load_1.cpp -->
 ```cpp
-auto ct = pluss::kindle::Catalog::load("csv", "cities.csv");
-std::cout << ct;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("catalog_demo.csv");
+  std::cout << Catalog::load("csv", "catalog_demo.csv") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 kindle::Catalog  keys=2
-keys: [city, population]
+keys: [city, score]
 ------------------------------------------------------------------------------------------------------------------------
 key                      | kind         | dtype            | cs      | preview                                          
 ------------------------------------------------------------------------------------------------------------------------
-city                     | Note         | Note             | 3       | [Accra, Tema, Kumasi]                            
-population               | Series       | Series[int64]    | 3       | [2500000, 161000, 3000000]                       
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. An unrecognized format name throws.
+### Example 2
 
-Given `cities.csv`:
+Settings through a config.
 
-```text
-city,population
-Accra,2500000
-Tema,161000
-Kumasi,3000000
-```
-
+<!-- example: kindle/reference/catalog/load_2.cpp -->
 ```cpp
-try {
-  auto ct = pluss::kindle::Catalog::load("xml", "cities.csv");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("catalog_demo.csv");
+  std::cout << Catalog::load("csv", "catalog_demo.csv", pluss::loader::config_from({{"ncases", 2}})) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Catalog::load: unsupported source type 'xml'
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 2       | [Accra, Tema]                                    
+score                    | Series       | Series[int64]    | 2       | [3, 1]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Other formats work the same way.
+
+<!-- example: kindle/reference/catalog/load_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_json("catalog_demo.json");
+  std::cout << Catalog::load("json", "catalog_demo.json") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `source_type` matching is case-insensitive.
-- The two-argument overload dispatches directly to the matching no-config `load_*()`
-  method; the three-argument overload additionally accepts a generic `Config` scribble.
-- Every underlying `load_*()` method's own throw conditions (missing file, malformed
-  content, unsupported build configuration for Excel/Parquet) apply once dispatched.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the format name must be one that is known.
+
+<!-- example: kindle/reference/catalog/load_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  try {
+    std::cout << Catalog::load("xyz", "catalog_demo.csv") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "load: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load: Catalog::load: unsupported source type 'xyz'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::load_csv`](load_csv.md) / [`Catalog::load_txt`](load_txt.md) /
-  [`Catalog::load_excel`](load_excel.md) / [`Catalog::load_parquet`](load_parquet.md) /
-  [`Catalog::load_json`](load_json.md): the format-specific methods this one dispatches to.
+- [`load_csv`](load_csv.md): the CSV loader
+- [`save_as`](save_as.md): write by format name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="lengthen.html">

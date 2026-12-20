@@ -5,92 +5,146 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Catalog::save_json(std::string_view filename) const
-void Catalog::save_json(std::string_view filename, const pluss::loader::Config& config) const
+void pluss::kindle::Catalog::save_json(std::string_view filename) const
+void pluss::kindle::Catalog::save_json(std::string_view filename, const pluss::loader::Config& config) const
 ```
 
 ## What It Does
 
-Writes the catalog to a JSON file — an array of one flat object per row — using the same
-outer-align, positional [`tabelize()`](tabelize.md) step every other `save_*` method
-(except [`save_as()`](save_as.md)) uses.
-
-```{important} Catalog::to_json() is a different JSON shape, not this method's in-memory equivalent
-[`to_json()`](to_json.md) does return real JSON, but a structural/metadata dump of the
-catalog (`{"_type": "Catalog", "keys": [...], "streams": [...]}`), not the row-per-object
-array (`[{"id": 1, "city": "Accra"}, ...]`) this method writes to disk. If you need the
-row-oriented JSON text in memory rather than on disk, save to a temporary file with
-`save_json()` and read it back — there is currently no in-memory accessor for that
-specific shape.
-```
+Writes the catalog to a JSON file as a list of records, one record per entry, that `load_json` and `from_json` read.
 
 ## Parameters
 
-**filename** (`std::string_view`)
-
-The destination file path.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the underlying JSON writer options.
+| Parameter | Meaning |
+|---|---|
+| `filename` | The file to write; an existing file is replaced. |
+| `config` | Writer settings as `pluss::loader::config_from`; without them the defaults. |
 
 ## Returns
 
-`void`
-    Writes the file as a side effect; produces no return value.
+Nothing; the file is written.
 
-## Examples
+## Errors
 
-Example 1. Save a catalog to JSON and read the file back.
+Raises `pluss::Error` when the catalog was declared without a value or the file cannot be written.
 
+## Practical Examples
+
+### Example 1
+
+Save a catalog, then read it back.
+
+<!-- example: kindle/reference/catalog/save_json_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-ct.save_json("cities.json");
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-std::ifstream saved("cities.json");
-std::cout << saved.rdbuf();
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_json("catalog_demo.json");
+  std::cout << Catalog::load_json("catalog_demo.json") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-[
-  {
-    "id": 1,
-    "city": "Accra"
-  },
-  {
-    "id": 2,
-    "city": "Tema"
-  },
-  {
-    "id": 3,
-    "city": "Kumasi"
-  }
-]
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Keys of different lengths are saved with their own lengths.
+
+<!-- example: kindle/reference/catalog/save_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_json("catalog_ragged.json");
+  std::cout << Catalog::load_json("catalog_ragged.json") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — [`to_json()`](to_json.md) is real JSON too, just a
-  different (structural, not row-oriented) shape.
-- Same ragged-catalog tolerance as [`save_csv()`](save_csv.md).
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[int64]    | 2       | [10, 20]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be saved.
+
+<!-- example: kindle/reference/catalog/save_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog data;
+  try {
+    data.save_json("catalog_none.json");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_json: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_json: Catalog::save_json: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::load_json`](load_json.md) / [`Catalog::from_json`](from_json.md): the
-  read-side counterparts, expecting this same row-oriented shape.
-- [`Catalog::to_json`](to_json.md): a structural JSON dump, a different shape from this
-  method's row-oriented output.
+- [`load_json`](load_json.md): read it back
+- [`save_as`](save_as.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save_excel.html">

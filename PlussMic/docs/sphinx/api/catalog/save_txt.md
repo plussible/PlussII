@@ -5,72 +5,146 @@
 
 [Back to Catalog API Reference](../../catalog_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Catalog::save_txt(std::string_view filename) const
-void Catalog::save_txt(std::string_view filename, const pluss::loader::Config& config) const
+void pluss::kindle::Catalog::save_txt(std::string_view filename) const
+void pluss::kindle::Catalog::save_txt(std::string_view filename, const pluss::loader::Config& config) const
 ```
 
 ## What It Does
 
-Writes the catalog to a tab-separated text file — the same outer-align, positional
-[`tabelize()`](tabelize.md) step [`save_csv()`](save_csv.md) uses, just written with tabs
-instead of commas.
+Writes the catalog to a delimited text file.
 
 ## Parameters
 
-**filename** (`std::string_view`)
-
-The destination file path.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the underlying text writer options.
+| Parameter | Meaning |
+|---|---|
+| `filename` | The file to write; an existing file is replaced. |
+| `config` | Writer settings as `pluss::loader::config_from`; without them the defaults. |
 
 ## Returns
 
-`void`
-    Writes the file as a side effect; produces no return value.
+Nothing; the file is written.
 
-## Examples
+## Errors
 
-Example 1. Save a catalog to a tab-separated text file and read it back.
+Raises `pluss::Error` when the catalog was declared without a value or the file cannot be written.
 
+## Practical Examples
+
+### Example 1
+
+Save a catalog, then read it back.
+
+<!-- example: kindle/reference/catalog/save_txt_1.cpp -->
 ```cpp
-using namespace pluss::kindle::literals;
+#include <pluss/pluss.h>
 
-auto ct = pluss::kindle::Catalog({
-    "id"_k   = pluss::kindle::Stream(pluss::make_series({1.0, 2.0, 3.0})),
-    "city"_k = pluss::kindle::Stream(pluss::make_note({"Accra", "Tema", "Kumasi"})),
-});
+#include <iostream>
 
-ct.save_txt("cities.txt");
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
-std::ifstream saved("cities.txt");
-std::cout << saved.rdbuf();
+int main() {
+  const auto data = Catalog({
+      {"city", Stream(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_txt("catalog_demo.txt");
+  std::cout << Catalog::load_txt("catalog_demo.txt") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id	city
-1	Accra
-2	Tema
-3	Kumasi
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [city, score]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+city                     | Note         | Note             | 4       | [Accra, Tema, Ho, Wa]                            
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Keys of different lengths are saved with their own lengths.
+
+<!-- example: kindle/reference/catalog/save_txt_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_txt("catalog_ragged.txt");
+  std::cout << Catalog::load_txt("catalog_ragged.txt") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Same ragged-catalog tolerance as [`save_csv()`](save_csv.md) — a shorter stream is
-  padded with an empty cell rather than causing a throw.
-- Column order in the file follows the catalog's own key order.
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[int64]    | 4       | [3, 1, 4, 2]                                     
+visits                   | Series       | Series[int64]    | 2       | [10, 20]                                         
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a catalog declared without a value cannot be saved.
+
+<!-- example: kindle/reference/catalog/save_txt_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog data;
+  try {
+    data.save_txt("catalog_none.txt");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_txt: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_txt: Catalog::save_txt: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::load_txt`](load_txt.md): the read-side counterpart.
-- [`Catalog::save_csv`](save_csv.md): the comma-delimited counterpart, sharing the same
-  underlying alignment step.
+- [`load_txt`](load_txt.md): read it back
+- [`save_as`](save_as.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save_streams.html">
