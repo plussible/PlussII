@@ -1,0 +1,125 @@
+#!/usr/bin/env python
+"""Writes the Ice parity report (Markdown).
+
+    python report.py <equivalence table .tsv> <model results .json> ../../reports/ICE_PARITY.md
+
+The table comes from the ice_nodek_equivalence_test (set ICE_EQUIVALENCE_TABLE to a file before running it) and the model
+results from model_parity.py --json. Every number in the tables comes from those two files.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+INTRO = """# Ice against NodeK, torchvision and the reference loops
+
+Ice is the layer of `pluss::ai::ice` that trains and runs models: `Model::learn`, the `Coach`, callbacks, checkpoints, and a
+set of ready-made models. It is built on NodeK (the modules, losses and optimizers of `pluss::ai::nn`) and, for its image models, on
+the ops of NodeV. This report asks whether Ice does what its options say and nothing else: **does a run through Ice end with
+the same weights as the same run written out by hand with NodeK, and does an Ice model compute what the reference
+implementation of that model computes?**
+
+Companion reports: [NodeK against torch and TensorFlow](NODEK_PARITY.md), which establishes that the NodeK pieces Ice uses
+(losses, optimizers) agree with torch and TensorFlow; [lymph against classic](LYMPH_REPORT.md), the same question one level up.
+
+## How a case is checked
+
+| part | how |
+|---|---|
+| Training | Two copies of the same model start from the same weights (float64, CPU). One is trained with `Model::learn`. The other is trained by a loop written in the test with NodeK only: it builds the batches, computes the loss, adds the penalties, divides by the accumulation window, calls the NodeK optimizer, and applies the early stopping rule. The weights, the training loss of every epoch and the validation loss of every epoch must agree to 1e-11. |
+| Resuming | A run of N epochs is compared with a run of 3 epochs that is stopped, then resumed from its checkpoint for the rest. The weights must agree to 1e-11 and the resumed run must train exactly the remaining epochs. |
+| Models | The reference model is built with torchvision, given random weights (batch-norm statistics included) and run in float64. Its weights are written to a `.safetensors` file under the names Ice uses, loaded into the Ice model (every parameter and buffer must be found with the right shape), and the same input is run in evaluation mode. The output and the output of every stage must agree to 1e-9 (relative to `max(abs(reference), 1)`). |
+
+The test is [`ice_nodek_equivalence_test.cpp`](../test/ice_nodek_equivalence_test.cpp); the model comparison is
+[`model_parity.py`](../Ice/parity/model_parity.py) with its runner [`runner.cpp`](../Ice/parity/runner.cpp).
+Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision 0.21.
+
+"""
+
+FINDINGS = [
+    ("`Coach::learn` with `accumulation_steps` > 1",
+     "When the number of batches in an epoch was not a multiple of `accumulation_steps`, the batches of the last, shorter window after the first were divided by the number of batches left in the epoch instead of by the size of the window. With 5 batches and `accumulation_steps` 3 the last two batches were weighted 1/2 and 1 instead of 1/2 and 1/2.",
+     "Every window is the average of its own batches. Covered by \"accumulation 3, 4, 5, 7\"."),
+    ("`TensorSource`, `DataSetSource` with `shuffle`",
+     "The rows were shuffled once, so every epoch visited them in the same order. `loader::DataLoader` (and the usual convention) reshuffles each epoch.",
+     "Epoch `e` is shuffled with `seed + e`, in both sources. Covered by \"shuffle, 4 epochs\" and the resume cases."),
+    ("`val_loss` and `assess` with `l1_penalty` / `l2_penalty`",
+     "The penalties on the weights were added to the validation loss during training, but not to the loss `assess` reports, so the same model on the same data had two different \"losses\". The early-stopping monitor also saw the penalty.",
+     "The penalties belong to the training objective only; validation and test losses are the loss alone. Covered by \"validation loss with penalties\"."),
+]
+
+NOT_YET = [
+    ("`ice::models::UNet`", "no torchvision counterpart; to be compared with a composition of the NodeK convolution, normalization and transposed-convolution modules"),
+    ("`ice::models::TextJudge`", "to be compared with NodeB's own text model"),
+    ("`ice::models::ActionValueAgent`", "the target, loss and update of one learning step, to be recomputed by hand"),
+    ("`ice::models::AutoregressiveForecaster`, `TemporalFusionTransformer`", "the forward pass against a composition of NodeK recurrent, attention and gating modules"),
+    ("Callbacks other than early stopping, `save`/`load` round trips of every model, `DataFrame` standardization", "covered by the existing Ice tests but not yet by a differential test"),
+    ("Training on a GPU", "this report is a CPU report; the Metal and CUDA runs are reported with the GPU work"),
+]
+
+
+def fmt(x):
+    if x in ("-", None):
+        return "none"
+    v = float(x)
+    return "0" if v == 0 else f"{v:.1e}"
+
+
+def main():
+    rows = [line.rstrip("\n").split("\t") for line in Path(sys.argv[1]).read_text().splitlines() if line]
+    models = json.loads(Path(sys.argv[2]).read_text())
+    out = [INTRO]
+    training = [r for r in rows if r[0] == "training"]
+    resume = [r for r in rows if r[0] == "resume"]
+    ok_t = sum(1 for r in training if all(float(v) <= 1e-11 for v in r[2:] if v != "-"))
+    ok_r = sum(1 for r in resume if float(r[2]) <= 1e-11)
+    ok_m = sum(1 for m in models if m["ok"])
+    out.append("## Summary\n")
+    out.append("| what | cases | agree |")
+    out.append("|---|---|---|")
+    out.append(f"| Training against the hand-written NodeK loop | {len(training)} | {ok_t} / {len(training)} |")
+    out.append(f"| Resuming from a checkpoint against the uninterrupted run | {len(resume)} | {ok_r} / {len(resume)} |")
+    out.append(f"| Image models against torchvision | {len(models)} | {ok_m} / {len(models)} |")
+    out.append("")
+    out.append("## What the audit found and fixed\n")
+    out.append("| # | where | what differed | resolution |")
+    out.append("|---|---|---|---|")
+    for i, (where, what, fix) in enumerate(FINDINGS, 1):
+        out.append(f"| {i} | {where} | {what} | {fix} |")
+    out.append("")
+    out.append("The optimizers and losses Ice calls are the NodeK ones; the differences found in them (SGD dampening on the first step, `amsgrad`, "
+               "the leaky-ReLU gradient at 0, cross-entropy label smoothing with class weights) are in the table of "
+               "[the NodeK report](NODEK_PARITY.md).\n")
+    out.append("## Training against the hand-written NodeK loop\n")
+    out.append("Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batch is short) with a small two-layer network. "
+               "The columns are the largest absolute difference over all weights, over the training loss of every epoch, and over the "
+               "validation loss of every epoch.\n")
+    out.append("| case | weights | training loss | validation loss | verdict |")
+    out.append("|---|---|---|---|---|")
+    for _, name, w, t, v in training:
+        good = all(float(x) <= 1e-11 for x in (w, t) + (() if v == "-" else (v,)))
+        out.append(f"| {name} | {fmt(w)} | {fmt(t)} | {fmt(v)} | {'agrees' if good else '**differs**'} |")
+    out.append("")
+    out.append("## Resuming from a checkpoint\n")
+    out.append("| case | weights after the resumed run | verdict |")
+    out.append("|---|---|---|")
+    for _, name, w, _, _ in resume:
+        out.append(f"| {name} | {fmt(w)} | {'agrees' if float(w) <= 1e-11 else '**differs**'} |")
+    out.append("")
+    out.append("## Image models against torchvision\n")
+    out.append("| model | output | every stage | verdict |")
+    out.append("|---|---|---|---|")
+    for m in models:
+        out.append(f"| {m['model']} | {fmt(m['output'])} | {fmt(m['stages'])} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
+    out.append("")
+    out.append("## Not covered yet\n")
+    out.append("| what | how it will be checked |")
+    out.append("|---|---|")
+    for what, how in NOT_YET:
+        out.append(f"| {what} | {how} |")
+    out.append("")
+    Path(sys.argv[3]).write_text("\n".join(out))
+
+
+if __name__ == "__main__":
+    main()

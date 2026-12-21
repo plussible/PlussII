@@ -14,6 +14,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <numeric>
@@ -86,6 +89,18 @@ Data make_data(const Spec& s) {
                     : sv.add(pluss::series::randn({n, 1}, f64(), 22).mul(0.1));
   }
   return d;
+}
+
+const char* optimizer_name(ice::OptimizerKind kind) {
+  switch (kind) {
+    case ice::OptimizerKind::Adam: return "Adam";
+    case ice::OptimizerKind::AdamW: return "AdamW";
+    case ice::OptimizerKind::SGD: return "SGD";
+    case ice::OptimizerKind::RMSProp: return "RMSProp";
+    case ice::OptimizerKind::Adagrad: return "Adagrad";
+    case ice::OptimizerKind::NAdam: return "NAdam";
+  }
+  return "?";
 }
 
 std::int64_t outputs(const Spec& s) { return s.loss == ice::LossKind::CrossEntropy ? 3 : 1; }
@@ -365,7 +380,7 @@ std::vector<Spec> specs() {
   for (const double wd : {0.05}) {
     for (const K kind : {K::Adam, K::AdamW, K::SGD, K::RMSProp, K::Adagrad, K::NAdam}) {
       Spec s;
-      s.name = "weight decay " + std::to_string(static_cast<int>(kind));
+      s.name = std::string("weight decay with ") + optimizer_name(kind);
       s.optimizer = kind;
       s.weight_decay = wd;
       out.push_back(s);
@@ -429,6 +444,16 @@ std::vector<Spec> specs() {
   return out;
 }
 
+// When ICE_EQUIVALENCE_TABLE names a file, every case is also written there as one tab-separated row:
+// group, case, weights gap, training-loss gap, validation-loss gap. The report generator reads it.
+std::ofstream& table() {
+  static std::ofstream out = [] {
+    const char* path = std::getenv("ICE_EQUIVALENCE_TABLE");
+    return path ? std::ofstream(path, std::ios::app) : std::ofstream();
+  }();
+  return out;
+}
+
 bool run_ice_nodek_equivalence_checks(std::ostream* err = nullptr) {
   bool ok = true;
   for (const Spec& s : specs()) {
@@ -446,8 +471,105 @@ bool run_ice_nodek_equivalence_checks(std::ostream* err = nullptr) {
     const double w = gap(got.weights, expected.weights);
     const double t = gap(got.train_loss, expected.train_loss);
     const double v = gap(got.val_loss, expected.val_loss);
+    if (table().is_open()) table() << "training\t" << s.name << "\t" << w << "\t" << t << "\t" << (s.validate ? std::to_string(v) : "-") << "\n";
     if (w > 1e-11 || t > 1e-11 || v > 1e-11) {
       if (err) *err << "[" << s.name << "] weights differ by " << w << ", training loss by " << t << ", validation loss by " << v << "\n";
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+
+// Stopping a run after some epochs and resuming it from the checkpoint must end where an uninterrupted run ends: the
+// weights, the optimizer's running averages, the order of the batches, and what early stopping has seen all come back.
+Outcome ice_resume_run(const Spec& s, const Data& d, std::uint64_t seed, std::int64_t first, const std::string& folder, bool resume) {
+  ice::Outline m = make_model(s, 3);
+  ice::TrainOptions o;
+  o.loss = s.loss;
+  o.optimizer = s.optimizer;
+  o.batch_size = s.batch;
+  o.learning_rate = s.lr;
+  o.shuffle = s.shuffle;
+  o.seed = seed;
+  o.execution.max_epochs = resume ? s.epochs : first;
+  o.execution.accumulation_steps = s.accumulation;
+  o.execution.precision = ScalarType::Float64;
+  o.execution.grad_clip = {.mode = s.clip, .threshold = s.clip_at};
+  o.validation.split_ratio = 0.0;
+  o.loop_regularization.early_stopping = s.early_stop;
+  o.loop_regularization.patience = s.patience;
+  o.loop_regularization.min_delta = 1e-6;
+  o.loop_regularization.restore_best_weights = s.restore_best;
+  o.checkpoint.enabled = true;
+  o.checkpoint.save_last = true;
+  o.checkpoint.save_best = s.validate;
+  o.checkpoint.dirpath = folder;
+  o.checkpoint.filename = "run";
+  if (resume) o.checkpoint.resume_from = folder + "/run-last.ckpt";
+  if (s.validate) m.learn(d.x, d.y, d.xv, d.yv, o);
+  else m.learn(d.x, d.y, o);
+  Outcome out;
+  out.weights = snapshot(m);
+  for (const auto& e : m.training_report().epochs) {
+    out.train_loss.push_back(e.train_loss);
+    if (e.val_loss) out.val_loss.push_back(*e.val_loss);
+  }
+  return out;
+}
+
+bool run_ice_resume_checks(std::ostream* err) {
+  bool ok = true;
+  using K = ice::OptimizerKind;
+  std::vector<Spec> cases;
+  for (const K kind : {K::Adam, K::AdamW, K::SGD, K::RMSProp, K::Adagrad, K::NAdam}) {
+    Spec s;
+    s.name = std::string("resume with ") + optimizer_name(kind) + ", shuffle and accumulation 2";
+    s.optimizer = kind;
+    s.epochs = 6;
+    s.shuffle = true;
+    s.accumulation = 2;
+    cases.push_back(s);
+  }
+  {
+    Spec s;
+    s.name = "resume with validation and restore best weights";
+    s.epochs = 9;
+    s.validate = true;
+    s.restore_best = true;
+    s.lr = 0.3;
+    s.shuffle = true;
+    cases.push_back(s);
+    s.name = "resume with early stopping";
+    s.restore_best = false;
+    s.early_stop = true;
+    s.epochs = 14;
+    s.patience = 3;
+    cases.push_back(s);
+  }
+  const auto base = std::filesystem::temp_directory_path() / "ice_resume_equivalence";
+  for (const Spec& s : cases) {
+    const Data d = make_data(s);
+    std::error_code ignore;
+    std::filesystem::remove_all(base / "straight", ignore);
+    std::filesystem::remove_all(base / "split", ignore);
+    try {
+      const Outcome whole = ice_resume_run(s, d, 29, s.epochs, (base / "straight").string(), false);
+      const std::int64_t first = 3;
+      static_cast<void>(ice_resume_run(s, d, 29, first, (base / "split").string(), false));
+      const Outcome resumed = ice_resume_run(s, d, 29, first, (base / "split").string(), true);
+      const double w = gap(resumed.weights, whole.weights);
+      if (!s.early_stop && static_cast<std::int64_t>(resumed.train_loss.size()) != s.epochs - first) {
+        if (err) *err << "[" << s.name << "] the resumed run trained " << resumed.train_loss.size() << " epochs, expected " << s.epochs - first << "\n";
+        ok = false;
+      }
+      if (table().is_open()) table() << "resume\t" << s.name << "\t" << w << "\t-\t-\n";
+      if (w > 1e-11) {
+        if (err) *err << "[" << s.name << "] resumed weights differ from the uninterrupted run by " << w << "\n";
+        ok = false;
+      }
+    } catch (const std::exception& e) {
+      if (err) *err << "[" << s.name << "] threw: " << e.what() << "\n";
       ok = false;
     }
   }
@@ -460,9 +582,13 @@ bool run_ice_nodek_equivalence_checks(std::ostream* err = nullptr) {
 TEST_CASE("Ice training equals the hand-written NodeK loop") {
   REQUIRE(run_ice_nodek_equivalence_checks(&std::cerr));
 }
+TEST_CASE("Ice training resumed from a checkpoint equals the uninterrupted run") {
+  REQUIRE(run_ice_resume_checks(&std::cerr));
+}
 #else
 int main() {
   if (!run_ice_nodek_equivalence_checks(&std::cerr)) return 1;
+  if (!run_ice_resume_checks(&std::cerr)) return 1;
   std::cout << "ice_nodek_equivalence_test passed\n";
   return 0;
 }
