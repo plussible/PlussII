@@ -108,8 +108,9 @@ These are choices, not errors. Each is checked in the test against the stated co
 
 - **Sparse input** reaches the dense optimum: coefficients agree to 1e-7 and predictions, labels and metrics agree exactly on
   the test data. The solver is iterative, so the last digits can differ from the dense factorisation.
-- **Not audited:** the speed overhead of lymph over classic (unmeasured). The builder and the workflow branches and routes
-  are covered by the tests listed above.
+- **Speed overhead** of lymph over classic is measured in [its own report](../benchmarks/LYMPH_OVERHEAD_BENCHMARKING.md): a
+  conversion cost of about 0.13 µs per row of 20 columns that does not depend on the model. The builder and the workflow
+  branches and routes are covered by the tests listed above.
 - **Recorded but inactive:** `WorkflowOptions::workers` is stored and validated; results never depend on it, and no work is
   spread over workers yet.
 - **Not covered here:** CUDA. The Apple GPU path is checked only for the linear model in `lymph_compute_test`.

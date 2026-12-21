@@ -165,8 +165,8 @@ Speed parity is not claimed. The slower rows are a work list, not hidden.
 ## 4. What was not measured
 
 Other kernel and linear objectives (hinge, robust, elastic net); regularised fits (the penalty conventions differ between the
-libraries); cross-validation and tuning speed; sparse input against scikit-learn (the sparse models equal the dense ones, see the [lymph report](LYMPH_REPORT.md)); Float32, MPS and CUDA; isolation forest; fit time of the
-`lymph` layer over `classic` (its correctness is covered in the [lymph report](LYMPH_REPORT.md), its overhead is unmeasured).
+libraries); cross-validation and tuning speed; sparse input against scikit-learn (the sparse models equal the dense ones, see the [lymph report](LYMPH_REPORT.md)); Float32, MPS and CUDA; isolation forest. The cost of the
+`lymph` layer over `classic` has its own [overhead report](../benchmarks/LYMPH_OVERHEAD_BENCHMARKING.md), and its correctness is covered in the [lymph report](LYMPH_REPORT.md).
 There is also a [comparison against MATLAB](../benchmarks/CLASSIC_MATLAB_BENCHMARKING.md).
 
 ## 5. How to reproduce
