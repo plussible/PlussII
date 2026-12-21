@@ -1781,6 +1781,48 @@ bool run_nn_optimizer_checks(std::ostream* err = nullptr) {
     }
   }
 
+  // Update rules that follow torch: the first momentum step starts the buffer from the gradient (dampening applies from the
+  // second step), and amsgrad keeps the maximum of the uncorrected second moment.
+  {
+    stage = "sgd dampening first step and amsgrad";
+    const Config cfg = Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
+    for (const auto lane : {pluss::nn::optim::UpdateLane::Loop, pluss::nn::optim::UpdateLane::Batched}) {
+      Series p = pluss::make_series(std::vector<double>{1.0}, {1}, cfg);
+      pluss::nn::optim::SGDOptions so{};
+      so.learning_rate = 0.5;
+      so.momentum = 0.5;
+      so.dampening = 0.5;
+      so.execution.lane = lane;
+      pluss::nn::optim::SGD sgd(std::vector<Series*>{&p}, so);
+      sgd.step(std::vector<Series>{pluss::make_series(std::vector<double>{2.0}, {1}, cfg)});  // buffer = 2        -> 1 - 0.5*2 = 0
+      sgd.step(std::vector<Series>{pluss::make_series(std::vector<double>{4.0}, {1}, cfg)});  // buffer = 1 + 2 = 3  -> 0 - 0.5*3 = -1.5
+      if (!approx(vec_f64(p)[0], -1.5, 1e-12)) {
+        if (err) *err << "SGD dampening must not apply to the first step (got " << vec_f64(p)[0] << ")\n";
+        return false;
+      }
+    }
+    for (const auto lane : {pluss::nn::optim::UpdateLane::Loop, pluss::nn::optim::UpdateLane::Batched}) {
+      Series p = pluss::make_series(std::vector<double>{0.0}, {1}, cfg);
+      pluss::nn::optim::AdamOptions ao{};
+      ao.learning_rate = 1.0;
+      ao.beta1 = 0.0;
+      ao.beta2 = 0.5;
+      ao.epsilon = 1e-30;
+      ao.amsgrad = true;
+      ao.execution.lane = lane;
+      pluss::nn::optim::Adam adam(std::vector<Series*>{&p}, ao);
+      // step 1: v = 0.5*g^2 = 0.5 (g = 1), corrected v = 1, update 1 -> p = -1
+      adam.step(std::vector<Series>{pluss::make_series(std::vector<double>{1.0}, {1}, cfg)});
+      // step 2: g = 0.1: v = 0.25 + 0.005 = 0.255, uncorrected max stays 0.5, corrected by 1 - 0.25 = 0.75: sqrt(0.5/0.75); m = g = 0.1
+      adam.step(std::vector<Series>{pluss::make_series(std::vector<double>{0.1}, {1}, cfg)});
+      const double expected = -1.0 - 0.1 / std::sqrt(0.5 / 0.75);
+      if (!approx(vec_f64(p)[0], expected, 1e-12)) {
+        if (err) *err << "amsgrad must keep the maximum of the uncorrected second moment (got " << vec_f64(p)[0] << ", expected " << expected << ")\n";
+        return false;
+      }
+    }
+  }
+
   return true;
   } catch (const std::exception& ex) {
     if (err) {

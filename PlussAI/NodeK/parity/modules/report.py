@@ -11,6 +11,22 @@ import sys
 from collections import OrderedDict
 from pathlib import Path
 
+FAMILY_NOTES = {
+    "optimizer": "Each case starts a vector and a matrix parameter from the same values and applies the same 12 gradients, handed to the optimizer "
+                 "directly (so the update rule is tested without automatic differentiation). The numbers are the largest difference in the "
+                 "parameters after any of the 12 steps. Gradient clipping in NodeK works on each parameter's gradient on its own (by value, or by "
+                 "the norm of that gradient), the same as Keras' `clipnorm`; the torch reference clips each parameter separately to match, "
+                 "because torch's own function clips by the norm of all gradients together. `Minimax` has no counterpart in either library and is "
+                 "covered by its own tests; its `amsgrad` option was corrected with Adam's.",
+    "recurrent": "Weights are drawn once and given to all three libraries (NodeK's `layer<i>.weight_ih` and so on map to torch's `weight_ih_l<layer>` "
+                 "and `_reverse`, and to the Keras layer weights, reordering GRU gates where Keras orders them differently). `output` includes the final hidden "
+                 "state, and for LSTM the final cell state.",
+    "attention": "Multi-head attention with its masks, and the linear layer, against torch's `MultiheadAttention` and Keras' `MultiHeadAttention` "
+                 "(the attention weights are compared as well as the output).",
+    "transformer": "Encoder and decoder layers, stacks of them with and without the final norm, and the whole transformer, against torch's modules; "
+                   "TensorFlow has no such layers, so its reference is composed from Keras attention, normalization and dense operations.",
+}
+
 INTRO = """# NodeK against torch and TensorFlow
 
 NodeK is the layer of `pluss::ai::nn` that holds the modules, losses and optimizers every neural model in PlussAI is built
@@ -94,6 +110,8 @@ def build(results, findings, versions):
 
     for family, rows in families.items():
         out.append(f"## {family.capitalize()}\n")
+        if family in FAMILY_NOTES:
+            out.append(FAMILY_NOTES[family] + "\n")
         out.append("Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and "
                    "parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.\n")
         out.append("| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |")

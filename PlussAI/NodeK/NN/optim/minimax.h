@@ -784,8 +784,8 @@ private:
 
         Series second_hat = second_moment_[i].div(scalar_on_(b2_correction, parameter_value));
         if (options.amsgrad) {
-          max_second_hat_[i] = max_second_hat_[i].maximum(second_hat);
-          second_hat = max_second_hat_[i];
+          max_second_hat_[i] = max_second_hat_[i].maximum(second_moment_[i]);
+          second_hat = max_second_hat_[i].div(scalar_on_(b2_correction, parameter_value));
         }
 
         const Series first_hat = first_moment_[i].div(scalar_on_(b1_correction, parameter_value));

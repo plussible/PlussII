@@ -42,8 +42,9 @@ python3 PlussAI/NodeK/parity/modules/report.py results.json PlussAI/reports/NODE
 | recurrent | 48 | 48 / 48 | 44 / 44 | 0 | 44 / 44 | 1.4e-06 |
 | attention | 28 | 28 / 28 | 20 / 20 | 0 | 20 / 20 | 2.6e-06 |
 | transformer | 60 | 60 / 60 | 51 / 52 | 1 | 51 / 52 | 8.9e-06 |
+| optimizer | 76 | 76 / 76 | 17 / 32 | 15 | 17 / 32 | 4.8e-07 |
 
-In all, NodeK agrees with torch in **456 of 456** comparisons. A comparison is one case in one dtype, checking the output and every gradient.
+In all, NodeK agrees with torch in **532 of 532** comparisons. A comparison is one case in one dtype, checking the output and every gradient.
 
 ## Differences found and fixed
 
@@ -51,6 +52,8 @@ In all, NodeK agrees with torch in **456 of 456** comparisons. A comparison is o
 |---|---|---|---|
 | 1 | `LeakyReLU`, `Series::leaky_relu` (backward) | At an input of exactly 0 the gradient was 1; torch and TensorFlow give the negative slope there (they treat 0 as non-positive). | The backward pass now uses a strict `x > 0`. Covered by the "(edge values)" cases. |
 | 2 | `losses::CrossEntropy` with `label_smoothing` and `class_weight` | The smoothing term used the class weights divided by their sum; torch uses the weights as given and divides by the number of classes. The loss differed by about 5% for non-uniform weights and agreed only when all weights were equal. | The smoothing term is now `-(sum_c w_c log p_c) / C`, as in torch. Covered by the "label smoothing with class weights" cases. |
+| 3 | `optim::SGD` with `momentum` and `dampening` | The momentum buffer was damped on a parameter's first step; torch starts the buffer from the gradient and damps from the second step. After 12 steps with dampening 0.3 the parameters were 20% apart. | The first step of each parameter starts its buffer from the gradient (the loop, batched and fused update paths all do this). Covered by the "momentum 0.9 dampening 0.3" cases and by `nn_optim_test`. |
+| 4 | `optim::Adam`, `optim::AdamW`, `optim::Minimax` with `amsgrad` | The running maximum was taken over the bias-corrected second moment; the method (and torch and Keras) takes it over the uncorrected one and corrects afterwards. The two differ whenever the correction changes between steps, from the second step on (0.6% on the test problem). | The maximum is taken over the uncorrected moment and then corrected. Covered by the "amsgrad" cases and by `nn_optim_test`. |
 
 ## Activation
 
@@ -446,6 +449,8 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 
 ## Recurrent
 
+Weights are drawn once and given to all three libraries (NodeK's `layer<i>.weight_ih` and so on map to torch's `weight_ih_l<layer>` and `_reverse`, and to the Keras layer weights, reordering GRU gates where Keras orders them differently). `output` includes the final hidden state, and for LSTM the final cell state.
+
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
@@ -501,6 +506,8 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 
 ## Attention
 
+Multi-head attention with its masks, and the linear layer, against torch's `MultiheadAttention` and Keras' `MultiHeadAttention` (the attention weights are compared as well as the output).
+
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
@@ -535,6 +542,8 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | linear layer (Fusion) bias=False | float32 | 1.2e-07 | 0 | 2.4e-07 | 3.6e-07 | agree | agrees |
 
 ## Transformer
+
+Encoder and decoder layers, stacks of them with and without the final norm, and the whole transformer, against torch's modules; TensorFlow has no such layers, so its reference is composed from Keras attention, normalization and dense operations.
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
 
@@ -601,4 +610,115 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | transformer 1 + 1 layers norm_first=False | float32 | 1.1e-06 | 1.7e-06 | n/a | n/a | n/a | agrees |
 | transformer 1 + 1 layers norm_first=True | float32 | 1.0e-06 | 4.3e-06 | n/a | n/a | n/a | agrees |
 *encoder_layer act=gelu norm_first=False batch_first=False, TensorFlow:* TensorFlow's float64 erf, used by the exact GELU, is good to about 1e-8 only (the torch ~ TF column shows the two references disagree by the same amount); NodeK equals torch.
+
+
+## Optimizer
+
+Each case starts a vector and a matrix parameter from the same values and applies the same 12 gradients, handed to the optimizer directly (so the update rule is tested without automatic differentiation). The numbers are the largest difference in the parameters after any of the 12 steps. Gradient clipping in NodeK works on each parameter's gradient on its own (by value, or by the norm of that gradient), the same as Keras' `clipnorm`; the torch reference clips each parameter separately to match, because torch's own function clips by the norm of all gradients together. `Minimax` has no counterpart in either library and is covered by its own tests; its `amsgrad` option was corrected with Adam's.
+
+Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
+|---|---|---|---|---|---|---|---|
+| SGD plain | float64 | 3.3e-16 | none | 1.6e-08 | none | agree | agrees |
+| SGD momentum 0.9 | float64 | 3.5e-16 | none | (convention) 1.6e-07 | none | differ | agrees |
+| SGD momentum 0.9 dampening 0.3 | float64 | 1.1e-15 | none | n/a | n/a | n/a | agrees |
+| SGD nesterov | float64 | 3.5e-16 | none | (convention) 1.8e-07 | none | differ | agrees |
+| SGD weight decay | float64 | 2.2e-16 | none | n/a | n/a | n/a | agrees |
+| SGD momentum and weight decay | float64 | 2.2e-16 | none | n/a | n/a | n/a | agrees |
+| SGD maximize | float64 | 3.3e-16 | none | n/a | n/a | n/a | agrees |
+| SGD momentum with gradient clipping by value | float64 | 1.4e-16 | none | n/a | n/a | n/a | agrees |
+| SGD momentum with gradient clipping by norm | float64 | 3.3e-16 | none | n/a | n/a | n/a | agrees |
+| Adagrad plain | float64 | 1.5e-16 | none | n/a | n/a | n/a | agrees |
+| Adagrad lr_decay 0.1 | float64 | 5.6e-17 | none | n/a | n/a | n/a | agrees |
+| Adagrad weight decay | float64 | 2.2e-16 | none | n/a | n/a | n/a | agrees |
+| Adagrad initial accumulator 0.5 | float64 | 1.1e-16 | none | n/a | n/a | n/a | agrees |
+| Adagrad maximize | float64 | 1.2e-16 | none | n/a | n/a | n/a | agrees |
+| Adam plain | float64 | 2.8e-17 | none | (convention) 3.5e-07 | none | differ | agrees |
+| Adam amsgrad | float64 | 2.8e-17 | none | (convention) 3.5e-07 | none | differ | agrees |
+| Adam weight decay | float64 | 1.1e-16 | none | n/a | n/a | n/a | agrees |
+| Adam beta1 0.5 beta2 0.9 | float64 | 5.6e-17 | none | 3.3e-09 | none | agree | agrees |
+| Adam maximize | float64 | 2.8e-17 | none | n/a | n/a | n/a | agrees |
+| Adam eps 1e-3 | float64 | 5.6e-17 | none | (convention) 1.7e-03 | none | differ | agrees |
+| AdamW plain | float64 | 5.6e-17 | none | (convention) 5.1e-07 | none | differ | agrees |
+| AdamW weight decay 0.1 | float64 | 1.1e-16 | none | (convention) 5.1e-07 | none | differ | agrees |
+| AdamW amsgrad | float64 | 5.6e-17 | none | (convention) 5.1e-07 | none | differ | agrees |
+| AdamW maximize | float64 | 2.8e-17 | none | n/a | n/a | n/a | agrees |
+| Adam with gradient clipping by value | float64 | 0 | none | n/a | n/a | n/a | agrees |
+| Adam with gradient clipping by norm | float64 | 5.6e-17 | none | n/a | n/a | n/a | agrees |
+| NAdam plain | float64 | 1.9e-10 | none | (convention) 4.0e-03 | none | differ | agrees |
+| NAdam weight decay | float64 | 1.9e-10 | none | n/a | n/a | n/a | agrees |
+| NAdam decoupled weight decay | float64 | 1.9e-10 | none | n/a | n/a | n/a | agrees |
+| NAdam momentum_decay 0.01 | float64 | 9.9e-11 | none | n/a | n/a | n/a | agrees |
+| NAdam maximize | float64 | 1.9e-10 | none | n/a | n/a | n/a | agrees |
+| RMSprop plain | float64 | 1.7e-16 | none | (convention) 3.3e-07 | none | differ | agrees |
+| RMSprop momentum 0.5 | float64 | 1.1e-16 | none | (convention) 6.5e-07 | none | differ | agrees |
+| RMSprop centered | float64 | 1.6e-16 | none | (convention) 3.4e-07 | none | differ | agrees |
+| RMSprop centered with momentum | float64 | 1.1e-16 | none | (convention) 6.6e-07 | none | differ | agrees |
+| RMSprop weight decay | float64 | 2.2e-16 | none | n/a | n/a | n/a | agrees |
+| RMSprop alpha 0.9 | float64 | 2.8e-17 | none | 9.8e-09 | none | agree | agrees |
+| RMSprop maximize | float64 | 1.1e-16 | none | n/a | n/a | n/a | agrees |
+| SGD plain | float32 | 1.3e-07 | none | 0 | none | agree | agrees |
+| SGD momentum 0.9 | float32 | 2.0e-07 | none | 2.2e-07 | none | agree | agrees |
+| SGD momentum 0.9 dampening 0.3 | float32 | 4.5e-07 | none | n/a | n/a | n/a | agrees |
+| SGD nesterov | float32 | 2.2e-07 | none | 2.6e-07 | none | agree | agrees |
+| SGD weight decay | float32 | 3.0e-07 | none | n/a | n/a | n/a | agrees |
+| SGD momentum and weight decay | float32 | 1.2e-07 | none | n/a | n/a | n/a | agrees |
+| SGD maximize | float32 | 1.2e-07 | none | n/a | n/a | n/a | agrees |
+| SGD momentum with gradient clipping by value | float32 | 3.6e-07 | none | n/a | n/a | n/a | agrees |
+| SGD momentum with gradient clipping by norm | float32 | 2.4e-07 | none | n/a | n/a | n/a | agrees |
+| Adagrad plain | float32 | 1.2e-07 | none | n/a | n/a | n/a | agrees |
+| Adagrad lr_decay 0.1 | float32 | 3.0e-08 | none | n/a | n/a | n/a | agrees |
+| Adagrad weight decay | float32 | 6.0e-08 | none | n/a | n/a | n/a | agrees |
+| Adagrad initial accumulator 0.5 | float32 | 8.1e-08 | none | n/a | n/a | n/a | agrees |
+| Adagrad maximize | float32 | 6.0e-08 | none | n/a | n/a | n/a | agrees |
+| Adam plain | float32 | 9.3e-08 | none | 4.5e-07 | none | agree | agrees |
+| Adam amsgrad | float32 | 0 | none | 4.5e-07 | none | agree | agrees |
+| Adam weight decay | float32 | 3.0e-08 | none | n/a | n/a | n/a | agrees |
+| Adam beta1 0.5 beta2 0.9 | float32 | 3.0e-08 | none | 3.0e-08 | none | agree | agrees |
+| Adam maximize | float32 | 9.4e-08 | none | n/a | n/a | n/a | agrees |
+| Adam eps 1e-3 | float32 | 0 | none | (convention) 1.7e-03 | none | differ | agrees |
+| AdamW plain | float32 | 4.2e-07 | none | 9.2e-07 | none | agree | agrees |
+| AdamW weight decay 0.1 | float32 | 4.2e-07 | none | 9.2e-07 | none | agree | agrees |
+| AdamW amsgrad | float32 | 4.2e-07 | none | 9.2e-07 | none | agree | agrees |
+| AdamW maximize | float32 | 4.2e-07 | none | n/a | n/a | n/a | agrees |
+| Adam with gradient clipping by value | float32 | 6.0e-08 | none | n/a | n/a | n/a | agrees |
+| Adam with gradient clipping by norm | float32 | 3.0e-08 | none | n/a | n/a | n/a | agrees |
+| NAdam plain | float32 | 3.6e-07 | none | (convention) 4.0e-03 | none | differ | agrees |
+| NAdam weight decay | float32 | 3.7e-07 | none | n/a | n/a | n/a | agrees |
+| NAdam decoupled weight decay | float32 | 3.6e-07 | none | n/a | n/a | n/a | agrees |
+| NAdam momentum_decay 0.01 | float32 | 4.7e-07 | none | n/a | n/a | n/a | agrees |
+| NAdam maximize | float32 | 3.6e-07 | none | n/a | n/a | n/a | agrees |
+| RMSprop plain | float32 | 2.3e-07 | none | 4.5e-07 | none | agree | agrees |
+| RMSprop momentum 0.5 | float32 | 3.6e-07 | none | 8.8e-07 | none | agree | agrees |
+| RMSprop centered | float32 | 1.8e-07 | none | 4.3e-07 | none | agree | agrees |
+| RMSprop centered with momentum | float32 | 4.8e-07 | none | 8.3e-07 | none | agree | agrees |
+| RMSprop weight decay | float32 | 1.7e-07 | none | n/a | n/a | n/a | agrees |
+| RMSprop alpha 0.9 | float32 | 1.8e-07 | none | 1.8e-07 | none | agree | agrees |
+| RMSprop maximize | float32 | 1.8e-07 | none | n/a | n/a | n/a | agrees |
+*SGD momentum 0.9, TensorFlow:* Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*SGD nesterov, TensorFlow:* Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*Adam plain, TensorFlow:* Keras applies epsilon to the bias-corrected-free second moment (epsilon-hat), torch and NodeK to the corrected one; the difference is of the order of epsilon times the gradient scale; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*Adam amsgrad, TensorFlow:* Keras applies epsilon to the bias-corrected-free second moment (epsilon-hat), torch and NodeK to the corrected one; the difference is of the order of epsilon times the gradient scale; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*Adam eps 1e-3, TensorFlow:* Keras applies epsilon to the bias-corrected-free second moment (epsilon-hat), torch and NodeK to the corrected one; the difference is of the order of epsilon times the gradient scale; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*AdamW plain, TensorFlow:* Keras applies epsilon to the bias-corrected-free second moment (epsilon-hat), torch and NodeK to the corrected one; the difference is of the order of epsilon times the gradient scale; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*AdamW weight decay 0.1, TensorFlow:* Keras applies epsilon to the bias-corrected-free second moment (epsilon-hat), torch and NodeK to the corrected one; the difference is of the order of epsilon times the gradient scale; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*AdamW amsgrad, TensorFlow:* Keras applies epsilon to the bias-corrected-free second moment (epsilon-hat), torch and NodeK to the corrected one; the difference is of the order of epsilon times the gradient scale; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*NAdam plain, TensorFlow:* Keras folds epsilon into the bias correction and starts its momentum schedule one step later than torch and NodeK; the two update rules differ from the first step; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*RMSprop plain, TensorFlow:* Keras and torch place epsilon differently around the square root of the running average; the difference shows only while the averages are small; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*RMSprop momentum 0.5, TensorFlow:* Keras and torch place epsilon differently around the square root of the running average; the difference shows only while the averages are small; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*RMSprop centered, TensorFlow:* Keras and torch place epsilon differently around the square root of the running average; the difference shows only while the averages are small; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
+
+*RMSprop centered with momentum, TensorFlow:* Keras and torch place epsilon differently around the square root of the running average; the difference shows only while the averages are small; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
 

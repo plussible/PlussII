@@ -379,8 +379,10 @@ private:
                               ? m2_value.div(b2_corr_series)
                               : m2_value.div(b2_correction);
       if (options.amsgrad) {
-        mmax_value = mmax_value.maximum(second_hat);
-        second_hat = mmax_value;
+        mmax_value = mmax_value.maximum(m2_value);
+        second_hat = use_capturable
+                              ? mmax_value.div(b2_corr_series)
+                              : mmax_value.div(b2_correction);
       }
 
       const Series first_hat = use_capturable
@@ -483,8 +485,10 @@ private:
                             ? m2_batch.div(scalar_on_(1.0, group.beta2_power).sub(group.beta2_power))
                             : m2_batch.div(scalar_on_(b2_correction, p_batch));
     if (options.amsgrad) {
-      mmax_batch = mmax_batch.maximum(second_hat);
-      second_hat = mmax_batch;
+      mmax_batch = mmax_batch.maximum(m2_batch);
+      second_hat = options.execution.capturable
+                            ? mmax_batch.div(scalar_on_(1.0, group.beta2_power).sub(group.beta2_power))
+                            : mmax_batch.div(scalar_on_(b2_correction, p_batch));
     }
 
     const Series first_hat = options.execution.capturable
@@ -561,8 +565,10 @@ private:
                             ? m2_batch.div(scalar_on_(1.0, group.beta2_power).sub(group.beta2_power))
                             : m2_batch.div(scalar_on_(b2_correction, p_batch));
     if (options.amsgrad) {
-      mmax_batch = mmax_batch.maximum(second_hat);
-      second_hat = mmax_batch;
+      mmax_batch = mmax_batch.maximum(m2_batch);
+      second_hat = options.execution.capturable
+                            ? mmax_batch.div(scalar_on_(1.0, group.beta2_power).sub(group.beta2_power))
+                            : mmax_batch.div(scalar_on_(b2_correction, p_batch));
     }
 
     const Series first_hat = options.execution.capturable

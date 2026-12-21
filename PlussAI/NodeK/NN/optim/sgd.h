@@ -80,6 +80,7 @@ public:
   struct State {
     std::vector<SGDOptions> group_options{};
     std::vector<Series> velocity{};
+    std::vector<char> started{};  // per parameter: has a momentum step run (the first one starts the buffer from the gradient)
   };
 
   State capture_state() const {
@@ -89,6 +90,7 @@ public:
       state.group_options.push_back(group.options);
     }
     state.velocity = velocity_;
+    state.started = started_;
     return state;
   }
 
@@ -103,6 +105,7 @@ public:
     }
     validate_group_options_();
     velocity_ = state.velocity;
+    started_ = state.started.size() == velocity_.size() ? state.started : std::vector<char>(velocity_.size(), 1);
     initialize_group_capture_state_();
   }
 
@@ -248,7 +251,10 @@ private:
 
       Series update = sensitivity;
       if (options.momentum > 0.0) {
-        velocity_[i] = velocity_[i].mul(scalars.momentum).add(sensitivity.mul(scalars.one.sub(scalars.dampening)));
+        // The first step starts the buffer from the gradient itself; dampening applies from the second step on.
+        velocity_[i] = started_[i] ? velocity_[i].mul(scalars.momentum).add(sensitivity.mul(scalars.one.sub(scalars.dampening)))
+                                   : sensitivity.clone();
+        started_[i] = 1;
         if (options.nesterov) {
           update = sensitivity.add(velocity_[i].mul(scalars.momentum));
         } else {
@@ -305,7 +311,7 @@ private:
 
     Series update = g_batch;
     if (options.momentum > 0.0) {
-      v_batch = v_batch.mul(scalars.momentum).add(g_batch.mul(scalars.one.sub(scalars.dampening)));
+      v_batch = first_step_rows_(v_batch.mul(scalars.momentum).add(g_batch.mul(scalars.one.sub(scalars.dampening))), g_batch, active);
       update = options.nesterov ? g_batch.add(v_batch.mul(scalars.momentum)) : v_batch;
     }
 
@@ -356,8 +362,7 @@ private:
     }
 
     if (options.momentum > 0.0) {
-      v_batch = v_batch.mul(scalars.momentum);
-      v_batch = v_batch.add(g_batch.mul(scalars.one.sub(scalars.dampening)));
+      v_batch = first_step_rows_(v_batch.mul(scalars.momentum).add(g_batch.mul(scalars.one.sub(scalars.dampening))), g_batch, active);
       if (options.nesterov) {
         g_batch = g_batch.add(v_batch.mul(scalars.momentum));
       } else {
@@ -373,6 +378,28 @@ private:
       velocity_[i] = v_batch.select(0, static_cast<std::int64_t>(j)).reshape(velocity_[i].sizes());
       assign_parameter_(*param_ptr, next_value);
     }
+  }
+
+  // Rows of a batched step whose parameter has not stepped before start their buffer from the gradient.
+  Series first_step_rows_(const Series& stepped, const Series& gradients, const std::vector<std::size_t>& active) {
+    std::vector<char> was_new(active.size());
+    bool any_new = false;
+    for (std::size_t j = 0; j < active.size(); ++j) {
+      was_new[j] = !started_[active[j]];
+      any_new = any_new || was_new[j];
+      started_[active[j]] = 1;
+    }
+    if (!any_new) return stepped;
+    std::vector<Series> rows;
+    rows.reserve(active.size());
+    for (std::size_t j = 0; j < active.size(); ++j) {
+      const std::int64_t row = static_cast<std::int64_t>(j);
+      const Series pick = was_new[j] ? gradients.select(0, row) : stepped.select(0, row);
+      std::vector<std::int64_t> shape{1};
+      for (const std::int64_t d : pick.sizes()) shape.push_back(d);
+      rows.push_back(pick.reshape(shape));
+    }
+    return pluss::series::unite(rows, 0);
   }
 
   static void validate_options_(const SGDOptions& options) {
@@ -467,6 +494,7 @@ private:
     for (const Series* p : params) {
       velocity_.push_back(state_zeros_like_(*p));
     }
+    started_.assign(velocity_.size(), 0);
     initialize_group_capture_state_();
   }
 
@@ -495,6 +523,7 @@ private:
   std::vector<GroupState> groups_{};
   SGDOptions default_options_{};
   std::vector<Series> velocity_{};
+  std::vector<char> started_{};
 };
 
 } // namespace pluss::ai::nn::optim

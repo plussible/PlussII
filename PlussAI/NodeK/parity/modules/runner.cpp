@@ -116,6 +116,7 @@ std::vector<std::pair<std::string, Series*>> parameter_list(Module& module) {
 #include "kinds_layer.inc"
 #include "kinds_rnn.inc"
 #include "kinds_attention.inc"
+#include "kinds_optim.inc"
 
 namespace {
 
