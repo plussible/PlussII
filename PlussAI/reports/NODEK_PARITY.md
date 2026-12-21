@@ -31,12 +31,19 @@ python3 PlussAI/NodeK/parity/modules/report.py results.json PlussAI/reports/NODE
 
 ## Summary
 
-| family | comparisons | agree with torch | agree with TensorFlow | torch ~ TF agree | worst difference vs torch |
-|---|---|---|---|---|---|
-| activation | 84 | 84 / 84 | 76 / 76 | 76 / 76 | 3.3e-07 |
-| loss | 100 | 100 / 100 | 61 / 61 | 61 / 61 | 1.7e-06 |
+| family | comparisons | agree with torch | agree with TensorFlow | differ from TensorFlow by convention | torch ~ TF agree | worst difference vs torch |
+|---|---|---|---|---|---|---|
+| activation | 84 | 84 / 84 | 75 / 76 | 1 | 75 / 76 | 3.3e-07 |
+| loss | 100 | 100 / 100 | 61 / 61 | 0 | 61 / 61 | 1.7e-06 |
+| normalization | 32 | 32 / 32 | 22 / 30 | 8 | 30 / 30 | 1.7e-06 |
+| layers | 14 | 14 / 14 | 10 / 10 | 0 | 10 / 10 | 0 |
+| pooling | 50 | 50 / 50 | 28 / 28 | 0 | 16 / 16 | 1.2e-07 |
+| convolution | 40 | 40 / 40 | 32 / 32 | 0 | 28 / 28 | 2.4e-06 |
+| recurrent | 48 | 48 / 48 | 44 / 44 | 0 | 44 / 44 | 1.4e-06 |
+| attention | 28 | 28 / 28 | 20 / 20 | 0 | 20 / 20 | 2.6e-06 |
+| transformer | 60 | 60 / 60 | 51 / 52 | 1 | 51 / 52 | 8.9e-06 |
 
-In all, NodeK agrees with torch in **184 of 184** comparisons. A comparison is one case in one dtype, checking the output and every gradient.
+In all, NodeK agrees with torch in **456 of 456** comparisons. A comparison is one case in one dtype, checking the output and every gradient.
 
 ## Differences found and fixed
 
@@ -95,16 +102,16 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | prelu num_parameters=6 | float64 | 0 | 0 | 0 | 0 | agree | agrees |
 | relu | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | relu (edge values) | float32 | 0 | 0 | 0 | 0 | agree | agrees |
-| sigmoid | float32 | 3.0e-08 | 3.0e-08 | 6.0e-08 | 6.0e-08 | agree | agrees |
-| sigmoid (edge values) | float32 | 0 | 3.7e-09 | 0 | 0 | agree | agrees |
+| sigmoid | float32 | 3.0e-08 | 3.0e-08 | 6.0e-08 | 3.0e-08 | agree | agrees |
+| sigmoid (edge values) | float32 | 0 | 3.7e-09 | 2.2e-16 | 1.1e-16 | agree | agrees |
 | tanh | float32 | 3.0e-08 | 6.0e-08 | 6.0e-08 | 1.2e-07 | agree | agrees |
-| tanh (edge values) | float32 | 3.0e-08 | 3.0e-08 | 6.0e-08 | 3.0e-07 | agree | agrees |
-| silu | float32 | 6.7e-08 | 6.0e-08 | 1.2e-07 | 8.9e-08 | agree | agrees |
-| silu (edge values) | float32 | 8.3e-08 | 3.0e-08 | 0 | 0 | agree | agrees |
+| tanh (edge values) | float32 | 3.0e-08 | 3.0e-08 | 2.4e-07 | 1.2e-06 | agree | agrees |
+| silu | float32 | 6.7e-08 | 6.0e-08 | 8.7e-08 | 9.4e-08 | agree | agrees |
+| silu (edge values) | float32 | 8.3e-08 | 3.0e-08 | 3.6e-15 | 7.1e-15 | agree | agrees |
 | identity | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | identity (edge values) | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | softplus beta=1.0 threshold=20.0 | float32 | 1.2e-07 | 6.0e-08 | 1.1e-07 | 6.0e-08 | agree | agrees |
-| softplus beta=1.0 threshold=20.0 (edge values) | float32 | 0 | 3.7e-09 | 0 | 0 | agree | agrees |
+| softplus beta=1.0 threshold=20.0 (edge values) | float32 | 0 | 3.7e-09 | 0 | 2.2e-16 | agree | agrees |
 | softplus beta=2.5 threshold=20.0 | float32 | 9.3e-10 | 2.0e-07 | n/a | n/a | n/a | agrees |
 | softplus beta=2.5 threshold=20.0 (edge values) | float32 | 6.0e-08 | 1.5e-08 | n/a | n/a | n/a | agrees |
 | softplus beta=1.0 threshold=3.0 | float32 | 1.2e-07 | 1.1e-07 | n/a | n/a | n/a | agrees |
@@ -117,24 +124,26 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | elu alpha=1.0 (edge values) | float32 | 1.0e-08 | 0 | 0 | 4.8e-09 | agree | agrees |
 | elu alpha=0.4 | float32 | 3.0e-08 | 1.5e-08 | 2.2e-08 | 1.5e-08 | agree | agrees |
 | elu alpha=0.4 (edge values) | float32 | 4.0e-09 | 0 | 0 | 1.1e-09 | agree | agrees |
-| gelu (exact) | float32 | 1.2e-07 | 1.3e-07 | 1.1e-07 | 2.0e-07 | agree | agrees |
-| gelu (exact) (edge values) | float32 | 3.0e-08 | 7.5e-08 | 8.0e-08 | 1.2e-07 | agree | agrees |
-| gelu (tanh approximation) | float32 | 1.5e-08 | 7.5e-08 | 7.7e-08 | 1.3e-07 | agree | agrees |
-| gelu (tanh approximation) (edge values) | float32 | 3.0e-08 | 7.8e-08 | 3.0e-08 | 2.8e-04 | agree | agrees |
+| gelu (exact) | float32 | 1.2e-07 | 1.3e-07 | 1.2e-07 | 7.2e-08 | agree | agrees |
+| gelu (exact) (edge values) | float32 | 3.0e-08 | 7.5e-08 | 0 | 7.5e-09 | agree | agrees |
+| gelu (tanh approximation) | float32 | 1.5e-08 | 7.5e-08 | 1.1e-07 | 9.1e-08 | agree | agrees |
+| gelu (tanh approximation) (edge values) | float32 | 3.0e-08 | 7.8e-08 | (convention) 2.4e-06 | 1.1e-03 | differ | agrees |
 | hardshrink lambd=0.5 | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | hardshrink lambd=0.5 (edge values) | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | hardshrink lambd=1.5 | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | hardshrink lambd=1.5 (edge values) | float32 | 0 | 0 | 0 | 0 | agree | agrees |
-| softmax dim=-1 (rank 3) | float32 | 1.8e-07 | 2.1e-07 | 8.9e-08 | 1.1e-07 | agree | agrees |
-| log_softmax dim=-1 (rank 3) | float32 | 1.6e-07 | 3.3e-07 | 1.2e-07 | 3.3e-07 | agree | agrees |
-| softmax dim=0 (rank 3) | float32 | 6.0e-08 | 7.5e-09 | 1.2e-07 | 1.1e-07 | agree | agrees |
-| log_softmax dim=0 (rank 3) | float32 | 1.1e-07 | 1.7e-07 | 1.2e-07 | 2.3e-07 | agree | agrees |
-| softmax dim=1 (rank 3) | float32 | 3.0e-08 | 6.0e-08 | 1.2e-07 | 1.1e-07 | agree | agrees |
-| log_softmax dim=1 (rank 3) | float32 | 1.2e-07 | 2.4e-07 | 1.2e-07 | 2.4e-07 | agree | agrees |
+| softmax dim=-1 (rank 3) | float32 | 1.8e-07 | 2.1e-07 | 1.2e-07 | 2.2e-07 | agree | agrees |
+| log_softmax dim=-1 (rank 3) | float32 | 1.6e-07 | 3.3e-07 | 1.6e-07 | 2.2e-07 | agree | agrees |
+| softmax dim=0 (rank 3) | float32 | 6.0e-08 | 7.5e-09 | 1.2e-07 | 1.8e-07 | agree | agrees |
+| log_softmax dim=0 (rank 3) | float32 | 1.1e-07 | 1.7e-07 | 8.9e-08 | 1.7e-07 | agree | agrees |
+| softmax dim=1 (rank 3) | float32 | 3.0e-08 | 6.0e-08 | 6.0e-08 | 1.0e-07 | agree | agrees |
+| log_softmax dim=1 (rank 3) | float32 | 1.2e-07 | 2.4e-07 | 9.3e-08 | 1.8e-07 | agree | agrees |
 | softmax large logits (stability) | float32 | 1.1e-16 | 5.6e-17 | 1.1e-16 | 5.6e-17 | agree | agrees |
-| log_softmax large logits (stability) | float32 | 0 | 9.5e-08 | 0 | 9.5e-08 | agree | agrees |
+| log_softmax large logits (stability) | float32 | 0 | 9.5e-08 | 0 | 1.2e-07 | agree | agrees |
 | prelu num_parameters=1 | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | prelu num_parameters=6 | float32 | 0 | 7.6e-08 | 0 | 7.6e-08 | agree | agrees |
+*gelu (tanh approximation) (edge values), TensorFlow:* TensorFlow's float32 gradient of the tanh approximation is only good to about 1e-3 at inputs of 35 (the torch ~ TF column shows the two references disagree by the same amount); NodeK equals torch.
+
 
 ## Loss
 
@@ -192,31 +201,31 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | dice 4 classes smooth=1.0 | float64 | 0 | 4.6e-19 | n/a | n/a | n/a | agrees |
 | dice binary smooth=0.001 | float64 | 0 | 4.3e-18 | n/a | n/a | n/a | agrees |
 | dice 4 classes smooth=0.001 | float64 | 0 | 1.7e-18 | n/a | n/a | n/a | agrees |
-| mse reduction=mean | float32 | 0 | 1.5e-08 | 7.9e-08 | 0 | agree | agrees |
-| l1 reduction=mean | float32 | 0 | 1.9e-09 | 1.2e-07 | 1.9e-09 | agree | agrees |
-| mse reduction=sum | float32 | 0 | 0 | 1.0e-07 | 0 | agree | agrees |
-| l1 reduction=sum | float32 | 0 | 0 | 7.9e-08 | 0 | agree | agrees |
+| mse reduction=mean | float32 | 0 | 1.5e-08 | 0 | 0 | agree | agrees |
+| l1 reduction=mean | float32 | 0 | 1.9e-09 | 0 | 1.9e-09 | agree | agrees |
+| mse reduction=sum | float32 | 0 | 0 | 0 | 0 | agree | agrees |
+| l1 reduction=sum | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | mse reduction=none | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | l1 reduction=none | float32 | 0 | 0 | 0 | 0 | agree | agrees |
-| huber delta=1.0 reduction=mean | float32 | 6.0e-08 | 2.3e-10 | 1.2e-07 | 1.2e-10 | agree | agrees |
+| huber delta=1.0 reduction=mean | float32 | 6.0e-08 | 2.3e-10 | 0 | 1.2e-10 | agree | agrees |
 | huber delta=1.0 reduction=none | float32 | 0 | 6.0e-08 | 0 | 6.0e-08 | agree | agrees |
 | huber delta=0.3 reduction=mean | float32 | 0 | 4.7e-10 | 0 | 0 | agree | agrees |
 | huber delta=0.3 reduction=none | float32 | 6.0e-08 | 0 | 6.0e-08 | 0 | agree | agrees |
-| huber delta=2.5 reduction=mean | float32 | 0 | 5.6e-09 | 6.0e-08 | 7.5e-09 | agree | agrees |
+| huber delta=2.5 reduction=mean | float32 | 0 | 5.6e-09 | 0 | 7.5e-09 | agree | agrees |
 | huber delta=2.5 reduction=none | float32 | 0 | 1.2e-07 | 0 | 1.2e-07 | agree | agrees |
 | smooth_l1 beta=1.0 reduction=mean | float32 | 6.0e-08 | 1.9e-09 | n/a | n/a | n/a | agrees |
 | smooth_l1 beta=1.0 reduction=sum | float32 | 6.5e-08 | 0 | n/a | n/a | n/a | agrees |
 | smooth_l1 beta=0.5 reduction=mean | float32 | 0 | 1.9e-09 | n/a | n/a | n/a | agrees |
 | smooth_l1 beta=0.5 reduction=sum | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
-| bce_with_logits reduction=mean | float32 | 6.3e-08 | 7.5e-09 | 6.3e-08 | 1.9e-09 | agree | agrees |
-| bce_with_logits reduction=sum | float32 | 6.7e-08 | 9.8e-09 | 6.7e-08 | 1.0e-08 | agree | agrees |
-| bce_with_logits reduction=none | float32 | 1.0e-07 | 7.2e-08 | 1.8e-07 | 7.3e-08 | agree | agrees |
-| bce_with_logits weight | float32 | 1.1e-07 | 3.0e-08 | 0 | 1.5e-08 | agree | agrees |
-| bce_with_logits positive-class weight | float32 | 0 | 9.5e-08 | 0 | 1.2e-07 | agree | agrees |
+| bce_with_logits reduction=mean | float32 | 6.3e-08 | 7.5e-09 | 0 | 1.9e-09 | agree | agrees |
+| bce_with_logits reduction=sum | float32 | 6.7e-08 | 9.8e-09 | 0 | 9.8e-09 | agree | agrees |
+| bce_with_logits reduction=none | float32 | 1.0e-07 | 7.2e-08 | 1.3e-07 | 7.2e-08 | agree | agrees |
+| bce_with_logits weight | float32 | 1.1e-07 | 3.0e-08 | 1.1e-07 | 1.5e-08 | agree | agrees |
+| bce_with_logits positive-class weight | float32 | 0 | 9.5e-08 | 0 | 6.0e-08 | agree | agrees |
 | bce_with_logits extreme logits (stability) | float32 | 0 | 1.8e-27 | 8.8e-27 | 1.8e-27 | agree | agrees |
-| cross_entropy reduction=mean | float32 | 0 | 7.5e-09 | 0 | 7.5e-09 | agree | agrees |
+| cross_entropy reduction=mean | float32 | 0 | 7.5e-09 | 1.4e-07 | 1.5e-08 | agree | agrees |
 | nll reduction=mean | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
-| cross_entropy reduction=sum | float32 | 0 | 6.0e-08 | 0 | 6.0e-08 | agree | agrees |
+| cross_entropy reduction=sum | float32 | 0 | 6.0e-08 | 8.0e-08 | 6.0e-08 | agree | agrees |
 | nll reduction=sum | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
 | cross_entropy reduction=none | float32 | 7.4e-08 | 6.0e-08 | 7.4e-08 | 6.0e-08 | agree | agrees |
 | nll reduction=none | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
@@ -224,17 +233,17 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | cross_entropy class weights (sum) | float32 | 1.0e-07 | 1.0e-07 | n/a | n/a | n/a | agrees |
 | nll class weights (mean) | float32 | 6.4e-08 | 0 | n/a | n/a | n/a | agrees |
 | cross_entropy label_smoothing=0.1 | float32 | 7.1e-08 | 1.5e-08 | 0 | 1.5e-08 | agree | agrees |
-| cross_entropy label_smoothing=0.4 | float32 | 7.6e-08 | 1.5e-08 | 0 | 3.7e-08 | agree | agrees |
+| cross_entropy label_smoothing=0.4 | float32 | 7.6e-08 | 1.5e-08 | 0 | 3.0e-08 | agree | agrees |
 | cross_entropy label_smoothing with class weights | float32 | 0 | 1.5e-08 | n/a | n/a | n/a | agrees |
-| cross_entropy probability targets | float32 | 0 | 6.0e-08 | 0 | 9.6e-08 | agree | agrees |
+| cross_entropy probability targets | float32 | 0 | 6.0e-08 | 0 | 6.0e-08 | agree | agrees |
 | cross_entropy probability targets, smoothing and class weights | float32 | 0 | 1.2e-07 | n/a | n/a | n/a | agrees |
 | cross_entropy ignore_index | float32 | 8.4e-08 | 1.5e-08 | n/a | n/a | n/a | agrees |
 | nll ignore_index | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
-| cross_entropy class_dim=1 on [N, C, L] | float32 | 1.5e-07 | 7.5e-09 | 1.5e-07 | 9.3e-09 | agree | agrees |
-| sigmoid_focal alpha=0.25 gamma=2.0 reduction=mean | float32 | 0 | 9.3e-10 | 3.0e-08 | 1.9e-09 | agree | agrees |
-| sigmoid_focal alpha=0.5 gamma=1.0 reduction=sum | float32 | 0 | 6.0e-08 | 0 | 1.1e-07 | agree | agrees |
-| sigmoid_focal alpha=-1.0 gamma=2.0 reduction=none | float32 | 8.8e-08 | 1.2e-07 | 1.4e-07 | 1.1e-07 | agree | agrees |
-| sigmoid_focal alpha=0.75 gamma=0.0 reduction=mean | float32 | 0 | 7.5e-09 | 3.0e-08 | 2.2e-08 | agree | agrees |
+| cross_entropy class_dim=1 on [N, C, L] | float32 | 1.5e-07 | 7.5e-09 | 0 | 7.5e-09 | agree | agrees |
+| sigmoid_focal alpha=0.25 gamma=2.0 reduction=mean | float32 | 0 | 9.3e-10 | 0 | 1.9e-09 | agree | agrees |
+| sigmoid_focal alpha=0.5 gamma=1.0 reduction=sum | float32 | 0 | 6.0e-08 | 0 | 8.8e-08 | agree | agrees |
+| sigmoid_focal alpha=-1.0 gamma=2.0 reduction=none | float32 | 8.8e-08 | 1.2e-07 | 1.1e-07 | 2.1e-07 | agree | agrees |
+| sigmoid_focal alpha=0.75 gamma=0.0 reduction=mean | float32 | 0 | 7.5e-09 | 0 | 7.5e-09 | agree | agrees |
 | ctc reduction=mean | float32 | 0 | 2.0e-07 | 0 | none | agree | agrees |
 | ctc reduction=sum | float32 | 0 | 3.2e-07 | 0 | none | agree | agrees |
 | ctc reduction=none | float32 | 7.9e-08 | 1.7e-06 | 7.9e-08 | none | agree | agrees |
@@ -242,3 +251,354 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | dice 4 classes smooth=1.0 | float32 | 6.0e-08 | 3.3e-09 | n/a | n/a | n/a | agrees |
 | dice binary smooth=0.001 | float32 | 0 | 3.7e-09 | n/a | n/a | n/a | agrees |
 | dice 4 classes smooth=0.001 | float32 | 6.0e-08 | 2.3e-10 | n/a | n/a | n/a | agrees |
+
+## Normalization
+
+Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
+|---|---|---|---|---|---|---|---|
+| layer_norm [N, D] eps=1e-05 | float64 | 4.4e-16 | 6.2e-16 | 1.1e-16 | 2.2e-16 | agree | agrees |
+| layer_norm [N, D] eps=0.01 | float64 | 2.2e-16 | 6.0e-16 | 2.2e-16 | 3.9e-16 | agree | agrees |
+| layer_norm [N, T, D] eps=1e-05 | float64 | 4.4e-16 | 5.3e-16 | 4.4e-16 | 4.4e-16 | agree | agrees |
+| layer_norm [N, T, D] eps=0.01 | float64 | 4.0e-16 | 5.6e-16 | 2.2e-16 | 4.4e-16 | agree | agrees |
+| batch_norm training momentum=0.1 affine=True | float64 | 5.1e-16 | 1.8e-15 | (convention) 5.6e-03 | 6.0e-16 | agree | agrees |
+| batch_norm training momentum=0.1 affine=False | float64 | 4.4e-16 | 4.1e-16 | (convention) 5.6e-03 | 4.3e-16 | agree | agrees |
+| batch_norm training momentum=0.4 affine=True | float64 | 5.6e-16 | 1.1e-15 | (convention) 1.3e-02 | 6.3e-16 | agree | agrees |
+| batch_norm training momentum=0.4 affine=False | float64 | 5.6e-16 | 3.6e-16 | (convention) 1.3e-02 | 3.9e-16 | agree | agrees |
+| batch_norm evaluation | float64 | 4.8e-16 | 3.1e-15 | 4.8e-16 | 1.3e-15 | agree | agrees |
+| group_norm groups=1 | float64 | 3.6e-16 | 8.3e-16 | 5.6e-16 | 3.8e-16 | agree | agrees |
+| group_norm groups=2 | float64 | 6.7e-16 | 2.2e-15 | 5.7e-16 | 3.9e-16 | agree | agrees |
+| group_norm groups=3 | float64 | 4.9e-16 | 1.0e-15 | 3.6e-16 | 3.6e-16 | agree | agrees |
+| group_norm groups=6 | float64 | 6.7e-16 | 2.2e-15 | 5.7e-16 | 6.5e-16 | agree | agrees |
+| group_norm without affine | float64 | 5.7e-16 | 4.5e-16 | n/a | n/a | n/a | agrees |
+| instance_norm affine=False | float64 | 4.0e-16 | 4.4e-16 | 4.6e-16 | 4.2e-16 | agree | agrees |
+| instance_norm affine=True | float64 | 5.6e-16 | 1.8e-15 | 4.4e-16 | 8.9e-16 | agree | agrees |
+| layer_norm [N, D] eps=1e-05 | float32 | 2.3e-07 | 4.7e-07 | 1.2e-07 | 1.1e-07 | agree | agrees |
+| layer_norm [N, D] eps=0.01 | float32 | 1.1e-07 | 2.5e-07 | 2.4e-07 | 1.2e-07 | agree | agrees |
+| layer_norm [N, T, D] eps=1e-05 | float32 | 2.1e-07 | 6.0e-07 | 1.6e-07 | 2.1e-07 | agree | agrees |
+| layer_norm [N, T, D] eps=0.01 | float32 | 2.1e-07 | 1.1e-06 | 1.4e-07 | 6.6e-07 | agree | agrees |
+| batch_norm training momentum=0.1 affine=True | float32 | 2.9e-07 | 3.4e-07 | (convention) 5.6e-03 | 4.5e-07 | agree | agrees |
+| batch_norm training momentum=0.1 affine=False | float32 | 2.4e-07 | 2.5e-07 | (convention) 5.6e-03 | 3.7e-07 | agree | agrees |
+| batch_norm training momentum=0.4 affine=True | float32 | 2.9e-07 | 8.9e-07 | (convention) 1.3e-02 | 4.3e-07 | agree | agrees |
+| batch_norm training momentum=0.4 affine=False | float32 | 2.4e-07 | 2.3e-07 | (convention) 1.3e-02 | 3.7e-07 | agree | agrees |
+| batch_norm evaluation | float32 | 2.4e-07 | 1.7e-06 | 3.1e-07 | 9.6e-07 | agree | agrees |
+| group_norm groups=1 | float32 | 3.0e-07 | 2.9e-07 | 3.6e-07 | 3.5e-07 | agree | agrees |
+| group_norm groups=2 | float32 | 3.1e-07 | 5.8e-07 | 3.1e-07 | 2.0e-07 | agree | agrees |
+| group_norm groups=3 | float32 | 3.0e-07 | 1.1e-06 | 3.0e-07 | 2.4e-07 | agree | agrees |
+| group_norm groups=6 | float32 | 3.6e-07 | 1.7e-06 | 3.4e-07 | 3.6e-07 | agree | agrees |
+| group_norm without affine | float32 | 2.0e-07 | 1.8e-07 | n/a | n/a | n/a | agrees |
+| instance_norm affine=False | float32 | 2.3e-07 | 1.8e-07 | 1.9e-07 | 2.4e-07 | agree | agrees |
+| instance_norm affine=True | float32 | 3.4e-07 | 4.8e-07 | 2.4e-07 | 7.2e-07 | agree | agrees |
+*batch_norm training momentum=0.1 affine=True, TensorFlow:* after a training step the running variance is updated with the unbiased batch variance in torch and NodeK (divide by n - 1) and with the biased one in TensorFlow (divide by n); output and gradients agree.
+
+*batch_norm training momentum=0.1 affine=False, TensorFlow:* after a training step the running variance is updated with the unbiased batch variance in torch and NodeK (divide by n - 1) and with the biased one in TensorFlow (divide by n); output and gradients agree.
+
+*batch_norm training momentum=0.4 affine=True, TensorFlow:* after a training step the running variance is updated with the unbiased batch variance in torch and NodeK (divide by n - 1) and with the biased one in TensorFlow (divide by n); output and gradients agree.
+
+*batch_norm training momentum=0.4 affine=False, TensorFlow:* after a training step the running variance is updated with the unbiased batch variance in torch and NodeK (divide by n - 1) and with the biased one in TensorFlow (divide by n); output and gradients agree.
+
+
+## Layers
+
+Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
+|---|---|---|---|---|---|---|---|
+| pixel_shuffle factor=2 | float64 | 0 | 0 | n/a | n/a | n/a | agrees |
+| pixel_unshuffle factor=2 | float64 | 0 | 0 | n/a | n/a | n/a | agrees |
+| flatten from dim 1 | float64 | 0 | 0 | 0 | 0 | agree | agrees |
+| flatten from dim 2 | float64 | 0 | 0 | 0 | 0 | agree | agrees |
+| embedding [N] (repeated indices accumulate gradient) | float64 | 0 | 0 | 0 | 0 | agree | agrees |
+| embedding [N, T] (repeated indices accumulate gradient) | float64 | 0 | 0 | 0 | 0 | agree | agrees |
+| dropout in evaluation mode | float64 | 0 | 0 | 0 | 0 | agree | agrees |
+| dropout p=0.1 in training mode (property check) | float64 | n/a | n/a | n/a | n/a | n/a | no reference |
+| dropout p=0.5 in training mode (property check) | float64 | n/a | n/a | n/a | n/a | n/a | no reference |
+| pixel_shuffle factor=2 | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
+| pixel_unshuffle factor=2 | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
+| flatten from dim 1 | float32 | 0 | 0 | 0 | 0 | agree | agrees |
+| flatten from dim 2 | float32 | 0 | 0 | 0 | 0 | agree | agrees |
+| embedding [N] (repeated indices accumulate gradient) | float32 | 0 | 0 | 0 | 0 | agree | agrees |
+| embedding [N, T] (repeated indices accumulate gradient) | float32 | 0 | 0 | 0 | 0 | agree | agrees |
+| dropout in evaluation mode | float32 | 0 | 0 | 0 | 0 | agree | agrees |
+| dropout p=0.1 in training mode (property check) | float32 | n/a | n/a | n/a | n/a | n/a | no reference |
+| dropout p=0.5 in training mode (property check) | float32 | n/a | n/a | n/a | n/a | n/a | no reference |
+
+## Pooling
+
+Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
+|---|---|---|---|---|---|---|---|
+| max_pool k=2 stride=2 pad=0 ceil=0 | float64 | 0 | 0 | 0 | 0 | agree | agrees |
+| avg_pool k=2 stride=2 pad=0 ceil=0 include_pad=1 | float64 | 1.1e-16 | 0 | 1.1e-16 | 0 | agree | agrees |
+| avg_pool k=2 stride=2 pad=0 ceil=0 include_pad=0 | float64 | 1.1e-16 | 0 | 1.1e-16 | 0 | agree | agrees |
+| max_pool k=3 stride=2 pad=1 ceil=0 | float64 | 0 | 1.1e-16 | n/a | n/a | n/a | agrees |
+| avg_pool k=3 stride=2 pad=1 ceil=0 include_pad=1 | float64 | 2.2e-16 | 1.1e-16 | n/a | n/a | n/a | agrees |
+| avg_pool k=3 stride=2 pad=1 ceil=0 include_pad=0 | float64 | 2.2e-16 | 1.1e-16 | n/a | n/a | n/a | agrees |
+| max_pool k=3 stride=1 pad=0 ceil=0 | float64 | 0 | 3.3e-16 | 0 | 3.3e-16 | agree | agrees |
+| avg_pool k=3 stride=1 pad=0 ceil=0 include_pad=1 | float64 | 2.2e-16 | 3.3e-16 | 2.2e-16 | 1.7e-16 | agree | agrees |
+| avg_pool k=3 stride=1 pad=0 ceil=0 include_pad=0 | float64 | 2.2e-16 | 1.7e-16 | 2.2e-16 | 1.1e-16 | agree | agrees |
+| max_pool k=2 stride=2 pad=0 ceil=1 | float64 | 0 | 0 | n/a | n/a | n/a | agrees |
+| avg_pool k=2 stride=2 pad=0 ceil=1 include_pad=1 | float64 | 1.1e-16 | 0 | n/a | n/a | n/a | agrees |
+| avg_pool k=2 stride=2 pad=0 ceil=1 include_pad=0 | float64 | 1.1e-16 | 0 | n/a | n/a | n/a | agrees |
+| max_pool k=3 stride=2 pad=1 ceil=1 | float64 | 0 | 1.5e-16 | n/a | n/a | n/a | agrees |
+| avg_pool k=3 stride=2 pad=1 ceil=1 include_pad=1 | float64 | 2.2e-16 | 1.1e-16 | n/a | n/a | n/a | agrees |
+| avg_pool k=3 stride=2 pad=1 ceil=1 include_pad=0 | float64 | 2.2e-16 | 2.2e-16 | n/a | n/a | n/a | agrees |
+| max_pool dilation=2 | float64 | 0 | 2.2e-16 | n/a | n/a | n/a | agrees |
+| avg_pool divisor_override=4 | float64 | 2.3e-16 | 1.1e-16 | n/a | n/a | n/a | agrees |
+| max_pool SAME k=3 stride=2 | float64 | n/a | n/a | 0 | 1.4e-16 | n/a | no reference |
+| avg_pool SAME k=3 stride=2 | float64 | n/a | n/a | 2.2e-16 | 1.1e-16 | n/a | no reference |
+| max_pool SAME k=2 stride=2 | float64 | n/a | n/a | 0 | 0 | n/a | no reference |
+| avg_pool SAME k=2 stride=2 | float64 | n/a | n/a | 1.1e-16 | 0 | n/a | no reference |
+| max_pool SAME k=3 stride=3 | float64 | n/a | n/a | 0 | 0 | n/a | no reference |
+| avg_pool SAME k=3 stride=3 | float64 | n/a | n/a | 1.1e-16 | 2.8e-17 | n/a | no reference |
+| adaptive_avg_pool size=(1, 1) | float64 | 4.2e-17 | 4.3e-19 | 4.2e-17 | 4.3e-19 | agree | agrees |
+| adaptive_max_pool size=(1, 1) | float64 | 0 | 0 | 0 | 0 | agree | agrees |
+| adaptive_avg_pool size=(3, 3) | float64 | 1.7e-16 | 5.6e-17 | n/a | n/a | n/a | agrees |
+| adaptive_max_pool size=(3, 3) | float64 | 0 | 0 | n/a | n/a | n/a | agrees |
+| adaptive_avg_pool size=(4, 5) | float64 | 1.7e-16 | 1.1e-16 | n/a | n/a | n/a | agrees |
+| adaptive_max_pool size=(4, 5) | float64 | 0 | 5.6e-17 | n/a | n/a | n/a | agrees |
+| adaptive_avg_pool size=(9, 8) | float64 | 0 | 0 | n/a | n/a | n/a | agrees |
+| adaptive_max_pool size=(9, 8) | float64 | 0 | 0 | n/a | n/a | n/a | agrees |
+| max_pool k=2 stride=2 pad=0 ceil=0 | float32 | 0 | 0 | 0 | 0 | agree | agrees |
+| avg_pool k=2 stride=2 pad=0 ceil=0 include_pad=1 | float32 | 6.0e-08 | 0 | 6.0e-08 | 0 | agree | agrees |
+| avg_pool k=2 stride=2 pad=0 ceil=0 include_pad=0 | float32 | 6.0e-08 | 0 | 6.0e-08 | 0 | agree | agrees |
+| max_pool k=3 stride=2 pad=1 ceil=0 | float32 | 0 | 1.2e-07 | n/a | n/a | n/a | agrees |
+| avg_pool k=3 stride=2 pad=1 ceil=0 include_pad=1 | float32 | 6.0e-08 | 6.0e-08 | n/a | n/a | n/a | agrees |
+| avg_pool k=3 stride=2 pad=1 ceil=0 include_pad=0 | float32 | 1.0e-07 | 6.0e-08 | n/a | n/a | n/a | agrees |
+| max_pool k=3 stride=1 pad=0 ceil=0 | float32 | 0 | 1.2e-07 | 0 | 1.2e-07 | agree | agrees |
+| avg_pool k=3 stride=1 pad=0 ceil=0 include_pad=1 | float32 | 8.9e-08 | 1.2e-07 | 8.9e-08 | 8.9e-08 | agree | agrees |
+| avg_pool k=3 stride=1 pad=0 ceil=0 include_pad=0 | float32 | 8.9e-08 | 8.9e-08 | 8.9e-08 | 1.2e-07 | agree | agrees |
+| max_pool k=2 stride=2 pad=0 ceil=1 | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
+| avg_pool k=2 stride=2 pad=0 ceil=1 include_pad=1 | float32 | 6.0e-08 | 0 | n/a | n/a | n/a | agrees |
+| avg_pool k=2 stride=2 pad=0 ceil=1 include_pad=0 | float32 | 6.0e-08 | 0 | n/a | n/a | n/a | agrees |
+| max_pool k=3 stride=2 pad=1 ceil=1 | float32 | 0 | 1.1e-07 | n/a | n/a | n/a | agrees |
+| avg_pool k=3 stride=2 pad=1 ceil=1 include_pad=1 | float32 | 6.0e-08 | 6.0e-08 | n/a | n/a | n/a | agrees |
+| avg_pool k=3 stride=2 pad=1 ceil=1 include_pad=0 | float32 | 1.0e-07 | 6.0e-08 | n/a | n/a | n/a | agrees |
+| max_pool dilation=2 | float32 | 0 | 1.2e-07 | n/a | n/a | n/a | agrees |
+| avg_pool divisor_override=4 | float32 | 1.2e-07 | 6.0e-08 | n/a | n/a | n/a | agrees |
+| max_pool SAME k=3 stride=2 | float32 | n/a | n/a | 0 | 2.4e-07 | n/a | no reference |
+| avg_pool SAME k=3 stride=2 | float32 | n/a | n/a | 1.0e-07 | 6.0e-08 | n/a | no reference |
+| max_pool SAME k=2 stride=2 | float32 | n/a | n/a | 0 | 0 | n/a | no reference |
+| avg_pool SAME k=2 stride=2 | float32 | n/a | n/a | 6.0e-08 | 0 | n/a | no reference |
+| max_pool SAME k=3 stride=3 | float32 | n/a | n/a | 0 | 0 | n/a | no reference |
+| avg_pool SAME k=3 stride=3 | float32 | n/a | n/a | 6.0e-08 | 1.5e-08 | n/a | no reference |
+| adaptive_avg_pool size=(1, 1) | float32 | 1.5e-08 | 1.9e-09 | 3.0e-08 | 1.9e-09 | agree | agrees |
+| adaptive_max_pool size=(1, 1) | float32 | 0 | 0 | 0 | 0 | agree | agrees |
+| adaptive_avg_pool size=(3, 3) | float32 | 6.0e-08 | 3.0e-08 | n/a | n/a | n/a | agrees |
+| adaptive_max_pool size=(3, 3) | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
+| adaptive_avg_pool size=(4, 5) | float32 | 1.2e-07 | 6.0e-08 | n/a | n/a | n/a | agrees |
+| adaptive_max_pool size=(4, 5) | float32 | 0 | 1.2e-07 | n/a | n/a | n/a | agrees |
+| adaptive_avg_pool size=(9, 8) | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
+| adaptive_max_pool size=(9, 8) | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
+
+## Convolution
+
+Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
+|---|---|---|---|---|---|---|---|
+| conv2d out=6 k=(3, 3) stride=(1, 1) pad=(0, 0) dilation=1 groups=1 bias=True | float64 | 1.4e-15 | 7.4e-15 | 1.3e-15 | 7.4e-15 | agree | agrees |
+| conv2d out=6 k=(3, 3) stride=(1, 1) pad=(1, 1) dilation=1 groups=1 bias=True | float64 | 1.4e-15 | 1.1e-14 | 1.3e-15 | 3.1e-15 | agree | agrees |
+| conv2d out=6 k=(3, 3) stride=(2, 2) pad=(1, 1) dilation=1 groups=1 bias=False | float64 | 1.1e-15 | 0 | 1.8e-15 | 2.3e-15 | agree | agrees |
+| conv2d out=8 k=(3, 3) stride=(1, 1) pad=(2, 2) dilation=2 groups=1 bias=True | float64 | 1.1e-15 | 4.7e-15 | n/a | n/a | n/a | agrees |
+| conv2d out=4 k=(3, 3) stride=(1, 1) pad=(1, 1) dilation=1 groups=4 bias=True | float64 | 5.6e-16 | 3.6e-15 | n/a | n/a | n/a | agrees |
+| conv2d out=4 k=(3, 3) stride=(2, 2) pad=(1, 1) dilation=1 groups=2 bias=True | float64 | 5.0e-16 | 2.7e-15 | n/a | n/a | n/a | agrees |
+| conv2d out=5 k=(1, 1) stride=(1, 1) pad=(0, 0) dilation=1 groups=1 bias=True | float64 | 0 | 1.1e-15 | 4.4e-16 | 2.6e-15 | agree | agrees |
+| conv2d out=6 k=(3, 5) stride=(1, 2) pad=(1, 2) dilation=1 groups=1 bias=True | float64 | 2.6e-15 | 3.9e-15 | 2.0e-15 | 3.9e-15 | agree | agrees |
+| conv2d SAME stride=1 | float64 | n/a | n/a | 1.6e-15 | 6.7e-15 | n/a | no reference |
+| conv2d SAME stride=2 | float64 | n/a | n/a | 1.8e-15 | 3.0e-15 | n/a | no reference |
+| conv1d out=6 k=3 stride=1 pad=0 dilation=1 groups=1 | float64 | 0 | 1.4e-15 | 4.4e-16 | 2.0e-15 | agree | agrees |
+| conv1d out=6 k=3 stride=2 pad=1 dilation=1 groups=1 | float64 | 0 | 1.0e-15 | 4.4e-16 | 1.0e-15 | agree | agrees |
+| conv1d out=4 k=3 stride=1 pad=2 dilation=2 groups=2 | float64 | 4.2e-16 | 8.7e-16 | n/a | n/a | n/a | agrees |
+| conv1d out=5 k=5 stride=1 pad=2 dilation=1 groups=1 | float64 | 0 | 4.1e-16 | 1.1e-15 | 1.6e-15 | agree | agrees |
+| conv3d out=4 k=3 stride=1 pad=0 | float64 | 1.8e-15 | 4.0e-15 | 1.5e-15 | 3.0e-15 | agree | agrees |
+| conv3d out=4 k=3 stride=2 pad=1 | float64 | 2.0e-15 | 1.3e-15 | 1.0e-15 | 1.2e-15 | agree | agrees |
+| conv3d out=3 k=2 stride=1 pad=1 | float64 | 1.0e-15 | 5.6e-15 | 8.9e-16 | 6.2e-15 | agree | agrees |
+| conv_transpose2d out=6 k=3 stride=1 pad=0 extra=0 dilation=1 groups=1 | float64 | 0 | 4.7e-15 | 6.5e-16 | 4.7e-15 | agree | agrees |
+| conv_transpose2d out=6 k=3 stride=2 pad=1 extra=1 dilation=1 groups=1 | float64 | 0 | 1.9e-15 | 4.4e-16 | 2.1e-15 | agree | agrees |
+| conv_transpose2d out=4 k=4 stride=2 pad=1 extra=0 dilation=1 groups=1 | float64 | 0 | 7.1e-15 | 4.4e-16 | 5.6e-15 | agree | agrees |
+| conv_transpose2d out=6 k=3 stride=2 pad=0 extra=0 dilation=2 groups=1 | float64 | 0 | 6.9e-15 | n/a | n/a | n/a | agrees |
+| conv_transpose2d out=4 k=3 stride=2 pad=1 extra=1 dilation=1 groups=2 | float64 | 2.8e-16 | 1.8e-15 | n/a | n/a | n/a | agrees |
+| conv2d out=6 k=(3, 3) stride=(1, 1) pad=(0, 0) dilation=1 groups=1 bias=True | float32 | 0 | 1.8e-07 | 8.3e-07 | 3.4e-06 | agree | agrees |
+| conv2d out=6 k=(3, 3) stride=(1, 1) pad=(1, 1) dilation=1 groups=1 bias=True | float32 | 0 | 9.5e-07 | 8.3e-07 | 2.5e-06 | agree | agrees |
+| conv2d out=6 k=(3, 3) stride=(2, 2) pad=(1, 1) dilation=1 groups=1 bias=False | float32 | 8.3e-07 | 0 | 7.2e-07 | 1.4e-06 | agree | agrees |
+| conv2d out=8 k=(3, 3) stride=(1, 1) pad=(2, 2) dilation=2 groups=1 bias=True | float32 | 0 | 1.8e-07 | n/a | n/a | n/a | agrees |
+| conv2d out=4 k=(3, 3) stride=(1, 1) pad=(1, 1) dilation=1 groups=4 bias=True | float32 | 2.7e-07 | 7.2e-07 | n/a | n/a | n/a | agrees |
+| conv2d out=4 k=(3, 3) stride=(2, 2) pad=(1, 1) dilation=1 groups=2 bias=True | float32 | 2.2e-07 | 7.2e-07 | n/a | n/a | n/a | agrees |
+| conv2d out=5 k=(1, 1) stride=(1, 1) pad=(0, 0) dilation=1 groups=1 bias=True | float32 | 0 | 2.5e-07 | 1.2e-07 | 1.8e-06 | agree | agrees |
+| conv2d out=6 k=(3, 5) stride=(1, 2) pad=(1, 2) dilation=1 groups=1 bias=True | float32 | 0 | 3.0e-07 | 1.4e-06 | 1.7e-06 | agree | agrees |
+| conv2d SAME stride=1 | float32 | n/a | n/a | 7.8e-07 | 2.9e-06 | n/a | no reference |
+| conv2d SAME stride=2 | float32 | n/a | n/a | 6.0e-07 | 7.2e-07 | n/a | no reference |
+| conv1d out=6 k=3 stride=1 pad=0 dilation=1 groups=1 | float32 | 0 | 8.6e-08 | 2.4e-07 | 8.9e-07 | agree | agrees |
+| conv1d out=6 k=3 stride=2 pad=1 dilation=1 groups=1 | float32 | 0 | 1.7e-07 | 2.4e-07 | 5.0e-07 | agree | agrees |
+| conv1d out=4 k=3 stride=1 pad=2 dilation=2 groups=2 | float32 | 2.3e-07 | 4.1e-07 | n/a | n/a | n/a | agrees |
+| conv1d out=5 k=5 stride=1 pad=2 dilation=1 groups=1 | float32 | 0 | 3.6e-07 | 3.6e-07 | 8.5e-07 | agree | agrees |
+| conv3d out=4 k=3 stride=1 pad=0 | float32 | 1.1e-06 | 1.4e-06 | 8.8e-07 | 1.7e-06 | agree | agrees |
+| conv3d out=4 k=3 stride=2 pad=1 | float32 | 1.1e-06 | 6.0e-07 | 6.0e-07 | 7.2e-07 | agree | agrees |
+| conv3d out=3 k=2 stride=1 pad=1 | float32 | 4.6e-07 | 1.4e-06 | 7.1e-07 | 2.2e-06 | agree | agrees |
+| conv_transpose2d out=6 k=3 stride=1 pad=0 extra=0 dilation=1 groups=1 | float32 | 0 | 7.2e-07 | 3.6e-07 | 2.3e-06 | agree | agrees |
+| conv_transpose2d out=6 k=3 stride=2 pad=1 extra=1 dilation=1 groups=1 | float32 | 0 | 3.9e-07 | 2.4e-07 | 1.0e-06 | agree | agrees |
+| conv_transpose2d out=4 k=4 stride=2 pad=1 extra=0 dilation=1 groups=1 | float32 | 0 | 1.9e-06 | 2.3e-07 | 3.8e-06 | agree | agrees |
+| conv_transpose2d out=6 k=3 stride=2 pad=0 extra=0 dilation=2 groups=1 | float32 | 0 | 2.4e-06 | n/a | n/a | n/a | agrees |
+| conv_transpose2d out=4 k=3 stride=2 pad=1 extra=1 dilation=1 groups=2 | float32 | 2.4e-07 | 2.4e-06 | n/a | n/a | n/a | agrees |
+
+## Recurrent
+
+Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
+|---|---|---|---|---|---|---|---|
+| simple layers=1 bidirectional=False batch_first=False act=tanh | float64 | 2.2e-16 | 7.8e-16 | 1.7e-16 | 2.2e-16 | agree | agrees |
+| simple layers=1 bidirectional=False batch_first=True act=tanh | float64 | 1.7e-16 | 5.6e-16 | 1.7e-16 | 5.5e-16 | agree | agrees |
+| simple layers=2 bidirectional=False batch_first=False act=tanh | float64 | 1.4e-16 | 9.9e-16 | 2.2e-16 | 2.2e-16 | agree | agrees |
+| simple layers=1 bidirectional=True batch_first=False act=tanh | float64 | 2.2e-16 | 1.3e-15 | 1.7e-16 | 3.0e-16 | agree | agrees |
+| simple layers=2 bidirectional=True batch_first=True act=tanh | float64 | 2.2e-16 | 1.0e-15 | 2.8e-16 | 2.8e-16 | agree | agrees |
+| simple layers=1 bidirectional=False batch_first=False act=tanh initial state | float64 | 2.2e-16 | 6.7e-16 | 2.2e-16 | 2.2e-16 | agree | agrees |
+| simple layers=2 bidirectional=True batch_first=False act=tanh initial state | float64 | 2.8e-16 | 1.3e-15 | 3.3e-16 | 4.1e-16 | agree | agrees |
+| simple layers=1 bidirectional=False batch_first=False act=relu | float64 | 0 | 2.8e-17 | 2.2e-16 | 1.1e-16 | agree | agrees |
+| gru layers=1 bidirectional=False batch_first=False | float64 | 3.3e-16 | 5.6e-16 | 2.8e-16 | 4.4e-16 | agree | agrees |
+| gru layers=1 bidirectional=False batch_first=True | float64 | 2.2e-16 | 7.8e-16 | 2.2e-16 | 1.7e-16 | agree | agrees |
+| gru layers=2 bidirectional=False batch_first=False | float64 | 1.1e-16 | 5.6e-16 | 1.7e-16 | 8.3e-17 | agree | agrees |
+| gru layers=1 bidirectional=True batch_first=False | float64 | 3.3e-16 | 1.0e-15 | 2.8e-16 | 3.3e-16 | agree | agrees |
+| gru layers=2 bidirectional=True batch_first=True | float64 | 2.2e-16 | 6.7e-16 | 2.2e-16 | 1.7e-16 | agree | agrees |
+| gru layers=1 bidirectional=False batch_first=False initial state | float64 | 2.2e-16 | 6.7e-16 | 1.9e-16 | 2.8e-16 | agree | agrees |
+| gru layers=2 bidirectional=True batch_first=False initial state | float64 | 2.2e-16 | 7.5e-16 | 3.3e-16 | 2.2e-16 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False | float64 | 2.2e-16 | 5.6e-16 | 2.2e-16 | 2.1e-16 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=True | float64 | 1.1e-16 | 6.7e-16 | 2.2e-16 | 1.1e-16 | agree | agrees |
+| lstm layers=2 bidirectional=False batch_first=False | float64 | 2.2e-16 | 3.5e-16 | 2.2e-16 | 4.2e-17 | agree | agrees |
+| lstm layers=1 bidirectional=True batch_first=False | float64 | 2.2e-16 | 7.8e-16 | 2.2e-16 | 2.2e-16 | agree | agrees |
+| lstm layers=2 bidirectional=True batch_first=True | float64 | 1.1e-16 | 5.0e-16 | 2.2e-16 | 5.6e-17 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False initial state | float64 | 1.4e-16 | 5.6e-16 | 1.7e-16 | 1.4e-16 | agree | agrees |
+| lstm layers=2 bidirectional=True batch_first=False initial state | float64 | 2.2e-16 | 5.0e-16 | 3.3e-16 | 2.2e-16 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False proj=3 | float64 | 1.1e-16 | 2.1e-16 | n/a | n/a | n/a | agrees |
+| lstm layers=2 bidirectional=True batch_first=False proj=3 | float64 | 2.2e-16 | 4.0e-16 | n/a | n/a | n/a | agrees |
+| simple layers=1 bidirectional=False batch_first=False act=tanh | float32 | 1.2e-07 | 8.3e-07 | 1.8e-07 | 3.3e-07 | agree | agrees |
+| simple layers=1 bidirectional=False batch_first=True act=tanh | float32 | 1.2e-07 | 7.7e-07 | 1.3e-07 | 2.4e-07 | agree | agrees |
+| simple layers=2 bidirectional=False batch_first=False act=tanh | float32 | 1.2e-07 | 4.8e-07 | 1.8e-07 | 8.9e-08 | agree | agrees |
+| simple layers=1 bidirectional=True batch_first=False act=tanh | float32 | 1.8e-07 | 1.4e-06 | 1.8e-07 | 3.6e-07 | agree | agrees |
+| simple layers=2 bidirectional=True batch_first=True act=tanh | float32 | 1.5e-07 | 1.1e-06 | 1.8e-07 | 1.8e-07 | agree | agrees |
+| simple layers=1 bidirectional=False batch_first=False act=tanh initial state | float32 | 1.2e-07 | 6.0e-07 | 1.8e-07 | 1.5e-07 | agree | agrees |
+| simple layers=2 bidirectional=True batch_first=False act=tanh initial state | float32 | 2.1e-07 | 1.0e-06 | 1.8e-07 | 2.4e-07 | agree | agrees |
+| simple layers=1 bidirectional=False batch_first=False act=relu | float32 | 1.2e-07 | 1.2e-07 | 1.2e-07 | 0 | agree | agrees |
+| gru layers=1 bidirectional=False batch_first=False | float32 | 6.0e-08 | 2.1e-07 | 1.2e-07 | 1.4e-07 | agree | agrees |
+| gru layers=1 bidirectional=False batch_first=True | float32 | 8.9e-08 | 6.5e-07 | 1.2e-07 | 1.2e-07 | agree | agrees |
+| gru layers=2 bidirectional=False batch_first=False | float32 | 6.0e-08 | 3.1e-07 | 8.9e-08 | 3.7e-08 | agree | agrees |
+| gru layers=1 bidirectional=True batch_first=False | float32 | 6.0e-08 | 5.4e-07 | 1.2e-07 | 1.8e-07 | agree | agrees |
+| gru layers=2 bidirectional=True batch_first=True | float32 | 6.0e-08 | 3.4e-07 | 1.2e-07 | 1.2e-07 | agree | agrees |
+| gru layers=1 bidirectional=False batch_first=False initial state | float32 | 1.2e-07 | 3.6e-07 | 8.9e-08 | 1.8e-07 | agree | agrees |
+| gru layers=2 bidirectional=True batch_first=False initial state | float32 | 2.7e-07 | 4.7e-07 | 2.4e-07 | 3.6e-07 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False | float32 | 1.2e-07 | 1.2e-07 | 8.9e-08 | 7.5e-08 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=True | float32 | 1.2e-07 | 1.8e-07 | 1.2e-07 | 7.5e-08 | agree | agrees |
+| lstm layers=2 bidirectional=False batch_first=False | float32 | 1.2e-07 | 3.0e-07 | 8.9e-08 | 3.0e-08 | agree | agrees |
+| lstm layers=1 bidirectional=True batch_first=False | float32 | 1.2e-07 | 2.4e-07 | 1.2e-07 | 8.9e-08 | agree | agrees |
+| lstm layers=2 bidirectional=True batch_first=True | float32 | 1.2e-07 | 1.8e-07 | 1.2e-07 | 5.4e-08 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False initial state | float32 | 9.1e-08 | 3.6e-07 | 1.2e-07 | 6.0e-08 | agree | agrees |
+| lstm layers=2 bidirectional=True batch_first=False initial state | float32 | 6.0e-08 | 2.4e-07 | 1.2e-07 | 1.2e-07 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False proj=3 | float32 | 6.0e-08 | 1.8e-07 | n/a | n/a | n/a | agrees |
+| lstm layers=2 bidirectional=True batch_first=False proj=3 | float32 | 1.2e-07 | 2.1e-07 | n/a | n/a | n/a | agrees |
+
+## Attention
+
+Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
+|---|---|---|---|---|---|---|---|
+| multihead_attention batch_first=False bias=True average_weights=True | float64 | 5.6e-16 | 1.8e-15 | 6.7e-16 | 5.3e-16 | agree | agrees |
+| multihead_attention batch_first=False bias=True average_weights=False | float64 | 8.3e-16 | 2.1e-15 | 8.9e-16 | 5.6e-16 | agree | agrees |
+| multihead_attention batch_first=False bias=False average_weights=True | float64 | 6.2e-16 | 7.2e-15 | n/a | n/a | n/a | agrees |
+| multihead_attention batch_first=False bias=False average_weights=False | float64 | 6.8e-16 | 2.5e-15 | n/a | n/a | n/a | agrees |
+| multihead_attention batch_first=True bias=True average_weights=True | float64 | 5.6e-16 | 1.7e-15 | 6.7e-16 | 4.4e-16 | agree | agrees |
+| multihead_attention batch_first=True bias=True average_weights=False | float64 | 7.5e-16 | 1.8e-15 | 7.9e-16 | 7.8e-16 | agree | agrees |
+| multihead_attention batch_first=True bias=False average_weights=True | float64 | 9.1e-16 | 1.7e-15 | n/a | n/a | n/a | agrees |
+| multihead_attention batch_first=True bias=False average_weights=False | float64 | 7.0e-16 | 1.8e-15 | n/a | n/a | n/a | agrees |
+| multihead_attention with an attention mask | float64 | 5.9e-16 | 1.7e-15 | 5.6e-16 | 8.7e-16 | agree | agrees |
+| multihead_attention with a key padding mask | float64 | 6.7e-16 | 2.1e-15 | 5.6e-16 | 1.1e-15 | agree | agrees |
+| multihead_attention with both masks | float64 | 5.9e-16 | 2.1e-15 | 4.4e-16 | 9.6e-16 | agree | agrees |
+| multihead_attention causal | float64 | 8.9e-16 | 3.8e-15 | 6.4e-16 | 1.1e-15 | agree | agrees |
+| linear layer (Fusion) bias=True | float64 | 0 | 4.6e-16 | 2.2e-16 | 8.7e-16 | agree | agrees |
+| linear layer (Fusion) bias=False | float64 | 0 | 5.7e-16 | 2.2e-16 | 8.9e-16 | agree | agrees |
+| multihead_attention batch_first=False bias=True average_weights=True | float32 | 3.6e-07 | 1.2e-06 | 2.4e-07 | 3.6e-07 | agree | agrees |
+| multihead_attention batch_first=False bias=True average_weights=False | float32 | 2.8e-07 | 1.7e-06 | 2.3e-07 | 5.4e-07 | agree | agrees |
+| multihead_attention batch_first=False bias=False average_weights=True | float32 | 3.3e-07 | 1.4e-06 | n/a | n/a | n/a | agrees |
+| multihead_attention batch_first=False bias=False average_weights=False | float32 | 5.6e-07 | 7.2e-07 | n/a | n/a | n/a | agrees |
+| multihead_attention batch_first=True bias=True average_weights=True | float32 | 3.0e-07 | 1.7e-06 | 3.2e-07 | 1.0e-06 | agree | agrees |
+| multihead_attention batch_first=True bias=True average_weights=False | float32 | 3.6e-07 | 1.6e-06 | 2.4e-07 | 3.0e-07 | agree | agrees |
+| multihead_attention batch_first=True bias=False average_weights=True | float32 | 4.2e-07 | 1.3e-06 | n/a | n/a | n/a | agrees |
+| multihead_attention batch_first=True bias=False average_weights=False | float32 | 4.8e-07 | 1.4e-06 | n/a | n/a | n/a | agrees |
+| multihead_attention with an attention mask | float32 | 2.4e-07 | 7.2e-07 | 3.0e-07 | 6.0e-07 | agree | agrees |
+| multihead_attention with a key padding mask | float32 | 2.4e-07 | 9.8e-07 | 3.0e-07 | 3.0e-07 | agree | agrees |
+| multihead_attention with both masks | float32 | 2.1e-07 | 8.0e-07 | 3.0e-07 | 3.0e-07 | agree | agrees |
+| multihead_attention causal | float32 | 5.5e-07 | 2.6e-06 | 4.2e-07 | 6.5e-07 | agree | agrees |
+| linear layer (Fusion) bias=True | float32 | 1.1e-07 | 1.9e-07 | 1.1e-07 | 2.7e-07 | agree | agrees |
+| linear layer (Fusion) bias=False | float32 | 1.2e-07 | 0 | 2.4e-07 | 3.6e-07 | agree | agrees |
+
+## Transformer
+
+Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
+|---|---|---|---|---|---|---|---|
+| encoder_layer act=relu norm_first=False batch_first=False | float64 | 7.8e-16 | 4.1e-15 | 9.4e-16 | 1.2e-15 | agree | agrees |
+| decoder_layer act=relu norm_first=False batch_first=False | float64 | 1.3e-15 | 5.5e-15 | 1.3e-15 | 1.4e-15 | agree | agrees |
+| encoder_layer act=relu norm_first=False batch_first=True | float64 | 6.9e-16 | 2.6e-15 | 8.0e-16 | 1.0e-15 | agree | agrees |
+| decoder_layer act=relu norm_first=False batch_first=True | float64 | 1.8e-15 | 6.1e-15 | 1.1e-15 | 1.6e-15 | agree | agrees |
+| encoder_layer act=relu norm_first=True batch_first=False | float64 | 1.2e-15 | 4.1e-15 | 1.2e-15 | 4.2e-15 | agree | agrees |
+| decoder_layer act=relu norm_first=True batch_first=False | float64 | 1.4e-15 | 4.3e-15 | 1.4e-15 | 2.8e-15 | agree | agrees |
+| encoder_layer act=relu norm_first=True batch_first=True | float64 | 1.3e-15 | 3.7e-15 | 1.3e-15 | 1.8e-15 | agree | agrees |
+| decoder_layer act=relu norm_first=True batch_first=True | float64 | 2.0e-15 | 5.2e-15 | 2.0e-15 | 6.3e-15 | agree | agrees |
+| encoder_layer act=gelu norm_first=False batch_first=False | float64 | 1.0e-15 | 6.3e-15 | (convention) 1.2e-08 | 4.6e-08 | differ | agrees |
+| decoder_layer act=gelu norm_first=False batch_first=False | float64 | 1.5e-15 | 1.3e-14 | 8.6e-09 | 2.0e-08 | agree | agrees |
+| encoder_layer act=gelu norm_first=False batch_first=True | float64 | 1.1e-15 | 2.8e-15 | 1.1e-08 | 1.0e-08 | agree | agrees |
+| decoder_layer act=gelu norm_first=False batch_first=True | float64 | 1.1e-15 | 5.3e-15 | 9.3e-09 | 2.0e-08 | agree | agrees |
+| encoder_layer act=gelu norm_first=True batch_first=False | float64 | 1.4e-15 | 9.9e-15 | 1.1e-08 | 2.2e-08 | agree | agrees |
+| decoder_layer act=gelu norm_first=True batch_first=False | float64 | 1.6e-15 | 1.3e-14 | 1.2e-08 | 2.2e-08 | agree | agrees |
+| encoder_layer act=gelu norm_first=True batch_first=True | float64 | 1.3e-15 | 5.7e-15 | 1.3e-08 | 2.1e-08 | agree | agrees |
+| decoder_layer act=gelu norm_first=True batch_first=True | float64 | 1.3e-15 | 1.1e-14 | 1.2e-08 | 2.0e-08 | agree | agrees |
+| encoder_layer with a causal mask | float64 | 5.9e-16 | 3.5e-15 | 8.9e-16 | 1.8e-15 | agree | agrees |
+| decoder_layer with a causal mask | float64 | 1.1e-15 | 5.6e-15 | 1.0e-15 | 3.2e-15 | agree | agrees |
+| encoder_layer without biases | float64 | 1.4e-15 | 4.0e-15 | n/a | n/a | n/a | agrees |
+| encoder layers=1 final_norm=True | float64 | 2.0e-15 | 4.6e-15 | 1.1e-15 | 2.1e-15 | agree | agrees |
+| decoder layers=1 final_norm=True | float64 | 1.2e-15 | 6.6e-15 | 1.0e-15 | 1.8e-15 | agree | agrees |
+| encoder layers=3 final_norm=True | float64 | 1.3e-15 | 6.2e-15 | 1.5e-15 | 1.7e-15 | agree | agrees |
+| decoder layers=3 final_norm=True | float64 | 1.1e-15 | 7.1e-15 | 1.6e-15 | 2.2e-15 | agree | agrees |
+| encoder layers=1 final_norm=False | float64 | 1.6e-15 | 7.3e-15 | 8.3e-16 | 2.4e-15 | agree | agrees |
+| decoder layers=1 final_norm=False | float64 | 1.6e-15 | 4.3e-15 | 1.6e-15 | 1.4e-15 | agree | agrees |
+| encoder layers=3 final_norm=False | float64 | 1.1e-15 | 5.6e-15 | 1.6e-15 | 2.7e-15 | agree | agrees |
+| decoder layers=3 final_norm=False | float64 | 1.3e-15 | 7.9e-15 | 2.3e-15 | 3.9e-15 | agree | agrees |
+| encoder with a causal mask | float64 | 1.2e-15 | 4.3e-15 | n/a | n/a | n/a | agrees |
+| transformer 1 + 1 layers norm_first=False | float64 | 1.2e-15 | 6.0e-15 | n/a | n/a | n/a | agrees |
+| transformer 1 + 1 layers norm_first=True | float64 | 1.2e-15 | 4.0e-15 | n/a | n/a | n/a | agrees |
+| encoder_layer act=relu norm_first=False batch_first=False | float32 | 3.6e-07 | 2.4e-06 | 3.4e-07 | 5.8e-07 | agree | agrees |
+| decoder_layer act=relu norm_first=False batch_first=False | float32 | 6.9e-07 | 1.6e-06 | 5.1e-07 | 1.1e-06 | agree | agrees |
+| encoder_layer act=relu norm_first=False batch_first=True | float32 | 4.1e-07 | 1.6e-06 | 3.2e-07 | 7.7e-07 | agree | agrees |
+| decoder_layer act=relu norm_first=False batch_first=True | float32 | 1.1e-06 | 3.4e-06 | 1.1e-06 | 1.4e-06 | agree | agrees |
+| encoder_layer act=relu norm_first=True batch_first=False | float32 | 7.2e-07 | 3.4e-06 | 6.9e-07 | 1.5e-06 | agree | agrees |
+| decoder_layer act=relu norm_first=True batch_first=False | float32 | 1.5e-06 | 2.3e-06 | 8.3e-07 | 8.9e-07 | agree | agrees |
+| encoder_layer act=relu norm_first=True batch_first=True | float32 | 8.9e-07 | 2.4e-06 | 6.0e-07 | 1.8e-06 | agree | agrees |
+| decoder_layer act=relu norm_first=True batch_first=True | float32 | 1.1e-06 | 4.1e-06 | 7.0e-07 | 1.8e-06 | agree | agrees |
+| encoder_layer act=gelu norm_first=False batch_first=False | float32 | 4.8e-07 | 2.8e-06 | 4.8e-07 | 8.3e-07 | agree | agrees |
+| decoder_layer act=gelu norm_first=False batch_first=False | float32 | 7.2e-07 | 2.1e-06 | 6.6e-07 | 1.4e-06 | agree | agrees |
+| encoder_layer act=gelu norm_first=False batch_first=True | float32 | 5.5e-07 | 2.0e-06 | 3.6e-07 | 5.7e-07 | agree | agrees |
+| decoder_layer act=gelu norm_first=False batch_first=True | float32 | 8.3e-07 | 2.1e-06 | 6.9e-07 | 1.5e-06 | agree | agrees |
+| encoder_layer act=gelu norm_first=True batch_first=False | float32 | 6.6e-07 | 1.9e-06 | 6.6e-07 | 1.3e-06 | agree | agrees |
+| decoder_layer act=gelu norm_first=True batch_first=False | float32 | 8.3e-07 | 5.5e-06 | 9.8e-07 | 2.6e-06 | agree | agrees |
+| encoder_layer act=gelu norm_first=True batch_first=True | float32 | 7.2e-07 | 2.7e-06 | 1.0e-06 | 1.3e-06 | agree | agrees |
+| decoder_layer act=gelu norm_first=True batch_first=True | float32 | 9.2e-07 | 4.5e-06 | 7.8e-07 | 1.5e-06 | agree | agrees |
+| encoder_layer with a causal mask | float32 | 6.0e-07 | 1.4e-06 | 3.6e-07 | 6.6e-07 | agree | agrees |
+| decoder_layer with a causal mask | float32 | 8.9e-07 | 3.0e-06 | 7.5e-07 | 1.8e-06 | agree | agrees |
+| encoder_layer without biases | float32 | 6.6e-07 | 8.9e-06 | n/a | n/a | n/a | agrees |
+| encoder layers=1 final_norm=True | float32 | 6.9e-07 | 2.3e-06 | 9.2e-07 | 2.1e-06 | agree | agrees |
+| decoder layers=1 final_norm=True | float32 | 4.8e-07 | 2.2e-06 | 5.6e-07 | 1.4e-06 | agree | agrees |
+| encoder layers=3 final_norm=True | float32 | 6.9e-07 | 6.7e-06 | 6.8e-07 | 5.5e-06 | agree | agrees |
+| decoder layers=3 final_norm=True | float32 | 3.9e-07 | 3.2e-06 | 1.0e-06 | 1.1e-06 | agree | agrees |
+| encoder layers=1 final_norm=False | float32 | 6.3e-07 | 2.8e-06 | 6.6e-07 | 1.8e-06 | agree | agrees |
+| decoder layers=1 final_norm=False | float32 | 5.3e-07 | 3.9e-06 | 6.6e-07 | 2.0e-06 | agree | agrees |
+| encoder layers=3 final_norm=False | float32 | 6.0e-07 | 4.4e-06 | 6.0e-07 | 1.9e-06 | agree | agrees |
+| decoder layers=3 final_norm=False | float32 | 5.1e-07 | 2.7e-06 | 1.3e-06 | 1.2e-06 | agree | agrees |
+| encoder with a causal mask | float32 | 6.3e-07 | 3.5e-06 | n/a | n/a | n/a | agrees |
+| transformer 1 + 1 layers norm_first=False | float32 | 1.1e-06 | 1.7e-06 | n/a | n/a | n/a | agrees |
+| transformer 1 + 1 layers norm_first=True | float32 | 1.0e-06 | 4.3e-06 | n/a | n/a | n/a | agrees |
+*encoder_layer act=gelu norm_first=False batch_first=False, TensorFlow:* TensorFlow's float64 erf, used by the exact GELU, is good to about 1e-8 only (the torch ~ TF column shows the two references disagree by the same amount); NodeK equals torch.
+

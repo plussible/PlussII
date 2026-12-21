@@ -79,7 +79,28 @@ void load_weights(Module& module, const std::map<std::string, Series>& weights) 
     const auto it = weights.find(ref.name);
     if (it != weights.end()) ref.series->copy_(it->second.to(ref.series->platform(), ref.series->scalar_type()));
   }
+  for (auto& ref : module->named_buffers()) {
+    const auto it = weights.find(ref.name);
+    if (it != weights.end()) ref.series->copy_(it->second.to(ref.series->platform(), ref.series->scalar_type()));
+  }
 }
+
+inline std::vector<std::int64_t> list(const Settings& s, const std::string& key, std::vector<std::int64_t> fallback = {}) {
+  const auto it = s.find(key);
+  if (it == s.end()) return fallback;
+  std::vector<std::int64_t> out;
+  std::stringstream stream(it->second);
+  for (std::string item; std::getline(stream, item, ',');) out.push_back(std::stoll(item));
+  return out;
+}
+template <std::size_t N>
+std::array<std::int64_t, N> fixed(const Settings& s, const std::string& key, std::int64_t fallback) {
+  std::array<std::int64_t, N> out;
+  const auto v = list(s, key);
+  for (std::size_t i = 0; i < N; ++i) out[i] = v.empty() ? fallback : v.size() == 1 ? v[0] : v[i];
+  return out;
+}
+inline pluss::Config config_of(const Series& like) { return pluss::Config{}.with_dtype(like.scalar_type()).with_platform(pluss::pCPU); }
 
 template <class Module>
 std::vector<std::pair<std::string, Series*>> parameter_list(Module& module) {
@@ -92,6 +113,9 @@ std::vector<std::pair<std::string, Series*>> parameter_list(Module& module) {
 
 #include "kinds_activation.inc"
 #include "kinds_loss.inc"
+#include "kinds_layer.inc"
+#include "kinds_rnn.inc"
+#include "kinds_attention.inc"
 
 namespace {
 

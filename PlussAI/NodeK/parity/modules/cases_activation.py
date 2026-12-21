@@ -47,7 +47,8 @@ def build():
                 lambda a, al=alpha: F.elu(a, alpha=al), lambda a, al=alpha: tf.keras.activations.elu(a, alpha=al))
         add("gelu (exact)", "act.gelu", {"tanh": 0}, lambda a: F.gelu(a), lambda a: tf.nn.gelu(a, approximate=False))
         add("gelu (tanh approximation)", "act.gelu", {"tanh": 1},
-            lambda a: F.gelu(a, approximate="tanh"), lambda a: tf.nn.gelu(a, approximate=True))
+            lambda a: F.gelu(a, approximate="tanh"), lambda a: tf.nn.gelu(a, approximate=True),
+            tf_convention="TensorFlow's float32 gradient of the tanh approximation is only good to about 1e-3 at inputs of 35 (the torch ~ TF column shows the two references disagree by the same amount); NodeK equals torch")
         for lambd in (0.5, 1.5):
             add(f"hardshrink lambd={lambd}", "act.hardshrink", {"lambd": lambd},
                 lambda a, l=lambd: F.hardshrink(a, l), lambda a, l=lambd: tf.where(tf.abs(a) > l, a, tf.zeros_like(a)))

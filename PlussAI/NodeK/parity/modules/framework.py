@@ -14,6 +14,12 @@ from pathlib import Path
 
 import numpy as np
 
+try:  # the references run on the CPU: the Metal plugin gives different float32 results for some layers
+    import tensorflow as _tf
+    _tf.config.set_visible_devices([], "GPU")
+except Exception:
+    pass
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "parity"))
 
 NP_DTYPES = {"uint8": np.uint8, "float32": np.float32, "float64": np.float64, "int64": np.int64, "bool": np.bool_}
@@ -53,6 +59,11 @@ class Case:
     backward: bool = True
     constants: tuple = ()        # input positions that are not differentiated (weights a library refuses to differentiate)
     tf_forward_only: bool = False
+    tf_convention: str = ""      # why TensorFlow legitimately differs (a convention, not an error)
+    tf_params_not_differentiated: bool = False  # TensorFlow side builds its layer from the values; no parameter gradients to compare
+    constant_params: tuple = ()  # parameters or buffers that are not differentiated
+    prop_shape: tuple = ()
+    prop: object = None          # property check for random modules: prop(output, input_gradient, inputs, sens) -> (ok, note)
 
 
 def _to_torch(array, track):
@@ -66,7 +77,7 @@ def _to_torch(array, track):
 def reference_torch(case, sens):
     import torch
     xs = [_to_torch(a, case.backward and i not in case.constants) for i, a in enumerate(case.inputs)]
-    ps = {k: _to_torch(v, case.backward) for k, v in case.params.items()}
+    ps = {k: _to_torch(v, case.backward and k not in case.constant_params) for k, v in case.params.items()}
     out = case.torch(*xs, **ps)
     outs = list(out) if isinstance(out, (tuple, list)) else [out]
     grads_x, grads_p = {}, {}
@@ -87,8 +98,9 @@ def reference_tf(case, sens):
     with tf.GradientTape(persistent=True) as tape:
         for i in floating:
             tape.watch(xs[i])
-        for p in ps.values():
-            tape.watch(p)
+        for k, p in ps.items():
+            if k not in case.constant_params and not case.tf_params_not_differentiated:
+                tape.watch(p)
         out = case.tf(*xs, **ps)
         outs = list(out) if isinstance(out, (tuple, list)) else [out]
         total = tf.reduce_sum(outs[0] * tf.constant(sens)) if case.backward and sens is not None and not case.tf_forward_only else None
@@ -96,10 +108,12 @@ def reference_tf(case, sens):
     if total is not None:
         for i in floating:
             g = tape.gradient(total, xs[i])
-            grads_x[i] = None if g is None else np.asarray(g)
+            grads_x[i] = None if g is None else np.asarray(tf.convert_to_tensor(g))
         for k, p in ps.items():
+            if k in case.constant_params or case.tf_params_not_differentiated:
+                continue
             g = tape.gradient(total, p)
-            grads_p[k] = None if g is None else np.asarray(g)
+            grads_p[k] = None if g is None else np.asarray(tf.convert_to_tensor(g))
     return [np.asarray(o) for o in outs], grads_x, grads_p
 
 
@@ -124,6 +138,7 @@ class Result:
     param_grad: float = None
     ok: bool = False
     note: str = ""
+    convention: str = ""
 
 
 def run(cases, runner, libraries=("torch", "tf"), seed=0):
@@ -158,6 +173,8 @@ def run(cases, runner, libraries=("torch", "tf"), seed=0):
         for n, (case, words, prefix) in enumerate(lines):
             per_lib = {}
             sens = None
+            if case.prop is not None:
+                sens = rng.standard_normal(case.prop_shape).astype(NP_DTYPES[case.dtype])
             for lib in libraries:
                 fn = getattr(case, lib)
                 if fn is None:
@@ -177,7 +194,7 @@ def run(cases, runner, libraries=("torch", "tf"), seed=0):
         listing = folder / "cases.txt"
         listing.write_text("\n".join(" ".join(w) for _, w, _ in lines) + "\n")
         subprocess.run([runner, str(listing)], check=True)
-        for (case, words, prefix), per_lib in zip(lines, refs):
+        for n, ((case, words, prefix), per_lib) in enumerate(zip(lines, refs)):
             error_file = Path(f"{prefix}.err")
             if all(lib in per_lib and not isinstance(per_lib[lib], Exception) for lib in ("torch", "tf")):
                 a, b = per_lib["torch"], per_lib["tf"]
@@ -188,13 +205,20 @@ def run(cases, runner, libraries=("torch", "tf"), seed=0):
                 results.append(Result(case.family, case.name, case.dtype, "torch~tf", forward=gaps[0],
                                       input_grad=max(gaps[1:]) if len(gaps) > 1 else None,
                                       ok=max(gaps) <= (case.tolerance or TF_TOLERANCE[case.dtype])))
+            if case.prop is not None and not error_file.exists():
+                gx0 = Path(f"{prefix}.gx0.bin")
+                ok, note = case.prop(read_array(f"{prefix}.y.bin"), read_array(gx0) if gx0.exists() else None, case.inputs,
+                                     read_array(folder / f"c{n}_sens.bin"))
+                results.append(Result(case.family, case.name, case.dtype, "property", ok=ok, note=note))
             for lib, ref in per_lib.items():
                 r = Result(case.family, case.name, case.dtype, lib)
                 tol = case.tolerance or (TF_TOLERANCE if lib == 'tf' else TOLERANCE)[case.dtype]
                 if isinstance(ref, Exception):
                     r.note = f"reference failed: {type(ref).__name__}: {str(ref)[:160]}"
                 elif error_file.exists():
-                    r.note = "pluss error: " + error_file.read_text()[:120]
+                    r.note = "pluss error: " + error_file.read_text()[:160]
+                elif not Path(f"{prefix}.y.bin").exists():
+                    r.note = "the runner wrote no output for this case (" + case.kind + ")"
                 else:
                     outs, gx, gp = ref
                     r.forward = relative(read_array(f"{prefix}.y.bin"), outs[0])
@@ -218,6 +242,8 @@ def run(cases, runner, libraries=("torch", "tf"), seed=0):
                     r.param_grad = max(gps) if gps else None
                     ok = ok and all(v <= tol for v in gxs + gps)
                     r.ok = ok
+                    if not ok and lib == "tf" and case.tf_convention:
+                        r.convention = case.tf_convention
                 results.append(r)
     return results
 

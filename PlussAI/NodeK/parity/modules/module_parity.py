@@ -10,8 +10,11 @@ agreed.
 import sys
 
 import cases_activation
+import cases_layer
 import cases_loss
+import cases_rnn
+import cases_attention
 from framework import main
 
 if __name__ == "__main__":
-    sys.exit(main([cases_activation.build, cases_loss.build], __doc__))
+    sys.exit(main([cases_activation.build, cases_loss.build, cases_layer.build, cases_rnn.build, cases_attention.build], __doc__))

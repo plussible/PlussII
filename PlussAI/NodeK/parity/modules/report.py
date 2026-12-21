@@ -68,8 +68,8 @@ def build(results, findings, versions):
         families.setdefault(r["family"], []).append(r)
 
     out.append("## Summary\n")
-    out.append("| family | comparisons | agree with torch | agree with TensorFlow | torch ~ TF agree | worst difference vs torch |")
-    out.append("|---|---|---|---|---|---|")
+    out.append("| family | comparisons | agree with torch | agree with TensorFlow | differ from TensorFlow by convention | torch ~ TF agree | worst difference vs torch |")
+    out.append("|---|---|---|---|---|---|---|")
     total = [0, 0]
     for family, rows in families.items():
         def count(lib):
@@ -77,7 +77,8 @@ def build(results, findings, versions):
             return sum(r["ok"] for r in sel), len(sel)
         t, f, x = count("torch"), count("tf"), count("torch~tf")
         gaps = [v for r in rows if r["library"] == "torch" for v in (r["forward"], r["input_grad"], r["param_grad"]) if v is not None]
-        out.append(f"| {family} | {t[1]} | {t[0]} / {t[1]} | {f[0]} / {f[1]} | {x[0]} / {x[1]} | {fmt(max(gaps) if gaps else None)} |")
+        conv = sum(1 for r in rows if r["library"] == "tf" and r.get("convention"))
+        out.append(f"| {family} | {t[1]} | {t[0]} / {t[1]} | {f[0]} / {f[1]} | {conv} | {x[0]} / {x[1]} | {fmt(max(gaps) if gaps else None)} |")
         total[0] += t[0]
         total[1] += t[1]
     out.append(f"\nIn all, NodeK agrees with torch in **{total[0]} of {total[1]}** comparisons. A comparison is one case in one dtype, "
@@ -103,10 +104,16 @@ def build(results, findings, versions):
         for (name, dtype), libs in by_case.items():
             t, f, x = libs.get("torch"), libs.get("tf"), libs.get("torch~tf")
             verdict = "no reference" if t is None else ("agrees" if t["ok"] else "DIFFERS")
-            mark = "(!) " if f is not None and not f["ok"] else ""
+            mark = "(convention) " if f is not None and f.get("convention") else ("(!) " if f is not None and not f["ok"] else "")
             xx = "n/a" if x is None else ("agree" if x["ok"] else "differ")
             out.append(f"| {name} | {dtype} | {fmt(t['forward']) if t else 'n/a'} | {gradient_gap(t)} | "
                        f"{mark}{fmt(f['forward']) if f else 'n/a'} | {gradient_gap(f)} | {xx} | {verdict} |")
+        notes = OrderedDict()
+        for r in rows:
+            if r.get("convention"):
+                notes[r["name"]] = r["convention"]
+        for name, text in notes.items():
+            out.append(f"*{name}, TensorFlow:* {text}.\n")
         out.append("")
     return "\n".join(out)
 
