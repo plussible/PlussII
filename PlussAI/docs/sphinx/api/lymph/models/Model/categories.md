@@ -1,4 +1,5 @@
 <!-- pluss-hand-authored -->
+<!-- pluss-signature-hash: 8c9645f82e19 -->
 
 # `lymph::models::Model::categories`
 
@@ -198,3 +199,16 @@ Model::categories: column 'size' was not factorized by learn_().
 - [`decode`](decode.md) — turn a `Series` of codes into text.
 - [`learn`](learn.md) — fixes the categories.
 - [`infer`](infer.md) — returns the codes.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="assess.html">
+    <span class="label">Previous</span>
+    <span class="title">assess</span>
+  </a>
+  <a class="next-link" href="decode.html">
+    <span class="label">Next</span>
+    <span class="title">decode</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

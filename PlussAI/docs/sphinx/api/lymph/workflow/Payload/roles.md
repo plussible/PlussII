@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 8414c73da9dc -->
+<!-- pluss-signature-hash: bc5158fcc949 -->
 
 # `lymph::workflow::Payload` — `features`, `groups`, and data-conversion shortcuts
 

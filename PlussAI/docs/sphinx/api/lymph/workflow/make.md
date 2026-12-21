@@ -69,8 +69,9 @@ sidecar file `save` wrote.
   list also marks the built `Workflow` [`joined()`](Workflow.md#state).
 
 `options`
-: A [`WorkflowOptions`](Workflow.md#state) — currently only `workers` is
-  applied by `make` itself (`schedule`/`cache` are read elsewhere).
+: A [`WorkflowOptions`](Workflow.md#state). `workers` is recorded on the
+  workflow (it must be at least 1). `schedule` must be `Deterministic` and
+  `cache` must be `Off`; any other value raises a `pluss::Error`.
 
 `bundle`
 : An already-loaded `io::FlowBundle` (from `resolve(io::load(path), ...)`)
@@ -100,6 +101,8 @@ but not rejected).
   `make(...)` applies it (mirrors [`on`](Workflow/on.md#errors)'s empty-name
   rejection).
 - A branch with no `columns` throws.
+- `options.workers < 1`, `options.schedule` other than `Deterministic`, or
+  `options.cache` other than `Off` throws.
 - `restore`/`load` propagate whatever `io::load`/`Model::restore` themselves
   raise for a malformed or missing bundle file.
 
@@ -420,6 +423,49 @@ Output
 ```text
 loaded.trained() = true  require_columns.size() = 3
 ```
+
+### Example 8
+
+`make` refuses options that would change nothing: only the deterministic schedule and the uncached run exist, so `schedule = Adaptive` and `cache = Stage` raise a `pluss::Error`.
+
+```cpp
+#include <pluss/pluss.h>
+#include <pluss/ai/lymph.h>
+
+#include <iostream>
+
+// make() refuses options that would change nothing: only the deterministic
+// schedule and the uncached run exist.
+int main() {
+  namespace lymph = pluss::ai::lymph;
+  namespace workflow = lymph::workflow;
+
+  workflow::WorkflowOptions adaptive{};
+  adaptive.schedule = workflow::WorkflowSchedule::Adaptive;
+  try {
+    (void)workflow::make(workflow::Policy{}, std::vector<workflow::WorkflowBranchSpec>{}, adaptive);
+  } catch (const pluss::Error& e) {
+    std::cout << "schedule: " << e.message() << "\n";
+  }
+
+  workflow::WorkflowOptions cached{};
+  cached.cache = workflow::WorkflowCache::Stage;
+  try {
+    (void)workflow::make(workflow::Policy{}, std::vector<workflow::WorkflowBranchSpec>{}, cached);
+  } catch (const pluss::Error& e) {
+    std::cout << "cache: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+schedule: lymph::workflow::make: WorkflowSchedule::Adaptive is not available; only Deterministic is.
+cache: lymph::workflow::make: WorkflowCache::Stage is not available; only Off is.
+```
+
 
 ## See Also
 

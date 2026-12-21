@@ -140,6 +140,22 @@ struct Policy {
     return reject_any_missing(std::vector<std::string>(names.begin(), names.end()));
   }
 
+  // Which rows of `frame` apply() keeps: an Int64 Series holding each kept row's position in `frame`, in order. A
+  // policy that rejects rows makes a workflow's predictions shorter than the frame it was given; this says which
+  // rows they belong to.
+  [[nodiscard]] pluss::Series kept(const pluss::table::DataFrame& frame) const {
+    const std::string tag = "__policy_row__";
+    const std::int64_t rows = static_cast<std::int64_t>(frame.shape().first);
+    std::vector<std::int64_t> positions(static_cast<std::size_t>(rows));
+    for (std::int64_t i = 0; i < rows; ++i) positions[static_cast<std::size_t>(i)] = i;
+    const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Int64).with_platform(pluss::pCPU);
+    if (contains_(frame.features(), tag)) {
+      ::pluss::throw_error("lymph::workflow::Policy::kept: the frame already has a column named \"" + tag + "\".");
+    }
+    const pluss::table::DataFrame tagged = frame.assign(tag, pluss::table::Shelf(pluss::make_series(positions, {rows}, cfg)));
+    return apply(tagged).features(tag).as_series();
+  }
+
   [[nodiscard]] pluss::table::DataFrame apply(const pluss::table::DataFrame& frame) const {
     validate_(frame);
     pluss::table::DataFrame out = frame;

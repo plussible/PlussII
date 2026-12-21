@@ -798,6 +798,14 @@ inline void Workflow::save(const std::string& path,
 namespace detail {
 
 inline void apply_workflow_options_(Workflow& workflow, const WorkflowOptions& options) {
+  // Only the deterministic schedule and the uncached run exist; an option that would change nothing is refused
+  // rather than accepted and ignored.
+  if (options.schedule != WorkflowSchedule::Deterministic) {
+    ::pluss::throw_error("lymph::workflow::make: WorkflowSchedule::Adaptive is not available; only Deterministic is.");
+  }
+  if (options.cache != WorkflowCache::Off) {
+    ::pluss::throw_error("lymph::workflow::make: WorkflowCache::Stage is not available; only Off is.");
+  }
   workflow.workers(options.workers);
 }
 

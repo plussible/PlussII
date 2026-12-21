@@ -215,9 +215,9 @@ Re-fit policy after a comparison / search ranks its candidates.
 
 | Field | Type | Default | Meaning / values |
 | --- | --- | --- | --- |
-| `workers` | `std::int64_t` | `1` | Branch-parallel workers. |
-| `schedule` | `WorkflowSchedule` | `Deterministic` | `Deterministic` (stable order) or `Adaptive` (work-stealing). |
-| `cache` | `WorkflowCache` | `Off` | `Off`, or `Stage` to memoize per-stage output between runs. |
+| `workers` | `std::int64_t` | `1` | Worker count recorded on the workflow; at least 1. Results never depend on it. |
+| `schedule` | `WorkflowSchedule` | `Deterministic` | `Deterministic` (stable order). `Adaptive` is refused by `make` with a `pluss::Error`. |
+| `cache` | `WorkflowCache` | `Off` | `Off`. `Stage` is refused by `make` with a `pluss::Error`. |
 
 ### `options::Time` — `workflow::TimeOptions`
 

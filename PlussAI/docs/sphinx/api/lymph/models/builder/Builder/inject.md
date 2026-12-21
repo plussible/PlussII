@@ -19,8 +19,7 @@ lymph::models::builder::Builder& lymph::models::builder::Builder::inject(
 lymph::models::builder::Builder& lymph::models::builder::Builder::inject(
     std::initializer_list<std::pair<std::string, lymph::models::Model>> entries);
 
-// A batch from a preassembled name -> Model map, registered in the map's
-// own iteration order.
+// A batch from a preassembled name -> Model map, registered in key order.
 lymph::models::builder::Builder& lymph::models::builder::Builder::inject(
     const std::map<std::string, lymph::models::Model>& entries);
 
@@ -54,13 +53,19 @@ give the same all-or-nothing guarantee as the braced list.
 | --- | --- | --- |
 | `std::initializer_list` (braced list) | list order, left to right | possible — a repeated name **throws** |
 | `std::map` | sorted key order | impossible — the container dedupes |
-| `std::unordered_map` | unspecified — sort `names()` for a stable view | impossible — the container dedupes |
+| `std::unordered_map` | sorted key order, so the registry is the same on every run | impossible — the container dedupes |
 
 Reach for the braced list when the set of candidates is known at the call site
 (Examples 1–2). Reach for a `std::map` when the candidates are built up
 programmatically and you want a deterministic, alphabetical registration order
 (Example 4). Reach for a `std::unordered_map` when the assembly is keyed lookups
-and order was never meaningful (Example 5). All four forms return the `Builder`.
+and insertion order was never meaningful (Example 5); it is registered in key
+order too. All four forms return the `Builder`.
+
+Any `inject` discards a remembered [`benchmark`](benchmark.md) result: the
+models it described are no longer the ones the registry holds, so
+[`benchmarked()`](benchmarked.md) becomes `false` until `benchmark` runs again
+(Example 4 of [`best`](best.md)).
 
 Names are the identity of the workspace. They flow into
 [`report`](report.md), into the [`benchmark`](benchmark.md) board, and into the
@@ -226,8 +231,8 @@ int main() {
   // caught at once.
   try {
     builder.inject("tree", lymph::models::logistic_regression());
-  } catch (const std::exception& err) {
-    std::cout << "second inject(\"tree\") threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "second inject(\"tree\") threw: " << err.message() << "\n";
   }
 
   // The deliberate way to replace an entry: eject the old one, then inject.
@@ -246,6 +251,7 @@ Output
 second inject("tree") threw: lymph::Builder::inject: "tree" is already registered; eject it first to replace it.
 after replace: size = 1, has tree = true
 ```
+
 
 ### Example 4
 
@@ -289,8 +295,8 @@ int main() {
   conflicting.emplace("tree", lymph::models::logistic_regression());
   try {
     builder.inject(conflicting);
-  } catch (const std::exception& err) {
-    std::cout << "conflicting map threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "conflicting map threw: " << err.message() << "\n";
   }
   std::cout << "size after failed inject = " << builder.size()
             << ", has forest = " << std::boolalpha << builder.has("forest") << "\n";
@@ -309,6 +315,7 @@ size = 3
 conflicting map threw: lymph::Builder::inject: "tree" is already registered; eject it first to replace it.
 size after failed inject = 3, has forest = false
 ```
+
 
 ### Example 5
 

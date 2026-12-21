@@ -47,7 +47,7 @@ public:
   BinaryLinearModel& learn_(const Triplet& x,
                             const Series& y,
                             const TrainOptions& options = {},
-                            const LinearFamilyOptions& linear_options = {}) {
+                            const LinearFamilyOptions& linear_options = ::pluss::ai::nodej::sparse_logistic_options()) {
     resolve(core_.learn(x, y, options, linear_options), "sparse::BinaryLinearModel.learn_");
     return *this;
   }
@@ -55,7 +55,7 @@ public:
   BinaryLinearModel& learn_(const Csr& x,
                             const Series& y,
                             const TrainOptions& options = {},
-                            const LinearFamilyOptions& linear_options = {}) {
+                            const LinearFamilyOptions& linear_options = ::pluss::ai::nodej::sparse_logistic_options()) {
     resolve(core_.learn(x, y, options, linear_options), "sparse::BinaryLinearModel.learn_");
     return *this;
   }
@@ -160,7 +160,7 @@ public:
   MultiLinearModel& learn_(const Triplet& x,
                            const Series& y,
                            const TrainOptions& options = {},
-                           const LinearFamilyOptions& linear_options = {}) {
+                           const LinearFamilyOptions& linear_options = ::pluss::ai::nodej::sparse_logistic_options()) {
     resolve(core_.learn(x, y, options, linear_options), "sparse::MultiLinearModel.learn_");
     return *this;
   }
@@ -168,7 +168,7 @@ public:
   MultiLinearModel& learn_(const Csr& x,
                            const Series& y,
                            const TrainOptions& options = {},
-                           const LinearFamilyOptions& linear_options = {}) {
+                           const LinearFamilyOptions& linear_options = ::pluss::ai::nodej::sparse_logistic_options()) {
     resolve(core_.learn(x, y, options, linear_options), "sparse::MultiLinearModel.learn_");
     return *this;
   }
@@ -217,7 +217,7 @@ private:
                                                      const SplitOptions& split = {},
                                                      const TrainOptions& train_options = {},
                                                      const AssessOptions& assess_options = {},
-                                                     const LinearFamilyOptions& linear_options = {}) {
+                                                     const LinearFamilyOptions& linear_options = ::pluss::ai::nodej::sparse_logistic_options()) {
   return resolve(::pluss::ai::nodej::cross_assess_sparse_binary(x, y, split, train_options, assess_options, linear_options),
                  "sparse::cross_assess_binary");
 }
@@ -238,7 +238,7 @@ private:
                                                          const SplitOptions& split = {},
                                                          const TrainOptions& train_options = {},
                                                          const AssessOptions& assess_options = {},
-                                                         const LinearFamilyOptions& linear_options = {}) {
+                                                         const LinearFamilyOptions& linear_options = ::pluss::ai::nodej::sparse_logistic_options()) {
   return resolve(
       ::pluss::ai::nodej::cross_assess_sparse_multiclass(x, y, split, train_options, assess_options, linear_options),
                  "sparse::cross_assess_multiclass");
@@ -249,7 +249,7 @@ private:
                                                      const SplitOptions& split = {},
                                                      const TrainOptions& train_options = {},
                                                      const AssessOptions& assess_options = {},
-                                                     const LinearFamilyOptions& linear_options = {}) {
+                                                     const LinearFamilyOptions& linear_options = ::pluss::ai::nodej::sparse_logistic_options()) {
   return resolve(::pluss::ai::nodej::assess_sparse_binary_folds(x, y, split, train_options, assess_options, linear_options),
                  "sparse::assess_binary_folds");
 }
@@ -270,7 +270,7 @@ private:
                                                          const SplitOptions& split = {},
                                                          const TrainOptions& train_options = {},
                                                          const AssessOptions& assess_options = {},
-                                                         const LinearFamilyOptions& linear_options = {}) {
+                                                         const LinearFamilyOptions& linear_options = ::pluss::ai::nodej::sparse_logistic_options()) {
   return resolve(
       ::pluss::ai::nodej::assess_sparse_multiclass_folds(x, y, split, train_options, assess_options, linear_options),
       "sparse::assess_multiclass_folds");

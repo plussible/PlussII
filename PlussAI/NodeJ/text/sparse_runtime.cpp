@@ -1,6 +1,7 @@
 #include "pluss/ai/nodej/sparse_runtime.h"
 #include "../core/dtype.h"
 #include "pluss/ai/nodej/split.h"
+#include "pluss/ai/nodej/metrics.h"
 #include "../core/dtype.h"
 
 #include "pluss/codem/series_factory.h"
@@ -61,6 +62,109 @@ namespace {
   return z;
 }
 
+// ---------------------------------------------------------------------------
+// Linear solvers on a CSR matrix. Slot 0 of every weight vector is the intercept; it stays 0 when
+// fit_intercept is false. The objectives are the ones the dense linear models minimise (a mean
+// logistic loss plus 0.5 * l2 * |w|^2, or a least-squares fit with l2 * |w|^2 added to the normal
+// equations; the intercept is never penalised), and they are solved to the same optimum: Newton steps
+// with a conjugate-gradient inner solve, stopped by the dense rule (step or loss change <= tolerance).
+// ---------------------------------------------------------------------------
+
+[[nodiscard]] Status validate_sparse_linear_setup(const TrainOptions& options,
+                                                  const LinearFamilyOptions& linear,
+                                                  bool classifier,
+                                                  const char* where) {
+  const std::string w(where);
+  if (options.max_iterations <= 0) return Status::invalid_argument(w + " requires max_iterations > 0.");
+  if (!(options.tolerance > 0.0)) return Status::invalid_argument(w + " requires tolerance > 0.");
+  if (!std::isfinite(linear.regularization_strength) || linear.regularization_strength < 0.0) {
+    return Status::invalid_argument(w + " requires finite regularization_strength >= 0.");
+  }
+  if (linear.regularization == RegularizationKind::L1 || linear.regularization == RegularizationKind::Elastic) {
+    return Status::not_implemented(w + " supports RegularizationKind::None and RegularizationKind::L2 only.");
+  }
+  if (classifier && linear.objective != LinearObjective::Logistic) {
+    return Status::not_implemented(w + " supports LinearObjective::Logistic only.");
+  }
+  if (!classifier && linear.objective != LinearObjective::LeastSquares) {
+    return Status::not_implemented(w + " supports LinearObjective::LeastSquares only.");
+  }
+  if (options.sample_weights.defined() || options.class_weight != ClassWeightMode::None ||
+      options.calibration != ScoreCalibration::None || options.parameter_lower_bounds.defined() ||
+      options.parameter_upper_bounds.defined() || options.balance.kind != BalanceTargetKind::Keep ||
+      options.balance.clean != BalanceCleanKind::None) {
+    return Status::not_implemented(
+        w + " does not use TrainOptions.sample_weights, class_weight, calibration, parameter bounds or balance.");
+  }
+  return Status::success();
+}
+
+[[nodiscard]] double sparse_l2(const LinearFamilyOptions& linear) {
+  return linear.regularization == RegularizationKind::L2 ? linear.regularization_strength : 0.0;
+}
+
+// z = bias slot + X w
+void csr_apply(const SparseCsrMatrix& csr, const std::vector<double>& w, std::vector<double>& z) {
+  z.assign(static_cast<std::size_t>(csr.rows), 0.0);
+  for (std::int64_t r = 0; r < csr.rows; ++r) {
+    const std::int64_t b = csr.row_ptr[static_cast<std::size_t>(r)];
+    const std::int64_t e = csr.row_ptr[static_cast<std::size_t>(r + 1)];
+    double acc = w[0];
+    for (std::int64_t q = b; q < e; ++q) {
+      acc += w[static_cast<std::size_t>(csr.col_ind[static_cast<std::size_t>(q)] + 1)] * csr.values[static_cast<std::size_t>(q)];
+    }
+    z[static_cast<std::size_t>(r)] = acc;
+  }
+}
+
+// g = X^T v with the bias slot collecting sum(v)
+void csr_apply_transpose(const SparseCsrMatrix& csr, const std::vector<double>& v, std::vector<double>& g) {
+  g.assign(static_cast<std::size_t>(csr.cols + 1), 0.0);
+  for (std::int64_t r = 0; r < csr.rows; ++r) {
+    const double vr = v[static_cast<std::size_t>(r)];
+    g[0] += vr;
+    const std::int64_t b = csr.row_ptr[static_cast<std::size_t>(r)];
+    const std::int64_t e = csr.row_ptr[static_cast<std::size_t>(r + 1)];
+    for (std::int64_t q = b; q < e; ++q) {
+      g[static_cast<std::size_t>(csr.col_ind[static_cast<std::size_t>(q)] + 1)] += vr * csr.values[static_cast<std::size_t>(q)];
+    }
+  }
+}
+
+[[nodiscard]] double dot_(const std::vector<double>& a, const std::vector<double>& b) {
+  double s = 0.0;
+  for (std::size_t i = 0; i < a.size(); ++i) s += a[i] * b[i];
+  return s;
+}
+
+// Solves A x = b for a symmetric positive semi-definite operator by conjugate gradients, from x = 0.
+template <class Apply>
+void conjugate_gradient(Apply&& apply, const std::vector<double>& b, std::vector<double>& x, std::int64_t max_iter) {
+  constexpr double kRelativeTolerance = 1e-14;
+  x.assign(b.size(), 0.0);
+  std::vector<double> r = b;
+  std::vector<double> d = r;
+  std::vector<double> ad(b.size(), 0.0);
+  double rs = dot_(r, r);
+  const double bnorm = std::sqrt(rs);
+  if (!(bnorm > 0.0)) return;
+  for (std::int64_t it = 0; it < max_iter; ++it) {
+    apply(d, ad);
+    const double dad = dot_(d, ad);
+    if (!(dad > 0.0) || !std::isfinite(dad)) break;
+    const double alpha = rs / dad;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+      x[i] += alpha * d[i];
+      r[i] -= alpha * ad[i];
+    }
+    const double rs_new = dot_(r, r);
+    if (std::sqrt(rs_new) <= kRelativeTolerance * bnorm) break;
+    const double beta = rs_new / rs;
+    for (std::size_t i = 0; i < d.size(); ++i) d[i] = r[i] + beta * d[i];
+    rs = rs_new;
+  }
+}
+
 [[nodiscard]] StatusOr<std::vector<double>> train_logistic_binary_weights(const SparseCsrMatrix& csr,
                                                                           const std::vector<double>& y01,
                                                                           const TrainOptions& options,
@@ -70,51 +174,70 @@ namespace {
   if (static_cast<std::int64_t>(y01.size()) != csr.rows) {
     return StatusOr<std::vector<double>>(Status::shape_mismatch(std::string(where) + " label count must match sparse rows."));
   }
-  std::vector<double> weights(static_cast<std::size_t>(csr.cols + 1), 0.0); // bias + weights
-  const double lr = 0.05;
-  const double l2 = linear_options.regularization == RegularizationKind::L2 ? linear_options.regularization_strength : 0.0;
+  const std::size_t p1 = static_cast<std::size_t>(csr.cols + 1);
+  const bool fit_intercept = linear_options.fit_intercept;
+  const double lambda = sparse_l2(linear_options);
+  const double n = static_cast<double>(csr.rows);
+  std::vector<double> ridge(p1, lambda);
+  ridge[0] = 0.0;
+
+  auto objective = [&](const std::vector<double>& w, const std::vector<double>& z) {
+    double loss = 0.0;
+    for (std::size_t i = 0; i < z.size(); ++i) {
+      const double zi = z[i];
+      loss += std::max(zi, 0.0) + std::log1p(std::exp(-std::abs(zi))) - y01[i] * zi;
+    }
+    loss /= n;
+    double sq = 0.0;
+    for (std::size_t j = 1; j < w.size(); ++j) sq += w[j] * w[j];
+    return loss + 0.5 * lambda * sq;
+  };
+
+  std::vector<double> w(p1, 0.0);
+  std::vector<double> z, prob(static_cast<std::size_t>(csr.rows)), err(static_cast<std::size_t>(csr.rows)),
+      curvature(static_cast<std::size_t>(csr.rows)), grad, delta, xv, tmp;
   double prev_loss = std::numeric_limits<double>::infinity();
+  const std::int64_t cg_iterations = 10 * static_cast<std::int64_t>(p1) + 100;
 
   for (std::int64_t iter = 0; iter < options.max_iterations; ++iter) {
-    std::vector<double> grad(static_cast<std::size_t>(csr.cols + 1), 0.0);
-    double loss_sum = 0.0;
-    for (std::int64_t r = 0; r < csr.rows; ++r) {
-      const std::int64_t b = csr.row_ptr[static_cast<std::size_t>(r)];
-      const std::int64_t e = csr.row_ptr[static_cast<std::size_t>(r + 1)];
-      double z = weights[0];
-      for (std::int64_t p = b; p < e; ++p) {
-        const std::int64_t c = csr.col_ind[static_cast<std::size_t>(p)];
-        z += weights[static_cast<std::size_t>(c + 1)] * csr.values[static_cast<std::size_t>(p)];
-      }
-      const double p1 = sigmoid(z);
-      const double yi = y01[static_cast<std::size_t>(r)];
-      const double err = p1 - yi;
-      grad[0] += err;
-      for (std::int64_t p = b; p < e; ++p) {
-        const std::int64_t c = csr.col_ind[static_cast<std::size_t>(p)];
-        grad[static_cast<std::size_t>(c + 1)] += err * csr.values[static_cast<std::size_t>(p)];
-      }
-      loss_sum += -(yi * std::log(std::max(p1, 1e-12)) + (1.0 - yi) * std::log(std::max(1.0 - p1, 1e-12)));
+    csr_apply(csr, w, z);
+    for (std::size_t i = 0; i < z.size(); ++i) {
+      prob[i] = sigmoid(z[i]);
+      err[i] = (prob[i] - y01[i]) / n;
+      curvature[i] = std::max(prob[i] * (1.0 - prob[i]), 1e-12) / n;
     }
-    const double n = static_cast<double>(csr.rows);
-    for (std::size_t j = 0; j < grad.size(); ++j) {
-      grad[j] /= n;
-      if (j > 0 && l2 > 0.0) grad[j] += l2 * weights[j];
-      weights[j] -= lr * grad[j];
+    csr_apply_transpose(csr, err, grad);
+    for (std::size_t j = 0; j < p1; ++j) grad[j] += ridge[j] * w[j];
+    if (!fit_intercept) grad[0] = 0.0;
+    if (!finite_all(grad)) {
+      return StatusOr<std::vector<double>>(Status::numerical_failure(std::string(where) + " encountered non-finite gradient."));
     }
-    const double loss = loss_sum / n;
+    auto hessian_times = [&](const std::vector<double>& v, std::vector<double>& out) {
+      std::vector<double> masked = v;
+      if (!fit_intercept) masked[0] = 0.0;
+      csr_apply(csr, masked, xv);
+      for (std::size_t i = 0; i < xv.size(); ++i) xv[i] *= curvature[i];
+      csr_apply_transpose(csr, xv, out);
+      for (std::size_t j = 0; j < p1; ++j) out[j] += ridge[j] * masked[j];
+      if (!fit_intercept) out[0] = 0.0;
+    };
+    conjugate_gradient(hessian_times, grad, delta, cg_iterations);
+    for (std::size_t j = 0; j < p1; ++j) w[j] -= delta[j];
+    if (!finite_all(w)) {
+      return StatusOr<std::vector<double>>(Status::numerical_failure(std::string(where) + " produced non-finite coefficients."));
+    }
+    csr_apply(csr, w, z);
+    const double loss = objective(w, z);
     if (!std::isfinite(loss)) {
       return StatusOr<std::vector<double>>(Status::numerical_failure(std::string(where) + " encountered non-finite objective."));
     }
     if (losses != nullptr) losses->push_back(loss);
-    if (std::abs(prev_loss - loss) <= options.tolerance) break;
+    double step_inf = 0.0;
+    for (double d : delta) step_inf = std::max(step_inf, std::abs(d));
+    if (step_inf <= options.tolerance || std::abs(prev_loss - loss) <= options.tolerance) break;
     prev_loss = loss;
   }
-
-  if (!finite_all(weights)) {
-    return StatusOr<std::vector<double>>(Status::numerical_failure(std::string(where) + " produced non-finite coefficients."));
-  }
-  return StatusOr<std::vector<double>>(std::move(weights));
+  return StatusOr<std::vector<double>>(std::move(w));
 }
 
 [[nodiscard]] std::vector<double> sorted_unique_values(std::vector<double> values) {
@@ -364,31 +487,28 @@ Status SparseLinearBinaryClassifier::learn(const SparseCsrMatrix& csr,
                                            const Series& y,
                                            const TrainOptions& options,
                                            const LinearFamilyOptions& linear_options) {
-  if (options.max_iterations <= 0) return Status::invalid_argument("SparseLinearBinaryClassifier requires max_iterations > 0.");
-  if (!(options.tolerance > 0.0)) return Status::invalid_argument("SparseLinearBinaryClassifier requires tolerance > 0.");
+  Status setup = validate_sparse_linear_setup(options, linear_options, true, "SparseLinearBinaryClassifier");
+  if (!setup.ok()) return setup;
   if (!y.defined()) return Status::invalid_argument("SparseLinearBinaryClassifier requires defined labels.");
   if (y.numel() != csr.rows) return Status::shape_mismatch("SparseLinearBinaryClassifier label count must match sparse rows.");
 
-  std::vector<double> yv = series_f64(y);
+  const std::vector<double> yv = series_f64(y);
   if (!finite_all(yv)) return Status::invalid_argument("SparseLinearBinaryClassifier requires finite labels.");
-  double lo = yv[0];
-  double hi = yv[0];
-  for (double v : yv) {
-    lo = std::min(lo, v);
-    hi = std::max(hi, v);
+  const std::vector<double> classes = sorted_unique_values(yv);
+  if (classes.size() != 2) {
+    return Status::invalid_argument("SparseLinearBinaryClassifier requires exactly two distinct label classes.");
   }
-  if (lo == hi) return Status::invalid_argument("SparseLinearBinaryClassifier requires two label classes.");
   std::vector<double> y01(static_cast<std::size_t>(csr.rows), 0.0);
-  for (std::int64_t i = 0; i < csr.rows; ++i) {
-    const double v = yv[static_cast<std::size_t>(i)];
-    y01[static_cast<std::size_t>(i)] = (std::abs(v - hi) <= std::abs(v - lo)) ? 1.0 : 0.0;
-  }
+  for (std::int64_t i = 0; i < csr.rows; ++i) y01[static_cast<std::size_t>(i)] = yv[static_cast<std::size_t>(i)] == classes[1] ? 1.0 : 0.0;
 
-  feature_count_ = csr.cols;
   std::vector<double> losses{};
   StatusOr<std::vector<double>> trained_or =
       train_logistic_binary_weights(csr, y01, options, linear_options, "SparseLinearBinaryClassifier::learn", &losses);
   if (!trained_or.ok()) return trained_or.status();
+  feature_count_ = csr.cols;
+  negative_label_ = classes[0];
+  positive_label_ = classes[1];
+  label_dtype_ = y.scalar_type();
   weights_ = trained_or.move_value();
   loss_history_ = std::move(losses);
   trained_ = true;
@@ -436,17 +556,18 @@ StatusOr<Series> SparseLinearBinaryClassifier::infer(const SparseTripletMatrix& 
 }
 
 StatusOr<Series> SparseLinearBinaryClassifier::infer(const SparseCsrMatrix& csr, const InferOptions& options) const {
-  if (!(options.positive_threshold > 0.0) || !(options.positive_threshold < 1.0)) {
-    return StatusOr<Series>(Status::invalid_argument("SparseLinearBinaryClassifier positive_threshold must be in (0,1)."));
+  if (!std::isfinite(options.positive_threshold) || options.positive_threshold < 0.0 || options.positive_threshold > 1.0) {
+    return StatusOr<Series>(Status::invalid_argument("SparseLinearBinaryClassifier requires positive_threshold in [0, 1]."));
   }
   StatusOr<std::vector<double>> scores_or = infer_scores_cpu_(csr);
   if (!scores_or.ok()) return StatusOr<Series>(scores_or.status());
   const auto& scores = scores_or.value();
   std::vector<double> pred(scores.size(), 0.0);
   for (std::size_t i = 0; i < scores.size(); ++i) {
-    pred[i] = sigmoid(scores[i]) >= options.positive_threshold ? 1.0 : 0.0;
+    pred[i] = sigmoid(scores[i]) >= options.positive_threshold ? positive_label_ : negative_label_;
   }
-  return StatusOr<Series>(pluss::make_series(std::move(pred), {static_cast<std::int64_t>(scores.size())}, f64_cpu()));
+  return StatusOr<Series>(
+      pluss::make_series(std::move(pred), {static_cast<std::int64_t>(scores.size())}, f64_cpu()).to(pluss::pCPU, label_dtype_));
 }
 
 StatusOr<Series> SparseLinearBinaryClassifier::assess(const SparseTripletMatrix& x,
@@ -461,83 +582,48 @@ StatusOr<Series> SparseLinearBinaryClassifier::assess(const SparseCsrMatrix& csr
                                                       const Series& y,
                                                       const AssessOptions& options) const {
   if (!y.defined()) return StatusOr<Series>(Status::invalid_argument("SparseLinearBinaryClassifier::assess requires labels."));
+  if (options.sample_weights.defined()) {
+    return StatusOr<Series>(Status::not_implemented("SparseLinearBinaryClassifier::assess does not use AssessOptions.sample_weights."));
+  }
+  if (!std::isfinite(options.positive_threshold) || options.positive_threshold < 0.0 || options.positive_threshold > 1.0) {
+    return StatusOr<Series>(Status::invalid_argument("SparseLinearBinaryClassifier requires positive_threshold in [0, 1]."));
+  }
   StatusOr<std::vector<double>> scores_or = infer_scores_cpu_(csr);
   if (!scores_or.ok()) return StatusOr<Series>(scores_or.status());
   const auto& scores = scores_or.value();
-  const auto truth_raw = series_f64(y);
-  if (truth_raw.size() != scores.size()) {
+  const std::vector<double> truth = series_f64(y);
+  if (truth.size() != scores.size()) {
     return StatusOr<Series>(Status::shape_mismatch("SparseLinearBinaryClassifier::assess label count mismatch."));
   }
-  std::vector<double> truth(truth_raw.size(), 0.0);
-  for (std::size_t i = 0; i < truth_raw.size(); ++i) truth[i] = truth_raw[i] > 0.0 ? 1.0 : 0.0;
+  const std::vector<double> seen = sorted_unique_values(truth);
+  if (seen.size() != 2 || seen[0] != negative_label_ || seen[1] != positive_label_) {
+    return StatusOr<Series>(
+        Status::invalid_argument("SparseLinearBinaryClassifier::assess class labels must match classes seen during learn()."));
+  }
+  std::vector<double> y01(truth.size(), 0.0);
+  std::vector<double> probs(truth.size(), 0.0);
+  for (std::size_t i = 0; i < truth.size(); ++i) {
+    y01[i] = truth[i] == positive_label_ ? 1.0 : 0.0;
+    probs[i] = sigmoid(scores[i]);
+  }
   std::vector<MetricKind> metrics = options.metrics;
   if (metrics.empty()) metrics = {MetricKind::Accuracy};
-
-  std::int64_t tp = 0, tn = 0, fp = 0, fn = 0;
-  double logloss = 0.0;
-  double brier_sum = 0.0;
-  std::vector<double> probs(scores.size(), 0.0);
-  for (std::size_t i = 0; i < scores.size(); ++i) {
-    const double p = sigmoid(scores[i]);
-    probs[i] = p;
-    const double y01 = truth[i];
-    const bool pred1 = p >= options.positive_threshold;
-    logloss += -(y01 * std::log(std::max(p, 1e-12)) + (1.0 - y01) * std::log(std::max(1.0 - p, 1e-12)));
-    brier_sum += (p - y01) * (p - y01);
-    if (pred1 && y01 > 0.5) ++tp;
-    else if (pred1 && y01 <= 0.5) ++fp;
-    else if (!pred1 && y01 > 0.5) ++fn;
-    else ++tn;
-  }
-  const double n = static_cast<double>(scores.size());
-  logloss /= std::max(1.0, n);
-  const double acc = static_cast<double>(tp + tn) / std::max<std::int64_t>(1, static_cast<std::int64_t>(scores.size()));
-  const double prec = tp + fp > 0 ? static_cast<double>(tp) / static_cast<double>(tp + fp) : 0.0;
-  const double rec = tp + fn > 0 ? static_cast<double>(tp) / static_cast<double>(tp + fn) : 0.0;
-  const double f1 = (prec + rec) > 0.0 ? 2.0 * prec * rec / (prec + rec) : 0.0;
-  const double tpr = rec;
-  const double tnr = tn + fp > 0 ? static_cast<double>(tn) / static_cast<double>(tn + fp) : 0.0;
-  const double bacc = 0.5 * (tpr + tnr);
-  const double geom = std::sqrt(std::max(0.0, tpr * tnr));
-  const double bquality = std::max(0.0, geom * geom * (1.0 + 0.1 * (tpr - tnr)));
-  const double brier = brier_sum / std::max(1.0, n);
-  const double dtp = static_cast<double>(tp), dtn = static_cast<double>(tn);
-  const double dfp = static_cast<double>(fp), dfn = static_cast<double>(fn);
-  const double mcc_den = std::sqrt((dtp + dfp) * (dtp + dfn) * (dtn + dfp) * (dtn + dfn));
-  const double mcc = mcc_den > 0.0 ? (dtp * dtn - dfp * dfn) / mcc_den : 0.0;
-  const double kappa_pe =
-      n > 0.0 ? ((dtp + dfp) * (dtp + dfn) + (dtn + dfn) * (dtn + dfp)) / (n * n) : 0.0;
-  const double cohen_kappa = (1.0 - kappa_pe) != 0.0 ? (acc - kappa_pe) / (1.0 - kappa_pe) : 0.0;
-
-  std::vector<double> out{};
-  out.reserve(metrics.size());
-  for (MetricKind m : metrics) {
-    switch (m) {
-      case MetricKind::Accuracy: out.push_back(acc); break;
-      case MetricKind::BalancedAccuracy: out.push_back(bacc); break;
-      case MetricKind::Precision: out.push_back(prec); break;
-      case MetricKind::Recall: out.push_back(rec); break;
-      case MetricKind::Sensitivity: out.push_back(rec); break;
-      case MetricKind::F1: out.push_back(f1); break;
-      case MetricKind::Specificity: out.push_back(tnr); break;
-      case MetricKind::GeometricMean: out.push_back(geom); break;
-      case MetricKind::BalanceQuality: out.push_back(bquality); break;
-      case MetricKind::LogLoss: out.push_back(logloss); break;
-      case MetricKind::Brier: out.push_back(brier); break;
-      case MetricKind::Mcc: out.push_back(mcc); break;
-      case MetricKind::CohenKappa: out.push_back(cohen_kappa); break;
-      default:
-        return StatusOr<Series>(Status::not_implemented(
-            "SparseLinearBinaryClassifier::assess supports hard-label / LogLoss / Brier / Mcc / "
-            "CohenKappa metrics (Gini / AveragePrecision need a dense classifier's score sweep)."));
-    }
-  }
-  return StatusOr<Series>(pluss::make_series(std::move(out), {static_cast<std::int64_t>(metrics.size())}, f64_cpu()));
+  const std::int64_t n = static_cast<std::int64_t>(truth.size());
+  return score_metrics(pluss::make_series(std::move(probs), {n}, f64_cpu()),
+                       pluss::make_series(std::move(y01), {n}, f64_cpu()),
+                       metrics,
+                       options.positive_threshold);
 }
 
 StatusOr<std::vector<Series>> SparseLinearBinaryClassifier::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
-      pluss::make_series(std::vector<double>{trained_ ? 1.0 : 0.0, static_cast<double>(feature_count_)}, {2}, f64_cpu()),
+      pluss::make_series(std::vector<double>{trained_ ? 1.0 : 0.0,
+                                             static_cast<double>(feature_count_),
+                                             negative_label_,
+                                             positive_label_,
+                                             static_cast<double>(static_cast<std::int64_t>(label_dtype_))},
+                         {5},
+                         f64_cpu()),
       pluss::make_series(weights_, {static_cast<std::int64_t>(weights_.size())}, f64_cpu()),
   });
 }
@@ -545,9 +631,12 @@ StatusOr<std::vector<Series>> SparseLinearBinaryClassifier::dump_state() const {
 Status SparseLinearBinaryClassifier::load_state(pluss::msharp::RangeView::Series state) {
   if (state.size() < 2) return Status::invalid_argument("SparseLinearBinaryClassifier::load_state expects 2 tensors.");
   const std::vector<double> meta = host_values(state[0].to(pluss::pCPU, ScalarType::Float64).reshape({state[0].numel()}));
-  if (meta.size() < 2) return Status::invalid_argument("SparseLinearBinaryClassifier::load_state invalid metadata.");
+  if (meta.size() < 5) return Status::invalid_argument("SparseLinearBinaryClassifier::load_state invalid metadata.");
   trained_ = meta[0] > 0.5;
   feature_count_ = static_cast<std::int64_t>(meta[1]);
+  negative_label_ = meta[2];
+  positive_label_ = meta[3];
+  label_dtype_ = static_cast<ScalarType>(static_cast<std::int64_t>(meta[4]));
   weights_ = host_values(state[1].to(pluss::pCPU, ScalarType::Float64).reshape({state[1].numel()}));
   if (static_cast<std::int64_t>(weights_.size()) != feature_count_ + 1) {
     return Status::shape_mismatch("SparseLinearBinaryClassifier::load_state coefficient size mismatch.");
@@ -568,55 +657,48 @@ Status SparseLinearRegressor::learn(const SparseCsrMatrix& csr,
                                     const Series& y,
                                     const TrainOptions& options,
                                     const LinearFamilyOptions& linear_options) {
-  if (options.max_iterations <= 0) return Status::invalid_argument("SparseLinearRegressor requires max_iterations > 0.");
-  if (!(options.tolerance > 0.0)) return Status::invalid_argument("SparseLinearRegressor requires tolerance > 0.");
+  Status setup = validate_sparse_linear_setup(options, linear_options, false, "SparseLinearRegressor");
+  if (!setup.ok()) return setup;
   if (!y.defined()) return Status::invalid_argument("SparseLinearRegressor requires defined targets.");
   if (y.numel() != csr.rows) return Status::shape_mismatch("SparseLinearRegressor target count must match sparse rows.");
   const std::vector<double> yv = series_f64(y);
   if (!finite_all(yv)) return Status::invalid_argument("SparseLinearRegressor requires finite targets.");
 
-  feature_count_ = csr.cols;
-  weights_.assign(static_cast<std::size_t>(feature_count_ + 1), 0.0);
-  loss_history_.clear();
-  const double lr = 0.05;
-  const double l2 = linear_options.regularization == RegularizationKind::L2 ? linear_options.regularization_strength : 0.0;
-  double prev_loss = std::numeric_limits<double>::infinity();
-
-  for (std::int64_t iter = 0; iter < options.max_iterations; ++iter) {
-    std::vector<double> grad(static_cast<std::size_t>(feature_count_ + 1), 0.0);
-    double loss_sum = 0.0;
-    for (std::int64_t r = 0; r < csr.rows; ++r) {
-      const std::int64_t b = csr.row_ptr[static_cast<std::size_t>(r)];
-      const std::int64_t e = csr.row_ptr[static_cast<std::size_t>(r + 1)];
-      double pred = weights_[0];
-      for (std::int64_t p = b; p < e; ++p) {
-        const std::int64_t c = csr.col_ind[static_cast<std::size_t>(p)];
-        pred += weights_[static_cast<std::size_t>(c + 1)] * csr.values[static_cast<std::size_t>(p)];
-      }
-      const double err = pred - yv[static_cast<std::size_t>(r)];
-      grad[0] += err;
-      for (std::int64_t p = b; p < e; ++p) {
-        const std::int64_t c = csr.col_ind[static_cast<std::size_t>(p)];
-        grad[static_cast<std::size_t>(c + 1)] += err * csr.values[static_cast<std::size_t>(p)];
-      }
-      loss_sum += 0.5 * err * err;
-    }
-    const double n = static_cast<double>(csr.rows);
-    for (std::size_t j = 0; j < grad.size(); ++j) {
-      grad[j] /= n;
-      if (j > 0 && l2 > 0.0) grad[j] += l2 * weights_[j];
-      weights_[j] -= lr * grad[j];
-    }
-    const double loss = loss_sum / n;
-    if (!std::isfinite(loss)) return Status::numerical_failure("SparseLinearRegressor encountered non-finite objective.");
-    loss_history_.push_back(loss);
-    if (std::abs(prev_loss - loss) <= options.tolerance) break;
-    prev_loss = loss;
-  }
-
-  if (!finite_all(weights_)) {
+  // Normal equations (X^T X + l2 * D) w = X^T y, the system the dense least-squares fit solves, with D the
+  // identity (zero for the intercept). Solved by conjugate gradients, which needs only products with X.
+  const std::size_t p1 = static_cast<std::size_t>(csr.cols + 1);
+  const bool fit_intercept = linear_options.fit_intercept;
+  const double lambda = sparse_l2(linear_options);
+  std::vector<double> ridge(p1, lambda);
+  ridge[0] = 0.0;
+  std::vector<double> rhs;
+  csr_apply_transpose(csr, yv, rhs);
+  if (!fit_intercept) rhs[0] = 0.0;
+  std::vector<double> xv;
+  auto normal_times = [&](const std::vector<double>& v, std::vector<double>& out) {
+    std::vector<double> masked = v;
+    if (!fit_intercept) masked[0] = 0.0;
+    csr_apply(csr, masked, xv);
+    csr_apply_transpose(csr, xv, out);
+    for (std::size_t j = 0; j < p1; ++j) out[j] += ridge[j] * masked[j];
+    if (!fit_intercept) out[0] = 0.0;
+  };
+  std::vector<double> w;
+  conjugate_gradient(normal_times, rhs, w, 10 * static_cast<std::int64_t>(p1) + 100);
+  if (!finite_all(w)) {
     return Status::numerical_failure("SparseLinearRegressor produced non-finite coefficients.");
   }
+
+  std::vector<double> fitted;
+  csr_apply(csr, w, fitted);
+  double loss = 0.0;
+  for (std::size_t i = 0; i < fitted.size(); ++i) loss += 0.5 * (fitted[i] - yv[i]) * (fitted[i] - yv[i]);
+  loss /= std::max<double>(1.0, static_cast<double>(csr.rows));
+  if (!std::isfinite(loss)) return Status::numerical_failure("SparseLinearRegressor encountered non-finite objective.");
+
+  feature_count_ = csr.cols;
+  weights_ = std::move(w);
+  loss_history_.assign(1, loss);
   trained_ = true;
   return Status::success();
 }
@@ -655,49 +737,19 @@ StatusOr<Series> SparseLinearRegressor::assess(const SparseCsrMatrix& csr,
                                                const Series& y,
                                                const AssessOptions& options) const {
   if (!y.defined()) return StatusOr<Series>(Status::invalid_argument("SparseLinearRegressor::assess requires targets."));
+  if (options.sample_weights.defined()) {
+    return StatusOr<Series>(Status::not_implemented("SparseLinearRegressor::assess does not use AssessOptions.sample_weights."));
+  }
   StatusOr<std::vector<double>> pred_or = infer_cpu_(csr);
   if (!pred_or.ok()) return StatusOr<Series>(pred_or.status());
-  const std::vector<double> truth = series_f64(y);
-  const std::vector<double>& pred = pred_or.value();
-  if (truth.size() != pred.size()) return StatusOr<Series>(Status::shape_mismatch("SparseLinearRegressor::assess target count mismatch."));
-
-  double mse = 0.0;
-  double mae = 0.0;
-  double mean = 0.0;
-  for (double v : truth) mean += v;
-  mean /= std::max<std::size_t>(truth.size(), 1);
-  double ss_tot = 0.0;
-  double ss_res = 0.0;
-  for (std::size_t i = 0; i < pred.size(); ++i) {
-    const double err = pred[i] - truth[i];
-    mse += err * err;
-    mae += std::abs(err);
-    ss_res += err * err;
-    const double d = truth[i] - mean;
-    ss_tot += d * d;
+  if (y.numel() != static_cast<std::int64_t>(pred_or.value().size())) {
+    return StatusOr<Series>(Status::shape_mismatch("SparseLinearRegressor::assess target count mismatch."));
   }
-  const double n = static_cast<double>(std::max<std::size_t>(pred.size(), 1));
-  mse /= n;
-  mae /= n;
-  const double rmse = std::sqrt(std::max(0.0, mse));
-  const double r2 = ss_tot > 0.0 ? 1.0 - ss_res / ss_tot : (ss_res <= 1e-12 ? 1.0 : 0.0);
-
-  std::vector<MetricKind> metrics = options.metrics;
-  if (metrics.empty()) metrics = {MetricKind::Mse, MetricKind::Rmse, MetricKind::R2};
-  std::vector<double> out{};
-  out.reserve(metrics.size());
-  for (MetricKind m : metrics) {
-    switch (m) {
-      case MetricKind::Mse: out.push_back(mse); break;
-      case MetricKind::Rmse: out.push_back(rmse); break;
-      case MetricKind::Mae: out.push_back(mae); break;
-      case MetricKind::R2: out.push_back(r2); break;
-      default:
-        return StatusOr<Series>(Status::not_implemented(
-            "SparseLinearRegressor::assess currently supports Mse/Rmse/Mae/R2."));
-    }
-  }
-  return StatusOr<Series>(pluss::make_series(std::move(out), {static_cast<std::int64_t>(metrics.size())}, f64_cpu()));
+  const std::int64_t n = static_cast<std::int64_t>(pred_or.value().size());
+  return regression_metrics(pluss::make_series(series_f64(y), {n}, f64_cpu()),
+                            pluss::make_series(std::move(pred_or.value()), {n}, f64_cpu()),
+                            options.metrics,
+                            options.regression_quantile);
 }
 
 StatusOr<std::vector<Series>> SparseLinearRegressor::dump_state() const {
@@ -733,40 +785,42 @@ Status SparseLinearMultiClassifier::learn(const SparseCsrMatrix& csr,
                                           const Series& y,
                                           const TrainOptions& options,
                                           const LinearFamilyOptions& linear_options) {
-  if (options.max_iterations <= 0) return Status::invalid_argument("SparseLinearMultiClassifier requires max_iterations > 0.");
-  if (!(options.tolerance > 0.0)) return Status::invalid_argument("SparseLinearMultiClassifier requires tolerance > 0.");
+  Status setup = validate_sparse_linear_setup(options, linear_options, true, "SparseLinearMultiClassifier");
+  if (!setup.ok()) return setup;
   if (!y.defined()) return Status::invalid_argument("SparseLinearMultiClassifier requires defined labels.");
   if (y.numel() != csr.rows) return Status::shape_mismatch("SparseLinearMultiClassifier label count must match sparse rows.");
   const std::vector<double> yv = series_f64(y);
   if (!finite_all(yv)) return Status::invalid_argument("SparseLinearMultiClassifier requires finite labels.");
 
-  class_values_ = sorted_unique_values(yv);
-  if (class_values_.size() < 2) {
+  const std::vector<double> classes = sorted_unique_values(yv);
+  if (classes.size() < 2) {
     return Status::invalid_argument("SparseLinearMultiClassifier requires at least two distinct classes.");
   }
 
-  feature_count_ = csr.cols;
-  const std::int64_t stride = feature_count_ + 1;
-  weights_.assign(static_cast<std::size_t>(stride * static_cast<std::int64_t>(class_values_.size())), 0.0);
-  loss_history_.clear();
-
-  for (std::size_t ci = 0; ci < class_values_.size(); ++ci) {
+  const std::int64_t stride = csr.cols + 1;
+  std::vector<double> weights(static_cast<std::size_t>(stride * static_cast<std::int64_t>(classes.size())), 0.0);
+  std::vector<double> all_losses{};
+  for (std::size_t ci = 0; ci < classes.size(); ++ci) {
     std::vector<double> y01(static_cast<std::size_t>(csr.rows), 0.0);
-    const double cls = class_values_[ci];
     for (std::int64_t r = 0; r < csr.rows; ++r) {
-      y01[static_cast<std::size_t>(r)] = yv[static_cast<std::size_t>(r)] == cls ? 1.0 : 0.0;
+      y01[static_cast<std::size_t>(r)] = yv[static_cast<std::size_t>(r)] == classes[ci] ? 1.0 : 0.0;
     }
     std::vector<double> class_losses{};
     StatusOr<std::vector<double>> cls_w_or =
         train_logistic_binary_weights(csr, y01, options, linear_options, "SparseLinearMultiClassifier::learn", &class_losses);
     if (!cls_w_or.ok()) return cls_w_or.status();
-    loss_history_.insert(loss_history_.end(), class_losses.begin(), class_losses.end());
+    all_losses.insert(all_losses.end(), class_losses.begin(), class_losses.end());
     const std::vector<double>& cls_w = cls_w_or.value();
     for (std::int64_t j = 0; j < stride; ++j) {
-      weights_[static_cast<std::size_t>(static_cast<std::int64_t>(ci) * stride + j)] = cls_w[static_cast<std::size_t>(j)];
+      weights[static_cast<std::size_t>(static_cast<std::int64_t>(ci) * stride + j)] = cls_w[static_cast<std::size_t>(j)];
     }
   }
 
+  feature_count_ = csr.cols;
+  class_values_ = classes;
+  label_dtype_ = y.scalar_type();
+  weights_ = std::move(weights);
+  loss_history_ = std::move(all_losses);
   trained_ = true;
   return Status::success();
 }
@@ -818,15 +872,15 @@ StatusOr<Series> SparseLinearMultiClassifier::infer(const SparseCsrMatrix& csr) 
     std::int64_t best = 0;
     double best_score = scores[static_cast<std::size_t>(r * cls_count)];
     for (std::int64_t ci = 1; ci < cls_count; ++ci) {
-      const double s = scores[static_cast<std::size_t>(r * cls_count + ci)];
-      if (s > best_score) {
-        best_score = s;
+      const double sc = scores[static_cast<std::size_t>(r * cls_count + ci)];
+      if (sc > best_score) {
+        best_score = sc;
         best = ci;
       }
     }
     pred[static_cast<std::size_t>(r)] = class_values_[static_cast<std::size_t>(best)];
   }
-  return StatusOr<Series>(pluss::make_series(std::move(pred), {csr.rows}, f64_cpu()));
+  return StatusOr<Series>(pluss::make_series(std::move(pred), {csr.rows}, f64_cpu()).to(pluss::pCPU, label_dtype_));
 }
 
 StatusOr<Series> SparseLinearMultiClassifier::assess(const SparseTripletMatrix& x,
@@ -841,139 +895,52 @@ StatusOr<Series> SparseLinearMultiClassifier::assess(const SparseCsrMatrix& csr,
                                                      const Series& y,
                                                      const AssessOptions& options) const {
   if (!y.defined()) return StatusOr<Series>(Status::invalid_argument("SparseLinearMultiClassifier::assess requires labels."));
+  if (options.sample_weights.defined()) {
+    return StatusOr<Series>(Status::not_implemented("SparseLinearMultiClassifier::assess does not use AssessOptions.sample_weights."));
+  }
   StatusOr<std::vector<double>> scores_or = infer_scores_cpu_(csr);
   if (!scores_or.ok()) return StatusOr<Series>(scores_or.status());
   const std::vector<double> truth = series_f64(y);
   if (static_cast<std::int64_t>(truth.size()) != csr.rows) {
     return StatusOr<Series>(Status::shape_mismatch("SparseLinearMultiClassifier::assess label count mismatch."));
   }
-
   const std::int64_t cls_count = static_cast<std::int64_t>(class_values_.size());
-  const std::vector<double>& scores = scores_or.value();
-  std::vector<std::int64_t> pred_idx(static_cast<std::size_t>(csr.rows), 0);
-  std::vector<std::int64_t> truth_idx(static_cast<std::size_t>(csr.rows), -1);
-  for (std::int64_t r = 0; r < csr.rows; ++r) {
-    std::int64_t best = 0;
-    double best_score = scores[static_cast<std::size_t>(r * cls_count)];
-    for (std::int64_t ci = 1; ci < cls_count; ++ci) {
-      const double s = scores[static_cast<std::size_t>(r * cls_count + ci)];
-      if (s > best_score) {
-        best_score = s;
-        best = ci;
-      }
-    }
-    pred_idx[static_cast<std::size_t>(r)] = best;
-    for (std::int64_t ci = 0; ci < cls_count; ++ci) {
-      if (truth[static_cast<std::size_t>(r)] == class_values_[static_cast<std::size_t>(ci)]) {
-        truth_idx[static_cast<std::size_t>(r)] = ci;
-        break;
-      }
-    }
-    if (truth_idx[static_cast<std::size_t>(r)] < 0) {
-      return StatusOr<Series>(
-          Status::invalid_argument("SparseLinearMultiClassifier::assess labels must match classes observed at learn()."));
-    }
+  const std::vector<double> seen = sorted_unique_values(truth);
+  if (seen != class_values_) {
+    return StatusOr<Series>(
+        Status::invalid_argument("SparseLinearMultiClassifier::assess class labels must match classes seen during learn()."));
   }
-
+  // Probabilities are the softmax of the one-vs-rest scores, the matrix the dense multiclass assess scores.
+  std::vector<double> probs = scores_or.value();
+  for (std::int64_t r = 0; r < csr.rows; ++r) {
+    double top = probs[static_cast<std::size_t>(r * cls_count)];
+    for (std::int64_t ci = 1; ci < cls_count; ++ci) top = std::max(top, probs[static_cast<std::size_t>(r * cls_count + ci)]);
+    double total = 0.0;
+    for (std::int64_t ci = 0; ci < cls_count; ++ci) {
+      double& v = probs[static_cast<std::size_t>(r * cls_count + ci)];
+      v = std::exp(v - top);
+      total += v;
+    }
+    for (std::int64_t ci = 0; ci < cls_count; ++ci) probs[static_cast<std::size_t>(r * cls_count + ci)] /= total;
+  }
+  std::vector<double> index(truth.size(), 0.0);
+  for (std::size_t i = 0; i < truth.size(); ++i) {
+    index[i] = static_cast<double>(std::lower_bound(class_values_.begin(), class_values_.end(), truth[i]) - class_values_.begin());
+  }
   std::vector<MetricKind> metrics = options.metrics;
   if (metrics.empty()) metrics = {MetricKind::Accuracy};
-  const double n = static_cast<double>(std::max<std::int64_t>(1, csr.rows));
-  double correct = 0.0;
-  for (std::int64_t r = 0; r < csr.rows; ++r) {
-    if (pred_idx[static_cast<std::size_t>(r)] == truth_idx[static_cast<std::size_t>(r)]) correct += 1.0;
-  }
-  const double accuracy = correct / n;
-
-  std::vector<double> class_recall(static_cast<std::size_t>(cls_count), 0.0);
-  std::vector<double> class_precision(static_cast<std::size_t>(cls_count), 0.0);
-  std::vector<double> class_f1(static_cast<std::size_t>(cls_count), 0.0);
-  std::vector<double> class_specificity(static_cast<std::size_t>(cls_count), 0.0);
-  std::vector<double> class_geometric(static_cast<std::size_t>(cls_count), 0.0);
-  std::vector<double> class_balance_quality(static_cast<std::size_t>(cls_count), 0.0);
-  double correct_sum = 0.0, pk_tk_sum = 0.0, pk_pk_sum = 0.0, tk_tk_sum = 0.0;
-  for (std::int64_t ci = 0; ci < cls_count; ++ci) {
-    double tp = 0.0, fp = 0.0, fn = 0.0, tn = 0.0;
-    for (std::int64_t r = 0; r < csr.rows; ++r) {
-      const bool p = pred_idx[static_cast<std::size_t>(r)] == ci;
-      const bool t = truth_idx[static_cast<std::size_t>(r)] == ci;
-      if (p && t) tp += 1.0;
-      else if (p && !t) fp += 1.0;
-      else if (!p && t) fn += 1.0;
-      else tn += 1.0;
-    }
-    const double prec = tp + fp > 0.0 ? tp / (tp + fp) : 0.0;
-    const double rec = tp + fn > 0.0 ? tp / (tp + fn) : 0.0;
-    const double spec = tn + fp > 0.0 ? tn / (tn + fp) : 0.0;
-    const double f1 = prec + rec > 0.0 ? 2.0 * prec * rec / (prec + rec) : 0.0;
-    const double geom = std::sqrt(std::max(0.0, rec * spec));
-    const double bquality = std::max(0.0, geom * geom * (1.0 + 0.1 * (rec - spec)));
-    class_precision[static_cast<std::size_t>(ci)] = prec;
-    class_recall[static_cast<std::size_t>(ci)] = rec;
-    class_f1[static_cast<std::size_t>(ci)] = f1;
-    class_specificity[static_cast<std::size_t>(ci)] = spec;
-    class_geometric[static_cast<std::size_t>(ci)] = geom;
-    class_balance_quality[static_cast<std::size_t>(ci)] = bquality;
-    const double pk = tp + fp;  // predicted count for this class
-    const double tk = tp + fn;  // true count for this class
-    correct_sum += tp;
-    pk_tk_sum += pk * tk;
-    pk_pk_sum += pk * pk;
-    tk_tk_sum += tk * tk;
-  }
-  double macro_precision = 0.0;
-  double macro_recall = 0.0;
-  double macro_f1 = 0.0;
-  double macro_specificity = 0.0;
-  double macro_geometric = 0.0;
-  double macro_balance_quality = 0.0;
-  for (std::int64_t ci = 0; ci < cls_count; ++ci) {
-    macro_precision += class_precision[static_cast<std::size_t>(ci)];
-    macro_recall += class_recall[static_cast<std::size_t>(ci)];
-    macro_f1 += class_f1[static_cast<std::size_t>(ci)];
-    macro_specificity += class_specificity[static_cast<std::size_t>(ci)];
-    macro_geometric += class_geometric[static_cast<std::size_t>(ci)];
-    macro_balance_quality += class_balance_quality[static_cast<std::size_t>(ci)];
-  }
-  macro_precision /= static_cast<double>(cls_count);
-  macro_recall /= static_cast<double>(cls_count);
-  macro_f1 /= static_cast<double>(cls_count);
-  macro_specificity /= static_cast<double>(cls_count);
-  macro_geometric /= static_cast<double>(cls_count);
-  macro_balance_quality /= static_cast<double>(cls_count);
-
-  const double s_sq = n * n;
-  const double mcc_den = std::sqrt(std::max(0.0, (s_sq - pk_pk_sum) * (s_sq - tk_tk_sum)));
-  const double mcc = mcc_den > 0.0 ? (correct_sum * n - pk_tk_sum) / mcc_den : 0.0;
-  const double kappa_pe = s_sq > 0.0 ? pk_tk_sum / s_sq : 0.0;
-  const double cohen_kappa = (1.0 - kappa_pe) != 0.0 ? (accuracy - kappa_pe) / (1.0 - kappa_pe) : 0.0;
-
-  std::vector<double> out{};
-  out.reserve(metrics.size());
-  for (MetricKind m : metrics) {
-    switch (m) {
-      case MetricKind::Accuracy: out.push_back(accuracy); break;
-      case MetricKind::BalancedAccuracy: out.push_back(macro_recall); break;
-      case MetricKind::Precision: out.push_back(macro_precision); break;
-      case MetricKind::Recall: out.push_back(macro_recall); break;
-      case MetricKind::Sensitivity: out.push_back(macro_recall); break;
-      case MetricKind::F1: out.push_back(macro_f1); break;
-      case MetricKind::Specificity: out.push_back(macro_specificity); break;
-      case MetricKind::GeometricMean: out.push_back(macro_geometric); break;
-      case MetricKind::BalanceQuality: out.push_back(macro_balance_quality); break;
-      case MetricKind::Mcc: out.push_back(mcc); break;
-      case MetricKind::CohenKappa: out.push_back(cohen_kappa); break;
-      default:
-        return StatusOr<Series>(Status::not_implemented(
-            "SparseLinearMultiClassifier::assess supports hard-label / Mcc / CohenKappa multiclass "
-            "classification metrics (Gini / AveragePrecision / Brier need a dense classifier)."));
-    }
-  }
-  return StatusOr<Series>(pluss::make_series(std::move(out), {static_cast<std::int64_t>(metrics.size())}, f64_cpu()));
+  return score_metrics(pluss::make_series(std::move(probs), {csr.rows, cls_count}, f64_cpu()),
+                       pluss::make_series(std::move(index), {csr.rows}, f64_cpu()),
+                       metrics);
 }
 
 StatusOr<std::vector<Series>> SparseLinearMultiClassifier::dump_state() const {
   return StatusOr<std::vector<Series>>(std::vector<Series>{
-      pluss::make_series(std::vector<double>{trained_ ? 1.0 : 0.0, static_cast<double>(feature_count_)}, {2}, f64_cpu()),
+      pluss::make_series(std::vector<double>{trained_ ? 1.0 : 0.0,
+                                             static_cast<double>(feature_count_),
+                                             static_cast<double>(static_cast<std::int64_t>(label_dtype_))},
+                         {3},
+                         f64_cpu()),
       pluss::make_series(class_values_, {static_cast<std::int64_t>(class_values_.size())}, f64_cpu()),
       pluss::make_series(weights_, {static_cast<std::int64_t>(weights_.size())}, f64_cpu()),
   });
@@ -982,9 +949,10 @@ StatusOr<std::vector<Series>> SparseLinearMultiClassifier::dump_state() const {
 Status SparseLinearMultiClassifier::load_state(pluss::msharp::RangeView::Series state) {
   if (state.size() < 3) return Status::invalid_argument("SparseLinearMultiClassifier::load_state expects 3 tensors.");
   const std::vector<double> meta = host_values(state[0].to(pluss::pCPU, ScalarType::Float64).reshape({state[0].numel()}));
-  if (meta.size() < 2) return Status::invalid_argument("SparseLinearMultiClassifier::load_state invalid metadata.");
+  if (meta.size() < 3) return Status::invalid_argument("SparseLinearMultiClassifier::load_state invalid metadata.");
   trained_ = meta[0] > 0.5;
   feature_count_ = static_cast<std::int64_t>(meta[1]);
+  label_dtype_ = static_cast<ScalarType>(static_cast<std::int64_t>(meta[2]));
   class_values_ = host_values(state[1].to(pluss::pCPU, ScalarType::Float64).reshape({state[1].numel()}));
   weights_ = host_values(state[2].to(pluss::pCPU, ScalarType::Float64).reshape({state[2].numel()}));
   const std::int64_t stride = feature_count_ + 1;

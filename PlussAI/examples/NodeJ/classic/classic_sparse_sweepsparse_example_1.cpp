@@ -17,7 +17,7 @@ int main() {
 
   std::vector<cls::LinearFamilyOptions> candidates{};
   for (double strength : {1e-4, 1e-2, 1.0, 100.0}) {
-    cls::LinearFamilyOptions opts{};
+    cls::LinearFamilyOptions opts = cls::sparse_logistic_options();
     opts.regularization = cls::RegularizationKind::L2;
     opts.regularization_strength = strength;
     candidates.push_back(opts);

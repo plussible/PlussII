@@ -296,9 +296,9 @@ trained = true
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="assess.html">
+  <a class="prev-link" href="decode.html">
     <span class="label">Previous</span>
-    <span class="title">assess</span>
+    <span class="title">decode</span>
   </a>
   <a class="next-link" href="infer.html">
     <span class="label">Next</span>

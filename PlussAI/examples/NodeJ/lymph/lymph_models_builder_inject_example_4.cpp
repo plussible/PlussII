@@ -32,8 +32,8 @@ int main() {
   conflicting.emplace("tree", lymph::models::logistic_regression());
   try {
     builder.inject(conflicting);
-  } catch (const std::exception& err) {
-    std::cout << "conflicting map threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "conflicting map threw: " << err.message() << "\n";
   }
   std::cout << "size after failed inject = " << builder.size()
             << ", has forest = " << std::boolalpha << builder.has("forest") << "\n";

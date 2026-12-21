@@ -219,8 +219,9 @@ Output
 ```text
 metrics.size() = 3
 mean_metrics [Mse, Rmse, R2] = pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
-data=[0.0005834719, 0.022730265, 0.99772317]
+data=[9.4121674e-13, 9.4239383e-07, 1]
 ```
+
 
 ### Example 3
 
@@ -314,7 +315,7 @@ Output
 
 ```text
 ok = false
-message = "sparse cross assess fold 1/1 (train=7, test=2): SparseLinearMultiClassifier::assess labels must match classes observed at learn()."
+message = "sparse cross assess fold 1/1 (train=7, test=2): SparseLinearMultiClassifier::assess class labels must match classes seen during learn()."
 ```
 
 ## Changelog

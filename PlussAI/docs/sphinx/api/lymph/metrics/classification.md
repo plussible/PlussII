@@ -118,6 +118,8 @@ The three label-pair helpers over one truth / prediction pair.
 
 #include <iostream>
 
+// metrics::classification:: groups the label-pair helpers: confusion_table(),
+// summary(), report(). Each takes the truth / prediction Series directly.
 int main() {
   namespace lymph = pluss::ai::lymph;
   namespace classification = lymph::metrics::classification;
@@ -269,6 +271,9 @@ AP = 29/36, LogLoss = 3.27544… / 5, Brier = mean (p − y)² = 1.15 / 5.
 
 #include <iostream>
 
+// metrics::classification::score_report(scores, labels, {kinds}) computes the
+// score-based metrics -- RocAuc, Gini, AveragePrecision, LogLoss, Brier --
+// straight from a probability Series you already hold. No model, no inference.
 int main() {
   namespace lymph = pluss::ai::lymph;
   namespace classification = lymph::metrics::classification;
@@ -277,6 +282,7 @@ int main() {
   const pluss::Config f64 =
       pluss::Config{}.with_dtype(ScalarType::Float64).with_platform(pluss::pCPU);
 
+  // Positive-class probabilities and the matching 0/1 labels.
   const pluss::Series scores =
       pluss::make_series({0.9, 0.8, 0.7, 0.6, 0.5}, {5}, f64);
   const pluss::Series labels =
@@ -293,6 +299,7 @@ int main() {
   std::cout << "average_precision = " << report.average_precision.item<double>() << "\n";
   std::cout << "logloss           = " << report.logloss.item<double>() << "\n";
   std::cout << "brier             = " << report.brier.item<double>() << "\n";
+  std::cout << "values            = " << report.values << "\n";
 
   return 0;
 }
@@ -306,6 +313,8 @@ gini              = 0.333333
 average_precision = 0.805556
 logloss           = 0.655089
 brier             = 0.23
+values            = pluss::Series(shape=[5], strides=[1], dtype=float64, platform=cpu, numel=5, contiguous=true)
+data=[0.66666667, 0.33333333, 0.80555556, 0.65508924, 0.23]
 ```
 
 ## See Also

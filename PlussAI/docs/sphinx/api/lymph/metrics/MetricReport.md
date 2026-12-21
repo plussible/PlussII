@@ -59,6 +59,9 @@ Request the metrics you want, then read the matching slot with `.item<double>()`
 
 #include <iostream>
 
+// metrics::classification::report(truth, pred, {...}) returns a MetricReport:
+// a `values` Series aligned to `requested`, plus a named 1-element Series per
+// requested metric (report.accuracy, report.f1, ...).
 int main() {
   namespace lymph = pluss::ai::lymph;
   using pluss::ScalarType;
@@ -95,11 +98,11 @@ Output
 ```text
 requested x values:
   metric[0] = 0.8
-  metric[1] = 0.791667
-  metric[2] = 0.791667
-  metric[3] = 0.791667
+  metric[1] = 0.833333
+  metric[2] = 0.833333
+  metric[3] = 0.833333
 report.accuracy = 0.8
-report.f1       = 0.791667
+report.f1       = 0.833333
 ```
 
 ### From `metrics::regression::report`
@@ -161,6 +164,9 @@ metrics. `requested` tells you which ones you got.
 
 #include <iostream>
 
+// Calling report() with no argument uses the task's default metric set. The
+// returned MetricReport still exposes `requested` (the kinds, in order) aligned
+// with `values`.
 int main() {
   namespace lymph = pluss::ai::lymph;
   using pluss::ScalarType;
@@ -197,9 +203,9 @@ Output
 default classification metrics (5):
   kind 0 = 0.8
   kind 1 = 0.791667
-  kind 2 = 0.791667
-  kind 3 = 0.791667
-  kind 4 = 0.791667
+  kind 2 = 0.833333
+  kind 3 = 0.833333
+  kind 4 = 0.833333
 balanced_accuracy defined? true
 roc_auc defined? false (not in the default set)
 ```

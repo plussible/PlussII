@@ -14,8 +14,8 @@ int main() {
   try {
     const lymph::models::Model& missing = builder.get("tree");
     std::cout << "unexpectedly got a model\n";
-  } catch (const std::exception& err) {
-    std::cout << "get(\"tree\") threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "get(\"tree\") threw: " << err.message() << "\n";
   }
 
   return 0;

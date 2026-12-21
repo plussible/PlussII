@@ -140,15 +140,12 @@ None — `SparseTuneReport` is a plain data holder, read directly.
 
 ## Practical Example
 
-A 4-candidate `regularization_strength` sweep. Three mild-to-moderate
-strengths (`1e-4`, `1e-2`, `1.0`) all reach perfect accuracy and tie for
-`rank = 1`; the fourth (`100.0`) is strong enough that, combined with this
-family's fixed `0.05` learning rate (see
-[`SparseLinearBinaryClassifier`'s Construction section](SparseLinearBinaryClassifier.md#construction)),
-the per-step update overshoots and diverges — that trial's own `status`
-comes back non-ok with a "non-finite objective" message, its `objective`
-is `NaN`, and it lands alone in the shared worst-rank bucket (`rank = 4`).
-The ledger's encoded-params column is then read back directly.
+A 4-candidate sweep scored by `LogLoss`. Three L2 strengths (`1e-4`, `1e-2`,
+`1.0`) are ranked by their cross-validated loss, lowest first; the fourth
+candidate asks for `L1` regularization, which the sparse solvers do not
+provide, so that trial's own `status` comes back non-ok with the refusal
+message, its `objective` is `NaN`, and it lands alone in the worst rank
+(`rank = 4`). The ledger's encoded-params column is then read back directly.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -169,24 +166,34 @@ int main() {
       {12}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
   std::vector<cls::LinearFamilyOptions> candidates{};
-  for (double strength : {1e-4, 1e-2, 1.0, 100.0}) {
-    cls::LinearFamilyOptions opts{};
+  for (double strength : {1e-4, 1e-2, 1.0}) {
+    cls::LinearFamilyOptions opts = cls::sparse_logistic_options();
     opts.regularization = cls::RegularizationKind::L2;
     opts.regularization_strength = strength;
     candidates.push_back(opts);
   }
+  // L1 is not available to the sparse solvers: that trial fails on its own.
+  cls::LinearFamilyOptions l1 = cls::sparse_logistic_options();
+  l1.regularization = cls::RegularizationKind::L1;
+  l1.regularization_strength = 1.0;
+  candidates.push_back(l1);
 
   cls::SplitOptions split{};
   split.plan = cls::CVPlanKind::CrossVal;
   split.folds = 3;
   split.random.seed = 0;
 
-  const cls::SparseTuneReport report = cls::tune_sparse_binary(candidates, x, y, split).value();
+  cls::AssessOptions assess{};
+  assess.metrics = {cls::MetricKind::LogLoss};
+  const cls::SparseTuneReport report =
+      cls::tune_sparse_binary(candidates, x, y, split, {}, assess, cls::MetricKind::LogLoss).value();
   std::cout << "best_index = " << report.best_index << "\n";
   for (std::size_t i = 0; i < report.trials.size(); ++i) {
     std::cout << "trial " << i << ": objective=" << report.trials[i].objective
               << " rank=" << report.objective_rank[i] << "\n";
   }
+  std::cout << "trial 3 status ok = " << std::boolalpha << report.trials[3].status.ok() << "\n";
+  std::cout << "trial 3 message = " << report.trials[3].status.message << "\n";
   std::cout << "ledger.encoded_param_feature_names[2] = " << report.ledger.encoded_param_feature_names[2] << "\n";
   std::cout << "ledger.encoded_params = " << report.ledger.encoded_params << "\n";
 
@@ -198,16 +205,18 @@ Output
 
 ```text
 best_index = 0
-trial 0: objective=1 rank=1
-trial 1: objective=1 rank=1
-trial 2: objective=1 rank=1
+trial 0: objective=0.00342979 rank=1
+trial 1: objective=0.0512638 rank=2
+trial 2: objective=0.503546 rank=3
 trial 3: objective=nan rank=4
+trial 3 status ok = false
+trial 3 message = sparse cross assess fold 1/3 (train=8, test=4): SparseLinearBinaryClassifier supports RegularizationKind::None and RegularizationKind::L2 only.
 ledger.encoded_param_feature_names[2] = linear.regularization_strength_slog
 ledger.encoded_params = pluss::Series(shape=[4,6], strides=[6,1], dtype=float64, platform=cpu, numel=24, contiguous=true)
-data=[[0, 2, ... , 1],
-  [0, 2, ... , 1],
-  [0, 2, ... , 1],
-  [0, 2, ... , 1]]
+data=[[1, 2, ... , 1],
+  [1, 2, ... , 1],
+  [1, 2, ... , 1],
+  [1, 1, ... , 1]]
 ```
 
 ## Changelog

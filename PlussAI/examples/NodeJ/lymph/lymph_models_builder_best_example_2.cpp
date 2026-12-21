@@ -16,8 +16,8 @@ int main() {
   try {
     const lymph::models::Model winner = builder.best();
     std::cout << "unexpectedly returned a winner\n";
-  } catch (const std::exception& err) {
-    std::cout << "best() before benchmark() threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "best() before benchmark() threw: " << err.message() << "\n";
   }
 
   return 0;

@@ -20,10 +20,10 @@ int main() {
   split.folds = 3;
   split.random.seed = 0;
 
-  // objective_metric not among the resolved (default) {Accuracy} set --
+  // objective_metric (RocAuc) not among the resolved (default) {Accuracy} set --
   // every trial fails identically, but the call itself still succeeds.
   const cls::SparseTuneReport report =
-      cls::tune_sparse_binary({cls::LinearFamilyOptions{}}, x, y, split, {}, {}, cls::MetricKind::RocAuc).value();
+      cls::tune_sparse_binary({cls::sparse_logistic_options()}, x, y, split, {}, {}, cls::MetricKind::RocAuc).value();
   std::cout << "call ok, trial[0].status.ok() = " << std::boolalpha << report.trials[0].status.ok() << "\n";
   std::cout << "trial[0].objective (NaN)      = " << report.trials[0].objective << "\n";
   std::cout << "best_index (-1, nothing valid) = " << report.best_index << "\n";

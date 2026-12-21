@@ -14,7 +14,7 @@ int main() {
   model.learn(x, y);
 
   cls::AssessOptions unsupported{};
-  unsupported.metrics = {cls::MetricKind::LogLoss};
+  unsupported.metrics = {cls::MetricKind::Mse};
   const cls::StatusOr<pluss::Series> rejected = model.assess(x, y, unsupported);
   std::cout << "ok = " << std::boolalpha << rejected.ok() << "\n";
   std::cout << "message = \"" << rejected.status().message << "\"\n";

@@ -11,8 +11,10 @@ int main() {
   const pluss::Series y = pluss::make_series(
       {2.0, 4.0, 6.0, 8.0}, {4}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
+  cls::LinearFamilyOptions no_penalty{};
+  no_penalty.regularization = cls::RegularizationKind::None;
   cls::SparseLinearRegressor none;
-  none.learn(x, y);
+  none.learn(x, y, {}, no_penalty);
 
   cls::LinearFamilyOptions l2{};
   l2.regularization = cls::RegularizationKind::L2;

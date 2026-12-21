@@ -53,23 +53,30 @@ takes a fixed `ModelSpec` at construction) or
 `OnlineLinearOptions` at construction), all three sparse estimators take
 **no** constructor arguments at all — a fresh
 [`LinearFamilyOptions`](../families/LinearFamilyOptions.md) is passed to
-each `learn` call instead. Only three of that value's six fields are
-actually read anywhere in this family, and which three differs by class:
+each `learn` call instead. Each estimator fits the same model, to the
+same optimum, as its dense counterpart — [`LinearClassifier`](../estimators.md)
+(logistic) and the dense linear regressor (least squares) — so a sparse fit
+and a dense fit of the same rows give the same coefficients and the same
+predictions and metrics. The fields of that value are used as follows:
 
 | Field | `SparseLinearBinaryClassifier` / `SparseLinearMultiClassifier` | `SparseLinearRegressor` |
 | --- | --- | --- |
-| `regularization` / `regularization_strength` | read (L2 only meaningfully; any other value behaves as no penalty) | read (same) |
-| `objective` | **ignored** — always fits `Logistic` | **ignored** — always fits `LeastSquares`; `RobustLeast` behaves identically |
-| `fit_intercept` | **ignored** — a bias term is always included | **ignored** — same |
-| `elastic_l1_ratio` / `robust_transition` | never read | never read |
+| `regularization` / `regularization_strength` | `None` or `L2`; the penalty is `0.5 * strength` times the squared coefficients, the intercept left out | `None` or `L2`; `strength` is added to the diagonal of the normal equations, the intercept left out |
+| `objective` | must be `Logistic`; any other value is refused | must be `LeastSquares`; any other value is refused |
+| `fit_intercept` | `false` fits through the origin | `false` fits through the origin |
+| `elastic_l1_ratio` / `robust_transition` | not used | not used |
 
-An `objective`/`fit_intercept` you explicitly set and expect to take effect
-silently does nothing here — see each estimator's own page (starting with
-[`SparseLinearBinaryClassifier`'s Construction section](SparseLinearBinaryClassifier.md#construction))
-for the individual proof. This is a genuine, narrower surface than the
-batch `Linear` family offers, not a bug: full-batch gradient descent at a
-fixed `0.05` learning rate is the only solver this family implements, and
-every one of these estimators was built around exactly that one solver.
+Options this family cannot honour are refused with
+`Status::not_implemented` rather than accepted and ignored: `L1` and
+`Elastic` regularization, a non-matching `objective`, and the
+`TrainOptions` fields `sample_weights`, `class_weight`, `calibration`,
+parameter bounds and `balance`. The default `LinearFamilyOptions` value
+names the least-squares objective, so a classifier call that passes its
+own options sets `objective = Logistic` (or starts from
+`sparse_logistic_options()`, which is what the classifiers use when no
+options are passed). Both solvers stop on the same rule as the dense fit:
+the step or the change in loss falls to `options.tolerance`, or
+`options.max_iterations` is reached.
 
 ## No Search Strategy
 

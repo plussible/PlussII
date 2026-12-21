@@ -21,7 +21,7 @@ int main() {
 
   const double diff = (with_default.infer(x).value() - without_intercept_flag.infer(x).value())
                            .abs().amax(0, false).item<double>();
-  std::cout << "max abs diff (fit_intercept ignored) = " << diff << "\n";
+  std::cout << "max abs diff (fit_intercept = false) = " << diff << "\n";
 
   return 0;
 }

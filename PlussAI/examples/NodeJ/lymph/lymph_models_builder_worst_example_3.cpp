@@ -15,8 +15,8 @@ int main() {
   try {
     const lymph::models::Model laggard = builder.worst();
     std::cout << "unexpectedly returned a model\n";
-  } catch (const std::exception& err) {
-    std::cout << "worst() before benchmark() threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "worst() before benchmark() threw: " << err.message() << "\n";
   }
 
   return 0;

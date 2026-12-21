@@ -234,6 +234,7 @@ set(NODEJ_LYMPH_DEMOS
   lymph_workflow_make_example_5
   lymph_workflow_make_example_6
   lymph_workflow_make_example_7
+  lymph_workflow_make_example_8
   lymph_workflow_vs_sklearn_columntransformer_example_1
   lymph_workflow_vs_sklearn_flat_pipeline_example_1
   lymph_workflow_vs_sklearn_custom_transformer_example_1
@@ -262,6 +263,9 @@ set(NODEJ_LYMPH_DEMOS
   lymph_workflow_policy_apply_example_1
   lymph_workflow_policy_apply_example_2
   lymph_workflow_policy_apply_example_3
+  lymph_workflow_policy_kept_example_1
+  lymph_workflow_policy_kept_example_2
+  lymph_workflow_policy_kept_example_3
   lymph_io_save_example_1
   lymph_io_save_example_2
   lymph_io_save_example_3
@@ -370,6 +374,7 @@ set(NODEJ_LYMPH_DEMOS
   lymph_models_builder_best_example_1
   lymph_models_builder_best_example_2
   lymph_models_builder_best_example_3
+  lymph_models_builder_best_example_4
   lymph_models_builder_worst_example_1
   lymph_models_builder_worst_example_2
   lymph_models_builder_worst_example_3

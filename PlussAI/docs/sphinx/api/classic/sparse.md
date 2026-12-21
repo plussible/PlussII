@@ -12,8 +12,8 @@ that train and infer directly on either form without ever densifying. Like
 participate in [`estimators`](estimators.md)/[`compose`](compose.md)/
 [`tune`](tune.md)/[`io`](io.md) the way every other family here does; see
 [`Introduction`](sparse/Introduction.md) for exactly what that means, plus
-the family's own honest limitations (no search-strategy concept, several
-`LinearFamilyOptions` fields silently ignored).
+the family's own honest limitations (no search-strategy concept, and
+`LinearFamilyOptions` fields the solvers cannot honour refused).
 
 ## The Surface
 
@@ -21,9 +21,9 @@ the family's own honest limitations (no search-strategy concept, several
 | --- | --- | --- |
 | [`SparseTripletMatrix`](sparse/SparseTripletMatrix.md) / [`make_sparse_triplet`](sparse/make_sparse_triplet.md) | a validated coordinate-format sparse matrix | building a matrix from raw `(row, column, value)` triples |
 | [`SparseCsrMatrix`](sparse/SparseCsrMatrix.md) / [`sparse_triplet_to_csr`](sparse/make_sparse_triplet.md) | the compressed-row form the learners solve against | reusing the same matrix across several calls without repeating the conversion |
-| [`SparseLinearBinaryClassifier`](sparse/SparseLinearBinaryClassifier.md) | a binary logistic classifier, fit by full-batch gradient descent | your labels are two-valued (or fold cleanly to two extremes) |
-| [`SparseLinearRegressor`](sparse/SparseLinearRegressor.md) | a least-squares regressor, same solver | a continuous target |
-| [`SparseLinearMultiClassifier`](sparse/SparseLinearMultiClassifier.md) | one-vs-rest multiclass on top of the binary classifier's own solver | three or more classes |
+| [`SparseLinearBinaryClassifier`](sparse/SparseLinearBinaryClassifier.md) | a binary logistic classifier, fit to the same optimum as the dense linear classifier | your labels hold exactly two values |
+| [`SparseLinearRegressor`](sparse/SparseLinearRegressor.md) | a least-squares regressor, fit to the same optimum as the dense linear regressor | a continuous target |
+| [`SparseLinearMultiClassifier`](sparse/SparseLinearMultiClassifier.md) | one-vs-rest multiclass on top of the binary classifier's solver | three or more classes |
 | [`cross_assess_sparse`](sparse/cross_assess_sparse.md) | per-fold train **and** test metrics for one `LinearFamilyOptions` | judging one configuration's reliability across folds |
 | [`sweep_sparse`](sparse/sweep_sparse.md) / [`tune_sparse`](sparse/tune_sparse.md) | rank several `LinearFamilyOptions` candidates (presently identical to each other) | choosing a `regularization_strength`, or any other candidate set, by cross-validated score |
 | [`SparseCrossReport`](sparse/SparseCrossReport.md) / [`SparseTuneReport`](sparse/SparseTuneReport.md) | the two result types above | reading fold-by-fold or trial-by-trial detail back out |

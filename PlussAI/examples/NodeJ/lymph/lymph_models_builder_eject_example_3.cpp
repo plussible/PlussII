@@ -14,8 +14,8 @@ int main() {
   try {
     const lymph::models::Model missing = builder.eject("forest");
     std::cout << "unexpectedly ejected a model\n";
-  } catch (const std::exception& err) {
-    std::cout << "eject(\"forest\") threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "eject(\"forest\") threw: " << err.message() << "\n";
   }
 
   std::cout << "size unchanged = " << builder.size() << "\n";

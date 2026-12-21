@@ -26,7 +26,9 @@ unlike [`eject`](eject.md).
 The `const` overload gives a read-only reference for inspection: check
 `task_kind()`, `trained()`, `stage_count()`. The non-`const` overload gives a
 mutable reference, so you can train or reconfigure an entry **in place** without
-the eject/inject round trip (Example 2).
+the eject/inject round trip (Example 2). Because the entry may change through
+that reference, the non-`const` overload also discards a remembered
+[`benchmark`](benchmark.md) result; read through a `const` reference to keep it.
 
 `get` throws on an unknown name. When the name is not a literal in your code,
 call [`has`](has.md) first.
@@ -162,8 +164,8 @@ int main() {
   try {
     const lymph::models::Model& missing = builder.get("tree");
     std::cout << "unexpectedly got a model\n";
-  } catch (const std::exception& err) {
-    std::cout << "get(\"tree\") threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "get(\"tree\") threw: " << err.message() << "\n";
   }
 
   return 0;
@@ -175,6 +177,7 @@ Output
 ```text
 get("tree") threw: lymph::Builder::get: no model registered under "tree".
 ```
+
 
 ## See Also
 

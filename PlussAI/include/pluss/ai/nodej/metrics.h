@@ -218,8 +218,10 @@ StatusOr<double> average_precision(const Series& scores, const Series& labels);
 // matching the model-backed reports path. Regression MetricKinds are rejected.
 // Multiclass math is the macro one-vs-rest average, mirroring
 // classifier assess().
+// `positive_threshold` is the binary cutoff that turns probabilities into the hard labels those metrics score.
 StatusOr<Series> score_metrics(const Series& scores,
                                const Series& labels,
-                               const std::vector<MetricKind>& requested);
+                               const std::vector<MetricKind>& requested,
+                               double positive_threshold = 0.5);
 
 } // namespace pluss::ai::nodej

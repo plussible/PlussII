@@ -158,13 +158,14 @@ Speed parity is not claimed. The slower rows are a work list, not hidden.
   refinement inside the two best cells now follows the grid, giving 5.6e-7.
 - **R2 on a constant truth.** Undefined mathematically. classic and scikit-learn now agree: 1.0 for an exact fit, 0.0 otherwise
   (classic used to return 0 in one code path and an inverted value in another; fixed and covered by tests).
-- **Binary precision, recall and F1.** classic and `lymph` report the mean over both classes; scikit-learn's default for two
-  classes reports the positive class. The positive-class numbers are available directly. See the [lymph report](LYMPH_REPORT.md#conventions-that-differ-from-scikit-learn).
+- **Binary precision, recall and F1.** With two classes classic and `lymph` report the positive class, as scikit-learn does
+  (hard-label metrics used to report the mean over both classes, which made Sensitivity and Specificity identical; fixed).
+  With three or more classes they report the macro average. See the [lymph report](LYMPH_REPORT.md#bugs-found-by-the-audit-all-fixed).
 
 ## 4. What was not measured
 
 Other kernel and linear objectives (hinge, robust, elastic net); regularised fits (the penalty conventions differ between the
-libraries); cross-validation and tuning speed; sparse input; Float32, MPS and CUDA; isolation forest; fit time of the
+libraries); cross-validation and tuning speed; sparse input against scikit-learn (the sparse models equal the dense ones, see the [lymph report](LYMPH_REPORT.md)); Float32, MPS and CUDA; isolation forest; fit time of the
 `lymph` layer over `classic` (its correctness is covered in the [lymph report](LYMPH_REPORT.md), its overhead is unmeasured).
 There is also a [comparison against MATLAB](../benchmarks/CLASSIC_MATLAB_BENCHMARKING.md).
 

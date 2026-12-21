@@ -1,8 +1,10 @@
 # `pluss::ai::classic::SparseLinearBinaryClassifier`
 
-A binary logistic classifier fit directly on a sparse matrix by full-batch
-gradient descent — every `learn` call sees every row on every iteration
-(no per-row stochasticity, no learning-rate schedule; contrast
+A binary logistic classifier fit directly on a sparse matrix. It solves the
+same regularized logistic problem as the dense linear classifier, with
+Newton steps whose linear systems are solved by conjugate gradients from
+products with the sparse matrix, so a sparse fit and a dense fit of the same
+rows reach the same coefficients (contrast
 [`online::OnlineLinearClassifier`](../online/OnlineLinearClassifier.md)'s
 incremental, decaying-rate fit). Unlike every batch estimator under
 [`estimators`](../estimators.md), it takes no `ModelSpec` and is
@@ -62,19 +64,21 @@ there are no options fixed at construction the way
 [`online::OnlineLinearClassifier`](../online/OnlineLinearClassifier.md)'s
 constructor takes an
 [`OnlineLinearOptions`](../online/OnlineLinearOptions.md). Every `learn`
-call supplies its own `LinearFamilyOptions` instead, and only **three**
-of that value's fields are actually read here:
+call supplies its own `LinearFamilyOptions` instead. When none is passed,
+`sparse_logistic_options()` is used: the logistic objective with the default
+L2 penalty. Three of its fields are used:
 
-- `regularization` / `regularization_strength` — an L2 penalty (see
-  [Example 5](#example-5)); any other `RegularizationKind` is silently
-  treated as no penalty at all, never rejected.
-- `objective` — **read but ignored.** This class always fits a `Logistic`
-  model regardless of what `objective` is set to; no error, no different
-  behavior — see [Example 3](#example-3).
-- `fit_intercept` — **also ignored.** A bias term is always included; see
-  [Example 4](#example-4).
+- `regularization` / `regularization_strength` — `None` or an L2 penalty on
+  the non-intercept coefficients (see [Example 5](#example-5)). `L1` and
+  `Elastic` are refused with `Status::not_implemented`.
+- `objective` — must be `Logistic`. Any other value is refused with
+  `Status::not_implemented` (see [Example 3](#example-3)).
+- `fit_intercept` — `false` fits the model through the origin, exactly as
+  the dense classifier does (see [Example 4](#example-4)).
 
-`elastic_l1_ratio` and `robust_transition` are never read at all.
+`elastic_l1_ratio` and `robust_transition` are not used. The `TrainOptions`
+fields `sample_weights`, `class_weight`, `calibration`, parameter bounds and
+`balance` are refused with `Status::not_implemented`.
 
 ## State
 
@@ -92,48 +96,47 @@ through `infer`/`infer_scores`/`assess`/`dump_state`.
 ## Methods
 
 `learn(x, y, options = {}, linear_options = {})`
-: Fits by full-batch gradient descent at a fixed learning rate of `0.05`
-  (not configurable), running up to `options.max_iterations` steps and
-  stopping early once successive losses differ by no more than
-  `options.tolerance`. `y` need not hold exactly two values: `learn` maps
-  every row to whichever of `y`'s own minimum or maximum value it is
-  closer to (a tie goes to the maximum) — so a third, in-between label
-  value is silently folded into whichever side it is nearer, not
-  rejected. Only `y`'s minimum and maximum need differ at all — see
-  [Example 6](#example-6). `options.max_iterations` must be `> 0` and
-  `options.tolerance` must be `> 0` (both stricter than
-  [`TrainOptions`](../core/TrainOptions.md)'s own defaults, which already
-  satisfy this). Resets all fitted state — a second `learn` call discards
-  the first fit entirely.
+: Minimizes the mean logistic loss plus `0.5 * regularization_strength`
+  times the squared non-intercept coefficients, from zero coefficients, by
+  Newton steps. It runs up to `options.max_iterations` steps and stops once
+  the largest coefficient change or the change in the objective is no more
+  than `options.tolerance`. `y` must hold exactly two distinct values: the
+  smaller is the negative class and the larger the positive class, and
+  predictions carry those original values in `y`'s own dtype — see
+  [Example 6](#example-6). A `y` with one value, or with three or more, is
+  refused (use [`SparseLinearMultiClassifier`](SparseLinearMultiClassifier.md)
+  for more than two). `options.max_iterations` must be `> 0` and
+  `options.tolerance` must be `> 0`. Resets all fitted state — a second
+  `learn` call discards the first fit entirely.
 
 `infer_scores(x)`
 : The raw linear score (`bias + weights · x`, no sigmoid) for each row —
   unbounded, not a probability.
 
 `infer(x, options = {})`
-: `sigmoid(score) >= options.positive_threshold`, mapped to `1.0`/`0.0`.
-  **`options.positive_threshold` must be strictly inside `(0, 1)`** —
-  exactly `0.0` or `1.0` is rejected outright, stricter than
-  [`InferOptions`](../core/InferOptions.md)'s own documented range. See
-  [Example 7](#example-7).
+: The positive class value where `sigmoid(score) >= options.positive_threshold`,
+  otherwise the negative class value, in the dtype `y` had at `learn`.
+  `options.positive_threshold` must lie in `[0, 1]`; a value outside that
+  range is rejected. See [Example 7](#example-7).
 
 `assess(x, y, options = {})`
-: Thresholds `y` itself at exactly `0.0` (`y > 0.0` counts as the
-  positive class) — a **different**, simpler convention than `learn`'s
-  own nearest-extreme mapping; the two can disagree on the same `y` — see
-  [Example 7](#example-7). `options.metrics` empty (the default)
-  requests `{Accuracy}`. Supports `Accuracy`, `BalancedAccuracy`,
-  `Precision`, `Recall`/`Sensitivity`, `F1`, `Specificity`,
-  `GeometricMean`, `BalanceQuality`, `LogLoss`, `Brier`, `Mcc`,
-  `CohenKappa` — every other `MetricKind` is rejected with
-  `Status::not_implemented`, not `Status::invalid_argument` — see
-  [Example 10](#example-10).
+: Scores the predictions against `y`, which must hold exactly the two
+  values seen at `learn` (the larger is the positive class); any other
+  value is rejected. The metrics are the ones the dense classifier's `assess`
+  computes, from the same probabilities, with `Precision`, `Recall`,
+  `Sensitivity`, `F1`, `Specificity`, `GeometricMean` and `BalanceQuality`
+  taken for the positive class. `options.positive_threshold` sets the
+  cut. `options.metrics` empty (the default) requests `{Accuracy}`. A
+  regression metric is rejected with `Status::invalid_argument` — see
+  [Example 10](#example-10). `options.sample_weights` is not used and is
+  refused with `Status::not_implemented`.
 
 `loss_history()`
-: The loss after each gradient iteration of the last `learn` call, in order. Its length is the number of iterations the fit took, which is less than `options.max_iterations` when the tolerance stopped it early. Empty before `learn` and after a failed `learn`. See [Example 11](#example-11).
+: The objective after each Newton step of the last `learn` call, in order. Its length is the number of steps the fit took, which is less than `options.max_iterations` when the tolerance stopped it early. Empty before `learn` and after a failed `learn`. See [Example 11](#example-11).
 
 `dump_state()` / `load_state(state)`
-: `[metadata, weights]` — `metadata` is `[trained flag, feature_count]`;
+: `[metadata, weights]` — `metadata` is `[trained flag, feature_count,
+  negative label, positive label, label dtype]`;
   `weights` is the bias-plus-coefficient vector, length
   `feature_count() + 1`. See [Example 9](#example-9) for a round trip.
 
@@ -142,20 +145,24 @@ through `infer`/`infer_scores`/`assess`/`dump_state`.
 - `learn`: `options.max_iterations <= 0` or `options.tolerance <= 0` —
   `Status::invalid_argument`.
 - `learn`: `y` undefined, its length not matching the row count, non-finite,
-  or its minimum equal to its maximum (only one effective class) —
+  or not holding exactly two distinct values —
   `Status::invalid_argument` / `Status::shape_mismatch`.
+- `learn`: `linear_options.objective` other than `Logistic`, `L1` or
+  `Elastic` regularization, or a `TrainOptions` field this class does not
+  use (`sample_weights`, `class_weight`, `calibration`, parameter bounds,
+  `balance`) — `Status::not_implemented`.
 - `learn`: the fit diverges (non-finite loss or coefficients, typically
   from ill-conditioned data) — `Status::numerical_failure`.
 - `infer_scores` / `infer` / `assess`: called before a successful `learn`
   — `Status::precondition`.
 - `infer_scores` / `infer` / `assess`: the matrix's column count does not
   match `feature_count()` — `Status::shape_mismatch`.
-- `infer`: `options.positive_threshold` not strictly inside `(0, 1)` —
+- `infer`: `options.positive_threshold` outside `[0, 1]` —
   `Status::invalid_argument`.
-- `assess`: `y` undefined, or its length not matching the row count —
+- `assess`: `y` undefined, its length not matching the row count, holding a
+  value `learn` did not see, or a regression metric requested —
   `Status::invalid_argument` / `Status::shape_mismatch`.
-- `assess`: a requested `MetricKind` this class does not support —
-  `Status::not_implemented`.
+- `assess`: `options.sample_weights` set — `Status::not_implemented`.
 - `load_state`: fewer than 2 tensors, or a coefficient-vector length that
   does not match the stored `feature_count` — `Status::invalid_argument` /
   `Status::shape_mismatch`.
@@ -164,12 +171,12 @@ through `infer`/`infer_scores`/`assess`/`dump_state`.
 
 The full `learn`/`infer_scores`/`infer`/`assess` lifecycle, the
 `SparseCsrMatrix` overload proven identical to the `SparseTripletMatrix`
-one, `objective` and `fit_intercept` both proven to have zero effect, L2
-regularization actually shrinking the fit, the nearest-extreme label
-mapping on a three-valued `y`, `infer`'s `positive_threshold` range check
-alongside `assess`'s different label convention, an error roundup, a
-`dump_state`/`load_state` round trip, and the unsupported-metric
-rejection.
+one, an `objective` the class cannot fit being refused, `fit_intercept`
+changing the fit, L2 regularization shrinking the fit and `L1` being
+refused, labels that are not `0` and `1` coming back as they were given,
+`infer`'s `positive_threshold` range check, an error roundup, a
+`dump_state`/`load_state` round trip, and a regression metric being
+refused.
 
 ### Example 1
 
@@ -212,12 +219,13 @@ learn ok = true
 trained()      = true
 feature_count() = 2
 infer_scores = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
-data=[2.7513019, 5.5026037, -2.7513019, -5.5026037]
+data=[10.103888, 20.207777, -10.103888, -20.207777]
 infer        = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
 data=[1, 1, 0, 0]
 assess (Accuracy) = pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
 data=[1]
 ```
+
 
 ### Example 2
 
@@ -260,9 +268,7 @@ max abs diff between the two forms = 0
 
 ### Example 3
 
-`linear_options.objective` set to `LeastSquares` (a regression-only
-value) has no effect at all — the fit is identical to the default
-`Logistic`.
+`linear_options.objective` set to `LeastSquares` (a regression value) is refused, and so is `Hinge`: this class fits the logistic objective only.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -278,17 +284,17 @@ int main() {
   const pluss::Series y = pluss::make_series(
       {1.0, 1.0, 0.0, 0.0}, {4}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
-  cls::SparseLinearBinaryClassifier default_objective;
-  default_objective.learn(x, y);
+  cls::SparseLinearBinaryClassifier model;
+  cls::LinearFamilyOptions wrong_objective{};
+  wrong_objective.objective = cls::LinearObjective::LeastSquares;
+  const cls::Status refused = model.learn(x, y, {}, wrong_objective);
+  std::cout << "LeastSquares ok = " << std::boolalpha << refused.ok() << "\n";
+  std::cout << "message = " << refused.message << "\n";
 
-  cls::LinearFamilyOptions weird{};
-  weird.objective = cls::LinearObjective::LeastSquares;
-  cls::SparseLinearBinaryClassifier odd_objective;
-  odd_objective.learn(x, y, {}, weird);
-
-  const double diff = (default_objective.infer_scores(x).value() - odd_objective.infer_scores(x).value())
-                           .abs().amax(0, false).item<double>();
-  std::cout << "max abs diff (objective ignored) = " << diff << "\n";
+  cls::LinearFamilyOptions hinge = cls::sparse_logistic_options();
+  hinge.objective = cls::LinearObjective::Hinge;
+  const cls::Status hinge_status = model.learn(x, y, {}, hinge);
+  std::cout << "Hinge ok = " << hinge_status.ok() << "\n";
 
   return 0;
 }
@@ -297,13 +303,15 @@ int main() {
 Output
 
 ```text
-max abs diff (objective ignored) = 0
+LeastSquares ok = false
+message = SparseLinearBinaryClassifier supports LinearObjective::Logistic only.
+Hinge ok = false
 ```
+
 
 ### Example 4
 
-`linear_options.fit_intercept = false` also has no effect — a bias term
-is always fit regardless.
+`linear_options.fit_intercept = false` fits through the origin, so the scores differ from the default fit; the difference printed here is the largest gap between the two sets of scores.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -319,17 +327,17 @@ int main() {
   const pluss::Series y = pluss::make_series(
       {1.0, 1.0, 0.0, 0.0}, {4}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
-  cls::SparseLinearBinaryClassifier with_default;
-  with_default.learn(x, y);
+  cls::SparseLinearBinaryClassifier with_intercept;
+  with_intercept.learn(x, y);
 
-  cls::LinearFamilyOptions no_intercept{};
+  cls::LinearFamilyOptions no_intercept = cls::sparse_logistic_options();
   no_intercept.fit_intercept = false;
-  cls::SparseLinearBinaryClassifier without_intercept_flag;
-  without_intercept_flag.learn(x, y, {}, no_intercept);
+  cls::SparseLinearBinaryClassifier without_intercept;
+  without_intercept.learn(x, y, {}, no_intercept);
 
-  const double diff = (with_default.infer_scores(x).value() - without_intercept_flag.infer_scores(x).value())
+  const double diff = (with_intercept.infer_scores(x).value() - without_intercept.infer_scores(x).value())
                            .abs().amax(0, false).item<double>();
-  std::cout << "max abs diff (fit_intercept ignored) = " << diff << "\n";
+  std::cout << "max abs diff (fit_intercept = false) = " << diff << "\n";
 
   return 0;
 }
@@ -338,13 +346,13 @@ int main() {
 Output
 
 ```text
-max abs diff (fit_intercept ignored) = 0
+max abs diff (fit_intercept = false) = 2.41229e-12
 ```
+
 
 ### Example 5
 
-`regularization = L2` genuinely shrinks the fitted weights toward zero,
-unlike `objective`/`fit_intercept` above.
+`regularization = L2` shrinks the fitted weights toward zero, `None` leaves the penalty out, and `L1` is refused.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -360,17 +368,25 @@ int main() {
   const pluss::Series y = pluss::make_series(
       {1.0, 1.0, 0.0, 0.0}, {4}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
+  cls::LinearFamilyOptions no_penalty = cls::sparse_logistic_options();
+  no_penalty.regularization = cls::RegularizationKind::None;
   cls::SparseLinearBinaryClassifier none;
-  none.learn(x, y);
+  none.learn(x, y, {}, no_penalty);
 
-  cls::LinearFamilyOptions l2{};
+  cls::LinearFamilyOptions l2 = cls::sparse_logistic_options();
   l2.regularization = cls::RegularizationKind::L2;
   l2.regularization_strength = 1.0;
   cls::SparseLinearBinaryClassifier regularized;
   regularized.learn(x, y, {}, l2);
 
-  std::cout << "score(row 0), no penalty = " << none.infer_scores(x).value() << "\n";
-  std::cout << "score(row 0), L2 penalty = " << regularized.infer_scores(x).value() << "\n";
+  std::cout << "scores, no penalty = " << none.infer_scores(x).value() << "\n";
+  std::cout << "scores, L2 penalty = " << regularized.infer_scores(x).value() << "\n";
+
+  cls::LinearFamilyOptions l1 = cls::sparse_logistic_options();
+  l1.regularization = cls::RegularizationKind::L1;
+  l1.regularization_strength = 1.0;
+  const cls::Status l1_status = regularized.learn(x, y, {}, l1);
+  std::cout << "L1 ok = " << std::boolalpha << l1_status.ok() << "\n";
 
   return 0;
 }
@@ -379,18 +395,17 @@ int main() {
 Output
 
 ```text
-score(row 0), no penalty = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
-data=[2.7513019, 5.5026037, -2.7513019, -5.5026037]
-score(row 0), L2 penalty = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
-data=[0.28724149, 0.57448298, -0.28724149, -0.57448298]
+scores, no penalty = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
+data=[13.82279, 27.645584, -13.82279, -27.645575]
+scores, L2 penalty = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
+data=[0.28726461, 0.57452922, -0.28726461, -0.57452922]
+L1 ok = false
 ```
+
 
 ### Example 6
 
-`y` holding three distinct values: `learn` maps each row to whichever of
-`y`'s minimum (`0.0`) or maximum (`5.0`) it lands closer to — the
-in-between value `1.0` (distance `1` to the minimum, `4` to the maximum)
-folds into the "negative" (minimum) class rather than being rejected.
+`y` holding the two values `0.0` and `5.0`: the larger is the positive class and predictions come back as `0` and `5`, not `0` and `1`. A `y` with three distinct values is refused.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -403,15 +418,20 @@ int main() {
 
   const cls::SparseTripletMatrix x = cls::make_sparse_triplet(
       3, 1, {0, 1, 2}, {0, 0, 0}, {1.0, 2.0, 3.0}).value();
-  const pluss::Series y = pluss::make_series(
-      {0.0, 1.0, 5.0}, {3}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
+  const pluss::Series two_class = pluss::make_series(
+      {0.0, 5.0, 5.0}, {3}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
   cls::SparseLinearBinaryClassifier model;
-  const cls::Status learned = model.learn(x, y);
+  const cls::Status learned = model.learn(x, two_class);
   std::cout << "learn ok = " << std::boolalpha << learned.ok() << "\n";
-  // row 1 (y=1.0) was folded into the same class as row 0 (y=0.0) at fit
-  // time -- both should score on the same side.
+  // Predictions carry the label values that were learned, here 0 and 5.
   std::cout << "infer = " << model.infer(x).value() << "\n";
+
+  const pluss::Series three_class = pluss::make_series(
+      {0.0, 1.0, 5.0}, {3}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
+  const cls::Status refused = model.learn(x, three_class);
+  std::cout << "three labels ok = " << refused.ok() << "\n";
+  std::cout << "message = " << refused.message << "\n";
 
   return 0;
 }
@@ -422,17 +442,15 @@ Output
 ```text
 learn ok = true
 infer = pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
-data=[0, 0, 1]
+data=[0, 5, 5]
+three labels ok = false
+message = SparseLinearBinaryClassifier requires exactly two distinct label classes.
 ```
+
 
 ### Example 7
 
-`infer`'s `positive_threshold` must be strictly inside `(0, 1)` — exactly
-`1.0` is rejected. Separately, `assess`'s own label convention
-(`y > 0.0`) can disagree with `learn`'s nearest-extreme mapping on the
-same `y`: a small positive value below `learn`'s own midpoint is folded
-into the "negative" class at fit time, but `assess` always counts it as
-positive.
+`infer`'s `positive_threshold` must lie in `[0, 1]`, so `1.5` is rejected. `assess` scores against the same two labels `learn` saw, with the larger label (`5`) as the positive class.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -446,20 +464,20 @@ int main() {
   const cls::SparseTripletMatrix x = cls::make_sparse_triplet(
       3, 1, {0, 1, 2}, {0, 0, 0}, {1.0, 2.0, 3.0}).value();
   const pluss::Series y = pluss::make_series(
-      {0.0, 1.0, 5.0}, {3}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
+      {0.0, 5.0, 5.0}, {3}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
   cls::SparseLinearBinaryClassifier model;
   model.learn(x, y);
 
   cls::InferOptions bad_threshold{};
-  bad_threshold.positive_threshold = 1.0;
+  bad_threshold.positive_threshold = 1.5;
   const cls::StatusOr<pluss::Series> rejected = model.infer(x, bad_threshold);
-  std::cout << "positive_threshold=1.0 ok = " << std::boolalpha << rejected.ok() << "\n";
+  std::cout << "positive_threshold=1.5 ok = " << std::boolalpha << rejected.ok() << "\n";
 
-  // assess's own convention: y=1.0 counts as positive (y > 0.0) even
-  // though learn() folded it into the negative class above.
+  // assess scores against the same two labels that learn() saw: the larger
+  // label (5) is the positive class.
   cls::AssessOptions recall_only{};
   recall_only.metrics = {cls::MetricKind::Recall};
-  std::cout << "assess Recall (y=1.0 treated as positive) = " << model.assess(x, y, recall_only).value() << "\n";
+  std::cout << "assess Recall = " << model.assess(x, y, recall_only).value() << "\n";
 
   return 0;
 }
@@ -468,10 +486,11 @@ int main() {
 Output
 
 ```text
-positive_threshold=1.0 ok = false
-assess Recall (y=1.0 treated as positive) = pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
-data=[0.5]
+positive_threshold=1.5 ok = false
+assess Recall = pluss::Series(shape=[1], strides=[1], dtype=float64, platform=cpu, numel=1, contiguous=true)
+data=[1]
 ```
+
 
 ### Example 8
 
@@ -570,9 +589,7 @@ max abs diff after restore = 0
 
 ### Example 10
 
-An unsupported metric (`RocAuc`, which needs a full score sweep this
-class does not keep) is rejected with `Status::not_implemented`, not
-`Status::invalid_argument`.
+A regression metric (`Mse`) requested from a classifier is rejected with `Status::invalid_argument`.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -591,7 +608,7 @@ int main() {
   model.learn(x, y);
 
   cls::AssessOptions unsupported{};
-  unsupported.metrics = {cls::MetricKind::RocAuc};
+  unsupported.metrics = {cls::MetricKind::Mse};
   const cls::StatusOr<pluss::Series> rejected = model.assess(x, y, unsupported);
   std::cout << "ok = " << std::boolalpha << rejected.ok() << "\n";
   std::cout << "status code = " << static_cast<int>(rejected.status().code) << "\n";
@@ -605,9 +622,10 @@ Output
 
 ```text
 ok = false
-status code = 4
-message = "SparseLinearBinaryClassifier::assess supports hard-label / LogLoss / Brier / Mcc / CohenKappa metrics (Gini / AveragePrecision need a dense classifier's score sweep)."
+status code = 1
+message = "score_metrics: regression metric requested on a classification score/label pair."
 ```
+
 
 ### Example 11
 
@@ -642,10 +660,10 @@ int main() {
 Output
 
 ```text
-steps = 1000
-first loss = 0.693147
-last loss = 0.0330077
-midpoint loss = 0.0598433
+steps = 12
+first loss = 0.175062
+last loss = 0.000122549
+midpoint loss = 0.000597373
 ```
 
 ## Changelog
@@ -653,6 +671,7 @@ midpoint loss = 0.0598433
 - **0.1** — constructor, `trained`/`feature_count`, `learn`/`infer_scores`/
   `infer`/`assess` (`SparseTripletMatrix` and `SparseCsrMatrix` overloads),
   `dump_state`/`load_state`.
+
 
 ## See Also
 

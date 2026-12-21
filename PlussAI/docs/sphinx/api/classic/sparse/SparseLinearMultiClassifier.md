@@ -1,9 +1,10 @@
 # `pluss::ai::classic::SparseLinearMultiClassifier`
 
 A one-vs-rest multiclass classifier fit directly on a sparse matrix —
-fits one [`SparseLinearBinaryClassifier`](SparseLinearBinaryClassifier.md)-style
-logistic model per distinct class in `y`, predicts by the highest raw
-score across them. Shares the same no-constructor-options,
+fits one [`SparseLinearBinaryClassifier`](SparseLinearBinaryClassifier.md)
+logistic model per distinct class in `y` (each class against the rest, to
+the same optimum the dense linear classifier reaches), predicts by the
+highest raw score across them. Shares the same no-constructor-options,
 per-`learn`-call `LinearFamilyOptions` shape as
 [`SparseLinearBinaryClassifier`](SparseLinearBinaryClassifier.md) /
 [`SparseLinearRegressor`](SparseLinearRegressor.md).
@@ -49,12 +50,11 @@ classic::Status classic::SparseLinearMultiClassifier::load_state(
 ## Construction
 
 `SparseLinearMultiClassifier()` takes no arguments; `LinearFamilyOptions`
-is supplied fresh per `learn` call, with the same three-fields-matter
-contract as
+is supplied fresh per `learn` call, with the same contract as
 [`SparseLinearBinaryClassifier`](SparseLinearBinaryClassifier.md#construction) —
 `regularization`/`regularization_strength` apply to every per-class fit;
-`objective` (always `Logistic` per class, regardless of what is set) and
-`fit_intercept` (always included) are both ignored.
+`objective` must be `Logistic` and `fit_intercept` is honoured; options the
+family cannot use are refused with `Status::not_implemented`.
 
 ## State
 
@@ -64,11 +64,11 @@ contract as
 `learn`/`load_state`.
 
 `class_count()` — `std::int64_t` — how many distinct values `learn` found
-in `y` — **unlike**
-[`SparseLinearBinaryClassifier::learn`](SparseLinearBinaryClassifier.md#methods),
-which tolerates any number of distinct `y` values by folding them toward
-two extremes, this class fits one model per distinct value found, however
-many there are (at least two — see `## Errors`).
+in `y` — one model per distinct value found, however many there are (at
+least two — see `## Errors`). A `y` with exactly two values is a two-class
+problem here too; use
+[`SparseLinearBinaryClassifier`](SparseLinearBinaryClassifier.md) when the
+positive class matters.
 
 ## Methods
 
@@ -88,31 +88,28 @@ many there are (at least two — see `## Errors`).
 
 `infer(x)`
 : The class value (not an index) whose column had the highest score per
-  row — a tie keeps the **first** (lowest sorted) class value among the
-  tied scores.
+  row, in the dtype `y` had at `learn` — a tie keeps the **first** (lowest
+  sorted) class value among the tied scores.
 
 `assess(x, y, options = {})`
 : `y` must contain only values `learn` actually saw — a genuinely new
-  class fails outright (`Status::invalid_argument`), unlike
-  [`SparseLinearBinaryClassifier::assess`](SparseLinearBinaryClassifier.md#methods)'s
-  looser `y > 0.0` convention. `options.metrics` empty (the default)
-  requests `{Accuracy}`. Supports `Accuracy`, `BalancedAccuracy`,
-  `Precision`, `Recall`/`Sensitivity`, `F1`, `Specificity`,
-  `GeometricMean`, `BalanceQuality`, `Mcc`, `CohenKappa` — every value is
-  the **macro** (unweighted per-class) average; there is no micro/weighted
-  option the way
-  [`ClassReportOptions`](../metrics/ClassReportOptions.md) offers.
-  `BalancedAccuracy`, `Recall`, and `Sensitivity` are therefore always
-  identical here (all three read the same macro-recall value) — see
-  [Example 5](#example-5). `LogLoss`/`Brier` are not supported at all
-  (only the binary classifier computes them); requesting them, or
-  `RocAuc`/`Gini`/`AveragePrecision`, fails with `Status::not_implemented`.
+  class fails outright (`Status::invalid_argument`) — see
+  [Example 3](#example-3). The metrics are the ones the dense multiclass
+  classifier's `assess` computes, from the softmax of the one-vs-rest
+  scores; the per-class values are averaged unweighted (macro).
+  `options.metrics` empty (the default) requests `{Accuracy}`.
+  `BalancedAccuracy`, `Recall`, and `Sensitivity` are identical here
+  (all three read the same macro-recall value) — see
+  [Example 5](#example-5). A regression metric is rejected with
+  `Status::invalid_argument` — see [Example 6](#example-6).
+  `options.sample_weights` is refused with `Status::not_implemented`.
 
 `loss_history()`
-: The loss after each gradient iteration of the last `learn` call. For more than two classes the fit trains one binary model per class, so the history lists each class's iterations in class order. Empty before `learn`.
+: The objective after each Newton step of the last `learn` call. For more than two classes the fit trains one binary model per class, so the history lists each class's iterations in class order. Empty before `learn`.
 
 `dump_state()` / `load_state(state)`
-: `[metadata, class_values, weights]` — **three** tensors, one more than
+: `[metadata, class_values, weights]` — `metadata` is `[trained flag,
+  feature_count, label dtype]`; — **three** tensors, one more than
   [`SparseLinearBinaryClassifier`'s two](SparseLinearBinaryClassifier.md#methods) —
   `class_values` is the sorted class list; `weights` is every class's
   bias-plus-coefficient block, flattened back to back in that same order.
@@ -125,15 +122,16 @@ many there are (at least two — see `## Errors`).
   non-finite, or fewer than two distinct values — `Status::invalid_argument` /
   `Status::shape_mismatch`.
 - `learn`: any per-class fit diverges — `Status::numerical_failure`.
+- `learn`: an unsupported `objective`, regularization or `TrainOptions`
+  field — `Status::not_implemented`.
 - `infer_scores` / `infer` / `assess`: called before a successful `learn`
   — `Status::precondition`.
 - `infer_scores` / `infer` / `assess`: the matrix's column count does not
   match `feature_count()` — `Status::shape_mismatch`.
-- `assess`: `y` undefined, its length not matching the row count, or
-  containing a value `learn` never saw — `Status::invalid_argument` /
-  `Status::shape_mismatch`.
-- `assess`: a requested `MetricKind` this class does not support —
-  `Status::not_implemented`.
+- `assess`: `y` undefined, its length not matching the row count,
+  containing a value `learn` never saw, or a regression metric requested —
+  `Status::invalid_argument` / `Status::shape_mismatch`.
+- `assess`: `options.sample_weights` set — `Status::not_implemented`.
 - `load_state`: fewer than 3 tensors, fewer than two class values, or a
   weight-vector length mismatch — `Status::invalid_argument` /
   `Status::shape_mismatch`.
@@ -143,7 +141,8 @@ many there are (at least two — see `## Errors`).
 The full lifecycle across three classes, the `SparseCsrMatrix` overload
 proven identical, `assess`'s strict unseen-class rejection, the
 `BalancedAccuracy`/`Recall`/`Sensitivity` equivalence, a `dump_state`/
-`load_state` round trip, and an unsupported-metric rejection.
+`load_state` round trip, a regression metric being refused, and the loss
+history.
 
 ### Example 1
 
@@ -257,8 +256,9 @@ Output
 
 ```text
 ok = false
-message = "SparseLinearMultiClassifier::assess labels must match classes observed at learn()."
+message = "SparseLinearMultiClassifier::assess class labels must match classes seen during learn()."
 ```
+
 
 ### Example 4
 
@@ -342,8 +342,7 @@ data=[1, 1, 1]
 
 ### Example 6
 
-`LogLoss` (only the binary classifier computes it) is rejected with
-`Status::not_implemented`.
+A regression metric (`Mse`) requested from the classifier is rejected with `Status::invalid_argument`.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -362,7 +361,7 @@ int main() {
   model.learn(x, y);
 
   cls::AssessOptions unsupported{};
-  unsupported.metrics = {cls::MetricKind::LogLoss};
+  unsupported.metrics = {cls::MetricKind::Mse};
   const cls::StatusOr<pluss::Series> rejected = model.assess(x, y, unsupported);
   std::cout << "ok = " << std::boolalpha << rejected.ok() << "\n";
   std::cout << "message = \"" << rejected.status().message << "\"\n";
@@ -375,8 +374,9 @@ Output
 
 ```text
 ok = false
-message = "SparseLinearMultiClassifier::assess supports hard-label / Mcc / CohenKappa multiclass classification metrics (Gini / AveragePrecision / Brier need a dense classifier)."
+message = "score_metrics: regression metric requested on a classification score/label pair."
 ```
+
 
 ### Example 7
 
@@ -411,10 +411,10 @@ int main() {
 Output
 
 ```text
-steps = 2271
-first loss = 0.693147
-last loss = 0.623595
-midpoint loss = 0.434218
+steps = 26
+first loss = 0.315671
+last loss = 0.623551
+midpoint loss = 0.325877
 ```
 
 ## Changelog
@@ -422,6 +422,7 @@ midpoint loss = 0.434218
 - **0.1** — constructor, `trained`/`feature_count`/`class_count`,
   `learn`/`infer_scores`/`infer`/`assess` (`SparseTripletMatrix` and
   `SparseCsrMatrix` overloads), `dump_state`/`load_state`.
+
 
 ## See Also
 

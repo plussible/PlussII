@@ -16,8 +16,8 @@ int main() {
   // caught at once.
   try {
     builder.inject("tree", lymph::models::logistic_regression());
-  } catch (const std::exception& err) {
-    std::cout << "second inject(\"tree\") threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "second inject(\"tree\") threw: " << err.message() << "\n";
   }
 
   // The deliberate way to replace an entry: eject the old one, then inject.

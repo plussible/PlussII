@@ -4544,7 +4544,8 @@ private:
 
 StatusOr<Series> score_metrics(const Series& scores,
                                const Series& labels,
-                               const std::vector<MetricKind>& requested) {
+                               const std::vector<MetricKind>& requested,
+                               double positive_threshold) {
   for (MetricKind metric : requested) {
     if (metric == MetricKind::Mse || metric == MetricKind::Rmse || metric == MetricKind::Mae ||
         metric == MetricKind::R2 || metric == MetricKind::QuantileLoss) {
@@ -4563,7 +4564,7 @@ StatusOr<Series> score_metrics(const Series& scores,
     const Series y01 = labels.to(platform, wide_on(platform)).reshape({n});
     // Hard-label metrics (F1, Mcc, ...) score a 0.5-threshold prediction -- the
     // same cutoff the model-backed reports path applies by default.
-    const Series pred01 = widen(p.ge(0.5));
+    const Series pred01 = widen(p.ge(positive_threshold));
     return classification_metrics(y01, pred01, p, requested);
   }
 

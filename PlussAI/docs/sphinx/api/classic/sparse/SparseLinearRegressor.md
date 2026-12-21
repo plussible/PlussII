@@ -1,7 +1,10 @@
 # `pluss::ai::classic::SparseLinearRegressor`
 
-A linear regressor fit directly on a sparse matrix by full-batch gradient
-descent — the regression counterpart to
+A linear regressor fit directly on a sparse matrix. It solves the same
+(optionally ridge-penalized) least-squares problem as the dense linear
+regressor, by conjugate gradients on the normal equations using only products
+with the sparse matrix, so a sparse fit and a dense fit of the same rows
+reach the same coefficients — the regression counterpart to
 [`SparseLinearBinaryClassifier`](SparseLinearBinaryClassifier.md), sharing
 the same shape (no constructor options, a fresh
 [`LinearFamilyOptions`](../families/LinearFamilyOptions.md) per `learn`
@@ -44,17 +47,24 @@ classic::Status classic::SparseLinearRegressor::load_state(
 ## Construction
 
 `SparseLinearRegressor()` takes no arguments; `LinearFamilyOptions` is
-supplied fresh per `learn` call, and again only `regularization`/
-`regularization_strength` are actually read:
+supplied fresh per `learn` call:
 
-- `objective` — **read but ignored, always.** This class only ever fits
-  plain least squares — **`LinearObjective::RobustLeast` is not
-  available here at all**, unlike the batch `Linear` family and
-  [`OnlineLinearRegressor`](../online/OnlineLinearRegressor.md), both of
-  which support it. See [Example 3](#example-3).
-- `fit_intercept` — ignored; a bias term is always fit. See
+- `regularization` / `regularization_strength` — `None` or an L2 penalty
+  added to the diagonal of the normal equations for every coefficient
+  except the intercept (see [Example 5](#example-5)). `L1` and `Elastic`
+  are refused with `Status::not_implemented`.
+- `objective` — must be `LeastSquares`. `LinearObjective::RobustLeast` and
+  every other value are refused with `Status::not_implemented`, unlike the
+  batch `Linear` family and
+  [`OnlineLinearRegressor`](../online/OnlineLinearRegressor.md), which
+  support the robust objective. See [Example 3](#example-3).
+- `fit_intercept` — `false` fits through the origin. See
   [Example 4](#example-4).
-- `elastic_l1_ratio` / `robust_transition` — never read.
+- `elastic_l1_ratio` / `robust_transition` — not used.
+
+The default `LinearFamilyOptions` already carries a small L2 penalty
+(`1e-6`), so a fit that should have no penalty sets
+`regularization = RegularizationKind::None`.
 
 ## State
 
@@ -66,10 +76,10 @@ supplied fresh per `learn` call, and again only `regularization`/
 ## Methods
 
 `learn(x, y, options = {}, linear_options = {})`
-: Full-batch gradient descent at a fixed learning rate of `0.05`, up to
-  `options.max_iterations` steps, stopping early once successive losses
-  differ by no more than `options.tolerance`. `options.max_iterations`
-  and `options.tolerance` must both be `> 0`. `y` may hold any finite
+: Solves `(XᵀX + λD) w = Xᵀy` — the system the dense least-squares fit
+  solves, `λ` the L2 strength and `D` the identity with the intercept's
+  entry zero — by conjugate gradients. `options.max_iterations` and
+  `options.tolerance` must both be `> 0`. `y` may hold any finite
   values — there is no class-count requirement the way
   [`SparseLinearBinaryClassifier::learn`](SparseLinearBinaryClassifier.md#methods)
   has. Resets all fitted state on every call.
@@ -79,12 +89,14 @@ supplied fresh per `learn` call, and again only `regularization`/
   transform.
 
 `assess(x, y, options = {})`
-: `options.metrics` empty (the default) requests `{Mse, Rmse, R2}`.
-  Supports `Mse`, `Rmse`, `Mae`, `R2` only — every other `MetricKind` is
-  rejected with `Status::not_implemented`.
+: The metrics are the ones the dense regressor's `assess` computes, with
+  `options.regression_quantile` for `QuantileLoss`. `options.metrics`
+  empty (the default) requests `{Mse, Rmse, R2}`. A classification metric
+  is rejected. `options.sample_weights` is refused with
+  `Status::not_implemented`.
 
 `loss_history()`
-: The mean squared-error loss after each gradient iteration of the last `learn` call, in order. Its length is the number of iterations the fit took. Empty before `learn`.
+: One entry: half the mean squared error of the fit on the training rows, from the single solve. Empty before `learn`.
 
 `dump_state()` / `load_state(state)`
 : `[metadata, weights]` — the same shape as
@@ -97,13 +109,17 @@ supplied fresh per `learn` call, and again only `regularization`/
 - `learn`: `y` undefined, its length not matching the row count, or
   non-finite — `Status::invalid_argument` / `Status::shape_mismatch`.
 - `learn`: the fit diverges — `Status::numerical_failure`.
+- `learn`: an `objective` other than `LeastSquares`, `L1` or `Elastic`
+  regularization, or an unused `TrainOptions` field —
+  `Status::not_implemented`.
 - `infer` / `assess`: called before a successful `learn` —
   `Status::precondition`.
 - `infer` / `assess`: the matrix's column count does not match
   `feature_count()` — `Status::shape_mismatch`.
 - `assess`: `y` undefined, or its length not matching the row count —
   `Status::invalid_argument` / `Status::shape_mismatch`.
-- `assess`: a requested `MetricKind` this class does not support —
+- `assess`: a classification metric requested —
+  `Status::invalid_argument`; `options.sample_weights` set —
   `Status::not_implemented`.
 - `load_state`: fewer than 2 tensors, or a coefficient-vector length
   mismatch — `Status::invalid_argument` / `Status::shape_mismatch`.
@@ -111,10 +127,9 @@ supplied fresh per `learn` call, and again only `regularization`/
 ## Practical Examples
 
 The full lifecycle, the `SparseCsrMatrix` overload proven identical to
-`SparseTripletMatrix`, `objective = RobustLeast` proven to have zero
-effect (unlike the batch and online regressors), `fit_intercept` also
-proven to have zero effect, L2 regularization shrinking the fit, an error
-roundup, and a `dump_state`/`load_state` round trip.
+`SparseTripletMatrix`, `objective = RobustLeast` refused, `fit_intercept`
+changing the fit, L2 regularization shrinking the fit, an error roundup, a
+`dump_state`/`load_state` round trip, and the loss history.
 
 ### Example 1
 
@@ -153,10 +168,11 @@ learn ok = true
 trained()       = true
 feature_count() = 1
 infer = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
-data=[2.0183495, 4.0088912, 5.999433, 7.9899747]
+data=[2.0000006, 4.0000002, 5.9999998, 7.9999994]
 assess (default [Mse, Rmse, R2]) = pluss::Series(shape=[3], strides=[1], dtype=float64, platform=cpu, numel=3, contiguous=true)
-data=[0.00012914635, 0.011364258, 0.99997417]
+data=[1.9999993e-13, 4.4721351e-07, 1]
 ```
+
 
 ### Example 2
 
@@ -199,9 +215,7 @@ max abs diff between the two forms = 0
 
 ### Example 3
 
-`objective = RobustLeast` has no effect at all — unlike the batch
-`Linear` family and `OnlineLinearRegressor`, this class has no robust
-fitting path; the result is identical to the default plain least squares.
+`objective = RobustLeast` is refused: this class fits plain least squares only.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -217,18 +231,13 @@ int main() {
   const pluss::Series y = pluss::make_series(
       {2.0, 4.0, 6.0, 8.0}, {4}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
-  cls::SparseLinearRegressor plain;
-  plain.learn(x, y);
-
+  cls::SparseLinearRegressor model;
   cls::LinearFamilyOptions robust{};
   robust.objective = cls::LinearObjective::RobustLeast;
   robust.robust_transition = 1.0;
-  cls::SparseLinearRegressor odd_objective;
-  odd_objective.learn(x, y, {}, robust);
-
-  const double diff = (plain.infer(x).value() - odd_objective.infer(x).value())
-                           .abs().amax(0, false).item<double>();
-  std::cout << "max abs diff (objective ignored) = " << diff << "\n";
+  const cls::Status refused = model.learn(x, y, {}, robust);
+  std::cout << "RobustLeast ok = " << std::boolalpha << refused.ok() << "\n";
+  std::cout << "message = " << refused.message << "\n";
 
   return 0;
 }
@@ -237,12 +246,14 @@ int main() {
 Output
 
 ```text
-max abs diff (objective ignored) = 0
+RobustLeast ok = false
+message = SparseLinearRegressor supports LinearObjective::LeastSquares only.
 ```
+
 
 ### Example 4
 
-`fit_intercept = false` also has no effect.
+`fit_intercept = false` fits through the origin, so the predictions differ from the default fit; the difference printed here is the largest gap between the two sets of predictions.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -268,7 +279,7 @@ int main() {
 
   const double diff = (with_default.infer(x).value() - without_intercept_flag.infer(x).value())
                            .abs().amax(0, false).item<double>();
-  std::cout << "max abs diff (fit_intercept ignored) = " << diff << "\n";
+  std::cout << "max abs diff (fit_intercept = false) = " << diff << "\n";
 
   return 0;
 }
@@ -277,12 +288,13 @@ int main() {
 Output
 
 ```text
-max abs diff (fit_intercept ignored) = 0
+max abs diff (fit_intercept = false) = 6.66667e-07
 ```
+
 
 ### Example 5
 
-`regularization = L2` shrinks the fit toward zero.
+`regularization = None` recovers the exact line; `L2` shrinks the fit toward zero.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -298,8 +310,10 @@ int main() {
   const pluss::Series y = pluss::make_series(
       {2.0, 4.0, 6.0, 8.0}, {4}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
+  cls::LinearFamilyOptions no_penalty{};
+  no_penalty.regularization = cls::RegularizationKind::None;
   cls::SparseLinearRegressor none;
-  none.learn(x, y);
+  none.learn(x, y, {}, no_penalty);
 
   cls::LinearFamilyOptions l2{};
   l2.regularization = cls::RegularizationKind::L2;
@@ -318,10 +332,11 @@ Output
 
 ```text
 infer, no penalty = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
-data=[2.0183495, 4.0088912, 5.999433, 7.9899747]
+data=[2, 4, 6, 8]
 infer, L2 penalty = pluss::Series(shape=[4], strides=[1], dtype=float64, platform=cpu, numel=4, contiguous=true)
-data=[3.3331673, 4.4443505, 5.5555337, 6.6667169]
+data=[2.5, 4.1666667, 5.8333333, 7.5]
 ```
+
 
 ### Example 6
 
@@ -412,7 +427,7 @@ max abs diff after restore = 0
 
 ### Example 8
 
-The squared-error loss falls as the coefficients settle. The program prints the step count and the first and last losses of the fit.
+The least-squares fit is one solve, so the history holds one entry: half the mean squared error on the training rows.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -432,10 +447,8 @@ int main() {
   model.learn(x, y);
 
   const std::vector<double> history = model.loss_history();
-  std::cout << "steps = " << history.size() << "\n";
-  std::cout << "first loss = " << history.front() << "\n";
-  std::cout << "last loss = " << history.back() << "\n";
-  std::cout << "midpoint loss = " << history[history.size() / 2] << "\n";
+  std::cout << "entries = " << history.size() << "\n";
+  std::cout << "loss = " << history.front() << "\n";
   return 0;
 }
 ```
@@ -443,10 +456,8 @@ int main() {
 Output
 
 ```text
-steps = 1000
-first loss = 7.58333
-last loss = 0.93378
-midpoint loss = 0.939272
+entries = 1
+loss = 0.933333
 ```
 
 ## Changelog
@@ -454,6 +465,7 @@ midpoint loss = 0.939272
 - **0.1** — constructor, `trained`/`feature_count`, `learn`/`infer`/
   `assess` (`SparseTripletMatrix` and `SparseCsrMatrix` overloads),
   `dump_state`/`load_state`.
+
 
 ## See Also
 

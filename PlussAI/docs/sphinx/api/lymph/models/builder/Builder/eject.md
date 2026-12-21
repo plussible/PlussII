@@ -21,6 +21,10 @@ and returns the `Model` by value. The `Builder` no longer holds it —
 [`size`](names.md) drops by one and [`has`](has.md) returns `false` for that
 name.
 
+`eject` also discards a remembered [`benchmark`](benchmark.md) result, since the
+registry no longer holds the models it described ([`benchmarked()`](benchmarked.md)
+becomes `false`).
+
 The returned `Model` is a full, independent value you can keep working with:
 train it, save it, or hand it elsewhere. `eject` is the first half of a
 deliberate replacement — `eject` the stale entry, then [`inject`](inject.md) the
@@ -155,8 +159,8 @@ int main() {
   try {
     const lymph::models::Model missing = builder.eject("forest");
     std::cout << "unexpectedly ejected a model\n";
-  } catch (const std::exception& err) {
-    std::cout << "eject(\"forest\") threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "eject(\"forest\") threw: " << err.message() << "\n";
   }
 
   std::cout << "size unchanged = " << builder.size() << "\n";
@@ -171,6 +175,7 @@ Output
 eject("forest") threw: lymph::Builder::eject: no model registered under "forest".
 size unchanged = 1
 ```
+
 
 ## See Also
 

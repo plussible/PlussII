@@ -5,10 +5,12 @@ numbers, as one flat `Series` in requested order — the convenience form
 when you want specific metric values rather than a full
 [`ClassReport`](ClassReport.md). Every requested metric that has a per-class
 and an aggregate form (`Precision`, `Recall`, `F1`, `Specificity`,
-`GeometricMean`, `BalanceQuality`) reports its **macro** average here, never
-the per-class breakdown or the micro/weighted variants — reach for
-[`classification_summary`](classification_summary.md) directly when you
-need those instead.
+`GeometricMean`, `BalanceQuality`) reports, when the labels hold exactly two
+classes, the value for the **positive** (second) class — the same number
+`classifier.assess` gives — and, with three or more classes, the **macro**
+average. It never returns the per-class breakdown or the micro/weighted
+variants — reach for [`classification_summary`](classification_summary.md)
+directly when you need those instead.
 
 ## Signature
 
@@ -33,7 +35,8 @@ Computes the requested `metrics` -- and only those, in the requested order
 about. Internally this is a thin extraction over
 [`classification_summary`](classification_summary.md)'s complete result,
 narrowed to just the values actually asked for; every multi-form metric
-reports its macro average here specifically.
+reports the positive-class value for two classes and the macro average for
+more, here specifically.
 
 ## Parameters
 
@@ -108,8 +111,9 @@ Output
 
 ```text
 [Accuracy, BalancedAccuracy, Precision, Recall, F1] = pluss::Series(shape=[5], strides=[1], dtype=float64, platform=cpu, numel=5, contiguous=true)
-data=[0.75, 0.75, 0.83333333, 0.75, 0.73333333]
+data=[0.75, 0.75, 0.66666667, 1, 0.8]
 ```
+
 
 ### Example 2
 
@@ -141,8 +145,9 @@ Output
 
 ```text
 [BalanceQuality, Mcc] = pluss::Series(shape=[2], strides=[1], dtype=float64, platform=cpu, numel=2, contiguous=true)
-data=[0.5, 0.57735027]
+data=[0.525, 0.57735027]
 ```
+
 
 ### Example 3
 

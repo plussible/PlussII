@@ -35,12 +35,15 @@ Three kinds of test, all in [`Lymph/test/`](../Lymph/test/), all run with `pluss
 | Workflow `Policy`, save, load, clone | `lymph_classic_workflow_test` | A bare model on the frame the policy would hand it; round trips of 6 supervised models, a workflow with its policy, and 4 transformers | bit for bit |
 | Permutation importance and recursive feature elimination | `lymph_classic_features_test` | The permutations rebuilt from the same seed rule; selected indices, ranking and final model | exactly |
 | Time-series, grouped, repeated and stratified splits | `lymph_classic_splits_test` | scikit-learn's stated split rules (5 time-series configurations, group folds, repeats) | exactly |
-| Online, sparse and semi-supervised models, clustering, PCA, detectors | `lymph_classic_models_test` | The core pieces run by hand; k-means centres against cluster means; PCA mean, variances and coordinates | bit for bit (sparse vs dense: above 97% agreement, see below) |
+| Online, sparse and semi-supervised models, clustering, PCA, detectors | `lymph_classic_models_test` | The core pieces run by hand; k-means centres against cluster means; PCA mean, variances and coordinates | bit for bit |
+| Sparse models (binary, multiclass, regression) | `lymph_classic_sparse_test` | The dense linear classifier and regressor on the same rows, over intercept on and off and four penalty strengths; every binary metric, multiclass metrics, regression metrics; cross-validation folds refitted by hand | coefficients to 1e-7, predictions and labels exactly |
+| Model builder (registry and `benchmark`) | `lymph_classic_builder_test` | `selection::compare` on the held models for all three `benchmark` overloads (names, folds, objectives, ranks, winner); `best` and `worst` against classic fitted on every row; registry bookkeeping and refusals | bit for bit |
+| Workflow branches and routes | `lymph_classic_workflow_routes_test` | A classic flow built with `add_column_stage`, the same stages added through `Model::append`, `on`, `branch().route()`, predicate routes and `make(branch specs)`; branch bookkeeping, `with()`, option refusals, the rows a `Policy` keeps | bit for bit |
 | Metrics | `lymph_metrics_sklearn_test` | scikit-learn on fixed arrays: binary, three-class and regression metrics, per-class tables, summaries | 1e-12 |
 | Feature selection | `lymph_feature_select_sklearn_test` | scikit-learn's `f_classif`, `f_regression`, `SelectKBest` and `VarianceThreshold` on a fixed array | 1e-12 |
 | Platform compute | `lymph_compute_test` | Float32 training on the Apple GPU against the CPU Float64 model | within 1e-3 |
 
-All of these pass. Together with the existing tests for lymph, `nodej`, metrics and ice, the run is **65 of 65 passing**.
+All of these pass. Together with the existing tests for lymph, `nodej`, metrics and ice, the run is **69 of 69 passing**.
 
 ## Metrics checked against scikit-learn
 
@@ -81,6 +84,12 @@ Each row has a regression test that fails on the old code.
 | 13 | `tune`, `sweep` and `probe` failed when the objective (for example log loss) was not among the metrics being assessed | every trial NaN, then "best_index out of range" | round 2 |
 | 14 | No public way to turn predicted class codes back into text labels | string-label users could not read predictions | round 2: `Model::categories` and `Model::decode` added |
 | 15 | The platform-compute test expected an error where Apple GPU training now works | stale expectation | round 2: it now trains on the GPU and checks the numbers |
+| 16 | The sparse linear models used full-batch gradient descent at a fixed rate and ignored `objective`, `fit_intercept` and the L1, elastic-net and hinge options; their L2 strength was scaled differently from the dense fit; labels came back as 0/1 `Float64`; their metrics were a separate hand-written set | a sparse fit agreed with the dense fit only above 97%, an option could silently do nothing, and a large penalty could diverge | round 3: Newton steps solved by conjugate gradients reach the dense optimum; unsupported options are refused with `not_implemented`; original labels and dtype are kept; metrics are the dense ones |
+| 17 | Binary precision, recall, F1, geometric mean and balance quality from hard labels were the mean over both classes, so `Sensitivity` and `Specificity` came out identical, and `classification_metrics(labels)` disagreed with `classifier.assess` | a binary Sensitivity could not be told from Specificity | round 3: with exactly two classes these are the positive class's values (class 0's recall for Specificity); three or more classes keep the macro average |
+| 18 | `Builder::best()` and `worst()` kept returning the result of an earlier `benchmark` after `inject`, `eject` or a mutable `get` | a "best" model the builder no longer held, or one that had since been changed | round 3: any of those discards the remembered result, so `best()` is refused until `benchmark` runs again |
+| 19 | `Builder::inject(unordered_map)` registered in the map's own, unspecified, order | `names()`, `benchmark` order and tie-breaks varied between runs and platforms | round 3: registered in key order |
+| 20 | `workflow::make` accepted `schedule = Adaptive` and `cache = Stage`, which nothing implements | an option that looked active did nothing | round 3: refused with a `pluss::Error` |
+| 21 | A `Policy` that rejects rows made a workflow's output shorter than its input with no way to tell which rows were kept | predictions could not be matched back to rows | round 3: `Policy::kept(frame)` returns the kept row positions |
 
 ## Conventions that differ from scikit-learn
 
@@ -88,19 +97,21 @@ These are choices, not errors. Each is checked in the test against the stated co
 
 | topic | lymph / classic | scikit-learn | how to get the other |
 |---|---|---|---|
-| Binary precision, recall, F1, sensitivity, specificity | mean over both classes | positive class only (default) | the positive-class values are available from `metrics::classification::summary` |
 | Multiclass Brier | summed squared error over class columns | binary only | none needed |
 | R2 for a constant truth | 1 for an exact fit, 0 otherwise | the same | none needed |
 | `pick_features` with a fraction | rounds up (0.34 of 6 columns keeps 3) | not applicable | pass `top_k` |
 | `infer_scores` | a probability for most models, a raw margin for boosting | `predict_proba` vs `decision_function` | read the family's documentation |
 | Online model `seen_samples` | counts the rows of every gradient step | not applicable | by design |
-| `Policy` row rejection | also shrinks inference output (rejected rows get no prediction) | not applicable | filter first if you need one row per input |
+| `Policy` row rejection | also shrinks inference output (rejected rows get no prediction); `Policy::kept(frame)` gives the original row of every prediction | not applicable | `kept` |
 
 ## Honest limits
 
-- **Sparse input** agrees with dense input above 97% on the test data; it is not bit for bit.
-- **Not audited:** the model builder (a registry, low risk), workflow branches and routes in full, and the speed overhead of
-  lymph over classic (unmeasured).
+- **Sparse input** reaches the dense optimum: coefficients agree to 1e-7 and predictions, labels and metrics agree exactly on
+  the test data. The solver is iterative, so the last digits can differ from the dense factorisation.
+- **Not audited:** the speed overhead of lymph over classic (unmeasured). The builder and the workflow branches and routes
+  are covered by the tests listed above.
+- **Recorded but inactive:** `WorkflowOptions::workers` is stored and validated; results never depend on it, and no work is
+  spread over workers yet.
 - **Not covered here:** CUDA. The Apple GPU path is checked only for the linear model in `lymph_compute_test`.
 - The audit proves lymph agrees with classic and with the stated scikit-learn conventions on the inputs tested. It does not
   prove every possible input.

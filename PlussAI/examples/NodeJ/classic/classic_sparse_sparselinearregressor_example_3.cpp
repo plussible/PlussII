@@ -11,18 +11,13 @@ int main() {
   const pluss::Series y = pluss::make_series(
       {2.0, 4.0, 6.0, 8.0}, {4}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
-  cls::SparseLinearRegressor plain;
-  plain.learn(x, y);
-
+  cls::SparseLinearRegressor model;
   cls::LinearFamilyOptions robust{};
   robust.objective = cls::LinearObjective::RobustLeast;
   robust.robust_transition = 1.0;
-  cls::SparseLinearRegressor odd_objective;
-  odd_objective.learn(x, y, {}, robust);
-
-  const double diff = (plain.infer(x).value() - odd_objective.infer(x).value())
-                           .abs().amax(0, false).item<double>();
-  std::cout << "max abs diff (objective ignored) = " << diff << "\n";
+  const cls::Status refused = model.learn(x, y, {}, robust);
+  std::cout << "RobustLeast ok = " << std::boolalpha << refused.ok() << "\n";
+  std::cout << "message = " << refused.message << "\n";
 
   return 0;
 }

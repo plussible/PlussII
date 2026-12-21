@@ -670,6 +670,12 @@ StatusOr<Series> classification_metrics(const Series& truth_labels,
   const Series idx1 = pluss::make_series(std::vector<std::int64_t>{1}, {1}, i64_on(platform));
   const Series idx2 = pluss::make_series(std::vector<std::int64_t>{2}, {1}, i64_on(platform));
 
+  // Two classes: Precision, Recall, F1, Sensitivity and Specificity describe the positive class (the larger
+  // label), the same numbers a classifier's assess reports from probabilities. More classes: the macro average.
+  const bool two_class = report.labels.numel() == 2;
+  const Series positive = pluss::make_series(std::vector<std::int64_t>{1}, {1}, i64_on(platform));
+  auto per_class = [&](const Series& values) { return values.index_select(0, positive).reshape({1}); };
+
   std::vector<Series> out{};
   out.reserve(requested.size());
   for (MetricKind metric : requested) {
@@ -681,23 +687,23 @@ StatusOr<Series> classification_metrics(const Series& truth_labels,
         out.push_back(report.macro_average.index_select(0, idx1).reshape({1}));
         break;
       case MetricKind::Precision:
-        out.push_back(report.macro_average.index_select(0, idx0).reshape({1}));
+        out.push_back(two_class ? per_class(report.precision) : report.macro_average.index_select(0, idx0).reshape({1}));
         break;
       case MetricKind::Recall:
       case MetricKind::Sensitivity:
-        out.push_back(report.macro_average.index_select(0, idx1).reshape({1}));
+        out.push_back(two_class ? per_class(report.recall) : report.macro_average.index_select(0, idx1).reshape({1}));
         break;
       case MetricKind::F1:
-        out.push_back(report.macro_average.index_select(0, idx2).reshape({1}));
+        out.push_back(two_class ? per_class(report.f1) : report.macro_average.index_select(0, idx2).reshape({1}));
         break;
       case MetricKind::Specificity:
-        out.push_back(report.macro_balance.index_select(0, idx0).reshape({1}));
+        out.push_back(two_class ? per_class(report.specificity) : report.macro_balance.index_select(0, idx0).reshape({1}));
         break;
       case MetricKind::GeometricMean:
-        out.push_back(report.macro_balance.index_select(0, idx1).reshape({1}));
+        out.push_back(two_class ? per_class(report.geometric_mean) : report.macro_balance.index_select(0, idx1).reshape({1}));
         break;
       case MetricKind::BalanceQuality:
-        out.push_back(report.macro_balance.index_select(0, idx2).reshape({1}));
+        out.push_back(two_class ? per_class(report.balance_quality) : report.macro_balance.index_select(0, idx2).reshape({1}));
         break;
       case MetricKind::Mcc:
         out.push_back(report.mcc.reshape({1}));

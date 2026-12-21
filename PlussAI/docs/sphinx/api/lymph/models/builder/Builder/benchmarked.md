@@ -24,7 +24,10 @@ the first `benchmark`. It is `noexcept` and does no work — a flag check.
 Its purpose is to guard [`best()`](best.md) and [`worst()`](worst.md), which
 throw when no comparison has been run. Re-running `benchmark` replaces the
 remembered outcome; `benchmarked()` stays `true` and the registry is unaffected
-(Example 3).
+(Example 3). Changing the registry afterwards — [`inject`](inject.md),
+[`eject`](eject.md), or a non-`const` [`get`](get.md) — discards the outcome,
+because it no longer describes the models the `Builder` holds, and
+`benchmarked()` returns `false` again (Example 4 of [`best`](best.md)).
 
 ## Parameters
 
@@ -32,7 +35,7 @@ None.
 
 ## Returns
 
-`true` if a `benchmark` outcome is remembered, `false` otherwise.
+`true` if a `benchmark` outcome is remembered and the registry has not changed since, `false` otherwise.
 
 ## Errors
 

@@ -146,7 +146,7 @@ int main() {
 
   std::vector<cls::LinearFamilyOptions> candidates{};
   for (double strength : {1e-4, 1e-2, 1.0, 100.0}) {
-    cls::LinearFamilyOptions opts{};
+    cls::LinearFamilyOptions opts = cls::sparse_logistic_options();
     opts.regularization = cls::RegularizationKind::L2;
     opts.regularization_strength = strength;
     candidates.push_back(opts);
@@ -171,6 +171,7 @@ Output
 trial count = 4
 best_index  = 0
 ```
+
 
 ### Example 2
 
@@ -219,9 +220,10 @@ Output
 
 ```text
 best_index (lower Mse wins) = 0
-trial 0 objective(Mse) = 0.000583472
-trial 1 objective(Mse) = 0.267237
+trial 0 objective(Mse) = 9.41217e-13
+trial 1 objective(Mse) = 0.0728455
 ```
+
 
 ### Example 3
 
@@ -253,8 +255,8 @@ int main() {
   split.folds = 3;
   split.random.seed = 0;
 
-  cls::LinearFamilyOptions none{};
-  cls::LinearFamilyOptions l2{};
+  cls::LinearFamilyOptions none = cls::sparse_logistic_options();
+  cls::LinearFamilyOptions l2 = cls::sparse_logistic_options();
   l2.regularization = cls::RegularizationKind::L2;
   l2.regularization_strength = 1.0;
 
@@ -276,13 +278,13 @@ Output
 best_index matches = true
 ```
 
+
 ### Example 4
 
-Two failure modes, both isolated to their own trial rather than failing the
-whole call: one candidate whose `LinearFamilyOptions` is otherwise fine but
-whose `TrainOptions` (forwarded to every candidate identically here) is
-invalid, and a request for `objective_metric = RocAuc`, which
-`SparseLinearBinaryClassifier::assess` does not support.
+A failure isolated to its own trial rather than failing the whole call: the
+`objective_metric` (`RocAuc`) is not among the metrics assessed (the default
+is `{Accuracy}`), so the trial reports a non-ok `status`, a `NaN` objective,
+and `best_index = -1`.
 
 ```cpp
 #include <pluss/pluss.h>
@@ -307,10 +309,10 @@ int main() {
   split.folds = 3;
   split.random.seed = 0;
 
-  // objective_metric not among the resolved (default) {Accuracy} set --
+  // objective_metric (RocAuc) not among the resolved (default) {Accuracy} set --
   // every trial fails identically, but the call itself still succeeds.
   const cls::SparseTuneReport report =
-      cls::tune_sparse_binary({cls::LinearFamilyOptions{}}, x, y, split, {}, {}, cls::MetricKind::RocAuc).value();
+      cls::tune_sparse_binary({cls::sparse_logistic_options()}, x, y, split, {}, {}, cls::MetricKind::RocAuc).value();
   std::cout << "call ok, trial[0].status.ok() = " << std::boolalpha << report.trials[0].status.ok() << "\n";
   std::cout << "trial[0].objective (NaN)      = " << report.trials[0].objective << "\n";
   std::cout << "best_index (-1, nothing valid) = " << report.best_index << "\n";
@@ -331,6 +333,7 @@ best_index (-1, nothing valid) = -1
 
 - **0.1** — `tune_sparse_binary`/`_regression`/`_multiclass`, each with a
   range-based and an initializer-list overload.
+
 
 ## See Also
 

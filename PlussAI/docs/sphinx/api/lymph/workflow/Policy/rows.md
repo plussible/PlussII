@@ -214,9 +214,9 @@ filter_nulls + allow(income): admitted_rows=3
 
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="columns.html">
+  <a class="prev-link" href="kept.html">
     <span class="label">Previous</span>
-    <span class="title">columns</span>
+    <span class="title">kept</span>
   </a>
 </div>
 <!-- apiref:nav:end -->

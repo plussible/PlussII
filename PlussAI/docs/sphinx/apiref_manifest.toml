@@ -292,7 +292,7 @@ family = "lymph/workflow"
 page = "api/lymph/workflow/Policy.md"
 summary = "`Policy` is the raw-frame admission contract Workflow applies before any prep stage sees data -- drop/require/forbid columns, reject missing rows."
 since = "0.1"
-methods = ["columns", "rows", "apply"]
+methods = ["columns", "rows", "apply", "kept"]
 
 [[symbol]]
 qualname = "lymph::workflow::TimeOptions"
@@ -318,7 +318,7 @@ family = "lymph/models"
 page = "api/lymph/models/Model.md"
 summary = "`Model` is the trainable estimator artifact at the centre of the `models` family."
 since = "0.1"
-methods = ["append", "assess", "feature_transformer", "infer", "learn", "load", "prepare", "save"]
+methods = ["append", "assess", "categories", "decode", "feature_transformer", "infer", "learn", "load", "prepare", "save"]
 
 [[symbol]]
 qualname = "lymph::models::builder::Builder"

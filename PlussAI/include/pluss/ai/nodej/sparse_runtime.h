@@ -42,6 +42,15 @@ inline StatusOr<SparseTripletMatrix> make_sparse_triplet(
 
 StatusOr<SparseCsrMatrix> sparse_triplet_to_csr(const SparseTripletMatrix& sparse);
 
+// The linear options a sparse classifier trains with when none are given: the logistic objective
+// (a classifier needs one; the LinearFamilyOptions default is a regression objective).
+inline LinearFamilyOptions sparse_logistic_options() {
+  LinearFamilyOptions options{};
+  options.objective = LinearObjective::Logistic;
+  return options;
+}
+
+
 class SparseLinearBinaryClassifier final {
 public:
   SparseLinearBinaryClassifier() = default;
@@ -54,11 +63,11 @@ public:
   Status learn(const SparseTripletMatrix& x,
                const Series& y,
                const TrainOptions& options = {},
-               const LinearFamilyOptions& linear_options = {});
+               const LinearFamilyOptions& linear_options = sparse_logistic_options());
   Status learn(const SparseCsrMatrix& x,
                const Series& y,
                const TrainOptions& options = {},
-               const LinearFamilyOptions& linear_options = {});
+               const LinearFamilyOptions& linear_options = sparse_logistic_options());
 
   [[nodiscard]] StatusOr<Series> infer_scores(const SparseTripletMatrix& x) const;
   [[nodiscard]] StatusOr<Series> infer_scores(const SparseCsrMatrix& x) const;
@@ -81,6 +90,9 @@ private:
   std::int64_t feature_count_{0};
   std::vector<double> weights_{};
   std::vector<double> loss_history_{};
+  double negative_label_{0.0};
+  double positive_label_{1.0};
+  ScalarType label_dtype_{ScalarType::Float64};
 };
 
 class SparseLinearRegressor final {
@@ -137,11 +149,11 @@ public:
   Status learn(const SparseTripletMatrix& x,
                const Series& y,
                const TrainOptions& options = {},
-               const LinearFamilyOptions& linear_options = {});
+               const LinearFamilyOptions& linear_options = sparse_logistic_options());
   Status learn(const SparseCsrMatrix& x,
                const Series& y,
                const TrainOptions& options = {},
-               const LinearFamilyOptions& linear_options = {});
+               const LinearFamilyOptions& linear_options = sparse_logistic_options());
 
   [[nodiscard]] StatusOr<Series> infer_scores(const SparseTripletMatrix& x) const;
   [[nodiscard]] StatusOr<Series> infer_scores(const SparseCsrMatrix& x) const;
@@ -165,6 +177,7 @@ private:
   std::vector<double> class_values_{};
   std::vector<double> weights_{}; // flattened [class0 (bias+f), class1 (bias+f), ...]
   std::vector<double> loss_history_{};
+  ScalarType label_dtype_{ScalarType::Float64};
 };
 
 struct SparseFoldReport {
@@ -229,7 +242,7 @@ StatusOr<SparseCrossReport> cross_assess_sparse_binary(const SparseTripletMatrix
                                                        const SplitOptions& split = {},
                                                        const TrainOptions& train_options = {},
                                                        const AssessOptions& assess_options = {},
-                                                       const LinearFamilyOptions& linear_options = {});
+                                                       const LinearFamilyOptions& linear_options = sparse_logistic_options());
 
 StatusOr<SparseCrossReport> cross_assess_sparse_regression(const SparseTripletMatrix& x,
                                                            const Series& y,
@@ -243,14 +256,14 @@ StatusOr<SparseCrossReport> cross_assess_sparse_multiclass(const SparseTripletMa
                                                            const SplitOptions& split = {},
                                                            const TrainOptions& train_options = {},
                                                            const AssessOptions& assess_options = {},
-                                                           const LinearFamilyOptions& linear_options = {});
+                                                           const LinearFamilyOptions& linear_options = sparse_logistic_options());
 
 StatusOr<SparseCrossReport> assess_sparse_binary_folds(const SparseTripletMatrix& x,
                                                        const Series& y,
                                                        const SplitOptions& split = {},
                                                        const TrainOptions& train_options = {},
                                                        const AssessOptions& assess_options = {},
-                                                       const LinearFamilyOptions& linear_options = {});
+                                                       const LinearFamilyOptions& linear_options = sparse_logistic_options());
 
 StatusOr<SparseCrossReport> assess_sparse_regression_folds(const SparseTripletMatrix& x,
                                                            const Series& y,
@@ -264,7 +277,7 @@ StatusOr<SparseCrossReport> assess_sparse_multiclass_folds(const SparseTripletMa
                                                            const SplitOptions& split = {},
                                                            const TrainOptions& train_options = {},
                                                            const AssessOptions& assess_options = {},
-                                                           const LinearFamilyOptions& linear_options = {});
+                                                           const LinearFamilyOptions& linear_options = sparse_logistic_options());
 
 StatusOr<SparseTuneReport> sweep_sparse_binary(pluss::msharp::RangeView::Of<LinearFamilyOptions> candidates,
                                                const SparseTripletMatrix& x,

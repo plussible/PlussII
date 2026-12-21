@@ -11,17 +11,17 @@ int main() {
   const pluss::Series y = pluss::make_series(
       {1.0, 1.0, 0.0, 0.0}, {4}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
-  cls::SparseLinearBinaryClassifier default_objective;
-  default_objective.learn(x, y);
+  cls::SparseLinearBinaryClassifier model;
+  cls::LinearFamilyOptions wrong_objective{};
+  wrong_objective.objective = cls::LinearObjective::LeastSquares;
+  const cls::Status refused = model.learn(x, y, {}, wrong_objective);
+  std::cout << "LeastSquares ok = " << std::boolalpha << refused.ok() << "\n";
+  std::cout << "message = " << refused.message << "\n";
 
-  cls::LinearFamilyOptions weird{};
-  weird.objective = cls::LinearObjective::LeastSquares;
-  cls::SparseLinearBinaryClassifier odd_objective;
-  odd_objective.learn(x, y, {}, weird);
-
-  const double diff = (default_objective.infer_scores(x).value() - odd_objective.infer_scores(x).value())
-                           .abs().amax(0, false).item<double>();
-  std::cout << "max abs diff (objective ignored) = " << diff << "\n";
+  cls::LinearFamilyOptions hinge = cls::sparse_logistic_options();
+  hinge.objective = cls::LinearObjective::Hinge;
+  const cls::Status hinge_status = model.learn(x, y, {}, hinge);
+  std::cout << "Hinge ok = " << hinge_status.ok() << "\n";
 
   return 0;
 }

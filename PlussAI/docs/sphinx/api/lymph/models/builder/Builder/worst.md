@@ -37,8 +37,8 @@ benchmark's objective.
 
 ## Errors
 
-- Calling `worst()` before any `benchmark` throws (`"benchmark() must be run
-  before best() or worst()"`).
+- Calling `worst()` before any `benchmark`, or after the registry changed since
+  the last one, throws (`"benchmark() must be run before best() or worst()"`).
 
 ## Practical Examples
 
@@ -196,8 +196,8 @@ int main() {
   try {
     const lymph::models::Model laggard = builder.worst();
     std::cout << "unexpectedly returned a model\n";
-  } catch (const std::exception& err) {
-    std::cout << "worst() before benchmark() threw: " << err.what() << "\n";
+  } catch (const pluss::Error& err) {
+    std::cout << "worst() before benchmark() threw: " << err.message() << "\n";
   }
 
   return 0;
@@ -209,6 +209,7 @@ Output
 ```text
 worst() before benchmark() threw: lymph::Builder: benchmark() must be run before best() or worst().
 ```
+
 
 ## See Also
 

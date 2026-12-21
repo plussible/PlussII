@@ -20,8 +20,8 @@ int main() {
   split.folds = 3;
   split.random.seed = 0;
 
-  cls::LinearFamilyOptions none{};
-  cls::LinearFamilyOptions l2{};
+  cls::LinearFamilyOptions none = cls::sparse_logistic_options();
+  cls::LinearFamilyOptions l2 = cls::sparse_logistic_options();
   l2.regularization = cls::RegularizationKind::L2;
   l2.regularization_strength = 1.0;
 

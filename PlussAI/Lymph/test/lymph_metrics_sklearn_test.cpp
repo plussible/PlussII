@@ -5,10 +5,8 @@
 // here so the test needs no Python. Differences that are convention rather than error are checked against the
 // convention and named in the comments.
 //
-//   - Binary Precision, Recall and F1 are the mean over both classes (scikit-learn's average="macro"), where
-//     scikit-learn's own default for two classes reports the positive class only. The positive-class numbers are
-//     available exactly from metrics::classification::summary(...).precision/recall/f1 at the positive label.
-//   - Sensitivity and Specificity are likewise the mean over the classes.
+//   - Binary Precision, Recall, F1, Sensitivity and Specificity are the positive class's numbers, as scikit-learn's
+//     binary defaults. With more than two classes they are macro averages.
 //   - Multiclass Precision, Recall and F1 are macro averages. Multiclass Brier is the summed squared error over the
 //     class columns (scikit-learn's brier_score_loss is binary only).
 //   - R2 is 0 for a constant truth that is predicted inexactly and 1 when predicted exactly (as scikit-learn), documented in classic::regression_metrics.
@@ -141,7 +139,7 @@ int main() {
     near(report.cohen_kappa.item<double>(), 0.6938775510204083, "binary cohen kappa");
     near(report.geometric_mean.item<double>(), 0.8539125638299666, "binary geometric mean");
 
-    // Convention: the two-class mean, not the positive class.
+    // Two classes: Precision, Recall, F1 and Specificity are the positive class's numbers, as scikit-learn reports.
     const auto both = mc::report(vec(kBinaryTruth), vec(kBinaryLabel),
                                  {MetricKind::Precision, MetricKind::Recall, MetricKind::F1, MetricKind::Specificity});
     const auto summary = mc::summary(vec(kBinaryTruth), vec(kBinaryLabel));
@@ -152,10 +150,14 @@ int main() {
     near(p[1], 0.9090909090909091, "binary positive-class precision from summary");
     near(r[1], 0.8333333333333334, "binary positive-class recall from summary");
     near(f[1], 0.8695652173913043, "binary positive-class f1 from summary");
-    near(both.precision.item<double>(), 0.5 * (p[0] + p[1]), "binary Precision is the two-class mean");
-    near(both.recall.item<double>(), 0.5 * (r[0] + r[1]), "binary Recall is the two-class mean");
-    near(both.f1.item<double>(), 0.5 * (f[0] + f[1]), "binary F1 is the two-class mean");
+    near(both.precision.item<double>(), p[1], "binary Precision is the positive class's");
+    near(both.recall.item<double>(), r[1], "binary Recall is the positive class's");
+    near(both.f1.item<double>(), f[1], "binary F1 is the positive class's");
     near(r[0], 0.875, "class-0 recall is scikit-learn's specificity");
+    near(both.specificity.item<double>(), 0.875, "binary Specificity is the negative class's recall");
+    const auto sens = mc::report(vec(kBinaryTruth), vec(kBinaryLabel), {MetricKind::Sensitivity, MetricKind::Specificity});
+    check(std::fabs(sens.sensitivity.item<double>() - sens.specificity.item<double>()) > 1e-6, "Sensitivity and Specificity differ");
+    near(sens.sensitivity.item<double>(), r[1], "binary Sensitivity is the positive class's recall");
   }
 
   // ---- binary, scores ----

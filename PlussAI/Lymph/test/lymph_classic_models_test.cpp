@@ -118,9 +118,7 @@ static void sparse_matches_dense() {
   check(est->learn(cls::LabeledBatch{{dense_batch.features.x}, dense_batch.y}).ok(), "dense classic fits the same matrix");
   const auto sp = flat(from_triplet.infer(triplet));
   const auto dp = flat(est->infer(cls::FeatureBatch{dense_batch.features.x}).value());
-  double agree = 0;
-  for (std::size_t i = 0; i < sp.size(); ++i) agree += sp[i] == dp[i];
-  check(agree / static_cast<double>(sp.size()) > 0.97, "sparse and dense linear models agree on the rows (within solver differences)");
+  check(sp == dp, "sparse and dense linear models predict the same labels on every row");
   const auto truth = flat(batch.y);
   double right = 0;
   for (std::size_t i = 0; i < sp.size(); ++i) right += sp[i] == truth[i];

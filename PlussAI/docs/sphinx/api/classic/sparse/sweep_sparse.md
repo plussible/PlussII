@@ -115,7 +115,7 @@ int main() {
 
   std::vector<cls::LinearFamilyOptions> candidates{};
   for (double strength : {1e-4, 1e-2, 1.0, 100.0}) {
-    cls::LinearFamilyOptions opts{};
+    cls::LinearFamilyOptions opts = cls::sparse_logistic_options();
     opts.regularization = cls::RegularizationKind::L2;
     opts.regularization_strength = strength;
     candidates.push_back(opts);
@@ -141,6 +141,7 @@ Output
 best_index matches = true
 trial count matches = true
 ```
+
 
 ### Example 2
 
@@ -213,8 +214,8 @@ int main() {
       {9}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
 
   std::vector<cls::LinearFamilyOptions> candidates{};
-  candidates.push_back(cls::LinearFamilyOptions{});
-  cls::LinearFamilyOptions l2{};
+  candidates.push_back(cls::sparse_logistic_options());
+  cls::LinearFamilyOptions l2 = cls::sparse_logistic_options();
   l2.regularization = cls::RegularizationKind::L2;
   l2.regularization_strength = 1.0;
   candidates.push_back(l2);
@@ -245,6 +246,8 @@ best_index = 0
 
 - **0.1** — `sweep_sparse_binary`/`_regression`/`_multiclass`, each a direct
   forward to the matching `tune_sparse_*` function.
+
+
 
 ## See Also
 

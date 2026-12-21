@@ -6,6 +6,7 @@
 #include "pluss/msharp/msharp.h"
 
 #include <initializer_list>
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -92,6 +93,7 @@ class Builder final {
       ::pluss::throw_error("lymph::Builder::inject: \"" + name + "\" is already registered; eject it first to replace it.");
     }
     items_.emplace_back(std::move(name), std::move(model));
+    last_result_.reset();
     return *this;
   }
 
@@ -123,6 +125,7 @@ class Builder final {
     for (const auto& [name, model] : entries) {
       items_.emplace_back(name, model);
     }
+    last_result_.reset();
     return *this;
   }
 
@@ -152,6 +155,7 @@ class Builder final {
       if (items_[i].first == name) {
         Model out = std::move(items_[i].second);
         items_.erase(items_.begin() + static_cast<std::ptrdiff_t>(i));
+        last_result_.reset();
         return out;
       }
     }
@@ -174,7 +178,12 @@ class Builder final {
 
   [[nodiscard]] Model& get(std::string_view name) {
     for (auto& item : items_) {
-      if (item.first == name) return item.second;
+      if (item.first == name) {
+        // The caller may change the model through this reference, so the
+        // remembered benchmark no longer describes what is held.
+        last_result_.reset();
+        return item.second;
+      }
     }
     ::pluss::throw_error("lymph::Builder::get: no model registered under \"" + std::string(name) + "\".");
   }
@@ -302,10 +311,18 @@ class Builder final {
         ::pluss::throw_error("lymph::Builder::inject: \"" + name + "\" is already registered; eject it first to replace it.");
       }
     }
+    // Registered in name order, so a std::unordered_map (whose iteration
+    // order is unspecified) gives the same registry on every run.
+    std::vector<const typename AssocMap::value_type*> ordered{};
+    ordered.reserve(entries.size());
+    for (const auto& entry : entries) ordered.push_back(&entry);
+    std::sort(ordered.begin(), ordered.end(),
+              [](const auto* a, const auto* b) { return a->first < b->first; });
     items_.reserve(items_.size() + entries.size());
-    for (const auto& [name, model] : entries) {
-      items_.emplace_back(name, model);
+    for (const auto* entry : ordered) {
+      items_.emplace_back(entry->first, entry->second);
     }
+    last_result_.reset();
     return *this;
   }
 

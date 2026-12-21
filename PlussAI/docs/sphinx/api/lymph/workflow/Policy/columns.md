@@ -222,9 +222,9 @@ forbid + drop: admitted_features=2
     <span class="label">Previous</span>
     <span class="title">apply</span>
   </a>
-  <a class="next-link" href="rows.html">
+  <a class="next-link" href="kept.html">
     <span class="label">Next</span>
-    <span class="title">rows</span>
+    <span class="title">kept</span>
   </a>
 </div>
 <!-- apiref:nav:end -->

@@ -1,5 +1,5 @@
 <!-- pluss-hand-authored -->
-<!-- pluss-signature-hash: 55a0b1680a61 -->
+<!-- pluss-signature-hash: 28771b9ce9c7 -->
 
 # `lymph::models::Model::assess`
 

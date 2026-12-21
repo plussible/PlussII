@@ -52,11 +52,13 @@ it is an identity pass-through.
 | [`columns`](Policy/columns.md) | `drop`, `require`, `forbid` | The column rules — strip, demand, and forbid raw columns. |
 | [`rows`](Policy/rows.md) | `reject`, `allow`, `reject_any_missing` | The row rules — which rows survive, by missing values. |
 | [`apply`](Policy/apply.md) | `apply`, `empty` | Run the whole contract against a frame, in a fixed order. |
+| [`kept`](Policy/kept.md) | `kept` | Which rows of a frame the contract admits. |
 
 ## Changelog
 
 - **0.1** — `Policy` = `drop` / `require` / `forbid` / `reject_missing` /
   `allow_missing` + the legacy `filter_nulls` fields, and `apply(frame)`.
+- **0.2** — `kept(frame)`, the original positions of the rows `apply` admits.
 
 <!-- apiref:toctree:start -->
 ```{toctree}
@@ -66,6 +68,7 @@ it is an identity pass-through.
 Policy/Introduction
 Policy/apply
 Policy/columns
+Policy/kept
 Policy/rows
 ```
 <!-- apiref:toctree:end -->
