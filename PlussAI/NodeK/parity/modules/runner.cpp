@@ -1,0 +1,155 @@
+// The NodeK modules, losses and optimizers that module_parity.py compares with torch and TensorFlow.
+//
+// Each line of the cases file is a kind (for example act.gelu or loss.mse) followed by key=value settings:
+//   in=a.bin,b.bin        input tensors (floating inputs are differentiated when sens= is given)
+//   p.<name>=file         the value of the named parameter or buffer, set before the forward pass
+//   sens=file             the sensitivity the output is multiplied by before the backward pass
+//   out=prefix            writes prefix.y.bin, prefix.gx<i>.bin (input gradients) and prefix.gp.<name>.bin
+// A case that throws writes its message to <out>.err instead. Everything runs on the CPU in the dtype of the files.
+//
+// The program is one translation unit: each family of kinds lives in an included file, so the build entry never changes.
+#include <pluss/nn.h>
+
+#include "tools/parity/tensor_file.h"
+
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace nn = pluss::ai::nn;
+using pluss::Series;
+
+namespace modparity {
+
+using Settings = std::map<std::string, std::string>;
+
+struct Built {
+  Series y;                                            // the output
+  std::vector<std::pair<std::string, Series*>> params;  // parameters whose gradient is written
+  std::vector<Series> extra;                           // further outputs: prefix.y<i>.bin
+  std::shared_ptr<void> keep;                          // the module the parameters point into
+};
+
+struct Case {
+  const Settings& s;
+  std::vector<Series>& in;
+  std::map<std::string, Series>& weights;
+};
+
+using Handler = std::function<Built(const Case&)>;
+
+inline std::map<std::string, Handler>& registry() {
+  static std::map<std::string, Handler> r;
+  return r;
+}
+
+struct Register {
+  Register(const std::string& kind, Handler h) { registry()[kind] = std::move(h); }
+};
+
+inline double number(const Settings& s, const std::string& key, double fallback) {
+  const auto it = s.find(key);
+  return it == s.end() ? fallback : std::stod(it->second);
+}
+inline std::int64_t integer(const Settings& s, const std::string& key, std::int64_t fallback) {
+  const auto it = s.find(key);
+  return it == s.end() ? fallback : std::stoll(it->second);
+}
+inline std::string text(const Settings& s, const std::string& key, const std::string& fallback) {
+  const auto it = s.find(key);
+  return it == s.end() ? fallback : it->second;
+}
+inline bool flag(const Settings& s, const std::string& key) { return integer(s, key, 0) != 0; }
+
+inline nn::LossReduction reduction(const Settings& s) {
+  const std::string r = text(s, "red", "mean");
+  return r == "none" ? nn::LossReduction::None : r == "sum" ? nn::LossReduction::Sum : nn::LossReduction::Mean;
+}
+
+// Copies the files named p.<name> into the module's parameters and buffers of the same name.
+template <class Module>
+void load_weights(Module& module, const std::map<std::string, Series>& weights) {
+  const pluss::ai::nn::DisableGrad initialising;
+  for (auto& ref : module->named_parameters()) {
+    const auto it = weights.find(ref.name);
+    if (it != weights.end()) ref.series->copy_(it->second.to(ref.series->platform(), ref.series->scalar_type()));
+  }
+}
+
+template <class Module>
+std::vector<std::pair<std::string, Series*>> parameter_list(Module& module) {
+  std::vector<std::pair<std::string, Series*>> out;
+  for (auto& ref : module->named_parameters()) out.emplace_back(ref.name, ref.series);
+  return out;
+}
+
+}  // namespace modparity
+
+#include "kinds_activation.inc"
+#include "kinds_loss.inc"
+
+namespace {
+
+std::vector<std::string> split(const std::string& text, char sep) {
+  std::vector<std::string> out;
+  std::stringstream stream(text);
+  for (std::string item; std::getline(stream, item, sep);) out.push_back(item);
+  return out;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc != 2) {
+    std::cerr << "usage: " << argv[0] << " <cases file>\n";
+    return 2;
+  }
+  std::ifstream cases(argv[1]);
+  for (std::string line; std::getline(cases, line);) {
+    std::stringstream stream(line);
+    std::string kind;
+    stream >> kind;
+    modparity::Settings s;
+    for (std::string token; stream >> token;) {
+      const std::size_t at = token.find('=');
+      s[token.substr(0, at)] = token.substr(at + 1);
+    }
+    const std::string out = s.at("out");
+    try {
+      const auto handler = modparity::registry().find(kind);
+      PLUSS_CHECK(handler != modparity::registry().end(), "unknown kind " + kind);
+      std::vector<Series> in;
+      if (s.count("in")) for (const std::string& path : split(s.at("in"), ',')) in.push_back(parity::read(path));
+      std::map<std::string, Series> weights;
+      for (const auto& [key, value] : s)
+        if (key.rfind("p.", 0) == 0) weights[key.substr(2)] = parity::read(value);
+      const bool backward = s.count("sens") != 0;
+      if (backward)
+        for (Series& x : in)
+          if (x.scalar_type() == pluss::ScalarType::Float32 || x.scalar_type() == pluss::ScalarType::Float64)
+            x.tracks_slope_(true);
+      modparity::Case c{s, in, weights};
+      modparity::Built built = handler->second(c);
+      parity::write(out + ".y.bin", built.y);
+      for (std::size_t i = 0; i < built.extra.size(); ++i) parity::write(out + ".y" + std::to_string(i + 1) + ".bin", built.extra[i]);
+      if (backward) {
+        (built.y * parity::read(s.at("sens"))).sum().reverse();
+        for (std::size_t i = 0; i < in.size(); ++i)
+          if (in[i].tracks_slope() && in[i].sensitivity().defined())
+            parity::write(out + ".gx" + std::to_string(i) + ".bin", in[i].sensitivity());
+        for (const auto& [name, series] : built.params)
+          if (series->sensitivity().defined()) parity::write(out + ".gp." + name + ".bin", series->sensitivity());
+      }
+    } catch (const pluss::Error& e) {
+      std::ofstream(out + ".err") << e.message();
+    } catch (const std::exception& e) {
+      std::ofstream(out + ".err") << e.what();
+    }
+  }
+  return 0;
+}

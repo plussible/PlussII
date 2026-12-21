@@ -429,8 +429,9 @@ inline Series CrossEntropy(const Series& logits, const Series& target, const Cro
 
   Series smooth_per = pluss::series::undefined();
   if (class_weight.defined()) {
-    const Series cw_norm = class_weight.div(class_weight.sum().clamp_min(1e-12));
-    smooth_per = log_probs.mul(detail::class_weight_view_(cw_norm, logits, class_dim)).sum(class_dim).neg();
+    // The weighted sum of every class's log-probability over the number of classes: the weights are not normalised.
+    const double inv_classes = 1.0 / static_cast<double>(logits.sizes()[class_dim]);
+    smooth_per = log_probs.mul(detail::class_weight_view_(class_weight, logits, class_dim)).sum(class_dim).neg().mul(inv_classes);
   } else {
     smooth_per = log_probs.mean(class_dim).neg();
   }

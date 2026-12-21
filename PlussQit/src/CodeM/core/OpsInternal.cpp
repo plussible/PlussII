@@ -3937,7 +3937,8 @@ Series leaky_relu(const Series& a0, double negative_slope) {
     const Series zero = scalar_like_(a, 0.0);
     const Series one = scalar_like_(a, 1.0);
     const Series slope = scalar_like_(a, negative_slope);
-    return mul(g, where(ge(a, zero), one, slope));
+    // Exactly zero takes the slope, as in torch and TensorFlow (the input counts as non-positive there).
+    return mul(g, where(gt(a, zero), one, slope));
   });
   return out;
 }
