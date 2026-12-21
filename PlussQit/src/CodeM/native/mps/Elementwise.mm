@@ -551,6 +551,47 @@ kernel void nextafter_f32(
   out[gid] = v;
 }
 
+kernel void atan2_f32(
+    const device float* a [[buffer(0)]],
+    const device float* b [[buffer(1)]],
+    device float* out [[buffer(2)]],
+    constant BinaryMeta& meta [[buffer(3)]],
+    uint gid [[thread_position_in_grid]]) {
+  ulong ao = 0;
+  ulong bo = 0;
+  if (meta.mode == 0) {
+    ao = static_cast<ulong>(gid);
+    bo = static_cast<ulong>(gid);
+  } else if (meta.mode == 1) {
+    ao = 0;
+    bo = static_cast<ulong>(gid);
+  } else if (meta.mode == 2) {
+    ao = static_cast<ulong>(gid);
+    bo = 0;
+  } else {
+    ao = offset_from_linear(gid, meta.ndim, meta.out_sizes, meta.a_strides);
+    bo = offset_from_linear(gid, meta.ndim, meta.out_sizes, meta.b_strides);
+  }
+  const float x = a[ao];
+  const float y = b[bo];
+  // The angle of the point (b, a): IEEE results at zeros, infinities and NaN, as in C.
+  float v;
+  if (isnan(x) || isnan(y)) {
+    v = x + y;
+  } else if (x == 0.0f && y == 0.0f) {
+    v = signbit(y) ? copysign(M_PI_F, x) : x;
+  } else if (isinf(x) && isinf(y)) {
+    v = copysign(signbit(y) ? 3.0f * M_PI_F / 4.0f : M_PI_F / 4.0f, x);
+  } else if (isinf(y)) {
+    v = signbit(y) ? copysign(M_PI_F, x) : copysign(0.0f, x);
+  } else if (isinf(x) || y == 0.0f) {
+    v = copysign(M_PI_F / 2.0f, x);
+  } else {
+    v = precise::atan2(x, y);
+  }
+  out[gid] = v;
+}
+
 kernel void where_f32(
     const device uchar* cond [[buffer(0)]],
     const device float* a [[buffer(1)]],
@@ -760,6 +801,7 @@ struct Context {
   id<MTLComputePipelineState> maximum_f32{nil};
   id<MTLComputePipelineState> minimum_f32{nil};
   id<MTLComputePipelineState> nextafter_f32{nil};
+  id<MTLComputePipelineState> atan2_f32{nil};
   id<MTLComputePipelineState> where_f32{nil};
   id<MTLComputePipelineState> where_c64{nil};
   id<MTLComputePipelineState> unary_f32{nil};
@@ -835,6 +877,7 @@ Context& ctx_() {
       if (!make_pipeline("maximum_f32", &ctx.maximum_f32)) return;
       if (!make_pipeline("minimum_f32", &ctx.minimum_f32)) return;
       if (!make_pipeline("nextafter_f32", &ctx.nextafter_f32)) return;
+      if (!make_pipeline("atan2_f32", &ctx.atan2_f32)) return;
       if (!make_pipeline("where_f32", &ctx.where_f32)) return;
       if (!make_pipeline("where_c64", &ctx.where_c64)) return;
       if (!make_pipeline("unary_f32", &ctx.unary_f32)) return;
@@ -1541,6 +1584,11 @@ void minimum(const Series& a, const Series& b, Series& out) {
 void nextafter(const Series& a, const Series& b, Series& out) {
   auto& c = ctx_();
   maxmin_impl_("nextafter", c.nextafter_f32, a, b, out);
+}
+
+void atan2(const Series& a, const Series& b, Series& out) {
+  auto& c = ctx_();
+  maxmin_impl_("atan2", c.atan2_f32, a, b, out);
 }
 
 bool supports_where(ScalarType cond_dt, ScalarType data_dt) noexcept {

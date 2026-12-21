@@ -130,6 +130,40 @@ kernel void merge_pass(const device ulong* kin [[buffer(0)]], const device uint*
   iout[dst] = at;
 }
 
+// Selection of a few: each thread keeps the best `p.width` (at most 16) of a chunk of 256 consecutive elements of a lane
+// in registers, so the sort that follows sees a few candidates per chunk instead of every element.
+kernel void prune_small(const device ulong* kin [[buffer(0)]], const device uint* iin [[buffer(1)]],
+                        device ulong* kout [[buffer(2)]], device uint* iout [[buffer(3)]],
+                        constant SortParams& p [[buffer(4)]], uint gid [[thread_position_in_grid]]) {
+  const uint chunk_len = 256u;
+  const uint chunks = (p.length + chunk_len - 1) / chunk_len;
+  const uint lane = gid / chunks;
+  const uint chunk = gid % chunks;
+  const uint base = lane * p.length + chunk * chunk_len;
+  const uint len = min(chunk_len, p.length - chunk * chunk_len);
+  const uint keep = p.width;
+  ulong bk[16];
+  uint bi[16];
+  uint held = 0;
+  for (uint e = 0; e < len; ++e) {
+    const ulong k = kin[base + e];
+    const uint i = iin[base + e];
+    if (held == keep && !before(k, i, bk[keep - 1], bi[keep - 1])) continue;
+    uint pos = held < keep ? held++ : keep - 1;
+    while (pos > 0 && before(k, i, bk[pos - 1], bi[pos - 1])) {
+      bk[pos] = bk[pos - 1];
+      bi[pos] = bi[pos - 1];
+      --pos;
+    }
+    bk[pos] = k;
+    bi[pos] = i;
+  }
+  for (uint j = 0; j < keep; ++j) {
+    kout[gid * keep + j] = j < held ? bk[j] : 0xFFFFFFFFFFFFFFFFul;
+    iout[gid * keep + j] = j < held ? bi[j] : 0xFFFFFFFFu;
+  }
+}
+
 // Selection: each sorted tile of a lane hands on its first `width` elements (the lane's best candidates), packed.
 kernel void keep_best(const device ulong* kin [[buffer(0)]], const device uint* iin [[buffer(1)]],
                       device ulong* kout [[buffer(2)]], device uint* iout [[buffer(3)]],
@@ -295,6 +329,22 @@ std::pair<Series, Series> sort_lanes_(const Series& lanes, std::int64_t length, 
     std::int64_t cur = length;  // length of a lane in key_buf[now]
     if (select) {
       id<MTLComputePipelineState> keep_pso = sort_pipeline_("keep_best");
+      if (keep <= 16 && cur >= 4096) {
+        const std::int64_t chunks = (cur + 255) / 256;
+        id<MTLComputePipelineState> prune_pso = sort_pipeline_("prune_small");
+        params.length = static_cast<std::uint32_t>(cur);
+        params.width = static_cast<std::uint32_t>(keep);
+        [enc setComputePipelineState:prune_pso];
+        set_buffer(enc, key_buf[0], 0);
+        set_buffer(enc, place_buf[0], 1);
+        set_buffer(enc, key_buf[1], 2);
+        set_buffer(enc, place_buf[1], 3);
+        [enc setBytes:&params length:sizeof(params) atIndex:4];
+        [enc dispatchThreads:MTLSizeMake(static_cast<NSUInteger>(count * chunks), 1, 1)
+            threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+        cur = chunks * keep;
+        now = 1;
+      }
       for (;;) {
         const std::uint32_t tile = tile_for(cur);
         params.length = static_cast<std::uint32_t>(cur);

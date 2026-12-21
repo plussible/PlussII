@@ -1536,13 +1536,6 @@ Series angle(const Series& a) {
     maybe_link_unary_op_(out, a, "angle", [a](const Series& g) { return complex_angle_backward_(g, a); });
     return out;
   }
-  if (a.platform() == Platform::MPS) {
-    // Use atan2(0, x) for the angle of a real input and avoid
-    // extra predicate/where plumbing on MPS.
-    auto aa = a.contiguous().to(ScalarType::Float32);
-    const Series zero = scalar_like_(aa, 0.0);
-    return atan2(zero, aa);
-  }
   // For real inputs the angle is atan2(0, x). Delegating to
   // atan2 (rather than a scalar loop) keeps this vectorized and differentiable
   // -- the local slope is 0 everywhere it is defined.
@@ -1550,12 +1543,9 @@ Series angle(const Series& a) {
       (a.scalar_type() == ScalarType::Float64) ? ScalarType::Float64 : ScalarType::Float32;
   auto aa = a.contiguous().to(out_dt);
   const Series zero = scalar_like_(aa, 0.0);
-  if (a.platform() == Platform::CPU) {
-    // pi for negative values, 0 otherwise (-0.0 included), NaN stays NaN.
-    const Series pi = scalar_like_(aa, 3.14159265358979323846);
-    return where(isnan(aa), aa, where(lt(aa, zero), pi, zero));
-  }
-  return atan2(zero, aa);
+  // pi for negative values, 0 otherwise (-0.0 included), NaN stays NaN.
+  const Series pi = scalar_like_(aa, 3.14159265358979323846);
+  return where(isnan(aa), aa, where(lt(aa, zero), pi, zero));
 }
 
 Series abs(const Series& a) {
@@ -4595,11 +4585,7 @@ Series scatter_add(const Series& a, std::int64_t dim, const Series& index, const
       native::mps::scatter_reduce_(out_f, dim, idx, ss_f, native::mps::ScatterReduceOp::Sum);
       out = (out_dt == ScalarType::Float32) ? out_f : out_f.to(out_dt);
     } else {
-      require_mps_support_or_policy_(false, "scatter_add");
-      Series out_cpu = a.to(out_dt).contiguous().to(Platform::CPU);
-      const Series ss_cpu = src.expand(idx.sizes(), true).to(out_dt).contiguous().to(Platform::CPU);
-      out_cpu = native::cpu::scatter_add(out_cpu, dim, idx.to(Platform::CPU), ss_cpu);
-      out = out_cpu.to(Platform::MPS);
+      require_mps_native_dispatch_supported_("scatter_add");
     }
   } else if (a.platform() == Platform::CUDA) {
     const bool native_enabled = native::cuda::native_scatter_gather_enabled();
@@ -4696,17 +4682,6 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
       maybe_link_scatter_reduce_(out, a, dim, index, src, reduce, include_self);
       return out;
     }
-    if (out_dt == ScalarType::Int64 && reduce != "sum") {
-      // Metal has no 64-bit atomic maximum, minimum or product.
-      require_mps_support_or_policy_(false, "scatter_reduce (int64)");
-      const Series out_cpu = native::cpu::scatter_reduce(a.to(out_dt).contiguous().to(Platform::CPU), dim,
-                                                         index.to(ScalarType::Int64).contiguous().to(Platform::CPU),
-                                                         src.expand(index.sizes(), true).to(out_dt).contiguous().to(Platform::CPU),
-                                                         reduce, include_self);
-      out = out_cpu.to(Platform::MPS);
-      maybe_link_scatter_reduce_(out, a, dim, index, src, reduce, include_self);
-      return out;
-    }
     const Series idx = (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).contiguous();
     const auto rop = mps_scatter_reduce_op_(reduce);
     const bool supports_direct = native::mps::supports_scatter_reduce(out_dt, idx.scalar_type(), out_dt);
@@ -4761,16 +4736,9 @@ Series scatter_reduce(const Series& a, std::int64_t dim, const Series& index, co
   const auto out_dt = promote_types(a.scalar_type(), src.scalar_type());
   Series out = pluss::series::undefined();
   if (a.platform() == Platform::MPS) {
-    if (reduce == "mean" || (out_dt == ScalarType::Int64 && reduce != "sum")) {
-      // Metal has no 64-bit atomic maximum, minimum or product.
-      require_mps_support_or_policy_(false, "scatter_reduce (int64, or mean with an initial value)");
-      const Series out_cpu = native::cpu::scatter_reduce(a.to(out_dt).contiguous().to(Platform::CPU), dim,
-                                                         index.to(ScalarType::Int64).contiguous().to(Platform::CPU),
-                                                         src.expand(index.sizes(), true).to(out_dt).contiguous().to(Platform::CPU),
-                                                         reduce, include_self, has_initial, initial);
-      out = out_cpu.to(Platform::MPS);
-      maybe_link_scatter_reduce_(out, a, dim, index, src, reduce, include_self);
-      return out;
+    if (reduce == "mean") {
+      // The mean with an initial value has no Metal kernel.
+      require_mps_native_dispatch_supported_("scatter_reduce (mean with an initial value)");
     }
     const Series idx = (index.scalar_type() == ScalarType::Int64 ? index : index.to(ScalarType::Int64)).contiguous();
     const auto rop = mps_scatter_reduce_op_(reduce);
@@ -5041,20 +5009,15 @@ Series atan2(const Series& a, const Series& b) {
     if (integral(a.scalar_type()) && integral(b.scalar_type())) return atan2(a.to(ScalarType::Float32), b.to(ScalarType::Float32));
   }
   if (a.platform() == Platform::MPS) {
-    auto aa = a.contiguous().to(ScalarType::Float32);
-    auto bb = b.contiguous().to(ScalarType::Float32);
-    const Series zero = scalar_like_(aa, 0.0);
-    const Series pi = scalar_like_(aa, 3.14159265358979323846);
-    const Series half_pi = scalar_like_(aa, 1.57079632679489661923);
-    const Series neg_one = scalar_like_(aa, -1.0);
-
-    Series out = atan(div(aa, bb));
-    out = where(logical_and(lt(bb, zero), ge(aa, zero)), add(out, pi), out);
-    out = where(logical_and(lt(bb, zero), lt(aa, zero)), sub(out, pi), out);
-    out = where(logical_and(eq(bb, zero), gt(aa, zero)), half_pi, out);
-    out = where(logical_and(eq(bb, zero), lt(aa, zero)), mul(half_pi, neg_one), out);
-    out = where(logical_and(eq(bb, zero), eq(aa, zero)), zero, out);
-    return out;  // MPS path is already differentiable via its where/atan/div composition
+    const Series aa = a.contiguous().to(ScalarType::Float32);
+    const Series bb = b.contiguous().to(ScalarType::Float32);
+    Series out = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(aa.sizes(), bb.sizes()), ScalarType::Float32, Platform::MPS);
+    native::mps::atan2(aa, bb, out);
+    maybe_link_binary_op_(
+        out, a, b, "atan2",
+        [a, b](const Series& g) { return div(mul(g, b), add(square(a), square(b))); },
+        [a, b](const Series& g) { return div(mul(neg(g), a), add(square(a), square(b))); });
+    return out;
   }
   auto out = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(a.sizes(), b.sizes()), promote_types(a.scalar_type(), b.scalar_type()), a.platform());
   if (a.platform() == Platform::CUDA) {
@@ -7733,15 +7696,42 @@ Series Series::layer_norm(pluss::msharp::RangeView::Int normalized_shape, const 
   return out;
 }
 
+// On a GPU the variance is formed in float32, where the squares of large values overflow. The deviation is measured
+// in units of the largest magnitude (held fixed for the gradient), which cancels in the root. `top` is that magnitude
+// with the reduced dimensions kept; `shape_out` turns it into the shape of the result.
+static Series gpu_scaled_std_(const Series& x, const std::function<Series()>& top_kept,
+                              const std::function<Series(const Series&)>& variance,
+                              const std::function<Series(const Series&)>& shape_out) {
+  Series unit = pluss::series::undefined();
+  {
+    series_tape::DisableGrad no_grad;
+    const Series top = top_kept();
+    unit = where(gt(top, scalar_like_(top, 0.0)), top, scalar_like_(top, 1.0));
+  }
+  // Two steps of the square root, so that neither the reciprocal of the scale nor the scaled values leave the normal
+  // float range (a GPU flushes the small ones to zero).
+  const Series half = unit.sqrt();
+  return variance(x.div(half).div(half)).sqrt().mul(shape_out(half)).mul(shape_out(half));
+}
+
 Series Series::std(bool unbiased) const {
   if (scalar_type() == ScalarType::Float32 && platform() == Platform::CPU)  // the root is taken in double: var may exceed float range
     return to(ScalarType::Float64).var(unbiased).sqrt().to(ScalarType::Float32);
+  if (scalar_type() == ScalarType::Float32 && numel() > 0) {
+    return gpu_scaled_std_(*this, [this]() { return abs().amax(); }, [unbiased](const Series& v) { return v.var(unbiased); },
+                           [](const Series& u) { return u; });
+  }
   return var(unbiased).sqrt();
 }
 
 Series Series::std(std::int64_t dim_, bool unbiased, bool keepdim) const {
   if (scalar_type() == ScalarType::Float32 && platform() == Platform::CPU)
     return to(ScalarType::Float64).var(dim_, unbiased, keepdim).sqrt().to(ScalarType::Float32);
+  if (scalar_type() == ScalarType::Float32 && numel() > 0) {
+    return gpu_scaled_std_(*this, [=, this]() { return abs().amax(dim_, true); },
+                           [=](const Series& v) { return v.var(dim_, unbiased, keepdim); },
+                           [=](const Series& u) { return (keepdim || u.dim() == 0) ? u : u.squeeze(dim_); });
+  }
   return var(dim_, unbiased, keepdim).sqrt();
 }
 Series Series::clone() const {
@@ -7893,14 +7883,7 @@ Series Series::to(ScalarType dst) const {
         native::mps::supports_cast(ScalarType::Float32, dst)) {
       return src.to(ScalarType::Float32).to(dst);
     }
-    require_mps_support_or_policy_(false, "Series::to(dtype)");
-    Series cpu_cast = to(Platform::CPU).to(dst);
-    Series bridged = cpu_cast.to(Platform::MPS);
-    maybe_link_transport_op_(
-        bridged,
-        *this,
-        std::string("to(") + std::to_string(static_cast<int>(dst)) + ")");
-    return bridged;
+    require_mps_native_dispatch_supported_("Series::to(dtype)");
   }
 
   if (platform() == Platform::CUDA && native::cuda::run_cast(src, out)) {

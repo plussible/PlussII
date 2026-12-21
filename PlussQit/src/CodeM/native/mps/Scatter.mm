@@ -1,5 +1,6 @@
 #include "CodeM/native/mps/Scatter.h"
 #include "CodeM/native/mps/Gather.h"
+#include "CodeM/native/mps/Sorting.h"
 #include "CodeM/native/mps/BufferCacheMM.h"
 
 #include "CodeM/core/Errors.h"
@@ -223,6 +224,38 @@ kernel void scatter_add_i64_i64(
   atomic_fetch_add_explicit(words + 1, static_cast<uint>(v >> 32) + carry, memory_order_relaxed);
 }
 
+kernel void scatter_offsets_i64_i64(
+    const device long* src [[buffer(0)]],
+    const device long* index [[buffer(1)]],
+    device long* out [[buffer(2)]],
+    constant ScatterMeta& meta [[buffer(3)]],
+    uint gid [[thread_position_in_grid]]) {
+  const ulong off = out_offset_from_src_gid(static_cast<ulong>(gid), meta, index);
+  out[gid] = off == kBadOffset ? 0x7fffffffffffffffl : static_cast<long>(off);
+}
+
+struct SegmentParams { uint n; uint op; };
+
+// Sorted by destination: the first element of each run folds the whole run into its slot (op 0 max, 1 min, 2 product,
+// the product wrapping modulo 2^64 like the CPU's). No 64-bit atomics are needed.
+kernel void scatter_segments_i64(
+    const device long* keys [[buffer(0)]],
+    const device long* vals [[buffer(1)]],
+    device long* out [[buffer(2)]],
+    constant SegmentParams& p [[buffer(3)]],
+    uint gid [[thread_position_in_grid]]) {
+  if (gid >= p.n) return;
+  const long key = keys[gid];
+  if (key == 0x7fffffffffffffffl) return;
+  if (gid > 0 && keys[gid - 1] == key) return;
+  long acc = out[key];
+  for (uint j = gid; j < p.n && keys[j] == key; ++j) {
+    const long v = vals[j];
+    acc = p.op == 0 ? max(acc, v) : (p.op == 1 ? min(acc, v) : static_cast<long>(static_cast<ulong>(acc) * static_cast<ulong>(v)));
+  }
+  out[key] = acc;
+}
+
 kernel void scatter_prod_f32_i64(
     const device float* src [[buffer(0)]],
     const device long* index [[buffer(1)]],
@@ -334,6 +367,8 @@ struct Context {
   id<MTLComputePipelineState> scatter_add_i64_i64{nil};
   id<MTLComputePipelineState> scatter_prod_f32_i64{nil};
   id<MTLComputePipelineState> scatter_prod_i32_i64{nil};
+  id<MTLComputePipelineState> scatter_offsets_i64_i64{nil};
+  id<MTLComputePipelineState> scatter_segments_i64{nil};
   std::string error{};
 };
 
@@ -414,6 +449,8 @@ Context& ctx_() {
       if (!make_pipeline("scatter_add_i64_i64", &ctx.scatter_add_i64_i64)) return;
       if (!make_pipeline("scatter_prod_f32_i64", &ctx.scatter_prod_f32_i64)) return;
       if (!make_pipeline("scatter_prod_i32_i64", &ctx.scatter_prod_i32_i64)) return;
+      if (!make_pipeline("scatter_offsets_i64_i64", &ctx.scatter_offsets_i64_i64)) return;
+      if (!make_pipeline("scatter_segments_i64", &ctx.scatter_segments_i64)) return;
       ctx.ready = true;
     }
   });
@@ -538,6 +575,43 @@ void encode_scatter_(id<MTLComputePipelineState> pso,
   }
 }
 
+// int64 maximum, minimum and product: the destination of every source element is computed, the elements are sorted by
+// destination, and each run of equal destinations is folded into its slot by one thread.
+void scatter_reduce_i64_sorted_(Series& out, const Series& index, const Series& src, const ScatterMetaHost& meta,
+                                ScatterReduceOp op) {
+  auto& c = ctx_();
+  const std::int64_t n = src.numel();
+  Series keys = pluss::codem::factory::empty(std::vector<std::int64_t>{n}, ScalarType::Int64, Platform::MPS);
+  encode_scatter_(c.scatter_offsets_i64_i64, keys, index, src, meta, "mps::scatter_reduce_");
+  const auto sorted = sort_with_indices(keys, 0, false);
+  const Series vals = src.reshape({n}).gather(0, sorted.second).contiguous();
+  const Series sorted_keys = sorted.first.contiguous();
+  @autoreleasepool {
+    const std::size_t bytes = static_cast<std::size_t>(n) * sizeof(std::int64_t);
+    const Bound keys_buf = bind_read_mm(sorted_keys, bytes);
+    const Bound vals_buf = bind_read_mm(vals, bytes);
+    const Bound out_buf = bind_read_mm(out, static_cast<std::size_t>(out.numel()) * sizeof(std::int64_t));
+    if (keys_buf.buffer == nil || vals_buf.buffer == nil || out_buf.buffer == nil) {
+      fail_("mps::scatter_reduce_: failed to allocate Metal buffers");
+    }
+    id<MTLCommandBuffer> cb = create_command_buffer_mm(c.queue);
+    id<MTLComputeCommandEncoder> enc = cb == nil ? nil : create_compute_encoder_mm(cb);
+    if (enc == nil) fail_("mps::scatter_reduce_: failed to set up the pass");
+    struct { std::uint32_t n; std::uint32_t op; } params{static_cast<std::uint32_t>(n),
+        op == ScatterReduceOp::AMax ? 0u : (op == ScatterReduceOp::AMin ? 1u : 2u)};
+    [enc setComputePipelineState:c.scatter_segments_i64];
+    set_buffer(enc, keys_buf, 0);
+    set_buffer(enc, vals_buf, 1);
+    set_buffer(enc, out_buf, 2);
+    [enc setBytes:&params length:sizeof(params) atIndex:3];
+    NSUInteger tg = std::min<NSUInteger>(c.scatter_segments_i64.maxTotalThreadsPerThreadgroup, 256);
+    [enc dispatchThreads:MTLSizeMake(static_cast<NSUInteger>(n), 1, 1) threadsPerThreadgroup:MTLSizeMake(tg, 1, 1)];
+    [enc endEncoding];
+    submit_command_buffer_mm(cb, n);
+    device_wrote_mm(out, cb);
+  }
+}
+
 } // namespace
 
 bool supports_scatter(ScalarType out_dt, ScalarType index_dt, ScalarType src_dt) noexcept {
@@ -591,7 +665,8 @@ void scatter_reduce_(Series& out, std::int64_t dim, const Series& index, const S
   const bool i32 = out.scalar_type() == ScalarType::Int32;
   const bool c64 = out.scalar_type() == ScalarType::Complex64;
   if (out.scalar_type() == ScalarType::Int64 && op != ScatterReduceOp::Sum) {
-    fail_("mps::scatter_reduce_: int64 supports sum only");
+    scatter_reduce_i64_sorted_(out, index, src, meta, op);
+    return;
   }
   switch (op) {
     case ScatterReduceOp::Sum:

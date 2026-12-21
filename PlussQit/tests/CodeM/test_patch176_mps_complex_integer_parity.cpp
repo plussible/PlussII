@@ -528,3 +528,57 @@ TEST_CASE("MPS QR, SVD and eigh run on Metal and agree with the CPU", "[linalg][
   REQUIRE(err(d.u.transpose(0, 1).matmul(d.u), pluss::series::eye(3, 3, pluss::ScalarType::Float32)) < 1e-4f);
   REQUIRE(err(d.u.mul(d.s.unsqueeze(0)).matmul(d.vh), flat) < 1e-4f);
 }
+
+TEST_CASE("MPS top-k of a few from long rows, atan2, angle, std and int64 scatter reductions match the CPU", "[sort][mps][scatter]") {
+  using pluss::Series;
+  if (!pluss::mps::is_ready()) {
+    SUCCEED("MPS runtime unavailable on this host");
+    return;
+  }
+  for (std::int64_t len : {4096, 5000, 70001}) {
+    for (std::int64_t k : {1, 3, 16}) {
+      for (std::int64_t rows : {1, 3}) {
+        std::vector<float> data(static_cast<std::size_t>(rows * len));
+        for (std::size_t i = 0; i < data.size(); ++i) data[i] = static_cast<float>((i * 2654435761u) % 997) - 400.0f;  // many ties
+        data[7] = std::numeric_limits<float>::quiet_NaN();
+        const Series cpu = pluss::make_series(data, {rows, len});
+        for (bool largest : {true, false}) {
+          INFO("len " << len << " k " << k << " rows " << rows << " largest " << largest);
+          const auto want = cpu.topk_pair(k, 1, largest);
+          const auto got = cpu.to(pluss::pMPS).topk_pair(k, 1, largest);
+          const auto wv = want.first.flatten(0, -1).items<float>();
+          const auto gv = got.first.to(pluss::pCPU).flatten(0, -1).items<float>();
+          const auto gi = got.second.to(pluss::pCPU).flatten(0, -1).items<std::int64_t>();
+          REQUIRE(wv.size() == gv.size());
+          for (std::size_t i = 0; i < wv.size(); ++i) {
+            if (std::isnan(wv[i])) REQUIRE(std::isnan(gv[i])); else REQUIRE(wv[i] == gv[i]);
+            const std::int64_t row = static_cast<std::int64_t>(i) / k;
+            const float at = data[static_cast<std::size_t>(row * len + gi[i])];
+            if (std::isnan(gv[i])) REQUIRE(std::isnan(at)); else REQUIRE(at == gv[i]);
+          }
+        }
+      }
+    }
+  }
+  const Series a = pluss::make_series(std::vector<float>{0.0f, -0.0f, 0.0f, -0.0f, 1.0f, -1.0f, 2.0f, -2.0f}, {8});
+  const Series b = pluss::make_series(std::vector<float>{0.0f, 0.0f, -0.0f, -0.0f, -0.0f, 0.0f, 1.0f, 1.0f}, {8});
+  const auto want = a.atan2(b).items<float>();
+  const auto got = a.to(pluss::pMPS).atan2(b.to(pluss::pMPS)).to(pluss::pCPU).items<float>();
+  for (std::size_t i = 0; i < want.size(); ++i) { INFO(i); REQUIRE(std::fabs(want[i] - got[i]) <= 1e-6f); REQUIRE(std::signbit(want[i]) == std::signbit(got[i])); }
+  REQUIRE(a.to(pluss::pMPS).angle().to(pluss::pCPU).items<float>() == a.angle().items<float>());
+  const Series big = pluss::make_series(std::vector<float>{1e30f, -1e30f, 3e30f, 2e30f}, {4});
+  const auto s = big.to(pluss::pMPS).std(true).to(pluss::pCPU).item<float>();
+  REQUIRE(std::isfinite(s));
+  REQUIRE(std::fabs(s - big.std(true).item<float>()) <= 1e-5f * big.std(true).item<float>());
+  const Series idx = pluss::make_series(std::vector<std::int64_t>{0, 1, 0, 1, 2, 0}, {6});
+  const Series src = pluss::make_series(std::vector<std::int64_t>{3, -4, 5, 6, -7, 1LL << 40}, {6});
+  const Series base = pluss::make_series(std::vector<std::int64_t>{2, 2, 2, 9}, {4});
+  for (const char* reduce : {"amax", "amin", "prod"}) {
+    for (bool include_self : {true, false}) {
+      INFO(reduce << " " << include_self);
+      const auto w = base.scatter_reduce(0, idx, src, reduce, include_self).items<std::int64_t>();
+      const auto g = base.to(pluss::pMPS).scatter_reduce(0, idx.to(pluss::pMPS), src.to(pluss::pMPS), reduce, include_self).to(pluss::pCPU).items<std::int64_t>();
+      REQUIRE(w == g);
+    }
+  }
+}
