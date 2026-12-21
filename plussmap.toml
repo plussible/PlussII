@@ -1017,6 +1017,17 @@ default = false
 sources = ["PlussAI/NodeA/parity/runner.cpp"]
 deps = ["pluss_sonic"]
 
+# Parity runners for the module and Ice reports; each is one translation unit that includes its other files.
+[target.nodek_module_parity_runner]
+default = false
+sources = ["PlussAI/NodeK/parity/modules/runner.cpp"]
+deps = ["pluss"]
+
+[target.ice_parity_runner]
+default = false
+sources = ["PlussAI/Ice/parity/runner.cpp"]
+deps = ["pluss_insight", "pluss_sonic", "PlussMic"]
+
 [target.eng_control_lqr_test]
 type = "test"
 sources = ["PlussMa/Eng/control/lqr/test/control_test.cpp"]
