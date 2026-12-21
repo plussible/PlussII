@@ -1646,6 +1646,12 @@ deps = ["PlussMic", "catch2"]
 define = ["PLUSS_AI_HAS_CATCH2=1"]
 pch = "none"
 
+[programs.plussai_benchmarks]
+default = false
+each = ["PlussAI/benchmarks/lymph_overhead_bench.cpp"]
+name = "plussai_{file}"
+deps = ["PlussMic"]
+
 [programs.plussai_executables]
 default = false
 each = ["PlussAI/examples/*.cpp"]
