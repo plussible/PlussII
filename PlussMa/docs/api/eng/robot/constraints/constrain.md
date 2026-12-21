@@ -426,14 +426,4 @@ eng::robot::constrain: point must be a real floating [m, 3] array with one row p
 eng::robot::constrain: q must be a real floating [..., 2] array
 ```
 <!-- apiref:nav:start -->
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="gap.html">
-    <span class="label">Previous</span>
-    <span class="title">gap</span>
-  </a>
-  <a class="next-link" href="ImpactResult.html">
-    <span class="label">Next</span>
-    <span class="title">ImpactResult</span>
-  </a>
-</div>
 <!-- apiref:nav:end -->

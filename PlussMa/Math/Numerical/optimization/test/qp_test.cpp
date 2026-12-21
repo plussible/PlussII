@@ -124,5 +124,38 @@ int main() {
     expect(!fixed.converged, "without adaptation the same poor rho does not converge in the same iterations");
   }
 
+  {
+    // Equality constraint at the default tolerance: the simplex problem used to leave sum(x) = 1 violated by about 1e-4.
+    const std::int64_t n = 50;
+    std::vector<double> m(static_cast<std::size_t>(n * n)), pv(static_cast<std::size_t>(n * n), 0.0), qv(static_cast<std::size_t>(n));
+    std::uint64_t state = 12345;
+    auto next = [&] { state = state * 6364136223846793005ULL + 1442695040888963407ULL; return static_cast<double>(state >> 11) / 9007199254740992.0 - 0.5; };
+    for (auto &v : m) v = next();
+    for (auto &v : qv) v = next();
+    for (std::int64_t i = 0; i < n; ++i)
+      for (std::int64_t j = 0; j < n; ++j) {
+        double sum = 0.0;
+        for (std::int64_t k = 0; k < n; ++k) sum += m[k * n + i] * m[k * n + j];
+        pv[i * n + j] = sum / n + (i == j ? 0.1 : 0.0);
+      }
+    std::vector<double> av(static_cast<std::size_t>((n + 1) * n), 0.0), lo(static_cast<std::size_t>(n + 1), 0.0), hi(static_cast<std::size_t>(n + 1), inf);
+    for (std::int64_t j = 0; j < n; ++j) av[j] = 1.0;
+    for (std::int64_t i = 0; i < n; ++i) av[(i + 1) * n + i] = 1.0;
+    lo[0] = 1.0; hi[0] = 1.0;
+    auto mat = [](const std::vector<double> &v, std::int64_t r, std::int64_t c) { return pluss::series::make(v).reshape({r, c}); };
+    const auto P = mat(pv, n, n), A = mat(av, n + 1, n);
+    const auto q = pluss::series::make(qv), L = pluss::series::make(lo), U = pluss::series::make(hi);
+    const auto loose = qp::solve(P, q, A, L, U);
+    qp::Options tight; tight.abs_tol = 1e-9; tight.rel_tol = 1e-9; tight.max_iters = 20000;
+    const auto exact = qp::solve(P, q, A, L, U, tight);
+    expect(loose.converged && exact.converged, "simplex QP did not converge");
+    const auto xs = loose.x.to(pluss::ScalarType::Float64).host<double>();
+    double total = 0.0;
+    for (double v : xs) total += v;
+        expect(std::abs(total - 1.0) <= 2e-6, "default tolerance leaves the equality constraint violated");
+    const double f1 = loose.objective.item<double>(), f2 = exact.objective.item<double>();
+    expect(std::abs(f1 - f2) <= 1e-4 * std::max(1.0, std::abs(f2)), "default-tolerance objective is not accurate to four digits");
+  }
+
   std::cout << "Dense batched QP checks passed\n";
 }

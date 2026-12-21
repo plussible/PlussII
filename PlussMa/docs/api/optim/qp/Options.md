@@ -34,13 +34,13 @@ The over-relaxation parameter, between 1 and 2. Values above 1 usually speed con
 
 ### `abs_tol`
 
-`double`, default `1e-5`.
+`double`, default `1e-6`.
 
 The absolute part of the stopping tolerance on the primal and dual residuals.
 
 ### `rel_tol`
 
-`double`, default `1e-5`.
+`double`, default `1e-6`.
 
 The relative part of the stopping tolerance: the residuals are compared with `abs_tol + rel_tol · scale`, where the scale is the size of the quantities involved.
 
@@ -155,8 +155,8 @@ int main() {
 Output
 
 ```text
-check_every = 1  : stops at iteration 60
-check_every = 10 : stops at iteration 60
+check_every = 1  : stops at iteration 77
+check_every = 10 : stops at iteration 70
 check_every = 25 : stops at iteration 75
 max_iters = 10   : converged = false , iterations = 10
 ```
@@ -204,7 +204,7 @@ Output
 
 ```text
 rho = 0.001 : adaptive iterations = 60 , fixed (cap 500): converged = false
-rho = 0.100 : adaptive iterations = 60 , fixed (cap 500): converged = true
+rho = 0.100 : adaptive iterations = 70 , fixed (cap 500): converged = true
 rho = 10.000 : adaptive iterations = 50 , fixed (cap 500): converged = true
 ```
 

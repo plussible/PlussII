@@ -94,7 +94,7 @@ Output
 shapes: control [1]  controls [20, 1]  states [20, 2]
 MPC controls, first five [-2.58570, -1.66190, -1.00129, -0.53373, -0.20732]
 LQR controls, first five [-2.58570, -1.66190, -1.00129, -0.53373, -0.20732]
-converged true  iterations 20  primal residual 0.00001
+converged true  iterations 30  primal residual 0.00000
 ```
 
 ## The terminal weight matters
@@ -191,7 +191,7 @@ Output
 first eight controls [-0.50000, -0.50000, -0.50000, -0.50000, -0.50000, -0.50000, -0.50000, -0.50000]
 largest |u| in the sequence 0.50000
 predicted final state [0.30543, -0.30901]
-converged true  iterations 40
+converged true  iterations 60
 ```
 
 The first eight controls are all `-0.50000`: the input is pinned at its lower bound while the mass is still far from the origin, and the sequence never exceeds the bound. Twenty steps (2 seconds) are not enough to reach the origin at this effort, so the predicted final state is still at position `0.305`, moving at `-0.309`.

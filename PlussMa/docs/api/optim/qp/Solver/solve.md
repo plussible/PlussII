@@ -158,10 +158,10 @@ int main() {
 Output
 
 ```text
-step 0 : warm iterations = 30 , cold = 30
-step 1 : warm iterations = 10 , cold = 20
-step 2 : warm iterations = 10 , cold = 20
-step 3 : warm iterations = 10 , cold = 20
+step 0 : warm iterations = 40 , cold = 40
+step 1 : warm iterations = 20 , cold = 30
+step 2 : warm iterations = 20 , cold = 30
+step 3 : warm iterations = 20 , cold = 30
 ```
 
 ### Example 4

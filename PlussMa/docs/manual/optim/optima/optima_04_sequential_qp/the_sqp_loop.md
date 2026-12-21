@@ -215,11 +215,11 @@ armijo 0.1                        1     11     21     0.06913      3.3e-09
 max_line_search_iterations 1      1     11     16     0.06913      1.3e-09
 max_line_search_iterations 3      1     10     14     0.06913      8.8e-10
 max_line_search_iterations 20     1     10     14     0.06913      8.8e-10
-initial_step_size 0.10            0     100    101    164.53691    4.0e-01
-initial_step_size 0.50            -6    57     120    8.99486      4.9e-12
+initial_step_size 0.10            0     1000   1001   164.34762    4.0e-01
+initial_step_size 0.50            0     1000   1028   8.22074      2.8e-12
 initial_step_size 1.00            1     10     14     0.06913      8.8e-10
 ```
-Three facts stand out. The default backtracking factor of 0.5 is the cheapest here, 14 evaluations against 17 for 0.8 and 18 for 0.2. A loose `armijo` of 0.1 demands so much decrease that 21 evaluations are spent, while 1e-6 and 1e-4 behave exactly like the default. The trial-step budget barely matters on this problem: one trial step per iteration still converges (11 iterations, 16 evaluations), and so do 3 and 20 (10 iterations, 14 evaluations); Program 5 shows a problem where a budget of one fails. The setting that decides whether the run works at all is `initial_step_size`: 0.1 leaves the run unconverged after 100 iterations at objective 164.537, and 0.5 stops with flag `-6` at 8.99486 after 57 iterations. Keep the full initial step: a Newton-type method gets its fast local convergence from it.
+Three facts stand out. The default backtracking factor of 0.5 is the cheapest here, 14 evaluations against 17 for 0.8 and 18 for 0.2. A loose `armijo` of 0.1 demands so much decrease that 21 evaluations are spent, while 1e-6 and 1e-4 behave exactly like the default. The trial-step budget barely matters on this problem: one trial step per iteration still converges (11 iterations, 16 evaluations), and so do 3 and 20 (10 iterations, 14 evaluations); Program 5 shows a problem where a budget of one fails. The setting that decides whether the run works at all is `initial_step_size`: 0.1 leaves the run unconverged after 1000 iterations at objective 164.348, and 0.5 is also unconverged after 1000 iterations, at 8.22074. Keep the full initial step: a Newton-type method gets its fast local convergence from it.
 
 ## Program 4: Curved constraints and the second-order correction
 

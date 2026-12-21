@@ -146,7 +146,7 @@ int main() {
 Output
 
 ```text
-defaults : iterations = 20
+defaults : iterations = 30
 tight    : iterations = 40
 ```
 

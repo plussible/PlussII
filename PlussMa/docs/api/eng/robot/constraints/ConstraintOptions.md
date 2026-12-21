@@ -227,14 +227,4 @@ acceleration  [0.00000, 10.19000, -9.81000]  (resting, pulled free, falling)
 force shape [3, 1]  pin force shape [3, 0, 3]
 ```
 <!-- apiref:nav:start -->
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="Pins.html">
-    <span class="label">Previous</span>
-    <span class="title">Pins</span>
-  </a>
-  <a class="next-link" href="ConstrainedResult.html">
-    <span class="label">Next</span>
-    <span class="title">ConstrainedResult</span>
-  </a>
-</div>
 <!-- apiref:nav:end -->

@@ -135,7 +135,7 @@ int main() {
 Output
 
 ```text
-closed-loop cost over 120 steps: MPC 15.87399  clipped LQR 15.87398
+closed-loop cost over 120 steps: MPC 15.87398  clipped LQR 15.87398
 unconstrained optimum x0' P x0  : 13.31722
 ```
 
@@ -190,13 +190,13 @@ int main() {
 Output
 
 ```text
-no state bound: largest predicted position 0.81473313
-tolerance 0.00001000  largest predicted position - 0.8 = 0.00008918  iterations 120
-tolerance 0.00000010  largest predicted position - 0.8 = 0.00000095  iterations 220
-tolerance 0.00000000  largest predicted position - 0.8 = 0.00000001  iterations 320
+no state bound: largest predicted position 0.81473285
+tolerance 0.00001000  largest predicted position - 0.8 = 0.00002283  iterations 150
+tolerance 0.00000010  largest predicted position - 0.8 = 0.00000024  iterations 250
+tolerance 0.00000000  largest predicted position - 0.8 = 0.00000000  iterations 350
 ```
 
-The unconstrained optimum overshoots the limit by `0.0147`; with the bound, the excess is `0.000089` at the default tolerance of `1e-5`, `0.00000095` at `1e-7` and `0.00000001` at `1e-9`. The price of the tighter tolerance is iterations: `120`, `220` and `320`.
+The unconstrained optimum overshoots the limit by `0.0147`; with the bound, the excess is `0.000023` at a tolerance of `1e-5`, `0.00000024` at `1e-7` and below `0.00000001` at `1e-9`. The price of the tighter tolerance is iterations: `150`, `250` and `350`.
 
 ## Solver settings and diagnostics
 
@@ -205,7 +205,7 @@ The quadratic program is solved by an operator-splitting method, which converges
 | Field | Default | Meaning |
 |---|---|---|
 | `max_iters` | 4000 | the iteration limit; the solve stops there with `converged` false |
-| `abs_tol`, `rel_tol` | `1e-5` | the primal and dual residual tolerances, absolute and relative |
+| `abs_tol`, `rel_tol` | `1e-6` | the primal and dual residual tolerances, absolute and relative |
 | `check_every` | 10 | the residuals are tested every this many iterations, which is also the granularity of `iterations` |
 | `adaptive_rho` | true | rebalance the penalty parameter as the solve runs, which usually speeds convergence |
 | `rho`, `sigma`, `alpha` | `0.1`, `1e-6`, `1.6` | the splitting parameters; `rho` is the starting penalty |
@@ -252,12 +252,12 @@ Output
 
 ```text
 max_iters 10  converged false  iterations 10  primal residual 0.131515  dual residual 0.007891
-max_iters 4000  converged true  iterations 40  primal residual 0.000023  dual residual 0.000043
+max_iters 4000  converged true  iterations 60  primal residual 0.000001  dual residual 0.000002
 ```
 
 ## Reusing a plan, and warm starts
 
-`build` is the expensive part; the plan can be reused for every state, reference and step. The solver also accepts a **warm start**: the previous result's `optimization.warm()` as a starting point. For a plan the next state is close to the last one, so the previous solution is a good guess. The program solves two consecutive states cold, then warm. On this problem both take the same 40 iterations, because the solver tests convergence every 10 iterations and the first test already succeeds; the warm start pays when the problem needs many more.
+`build` is the expensive part; the plan can be reused for every state, reference and step. The solver also accepts a **warm start**: the previous result's `optimization.warm()` as a starting point. For a plan the next state is close to the last one, so the previous solution is a good guess. The program solves two consecutive states cold, then warm. On this problem both take the same 60 iterations, counted in steps of the 10-iteration convergence test; the warm start pays when the problem needs many more.
 
 ```cpp
 #include <pluss/ma.h>
@@ -299,7 +299,7 @@ int main() {
 Output
 
 ```text
-second step, cold start: iterations 40  warm start: 40
+second step, cold start: iterations 60  warm start: 60
 same first move: true
 ```
 
@@ -353,7 +353,7 @@ The first two moves are `-0.5`, pinned at the lower limit, and the third `+0.5`,
 ## Decisions
 
 - **How often to re-solve:** every step is the standard; if solving is too slow, solve every few steps and apply the stored sequence `controls` in between.
-- **Tolerance:** the default `1e-5` suits input limits. When a state limit is a hard physical limit, tighten it, or put a margin in the bound.
+- **Tolerance:** the default `1e-6` suits input limits. When a state limit is a hard physical limit, tighten it, or put a margin in the bound.
 - **When to prefer MPC over clipped LQR:** state limits, changing references, limits that vary with time. When the only limit is an input saturation and the plant is well behaved, clipped LQR is comparable.
 
 ## Pitfalls
@@ -427,14 +427,14 @@ int main() {
 Output
 
 ```text
-tolerance 0.000010: largest predicted position - 0.8 = 0.000089
+tolerance 0.000010: largest predicted position - 0.8 = 0.000023
 tolerance 0.000000: largest predicted position - 0.8 = 0.000000
 from [1.5, 2.0], position limit 0.8, force limit 0.5: converged false, primal residual 2.580648
-from [0.5, 0.0] (inside the limit):                   converged true, primal residual 0.000017
-target [1, 0]; after 40 steps, the 20 stored moves and then none: [1.683514, 0.271444]   re-measuring every step: [0.969205, 0.028272]
+from [0.5, 0.0] (inside the limit):                   converged true, primal residual 0.000000
+target [1, 0]; after 40 steps, the 20 stored moves and then none: [1.683513, 0.271444]   re-measuring every step: [0.969205, 0.028272]
 ```
 
-A bound holds to the solver tolerance: with the position limit `0.8` the largest predicted position exceeds it by `0.000089` at the default tolerance of `1e-5`, and by less than `1e-6` at `1e-9`, at the cost of more iterations. A state that is already beyond its limit, `[1.5, 2.0]` with a force limited to `0.5`, cannot be brought back in time: the solver does not converge and the primal residual, `2.580648`, is how far the constraints are violated; from inside the limit, `[0.5, 0.0]`, it converges with a residual of `0.000017`. Soften the limits, or test `converged` and fall back. And the model error does its damage in the stored sequence: with a real force gain `40` percent above the model's, the `20` stored moves followed by none leave the mass at position `1.6835` still moving at `0.2714`, while the controller that re-measures and re-solves every step has it at `0.9692` and `0.0283`, near the target `[1, 0]`.
+A bound holds to the solver tolerance: with the position limit `0.8` the largest predicted position exceeds it by `0.000023` at a tolerance of `1e-5`, and by less than `1e-6` at `1e-9`, at the cost of more iterations. A state that is already beyond its limit, `[1.5, 2.0]` with a force limited to `0.5`, cannot be brought back in time: the solver does not converge and the primal residual, `2.580648`, is how far the constraints are violated; from inside the limit, `[0.5, 0.0]`, it converges with a residual below `1e-6`. Soften the limits, or test `converged` and fall back. And the model error does its damage in the stored sequence: with a real force gain `40` percent above the model's, the `20` stored moves followed by none leave the mass at position `1.6835` still moving at `0.2714`, while the controller that re-measures and re-solves every step has it at `0.9692` and `0.0283`, near the target `[1, 0]`.
 
 Reference: [`state`](../../../../api/eng/lti/state/state.md), [`dare`](../../../../api/eng/control/optimal/dare.md).
 

@@ -106,12 +106,12 @@ int main() {
 Output
 
 ```text
-x         = [-0.00001, 1.00001]
-objective = -4.00002
-z = A x   = [1.00000, 0.00000, 1.00001]
-y         = [2.99998, -0.99998, 0.00000]
-converged = true , iterations = 60
-primal residual = 0.00001 , dual residual = 0.00000
+x         = [-0.00000, 1.00000]
+objective = -4.00000
+z = A x   = [1.00000, 0.00000, 1.00000]
+y         = [3.00000, -1.00000, 0.00000]
+converged = true , iterations = 70
+primal residual = 0.00000 , dual residual = 0.00000
 ```
 
 ### Example 2

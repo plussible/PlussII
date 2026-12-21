@@ -111,7 +111,7 @@ voltage magnitudes [1.050000, 1.050000, 0.979157]   angles [0.000000, -0.030999,
 price of active power at the buses [20.138939, 20.266446, 21.019468]   price of reactive power [-0.000000, -0.000000, 0.312656]
 incremental cost of generator 0: 20.138940   of generator 1 at bus 1: 20.266446   against the prices at buses 0 and 1
 losses (generation - demand): 0.030547 per unit
-lossless DC dispatch: [0.999997, 0.499998], cost [22.999917]
+lossless DC dispatch: [1.000000, 0.500000], cost [22.999995]
 ```
 
 The generation, voltages and cost agree with the independent solver to the printed digits, and the incremental costs of the two generators, `20.1389` and `20.2664`, are the prices at their buses: at an optimum every unconstrained generator runs where its marginal cost equals the price of power where it sits. The price rises toward the load, `21.0195` at bus `2`, because delivering power there also costs losses. The AC solution generates `0.0305` per unit more than the demand to cover the losses, so the cost is `23.61` against `23.0` for the lossless dispatch.
@@ -401,8 +401,8 @@ int main() {
 Output
 
 ```text
-voltages >= 0.98: converged false, violation 0.0054, cost reported [25.7340] (not a result)
-  message: maximum iterations reached diagnostic=iteration-limit measure=7.602e+01 reference=3.052e-05.
+voltages >= 0.98: converged false, violation 0.0051, cost reported [25.7336] (not a result)
+  message: maximum iterations reached diagnostic=iteration-limit measure=1.503e+02 reference=7.812e-03.
 capacity 1.0 for demand 1.5: converged false, violation 0.5294
 lower bound above the upper bound: eng::power::opf: every lower bound must not exceed its upper bound
 ```

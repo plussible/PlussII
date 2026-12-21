@@ -32,13 +32,13 @@ The over-relaxation parameter, between 1 and 2. Values above 1 usually speed con
 
 ### `abs_tol`
 
-`double`, default `1e-5`.
+`double`, default `1e-6`.
 
 The absolute part of the stopping tolerance on the primal and dual residuals.
 
 ### `rel_tol`
 
-`double`, default `1e-5`.
+`double`, default `1e-6`.
 
 The relative part of the stopping tolerance: the residuals are compared with `abs_tol + rel_tol · scale`, where the scale is the size of the quantities involved.
 

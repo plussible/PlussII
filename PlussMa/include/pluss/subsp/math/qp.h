@@ -12,8 +12,8 @@ struct Options {
   double rho{0.1};
   double sigma{1e-6};
   double alpha{1.6};
-  double abs_tol{1e-5};
-  double rel_tol{1e-5};
+  double abs_tol{1e-6};
+  double rel_tol{1e-6};
   std::int64_t check_every{10};
   // Residual balancing: at each check the penalty rho is rescaled so the primal and dual residuals stay comparable, and the
   // system is refactorised when it changes by more than `adaptive_rho_tolerance` times. `rho` is then only the starting value.

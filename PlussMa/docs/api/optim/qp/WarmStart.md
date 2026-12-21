@@ -71,8 +71,8 @@ int main() {
 Output
 
 ```text
-warm start : iterations = 30
-cold start : iterations = 60
+warm start : iterations = 40
+cold start : iterations = 70
 ```
 
 ### Example 2
@@ -113,7 +113,7 @@ Output
 
 ```text
 warm x = [0.00000, 1.00000]
-cold x = [-0.00001, 1.00001]
+cold x = [-0.00000, 1.00000]
 ```
 
 ### Example 3

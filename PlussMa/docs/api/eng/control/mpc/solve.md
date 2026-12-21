@@ -177,9 +177,9 @@ int main() {
 Output
 
 ```text
-the same problem again: cold start 40 iterations, warm start 10
+the same problem again: cold start 50 iterations, warm start 10
 the same first control either way: true
-a nearby initial state (0.001): cold start 40 iterations, warm start 30
+a nearby initial state (0.001): cold start 50 iterations, warm start 40
 ```
 ### Example 3
 

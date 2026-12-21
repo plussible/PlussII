@@ -152,11 +152,13 @@ Result Solver::solve(const Series &q, const Series &lower, const Series &upper,
     const Series aty = at_.matmul(y.unsqueeze(-1)).squeeze(-1);
     primal = inf_norm(ax.sub(z));
     dual = inf_norm(px.add(qq).add(aty));
+    // The residuals are infinity norms, so the absolute tolerance applies to them as it stands; the square-root-of-size factor
+    // belongs to two-norm residuals and left an equality constraint violated by about 1e-4 at the default tolerance.
     const double eps_primal =
-        std::sqrt(static_cast<double>(constraints_)) * options_.abs_tol +
+        options_.abs_tol +
         options_.rel_tol * std::max(inf_norm(ax), inf_norm(z));
     const double eps_dual =
-        std::sqrt(static_cast<double>(variables_)) * options_.abs_tol +
+        options_.abs_tol +
         options_.rel_tol *
             std::max({inf_norm(px), inf_norm(aty), inf_norm(qq)});
     if (primal <= eps_primal && dual <= eps_dual) {

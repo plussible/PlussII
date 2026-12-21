@@ -105,7 +105,7 @@ int main() {
 Output
 
 ```text
-default solver: generation [0.99999744, 0.49999840], cost [22.99991664], converged true in 60 iterations
+default solver: generation [0.99999983, 0.49999989], cost [22.99999453], converged true in 70 iterations
 tight solver:   generation [1.00000000, 0.50000000], cost [23.00000000], converged true in 100 iterations
 by hand:        generation [1, 0.5], cost 23, incremental cost 20
 incremental costs of the two generators (tight): 20.00000000 20.00000000
@@ -466,7 +466,7 @@ int main() {
 Output
 
 ```text
-default solver: |g0 - 1| = 2.56e-06, equal to 1 exactly: false
+default solver: |g0 - 1| = 1.68e-07, equal to 1 exactly: false
 demand 1.5, capacity 1.0: converged false, primal residual 1.67e-01
 negative quadratic coefficient: eng::power::dispatch: quadratic costs must be non-negative
 two ratings for three lines: eng::power::dispatch: line limits must be real floating [..., elements]

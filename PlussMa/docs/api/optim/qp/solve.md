@@ -14,7 +14,7 @@ qp::Result qp::solve(const pluss::Series &p, const pluss::Series &q, const pluss
 
 `qp::solve` minimises `½ xᵀPx + qᵀx` over `x` subject to the two-sided constraints `lower ≤ A x ≤ upper`. That one form covers every linear constraint: an equality sets `lower = upper`, a one-sided bound sets the other side to `±inf`, a simple variable bound is a row of `A` with a single 1, and an unconstrained problem uses `A = I` with infinite bounds. `P` must be symmetric positive semidefinite (a convex problem); the solver checks this and refuses an indefinite `P`.
 
-The method is a first-order splitting method (an alternating-direction method of multipliers): it factorises one linear system, then alternates cheap steps until the primal and dual residuals fall below `abs_tol + rel_tol · scale`. That is fast and robust, and gives moderate accuracy, about the tolerance you set (the default 1e-5 gives roughly five digits); tighten the tolerances for more at proportionally more iterations. The penalty `rho` is rebalanced automatically during the run (`adaptive_rho`), which is why the starting value hardly matters.
+The method is a first-order splitting method (an alternating-direction method of multipliers): it factorises one linear system, then alternates cheap steps until the primal and dual residuals fall below `abs_tol + rel_tol · scale`. That is fast and robust, and gives moderate accuracy, about the tolerance you set (the default 1e-6 gives roughly six digits); tighten the tolerances for more at proportionally more iterations. The penalty `rho` is rebalanced automatically during the run (`adaptive_rho`), which is why the starting value hardly matters.
 
 Leading dimensions are batch dimensions and follow `Series` broadcasting: a `q` of shape `[B, n]` with shared `P`, `A` and bounds solves `B` problems at once; `P`, `A` and the bounds may be batched too. If any argument is gradient-tracked, the solution is differentiable with respect to it. Pass a [`WarmStart`](WarmStart.md) (usually `previous.warm()`) to start near a known solution; this pays off when the new problem is close to the old one.
 
@@ -95,17 +95,17 @@ int main() {
 Output
 
 ```text
-x          = [-0.000005, 1.000009]
-objective  = -4.000015
-Ax         = [1.000000, 0.000000, 1.000008]
-multipliers y = [2.999985, -0.999975, 0.000000]
-converged  = true , iterations = 60
-primal residual = 0.000005 , dual residual = 0.000002
+x          = [-0.000001, 1.000001]
+objective  = -4.000002
+Ax         = [1.000000, 0.000000, 1.000001]
+multipliers y = [2.999998, -0.999997, 0.000000]
+converged  = true , iterations = 70
+primal residual = 0.000001 , dual residual = 0.000000
 ```
 
 ### Example 2
 
-Tolerances. The default 1e-5 gives about five digits of `x`; setting both tolerances to 1e-9 gains four more digits and takes more iterations.
+Tolerances. The default 1e-6 gives about six digits of `x`; setting both tolerances to 1e-9 gains four more digits and takes more iterations.
 
 ```cpp
 #include <pluss/ma.h>
@@ -143,7 +143,7 @@ int main() {
 Output
 
 ```text
-default : x1 - 1 = 0.0000086133 , iterations = 60
+default : x1 - 1 = 0.0000010026 , iterations = 70
 1e-9    : x1 - 1 = 0.0000000016 , iterations = 100
 ```
 
@@ -223,8 +223,8 @@ int main() {
 Output
 
 ```text
-cold start : iterations = 60
-warm start : iterations = 30
+cold start : iterations = 70
+warm start : iterations = 40
 ```
 
 ### Example 5

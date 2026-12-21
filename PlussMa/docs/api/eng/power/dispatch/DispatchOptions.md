@@ -114,7 +114,7 @@ int main() {
 Output
 
 ```text
-default solver: generation [0.99999744, 0.49999840], cost [22.99991664], converged true in 60 iterations
+default solver: generation [0.99999983, 0.49999989], cost [22.99999453], converged true in 70 iterations
 tight solver:   generation [1.00000000, 0.50000000], cost [23.00000000], converged true in 100 iterations
 by hand:        generation [1, 0.5], cost 23, incremental cost 20
 incremental costs of the two generators (tight): 20.00000000 20.00000000
@@ -294,7 +294,6 @@ valid outages (one per line) [1.0000, 1.0000, 1.0000, 1.0000, 0.0000]
 flows after losing the spur line: nan nan nan nan nan
 with outage_tolerance 0.9, valid outages: [0.0000, 0.0000, 0.0000, 0.0000, 0.0000], generation [1.6000, 0.6000]
 ```
-
 <!-- apiref:nav:start -->
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="GenCost.html">

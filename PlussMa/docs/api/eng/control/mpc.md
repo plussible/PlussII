@@ -108,9 +108,9 @@ Output
 
 ```text
 horizon = 3, states = 1, inputs = 1
-cold iterations = 20
-warm iterations = 20
-warm controls = [0.500000, 0.366416, 0.030529]
+cold iterations = 30
+warm iterations = 30
+warm controls = [0.500000, 0.366412, 0.030534]
 ```
 ### Example 3
 

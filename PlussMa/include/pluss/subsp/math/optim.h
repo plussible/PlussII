@@ -529,7 +529,7 @@ struct DerivativeAuditOptions {
 struct OptimaProgressSnapshot;
 
 struct PenaltyMethodOptions {
-  std::int64_t max_iterations{100};
+  std::int64_t max_iterations{1000};
   std::int64_t max_line_search_iterations{20};
   double initial_step_size{1e-1};
   double backtracking{0.5};
@@ -711,7 +711,7 @@ struct OptimaNormalizationStats {
 };
 
 struct SequentialQPOptions {
-  std::int64_t max_iterations{100};
+  std::int64_t max_iterations{1000};
   std::int64_t max_line_search_iterations{20};
   std::int64_t max_second_order_corrections{2};
   std::int64_t max_restoration_iterations{8};
@@ -813,7 +813,7 @@ struct WorkingSetState : SequentialQPState {
 };
 
 struct InternalProtocolOptions {
-  std::int64_t max_iterations{100};
+  std::int64_t max_iterations{1000};
   std::int64_t max_line_search_iterations{25};
   std::int64_t max_restoration_iterations{8};
   std::int64_t max_restoration_line_search_iterations{25};

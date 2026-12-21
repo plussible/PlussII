@@ -219,14 +219,4 @@ acceleration [-17.75500, 14.13889]  forward dynamics [-17.75500, 14.13889]
 contact force shape [0]  pin force shape [0, 3]
 ```
 <!-- apiref:nav:start -->
-<div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ConstraintOptions.html">
-    <span class="label">Previous</span>
-    <span class="title">ConstraintOptions</span>
-  </a>
-  <a class="next-link" href="locate.html">
-    <span class="label">Next</span>
-    <span class="title">locate</span>
-  </a>
-</div>
 <!-- apiref:nav:end -->

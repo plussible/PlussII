@@ -50,10 +50,10 @@ Output
 
 ```text
 x          : 0.3000, 0.7000
-objective  : 1.8799
-converged  : yes after 80 iterations
-residuals  : primal 1.7e-05, dual 6.6e-06
-multipliers: -2.8999, -0.0000, 0.1999  (one per constraint row)
+objective  : 1.8800
+converged  : yes after 100 iterations
+residuals  : primal 1.7e-06, dual 6.4e-07
+multipliers: -2.9000, -0.0000, 0.2000  (one per constraint row)
 ```
 The sum constraint is active (its multiplier is large), `x1` sits at its upper bound (positive multiplier) and `x0`'s bound is slack (multiplier 0). The accuracy is about 1e-4, which is what the default tolerance of 1e-5 on the residuals buys; tighten it for more (Program 4).
 
@@ -233,18 +233,18 @@ int main() {
 Output
 
 ```text
-first solve: 80 iterations
-changed q, cold start: 80 iterations
-changed q, warm start: 50 iterations
+first solve: 100 iterations
+changed q, cold start: 100 iterations
+changed q, warm start: 60 iterations
 
 options                       iterations  converged   x0 error
-defaults (1e-5)               80          yes         3.4e-05
+defaults (1e-5)               100         yes         3.3e-06
 tolerances 1e-9               160         yes         3.0e-09
 tolerances 1e-3               40          yes         3.7e-03
 max_iters 20                  20          no          3.8e-02
-rho 5                         20          yes         8.1e-06
-rho 0.005                     100         yes         2.3e-05
-adaptive_rho off              350         yes         5.1e-05
+rho 5                         30          yes         2.5e-08
+rho 0.005                     120         yes         2.7e-06
+adaptive_rho off              470         yes         3.3e-06
 adaptive_rho off, rho 0.005   4000        no          1.5e-03
 ```
 - **Warm start.** A slightly changed problem restarted from the previous `warm()` takes fewer iterations than a cold start (50 against 80 here). The benefit grows with how close the new problem is, which is the situation in model predictive control.
