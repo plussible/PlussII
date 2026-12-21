@@ -11,8 +11,11 @@
 #include <cctype>
 #include <cstdlib>
 #include <mutex>
+#include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <dlfcn.h>
@@ -437,6 +440,51 @@ bool memset_device(void* dst, int value, std::size_t nbytes) noexcept {
 #endif
 }
 
+#if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && defined(PLUSSQIT_HAS_CUDA_RUNTIME_API) && PLUSSQIT_HAS_CUDA_RUNTIME_API
+namespace {
+
+// Device blocks are kept for reuse when a Series is freed: a fresh managed allocation costs a driver call and page
+// faults on its first touch, a reused block costs neither. Sizes round up to four steps per power of two, so a block
+// fits any request of the same step.
+struct DevicePool {
+  std::mutex guard;
+  std::map<std::size_t, std::vector<void*>> free_blocks;  // by block size
+  std::unordered_map<void*, std::size_t> sizes;           // every block handed out, by pointer
+  std::size_t cached_bytes{0};
+};
+
+DevicePool& device_pool_() {
+  static DevicePool* pool = new DevicePool();  // never destroyed: Series may be freed while the program exits
+  return *pool;
+}
+
+std::size_t block_size_(std::size_t nbytes) {
+  if (nbytes <= 512) return 512;
+  std::size_t top = 512;
+  while (top < nbytes) top <<= 1;           // the power of two at or above nbytes
+  const std::size_t step = top >> 3;        // four steps between top / 2 and top, each an eighth of top
+  std::size_t size = top - 3 * step;
+  while (size < nbytes) size += step;
+  return size;
+}
+
+constexpr std::size_t kMostCachedBytes = std::size_t{6} << 30;
+
+void release_cached_() {
+  DevicePool& pool = device_pool_();
+  for (auto& entry : pool.free_blocks) {
+    for (void* block : entry.second) {
+      pool.sizes.erase(block);
+      (void)cudaFree(block);
+    }
+  }
+  pool.free_blocks.clear();
+  pool.cached_bytes = 0;
+}
+
+} // namespace
+#endif
+
 bool allocate_device(void** ptr, std::size_t nbytes) noexcept {
   if (ptr == nullptr) {
     return false;
@@ -449,7 +497,41 @@ bool allocate_device(void** ptr, std::size_t nbytes) noexcept {
     return false;
   }
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && defined(PLUSSQIT_HAS_CUDA_RUNTIME_API) && PLUSSQIT_HAS_CUDA_RUNTIME_API
-  return cudaMallocManaged(ptr, nbytes, cudaMemAttachGlobal) == cudaSuccess;
+  DevicePool& pool = device_pool_();
+  const std::size_t size = block_size_(nbytes);
+  const std::lock_guard<std::mutex> lock(pool.guard);
+  auto found = pool.free_blocks.find(size);
+  if (found != pool.free_blocks.end() && !found->second.empty()) {
+    *ptr = found->second.back();
+    found->second.pop_back();
+    pool.cached_bytes -= size;
+    return true;
+  }
+  void* fresh = nullptr;
+  if (cudaMallocManaged(&fresh, size, cudaMemAttachGlobal) != cudaSuccess) {
+    (void)cudaGetLastError();
+    release_cached_();  // give the cached blocks back and try once more
+    if (cudaMallocManaged(&fresh, size, cudaMemAttachGlobal) != cudaSuccess) {
+      (void)cudaGetLastError();
+      return false;
+    }
+  }
+  // Have the pages on the device before the first kernel touches them, not faulted in one by one.
+  int device = 0;
+  if (cudaGetDevice(&device) == cudaSuccess) {
+#if defined(CUDART_VERSION) && CUDART_VERSION >= 13000
+    cudaMemLocation where{};
+    where.type = cudaMemLocationTypeDevice;
+    where.id = device;
+    (void)cudaMemPrefetchAsync(fresh, size, where, 0, nullptr);
+#else
+    (void)cudaMemPrefetchAsync(fresh, size, device, nullptr);
+#endif
+  }
+  (void)cudaGetLastError();
+  pool.sizes[fresh] = size;
+  *ptr = fresh;
+  return true;
 #else
   return false;
 #endif
@@ -483,7 +565,18 @@ bool free_device(void* ptr) noexcept {
     return false;
   }
 #if defined(PLUSS_HAS_CUDA) && PLUSS_HAS_CUDA && defined(PLUSSQIT_HAS_CUDA_RUNTIME_API) && PLUSSQIT_HAS_CUDA_RUNTIME_API
-  return cudaFree(ptr) == cudaSuccess;
+  DevicePool& pool = device_pool_();
+  const std::lock_guard<std::mutex> lock(pool.guard);
+  const auto known = pool.sizes.find(ptr);
+  if (known == pool.sizes.end()) return cudaFree(ptr) == cudaSuccess;
+  const std::size_t size = known->second;
+  if (pool.cached_bytes + size > kMostCachedBytes) {
+    pool.sizes.erase(known);
+    return cudaFree(ptr) == cudaSuccess;
+  }
+  pool.free_blocks[size].push_back(ptr);
+  pool.cached_bytes += size;
+  return true;
 #else
   return false;
 #endif

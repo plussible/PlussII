@@ -1760,7 +1760,7 @@ static Series flip_impl(const Series& self, std::span<const std::int64_t> dims, 
     }
   }
   for (const auto dim : normalized) {
-    if (out.platform() == Platform::CPU || out.platform() == Platform::MPS) {
+    if (out.platform() == Platform::CPU || out.platform() == Platform::MPS || out.platform() == Platform::CUDA) {
       out = flip_native_(out, dim);
       continue;
     }
@@ -4970,6 +4970,56 @@ static Series bind_selection_permutation_backward_(
     std::int64_t dim,
     const char* op_name);
 
+// The best `k` of every row of `rows` ([R, L], dense, floating or integer): the rows are cut into chunks of 256, each
+// chunk is sorted and keeps its best `k`, and the few candidates left per row are sorted once more. Sorting short
+// chunks is far cheaper than sorting the rows whole. Returns the values and their places in the row, best first; an
+// empty pair when the sort kernels do not take the dtype.
+static std::pair<Series, Series> cuda_best_of_rows_(const Series& rows, std::int64_t k, bool largest) {
+  constexpr std::int64_t kChunk = 256;
+  const std::int64_t R = rows.size(0), L = rows.size(1);
+  const std::int64_t chunks = (L + kChunk - 1) / kChunk;
+  const std::int64_t pad = chunks * kChunk - L;
+  Series padded = rows;
+  if (pad > 0) {
+    const bool floating = dtype_of(rows.scalar_type()).is_floating();
+    const double lowest = floating ? -std::numeric_limits<double>::infinity()
+                                   : static_cast<double>(std::numeric_limits<std::int32_t>::lowest());
+    const double highest = floating ? std::numeric_limits<double>::infinity()
+                                    : static_cast<double>(std::numeric_limits<std::int32_t>::max());
+    if (!floating && dtype_of(rows.scalar_type()).itemsize < 4) return {};
+    const Series fill = pluss::codem::factory::full(std::vector<std::int64_t>{R, pad}, largest ? lowest : highest,
+                                                     rows.scalar_type(), Platform::CUDA);
+    padded = rows.unite({fill}, 1);
+  }
+  const Series cut = padded.contiguous().reshape({R * chunks, kChunk});
+  const auto [chunk_values, chunk_places] = native::cuda::run_sort(cut, 1, largest);
+  if (!chunk_values.defined()) return {};
+  const Series kept_values = chunk_values.slice(1, 0, k).contiguous().reshape({R, chunks * k});
+  const Series start = ops_internal::mul(pluss::codem::factory::arange(0, static_cast<double>(chunks), 1, ScalarType::Int64, Platform::CUDA),
+                                          pluss::codem::factory::full({}, static_cast<double>(kChunk), ScalarType::Int64).to(Platform::CUDA));
+  const Series kept_places = ops_internal::add(chunk_places.slice(1, 0, k).contiguous().reshape({R, chunks, k}),
+                                               start.reshape({1, chunks, 1})).reshape({R, chunks * k});
+  const auto [best_values, best_at] = native::cuda::run_sort(kept_values, 1, largest);
+  if (!best_values.defined()) return {};
+  const Series places = kept_places.gather(1, best_at.slice(1, 0, k).contiguous());
+  // A pad can only tie with a real infinity; never report a place past the row.
+  const Series last = pluss::codem::factory::full({}, static_cast<double>(L - 1), ScalarType::Int64).to(Platform::CUDA);
+  return {best_values.slice(1, 0, k).contiguous(), ops_internal::minimum(places, last)};
+}
+
+// topk / kthvalue along `dim` through the chunked selection above when the row is long and `k` small; empty otherwise.
+static std::pair<Series, Series> cuda_select_along_(const Series& self, std::int64_t dim, std::int64_t k, bool largest) {
+  if (k < 1 || k > 128 || self.size(dim) < 8192 || self.dim() == 0 || !dtype_of(self.scalar_type()).is_floating()) return {};
+  const Series moved = self.transpose(dim, -1).contiguous();
+  std::vector<std::int64_t> lead(moved.sizes().begin(), moved.sizes().end() - 1);
+  const std::int64_t R = moved.numel() / moved.sizes().back();
+  const auto [values, places] = cuda_best_of_rows_(moved.reshape({R, moved.sizes().back()}), k, largest);
+  if (!values.defined()) return {};
+  std::vector<std::int64_t> shape = lead;
+  shape.push_back(k);
+  return {values.reshape(shape).transpose(dim, -1).contiguous(), places.reshape(shape).transpose(dim, -1).contiguous()};
+}
+
 static Series topk_values_only_impl_(const Series& self, std::int64_t k, std::int64_t dim, bool largest, bool sorted) {
   if (self.platform() == Platform::CUDA) {  // the same checks the CPU makes, before any kernel is chosen
     PLUSS_CHECK(k >= 0, "topk: k must be >= 0");
@@ -4989,6 +5039,7 @@ static Series topk_values_only_impl_(const Series& self, std::int64_t k, std::in
   }
   if (self.platform() == Platform::CUDA) {
     if (k >= 0 && k <= self.size(dim)) {
+      if (const auto picked = cuda_select_along_(self, dim, k, largest); picked.first.defined()) return picked.first;
       if (const auto [values, positions] = native::cuda::run_sort(self, dim, largest); values.defined()) {
         return values.slice(dim, 0, k).contiguous();
       }
@@ -5065,6 +5116,12 @@ static Series kthvalue_values_only(const Series& self, std::int64_t k, std::int6
   }
   if (self.platform() == Platform::CUDA) {
     if (k >= 1 && k <= self.size(dim)) {
+      if (const auto picked = cuda_select_along_(self, dim, k, /*largest=*/false); picked.first.defined()) {
+        Series value = picked.first.select(dim, k - 1).contiguous();
+        if (keepdim) value = value.unsqueeze(dim);
+        return bind_kthvalue_backward_(std::move(value), self, picked.second.select(dim, k - 1).unsqueeze(dim).contiguous(), dim,
+                                       keepdim);
+      }
       if (const auto [values, positions] = native::cuda::run_sort(self, dim, false); values.defined()) {
         Series value = values.select(dim, k - 1).contiguous();
         if (keepdim) value = value.unsqueeze(dim);

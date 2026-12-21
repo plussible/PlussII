@@ -7,12 +7,13 @@
 #include "CodeM/native/cuda/Device.h"
 #include "CodeM/native/cuda/ElementwiseOps.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace pluss::codem::native::cuda {
 namespace {
 
-constexpr std::int64_t kRun = 1024;  // elements one thread scans in a pass
+constexpr std::int64_t kRun = 64;  // elements one thread scans in a pass (few enough that a long scan keeps the device busy)
 
 bool on_device_(const Series& s) {
   return s.platform() == Platform::CUDA && s.storage().location() == StorageLocation::CudaDevice;
@@ -234,6 +235,17 @@ void mark_new_(const Series& sorted, bool* keep) {
   device::each(sorted.numel(), [=] __device__ (std::int64_t i) { keep[i] = i == 0 || x[i] != x[i - 1]; });
 }
 
+// out[o][j][k] = in[o][n - 1 - j][k] for dense in and out, in one pass.
+template <typename T>
+void flip_dense_(const Series& in, Series& out, std::int64_t n, std::int64_t inner) {
+  const T* from = device::data<const T>(in);
+  T* to = device::data<T>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    const std::int64_t k = i % inner, j = i / inner % n, o = i / (inner * n);
+    to[i] = from[(o * n + (n - 1 - j)) * inner + k];
+  });
+}
+
 } // namespace
 
 bool run_scan(const Series& in, std::int64_t dim, bool product, Series& out) {
@@ -253,6 +265,12 @@ bool run_flip(const Series& in, std::int64_t dim, Series& out) {
   if (!on_device_(in) || !on_device_(out) || in.scalar_type() != out.scalar_type()) return false;
   if (dim < 0) dim += in.dim();
   if (in.numel() == 0) return true;
+  if (in.is_contiguous() && out.is_contiguous() && std::equal(in.sizes().begin(), in.sizes().end(), out.sizes().begin(), out.sizes().end())) {
+    std::int64_t inner = 1;
+    for (std::int64_t d = dim + 1; d < in.dim(); ++d) inner *= in.sizes()[d];
+    const std::int64_t n = in.sizes()[dim];
+    return device::with_item(in.scalar_type(), [&](auto tag) { flip_dense_<decltype(tag)>(in, out, n, inner); });
+  }
   // The lines along `dim`, copied place by place in reverse.
   for (std::int64_t i = 0, n = in.sizes()[dim]; i < n; ++i) {
     Series place = out.select(dim, i);

@@ -24,6 +24,10 @@ void maximum(const Series&, const Series&, Series&) {
   throw_error("MPS backend is unavailable on this platform/build");
 }
 
+void atan2(const Series&, const Series&, Series&) {
+  throw_error("MPS backend is unavailable on this platform/build");
+}
+
 void minimum(const Series&, const Series&, Series&) {
   throw_error("MPS backend is unavailable on this platform/build");
 }

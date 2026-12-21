@@ -5723,7 +5723,7 @@ Series unique(const Series& a, bool sorted) {
   if ((a.scalar_type() == ScalarType::Bool || (dtype_of(a.scalar_type()).is_integral() &&
       a.scalar_type() != ScalarType::Int64)))  // the values keep the input's integer dtype (as ATen)
     return unique(a.to(ScalarType::Int64), sorted).to(a.scalar_type());
-  if (a.platform() == Platform::CUDA) {
+  if (a.platform() == Platform::CUDA && sorted) {  // the native pass returns the values ascending
     const bool native_enabled = native::cuda::native_counting_enabled();
     const bool native_strict = native::cuda::native_counting_strict();
     const bool route_supported = native::cuda::supports_unique_counting(a, sorted);
@@ -5780,7 +5780,7 @@ Series unique(const Series& a, bool sorted) {
     const Series keep = logical_or(starts_run, eq(position, scalar_like_(position, 0.0)));
     return ordered.masked_select(keep);
   }
-  if (a.platform() == Platform::MPS) {
+  if (a.platform() == Platform::MPS || a.platform() == Platform::CUDA) {
     // In order of first appearance: a stable sort keeps the earliest of every run first; its positions, sorted, give
     // the values back in the order they were met.
     const Series x = (a.dim() == 1) ? a.contiguous() : a.reshape({a.numel()}).contiguous();
@@ -5790,7 +5790,7 @@ Series unique(const Series& a, bool sorted) {
     }
     const Series order = x.argsort(0, /*descending=*/false, /*stable=*/true);
     const Series ordered = x.index_select(0, order);
-    const Series position = pluss::series::arange(0, n, ScalarType::Int64).to(Platform::MPS);
+    const Series position = pluss::series::arange(0, n, ScalarType::Int64).to(a.platform());
     const Series before = ordered.index_select(0, clamp_min(sub(position, scalar_like_(position, 1.0)), 0.0));
     Series starts_run = ne(ordered, before);
     if (dtype_of(x.scalar_type()).is_floating()) {
@@ -9098,8 +9098,11 @@ Series Series::take(const Series& index) const {
     }
   } else if (platform() == Platform::CUDA) {
     PLUSS_CHECK(index.scalar_type() == ScalarType::Int64, "take: index must be int64");
-    const std::vector<Series> flat_index{index};
-    out = pluss::codem::native::cpu::index(this->detach().contiguous().reshape({numel()}), flat_index);
+    // Negative places count from the end, as on the CPU; the device gather then reads the flat values.
+    const Series flat_values = this->detach().contiguous().reshape({numel()});
+    const Series flat_places = index.contiguous().reshape({index.numel()});
+    const Series wrapped = pluss::series::where(flat_places.lt(0.0), flat_places.add(static_cast<double>(numel())), flat_places);
+    out = flat_values.gather(0, wrapped).reshape(index.sizes());
   } else {
     require_backend_dispatch_supported_(platform(), "take");
     out = pluss::codem::native::cpu::take(*this, index);
@@ -10615,7 +10618,8 @@ bool grouped_numeric_dtype_(const Series& values) {
 }
 
 ScalarType grouped_compute_dtype_(Platform platform) {
-  return platform == Platform::CPU ? ScalarType::Float64 : ScalarType::Float32;
+  // Metal has no float64; the CPU and CUDA accumulate in double.
+  return platform == Platform::MPS ? ScalarType::Float32 : ScalarType::Float64;
 }
 
 void require_grouped_reduce_args_(

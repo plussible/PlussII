@@ -1,5 +1,7 @@
 #include "CodeM/native/cuda/TensorOps.h"
 
+#include <vector>
+
 #include "CodeM/core/Series.h"
 
 #include "CodeM/core/Storage.h"
@@ -77,10 +79,29 @@ void scatter_(Series& self, std::int64_t dim, const Series& index, const Series&
       return;
     }
   }
+  // Where several elements are written to one place, the last one wins, as on the CPU: each place first records the
+  // highest position that reaches it, then only that position writes.
+  std::int64_t span = 1;
+  for (std::int64_t d = 0; d < self.dim(); ++d) {
+    const std::int64_t stride = self.strides()[d] < 0 ? -self.strides()[d] : self.strides()[d];
+    span += (self.sizes()[d] - 1) * stride;
+  }
+  const std::int64_t delta = to - device::data<T>(self);
+  const Series winners = pluss::codem::factory::empty(std::vector<std::int64_t>{span}, ScalarType::Int64, Platform::CUDA);
+  unsigned long long* last = reinterpret_cast<unsigned long long*>(device::data<std::int64_t>(winners)) + delta;
+  unsigned long long* first = reinterpret_cast<unsigned long long*>(device::data<std::int64_t>(winners));
+  const auto higher = [=] __device__ (unsigned long long held, unsigned long long value) { return held < value ? value : held; };
+  device::each(span, [=] __device__ (std::int64_t i) { first[i] = 0; });
   device::each(index.numel(), [=] __device__ (std::int64_t i) {
     std::int64_t at[3];
     step.at(i, at);
-    to[at[2] + which[at[0]] * along] = from[at[1]];
+    device::combine_atomic(last + at[2] + which[at[0]] * along, static_cast<unsigned long long>(i) + 1ull, higher);
+  });
+  device::each(index.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[3];
+    step.at(i, at);
+    const std::int64_t place = at[2] + which[at[0]] * along;
+    if (last[place] == static_cast<unsigned long long>(i) + 1ull) to[place] = from[at[1]];
   });
 }
 

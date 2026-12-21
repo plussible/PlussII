@@ -582,3 +582,35 @@ TEST_CASE("MPS top-k of a few from long rows, atan2, angle, std and int64 scatte
     }
   }
 }
+
+TEST_CASE("CUDA top-k, kthvalue, take, flip and unsorted unique match the CPU", "[cuda][sort][select]") {
+  using pluss::Series;
+  if (!pluss::cuda::is_ready()) {
+    SUCCEED("CUDA runtime unavailable on this host");
+    return;
+  }
+  for (std::int64_t len : {8192, 10000, 70001}) {
+    for (std::int64_t k : {1, 7, 128}) {
+      std::vector<float> data(static_cast<std::size_t>(2 * len));
+      for (std::size_t i = 0; i < data.size(); ++i) data[i] = static_cast<float>((i * 2654435761u) % 997) - 400.0f;
+      const Series cpu = pluss::make_series(data, {2, len});
+      const Series gpu = cpu.to(pluss::pCUDA);
+      INFO("len " << len << " k " << k);
+      for (bool largest : {true, false}) {
+        const auto want = cpu.topk_pair(k, 1, largest).first.flatten(0, -1).items<float>();
+        const auto got = gpu.topk_pair(k, 1, largest).first.to(pluss::pCPU).flatten(0, -1).items<float>();
+        REQUIRE(want == got);
+      }
+      const auto wk = cpu.kthvalue(k, 1).flatten(0, -1).items<float>();
+      const auto gk = gpu.kthvalue(k, 1).to(pluss::pCPU).flatten(0, -1).items<float>();
+      REQUIRE(wk == gk);
+    }
+  }
+  const Series v = pluss::make_series(std::vector<float>{5, 3, 5, 1, 3, 9, 1}, {7});
+  REQUIRE(v.to(pluss::pCUDA).unique(false).to(pluss::pCPU).items<float>() == v.unique(false).items<float>());
+  const Series ids = pluss::make_series(std::vector<std::int64_t>{6, 0, -1, 3}, {4});
+  REQUIRE(v.to(pluss::pCUDA).take(ids.to(pluss::pCUDA)).to(pluss::pCPU).items<float>() == v.take(ids).items<float>());
+  const Series m = pluss::make_series(std::vector<float>{1, 2, 3, 4, 5, 6}, {2, 3});
+  REQUIRE(m.to(pluss::pCUDA).flip(1).to(pluss::pCPU).flatten(0, -1).items<float>() == m.flip(1).flatten(0, -1).items<float>());
+  REQUIRE(m.to(pluss::pCUDA).flip(0).to(pluss::pCPU).flatten(0, -1).items<float>() == m.flip(0).flatten(0, -1).items<float>());
+}
