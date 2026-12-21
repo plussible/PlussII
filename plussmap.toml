@@ -1109,6 +1109,18 @@ sources = ["PlussMic/test/slot_missing_tabelize_tests.cpp"]
 deps = ["PlussMic", "catch2"]
 pch = "none"
 
+[target.plussmic_catalog_error_naming_tests]
+type = "test"
+sources = ["PlussMic/test/catalog_error_naming_tests.cpp"]
+deps = ["PlussMic", "catch2"]
+pch = "none"
+
+[target.plussmic_catalog_ragged_binary_tests]
+type = "test"
+sources = ["PlussMic/test/catalog_ragged_binary_tests.cpp"]
+deps = ["PlussMic", "catch2"]
+pch = "none"
+
 [target.plussmic_stream_slot_error_names_tests]
 type = "test"
 sources = ["PlussMic/test/stream_slot_error_names_tests.cpp"]
