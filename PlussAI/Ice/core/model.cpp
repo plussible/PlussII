@@ -139,8 +139,10 @@ Series Model::compute_loss(const Series& predictions,
               "pluss::ai::ice::Model::compute_loss(batch): StepContext.loss_kind must be set.");
   const double label_smoothing =
       ctx.recipe != nullptr ? ctx.recipe->objective_regularization.label_smoothing : 0.0;
-  return apply_objective_regularization_(
-      compute_loss(predictions, batch.targets(), *ctx.loss_kind, label_smoothing), ctx);
+  const Series loss = compute_loss(predictions, batch.targets(), *ctx.loss_kind, label_smoothing);
+  // The penalties on the weights belong to the objective being minimised; the loss reported on validation and test data is
+  // the loss alone, so it can be compared with a run that has no penalty.
+  return ctx.stage == StepStage::Learn ? apply_objective_regularization_(loss, ctx) : loss;
 }
 
 StepResult Model::learn_step(const Batch& batch, const StepContext& ctx) const {

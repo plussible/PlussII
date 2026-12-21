@@ -101,6 +101,8 @@ public:
   [[nodiscard]] const std::vector<data::Batch>& valid_batches() const override { return valid_batches_; }
   [[nodiscard]] const std::vector<data::Batch>& test_batches() const override { return test_batches_; }
   [[nodiscard]] const std::vector<data::Batch>& infer_batches() const override { return infer_batches_; }
+  // With `shuffle` set, epoch `e` visits the rows in the order of a shuffle seeded with `seed + e`, as a DataLoader does.
+  void start_epoch(std::int64_t epoch) override;
 
 protected:
   [[nodiscard]] Batch do_transfer_batch(const data::Batch& batch, const SourceContext& ctx) const override;
@@ -136,6 +138,8 @@ public:
   [[nodiscard]] const std::vector<data::Batch>& valid_batches() const override { return valid_batches_; }
   [[nodiscard]] const std::vector<data::Batch>& test_batches() const override { return test_batches_; }
   [[nodiscard]] const std::vector<data::Batch>& infer_batches() const override { return infer_batches_; }
+
+  void start_epoch(std::int64_t epoch) override;  // the same reshuffle per epoch as TensorSource
 
 protected:
   [[nodiscard]] Batch do_transfer_batch(const data::Batch& batch, const SourceContext& ctx) const override;

@@ -167,6 +167,13 @@ void TensorSource::prepare() {
   prepared_ = true;
 }
 
+void TensorSource::start_epoch(std::int64_t epoch) {
+  if (!prepared_ || !learn_plan_.shuffle || !x_train_.defined()) return;
+  BatchPlan plan = learn_plan_;
+  plan.seed += static_cast<std::uint64_t>(epoch);
+  learn_batches_ = shard_batches_(make_tensor_batch_(x_train_, y_train_), plan);
+}
+
 LoaderSource::LoaderSource(const pluss::loader::Dataset* learn, const pluss::loader::Dataset* valid,
                            const pluss::loader::Dataset* test, BatchPlan learn_plan) {
   PLUSS_CALL_GUARD();
@@ -250,6 +257,13 @@ void DataSetSource::prepare() {
     infer_batches_ = shard_batches_(infer_->batch(), eval_plan_);
   }
   prepared_ = true;
+}
+
+void DataSetSource::start_epoch(std::int64_t epoch) {
+  if (!prepared_ || !learn_plan_.shuffle) return;
+  BatchPlan plan = learn_plan_;
+  plan.seed += static_cast<std::uint64_t>(epoch);
+  learn_batches_ = shard_batches_(train_.batch(), plan);
 }
 
 Batch DataSetSource::do_transfer_batch(const data::Batch& batch, const SourceContext& ctx) const {

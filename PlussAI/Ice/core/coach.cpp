@@ -368,8 +368,9 @@ void Coach::train_loop_(Model& model, Source& source, const TrainOptions& option
         const auto remaining_batches = max_train_batches > 0
                                            ? std::min<std::int64_t>(max_train_batches, static_cast<std::int64_t>(learn_count))
                                            : static_cast<std::int64_t>(learn_count);
-        const std::int64_t batches_left_in_epoch = remaining_batches - batch_index;
-        const std::int64_t local_accumulation = std::min<std::int64_t>(accumulation_steps, batches_left_in_epoch);
+        // The batches of this accumulation window: a last window that is shorter than the others averages its own batches.
+        const std::int64_t window_start = batch_index - batch_index % accumulation_steps;
+        const std::int64_t local_accumulation = std::min<std::int64_t>(accumulation_steps, remaining_batches - window_start);
         Series scaled_loss = step.loss.div(static_cast<double>(local_accumulation));
         scaled_loss.reverse();
         callbacks.on_after_backward(state);
