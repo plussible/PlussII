@@ -358,6 +358,20 @@ class Planner {
     return "unknown";
   }
 
+  // A library named inside the pack must exist there: a PLUSS_DEPS folder without one is said now, not as a linker error after the build.
+  void require_in_pack(const std::string& word) const {
+    if (options_.pack.empty()) return;
+    const std::string root = options_.pack.generic_string() + "/";
+    if (word.compare(0, root.size(), root) != 0) return;
+    const fs::path file = fs::path(word).lexically_normal();
+    const std::string extension = file.extension().string();
+    if (extension != ".a" && extension != ".lib" && extension != ".so" && extension != ".dylib") return;
+    std::error_code ec;
+    if (fs::exists(file, ec)) return;
+    throw Mistake{"the third-party library " + file.filename().string() + " is not in " + options_.pack.string() +
+                  (std::getenv("PLUSS_DEPS") != nullptr ? " (named by PLUSS_DEPS); unset PLUSS_DEPS to use the project's own pack, or add the library there" : "")};
+  }
+
   std::vector<std::string> expanded(const std::vector<std::string>& items) {
     std::vector<std::string> out;
     for (const auto& item : items) out.push_back(expand(item));
@@ -1114,7 +1128,10 @@ class Planner {
 #endif
     words.insert(words.end(), libraries.begin(), libraries.end());
     const auto add = [&](const std::vector<std::string>& list) {
-      for (const auto& item : list) words.push_back(expand(item));
+      for (const auto& item : list) {
+        words.push_back(expand(item));
+        require_in_pack(words.back());
+      }
     };
     add(target.settings.link);
     add(target.settings.public_link);

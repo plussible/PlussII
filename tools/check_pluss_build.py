@@ -522,6 +522,14 @@ check("--target must name a library of the project", r.returncode == 2 and "has 
 r = run("run", "try.cpp", "--project", str(try_it), cwd=try_it)
 check("--project needs a project", r.returncode == 2 and "there is no plussmap.toml" in r.stderr, r)
 
+# ---- a PLUSS_DEPS folder missing a library is said before the build, not as a linker error -------------------------
+wanting = TOP / "wanting"
+write(wanting, "main.cpp", "int main() {}\n")
+write(wanting, "plussmap.toml", '[project]\nname = "wanting"\n[target.wanting]\ntype = "executable"\nsources = ["main.cpp"]\nlink = ["${pack}/lib/libabsent.a"]\n')
+(TOP / "emptydeps").mkdir(exist_ok=True)
+r = subprocess.run([PLUSS, "build"], cwd=wanting, env={**ENV, "PLUSS_DEPS": str(TOP / "emptydeps")}, capture_output=True, text=True, errors="replace", timeout=600)
+check("a library missing from PLUSS_DEPS is named up front", r.returncode != 0 and "libabsent.a is not in" in r.stderr, r)
+
 # ---- tests: arguments, a file no target names, a file git does not know -----------------------------------------
 given = TOP / "given"
 write(given, "tests/args_test.cpp", '#include <cstring>\nint main(int n, char** v) { return n == 2 && std::strcmp(v[1], "one case") == 0 ? 0 : 1; }\n')
