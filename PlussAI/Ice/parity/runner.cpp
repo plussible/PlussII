@@ -15,6 +15,7 @@
 
 #include "pluss/ai/ice/io.h"
 #include "pluss/ai/ice/models.h"
+#include "Ice/models/ts/tft_blocks.h"
 #include "tools/parity/tensor_file.h"
 
 #include <algorithm>
@@ -117,9 +118,69 @@ int main(int argc, char** argv) {
         std::ofstream(out + ".time") << seconds[seconds.size() / 2] << "\n";
         continue;
       }
+      if (kind == "ice.text_judge") {
+        // ice.text_judge texts=<file, one per line> labels=<file, one per line> width= seed= epochs= lr=: trains a TextJudge
+        // (full batch, no validation) and saves it to <out>.judge.
+        const auto lines = [](const std::string& path) {
+          std::vector<std::string> v;
+          std::ifstream f(path);
+          for (std::string l; std::getline(f, l);) v.push_back(l);
+          return v;
+        };
+        ice::models::TextJudge judge(ice::models::TextJudgeOptions{.width = integer(s, "width", 8), .dropout = 0.0, .use_lemmas = false,
+                                                                    .skip_punct = true, .lowercase = true, .seed = static_cast<std::uint64_t>(integer(s, "seed", 0))});
+        ice::models::TextJudgeTrainOptions o;
+        o.learning_rate = std::stod(s.at("lr"));
+        o.shuffle = false;
+        o.validation.split_ratio = 0.0;
+        o.execution.max_epochs = integer(s, "epochs", 1);
+        o.loop_regularization.min_delta = 0.0;
+        judge.learn(lines(s.at("texts")), lines(s.at("labels")), o);
+        judge.save(out + ".judge");
+        continue;
+      }
+      if (kind == "ice.agent") {
+        // ice.agent obs= actions= hidden= layers= discount= double= sync= seed= epochs= batch= lr= huber= + the five batch files:
+        // trains an ActionValueAgent on the transitions (no shuffling, no clipping) and saves it to <out>.agent.
+        ice::models::ActionValueAgent agent(ice::models::ActionValueAgentOptions{
+            .observation_size = integer(s, "obs", 4), .action_count = integer(s, "actions", 3), .hidden_size = integer(s, "hidden", 8),
+            .hidden_layers = integer(s, "layers", 2), .discount = std::stod(s.at("discount")), .double_estimate = integer(s, "double", 1) != 0,
+            .target_sync_every = integer(s, "sync", 4), .seed = static_cast<std::uint64_t>(integer(s, "seed", 0))});
+        ice::models::ActionValueTrainOptions o;
+        o.batch_size = integer(s, "batch", 8);
+        o.learning_rate = std::stod(s.at("lr"));
+        o.shuffle = false;
+        o.use_huber = integer(s, "huber", 1) != 0;
+        o.execution.max_epochs = integer(s, "epochs", 1);
+        o.execution.grad_clip = {.mode = pluss::nn::optim::GradientClipMode::None};
+        o.loop_regularization.early_stopping = false;
+        agent.learn(ice::models::ActionValueBatch{.observation = parity::read(s.at("o")), .action = parity::read(s.at("a")),
+                                                  .reward = parity::read(s.at("r")), .next_observation = parity::read(s.at("n")),
+                                                  .done = parity::read(s.at("d"))}, o);
+        agent.save(out + ".agent");
+        continue;
+      }
       const Series x = parity::read(s.at("in"));
       const pluss::nn::DisableGrad no_grad;
-      if (kind == "ice.resnet") {
+      if (kind == "ice.tft_grn") {
+        // ice.tft_grn input= hidden= output= context=: the gated residual network of the temporal fusion transformer
+        const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU);
+        ice::models::detail::GatedResidualNetwork m(ice::models::detail::GatedResidualNetworkOptions{
+            .input_size = integer(s, "input", 4), .hidden_size = integer(s, "hidden", 8), .output_size = integer(s, "output", 4),
+            .context_size = integer(s, "context", 0), .cfg = cfg});
+        load_all(*m.get(), s.at("w"));
+        const Series context = s.count("ctx") ? parity::read(s.at("ctx")) : pluss::series::undefined();
+        parity::write(out + ".y.bin", m->forward(x, context));
+      } else if (kind == "ice.tft_gate") {
+        const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU);
+        ice::models::detail::GatedAddNorm m(ice::models::detail::GatedAddNormOptions{.size = integer(s, "size", 4), .cfg = cfg});
+        load_all(*m.get(), s.at("w"));
+        parity::write(out + ".y.bin", m->forward(x, parity::read(s.at("skip"))));
+      } else if (kind == "ice.tft_quantile") {
+        std::vector<double> q;
+        for (const auto& v : split(s.at("q"), ',')) q.push_back(std::stod(v));
+        parity::write(out + ".y.bin", ice::models::detail::quantile_loss(x, parity::read(s.at("target")), q));
+      } else if (kind == "ice.resnet") {
         ice::models::ResNet model(ice::models::ResNetOptions{.depth = static_cast<int>(integer(s, "depth", 18)),
                                                              .classes = integer(s, "classes", 10),
                                                              .channels = integer(s, "channels", 3)});
