@@ -15,5 +15,5 @@ TEST_CASE("MPS batched unary linear algebra runs on Metal where there is a kerne
   CHECK(det(a).platform() == pluss::pMPS);
   CHECK(inverse(a).platform() == pluss::pMPS);
   CHECK(cholesky(a).platform() == pluss::pMPS);
-  CHECK_THROWS_AS(pinverse(a), pluss::Error);
+  CHECK(pinverse(a).platform() == pluss::pMPS);
 }

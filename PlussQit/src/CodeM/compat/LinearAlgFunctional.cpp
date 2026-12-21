@@ -19,6 +19,7 @@
 #include "CodeM/native/cuda/CUDARuntime.h"
 #include "CodeM/native/cuda/LinalgOps.h"
 #include "CodeM/native/cuda/Solvers.h"
+#include "CodeM/native/mps/Decomp.h"
 #include "CodeM/native/mps/Linalg.h"
 #include "pluss/codem/series_factory.h"
 #include "pluss/subsp/linearalg/linearalg.h"
@@ -1682,13 +1683,8 @@ inline Series lu_solve_mps_native_(const Series& lu, const Series& b) {
 }
 
 inline bool mps_native_pinverse_supported_(const Series& a) {
-  return mps_experimental_native_enabled_() &&
-      a.platform() == Platform::MPS &&
-      a.dim() == 2 &&
-      a.sizes()[0] > 0 &&
-      a.sizes()[1] > 0;
+  return a.platform() == Platform::MPS && a.dim() == 2 && a.sizes()[0] > 0 && a.sizes()[1] > 0;
 }
-
 inline Series pinverse_mps_native_(const Series& a, double rcond);
 
 struct NativeQrResult {
@@ -1763,93 +1759,6 @@ inline std::uint64_t decomp_data_signature_(const Series& a) {
   return 0;
 }
 
-inline void canonicalize_qr_bridge_signs_cpu_(Series& q_cpu, Series& r_cpu) {
-  q_cpu = q_cpu.to(ScalarType::Float32).contiguous();
-  r_cpu = r_cpu.to(ScalarType::Float32).contiguous();
-  if (q_cpu.dim() != 2 || r_cpu.dim() != 2) {
-    return;
-  }
-
-  const auto q_rows = q_cpu.sizes()[0];
-  const auto q_cols = q_cpu.sizes()[1];
-  const auto r_rows = r_cpu.sizes()[0];
-  const auto r_cols = r_cpu.sizes()[1];
-  const auto diag_lim = std::min<std::int64_t>(std::min(q_cols, r_rows), r_cols);
-  if (diag_lim <= 0) {
-    return;
-  }
-
-  auto qv = q_cpu.host<float>().array().data;
-  auto rv = r_cpu.host<float>().array().data;
-  for (std::int64_t i = 0; i < diag_lim; ++i) {
-    const std::size_t rdiag = static_cast<std::size_t>(i * r_cols + i);
-    if (rv[rdiag] >= 0.0f) {
-      continue;
-    }
-    for (std::int64_t row = 0; row < q_rows; ++row) {
-      const std::size_t qi = static_cast<std::size_t>(row * q_cols + i);
-      qv[qi] = -qv[qi];
-    }
-    for (std::int64_t col = 0; col < r_cols; ++col) {
-      const std::size_t ri = static_cast<std::size_t>(i * r_cols + col);
-      rv[ri] = -rv[ri];
-    }
-  }
-
-  q_cpu = pluss::make_series(std::move(qv), {q_rows, q_cols});
-  r_cpu = pluss::make_series(std::move(rv), {r_rows, r_cols});
-}
-
-inline void canonicalize_svd_bridge_signs_cpu_(Series& u_cpu, Series& s_cpu, Series& vh_cpu) {
-  u_cpu = u_cpu.to(ScalarType::Float32).contiguous();
-  s_cpu = s_cpu.to(ScalarType::Float32).contiguous();
-  vh_cpu = vh_cpu.to(ScalarType::Float32).contiguous();
-  if (u_cpu.dim() != 2 || s_cpu.dim() != 1 || vh_cpu.dim() != 2) {
-    return;
-  }
-
-  const auto u_rows = u_cpu.sizes()[0];
-  const auto u_cols = u_cpu.sizes()[1];
-  const auto vh_rows = vh_cpu.sizes()[0];
-  const auto vh_cols = vh_cpu.sizes()[1];
-  const auto k = std::min<std::int64_t>(std::min(u_cols, vh_rows), s_cpu.numel());
-  if (k <= 0) {
-    return;
-  }
-
-  auto uv = u_cpu.host<float>().array().data;
-  auto vhv = vh_cpu.host<float>().array().data;
-  for (std::int64_t i = 0; i < k; ++i) {
-    std::int64_t pivot = 0;
-    float best = -1.0f;
-    for (std::int64_t row = 0; row < u_rows; ++row) {
-      const float v = std::fabs(uv[static_cast<std::size_t>(row * u_cols + i)]);
-      if (v > best) {
-        best = v;
-        pivot = row;
-      }
-    }
-    if (best <= 0.0f) {
-      continue;
-    }
-    const float piv = uv[static_cast<std::size_t>(pivot * u_cols + i)];
-    if (piv >= 0.0f) {
-      continue;
-    }
-    for (std::int64_t row = 0; row < u_rows; ++row) {
-      const std::size_t ui = static_cast<std::size_t>(row * u_cols + i);
-      uv[ui] = -uv[ui];
-    }
-    for (std::int64_t col = 0; col < vh_cols; ++col) {
-      const std::size_t vi = static_cast<std::size_t>(i * vh_cols + col);
-      vhv[vi] = -vhv[vi];
-    }
-  }
-
-  u_cpu = pluss::make_series(std::move(uv), {u_rows, u_cols});
-  vh_cpu = pluss::make_series(std::move(vhv), {vh_rows, vh_cols});
-}
-
 inline DecompCacheKey make_decomp_cache_key_(const Series& a, bool mode_flag) {
   DecompCacheKey key{};
   key.impl_ptr = a.unsafe_impl();
@@ -1920,31 +1829,9 @@ inline bool same_decomp_cache_key_(const DecompCacheKey& key, const Series& a, b
       key.stride1 == a.strides()[1];
 }
 
-inline bool mps_native_qr_supported_(const Series& a, bool reduced) {
-  return mps_experimental_native_enabled_() &&
-      a.platform() == Platform::MPS &&
-      a.dim() == 2 &&
-      reduced &&
-      a.sizes()[0] > 0 &&
-      a.sizes()[1] > 0;
+inline bool mps_native_qr_supported_(const Series& a, bool /*reduced*/) {
+  return a.platform() == Platform::MPS && a.dim() == 2 && a.sizes()[0] > 0 && a.sizes()[1] > 0;
 }
-
-inline bool mps_native_device_qr_enabled_() noexcept {
-  return parse_bool_env_("PLUSS_MPS_LINALG_NATIVE_DEVICE_QR", true);
-}
-
-inline bool mps_native_device_svd_enabled_() noexcept {
-  return parse_bool_env_("PLUSS_MPS_LINALG_NATIVE_DEVICE_SVD", true);
-}
-
-inline bool mps_native_strict_mode_() noexcept {
-  return mps_experimental_native_enabled_() && !linearalg_mps_cpu_bridge_enabled();
-}
-
-inline float max_abs_diff_scalar_(const Series& a, const Series& b) {
-  return a.sub(b).abs().amax().item<float>();
-}
-
 inline Series safe_normalize_vec_(const Series& v) {
   const Series n = v.norm(2.0).to(ScalarType::Float32).contiguous();
   const float nv = n.item<float>();
@@ -1954,91 +1841,101 @@ inline Series safe_normalize_vec_(const Series& v) {
   return v.div(n).to(ScalarType::Float32).contiguous();
 }
 
-inline NativeQrResult qr_mps_cpu_reference_(const Series& a) {
-  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::qr"));
-}
-
-inline NativeQrResult qr_mps_device_mgs_(const Series& a) {
+inline NativeQrResult qr_mps_native_(const Series& a, bool reduced) {
   const Series x = canonical_mps_native_f32_(a);
-  const auto m = x.sizes()[0];
-  const auto n = x.sizes()[1];
-  const auto k = std::min(m, n);
-  PLUSS_CHECK(k > 0, "subsp::linearalg::qr: expected non-empty matrix");
-
-  std::vector<Series> q_cols;
-  q_cols.reserve(static_cast<std::size_t>(k));
-  std::vector<Series> r_rows;
-  r_rows.reserve(static_cast<std::size_t>(k));
-
-  for (std::int64_t i = 0; i < k; ++i) {
-    const Series a_i = x.select(1, i).contiguous();
-    Series v = a_i;
-    for (std::int64_t t = 0; t < i; ++t) {
-      const Series& q_t = q_cols[static_cast<std::size_t>(t)];
-      const Series r_ti = q_t.reshape({1, m}).matmul(a_i.reshape({m, 1})).reshape({}).contiguous();
-      v = v.sub(q_t.mul(r_ti)).contiguous();
-    }
-
-    const Series r_ii = v.norm(2.0).to(ScalarType::Float32).contiguous();
-    const Series q_i = v.div(r_ii.add(1e-12)).to(ScalarType::Float32).contiguous();
-    q_cols.push_back(q_i);
-
-    std::vector<Series> row_scalars;
-    row_scalars.reserve(static_cast<std::size_t>(n));
-    for (std::int64_t j = 0; j < n; ++j) {
-      if (j < i) {
-        row_scalars.push_back(pluss::codem::factory::full({}, 0.0, ScalarType::Float32).to(Platform::MPS).contiguous());
-      } else if (j == i) {
-        row_scalars.push_back(r_ii);
-      } else {
-        const Series a_j = x.select(1, j).contiguous();
-        const Series r_ij = q_i.reshape({1, m}).matmul(a_j.reshape({m, 1})).reshape({}).contiguous();
-        row_scalars.push_back(r_ij);
-      }
-    }
-    r_rows.push_back(stack_dim0_(row_scalars, "qr_native_row").reshape({n}).contiguous());
+  if (!pluss::codem::native::mps::supports_qr(x)) {
+    pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::qr"));
   }
-
-  Series q = stack_dim0_(q_cols, "qr_native_q").transpose(0, 1).contiguous();
-  Series r = stack_dim0_(r_rows, "qr_native_r").contiguous();
-  return NativeQrResult{q, r};
+  const auto raw = pluss::codem::native::mps::qr_raw(x, reduced);
+  return NativeQrResult{raw.q, raw.r};
+}
+inline bool mps_native_svd_supported_(const Series& a, bool /*full_matrices*/) {
+  return a.platform() == Platform::MPS && a.dim() == 2 && a.sizes()[0] > 0 && a.sizes()[1] > 0;
+}
+// +1 where the largest entry (by size) of a row is not negative, else -1: one column of k x 1.
+inline Series pivot_signs_(const Series& rows) {
+  const Series at = pluss::codem::ops_internal::argmax(rows.abs(), 1, true);
+  const Series pivot = rows.gather(1, at);
+  const Series one = pivot.mul(0.0).add(1.0);
+  return pluss::series::where(pivot.lt(0.0), one.neg(), one);
 }
 
-inline NativeQrResult qr_mps_native_(const Series& a) {
-  PLUSS_CHECK(
-      mps_native_qr_supported_(a, true),
-      "subsp::linearalg::qr: native MPS path expects non-empty 2D input with reduced=true");
-  if (mps_native_device_qr_enabled_()) {
-    try {
-      auto out = qr_mps_device_mgs_(a);
-      const float recon_err = max_abs_diff_scalar_(out.q.matmul(out.r), canonical_mps_native_f32_(a));
-      if (recon_err <= 2.5e-2f) {
-        bump_mps_native_qr_device_success_();
-        return out;
-      }
-    } catch (const std::exception&) {
-    }
-    bump_mps_native_qr_device_fallback_();
+// The rows of `rows` in the order `order`.
+inline Series take_rows_(const Series& rows, const Series& order) {
+  return rows.gather(0, order.reshape({order.numel(), 1}).expand({order.numel(), rows.sizes()[1]}, true).contiguous());
+}
+
+// SVD on the GPU: one-sided Jacobi on the tall orientation, then singular values largest first, an orthonormal
+// completion where a singular value is zero (or where the full matrices are asked for), and a fixed sign for every
+// pair of vectors (the largest entry of each left singular vector is not negative).
+inline NativeSvdResult svd_mps_native_(const Series& a, bool full_matrices) {
+  const Series x = canonical_mps_native_f32_(a);
+  const std::int64_t m = x.sizes()[0], n = x.sizes()[1], k = std::min(m, n);
+  const bool tall = m >= n;
+  const Series at = tall ? x.transpose(0, 1).contiguous() : x;  // rows are the columns of the tall orientation
+  if (!pluss::codem::native::mps::supports_svd(at)) {
+    pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::svd"));
   }
-  return qr_mps_cpu_reference_(a);
+  const auto raw = pluss::codem::native::mps::svd_raw(at);
+  const Series order = raw.s.argsort(0, true, true);
+  Series s = raw.s.gather(0, order);
+  Series cols = take_rows_(raw.ut, order).transpose(0, 1).contiguous();  // len x k, the tall side's singular vectors
+  Series other = take_rows_(raw.vt, order);                              // k x k, the other side as rows
+  const std::int64_t len = tall ? m : n;
+  const bool complete = full_matrices && len > k;
+  bool deficient = false;
+  float largest = 0.0f;
+  {
+    const ::pluss::detail::ResultRead checking;  // two numbers, to see whether a singular value is zero
+    largest = s.slice(0, 0, 1).items<float>()[0];
+    deficient = s.slice(0, k - 1, k).items<float>()[0] <= largest * 1e-6f;
+  }
+  if (complete || deficient) {
+    const Series keep = s.gt(largest * 1e-6f).to(ScalarType::Float32);
+    const Series masked = cols.mul(keep.unsqueeze(0)).contiguous();
+    const Series q = pluss::codem::native::mps::qr_raw(masked, /*reduced=*/false).q;  // len x len
+    const Series lead = q.slice(1, 0, k).contiguous();
+    const Series dots = lead.mul(cols).sum(0, false);
+    const Series one = dots.mul(0.0).add(1.0);
+    const Series eps = pluss::series::where(dots.lt(0.0), one.neg(), one);  // Q = eps * column where it was kept
+    other = other.mul(eps.unsqueeze(1)).contiguous();
+    cols = complete ? q : lead;
+  }
+  const Series signs = pivot_signs_(tall ? cols.slice(1, 0, k).transpose(0, 1).contiguous() : other);  // k x 1
+  other = other.mul(signs).contiguous();
+  const std::int64_t width = cols.sizes()[1];
+  if (width == k) {
+    cols = cols.mul(signs.transpose(0, 1)).contiguous();
+  } else {
+    const Series idx = pluss::series::arange(0, width, 1, ScalarType::Int64, Platform::MPS);
+    const Series clamped = pluss::codem::ops_internal::minimum(idx, pluss::codem::factory::full({}, static_cast<double>(k - 1), ScalarType::Int64).to(Platform::MPS));
+    const Series padded = signs.reshape({k}).gather(0, clamped);
+    const Series ones = padded.mul(0.0).add(1.0);
+    const Series row = pluss::series::where(idx.lt(static_cast<double>(k)), padded, ones);
+    cols = cols.mul(row.unsqueeze(0)).contiguous();
+  }
+  if (tall) return NativeSvdResult{cols, s, other};
+  return NativeSvdResult{other.transpose(0, 1).contiguous(), s, cols.transpose(0, 1).contiguous()};
 }
-
-inline bool mps_native_svd_supported_(const Series& a, bool full_matrices) {
-  return mps_experimental_native_enabled_() &&
-      a.platform() == Platform::MPS &&
-      a.dim() == 2 &&
-      !full_matrices &&
-      a.sizes()[0] > 0 &&
-      a.sizes()[1] > 0;
-}
-
-inline NativeSvdResult svd_mps_native_(const Series& a) {
-  PLUSS_CHECK(
-      mps_native_svd_supported_(a, false),
-      "subsp::linearalg::svd: native MPS path expects non-empty 2D input with full_matrices=false");
-  // There is no SVD kernel on MPS yet.
-  bump_mps_native_svd_device_fallback_();
-  pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::svd"));
+// Eigen-decomposition of a symmetric matrix on the GPU (cyclic Jacobi on the chosen triangle), eigenvalues ascending,
+// the largest entry of each eigenvector not negative.
+inline EigenDecomposition eigh_mps_native_(const Series& a, bool upper) {
+  const Series x = canonical_mps_native_f32_(a);
+  if (!pluss::codem::native::mps::supports_eigh(x)) {
+    pluss::codem::throw_error(pluss::codem::gpu_fallback::error_message("MPS", "linearalg::eigh"));
+  }
+  const std::int64_t n = x.sizes()[0];
+  const Series idx = pluss::series::arange(0, n, 1, ScalarType::Int64, Platform::MPS);
+  const Series row = idx.reshape({n, 1});
+  const Series col = idx.reshape({1, n});
+  const Series chosen = upper ? col.ge(row) : col.le(row);  // entries read from the triangle asked for
+  const Series sym = pluss::series::where(chosen, x, x.transpose(0, 1)).contiguous();
+  const auto raw = pluss::codem::native::mps::eigh_raw(sym);
+  const Series order = raw.w.argsort(0, false, true);
+  const Series values = raw.w.gather(0, order);
+  Series rows = take_rows_(raw.vt, order);
+  rows = rows.mul(pivot_signs_(rows)).contiguous();
+  return EigenDecomposition{values, rows.transpose(0, 1).contiguous()};
 }
 
 inline Series pinverse_mps_native_(const Series& a, double rcond) {
@@ -2047,7 +1944,7 @@ inline Series pinverse_mps_native_(const Series& a, double rcond) {
       "subsp::linearalg::pinverse: native MPS path expects non-empty 2D input");
   PLUSS_CHECK(std::isfinite(rcond) && rcond >= 0.0,
               "subsp::linearalg::pinverse: rcond must be finite and non-negative");
-  const auto decomposition = svd_mps_native_(a);
+  const auto decomposition = svd_mps_native_(a, /*full_matrices=*/false);
   const ::pluss::detail::ResultRead checking;  // one number, the cut-off's scale
   const double largest = decomposition.s.numel() == 0
                              ? 0.0
@@ -2090,26 +1987,10 @@ inline QrDispatchCacheEntry compute_mps_qr_dispatch_(const Series& a, bool reduc
   QrDispatchCacheEntry out{};
   out.valid = true;
   out.epoch = current_dispatch_cache_epoch_();
-  out.key = make_decomp_cache_key_(a, reduced);
-  if (mps_native_qr_supported_(a, reduced)) {
-    try {
-      out.qr = qr_mps_native_(a);
-      out.bridged = false;
-      return out;
-    } catch (const std::exception&) {
-    }
-  }
-  require_mps_linalg_bridge_policy_("qr");
-  auto qr = pluss::subsp::math::linalg::qr(a.to(Platform::CPU), reduced);
-  Series q_cpu = qr.Q.to(ScalarType::Float32).contiguous();
-  Series r_cpu = qr.R.to(ScalarType::Float32).contiguous();
-  canonicalize_qr_bridge_signs_cpu_(q_cpu, r_cpu);
-  out.qr.q = q_cpu.to(Platform::MPS);
-  out.qr.r = r_cpu.to(Platform::MPS);
-  out.bridged = true;
+  out.qr = qr_mps_native_(a, reduced);
+  out.bridged = false;
   return out;
 }
-
 inline QrDispatchCacheEntry cached_mps_qr_dispatch_(const Series& a, bool reduced) {
   if (a.platform() == Platform::MPS) {
     return compute_mps_qr_dispatch_(a, reduced);
@@ -2127,33 +2008,10 @@ inline SvdDispatchCacheEntry compute_mps_svd_dispatch_(const Series& a, bool ful
   SvdDispatchCacheEntry out{};
   out.valid = true;
   out.epoch = current_dispatch_cache_epoch_();
-  out.key = make_decomp_cache_key_(a, full_matrices);
-  if (mps_native_svd_supported_(a, full_matrices)) {
-    if (mps_native_strict_mode_()) {
-      out.svd = svd_mps_native_(a);
-      out.bridged = false;
-      return out;
-    }
-    try {
-      out.svd = svd_mps_native_(a);
-      out.bridged = false;
-      return out;
-    } catch (const std::exception&) {
-    }
-  }
-  require_mps_linalg_bridge_policy_("svd");
-  auto svd = pluss::subsp::math::linalg::svd(a.to(Platform::CPU), full_matrices);
-  Series u_cpu = svd.U.to(ScalarType::Float32).contiguous();
-  Series s_cpu = svd.S.to(ScalarType::Float32).contiguous();
-  Series vh_cpu = svd.Vh.to(ScalarType::Float32).contiguous();
-  canonicalize_svd_bridge_signs_cpu_(u_cpu, s_cpu, vh_cpu);
-  out.svd.u = u_cpu.to(Platform::MPS);
-  out.svd.s = s_cpu.to(Platform::MPS);
-  out.svd.vh = vh_cpu.to(Platform::MPS);
-  out.bridged = true;
+  out.svd = svd_mps_native_(a, full_matrices);
+  out.bridged = false;
   return out;
 }
-
 inline SvdDispatchCacheEntry cached_mps_svd_dispatch_(const Series& a, bool full_matrices) {
   if (a.platform() == Platform::MPS) {
     return compute_mps_svd_dispatch_(a, full_matrices);
@@ -3029,11 +2887,7 @@ EigenDecomposition eigh(const Series &a, bool upper) {
         restore_flat_batch_shape_(stack_dim0_(vectors_parts, "eigh"), batch, tail)});
   }
   if (a.platform() == Platform::MPS) {
-    PLUSS_CHECK(linearalg_mps_cpu_bridge_enabled(), pluss::codem::gpu_fallback::error_message("MPS", "linearalg::eigh"));
-    auto out = solve_cpu();
-    out.values = out.values.to(Platform::MPS).contiguous();
-    out.vectors = out.vectors.to(Platform::MPS).contiguous();
-    return finish(std::move(out));
+    return finish(eigh_mps_native_(a, upper));
   }
   if (a.platform() == Platform::CUDA) {
     if (pluss::codem::native::cuda::solvers::take(a)) {

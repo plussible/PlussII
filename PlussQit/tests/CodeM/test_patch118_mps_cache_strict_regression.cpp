@@ -130,7 +130,7 @@ TEST_CASE("MPS argsort survives strict fallback policy roundtrip", "[mps][sort][
   }
 }
 
-TEST_CASE("MPS split decompositions raise every time, with nothing cached from the CPU", "[mps][linearalg][cache]") {
+TEST_CASE("MPS split decompositions run on Metal every time", "[mps][linearalg][cache]") {
   using namespace pluss::subsp::linearalg;
   if (!pluss::mps::is_ready()) {
     SUCCEED("MPS runtime unavailable on this host");
@@ -138,7 +138,7 @@ TEST_CASE("MPS split decompositions raise every time, with nothing cached from t
   }
   const auto a = pluss::make_series(std::vector<float>{4, 1, 2, 3, 5, 6}, {3, 2}).to(pluss::pMPS);
   for (int again = 0; again < 2; ++again) {
-    CHECK_THROWS_AS(qr_q(a, true), pluss::Error);
-    CHECK_THROWS_AS(svd_s(a, false), pluss::Error);
+    CHECK(qr_q(a, true).platform() == pluss::pMPS);
+    CHECK(svd_s(a, false).platform() == pluss::pMPS);
   }
 }

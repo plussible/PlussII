@@ -77,7 +77,7 @@ pluss::Series svd_reconstruct_(const pluss::Series& u, const pluss::Series& s, c
 
 } // namespace
 
-TEST_CASE("MPS reduced SVD raises rather than solving on the CPU", "[mps][linearalg][native][svd][strict]") {
+TEST_CASE("MPS reduced SVD runs on Metal", "[mps][linearalg][native][svd][strict]") {
   using namespace pluss::subsp::linearalg;
 
   if (!pluss::mps::is_ready()) {
@@ -87,13 +87,15 @@ TEST_CASE("MPS reduced SVD raises rather than solving on the CPU", "[mps][linear
 
   const ScopedEnvVar native_gate("PLUSS_MPS_LINALG_EXPERIMENTAL_NATIVE", "1");
   const auto a = pluss::make_series(std::vector<float>{2.8f, -0.2f, 0.5f, 0.1f, 3.0f, -0.4f}, {3, 2}).to(pluss::pMPS);
-  CHECK_THROWS_AS(svd_u(a, false), pluss::Error);
-  CHECK_THROWS_AS(svd_s(a, false), pluss::Error);
-  CHECK_THROWS_AS(svd_vh(a, false), pluss::Error);
+  const auto u = svd_u(a, false);
+  const auto s = svd_s(a, false);
+  const auto vh = svd_vh(a, false);
+  CHECK(u.platform() == pluss::pMPS);
+  CHECK(u.mul(s.unsqueeze(0)).matmul(vh).sub(a).abs().amax().to(pluss::pCPU).item<float>() < 1e-4f);
   CHECK(linearalg_dispatch_counters().mps_bridge_total == 0);
 }
 
-TEST_CASE("MPS native reduced SVD strict route rejects host fallback", "[mps][linearalg][native][svd][strict][policy]") {
+TEST_CASE("MPS reduced SVD never uses the host", "[mps][linearalg][native][svd][strict][policy]") {
   using namespace pluss::subsp::linearalg;
 
   if (!pluss::mps::is_ready()) {
@@ -104,7 +106,6 @@ TEST_CASE("MPS native reduced SVD strict route rejects host fallback", "[mps][li
   const ScopedEnvVar native_gate("PLUSS_MPS_LINALG_EXPERIMENTAL_NATIVE", "1");
   const ScopedEnvVar strict_bridge("PLUSS_MPS_LINALG_ALLOW_CPU_BRIDGE", "0");
   const ScopedEnvVar native_route("PLUSS_MPS_LINALG_SOLVER_ROUTE", "native");
-  const ScopedEnvVar disable_svd_device("PLUSS_MPS_LINALG_NATIVE_DEVICE_SVD", "0");
 
   linearalg_reset_dispatch_counters();
 
@@ -117,10 +118,8 @@ TEST_CASE("MPS native reduced SVD strict route rejects host fallback", "[mps][li
       {4, 3});
   const auto a_mps = a_cpu.to(pluss::pMPS);
 
-  REQUIRE_THROWS(svd_u(a_mps, false));
+  REQUIRE(svd_u(a_mps, false).platform() == pluss::pMPS);
 
   const auto c = linearalg_dispatch_counters();
   REQUIRE(c.mps_bridge_total == 0);
-  REQUIRE(c.mps_native_svd_device_success == 0);
-  REQUIRE(c.mps_native_svd_device_fallback >= 1);
 }

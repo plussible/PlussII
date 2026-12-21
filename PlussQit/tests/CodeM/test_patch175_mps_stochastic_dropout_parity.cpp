@@ -373,7 +373,7 @@ TEST_CASE("MPS indexing and where backward paths stay device-native under strict
   require_close(vec_f32(sliced.sensitivity()), {0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f});
 }
 
-TEST_CASE("MPS solvers without a kernel raise before any backward pass runs", "[mps][autodiff][linalg]") {
+TEST_CASE("MPS QR and SVD run on Metal under gradient tracking", "[mps][autodiff][linalg]") {
   if (!pluss::mps::is_ready()) {
     SUCCEED("MPS runtime unavailable");
     return;
@@ -384,8 +384,8 @@ TEST_CASE("MPS solvers without a kernel raise before any backward pass runs", "[
   pluss::Series square = pluss::make_series(std::vector<float>{2.0f, 0.5f, 0.25f, 1.5f}, {2, 2}, cfg);
   const pluss::Series rhs = pluss::make_series(std::vector<float>{1.0f, 2.0f}, {2, 1}, cfg);
   square.tracks_slope_(true);
-  CHECK_THROWS_AS(qr_q(square, true), pluss::Error);
-  CHECK_THROWS_AS(svd_s(square, false), pluss::Error);
+  CHECK_NOTHROW(qr_q(square, true));
+  CHECK_NOTHROW(svd_s(square, false));
 }
 
 TEST_CASE("MPS complex64 elementwise ops stay native under strict fallback", "[mps][complex][elementwise]") {

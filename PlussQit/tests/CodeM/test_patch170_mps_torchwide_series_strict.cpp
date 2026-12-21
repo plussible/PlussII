@@ -325,7 +325,7 @@ TEST_CASE("MPS strict torchwide linalg parity", "[mps][strict][torchwide][linalg
       matrix_exp(a_cpu).host<float>().array().data,
       5e-3f,
       "matrix_exp");  // a series of matrix products, on the device
-  CHECK_THROWS_AS(pinverse(a_mps), pluss::Error);
+  CHECK(pinverse(a_mps).platform() == pluss::pMPS);
   const auto batch = pluss::make_series(std::vector<float>{4.f, 1.f, 1.f, 3.f, 3.f, 0.5f, 0.5f, 2.f}, {2, 2, 2}).to(pluss::pMPS);
-  CHECK_THROWS_AS(svd_s(batch, /*full_matrices=*/false), pluss::Error);
+  CHECK(svd_s(batch, /*full_matrices=*/false).platform() == pluss::pMPS);
 }

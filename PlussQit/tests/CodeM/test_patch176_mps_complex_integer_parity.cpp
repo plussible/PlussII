@@ -466,3 +466,65 @@ TEST_CASE("MPS special functions match the CPU in float32", "[mps][special]") {
   REQUIRE(b1.to(pluss::pMPS).maximum(b2.to(pluss::pMPS)).to(pluss::pCPU).items<bool>() == b1.maximum(b2).items<bool>());
   REQUIRE(b1.to(pluss::pMPS).minimum(b2.to(pluss::pMPS)).to(pluss::pCPU).items<bool>() == b1.minimum(b2).items<bool>());
 }
+
+TEST_CASE("MPS QR, SVD and eigh run on Metal and agree with the CPU", "[linalg][mps][decomposition]") {
+  using pluss::Series;
+  namespace la = pluss::subsp::linearalg;
+  if (!pluss::mps::is_ready()) {
+    SUCCEED("MPS runtime unavailable on this host");
+    return;
+  }
+  auto err = [](const Series& a, const Series& b) {
+    return a.to(pluss::pCPU).sub(b.to(pluss::pCPU)).abs().amax().item<float>();
+  };
+  const std::vector<std::pair<int, int>> shapes{{1, 1}, {5, 5}, {4, 3}, {3, 4}, {40, 17}, {17, 40}, {64, 64}, {200, 30}};
+  for (const auto& [m, n] : shapes) {
+    INFO("shape " << m << "x" << n);
+    std::vector<float> data(static_cast<std::size_t>(m) * n);
+    for (std::size_t i = 0; i < data.size(); ++i) data[i] = std::sin(0.37f * static_cast<float>(i) + 0.5f) + 0.1f * static_cast<float>(i % 7);
+    const Series cpu = pluss::make_series(data, {m, n});
+    const Series gpu = cpu.to(pluss::pMPS);
+    const float scale = 1.0f + cpu.abs().amax().item<float>();
+    // QR: the CPU's signs and values.
+    for (bool reduced : {true, false}) {
+      const Series q = la::qr_q(gpu, reduced), r = la::qr_r(gpu, reduced);
+      REQUIRE(q.platform() == pluss::pMPS);
+      REQUIRE(err(q.matmul(r), gpu) < 2e-4f * scale * static_cast<float>(m));
+      REQUIRE(err(la::qr_r(cpu, reduced), r) < 2e-4f * scale * static_cast<float>(m));
+    }
+    // SVD: singular values and reconstruction, with orthonormal factors, reduced and full.
+    for (bool full : {false, true}) {
+      const auto s = la::svd(gpu, full);
+      const auto c = la::svd(cpu, full);
+      REQUIRE(s.u.platform() == pluss::pMPS);
+      REQUIRE(err(s.s, c.s) < 3e-4f * scale * static_cast<float>(std::max(m, n)));
+      const std::int64_t k = std::min(m, n);
+      const Series us = s.u.slice(1, 0, k).mul(s.s.unsqueeze(0));
+      REQUIRE(err(us.matmul(s.vh.slice(0, 0, k)), gpu) < 3e-4f * scale * static_cast<float>(std::max(m, n)));
+      const Series ident_u = s.u.transpose(0, 1).matmul(s.u);
+      REQUIRE(err(ident_u, pluss::series::eye(ident_u.sizes()[0], ident_u.sizes()[0], pluss::ScalarType::Float32)) < 3e-4f);
+      const Series ident_v = s.vh.matmul(s.vh.transpose(0, 1));
+      REQUIRE(err(ident_v, pluss::series::eye(ident_v.sizes()[0], ident_v.sizes()[0], pluss::ScalarType::Float32)) < 3e-4f);
+    }
+  }
+  for (int n : {1, 2, 7, 33, 100}) {
+    INFO("eigh " << n);
+    std::vector<float> data(static_cast<std::size_t>(n) * n);
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j < n; ++j) data[static_cast<std::size_t>(i) * n + j] = std::cos(0.3f * static_cast<float>(i + j)) + (i == j ? 2.0f : 0.0f) + 0.01f * static_cast<float>(i * j % 5);
+    const Series cpu = pluss::make_series(data, {n, n});
+    const Series sym = cpu.add(cpu.transpose(0, 1)).mul(0.5);
+    const Series gpu = sym.to(pluss::pMPS);
+    const auto e = la::eigh(gpu, false);
+    const auto c = la::eigh(sym, false);
+    REQUIRE(e.values.platform() == pluss::pMPS);
+    REQUIRE(err(e.values, c.values) < 2e-4f * static_cast<float>(n));
+    const Series rec = e.vectors.mul(e.values.unsqueeze(0)).matmul(e.vectors.transpose(0, 1));
+    REQUIRE(err(rec, gpu) < 2e-4f * static_cast<float>(n));
+  }
+  // A rank-deficient matrix still has orthonormal factors.
+  const Series flat = pluss::make_series(std::vector<float>{1, 2, 3, 2, 4, 6, 3, 6, 9}, {3, 3}).to(pluss::pMPS);
+  const auto d = la::svd(flat, true);
+  REQUIRE(err(d.u.transpose(0, 1).matmul(d.u), pluss::series::eye(3, 3, pluss::ScalarType::Float32)) < 1e-4f);
+  REQUIRE(err(d.u.mul(d.s.unsqueeze(0)).matmul(d.vh), flat) < 1e-4f);
+}
