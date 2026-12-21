@@ -6996,7 +6996,7 @@ inline SequentialQPState sequential_qp_step(const ConstrainedProblem& problem,
   double rho = std::max({state.current_penalty, 10.0, 10.0 * grad_inf});
   double x_inf0 = 0.0;
   for (double v : detail::series_to_doubles_(flatten_values(state.params))) x_inf0 = std::max(x_inf0, std::abs(v));
-  const double radius = state.trust_radius > 0.0 ? state.trust_radius : std::max(10.0, 10.0 * x_inf0);
+  const double radius = state.trust_radius > 0.0 ? state.trust_radius : std::max(1.0, x_inf0);
   const std::size_t mi_real = c.size();
   // Trust-region box |d_j| <= radius, appended after the real inequality rows.
   for (std::int64_t j = 0; j < n; ++j) {
@@ -7285,6 +7285,15 @@ inline SequentialQPState sequential_qp_step(const ConstrainedProblem& problem,
     next.curvature_reset = true;
     next.iteration += 0;
     next.message = "curvature reset";
+    return next;
+  }
+
+  // A feasible point where even the identity-curvature step, cut back to the step tolerance, gives no decrease is a
+  // local minimum to within the step tolerance (an objective with jumps, such as a resampled particle-filter
+  // likelihood, has no smaller step that helps): report it as converged, as a step-tolerance exit does.
+  if (feasible && alpha * d_inf <= options.step_tolerance * (1.0 + x_inf)) {
+    next.converged = true;
+    next.message = "step below the step tolerance at a feasible point: local minimum possible";
     return next;
   }
 
