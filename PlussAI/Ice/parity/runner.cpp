@@ -2,6 +2,7 @@
 //
 // Each line of the cases file is a kind followed by key=value settings:
 //   ice.resnet   depth= classes= channels=
+//   ice.unet     classes= channels= width= depth=
 //   ice.vit      classes= image= patch= channels= width= depth= heads= mlp=
 //   in=file        the input tensor
 //   w=file         a .safetensors file whose names are the model's own (see the harness for the mapping)
@@ -16,6 +17,8 @@
 #include "pluss/ai/ice/models.h"
 #include "tools/parity/tensor_file.h"
 
+#include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -85,6 +88,35 @@ int main(int argc, char** argv) {
     }
     const std::string out = s.at("out");
     try {
+      if (kind == "ice.bench_mlp") {
+        // ice.bench_mlp rows= features= width= batch= epochs= reps=: Model::learn on random data with a three-layer network, Adam,
+        // mean squared error, no validation and no clipping; writes the median seconds of one whole learn() call.
+        const std::int64_t rows = integer(s, "rows", 20000), features = integer(s, "features", 32), width = integer(s, "width", 128);
+        const pluss::Config cfg = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pCPU);
+        const Series x = pluss::series::randn({rows, features}, cfg, 1);
+        const Series y = pluss::series::randn({rows, 1}, cfg, 2);
+        std::vector<double> seconds;
+        for (int r = -1; r < integer(s, "reps", 5); ++r) {
+          ice::Outline model(pluss::nn::Fusion(features, width), pluss::nn::ReLU(), pluss::nn::Fusion(width, width), pluss::nn::ReLU(),
+                             pluss::nn::Fusion(width, 1));
+          ice::TrainOptions o;
+          o.batch_size = integer(s, "batch", 256);
+          o.shuffle = false;
+          o.loss = ice::LossKind::MSE;
+          o.learning_rate = 1e-3;
+          o.validation.split_ratio = 0.0;
+          o.execution.max_epochs = integer(s, "epochs", 5);
+          o.execution.grad_clip = {.mode = pluss::nn::optim::GradientClipMode::None};
+          o.loop_regularization.early_stopping = false;
+          const auto start = std::chrono::steady_clock::now();
+          model.learn(x, y, o);
+          const std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
+          if (r >= 0) seconds.push_back(took.count());
+        }
+        std::sort(seconds.begin(), seconds.end());
+        std::ofstream(out + ".time") << seconds[seconds.size() / 2] << "\n";
+        continue;
+      }
       const Series x = parity::read(s.at("in"));
       const pluss::nn::DisableGrad no_grad;
       if (kind == "ice.resnet") {
@@ -107,6 +139,13 @@ int main(int argc, char** argv) {
         model.eval();
         parity::write(out + ".y.bin", model.forward(x));
         parity::write(out + ".f0.bin", model.features(x));
+      } else if (kind == "ice.unet") {
+        ice::models::UNet model(ice::models::UNetOptions{.classes = integer(s, "classes", 2), .channels = integer(s, "channels", 3),
+                                                         .width = integer(s, "width", 8), .depth = static_cast<int>(integer(s, "depth", 2))});
+        model.to(pluss::pCPU, pluss::ScalarType::Float64);
+        load_all(model.module(), s.at("w"));
+        model.eval();
+        parity::write(out + ".y.bin", model.forward(x));
       } else {
         PLUSS_FAIL("unknown kind " + kind);
       }

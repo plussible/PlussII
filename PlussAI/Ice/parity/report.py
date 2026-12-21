@@ -49,7 +49,6 @@ FINDINGS = [
 ]
 
 NOT_YET = [
-    ("`ice::models::UNet`", "no torchvision counterpart; to be compared with a composition of the NodeK convolution, normalization and transposed-convolution modules"),
     ("`ice::models::TextJudge`", "to be compared with NodeB's own text model"),
     ("`ice::models::ActionValueAgent`", "the target, loss and update of one learning step, to be recomputed by hand"),
     ("`ice::models::AutoregressiveForecaster`, `TemporalFusionTransformer`", "the forward pass against a composition of NodeK recurrent, attention and gating modules"),
@@ -73,13 +72,17 @@ def main():
     resume = [r for r in rows if r[0] == "resume"]
     ok_t = sum(1 for r in training if all(float(v) <= 1e-11 for v in r[2:] if v != "-"))
     ok_r = sum(1 for r in resume if float(r[2]) <= 1e-11)
+    unets = [m for m in models if m["model"].startswith("UNet")]
+    models = [m for m in models if not m["model"].startswith("UNet")]
     ok_m = sum(1 for m in models if m["ok"])
+    ok_u = sum(1 for m in unets if m["ok"])
     out.append("## Summary\n")
     out.append("| what | cases | agree |")
     out.append("|---|---|---|")
     out.append(f"| Training against the hand-written NodeK loop | {len(training)} | {ok_t} / {len(training)} |")
     out.append(f"| Resuming from a checkpoint against the uninterrupted run | {len(resume)} | {ok_r} / {len(resume)} |")
     out.append(f"| Image models against torchvision | {len(models)} | {ok_m} / {len(models)} |")
+    out.append(f"| U-Net against the Pytorch-UNet layout written in torch | {len(unets)} | {ok_u} / {len(unets)} |")
     out.append("")
     out.append("## What the audit found and fixed\n")
     out.append("| # | where | what differed | resolution |")
@@ -111,6 +114,16 @@ def main():
     out.append("|---|---|---|---|")
     for m in models:
         out.append(f"| {m['model']} | {fmt(m['output'])} | {fmt(m['stages'])} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
+    out.append("")
+    out.append("## U-Net\n")
+    out.append("`ice::models::UNet` has no counterpart in torch or torchvision, so the oracle is the widely used Pytorch-UNet layout written out "
+               "in torch: two 3x3 convolutions (no bias) each followed by batch norm and ReLU at every level, 2x2 max-pooling down, a 2x2 "
+               "stride-2 transposed convolution up, the skipped feature map concatenated in front of the upsampled one, and a 1x1 "
+               "convolution at the end. The weights are copied by name, evaluation mode, float64, input 2 x channels x size x size.\n")
+    out.append("| model | output | verdict |")
+    out.append("|---|---|---|")
+    for m in unets:
+        out.append(f"| {m['model']} | {fmt(m['output'])} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
     out.append("")
     out.append("## Not covered yet\n")
     out.append("| what | how it will be checked |")

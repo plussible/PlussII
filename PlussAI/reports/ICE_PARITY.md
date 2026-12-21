@@ -29,6 +29,7 @@ Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision
 | Training against the hand-written NodeK loop | 35 | 35 / 35 |
 | Resuming from a checkpoint against the uninterrupted run | 8 | 8 / 8 |
 | Image models against torchvision | 9 | 9 / 9 |
+| U-Net against the Pytorch-UNet layout written in torch | 3 | 3 / 3 |
 
 ## What the audit found and fixed
 
@@ -99,21 +100,30 @@ Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batc
 
 | model | output | every stage | verdict |
 |---|---|---|---|
-| ResNet-18 classes=10 channels=3 input=64x64 | 1.7e-14 | 5.6e-12 | agrees |
-| ResNet-18 classes=7 channels=1 input=48x48 | 2.2e-13 | 2.6e-12 | agrees |
-| ResNet-34 classes=10 channels=3 input=64x64 | 7.0e-14 | 2.0e-11 | agrees |
-| ResNet-34 classes=7 channels=1 input=48x48 | 1.3e-14 | 4.4e-11 | agrees |
-| ResNet-50 classes=10 channels=3 input=64x64 | 1.4e-14 | 2.3e-10 | agrees |
-| ResNet-50 classes=7 channels=1 input=48x48 | 2.0e-14 | 8.7e-11 | agrees |
-| ViT layers=2 width=16 heads=2 patch=8 image=32 | 1.7e-16 | 2.0e-15 | agrees |
-| ViT layers=3 width=24 heads=4 patch=4 image=16 | 3.6e-16 | 1.5e-15 | agrees |
-| ViT layers=1 width=8 heads=1 patch=16 image=32 | 1.7e-16 | 1.9e-15 | agrees |
+| ResNet-18 classes=10 channels=3 input=64x64 | 1.2e-14 | 5.3e-12 | agrees |
+| ResNet-18 classes=7 channels=1 input=48x48 | 8.9e-15 | 1.6e-12 | agrees |
+| ResNet-34 classes=10 channels=3 input=64x64 | 1.2e-13 | 5.0e-12 | agrees |
+| ResNet-34 classes=7 channels=1 input=48x48 | 8.0e-15 | 1.4e-11 | agrees |
+| ResNet-50 classes=10 channels=3 input=64x64 | 1.5e-13 | 2.2e-11 | agrees |
+| ResNet-50 classes=7 channels=1 input=48x48 | 8.2e-14 | 1.7e-10 | agrees |
+| ViT layers=2 width=16 heads=2 patch=8 image=32 | 5.0e-16 | 1.9e-15 | agrees |
+| ViT layers=3 width=24 heads=4 patch=4 image=16 | 2.2e-16 | 2.0e-15 | agrees |
+| ViT layers=1 width=8 heads=1 patch=16 image=32 | 1.7e-16 | 1.2e-15 | agrees |
+
+## U-Net
+
+`ice::models::UNet` has no counterpart in torch or torchvision, so the oracle is the widely used Pytorch-UNet layout written out in torch: two 3x3 convolutions (no bias) each followed by batch norm and ReLU at every level, 2x2 max-pooling down, a 2x2 stride-2 transposed convolution up, the skipped feature map concatenated in front of the upsampled one, and a 1x1 convolution at the end. The weights are copied by name, evaluation mode, float64, input 2 x channels x size x size.
+
+| model | output | verdict |
+|---|---|---|
+| UNet classes=2 channels=3 width=8 depth=2 input=32x32 | 1.9e-16 | agrees |
+| UNet classes=5 channels=1 width=4 depth=3 input=32x32 | 1.1e-16 | agrees |
+| UNet classes=3 channels=3 width=6 depth=1 input=24x24 | 1.1e-16 | agrees |
 
 ## Not covered yet
 
 | what | how it will be checked |
 |---|---|
-| `ice::models::UNet` | no torchvision counterpart; to be compared with a composition of the NodeK convolution, normalization and transposed-convolution modules |
 | `ice::models::TextJudge` | to be compared with NodeB's own text model |
 | `ice::models::ActionValueAgent` | the target, loss and update of one learning step, to be recomputed by hand |
 | `ice::models::AutoregressiveForecaster`, `TemporalFusionTransformer` | the forward pass against a composition of NodeK recurrent, attention and gating modules |

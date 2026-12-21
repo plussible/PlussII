@@ -75,6 +75,43 @@ def resnet_features(model, x):
     return outs[1:]  # Ice's features() leaves out the first stage
 
 
+class DoubleConv(torch.nn.Module):
+    def __init__(self, i, o):
+        super().__init__()
+        self.conv1, self.bn1 = torch.nn.Conv2d(i, o, 3, padding=1, bias=False), torch.nn.BatchNorm2d(o)
+        self.conv2, self.bn2 = torch.nn.Conv2d(o, o, 3, padding=1, bias=False), torch.nn.BatchNorm2d(o)
+
+    def forward(self, x):
+        return torch.relu(self.bn2(self.conv2(torch.relu(self.bn1(self.conv1(x))))))
+
+
+class UNet(torch.nn.Module):
+    """The U-Net of Ronneberger et al. as the open-source Pytorch-UNet writes it: double convolutions with batch norm, max-pool
+    down, transposed convolution up, the skip connection concatenated before the skipped half, a 1x1 convolution at the end."""
+
+    def __init__(self, channels, classes, width, depth):
+        super().__init__()
+        self.depth = depth
+        i = channels
+        for level in range(depth + 1):
+            self.add_module(f"down{level}", DoubleConv(i, width << level))
+            i = width << level
+        for level in range(depth - 1, -1, -1):
+            o = width << level
+            self.add_module(f"widen{level}", torch.nn.ConvTranspose2d(2 * o, o, 2, stride=2))
+            self.add_module(f"up{level}", DoubleConv(2 * o, o))
+        self.last = torch.nn.Conv2d(width, classes, 1)
+
+    def forward(self, x):
+        seen = []
+        for level in range(self.depth + 1):
+            x = getattr(self, f"down{level}")(x if level == 0 else torch.nn.functional.max_pool2d(x, 2))
+            seen.append(x)
+        for level in range(self.depth - 1, -1, -1):
+            x = getattr(self, f"up{level}")(torch.cat([seen[level], getattr(self, f"widen{level}")(x)], 1))
+        return self.last(x)
+
+
 def cases():
     out = []
     for depth in (18, 34, 50):
@@ -90,6 +127,10 @@ def cases():
         out.append((f"ViT layers={depth} width={width} heads={heads} patch={patch} image={image}", "ice.vit",
                     {"classes": 10, "image": image, "patch": patch, "channels": 3, "width": width, "depth": depth, "heads": heads, "mlp": mlp},
                     model, (2, 3, image, image)))
+    for classes, channels, width, depth, size in ((2, 3, 8, 2, 32), (5, 1, 4, 3, 32), (3, 3, 6, 1, 24)):
+        out.append((f"UNet classes={classes} channels={channels} width={width} depth={depth} input={size}x{size}", "ice.unet",
+                    {"classes": classes, "channels": channels, "width": width, "depth": depth}, UNet(channels, classes, width, depth),
+                    (2, channels, size, size)))
     return out
 
 
@@ -121,7 +162,7 @@ def main():
                 expected = [model(x).numpy()]
                 if kind == "ice.resnet":
                     expected += [t.numpy() for t in resnet_features(model, x)]
-                else:
+                elif kind == "ice.vit":
                     tokens = torch.cat([model.class_token.expand(x.shape[0], -1, -1), model.conv_proj(x).flatten(2).transpose(1, 2)], 1)
                     expected += [model.encoder(tokens).numpy()]
             words = " ".join(f"{k}={v}" for k, v in settings.items())

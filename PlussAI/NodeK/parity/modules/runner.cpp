@@ -12,6 +12,8 @@
 
 #include "tools/parity/tensor_file.h"
 
+#include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -159,6 +161,22 @@ int main(int argc, char** argv) {
           if (x.scalar_type() == pluss::ScalarType::Float32 || x.scalar_type() == pluss::ScalarType::Float64)
             x.tracks_slope_(true);
       modparity::Case c{s, in, weights};
+      // bench=<repetitions>: time the forward and backward pass (two warm-up passes first) and write the median seconds to <out>.time
+      if (s.count("bench")) {
+        const int reps = std::stoi(s.at("bench"));
+        const Series sensitivity = backward ? parity::read(s.at("sens")) : Series{};
+        std::vector<double> seconds;
+        for (int r = -2; r < reps; ++r) {
+          const auto start = std::chrono::steady_clock::now();
+          modparity::Built timed = handler->second(c);
+          if (backward) (timed.y * sensitivity).sum().reverse();
+          const std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
+          if (r >= 0) seconds.push_back(took.count());
+        }
+        std::sort(seconds.begin(), seconds.end());
+        std::ofstream(out + ".time") << seconds[seconds.size() / 2] << "\n";
+        continue;
+      }
       modparity::Built built = handler->second(c);
       parity::write(out + ".y.bin", built.y);
       for (std::size_t i = 0; i < built.extra.size(); ++i) parity::write(out + ".y" + std::to_string(i + 1) + ".bin", built.extra[i]);
