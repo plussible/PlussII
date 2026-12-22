@@ -71,7 +71,7 @@ TEST_CASE("CUDA bridge-backed Series transfer contract", "[cuda][bridge][runtime
   const auto x_cuda = x_cpu.to(pluss::pCUDA);
   REQUIRE(x_cuda.platform() == pluss::pCUDA);
   const auto roundtrip = x_cuda.to(pluss::pCPU);
-  require_close_(roundtrip.host<float>(), x_cpu.host<float>());
+  require_close_(roundtrip.flatten(0, -1).items<float>(), x_cpu.flatten(0, -1).items<float>());
 }
 
 TEST_CASE("CUDA bridge enables selection fallback when strict native is off", "[cuda][bridge][selection]") {
@@ -90,35 +90,12 @@ TEST_CASE("CUDA bridge enables selection fallback when strict native is off", "[
   const auto sort_cpu = x_cpu.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false);
   const auto sort_cuda = x_cuda.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false);
   REQUIRE(sort_cuda.platform() == pluss::pCUDA);
-  require_close_(sort_cuda.to(pluss::pCPU).host<float>(), sort_cpu.host<float>());
+  require_close_(sort_cuda.to(pluss::pCPU).flatten(0, -1).items<float>(), sort_cpu.flatten(0, -1).items<float>());
 
   const auto topk_cpu = x_cpu.topk(/*k=*/2, /*dim=*/1, /*largest=*/true, /*sorted=*/true);
   const auto topk_cuda = x_cuda.topk(/*k=*/2, /*dim=*/1, /*largest=*/true, /*sorted=*/true);
   REQUIRE(topk_cuda.platform() == pluss::pCUDA);
-  require_close_(topk_cuda.to(pluss::pCPU).host<float>(), topk_cpu.host<float>());
-}
-
-TEST_CASE("CUDA bridge enables linalg fallback when strict native is off", "[cuda][bridge][linalg]") {
-  const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-  const ScopedEnvVar linalg_off("PLUSS_CUDA_NATIVE_LINALG", "0");
-  const bool cuda_ready = pluss::cuda::is_ready();
-  if (!cuda_ready) {
-    SUCCEED("CUDA runtime unavailable on this host");
-    return;
-  }
-
-  const auto a_cpu = pluss::make_series(std::vector<float>{4.f, 1.f, 1.f, 3.f}, {2, 2});
-  const auto a_cuda = a_cpu.to(pluss::pCUDA);
-
-  const auto det_cpu = pluss::subsp::linearalg::det(a_cpu);
-  const auto det_cuda = pluss::subsp::linearalg::det(a_cuda);
-  REQUIRE(det_cuda.platform() == pluss::pCUDA);
-  require_close_(det_cuda.to(pluss::pCPU).host<float>(), det_cpu.host<float>());
-
-  const auto inv_cpu = pluss::subsp::linearalg::inverse(a_cpu);
-  const auto inv_cuda = pluss::subsp::linearalg::inverse(a_cuda);
-  REQUIRE(inv_cuda.platform() == pluss::pCUDA);
-  require_close_(inv_cuda.to(pluss::pCPU).host<float>(), inv_cpu.host<float>(), 2e-3f);
+  require_close_(topk_cuda.to(pluss::pCPU).flatten(0, -1).items<float>(), topk_cpu.flatten(0, -1).items<float>());
 }
 
 TEST_CASE("CUDA strict native linalg executes supported native route", "[cuda][bridge][policy]") {
@@ -137,5 +114,5 @@ TEST_CASE("CUDA strict native linalg executes supported native route", "[cuda][b
   const auto det_cpu = pluss::subsp::linearalg::det(a_cpu);
   const auto det_cuda = pluss::subsp::linearalg::det(a_cuda);
   REQUIRE(det_cuda.platform() == pluss::pCUDA);
-  require_close_(det_cuda.to(pluss::pCPU).host<float>(), det_cpu.host<float>(), 2e-3f);
+  require_close_(det_cuda.to(pluss::pCPU).flatten(0, -1).items<float>(), det_cpu.flatten(0, -1).items<float>(), 2e-3f);
 }

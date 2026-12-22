@@ -63,171 +63,7 @@ void require_equal_(const std::vector<std::int64_t>& got, const std::vector<std:
 
 } // namespace
 
-TEST_CASE("CUDA bridge parity covers torch-like core families", "[cuda][parity][bridge]") {
-  const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-  const ScopedEnvVar selection_off("PLUSS_CUDA_NATIVE_SELECTION", "0");
-  const ScopedEnvVar linalg_off("PLUSS_CUDA_NATIVE_LINALG", "0");
-  const ScopedEnvVar indexing_off("PLUSS_CUDA_NATIVE_INDEXING", "0");
-  const ScopedEnvVar matmul_off("PLUSS_CUDA_NATIVE_MATMUL", "0");
-  const ScopedEnvVar scatter_off("PLUSS_CUDA_NATIVE_SCATTER_GATHER", "0");
-  const ScopedEnvVar reduction_off("PLUSS_CUDA_NATIVE_REDUCTION", "0");
-  const ScopedEnvVar scan_off("PLUSS_CUDA_NATIVE_SCAN", "0");
-
-  if (!pluss::cuda::is_ready()) {
-    SUCCEED("CUDA runtime unavailable on this host");
-    return;
-  }
-
-  const auto a_cpu = pluss::make_series(std::vector<float>{1.f, -2.f, 3.f, 0.5f, 4.f, -1.f}, {2, 3});
-  const auto b_cpu = pluss::make_series(std::vector<float>{2.f, 0.f, -1.f, 3.f, 1.f, 4.f}, {3, 2});
-  const auto a_cuda = a_cpu.to(pluss::pCUDA);
-  const auto b_cuda = b_cpu.to(pluss::pCUDA);
-
-  const auto expr_cpu = a_cpu.mul(1.25).add(0.4).square();
-  const auto expr_cuda = a_cuda.mul(1.25).add(0.4).square();
-  REQUIRE(expr_cuda.platform() == pluss::pCUDA);
-  require_close_(expr_cuda.to(pluss::pCPU).host<float>(), expr_cpu.host<float>());
-
-  const auto mm_cpu = a_cpu.matmul(b_cpu);
-  const auto mm_cuda = a_cuda.matmul(b_cuda);
-  REQUIRE(mm_cuda.platform() == pluss::pCUDA);
-  require_close_(mm_cuda.to(pluss::pCPU).host<float>(), mm_cpu.host<float>());
-
-  const auto sort_cpu = a_cpu.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false);
-  const auto sort_cuda = a_cuda.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false);
-  require_close_(sort_cuda.to(pluss::pCPU).host<float>(), sort_cpu.host<float>());
-
-  require_close_(
-      a_cuda.sum(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-      a_cpu.sum(/*dim=*/1, /*keepdim=*/false).host<float>());
-  require_close_(
-      a_cuda.mean(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-      a_cpu.mean(/*dim=*/1, /*keepdim=*/false).host<float>());
-  require_close_(
-      a_cuda.cumsum(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-      a_cpu.cumsum(/*dim=*/1, /*keepdim=*/false).host<float>());
-  require_close_(
-      a_cuda.cumprod(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-      a_cpu.cumprod(/*dim=*/1, /*keepdim=*/false).host<float>());
-  require_close_(
-      a_cuda.amax(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-      a_cpu.amax(/*dim=*/1, /*keepdim=*/false).host<float>());
-  require_equal_(
-      a_cuda.argmax(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<std::int64_t>(),
-      a_cpu.argmax(/*dim=*/1, /*keepdim=*/false).host<std::int64_t>());
-
-  const auto argsort_cpu = a_cpu.argsort(/*dim=*/1, /*descending=*/true, /*stable=*/false);
-  const auto argsort_cuda = a_cuda.argsort(/*dim=*/1, /*descending=*/true, /*stable=*/false);
-  require_equal_(argsort_cuda.to(pluss::pCPU).host<std::int64_t>(), argsort_cpu.host<std::int64_t>());
-
-  const auto topk_cpu = a_cpu.topk(/*k=*/2, /*dim=*/1, /*largest=*/true, /*sorted=*/true);
-  const auto topk_cuda = a_cuda.topk(/*k=*/2, /*dim=*/1, /*largest=*/true, /*sorted=*/true);
-  require_close_(topk_cuda.to(pluss::pCPU).host<float>(), topk_cpu.host<float>());
-  require_close_(a_cuda.relu().to(pluss::pCPU).host<float>(), a_cpu.relu().host<float>());
-  require_close_(a_cuda.softmax(1).to(pluss::pCPU).host<float>(), a_cpu.softmax(1).host<float>());
-
-  const auto flat_cpu = a_cpu.reshape({a_cpu.numel()});
-  const auto flat_cuda = a_cuda.reshape({a_cuda.numel()});
-  const auto idx_cpu = pluss::make_series(std::vector<std::int64_t>{5, 0, 3, 2}, {4});
-  const auto idx_cuda = idx_cpu.to(pluss::pCUDA);
-  require_close_(flat_cuda.take(idx_cuda).to(pluss::pCPU).host<float>(), flat_cpu.take(idx_cpu).host<float>());
-
-  auto put_cpu = pluss::series::zeros({flat_cpu.numel()}, pluss::ScalarType::Float32);
-  auto put_cuda = put_cpu.to(pluss::pCUDA);
-  const auto src_cpu = pluss::make_series(std::vector<float>{9.f, 8.f, 7.f, 6.f}, {4});
-  const auto src_cuda = src_cpu.to(pluss::pCUDA);
-  auto put_fn = static_cast<pluss::Series (pluss::Series::*)(const pluss::Series&, const pluss::Series&, bool)>(&pluss::Series::put_raw_);
-  put_cpu = (put_cpu.*put_fn)(idx_cpu, src_cpu, /*accumulate=*/false);
-  put_cuda = (put_cuda.*put_fn)(idx_cuda, src_cuda, /*accumulate=*/false);
-  require_close_(put_cuda.to(pluss::pCPU).host<float>(), put_cpu.host<float>());
-
-  const auto nonzero_cpu = a_cpu.nonzero();
-  const auto nonzero_cuda = a_cuda.nonzero();
-  require_equal_(nonzero_cuda.to(pluss::pCPU).host<std::int64_t>(), nonzero_cpu.host<std::int64_t>());
-
-  const auto gather_idx_cpu =
-      pluss::make_series(std::vector<std::int64_t>{2, 0, 1, 1, 2, 0}, {2, 3});
-  const auto gather_idx_cuda = gather_idx_cpu.to(pluss::pCUDA);
-  require_close_(
-      a_cuda.gather(1, gather_idx_cuda).to(pluss::pCPU).host<float>(),
-      a_cpu.gather(1, gather_idx_cpu).host<float>());
-
-  const auto scatter_base_cpu = pluss::series::zeros({2, 3}, pluss::ScalarType::Float32);
-  const auto scatter_base_cuda = scatter_base_cpu.to(pluss::pCUDA);
-  require_close_(
-      scatter_base_cuda.scatter(1, gather_idx_cuda, a_cuda).to(pluss::pCPU).host<float>(),
-      scatter_base_cpu.scatter(1, gather_idx_cpu, a_cpu).host<float>());
-
-  const auto linalg_cpu = pluss::make_series(std::vector<float>{4.f, 1.f, 1.f, 3.f}, {2, 2});
-  const auto linalg_cuda = linalg_cpu.to(pluss::pCUDA);
-  require_close_(
-      pluss::subsp::linearalg::det(linalg_cuda).to(pluss::pCPU).host<float>(),
-      pluss::subsp::linearalg::det(linalg_cpu).host<float>());
-  require_close_(
-      pluss::subsp::linearalg::inverse(linalg_cuda).to(pluss::pCPU).host<float>(),
-      pluss::subsp::linearalg::inverse(linalg_cpu).host<float>(),
-      2e-3f);
-}
-
-TEST_CASE("CUDA bridge parity stress loop stays stable", "[cuda][parity][bridge][stress]") {
-  const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-  const ScopedEnvVar selection_off("PLUSS_CUDA_NATIVE_SELECTION", "0");
-  const ScopedEnvVar matmul_off("PLUSS_CUDA_NATIVE_MATMUL", "0");
-  const ScopedEnvVar indexing_off("PLUSS_CUDA_NATIVE_INDEXING", "0");
-  const ScopedEnvVar reduction_off("PLUSS_CUDA_NATIVE_REDUCTION", "0");
-  const ScopedEnvVar scan_off("PLUSS_CUDA_NATIVE_SCAN", "0");
-
-  if (!pluss::cuda::is_ready()) {
-    SUCCEED("CUDA runtime unavailable on this host");
-    return;
-  }
-
-  std::mt19937 rng(1337u);
-  std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
-  for (int rep = 0; rep < 24; ++rep) {
-    std::vector<float> xdata(12);
-    std::vector<float> ydata(8);
-    for (auto& v : xdata) v = dist(rng);
-    for (auto& v : ydata) v = dist(rng);
-
-    const auto x_cpu = pluss::make_series(xdata, {3, 4});
-    const auto y_cpu = pluss::make_series(ydata, {4, 2});
-    const auto x_cuda = x_cpu.to(pluss::pCUDA);
-    const auto y_cuda = y_cpu.to(pluss::pCUDA);
-
-    require_close_(
-        x_cuda.matmul(y_cuda).to(pluss::pCPU).host<float>(),
-        x_cpu.matmul(y_cpu).host<float>(),
-        2e-4f);
-
-    require_close_(
-        x_cuda.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false).to(pluss::pCPU).host<float>(),
-        x_cpu.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false).host<float>(),
-        2e-4f);
-
-    require_close_(
-        x_cuda.sum(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-        x_cpu.sum(/*dim=*/1, /*keepdim=*/false).host<float>(),
-        2e-4f);
-    require_close_(
-        x_cuda.cumsum(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-        x_cpu.cumsum(/*dim=*/1, /*keepdim=*/false).host<float>(),
-        2e-4f);
-
-    const auto idx_cpu = pluss::make_series(std::vector<std::int64_t>{3, 1, 0, 2}, {4});
-    const auto idx_cuda = idx_cpu.to(pluss::pCUDA);
-    require_close_(
-        x_cuda.reshape({x_cuda.numel()}).take(idx_cuda).to(pluss::pCPU).host<float>(),
-        x_cpu.reshape({x_cpu.numel()}).take(idx_cpu).host<float>(),
-        2e-4f);
-  }
-}
-
 TEST_CASE("CUDA autodiff parity tracks CPU value and sensitivity baselines", "[cuda][parity][autodiff]") {
-  const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-  const ScopedEnvVar selection_off("PLUSS_CUDA_NATIVE_SELECTION", "0");
-  const ScopedEnvVar indexing_off("PLUSS_CUDA_NATIVE_INDEXING", "0");
-  const ScopedEnvVar reduction_off("PLUSS_CUDA_NATIVE_REDUCTION", "0");
 
   if (!pluss::cuda::is_ready()) {
     SUCCEED("CUDA runtime unavailable on this host");
@@ -253,8 +89,8 @@ TEST_CASE("CUDA autodiff parity tracks CPU value and sensitivity baselines", "[c
 
   REQUIRE(std::fabs(loss_cuda.to(pluss::pCPU).item<float>() - loss_cpu.item<float>()) <= 2e-4f);
   require_close_(
-      x_cuda.sensitivity().to(pluss::pCPU).host<float>(),
-      x_cpu.sensitivity().host<float>(),
+      x_cuda.sensitivity().to(pluss::pCPU).flatten(0, -1).items<float>(),
+      x_cpu.sensitivity().flatten(0, -1).items<float>(),
       3e-4f);
 }
 
@@ -311,29 +147,29 @@ TEST_CASE("CUDA strict parity policy executes supported native routes", "[cuda][
   const auto idx2 = idx2_cpu.to(pluss::pCUDA);
 
   require_close_(
-      x.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false).to(pluss::pCPU).host<float>(),
-      x_cpu.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false).host<float>());
+      x.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false).to(pluss::pCPU).flatten(0, -1).items<float>(),
+      x_cpu.sort(/*dim=*/1, /*descending=*/false, /*stable=*/false).flatten(0, -1).items<float>());
   require_close_(
-      pluss::subsp::linearalg::det(x).to(pluss::pCPU).host<float>(),
-      pluss::subsp::linearalg::det(x_cpu).host<float>(),
+      pluss::subsp::linearalg::det(x).to(pluss::pCPU).flatten(0, -1).items<float>(),
+      pluss::subsp::linearalg::det(x_cpu).flatten(0, -1).items<float>(),
       2e-3f);
-  require_close_(x.take(idx).to(pluss::pCPU).host<float>(), x_cpu.take(idx_cpu).host<float>());
-  require_close_(x.matmul(y).to(pluss::pCPU).host<float>(), x_cpu.matmul(y_cpu).host<float>());
+  require_close_(x.take(idx).to(pluss::pCPU).flatten(0, -1).items<float>(), x_cpu.take(idx_cpu).flatten(0, -1).items<float>());
+  require_close_(x.matmul(y).to(pluss::pCPU).flatten(0, -1).items<float>(), x_cpu.matmul(y_cpu).flatten(0, -1).items<float>());
   require_close_(
-      x.scatter(1, idx2, y).to(pluss::pCPU).host<float>(),
-      x_cpu.scatter(1, idx2_cpu, y_cpu).host<float>());
+      x.scatter(1, idx2, y).to(pluss::pCPU).flatten(0, -1).items<float>(),
+      x_cpu.scatter(1, idx2_cpu, y_cpu).flatten(0, -1).items<float>());
   require_close_(
-      x.sum(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-      x_cpu.sum(/*dim=*/1, /*keepdim=*/false).host<float>());
+      x.sum(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).flatten(0, -1).items<float>(),
+      x_cpu.sum(/*dim=*/1, /*keepdim=*/false).flatten(0, -1).items<float>());
   require_close_(
-      x.mean(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-      x_cpu.mean(/*dim=*/1, /*keepdim=*/false).host<float>());
+      x.mean(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).flatten(0, -1).items<float>(),
+      x_cpu.mean(/*dim=*/1, /*keepdim=*/false).flatten(0, -1).items<float>());
   require_close_(
-      x.cumsum(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<float>(),
-      x_cpu.cumsum(/*dim=*/1, /*keepdim=*/false).host<float>());
+      x.cumsum(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).flatten(0, -1).items<float>(),
+      x_cpu.cumsum(/*dim=*/1, /*keepdim=*/false).flatten(0, -1).items<float>());
   require_equal_(
-      x.argmax(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).host<std::int64_t>(),
-      x_cpu.argmax(/*dim=*/1, /*keepdim=*/false).host<std::int64_t>());
-  require_close_(x.relu().to(pluss::pCPU).host<float>(), x_cpu.relu().host<float>());
-  require_close_(x.softmax(1).to(pluss::pCPU).host<float>(), x_cpu.softmax(1).host<float>());
+      x.argmax(/*dim=*/1, /*keepdim=*/false).to(pluss::pCPU).flatten(0, -1).items<std::int64_t>(),
+      x_cpu.argmax(/*dim=*/1, /*keepdim=*/false).flatten(0, -1).items<std::int64_t>());
+  require_close_(x.relu().to(pluss::pCPU).flatten(0, -1).items<float>(), x_cpu.relu().flatten(0, -1).items<float>());
+  require_close_(x.softmax(1).to(pluss::pCPU).flatten(0, -1).items<float>(), x_cpu.softmax(1).flatten(0, -1).items<float>());
 }

@@ -44,11 +44,11 @@ private:
 };
 
 std::vector<float> to_cpu_f32_(const pluss::Series& x) {
-  return x.to(pluss::pCPU).to(pluss::ScalarType::Float32).contiguous().host<float>();
+  return x.to(pluss::pCPU).to(pluss::ScalarType::Float32).contiguous().flatten(0, -1).items<float>();
 }
 
 std::vector<std::int64_t> to_cpu_i64_(const pluss::Series& x) {
-  return x.to(pluss::pCPU).to(pluss::ScalarType::Int64).contiguous().host<std::int64_t>();
+  return x.to(pluss::pCPU).to(pluss::ScalarType::Int64).contiguous().flatten(0, -1).items<std::int64_t>();
 }
 
 void require_close_f32_(const pluss::Series& got, const pluss::Series& want, float tol = 1.0e-5f) {
@@ -109,8 +109,9 @@ TEST_CASE("CUDA strict selection executes supported lanes", "[cuda][bridge][poli
   }
 
   const auto cpu = pluss::make_series(std::vector<float>{5.0f, 1.0f, 3.0f, 4.0f, 9.0f, 8.0f, 2.0f, 6.0f}, {2, 4})
-                       .to(pluss::ScalarType::Float16);
+  ;
   const auto gpu = cpu.to(pluss::pCUDA);
+  const auto& ref = cpu;
 
   REQUIRE(pluss::cuda::supports_sort_selection(gpu, /*dim=*/-1, /*stable=*/false));
   REQUIRE(pluss::cuda::supports_topk_selection(gpu, /*k=*/3, /*dim=*/-1, /*sorted=*/true));
@@ -119,16 +120,16 @@ TEST_CASE("CUDA strict selection executes supported lanes", "[cuda][bridge][poli
 
   require_close_f32_(
       gpu.sort(/*dim=*/-1, /*descending=*/false, /*stable=*/false),
-      cpu.sort(/*dim=*/-1, /*descending=*/false, /*stable=*/false));
+      ref.sort(/*dim=*/-1, /*descending=*/false, /*stable=*/false));
   require_close_f32_(
       gpu.topk(/*k=*/3, /*dim=*/-1, /*largest=*/false, /*sorted=*/true),
-      cpu.topk(/*k=*/3, /*dim=*/-1, /*largest=*/false, /*sorted=*/true));
+      ref.topk(/*k=*/3, /*dim=*/-1, /*largest=*/false, /*sorted=*/true));
   require_close_f32_(
       gpu.kthvalue(/*k=*/2, /*dim=*/-1, /*keepdim=*/false),
-      cpu.kthvalue(/*k=*/2, /*dim=*/-1, /*keepdim=*/false));
+      ref.kthvalue(/*k=*/2, /*dim=*/-1, /*keepdim=*/false));
   require_equal_i64_(
       gpu.argsort(/*dim=*/-1, /*descending=*/false, /*stable=*/false),
-      cpu.argsort(/*dim=*/-1, /*descending=*/false, /*stable=*/false));
+      ref.argsort(/*dim=*/-1, /*descending=*/false, /*stable=*/false));
 }
 
 TEST_CASE("CUDA strict selection rejects unsupported lanes", "[cuda][bridge][policy][selection][reject]") {

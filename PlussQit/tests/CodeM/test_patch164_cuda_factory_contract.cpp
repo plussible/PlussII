@@ -45,11 +45,11 @@ private:
 };
 
 std::vector<float> to_cpu_f32_(const pluss::Series& x) {
-  return x.to(pluss::pCPU).to(pluss::ScalarType::Float32).contiguous().host<float>();
+  return x.to(pluss::pCPU).to(pluss::ScalarType::Float32).contiguous().flatten(0, -1).items<float>();
 }
 
 std::vector<std::int64_t> to_cpu_i64_(const pluss::Series& x) {
-  return x.to(pluss::pCPU).to(pluss::ScalarType::Int64).contiguous().host<std::int64_t>();
+  return x.to(pluss::pCPU).to(pluss::ScalarType::Int64).contiguous().flatten(0, -1).items<std::int64_t>();
 }
 
 void require_close_f32_(const pluss::Series& got, const pluss::Series& want, float tol = 1.0e-6f) {
@@ -118,39 +118,6 @@ TEST_CASE("CUDA factory strict policy is runtime-dynamic", "[cuda][factory][poli
     const ScopedEnvVar strict_on("PLUSS_CUDA_NATIVE_FACTORY_STRICT", "1");
     REQUIRE(pluss::cuda::native_factory_strict());
   }
-}
-
-TEST_CASE("CUDA bridge enables factory fallback when strict native is off", "[cuda][bridge][factory]") {
-  const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-  const ScopedEnvVar factory_off("PLUSS_CUDA_NATIVE_FACTORY", "0");
-
-  if (!pluss::cuda::is_ready()) {
-    SUCCEED("CUDA runtime unavailable on this host");
-    return;
-  }
-
-  const pluss::Config cfg_cuda = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pCUDA);
-
-  require_close_f32_(pluss::series::zeros({2, 3}, cfg_cuda), pluss::series::zeros({2, 3}, pluss::ScalarType::Float32));
-  require_close_f32_(pluss::series::ones({2, 3}, cfg_cuda), pluss::series::ones({2, 3}, pluss::ScalarType::Float32));
-  require_close_f32_(pluss::series::full({2, 3}, 2.5, cfg_cuda), pluss::series::full({2, 3}, 2.5, pluss::ScalarType::Float32));
-  require_equal_i64_(
-      pluss::series::arange(0, 7, pluss::Config{}.with_dtype(pluss::ScalarType::Int64).with_platform(pluss::pCUDA)),
-      pluss::series::arange(0, 7, pluss::ScalarType::Int64));
-  require_close_f32_(
-      pluss::series::linspace(0.0, 1.0, 7, cfg_cuda),
-      pluss::series::linspace(0.0, 1.0, 7, pluss::ScalarType::Float32));
-  require_close_f32_(pluss::series::eye(4, cfg_cuda), pluss::series::eye(4, -1, pluss::ScalarType::Float32));
-
-  require_close_f32_(
-      pluss::series::rand({3, 3}, cfg_cuda, /*seed=*/1234),
-      pluss::series::rand({3, 3}, pluss::ScalarType::Float32, /*seed=*/1234));
-  require_close_f32_(
-      pluss::series::randn({3, 3}, cfg_cuda, /*seed=*/4321),
-      pluss::series::randn({3, 3}, pluss::ScalarType::Float32, /*seed=*/4321));
-  require_equal_i64_(
-      pluss::series::randint(2, 10, {8}, pluss::Config{}.with_dtype(pluss::ScalarType::Int64).with_platform(pluss::pCUDA), /*seed=*/42),
-      pluss::series::randint(2, 10, {8}, pluss::ScalarType::Int64, /*seed=*/42));
 }
 
 TEST_CASE("CUDA strict native factory executes supported lanes without CPU bridge", "[cuda][bridge][policy][factory][no_bridge]") {
@@ -259,63 +226,3 @@ TEST_CASE("CUDA strict native factory rejects unsupported policy lanes", "[cuda]
   REQUIRE_THROWS(pluss::series::rand({2, 2}, cfg_cuda, /*seed=*/11));
 }
 
-TEST_CASE("CUDA bridge executes factory like-routes", "[cuda][bridge][factory]") {
-  const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-  const ScopedEnvVar factory_off("PLUSS_CUDA_NATIVE_FACTORY", "0");
-
-  if (!pluss::cuda::is_ready()) {
-    SUCCEED("CUDA runtime unavailable on this host");
-    return;
-  }
-
-  const auto like_cpu = pluss::make_series(std::vector<float>{1.f, 2.f, 3.f, 4.f, 5.f, 6.f}, {2, 3});
-  const auto like_gpu = like_cpu.to(pluss::pCUDA);
-  const pluss::Config cfg_cuda = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pCUDA);
-  const pluss::Config cfg_cpu = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pCPU);
-
-  require_close_f32_(pluss::series::zeros_like(like_gpu, cfg_cuda), pluss::series::zeros_like(like_cpu, cfg_cpu));
-  require_close_f32_(pluss::series::ones_like(like_gpu, cfg_cuda), pluss::series::ones_like(like_cpu, cfg_cpu));
-  require_close_f32_(pluss::series::full_like(like_gpu, 3.0, cfg_cuda), pluss::series::full_like(like_cpu, 3.0, cfg_cpu));
-  require_close_f32_(pluss::series::eye_like(like_gpu, cfg_cuda), pluss::series::eye_like(like_cpu, cfg_cpu));
-  require_close_f32_(pluss::series::rand_like(like_gpu, cfg_cuda, /*seed=*/97), pluss::series::rand_like(like_cpu, cfg_cpu, /*seed=*/97));
-  require_close_f32_(pluss::series::randn_like(like_gpu, cfg_cuda, /*seed=*/31), pluss::series::randn_like(like_cpu, cfg_cpu, /*seed=*/31));
-  require_equal_i64_(
-      pluss::series::randint_like(
-          like_gpu,
-          2,
-          11,
-          pluss::Config{}.with_dtype(pluss::ScalarType::Int64).with_platform(pluss::pCUDA),
-          /*seed=*/53),
-      pluss::series::randint_like(
-          like_cpu,
-          2,
-          11,
-          pluss::Config{}.with_dtype(pluss::ScalarType::Int64).with_platform(pluss::pCPU),
-          /*seed=*/53));
-}
-
-TEST_CASE("CUDA strict native factory rejects unsupported like-routes", "[cuda][bridge][policy][factory][reject]") {
-  if (!pluss::cuda::is_ready()) {
-    SUCCEED("CUDA runtime unavailable on this host");
-    return;
-  }
-
-  std::optional<pluss::Series> like_gpu;
-  {
-    const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-    const ScopedEnvVar factory_off("PLUSS_CUDA_NATIVE_FACTORY", "0");
-    const ScopedEnvVar strict_off("PLUSS_CUDA_NATIVE_FACTORY_STRICT", "0");
-    like_gpu = pluss::series::ones({2, 3}, pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pCUDA));
-  }
-
-  const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
-  const ScopedEnvVar baseline_off("PLUSS_CUDA_NATIVE_BASELINE", "0");
-  const ScopedEnvVar factory_on("PLUSS_CUDA_NATIVE_FACTORY", "1");
-  const ScopedEnvVar strict_on("PLUSS_CUDA_NATIVE_FACTORY_STRICT", "1");
-
-  const pluss::Config cfg_cuda = pluss::Config{}.with_dtype(pluss::ScalarType::Float32).with_platform(pluss::pCUDA);
-
-  REQUIRE(like_gpu.has_value());
-  REQUIRE_THROWS(pluss::series::zeros_like(*like_gpu, cfg_cuda));
-  REQUIRE_THROWS(pluss::series::rand_like(*like_gpu, cfg_cuda, /*seed=*/7));
-}

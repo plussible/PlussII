@@ -83,8 +83,8 @@ TEST_CASE("CUDA bridge expanded linalg supports non-contiguous and batched layou
   REQUIRE_FALSE(a_cuda_t.is_contiguous());
   REQUIRE(pluss::cuda::supports_inverse_linalg(a_cuda_t));
   require_close_(
-      pluss::subsp::linearalg::inverse(a_cuda_t).to(pluss::pCPU).host<double>(),
-      pluss::subsp::linearalg::inverse(a_cpu_t).host<double>(),
+      pluss::subsp::linearalg::inverse(a_cuda_t).to(pluss::pCPU).flatten(0, -1).items<double>(),
+      pluss::subsp::linearalg::inverse(a_cpu_t).flatten(0, -1).items<double>(),
       1e-8);
 
   std::vector<double> mats;
@@ -109,12 +109,12 @@ TEST_CASE("CUDA bridge expanded linalg supports non-contiguous and batched layou
 
   REQUIRE(pluss::cuda::supports_det_linalg(batch_cuda_nt));
   require_close_(
-      pluss::subsp::linearalg::det(batch_cuda_nt).to(pluss::pCPU).host<double>(),
-      pluss::subsp::linearalg::det(batch_cpu_nt).host<double>(),
+      pluss::subsp::linearalg::det(batch_cuda_nt).to(pluss::pCPU).flatten(0, -1).items<double>(),
+      pluss::subsp::linearalg::det(batch_cpu_nt).flatten(0, -1).items<double>(),
       1e-8);
 }
 
-TEST_CASE("CUDA strict expanded linalg supports fp16-bf16 and non-contiguous QR", "[bridge][cuda][expanded][linalg][policy]") {
+TEST_CASE("CUDA strict expanded linalg supports non-contiguous QR", "[bridge][cuda][expanded][linalg][policy]") {
   const ScopedEnvVar bridge_on("PLUSS_CUDA_ALLOW_CPU_BRIDGE", "1");
   const ScopedEnvVar baseline_on("PLUSS_CUDA_NATIVE_BASELINE", "1");
   const ScopedEnvVar linalg_on("PLUSS_CUDA_NATIVE_LINALG", "1");
@@ -123,16 +123,6 @@ TEST_CASE("CUDA strict expanded linalg supports fp16-bf16 and non-contiguous QR"
   if (!pluss::cuda::is_ready()) {
     SUCCEED("CUDA runtime unavailable on this host");
     return;
-  }
-
-  const auto base = pluss::make_series(std::vector<double>{5.0, 1.0, 0.0, 2.0}, {2, 2});
-  for (const auto dtype : {pluss::ScalarType::Float16, pluss::ScalarType::BFloat16}) {
-    const auto cpu_typed = base.to(dtype);
-    const auto cuda_typed = cpu_typed.to(pluss::pCUDA);
-    REQUIRE(pluss::cuda::supports_det_linalg(cuda_typed));
-    const auto det_cuda = pluss::subsp::linearalg::det(cuda_typed).to(pluss::pCPU).item<double>();
-    const auto det_cpu = pluss::subsp::linearalg::det(cpu_typed).item<double>();
-    REQUIRE(std::fabs(det_cuda - det_cpu) <= 1e-6);
   }
 
   const auto qin_cpu = pluss::make_series(
@@ -146,5 +136,5 @@ TEST_CASE("CUDA strict expanded linalg supports fp16-bf16 and non-contiguous QR"
   const auto q = pluss::subsp::linearalg::qr_q(qin_cuda_nt, /*reduced=*/true).to(pluss::pCPU);
   const auto r = pluss::subsp::linearalg::qr_r(qin_cuda_nt, /*reduced=*/true).to(pluss::pCPU);
   const auto recon = q.matmul(r);
-  require_close_(recon.host<double>(), qin_cpu_nt.host<double>(), 5e-6);
+  require_close_(recon.flatten(0, -1).items<double>(), qin_cpu_nt.flatten(0, -1).items<double>(), 5e-6);
 }

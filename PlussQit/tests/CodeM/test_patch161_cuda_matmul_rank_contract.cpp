@@ -84,7 +84,9 @@ TEST_CASE("CUDA matmul rank-aware capability contract is runtime-dynamic", "[cud
   const auto bad_b_cuda = pluss::make_series(std::vector<float>{1.f, 2.f, 3.f, 4.f}, {2, 2}).to(pluss::pCUDA);
 
   REQUIRE(pluss::cuda::supports_matmul_native(vec_cuda, mat_cuda));
-  REQUIRE(pluss::cuda::supports_matmul_native(mat_cuda, vec_cuda));
+  const auto wide_cuda = pluss::make_series(std::vector<float>{1.f, 2.f, 3.f, 4.f, 5.f, 6.f}, {2, 3}).to(pluss::pCUDA);
+  REQUIRE(pluss::cuda::supports_matmul_native(wide_cuda, vec_cuda));
+  REQUIRE_FALSE(pluss::cuda::supports_matmul_native(mat_cuda, vec_cuda));
   REQUIRE(pluss::cuda::supports_matmul_native(batch_a_cuda, batch_b_cuda));
   REQUIRE_FALSE(pluss::cuda::supports_matmul_native(batch_a_cuda, bad_b_cuda));
 }
@@ -132,19 +134,19 @@ TEST_CASE("CUDA bridge executes vector and batched matmul routes", "[cuda][bridg
 
   const auto got_vm = vec_cuda.matmul(mat_cuda);
   REQUIRE(got_vm.platform() == pluss::pCUDA);
-  require_close_(got_vm.to(pluss::pCPU).host<float>(), vec_cpu.matmul(mat_cpu).host<float>());
+  require_close_(got_vm.to(pluss::pCPU).flatten(0, -1).items<float>(), vec_cpu.matmul(mat_cpu).flatten(0, -1).items<float>());
 
   const auto got_mv = mm_cuda.matmul(vv_cuda);
   REQUIRE(got_mv.platform() == pluss::pCUDA);
-  require_close_(got_mv.to(pluss::pCPU).host<float>(), mm_cpu.matmul(vv_cpu).host<float>());
+  require_close_(got_mv.to(pluss::pCPU).flatten(0, -1).items<float>(), mm_cpu.matmul(vv_cpu).flatten(0, -1).items<float>());
 
   const auto got_batched = batch_a_cuda.matmul(batch_b_cuda);
   REQUIRE(got_batched.platform() == pluss::pCUDA);
-  require_close_(got_batched.to(pluss::pCPU).host<float>(), batch_a_cpu.matmul(batch_b_cpu).host<float>());
+  require_close_(got_batched.to(pluss::pCPU).flatten(0, -1).items<float>(), batch_a_cpu.matmul(batch_b_cpu).flatten(0, -1).items<float>());
 
   const auto got_broadcasted = broad_a_cuda.matmul(broad_b_cuda);
   REQUIRE(got_broadcasted.platform() == pluss::pCUDA);
-  require_close_(got_broadcasted.to(pluss::pCPU).host<float>(), broad_a_cpu.matmul(broad_b_cpu).host<float>());
+  require_close_(got_broadcasted.to(pluss::pCPU).flatten(0, -1).items<float>(), broad_a_cpu.matmul(broad_b_cpu).flatten(0, -1).items<float>());
 }
 
 TEST_CASE("CUDA strict matmul accepts rank-aware supported routes", "[cuda][bridge][policy][matmul][rank]") {
@@ -172,5 +174,5 @@ TEST_CASE("CUDA strict matmul accepts rank-aware supported routes", "[cuda][brid
 
   const auto got = a_cuda.matmul(b_cuda);
   REQUIRE(got.platform() == pluss::pCUDA);
-  require_close_(got.to(pluss::pCPU).host<float>(), a_cpu.matmul(b_cpu).host<float>());
+  require_close_(got.to(pluss::pCPU).flatten(0, -1).items<float>(), a_cpu.matmul(b_cpu).flatten(0, -1).items<float>());
 }

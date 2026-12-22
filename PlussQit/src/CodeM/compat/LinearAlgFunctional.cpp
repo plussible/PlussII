@@ -2786,7 +2786,7 @@ Series qr_q(const Series& a, bool reduced) {
   if (a.platform() == Platform::CUDA) {
     Series out = cuda_linalg_(
         "qr_q", pluss::codem::native::cuda::solvers::take(a),
-        [&]() { return pluss::codem::native::cuda::solvers::qr(a, reduced).first; },
+        [&]() { return pluss::codem::native::cuda::solvers::qr(a.contiguous(), reduced).first; },
         [&]() { return pluss::subsp::math::linalg::qr(a.to(Platform::CPU), reduced).Q; });
     bind_qr_backward_lazy_(out, a, /*grad_is_q=*/true, reduced);
     return out;
@@ -2843,7 +2843,7 @@ Series qr_r(const Series& a, bool reduced) {
   if (a.platform() == Platform::CUDA) {
     Series out = cuda_linalg_(
         "qr_r", pluss::codem::native::cuda::solvers::take(a),
-        [&]() { return pluss::codem::native::cuda::solvers::qr(a, reduced).second; },
+        [&]() { return pluss::codem::native::cuda::solvers::qr(a.contiguous(), reduced).second; },
         [&]() { return pluss::subsp::math::linalg::qr(a.to(Platform::CPU), reduced).R; });
     bind_qr_backward_lazy_(out, a, /*grad_is_q=*/false, reduced);
     return out;
