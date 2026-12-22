@@ -15,7 +15,7 @@ One page per function, method, set of values and set of options, grouped by topi
 | [Finance](api/plussma_finance.md) | Option pricing: Black-Scholes, implied volatility and stochastic-volatility models. | [User guide](manual/finance.md) |
 | [Actuarial mathematics](api/plussma_actuarial.md) | Mortality and life tables, contingent present values, aggregate losses, ratemaking and reserving. | [User guide](manual/actuarial.md) |
 | [Engineering](api/plussma_eng.md) | Signal processing, dynamic systems, controls, circuits, power, fluids and structures. | [User guide](manual/eng.md) |
-| Natural sciences | Biology, chemistry and physics models: populations, kinetics, flows and fields. *(coming)* | [User guide](manual/natsci.md) |
+| [Natural sciences](api/plussma_natsci.md) | Biology, chemistry and physics models: populations, kinetics, flows and fields. | [User guide](manual/natsci.md) |
 
 ```{toctree}
 :maxdepth: 4
@@ -32,4 +32,5 @@ api/plussma_stochastic
 api/plussma_finance
 api/plussma_actuarial
 api/plussma_eng
+api/plussma_natsci
 ```

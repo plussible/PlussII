@@ -1,0 +1,67 @@
+# apiref_manifest_natsciapi.toml -- the natural sciences API reference.
+
+[framework.natsci_api]
+title = "Natural sciences"
+nav_title = "Natural sciences API"
+nav_prefix = "api/natsci/"
+root_page = "api/plussma_natsci.html"
+summary = "Biology, chemistry and physics models: populations, kinetics, flows and fields."
+include = "<pluss/ma.h>"
+header = ""
+min_examples = 3
+
+[[family]]
+path = "natsci/biology/population/delay"
+page = "api/natsci/biology/population/delay.md"
+title = "Delay models"
+maxdepth = 2
+children = ["delay/hutchinson_rate", "delay/nicholson_rate", "delay/hutchinson_critical_delay", "delay/nicholson_equilibrium", "delay/lambert_w0_complex", "delay/rightmost_root", "delay/integrate"]
+
+[[symbol]]
+qualname = "delay::hutchinson_rate"
+kind = "function"
+family = "natsci/biology/population/delay"
+page = "api/natsci/biology/population/delay/hutchinson_rate.md"
+summary = "Growth rate of the delayed logistic model."
+
+[[symbol]]
+qualname = "delay::nicholson_rate"
+kind = "function"
+family = "natsci/biology/population/delay"
+page = "api/natsci/biology/population/delay/nicholson_rate.md"
+summary = "Rate of the delayed-birth blowfly model."
+
+[[symbol]]
+qualname = "delay::hutchinson_critical_delay"
+kind = "function"
+family = "natsci/biology/population/delay"
+page = "api/natsci/biology/population/delay/hutchinson_critical_delay.md"
+summary = "Delay at which the delayed logistic equilibrium becomes unstable."
+
+[[symbol]]
+qualname = "delay::nicholson_equilibrium"
+kind = "function"
+family = "natsci/biology/population/delay"
+page = "api/natsci/biology/population/delay/nicholson_equilibrium.md"
+summary = "Positive equilibrium density of the blowfly model."
+
+[[symbol]]
+qualname = "delay::lambert_w0_complex"
+kind = "function"
+family = "natsci/biology/population/delay"
+page = "api/natsci/biology/population/delay/lambert_w0_complex.md"
+summary = "Principal branch of the Lambert W function for complex arguments."
+
+[[symbol]]
+qualname = "delay::rightmost_root"
+kind = "function"
+family = "natsci/biology/population/delay"
+page = "api/natsci/biology/population/delay/rightmost_root.md"
+summary = "Rightmost root of the characteristic equation of a linear delay equation."
+
+[[symbol]]
+qualname = "delay::integrate"
+kind = "function"
+family = "natsci/biology/population/delay"
+page = "api/natsci/biology/population/delay/integrate.md"
+summary = "Fixed-step method-of-steps integrator for delay differential equations."

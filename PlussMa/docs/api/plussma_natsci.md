@@ -1,0 +1,24 @@
+# Natural Sciences API Reference
+
+The natural sciences framework is available beneath `pluss::subsp::natsci`, in three branches: `biology`, `chemistry` and `physics`. Every model takes and returns `Series`, so batches of states and parameter sets run together and keep their dtype and platform.
+
+```cpp
+#include <pluss/ma.h>
+
+namespace delay = pluss::subsp::natsci::biology::population::delay;
+```
+
+## Families
+
+| Family | Concern |
+|---|---|
+| [Delay models](natsci/biology/population/delay.md) | Delayed logistic and blowfly growth, exact stability of linear delay equations, and a delay-equation integrator |
+
+The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
+
+```{toctree}
+:maxdepth: 3
+:hidden:
+
+natsci/biology/population/delay
+```

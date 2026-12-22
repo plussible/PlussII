@@ -3,6 +3,7 @@
 #include "delay_reference.h"
 
 #include <cmath>
+#include <complex>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -40,6 +41,18 @@ int main() {
         const double e = std::exp(-re[i] * tau[i]);
         const double rr = re[i] + a[i] + b[i] * e * std::cos(im[i] * tau[i]), ri = im[i] - b[i] * e * std::sin(im[i] * tau[i]);
         expect(std::abs(rr) < 1e-10 && std::abs(ri) < 1e-10, "the root satisfies the characteristic equation");
+      }
+    }
+    // ---- branch point: W0(-1/e) = -1 is a double root of w e^w = z, where Newton alone converges only linearly
+    {
+      const double branch = -std::exp(-1.0);
+      const auto w = dl::lambert_w0_complex(vec({branch, branch + 1e-9, branch + 1e-4}), vec({0.0, 0.0, 0.0}));
+      const auto re = w.re.contiguous().host<double>(), im = w.im.contiguous().host<double>();
+      expect(std::abs(re[0] + 1.0) < 1e-6 && std::abs(im[0]) < 1e-6, "W0(-1/e) = -1: " + std::to_string(re[0]) + " + " + std::to_string(im[0]) + "i");
+      for (std::size_t i = 0; i < 3; ++i) {
+        const double x = (i == 0 ? branch : i == 1 ? branch + 1e-9 : branch + 1e-4);
+        const std::complex<double> value(re[i], im[i]);
+        expect(std::abs(value * std::exp(value) - x) < 1e-13, "residual of w e^w - z near the branch point, case " + std::to_string(i));
       }
     }
     // ---- Hopf onset of Hutchinson's equation: Re lambda crosses 0 at r tau = pi / 2 with Im lambda = r

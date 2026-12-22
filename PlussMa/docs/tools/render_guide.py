@@ -17,8 +17,16 @@ Usage:
     python3 PlussMa/docs/tools/render_guide.py --check    # fail if a rendered chapter is stale
     python3 PlussMa/docs/tools/render_guide.py FILE.md.in # render one template
 
-Environment: PLUSSMA_GUIDE_COMPILE overrides the compile script
-(default PlussTils/tools/verify_example.sh: `script SOURCE OUTPUT`).
+A plain `.md` page may instead hold marker pairs that the renderer fills in place:
+
+    <!-- example: natsci/biology/population/delay/rightmost_root_1.cpp -->
+    <!-- /example -->
+
+The path is relative to PlussMa/examples. The block between the markers is rewritten with the program exactly as in the file and the
+standard output of a fresh `pluss run` of it. Pass the `.md` pages on the command line (with --check to fail when one is stale).
+
+Environment: programs are built and run with `pluss run`, from the repository root (PLUSS_BIN picks the executable, PLUSS_RUN_PATH
+is put in front of PATH). PLUSSMA_GUIDE_COMPILE, when set, selects the older compile script instead (`script SOURCE OUTPUT`).
 """
 import argparse
 import hashlib
@@ -33,14 +41,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = ROOT / "PlussMa" / "Math" / "examples"
 # Other packages keep their guide programs beside their own sources; a marker path is looked up in each root in turn.
-EXAMPLE_ROOTS = (EXAMPLES, ROOT / "PlussQit" / "examples" / "guide", ROOT / "PlussMic" / "examples" / "guide", ROOT / "PlussPl" / "examples" / "guide")
-COMPILE = Path(os.environ.get("PLUSSMA_GUIDE_COMPILE", ROOT / "PlussTils" / "tools" / "verify_example.sh"))
+EXAMPLE_ROOTS = (ROOT / "PlussMa" / "examples", EXAMPLES, ROOT / "PlussQit" / "examples" / "guide", ROOT / "PlussMic" / "examples" / "guide", ROOT / "PlussPl" / "examples" / "guide")
+LEGACY_COMPILE = os.environ.get("PLUSSMA_GUIDE_COMPILE")
+COMPILE = Path(LEGACY_COMPILE) if LEGACY_COMPILE else Path(__file__)  # stamp the cache on the script that builds
+PLUSS = os.environ.get("PLUSS_BIN", str(ROOT / "tool" / "pluss"))  # the checkout's own pluss
+PAGE_EXAMPLE = re.compile(r"^<!-- example: (\S+) -->\n.*?^<!-- /example -->[ \t]*$", re.M | re.S)
 MARKER = re.compile(r"^@@example (\S+)@@\s*$", re.M)
 # A page may carry its own program: the fenced cpp block that follows an `@@run@@` line is compiled and run, and its output is placed
 # beneath it, so the code a reader sees is exactly the code that produced the output.
 RUN = re.compile(r"^@@run@@\s*\n```cpp\n(.*?)\n```[ \t]*$", re.M | re.S)
 BANNED = re.compile(r"\bteach\w*|\bmatlab\b|\bnumpy\b|\bpandas\b|\bpytorch\b|\bscikit-?learn\b|\bpython\b", re.I)
 CACHE = Path(tempfile.gettempdir()) / "plussma_guide_cache"
+
+
+def build_and_run(src: Path, assets_dir: Path) -> subprocess.CompletedProcess:
+    """Builds and runs one program and returns the finished run (stdout is the program's output)."""
+    env = {**os.environ, "PLUSSMA_GUIDE_ASSETS": str(assets_dir), "PLUSSPL_CAPTURE_DIR": str(assets_dir)}
+    if LEGACY_COMPILE:
+        exe = assets_dir.parent / (assets_dir.name + ".exe")
+        build = subprocess.run(["bash", str(COMPILE), str(src), str(exe)], capture_output=True, text=True)
+        if build.returncode != 0:
+            return build
+        try:
+            return subprocess.run([str(exe)], capture_output=True, text=True, timeout=300, env=env)
+        finally:
+            exe.unlink(missing_ok=True)
+    env.pop("PLUSS_DEPS", None)
+    if os.environ.get("PLUSS_RUN_PATH"):
+        env["PATH"] = os.environ["PLUSS_RUN_PATH"] + os.pathsep + env.get("PATH", "")
+    # `--project` builds the program against this checkout's headers and libraries (the installed package's headers would clash with them).
+    return subprocess.run([PLUSS, "run", "--project", str(ROOT), str(src)], capture_output=True, text=True, timeout=3600, env=env, cwd=ROOT)
 
 
 def run_example(rel: str, assets: Path | None = None) -> tuple[str, str]:
@@ -63,17 +93,12 @@ def run_example(rel: str, assets: Path | None = None) -> tuple[str, str]:
     if cached.exists():
         publish_assets()
         return text, cached.read_text()
-    exe = CACHE / f"{key}.exe"
-    build = subprocess.run(["bash", str(COMPILE), str(src), str(exe)], capture_output=True, text=True)
-    if build.returncode != 0:
-        raise SystemExit(f"{rel}: compile failed\n{build.stderr[-3000:]}")
     shutil.rmtree(kept, ignore_errors=True)
     kept.mkdir()
-    run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=300, env={**os.environ, "PLUSSMA_GUIDE_ASSETS": str(kept), "PLUSSPL_CAPTURE_DIR": str(kept)})
+    run = build_and_run(src, kept)
     if run.returncode != 0:
-        raise SystemExit(f"{rel}: exit code {run.returncode}\n{run.stdout[-1500:]}\n{run.stderr[-1500:]}")
+        raise SystemExit(f"{rel}: build or run failed (exit {run.returncode})\n{run.stdout[-1500:]}\n{run.stderr[-3000:]}")
     cached.write_text(run.stdout)
-    exe.unlink(missing_ok=True)
     publish_assets()
     return text, run.stdout
 
@@ -97,17 +122,12 @@ def run_source(text: str, label: str, assets: Path | None = None) -> str:
         return cached.read_text()
     src = CACHE / f"{key}.cpp"
     src.write_text(text + "\n")
-    exe = CACHE / f"{key}.exe"
-    build = subprocess.run(["bash", str(COMPILE), str(src), str(exe)], capture_output=True, text=True)
-    if build.returncode != 0:
-        raise SystemExit(f"{label}: compile failed\n{build.stdout[-1500:]}\n{build.stderr[-3000:]}")
     shutil.rmtree(kept, ignore_errors=True)
     kept.mkdir()
-    run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=300, env={**os.environ, "PLUSSMA_GUIDE_ASSETS": str(kept), "PLUSSPL_CAPTURE_DIR": str(kept)})
+    run = build_and_run(src, kept)
     if run.returncode != 0:
-        raise SystemExit(f"{label}: exit code {run.returncode}\n{run.stdout[-1500:]}\n{run.stderr[-1500:]}")
+        raise SystemExit(f"{label}: build or run failed (exit {run.returncode})\n{run.stdout[-1500:]}\n{run.stderr[-3000:]}")
     cached.write_text(run.stdout)
-    exe.unlink(missing_ok=True)
     publish_assets()
     return run.stdout
 
@@ -156,6 +176,18 @@ def render(template: Path) -> str:
     return "<!-- generated from %s by PlussMa/docs/tools/render_guide.py; edit the template -->\n\n" % template.name + MARKER.sub(expand, body)
 
 
+def fill_page(page: Path) -> str:
+    """Returns the page text with every `<!-- example: path -->` block rewritten from a fresh run of that program."""
+    body = page.read_text()
+
+    def expand(match: re.Match) -> str:
+        rel = match.group(1)
+        source, output = run_example(rel, page.parent / "assets")
+        return f"<!-- example: {rel} -->\n```cpp\n{source.rstrip()}\n```\n\nOutput\n\n```text\n{output.rstrip(chr(10))}\n```\n<!-- /example -->"
+
+    return PAGE_EXAMPLE.sub(expand, body)
+
+
 GENERATED_BLOCKS = [("<!-- apiref:nav:start -->", "<!-- apiref:nav:end -->"), ("<!-- apiref:toctree:start -->", "<!-- apiref:toctree:end -->")]
 
 
@@ -170,7 +202,9 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     ap.add_argument("templates", nargs="*")
     args = ap.parse_args()
-    templates = [Path(t).resolve() for t in args.templates] or sorted((ROOT / "PlussMa").rglob("*.md.in"))
+    given = [Path(t).resolve() for t in args.templates]
+    pages = [t for t in given if t.suffix == ".md"]
+    templates = [t for t in given if t.suffix != ".md"] or ([] if pages else sorted((ROOT / "PlussMa").rglob("*.md.in")))
     # Compile and run every program the templates need in parallel first (results are cached), so the rendering pass below only reads the cache.
     jobs = []
     for t in templates:
@@ -193,6 +227,20 @@ def main() -> int:
         with ThreadPoolExecutor(max_workers=int(os.environ.get("PLUSSMA_GUIDE_JOBS", "6"))) as pool:
             list(pool.map(work, jobs))
     stale = 0
+    for page in pages:
+        try:
+            filled = fill_page(page)
+        except SystemExit as exc:
+            print(f"FAILED {(page.relative_to(ROOT) if page.is_relative_to(ROOT) else page)}\n{str(exc)[:1500]}")
+            stale += 1
+            continue
+        if args.check:
+            if filled != page.read_text():
+                print(f"STALE {(page.relative_to(ROOT) if page.is_relative_to(ROOT) else page)}")
+                stale += 1
+        else:
+            page.write_text(filled)
+            print(f"filled {(page.relative_to(ROOT) if page.is_relative_to(ROOT) else page)}")
     for t in templates:
         if t in failed:
             print(f"FAILED {t.relative_to(ROOT)}\n{failed[t][:1500]}")

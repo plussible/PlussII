@@ -55,11 +55,17 @@ inline Complex lambert_w0_complex(const Series &z_re, const Series &z_im, int pa
       wi = wi.sub(fi.mul(dr).sub(fr.mul(di)).div(den));
     }
   }
-  // the last point of the path has z_t = z (sin(pi) = 0 up to rounding): a final polish removes the O(1e-16 H) offset
-  for (int i = 0; i < 3; ++i) {
+  // the last point of the path has z_t = z (sin(pi) = 0 up to rounding): a final polish removes the O(1e-16 H) offset. Newton converges only
+  // linearly at the double root z = -1/e (the branch point), so the polish continues, a few steps at a time, until the residual is at rounding level.
+  for (int i = 0; i < 63; ++i) {
     const Series e = wr.exp(), c = wi.cos(), s = wi.sin();
     const Series er = e.mul(c), ei = e.mul(s);
     const Series fr = wr.mul(er).sub(wi.mul(ei)).sub(z_re), fi = wr.mul(ei).add(wi.mul(er)).sub(z_im);
+    if (i >= 2 && i % 4 == 2) {
+      const double scale = 1.0 + z_re.square().add(z_im.square()).sqrt().flatten().amax(-1, false).item<double>();
+      if (fr.square().add(fi.square()).sqrt().flatten().amax(-1, false).item<double>() <= 1e-14 * scale)
+        break;
+    }
     const Series dr = er.mul(wr.add(1.0)).sub(ei.mul(wi)), di = er.mul(wi).add(ei.mul(wr.add(1.0)));
     const Series den = dr.square().add(di.square()).clamp(1e-300, 1e300);
     wr = wr.sub(fr.mul(dr).add(fi.mul(di)).div(den));
