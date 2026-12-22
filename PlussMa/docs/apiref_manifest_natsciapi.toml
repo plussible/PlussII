@@ -940,3 +940,66 @@ kind = "function"
 family = "natsci/biology/biomechanics/muscle"
 page = "api/natsci/biology/biomechanics/muscle/simulate.md"
 summary = "Integrate muscle activation and tendon force through time, by fourth-order Runge-Kutta."
+
+[[family]]
+path = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal.md"
+title = "Muscle-driven limbs"
+maxdepth = 2
+children = ["musculoskeletal/constant_arms", "musculoskeletal/moment_arms", "musculoskeletal/muscle_tendon_length", "musculoskeletal/muscle_tendon_velocity", "musculoskeletal/joint_torques", "musculoskeletal/equilibrium_state", "musculoskeletal/rate", "musculoskeletal/simulate"]
+
+[[symbol]]
+qualname = "ms::constant_arms"
+kind = "function"
+family = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal/constant_arms.md"
+summary = "Moment arms that do not depend on the joint angle."
+
+[[symbol]]
+qualname = "ms::moment_arms"
+kind = "function"
+family = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal/moment_arms.md"
+summary = "The moment arm of every muscle about every joint at a posture."
+
+[[symbol]]
+qualname = "ms::muscle_tendon_length"
+kind = "function"
+family = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal/muscle_tendon_length.md"
+summary = "The length of every muscle-tendon unit at a posture."
+
+[[symbol]]
+qualname = "ms::muscle_tendon_velocity"
+kind = "function"
+family = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal/muscle_tendon_velocity.md"
+summary = "The lengthening speed of every muscle-tendon unit."
+
+[[symbol]]
+qualname = "ms::joint_torques"
+kind = "function"
+family = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal/joint_torques.md"
+summary = "The joint torques produced by the tendon forces of all muscles."
+
+[[symbol]]
+qualname = "ms::equilibrium_state"
+kind = "function"
+family = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal/equilibrium_state.md"
+summary = "The resting state of a muscle-driven limb at a posture and activation."
+
+[[symbol]]
+qualname = "ms::rate"
+kind = "function"
+family = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal/rate.md"
+summary = "The time derivative of the full muscle-limb state."
+
+[[symbol]]
+qualname = "ms::simulate"
+kind = "function"
+family = "natsci/biology/biomechanics/musculoskeletal"
+page = "api/natsci/biology/biomechanics/musculoskeletal/simulate.md"
+summary = "Integrate the coupled motion of muscles and limb through time."
