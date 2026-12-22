@@ -2955,7 +2955,7 @@ static ::std::string detect_latin_language(::std::string_view s) {
       for (const auto cue : latin_cues()[k].words) if (w == cue) { ++score[k]; break; }
   }
   // Letters that belong to one language only count more than a function word.
-  // \xC5\x8B (eng) is used by Ga (and Ewe) but not by Akan: it rules Akan out and counts for Ga.
+  // \xC5\x8B (eng) is used by Ga but not by Akan: it rules Akan out and counts for Ga.
   bool saw_eng = false;
   for (::std::size_t i = 0; i < s.size();) {
     ::std::uint32_t cp = 0;
