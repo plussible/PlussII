@@ -744,3 +744,66 @@ kind = "function"
 family = "natsci/biology/population/vital_rates"
 page = "api/natsci/biology/population/vital_rates/bootstrap_lambda.md"
 summary = "The sampling uncertainty of the growth rate by case-resampling bootstrap."
+
+[[family]]
+path = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain.md"
+title = "Chain dynamics"
+maxdepth = 2
+children = ["chain/make", "chain/inverse_dynamics", "chain/mass_matrix", "chain/bias_forces", "chain/forward_dynamics", "chain/forward_kinematics", "chain/energy", "chain/simulate"]
+
+[[symbol]]
+qualname = "ch::make"
+kind = "function"
+family = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain/make.md"
+summary = "Define a planar open chain of rigid links with revolute joints."
+
+[[symbol]]
+qualname = "ch::inverse_dynamics"
+kind = "function"
+family = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain/inverse_dynamics.md"
+summary = "The joint torques that produce a given motion: the recursive Newton-Euler solution."
+
+[[symbol]]
+qualname = "ch::mass_matrix"
+kind = "function"
+family = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain/mass_matrix.md"
+summary = "The joint-space inertia matrix of a chain at a posture."
+
+[[symbol]]
+qualname = "ch::bias_forces"
+kind = "function"
+family = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain/bias_forces.md"
+summary = "The torques that hold a chain on its current motion: gravity, Coriolis and centrifugal terms."
+
+[[symbol]]
+qualname = "ch::forward_dynamics"
+kind = "function"
+family = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain/forward_dynamics.md"
+summary = "The joint accelerations produced by given torques."
+
+[[symbol]]
+qualname = "ch::forward_kinematics"
+kind = "function"
+family = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain/forward_kinematics.md"
+summary = "The positions of the joints and centres of mass of a chain."
+
+[[symbol]]
+qualname = "ch::energy"
+kind = "function"
+family = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain/energy.md"
+summary = "The kinetic and potential energy of a chain."
+
+[[symbol]]
+qualname = "ch::simulate"
+kind = "function"
+family = "natsci/biology/biomechanics/chain"
+page = "api/natsci/biology/biomechanics/chain/simulate.md"
+summary = "Integrate the motion of a chain under torque feedback, by fourth-order Runge-Kutta."
