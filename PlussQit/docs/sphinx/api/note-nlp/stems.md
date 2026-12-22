@@ -11,9 +11,9 @@ TokenBatch Note::NlpAccessor::stems() const
 
 ## Produce Mechanical Word Stems
 
-`stems()` lowercases tokens and strips common English suffixes (`ing`, `ed`, `es`, and plural `s`) when the remaining stem is long enough.
+`stems()` lowercases tokens and reduces each word with the English Porter2 stemming rules: possessive endings, plurals, `-ed` and `-ing` (with the repair of the stem that follows), `y` to `i`, and the derivational suffixes (`-ization`, `-ational`, `-fulness`, `-ement` and the like), applied in five ordered steps that depend on the vowel and consonant pattern of the word.
 
-Use `lemmas()` when irregular forms and dictionary-like normalization matter. Stemming can produce non-words such as `runn`.
+Use `lemmas()` when irregular forms and dictionary-like normalization matter. Stems are keys, not dictionary words: `studies` becomes `studi`.
 
 The result is a closed `TokenBatch`. `tokens()` is one rank-1 Text Note containing every emitted token in row-major cell order; `offsets()` is a rank-1 Int64 Note of length `receiver.numel() + 1`. Cell `r` owns the half-open token range `[offsets[r], offsets[r + 1])`. Empty cells therefore retain an empty range rather than disappearing. Tokens never cross a cell boundary.
 
@@ -39,7 +39,7 @@ std::cout << "]\n";
 
 ```text
 tokens=Note(shape=[15], dim=1, numel=15, encoding=utf8)
-["alice", "visit", "new", "york", "bob", "is", "runn", "quickly", "the", "system", "were", "test", "and", "studi", "improv"]
+["alic", "visit", "new", "york", "bob", "is", "run", "quick", "the", "system", "were", "test", "and", "studi", "improv"]
 offsets=[0, 8, 15]
 ```
 
@@ -64,6 +64,42 @@ try {
 ```text
 tokens-defined=false offset0=0
 Bool: rejected
+```
+
+## Example 3: English Stemming Rules
+
+Suffix families the rules handle: plurals, `-ed`/`-ing`, `-ational`, `-ization`, and a trailing `y`.
+
+```cpp
+const auto words = pluss::note::make("caresses ponies relational generously happily generate running studies");
+const auto result = words.nlp().stems();
+for (std::int64_t i = 0; i < result.tokens().numel(); ++i)
+  std::cout << result.tokens().at(i) << (i + 1 < result.tokens().numel() ? " " : "\n");
+```
+
+### Output
+
+```text
+caress poni relat generous happili generat run studi
+```
+
+## Example 4: Words With Special Handling
+
+A few English words are fixed by the rules: `skies` and `dying` have their own stems, `news` is unchanged, and words of one or two letters are never cut.
+
+```cpp
+const auto words = pluss::note::make({"skies dying lying news", "is an up to"});
+const auto result = words.nlp().stems();
+for (std::int64_t i = 0; i < result.tokens().numel(); ++i)
+  std::cout << result.tokens().at(i) << (i + 1 < result.tokens().numel() ? " " : "\n");
+std::cout << "cells=" << result.offsets().numel() - 1 << '\n';
+```
+
+### Output
+
+```text
+sky die lie news is an up to
+cells=2
 ```
 
 ## See Also

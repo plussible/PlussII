@@ -11,7 +11,7 @@ TokenBatch Note::NlpAccessor::keywords(std::int64_t count) const
 
 ## Rank Frequent Content Words
 
-`keywords()` lowercases word tokens, omits the built-in English stopword set, counts the remaining words independently in each cell, and emits at most `count` distinct words. Frequency descends; lexical order breaks ties.
+`keywords()` lowercases word tokens, omits the built-in English stopword set (the standard 179-word list), counts the remaining words independently in each cell, and emits at most `count` distinct words. Frequency descends; lexical order breaks ties.
 
 `count` must be positive. This is deterministic frequency ranking, not semantic keyphrase inference.
 

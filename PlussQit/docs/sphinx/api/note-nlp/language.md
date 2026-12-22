@@ -11,7 +11,7 @@ Note Note::NlpAccessor::language() const
 
 ## Detect A Dominant Language Label
 
-`language()` returns a shape-preserving Text Note containing a short language label for each cell. Script evidence is considered first: Cyrillic gives `ru`, Greek `el`, Arabic `ar`, Hebrew `he`, Devanagari `hi`, Thai `th`, Hangul `ko`, Han `zh`, and kana (with or without Han) `ja`. For Latin script, lightweight lexical cues choose among `en`, `fr`, `es`, `de`, `it`, `pt`, `nl`, `sv`, `pl`, `tr` and `ak` (Akan, recognised by the letters `ɛ` and `ɔ` and common Akan words). Latin text with no cue from another language is labelled `en`. Text that uses `ŋ` is never labelled `ak`, because Akan does not use that letter; when nothing else matches it yields `unknown`. Empty text, or text in a script that is not listed, yields `unknown`.
+`language()` returns a shape-preserving Text Note containing a short language label for each cell. Script evidence is considered first: Cyrillic gives `ru`, Greek `el`, Arabic `ar`, Hebrew `he`, Devanagari `hi`, Thai `th`, Hangul `ko`, Han `zh`, and kana (with or without Han) `ja`. For Latin script, lightweight lexical cues choose among `en`, `fr`, `es`, `de`, `it`, `pt`, `nl`, `sv`, `pl`, `tr`, `ak` (Akan) and `gaa` (Ga). Akan and Ga share the letters `ɛ` and `ɔ`; the letter `ŋ` belongs to Ga (and a few related languages such as Ewe, which are also read as `gaa`) and never to Akan, so a text that contains it is never labelled `ak`. Common function words and greetings of each language decide the rest. Latin text with no cue from another language is labelled `en`. Empty text, or text in a script that is not listed, yields `unknown`.
 
 Use `script()` when writing system alone is the useful fact. Detection is deterministic and local, with no model or network dependency.
 
@@ -58,14 +58,35 @@ std::cout << pluss::note::print(text.nlp().language()) << '\n';
 
 ```text
 Note(shape=[5], dim=1, numel=5, encoding=utf8)
-["fr", "ak", "ja", "en", "unknown"]
+["fr", "ak", "ja", "en", "gaa"]
 ```
 
 French and Akan are recognised from their words and letters, the kana make the
 third cell Japanese, and the last cell uses `ŋ` with no other cue, so it is
-`unknown`.
+read as Ga (`gaa`).
 
-## Example 3: Absence And Dtype Validation
+## Example 3: Ga And Akan Share Letters, Not Words
+
+```cpp
+const auto text = pluss::note::make({
+    "Ŋmɛnɛ ni amɛ yɛ mli",
+    "Oyiwalaŋdo",
+    "Medaase, mepaakyɛw. Ɔte sɛn?",
+    "Hello, how are you today?"});
+std::cout << pluss::note::print(text.nlp().language()) << '\n';
+```
+
+### Output
+
+```text
+Note(shape=[4], dim=1, numel=4, encoding=utf8)
+["gaa", "gaa", "ak", "en"]
+```
+
+The letter `ŋ` and Ga function words give `gaa` for the first two cells; the
+third cell has Akan words and no `ŋ`, so it is `ak`; the last is English.
+
+## Example 4: Absence And Dtype Validation
 
 ```cpp
 const auto absent = pluss::note::undefined().nlp().language();

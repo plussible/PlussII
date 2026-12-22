@@ -11,9 +11,9 @@ TokenBatch Note::NlpAccessor::named_entities() const
 
 ## Extract Title-Cased Name Candidates
 
-`named_entities()` finds contiguous runs of ASCII words that begin with an uppercase letter followed by lowercase letters, removes duplicates within each cell, and keeps first-occurrence order.
+`named_entities()` finds the names of people, places and organisations in each cell: runs of capitalised words, which may contain `of`, `de`, `van`, `von`, `der`, `la`, `le`, `del`, `da`, `bin` or `al` between two capitalised words (`University of Oxford`). A leading title (`Dr.`, `Mr.`, `Prof.`) is not part of the name. Month and weekday names are not names, and neither is a first word of a sentence that is an ordinary English word. Duplicates inside a cell are removed and first-occurrence order is kept.
 
-This is a fast lexical candidate extractor. Sentence-initial words can be candidates even when they are not semantic entities.
+The extractor reads capital letters and word lists; it does not know what a name refers to, so it cannot tell a person from a place from an organisation, and an ordinary word that is capitalised inside a sentence is a candidate.
 
 The result is a closed `TokenBatch`. `tokens()` is one rank-1 Text Note containing every emitted token in row-major cell order; `offsets()` is a rank-1 Int64 Note of length `receiver.numel() + 1`. Cell `r` owns the half-open token range `[offsets[r], offsets[r + 1])`. Empty cells therefore retain an empty range rather than disappearing. Tokens never cross a cell boundary.
 
@@ -38,9 +38,9 @@ std::cout << "]\n";
 ### Output
 
 ```text
-tokens=Note(shape=[4], dim=1, numel=4, encoding=utf8)
-["Alice", "New York", "Bob", "The"]
-offsets=[0, 3, 4]
+tokens=Note(shape=[3], dim=1, numel=3, encoding=utf8)
+["Alice", "New York", "Bob"]
+offsets=[0, 3, 3]
 ```
 
 For a `TokenBatch`, the offsets above are part of the result, not display metadata: they are what reconstruct the ragged sequence belonging to each source cell. For a shape-preserving Note, the printed shape confirms that analysis did not reduce or flatten the receiver.
@@ -64,6 +64,40 @@ try {
 ```text
 tokens-defined=false offset0=0
 Bool: rejected
+```
+
+## Example 3: Names With Particles And Titles
+
+A name can contain `of`, `de` or `van`; a title before a name is dropped; month and weekday names are not names.
+
+```cpp
+const auto text = pluss::note::make("Dr. Smith met Angela Merkel at the University of Oxford in Berlin on Monday in March.");
+const auto result = text.nlp().named_entities();
+for (std::int64_t i = 0; i < result.tokens().numel(); ++i)
+  std::cout << result.tokens().at(i) << (i + 1 < result.tokens().numel() ? " | " : "\n");
+```
+
+### Output
+
+```text
+Smith | Angela Merkel | University of Oxford | Berlin
+```
+
+## Example 4: Sentence-Initial Words
+
+A capitalised first word of a sentence is a name only when it is not an ordinary word: `Barack` is, `Where` and `Today` are not.
+
+```cpp
+const auto text = pluss::note::make({"Barack Obama spoke. Where was Hawaii? Today Paris sleeps."});
+const auto result = text.nlp().named_entities();
+for (std::int64_t i = 0; i < result.tokens().numel(); ++i)
+  std::cout << result.tokens().at(i) << (i + 1 < result.tokens().numel() ? " | " : "\n");
+```
+
+### Output
+
+```text
+Barack Obama | Hawaii | Paris
 ```
 
 ## See Also

@@ -706,9 +706,9 @@ TEST_CASE("CodeN transliteration / phonetics family", "[coden][patch13]") {
   REQUIRE(pluss::make_note("A").nlp().soundex().at(0) == "A000");
   REQUIRE(pluss::make_note("").nlp().soundex().at(0) == "");
 
-  // Metaphone is the canonical consonant-skeleton operation.
-  REQUIRE(pluss::make_note("programming").nlp().metaphone().at(0) == "PRGRMNG");
-  REQUIRE(pluss::make_note("quick brown fox").nlp().metaphone().at(0) == "QCK BRN FX");
+  // Metaphone follows the original English pronunciation rules.
+  REQUIRE(pluss::make_note("programming").nlp().metaphone().at(0) == "PRKRMNK");
+  REQUIRE(pluss::make_note("quick brown fox").nlp().metaphone().at(0) == "KK BRN FKS");
 
   // bytes-mode input is rejected by the whole family.
   REQUIRE_THROWS_AS(pluss::note::bytes({"x"}).nlp().to_greek(), pluss::Error);

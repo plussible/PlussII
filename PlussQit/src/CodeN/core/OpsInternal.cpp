@@ -1,3 +1,4 @@
+#include "CodeN/core/NlpTagger.h"
 #include "CodeN/core/OpsInternal.h"
 
 #include <algorithm>
@@ -617,6 +618,20 @@ static void tokenize_punct_to(::std::string_view s, ::std::vector<::std::string>
 // extended to the end of that character, one that starts inside a character is
 // skipped, and after an empty match the scan moves on by one whole character.
 // `fn(match, position, length)` is called for each match, left to right.
+// A compiled pattern. `boundary` is set when the pattern uses \b or \B: the
+// standard library may then miss or invent the empty match at the very end of the
+// text, so regex_scan decides that one position itself.
+struct Rx {
+  ::std::regex re;
+  bool boundary = false;
+};
+static Rx make_rx(::std::string_view pattern, ::std::regex::flag_type syntax) {
+  Rx rx;
+  rx.re = ::std::regex(::std::string(pattern), syntax);
+  rx.boundary = pattern.find("\\b") != ::std::string_view::npos || pattern.find("\\B") != ::std::string_view::npos;
+  return rx;
+}
+
 static inline bool utf8_continuation(unsigned char c) { return (c & 0xC0) == 0x80; }
 
 static ::std::size_t utf8_next_boundary(const ::std::string& s, ::std::size_t at) {
@@ -625,13 +640,15 @@ static ::std::size_t utf8_next_boundary(const ::std::string& s, ::std::size_t at
 }
 
 template <class Fn>
-static void regex_scan(const ::std::string& s, const ::std::regex& re, Fn&& fn) {
+static void regex_scan(::std::string& s, const Rx& rx, Fn&& fn) {
   const ::std::size_t n = s.size();
   ::std::size_t covered = 0;  // end of the last reported match, after extension
-  for (::std::sregex_iterator it(s.begin(), s.end(), re), end; it != end; ++it) {
+  for (::std::sregex_iterator it(s.begin(), s.end(), rx.re), end; it != end; ++it) {
     const ::std::smatch& m = *it;
     const ::std::size_t mpos = static_cast<::std::size_t>(m.position());
     const ::std::size_t mlen = static_cast<::std::size_t>(m.length());
+    // The empty match at the end is decided below when the pattern has \b or \B.
+    if (rx.boundary && mlen == 0 && mpos == n) continue;
     // Skip a match that starts inside a character, or inside the span an earlier
     // match was extended over.
     if (mpos < covered) continue;
@@ -639,6 +656,18 @@ static void regex_scan(const ::std::string& s, const ::std::regex& re, Fn&& fn) 
     const ::std::size_t mend = utf8_next_boundary(s, mpos + mlen);
     fn(m, mpos, mend - mpos);
     covered = mend;
+  }
+  if (rx.boundary && covered <= n && n > 0) {
+    // Look at the end position with one non-word character after the text, so a
+    // word boundary there is judged correctly; only an empty match counts.
+    s.push_back('\x01');
+    ::std::smatch m;
+    const auto flags = ::std::regex_constants::match_continuous |
+                       (n > 0 ? ::std::regex_constants::match_prev_avail : ::std::regex_constants::match_default);
+    if (::std::regex_search(s.cbegin() + static_cast<::std::ptrdiff_t>(n), s.cend(), m, rx.re, flags) && m.length() == 0) {
+      fn(m, n, 0);
+    }
+    s.pop_back();
   }
 }
 
@@ -684,8 +713,8 @@ static void regex_expand_to(::std::string& out, const ::std::string& format, con
   }
 }
 
-static void tokenize_regex_to(::std::string_view s, const ::std::regex& re, ::std::vector<::std::string>& out) {
-  const ::std::string owned(s);
+static void tokenize_regex_to(::std::string_view s, const Rx& re, ::std::vector<::std::string>& out) {
+  ::std::string owned(s);
   regex_scan(owned, re, [&](const ::std::smatch& m, ::std::size_t mpos, ::std::size_t mlen) {
     out.push_back(regex_group_text(owned, m, mpos, mlen, m.size() > 1 ? 1 : 0));
   });
@@ -694,7 +723,7 @@ static void tokenize_regex_to(::std::string_view s, const ::std::regex& re, ::st
 // `regex_findall` accepts an optional flags bitmask: bit 0 (value 1) makes the
 // match case-insensitive, bit 1 (value 2) makes `^`/`$` match at line breaks.
 // A flags value <= 0 keeps the default ECMAScript, case-sensitive behavior.
-static ::std::regex make_findall_regex(::std::string_view pattern, ::std::int64_t flags) {
+static Rx make_findall_regex(::std::string_view pattern, ::std::int64_t flags) {
   auto syntax = ::std::regex::ECMAScript;
   if (flags > 0) {
     if (flags & 1) syntax |= ::std::regex::icase;
@@ -702,11 +731,11 @@ static ::std::regex make_findall_regex(::std::string_view pattern, ::std::int64_
     if (flags & 2) syntax |= ::std::regex_constants::multiline;
 #endif
   }
-  return ::std::regex(::std::string(pattern), syntax);
+  return make_rx(pattern, syntax);
 }
 
-static void regex_split_to(::std::string_view s, const ::std::regex& re, ::std::int64_t limit, ::std::vector<::std::string>& out) {
-  const ::std::string owned(s);
+static void regex_split_to(::std::string_view s, const Rx& re, ::std::int64_t limit, ::std::vector<::std::string>& out) {
+  ::std::string owned(s);
   ::std::size_t last = 0;
   ::std::int64_t splits = 0;
   bool stop = false;
@@ -1068,20 +1097,196 @@ static void keep_unique_in_place(::std::vector<::std::string>& v) {
   v = ::std::move(out);
 }
 
+// The English stopword list is the 179-word list of NLTK's stopwords corpus.
 static bool is_stopword(::std::string_view w) {
   static const ::std::unordered_set<::std::string_view> kStop = {
-      "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "into",
-      "is", "it", "its", "of", "on", "or", "that", "the", "their", "this", "to", "with"};
+      "a", "about", "above", "after", "again", "against", "ain", "all", "am", "an", "and", "any",
+      "are", "aren", "aren't", "as", "at", "be", "because", "been", "before", "being", "below",
+      "between", "both", "but", "by", "can", "couldn", "couldn't", "d", "did", "didn", "didn't",
+      "do", "does", "doesn", "doesn't", "doing", "don", "don't", "down", "during", "each", "few",
+      "for", "from", "further", "had", "hadn", "hadn't", "has", "hasn", "hasn't", "have", "haven",
+      "haven't", "having", "he", "her", "here", "hers", "herself", "him", "himself", "his", "how",
+      "i", "if", "in", "into", "is", "isn", "isn't", "it", "it's", "its", "itself", "just", "ll",
+      "m", "ma", "me", "mightn", "mightn't", "more", "most", "mustn", "mustn't", "my", "myself",
+      "needn", "needn't", "no", "nor", "not", "now", "o", "of", "off", "on", "once", "only", "or",
+      "other", "our", "ours", "ourselves", "out", "over", "own", "re", "s", "same", "shan",
+      "shan't", "she", "she's", "should", "should've", "shouldn", "shouldn't", "so", "some", "such",
+      "t", "than", "that", "that'll", "the", "their", "theirs", "them", "themselves", "then",
+      "there", "these", "they", "this", "those", "through", "to", "too", "under", "until", "up",
+      "ve", "very", "was", "wasn", "wasn't", "we", "were", "weren", "weren't", "what", "when",
+      "where", "which", "while", "who", "whom", "why", "will", "with", "won", "won't", "wouldn",
+      "wouldn't", "y", "you", "you'd", "you'll", "you're", "you've", "your", "yours", "yourself",
+      "yourselves"};
   return kStop.find(w) != kStop.end();
 }
 
-static ::std::string stem_simple(::std::string w) {
-  if (w.size() > 5 && ends_with_sv(w, "ing")) w.erase(w.size() - 3);
-  else if (w.size() > 4 && ends_with_sv(w, "ed")) w.erase(w.size() - 2);
-  else if (w.size() > 4 && ends_with_sv(w, "es")) w.erase(w.size() - 2);
-  else if (w.size() > 3 && ends_with_sv(w, "s")) w.erase(w.size() - 1);
+// English stemmer: the "english" (Porter2) algorithm of the Snowball project. `stem` takes a
+// lowercase word; a word with a character outside a-z and the apostrophe is
+// returned unchanged. The regions R1 and R2 are kept as strings that shrink with
+// the word, as the algorithm's reference description does.
+namespace stemmer {
+using Str = ::std::string;
+static bool vowel(char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' || c == 'y'; }
+static bool ends(const Str& w, ::std::string_view suf) { return w.size() >= suf.size() && w.compare(w.size() - suf.size(), suf.size(), suf) == 0; }
+static Str drop(const Str& w, ::std::size_t k) { return w.size() > k ? w.substr(0, w.size() - k) : Str(); }
+static Str swap_end(const Str& w, ::std::size_t k, ::std::string_view rep) { return drop(w, k) + Str(rep); }
+// r = suffix replaced by rep when r is long enough, else the fallback.
+static Str region_swap(const Str& r, ::std::size_t k, ::std::string_view rep, ::std::string_view fallback = "") {
+  return r.size() >= k ? swap_end(r, k, rep) : Str(fallback);
+}
+static void regions(const Str& w, Str& r1, Str& r2) {
+  r1.clear();
+  r2.clear();
+  if (w.rfind("gener", 0) == 0 || w.rfind("commun", 0) == 0 || w.rfind("arsen", 0) == 0) {
+    r1 = w.rfind("commun", 0) == 0 ? w.substr(6) : w.substr(5);
+    for (::std::size_t i = 1; i < r1.size(); ++i)
+      if (!vowel(r1[i]) && vowel(r1[i - 1])) { r2 = r1.substr(i + 1); break; }
+    return;
+  }
+  for (::std::size_t i = 1; i < w.size(); ++i)
+    if (!vowel(w[i]) && vowel(w[i - 1])) { r1 = w.substr(i + 1); break; }
+  for (::std::size_t i = 1; i < r1.size(); ++i)
+    if (!vowel(r1[i]) && vowel(r1[i - 1])) { r2 = r1.substr(i + 1); break; }
+}
+static bool any_vowel(const Str& w, ::std::size_t end) {
+  for (::std::size_t i = 0; i < end && i < w.size(); ++i) if (vowel(w[i])) return true;
+  return false;
+}
+static Str stem(Str w) {
+  for (const char c : w) if ((c < 'a' || c > 'z') && c != '\'') return w;
+  if (w.size() <= 2) return w;
+  static const ::std::pair<::std::string_view, ::std::string_view> kSpecial[] = {
+      {"skis", "ski"}, {"skies", "sky"}, {"dying", "die"}, {"lying", "lie"}, {"tying", "tie"}, {"idly", "idl"},
+      {"gently", "gentl"}, {"ugly", "ugli"}, {"early", "earli"}, {"only", "onli"}, {"singly", "singl"}, {"sky", "sky"},
+      {"news", "news"}, {"howe", "howe"}, {"atlas", "atlas"}, {"cosmos", "cosmos"}, {"bias", "bias"}, {"andes", "andes"},
+      {"inning", "inning"}, {"innings", "inning"}, {"outing", "outing"}, {"outings", "outing"}, {"canning", "canning"},
+      {"cannings", "canning"}, {"herring", "herring"}, {"herrings", "herring"}, {"earring", "earring"}, {"earrings", "earring"},
+      {"proceed", "proceed"}, {"proceeds", "proceed"}, {"proceeded", "proceed"}, {"proceeding", "proceed"},
+      {"exceed", "exceed"}, {"exceeds", "exceed"}, {"exceeded", "exceed"}, {"exceeding", "exceed"},
+      {"succeed", "succeed"}, {"succeeds", "succeed"}, {"succeeded", "succeed"}, {"succeeding", "succeed"}};
+  for (const auto& [from, to] : kSpecial) if (w == from) return Str(to);
+  if (w[0] == '\'') w.erase(0, 1);
+  if (w.empty()) return w;
+  if (w[0] == 'y') w[0] = 'Y';
+  for (::std::size_t i = 1; i < w.size(); ++i) if (vowel(w[i - 1]) && w[i] == 'y') w[i] = 'Y';
+  Str r1, r2;
+  regions(w, r1, r2);
+  auto cut = [&](::std::size_t k) { w = drop(w, k); r1 = drop(r1, k); r2 = drop(r2, k); };
+  auto replace_end = [&](::std::size_t k, ::std::string_view rep, ::std::string_view r2_fallback = "") {
+    w = swap_end(w, k, rep);
+    r1 = region_swap(r1, k, rep);
+    r2 = region_swap(r2, k, rep, r2_fallback);
+  };
+  // Step 0
+  for (const ::std::string_view suf : {"'s'", "'s", "'"}) if (ends(w, suf)) { cut(suf.size()); break; }
+  // Step 1a
+  for (const ::std::string_view suf : {"sses", "ied", "ies", "us", "ss", "s"}) {
+    if (!ends(w, suf)) continue;
+    if (suf == "sses") cut(2);
+    else if (suf == "ied" || suf == "ies") { if (w.size() - suf.size() > 1) cut(2); else cut(1); }
+    else if (suf == "s") { if (any_vowel(w, w.size() >= 2 ? w.size() - 2 : 0)) cut(1); }
+    break;
+  }
+  if (w == "inning" || w == "outing" || w == "canning" || w == "herring" || w == "earring" || w == "proceed" || w == "exceed" || w == "succeed") {
+    for (auto& c : w) if (c == 'Y') c = 'y';
+    return w;
+  }
+  // Step 1b
+  for (const ::std::string_view suf : {"eedly", "ingly", "edly", "eed", "ing", "ed"}) {
+    if (!ends(w, suf)) continue;
+    if (suf == "eed" || suf == "eedly") {
+      if (ends(r1, suf)) {
+        w = swap_end(w, suf.size(), "ee");
+        r1 = r1.size() >= suf.size() ? swap_end(r1, suf.size(), "ee") : Str();
+        r2 = r2.size() >= suf.size() ? swap_end(r2, suf.size(), "ee") : Str();
+      }
+    } else if (any_vowel(w, w.size() - suf.size())) {
+      cut(suf.size());
+      if (ends(w, "at") || ends(w, "bl") || ends(w, "iz")) {
+        w += 'e';
+        r1 += 'e';
+        if (w.size() > 5 || r1.size() >= 3) r2 += 'e';
+      } else if (w.size() >= 2 && w.back() == w[w.size() - 2] && ::std::string_view("bdfgmnprt").find(w.back()) != ::std::string_view::npos) {
+        cut(1);
+      } else if ((r1.empty() && w.size() >= 3 && !vowel(w.back()) && w.back() != 'w' && w.back() != 'x' && w.back() != 'Y' &&
+                  vowel(w[w.size() - 2]) && !vowel(w[w.size() - 3])) ||
+                 (r1.empty() && w.size() == 2 && vowel(w[0]) && !vowel(w[1]))) {
+        w += 'e';
+        if (!r1.empty()) r1 += 'e';
+        if (!r2.empty()) r2 += 'e';
+      }
+    }
+    break;
+  }
+  // Step 1c
+  if (w.size() > 2 && (w.back() == 'y' || w.back() == 'Y') && !vowel(w[w.size() - 2])) {
+    w.back() = 'i';
+    if (!r1.empty()) r1.back() = 'i';
+    if (!r2.empty()) r2.back() = 'i';
+  }
+  // Step 2
+  for (const ::std::string_view suf : {"ization", "ational", "fulness", "ousness", "iveness", "tional", "biliti", "lessli", "entli", "ation",
+                                       "alism", "aliti", "ousli", "iviti", "fulli", "enci", "anci", "abli", "izer", "ator", "alli", "bli", "ogi", "li"}) {
+    if (!ends(w, suf)) continue;
+    if (ends(r1, suf)) {
+      if (suf == "tional") cut(2);
+      else if (suf == "enci" || suf == "anci" || suf == "abli") {
+        w = drop(w, 1) + "e";
+        r1 = r1.empty() ? Str() : drop(r1, 1) + "e";
+        r2 = r2.empty() ? Str() : drop(r2, 1) + "e";
+      }
+      else if (suf == "entli") cut(2);
+      else if (suf == "izer" || suf == "ization") replace_end(suf.size(), "ize");
+      else if (suf == "ational" || suf == "ation" || suf == "ator") replace_end(suf.size(), "ate", "e");
+      else if (suf == "alism" || suf == "aliti" || suf == "alli") replace_end(suf.size(), "al");
+      else if (suf == "fulness") cut(4);
+      else if (suf == "ousli" || suf == "ousness") replace_end(suf.size(), "ous");
+      else if (suf == "iveness" || suf == "iviti") replace_end(suf.size(), "ive", "e");
+      else if (suf == "biliti" || suf == "bli") replace_end(suf.size(), "ble");
+      else if (suf == "ogi" && w.size() >= 4 && w[w.size() - 4] == 'l') cut(1);
+      else if (suf == "fulli" || suf == "lessli") cut(2);
+      else if (suf == "li" && w.size() >= 3 && ::std::string_view("cdeghkmnrt").find(w[w.size() - 3]) != ::std::string_view::npos) cut(2);
+    }
+    break;
+  }
+  // Step 3
+  for (const ::std::string_view suf : {"ational", "tional", "alize", "icate", "iciti", "ative", "ical", "ness", "ful"}) {
+    if (!ends(w, suf)) continue;
+    if (ends(r1, suf)) {
+      if (suf == "tional") cut(2);
+      else if (suf == "ational") replace_end(suf.size(), "ate");
+      else if (suf == "alize") cut(3);
+      else if (suf == "icate" || suf == "iciti" || suf == "ical") replace_end(suf.size(), "ic");
+      else if (suf == "ful" || suf == "ness") cut(suf.size());
+      else if (suf == "ative" && ends(r2, suf)) cut(5);
+    }
+    break;
+  }
+  // Step 4
+  for (const ::std::string_view suf : {"ement", "ance", "ence", "able", "ible", "ment", "ant", "ent", "ism", "ate", "iti", "ous", "ive", "ize", "ion", "al", "er", "ic"}) {
+    if (!ends(w, suf)) continue;
+    if (ends(r2, suf)) {
+      if (suf == "ion") { if (w.size() >= 4 && (w[w.size() - 4] == 's' || w[w.size() - 4] == 't')) cut(3); }
+      else cut(suf.size());
+    }
+    break;
+  }
+  // Step 5
+  if (ends(r2, "l") && w.size() >= 2 && w[w.size() - 2] == 'l') {
+    w.pop_back();
+  } else if (ends(r2, "e")) {
+    w.pop_back();
+  } else if (ends(r1, "e")) {
+    if (w.size() >= 4 && (vowel(w[w.size() - 2]) || w[w.size() - 2] == 'w' || w[w.size() - 2] == 'x' || w[w.size() - 2] == 'Y' ||
+                          !vowel(w[w.size() - 3]) || vowel(w[w.size() - 4])))
+      w.pop_back();
+  }
+  for (auto& c : w) if (c == 'Y') c = 'y';
   return w;
 }
+}  // namespace stemmer
+
+static ::std::string stem_simple(::std::string w) { return stemmer::stem(::std::move(w)); }
 
 static void word_tokens_lower_filtered(::std::string_view s,
                                        bool alpha_only,
@@ -1751,21 +1956,12 @@ static void token_feature_extract_to(::std::string_view s,
     return;
   }
   if (op == "nlp_named_entities") {
-    static const ::std::regex re(R"(\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b)");
-    regex_collect_to(s, re, out, 1);
+    for (auto& e : ::pluss::coden::tagger::named_entities(s)) out.push_back(::std::move(e));
     keep_unique_in_place(out);
     return;
   }
   if (op == "nlp_pos_tags") {
-    ::std::vector<::std::string> words;
-    tokenize_words_to(s, words);
-    for (auto& w : words) {
-      ::std::string tag = "NN";
-      if (!w.empty() && ::std::isupper(static_cast<unsigned char>(w.front()))) tag = "NNP";
-      else if (w.size() > 3 && ends_with_sv(w, "ing")) tag = "VBG";
-      else if (w.size() > 2 && ends_with_sv(w, "ed")) tag = "VBD";
-      out.push_back(w + "/" + tag);
-    }
+    for (auto& t : ::pluss::coden::tagger::pos_tags(s)) out.push_back(::std::move(t));
     return;
   }
   if (op == "tex_command_names") {
@@ -2715,6 +2911,9 @@ static const ::std::vector<LatinCues>& latin_cues() {
       {"sv", {"och", "\xc3\xa4r", "det", "att", "en", "som", "p\xc3\xa5", "f\xc3\xb6r", "med", "inte", "han", "hon", "jag", "vi", "mycket", "idag", "g\xc3\xa5r", "sa", "skulle", "komma", "f\xc3\xb6re", "av", "fint", "v\xc3\xa4" "dret", "parken"}},
       {"pl", {"nie", "na", "si\xc4\x99", "to", "jest", "\xc5\xbc" "e", "do", "jak", "ale", "dzisiaj", "bardzo", "idziemy", "powiedzia\xc5\x82" "a", "przyjad\xc4\x85", "przed", "pogoda", "co", "czy", "po", "od"}},
       {"ak", {"wo", "mu", "ho", "din", "s\xc9\x9b", "y\xc9\x9b", "w\xc9\x94", "\xc9\x9by\xc9\x9b", "\xc9\x9bte", "s\xc9\x9bn", "medaase", "akwaaba", "mepaaky\xc9\x9bw", "nyinaa", "adwuma", "nsuo", "fie", "k\xc9\x94", "p\xc9\x9b", "y\xc9\x9bn", "w\xc9\x94n", "\xc9\x94", "\xc9\x9b"}},
+      // Ga (ISO 639-3 "gaa"): the cue words are common function words and greetings; a
+      // text with the letter eng (U+014B) and no better match is read as Ga.
+      {"gaa", {"ni", "l\xc9\x9b", "am\xc9\x9b", "ny\xc9\x9b", "mli", "k\xc9\x9b", "ak\xc9\x9b", "ejaak\xc9\x9b", "eji", "ji", "aane", "dabi", "\xc5\x8bm\xc9\x9bn\xc9\x9b", "oyiwaladon", "oyiwala\xc5\x8b" "do", "jogba\xc5\x8b\xc5\x8b", "t\xc9\x9b\xc5\x8b\xc5\x8b", "wiem\xc9\x94", "gb\xc9\x9bk\xc9\x9b", "ak\xc9\x9bm\xc9\x94"}},
       {"tr", {"ve", "bir", "bu", "i\xc3\xa7in", "\xc3\xa7ok", "ile", "da", "ne", "gibi", "var", "bug\xc3\xbcn", "hava", "g\xc3\xbczel", "gidiyoruz", "s\xc3\xb6yledi", "ba\xc5\x9flamadan", "\xc3\xb6nce", "toplant\xc4\xb1"}},
   };
   return cues;
@@ -2756,7 +2955,7 @@ static ::std::string detect_latin_language(::std::string_view s) {
       for (const auto cue : latin_cues()[k].words) if (w == cue) { ++score[k]; break; }
   }
   // Letters that belong to one language only count more than a function word.
-  // \xC5\x8B (eng) is used by Ga, Ewe and others but not by Akan: it rules Akan out.
+  // \xC5\x8B (eng) is used by Ga (and Ewe) but not by Akan: it rules Akan out and counts for Ga.
   bool saw_eng = false;
   for (::std::size_t i = 0; i < s.size();) {
     ::std::uint32_t cp = 0;
@@ -2764,18 +2963,20 @@ static ::std::string detect_latin_language(::std::string_view s) {
     decode_utf8_cp(s, i, cp, len);
     i += len;
     const char* lang = nullptr;
-    if (cp == 0x14B || cp == 0x14A) saw_eng = true;
+    if (cp == 0x14B || cp == 0x14A) { saw_eng = true; lang = "gaa"; }
     if (cp == 0xF1 || cp == 0xD1 || cp == 0xBF || cp == 0xA1) lang = "es";
     else if (cp == 0xDF) lang = "de";
     else if (cp == 0xE3 || cp == 0xF5 || cp == 0xC3 || cp == 0xD5) lang = "pt";
     else if (cp == 0x142 || cp == 0x105 || cp == 0x119 || cp == 0x17C || cp == 0x17A || cp == 0x15B || cp == 0x107 || cp == 0x144) lang = "pl";
     else if (cp == 0x11F || cp == 0x15F || cp == 0x131 || cp == 0x130) lang = "tr";
     else if (cp == 0xE5 || cp == 0xC5) lang = "sv";
-    else if (cp == 0x25B || cp == 0x254 || cp == 0x190 || cp == 0x186) lang = "ak";
+    else if (cp == 0x25B || cp == 0x254 || cp == 0x190 || cp == 0x186) lang = "ak+gaa";
     else if (cp == 0xE7 || cp == 0xE8 || cp == 0xEA || cp == 0xE0 || cp == 0xF9) lang = "fr";
     if (lang == nullptr) continue;
     for (::std::size_t k = 0; k < latin_cues().size(); ++k)
-      if (::std::string_view(latin_cues()[k].lang) == lang) score[k] += (::std::string_view(lang) == "ak" ? 3 : 2);
+      if (::std::string_view(lang).find(latin_cues()[k].lang) != ::std::string_view::npos &&
+          (::std::string_view(lang) != "ak+gaa" || ::std::string_view(latin_cues()[k].lang) == "ak" || ::std::string_view(latin_cues()[k].lang) == "gaa"))
+        score[k] += (::std::string_view(lang) == "ak+gaa" || ::std::string_view(lang) == "gaa" ? 3 : 2);
   }
   if (saw_eng) {
     for (::std::size_t k = 0; k < score.size(); ++k) if (::std::string_view(latin_cues()[k].lang) == "ak") score[k] = 0;
@@ -2783,7 +2984,7 @@ static ::std::string detect_latin_language(::std::string_view s) {
   ::std::size_t best = 0;
   for (::std::size_t k = 1; k < score.size(); ++k) if (score[k] > score[best]) best = k;
   if (score[best] > 0) return latin_cues()[best].lang;
-  return saw_eng ? "unknown" : "en";
+  return "en";
 }
 
 static ScriptGuess detect_script_and_language(::std::string_view s) {
@@ -3094,22 +3295,89 @@ static ::std::string soundex_word(::std::string_view w) {
   return out;
 }
 
+// Metaphone (Lawrence Philips): the English pronunciation key of one word. `w`
+// holds ASCII letters and digits; other characters are ignored.
 static ::std::string metaphone_simple_word(::std::string_view w) {
-  if (w.empty()) return {};
-  ::std::string x = ::pluss::coden::native::cpu::upper_ascii(w);
+  ::std::string s;
+  s.reserve(w.size());
+  for (const char c : w) if (::std::isalpha(static_cast<unsigned char>(c))) s.push_back(static_cast<char>(::std::tolower(static_cast<unsigned char>(c))));
+  if (s.empty()) return {};
   ::std::string out;
-  out.reserve(x.size());
-  auto is_vowel = [](char c) { return c == 'A' || c == 'E' || c == 'I' || c == 'O' || c == 'U'; };
-  out.push_back(x.front());
-  for (::std::size_t i = 1; i < x.size(); ++i) {
-    const char c = x[i];
-    if (c < 'A' || c > 'Z') continue;
-    if (is_vowel(c)) continue;
-    if (c == 'H' || c == 'W' || c == 'Y') continue;
-    if (!out.empty() && out.back() == c) continue;
-    out.push_back(c);
+  auto is_vowel = [](char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; };
+  auto up = [](char c) { return static_cast<char>(::std::toupper(static_cast<unsigned char>(c))); };
+  const ::std::size_t n = s.size();
+  ::std::size_t i = 0;
+  const ::std::string_view two = n >= 2 ? ::std::string_view(s.data(), 2) : ::std::string_view();
+  if (two == "kn" || two == "gn" || two == "pn" || two == "wr") i = 1;
+  else if (two == "ae") { out.push_back('E'); i = 2; }
+  else if (two == "wh") { out.push_back('W'); i = 2; }
+  for (; i < n; ++i) {
+    const char c = s[i];
+    const char nx = i + 1 < n ? s[i + 1] : '\0';
+    const char nn = i + 2 < n ? s[i + 2] : '\0';
+    const char pv = i > 0 ? s[i - 1] : '\0';
+    if (c == nx && c != 'c') continue;  // a doubled letter counts once, except cc
+    switch (c) {
+      case 'a': case 'e': case 'i': case 'o': case 'u':
+        if (i == 0) out.push_back(up(c));
+        break;
+      case 'b':
+        if (!(pv == 'm' && nx == '\0')) out.push_back('B');
+        break;
+      case 'c':
+        if (nx == 'i' && nn == 'a') { out.push_back('X'); ++i; }
+        else if (nx == 'h') { out.push_back('X'); ++i; }
+        else if (nx == 'i' || nx == 'e' || nx == 'y') { out.push_back('S'); ++i; }
+        else out.push_back('K');
+        break;
+      case 'd':
+        if (nx == 'g' && (nn == 'e' || nn == 'y' || nn == 'i')) { out.push_back('J'); ++i; }
+        else out.push_back('T');
+        break;
+      case 'g':
+        if (nx == 'h') {
+          if (nn != '\0' && !is_vowel(nn)) ++i;   // gh before a consonant is silent
+          else out.push_back('K');
+        } else if (nx == 'n') {
+          if (i + 2 == n) ++i;                    // gn at the end is silent
+          else out.push_back('K');
+        } else if (nx == 'i' || nx == 'e' || nx == 'y') out.push_back('J');
+        else out.push_back('K');
+        break;
+      case 'h':
+        if (is_vowel(pv)) { if (is_vowel(nx)) out.push_back('H'); }
+        else if (pv != 'c' && pv != 'p' && pv != 's' && pv != 't') out.push_back('H');
+        break;
+      case 'k':
+        if (pv != 'c') out.push_back('K');
+        break;
+      case 'p':
+        if (nx == 'h') { out.push_back('F'); ++i; } else out.push_back('P');
+        break;
+      case 'q': out.push_back('K'); break;
+      case 's':
+        if (nx == 'h') { out.push_back('X'); ++i; }
+        else if (nx == 'i' && (nn == 'o' || nn == 'a')) out.push_back('X');
+        else out.push_back('S');
+        break;
+      case 't':
+        if (nx == 'i' && (nn == 'o' || nn == 'a')) out.push_back('X');
+        else if (nx == 'h') { out.push_back('0'); ++i; }
+        else if (!(nx == 'c' && nn == 'h')) out.push_back('T');
+        break;
+      case 'v': out.push_back('F'); break;
+      case 'w': case 'y':
+        if (is_vowel(nx)) out.push_back(up(c));
+        break;
+      case 'x':
+        if (i == 0) out.push_back(nx == 'i' && (nn == 'a' || nn == 'o') ? 'X' : 'S');
+        else out += "KS";
+        break;
+      case 'z': out.push_back('S'); break;
+      default:  // f j l m n r
+        out.push_back(up(c));
+    }
   }
-  if (out.size() > 8) out.resize(8);
   return out;
 }
 
@@ -7320,12 +7588,12 @@ Note regex_match(const Note& x, ::std::string_view pattern) {
 
 Note regex_search(const Note& x, ::std::string_view pattern) {
   PLUSS_CHECK(x.defined(), "regex().search: receiver must be defined");
-  const ::std::regex re{::std::string(pattern)};
+  const Rx re = make_rx(pattern, ::std::regex::ECMAScript);
   const auto& impl = NoteAccess::impl(x);
   require_text_note(*impl, "regex().search");
   NoteImpl::BoolStorage out(static_cast<::std::size_t>(impl->numel()));
   for (::std::int64_t i=0;i<impl->numel();++i) {
-    const ::std::string cell(impl->bytes_at(i));
+    ::std::string cell(impl->bytes_at(i));
     bool found = false;
     regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { found = true; });
     out[static_cast<::std::size_t>(i)] = found ? 1 : 0;
@@ -7335,12 +7603,12 @@ Note regex_search(const Note& x, ::std::string_view pattern) {
 
 Note regex_count(const Note& x, ::std::string_view pattern) {
   PLUSS_CHECK(x.defined(), "regex().count: expected a defined Note");
-  const ::std::regex re{::std::string(pattern)};
+  const Rx re = make_rx(pattern, ::std::regex::ECMAScript);
   const auto& impl = NoteAccess::impl(x);
   require_text_note(*impl, "regex().count");
   NoteImpl::Int64Storage out(static_cast<::std::size_t>(impl->numel()), 0);
   for (::std::int64_t i=0;i<impl->numel();++i) {
-    const ::std::string cell(impl->bytes_at(i));
+    ::std::string cell(impl->bytes_at(i));
     ::std::int64_t n = 0;
     regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { ++n; });
     out[static_cast<::std::size_t>(i)] = n;
@@ -7356,7 +7624,7 @@ Note regex_replace(const Note& x, ::std::string_view pattern, ::std::string_view
                    ::std::int64_t flags) {
   if (!x.defined()) return pluss::note::undefined();
   // flags: bit 0 (1) case-insensitive, bit 1 (2) multiline `^`/`$`.
-  const ::std::regex re = make_findall_regex(pattern, flags);
+  const Rx re = make_findall_regex(pattern, flags);
   const auto& impl = NoteAccess::impl(x);
   require_text_note(*impl, "regex().replace");
 
@@ -7366,7 +7634,7 @@ Note regex_replace(const Note& x, ::std::string_view pattern, ::std::string_view
 
   const ::std::string format(repl);
   for (::std::int64_t i=0;i<impl->numel();++i) {
-    const ::std::string cell(impl->bytes_at(i));
+    ::std::string cell(impl->bytes_at(i));
     ::std::string out;
     ::std::size_t last = 0;
     regex_scan(cell, re, [&](const ::std::smatch& m, ::std::size_t mpos, ::std::size_t mlen) {
@@ -7430,21 +7698,21 @@ TokenBatch tokenize_punct(const Note& x) {
 }
 
 TokenBatch tokenize_regex(const Note& x, ::std::string_view pattern) {
-  const ::std::regex re{::std::string(pattern)};
+  const Rx re = make_rx(pattern, ::std::regex::ECMAScript);
   return tokenbatch_from_note(x, "Note::tokenize_regex", [&re](::std::string_view s, ::std::vector<::std::string>& out) {
     tokenize_regex_to(s, re, out);
   });
 }
 
 TokenBatch regex_findall(const Note& x, ::std::string_view pattern, ::std::int64_t flags) {
-  const ::std::regex re = make_findall_regex(pattern, flags);
+  const Rx re = make_findall_regex(pattern, flags);
   return tokenbatch_from_note(x, "regex().findall", [&re](::std::string_view s, ::std::vector<::std::string>& out) {
     tokenize_regex_to(s, re, out);
   });
 }
 
 TokenBatch regex_split(const Note& x, ::std::string_view pattern, ::std::int64_t limit) {
-  const ::std::regex re{::std::string(pattern)};
+  const Rx re = make_rx(pattern, ::std::regex::ECMAScript);
   return tokenbatch_from_note(x, "regex().split", [&re, limit](::std::string_view s, ::std::vector<::std::string>& out) {
     regex_split_to(s, re, limit, out);
   });

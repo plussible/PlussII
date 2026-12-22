@@ -11,7 +11,7 @@ TokenBatch Note::NlpAccessor::without_stopwords() const
 
 ## Tokenize Without Common Function Words
 
-`without_stopwords()` lowercases word tokens and removes the built-in English stopword set, preserving duplicates and the order of surviving tokens.
+`without_stopwords()` lowercases word tokens and removes the built-in English stopword set (the standard 179-word list, including `about`, `been`, `very` and the negations `not` and `no`), preserving duplicates and the order of surviving tokens.
 
 Use `remove_stopwords()` when a shape-preserving text Note joined by spaces is required.
 

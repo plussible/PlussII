@@ -11,7 +11,7 @@ Note Note::NlpAccessor::remove_stopwords(std::string_view language = "en") const
 
 ## Remove Common Function Words
 
-`remove_stopwords()` word-tokenizes each cell, removes the built-in stopword vocabulary, and joins survivors with one space. Case-insensitive matching preserves each surviving token’s source spelling.
+`remove_stopwords()` word-tokenizes each cell, removes the built-in stopword vocabulary (the standard 179-word English list: articles, pronouns, auxiliaries, prepositions and conjunctions such as `the`, `it`, `been`, `about`, `and`, `very`), and joins survivors with one space. Case-insensitive matching preserves each surviving token’s source spelling.
 
 The supported language is `en`; unsupported labels are rejected. Use `without_stopwords()` when the desired result is a ragged lowercased token sequence.
 

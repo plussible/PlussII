@@ -279,7 +279,7 @@ TEST_CASE("Note language and script cover the major scripts and Latin-script lan
       "\xE4\xBB\x8A\xE5\xA4\xA9\xE5\xA4\xA9\xE6\xB0\x94\xE5\xBE\x88\xE5\xA5\xBD",
       "\xEC\x98\xA4\xEB\x8A\x98\xEC\x9D\x80 \xEB\x82\xA0\xEC\x94\xA8\xEA\xB0\x80 \xEC\xA2\x8B\xEB\x8B\xA4",
       ""});
-  const std::vector<std::string> want_lang{"en", "fr", "es", "de", "ak", "ru", "unknown", "ar", "he", "ja", "zh", "ko", "unknown"};
+  const std::vector<std::string> want_lang{"en", "fr", "es", "de", "ak", "ru", "gaa", "ar", "he", "ja", "zh", "ko", "unknown"};
   const std::vector<std::string> want_script{"Latin", "Latin", "Latin", "Latin", "Latin", "Cyrillic", "Latin", "Arabic", "Hebrew",
                                              "Hiragana", "Han", "Hangul", "Unknown"};
   for (std::int64_t i = 0; i < note.numel(); ++i) {
@@ -287,4 +287,79 @@ TEST_CASE("Note language and script cover the major scripts and Latin-script lan
     REQUIRE(std::string(note.nlp().language().at(i)) == want_lang[static_cast<std::size_t>(i)]);
     REQUIRE(std::string(note.nlp().script().at(i)) == want_script[static_cast<std::size_t>(i)]);
   }
+}
+
+TEST_CASE("Note language reads Ga by its letters and Akan stays apart", "[coden][nlp][language][ga]") {
+  const auto note = pluss::make_note({
+      "Oyiwala\xC5\x8B" "do",
+      "\xC5\x8Bm\xC9\x9Bn\xC9\x9B ni am\xC9\x9B y\xC9\x9B mli",
+      "Medaase, mepaaky\xC9\x9Bw. \xC6\x86te s\xC9\x9Bn?",
+      "Hello, how are you today?"});
+  const auto language = note.nlp().language();
+  REQUIRE(std::string(language.at(0)) == "gaa");
+  REQUIRE(std::string(language.at(1)) == "gaa");
+  REQUIRE(std::string(language.at(2)) == "ak");
+  REQUIRE(std::string(language.at(3)) == "en");
+}
+
+TEST_CASE("Note regex word boundaries count the end of the cell", "[coden][regex_accessor]") {
+  const auto note = pluss::make_note({"ab cd", "ab", "", " "});
+  const auto boundary = note.regex().count(R"(\b)");
+  REQUIRE(boundary.integers()[0] == 4);
+  REQUIRE(boundary.integers()[1] == 2);
+  REQUIRE(boundary.integers()[2] == 0);
+  REQUIRE(boundary.integers()[3] == 0);
+  const auto inside = note.regex().count(R"(\B)");
+  REQUIRE(inside.integers()[0] == 2);
+  REQUIRE(inside.integers()[1] == 1);
+  REQUIRE(inside.integers()[2] == 0);
+  REQUIRE(inside.integers()[3] == 2);
+  REQUIRE(note.regex().replace(R"(\b)", "|").at(0) == "|ab| |cd|");
+}
+
+TEST_CASE("Note stems follow the English Snowball rules", "[coden][nlp][stems]") {
+  const auto note = pluss::make_note("running studies generously happily relational caresses ponies generate");
+  const auto stems = note.nlp().stems();
+  const std::vector<std::string> want{"run", "studi", "generous", "happili", "relat", "caress", "poni", "generat"};
+  REQUIRE(stems.tokens().numel() == static_cast<std::int64_t>(want.size()));
+  for (std::size_t i = 0; i < want.size(); ++i) REQUIRE(std::string(stems.tokens().at(static_cast<std::int64_t>(i))) == want[i]);
+}
+
+TEST_CASE("Note stopwords use the full English list", "[coden][nlp][stopwords]") {
+  const auto cleaned = pluss::make_note("this is a test of the system and it has been very useful for us").nlp().without_stopwords();
+  const std::vector<std::string> want{"test", "system", "useful", "us"};
+  REQUIRE(cleaned.tokens().numel() == static_cast<std::int64_t>(want.size()));
+  for (std::size_t i = 0; i < want.size(); ++i) REQUIRE(std::string(cleaned.tokens().at(static_cast<std::int64_t>(i))) == want[i]);
+}
+
+TEST_CASE("Note metaphone matches the original rules", "[coden][nlp][metaphone]") {
+  const auto note = pluss::make_note({"Thompson", "knight", "Schmidt", "Xavier", "phone"});
+  const std::vector<std::string> want{"0MPSN", "NT", "SXMTT", "SFR", "FN"};
+  for (std::int64_t i = 0; i < note.numel(); ++i) {
+    INFO("cell " << i);
+    REQUIRE(std::string(note.nlp().metaphone().at(i)) == want[static_cast<std::size_t>(i)]);
+  }
+}
+
+TEST_CASE("Note lemmas reduce irregular and regular forms to dictionary words", "[coden][nlp][lemmas]") {
+  const auto note = pluss::make_note("The children were running while studies of the teams and the mice improved morning services");
+  const auto lemmas = note.nlp().lemmas();
+  const std::vector<std::string> want{"the", "child", "be", "run", "while", "study", "of", "the", "team", "and", "the", "mouse", "improve", "morning", "service"};
+  REQUIRE(lemmas.tokens().numel() == static_cast<std::int64_t>(want.size()));
+  for (std::size_t i = 0; i < want.size(); ++i) {
+    INFO("token " << i);
+    REQUIRE(std::string(lemmas.tokens().at(static_cast<std::int64_t>(i))) == want[i]);
+  }
+}
+
+TEST_CASE("Note pos_tags and named_entities read ordinary English", "[coden][nlp][pos]") {
+  const auto tags = pluss::make_note("The quick brown fox jumps over the lazy dog.").nlp().pos_tags();
+  const std::vector<std::string> want{"The/DT", "quick/JJ", "brown/JJ", "fox/NN", "jumps/VBZ", "over/IN", "the/DT", "lazy/JJ", "dog/NN"};
+  REQUIRE(tags.tokens().numel() == static_cast<std::int64_t>(want.size()));
+  for (std::size_t i = 0; i < want.size(); ++i) REQUIRE(std::string(tags.tokens().at(static_cast<std::int64_t>(i))) == want[i]);
+  const auto names = pluss::make_note("Angela Merkel met Emmanuel Macron in Berlin on Monday.").nlp().named_entities();
+  REQUIRE(names.tokens().numel() == 3);
+  REQUIRE(std::string(names.tokens().at(0)) == "Angela Merkel");
+  REQUIRE(std::string(names.tokens().at(1)) == "Emmanuel Macron");
+  REQUIRE(std::string(names.tokens().at(2)) == "Berlin");
 }

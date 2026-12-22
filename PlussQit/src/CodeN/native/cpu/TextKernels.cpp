@@ -1,5 +1,6 @@
 #include "CodeN/core/Errors.h"
 #include "CodeN/native/cpu/TextKernels.h"
+#include "CodeN/native/cpu/LemmaData.h"
 
 #include <algorithm>
 #include <array>
@@ -9,6 +10,8 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <optional>
+#include <string_view>
 #include <regex>
 #include <string>
 #include <utility>
@@ -2040,6 +2043,129 @@ void hash_bytes_fnv1a_batch(::std::span<const ::std::string_view> in,
   return out;
 }
 
+namespace {
+
+// WordNet-derived word lists and irregular forms (see LemmaData.h), joined and
+// indexed once on first use. Parts of speech: 0 verb, 1 noun, 2 adjective, 3 adverb.
+struct LemmaTables {
+  ::std::string text[4];
+  ::std::vector<::std::string_view> words[4];
+  ::std::vector<::std::pair<::std::string_view, ::std::string_view>> irregular[4];
+
+  static ::std::string join(const char* const* chunks) {
+    ::std::string out;
+    for (; *chunks != nullptr; ++chunks) out += *chunks;
+    return out;
+  }
+  LemmaTables() {
+    namespace d = lemma_data;
+    const char* const* const word_chunks[4] = {d::verb_words, d::noun_words, d::adj_words, d::adv_words};
+    const char* const* const irregular_chunks[4] = {d::verb_irregular, d::noun_irregular, d::adj_irregular, d::adv_irregular};
+    for (int p = 0; p < 4; ++p) {
+      text[p] = join(word_chunks[p]);
+      ::std::string_view v(text[p]);
+      while (!v.empty()) {
+        const auto nl = v.find('\n');
+        words[p].push_back(v.substr(0, nl));
+        v.remove_prefix(nl == ::std::string_view::npos ? v.size() : nl + 1);
+      }
+      ::std::sort(words[p].begin(), words[p].end());
+      irregular_text_[p] = join(irregular_chunks[p]);
+      ::std::string_view r(irregular_text_[p]);
+      while (!r.empty()) {
+        const auto nl = r.find('\n');
+        const auto line = r.substr(0, nl);
+        const auto gt = line.find('>');
+        if (gt != ::std::string_view::npos) irregular[p].emplace_back(line.substr(0, gt), line.substr(gt + 1));
+        r.remove_prefix(nl == ::std::string_view::npos ? r.size() : nl + 1);
+      }
+      ::std::sort(irregular[p].begin(), irregular[p].end());
+    }
+  }
+  bool has(int p, ::std::string_view w) const { return ::std::binary_search(words[p].begin(), words[p].end(), w); }
+  ::std::optional<::std::string_view> irregular_of(int p, ::std::string_view w) const {
+    const auto it = ::std::lower_bound(irregular[p].begin(), irregular[p].end(), w,
+                                       [](const auto& e, ::std::string_view k) { return e.first < k; });
+    if (it != irregular[p].end() && it->first == w) return it->second;
+    return ::std::nullopt;
+  }
+
+ private:
+  ::std::string irregular_text_[4];
+};
+
+const LemmaTables& lemma_tables() {
+  static const LemmaTables tables;
+  return tables;
+}
+
+struct LemmaRule {
+  ::std::string_view suffix;
+  ::std::string_view replacement;
+};
+const ::std::array<LemmaRule, 8> kVerbRules{{{"s", ""}, {"ies", "y"}, {"es", "e"}, {"es", ""}, {"ed", "e"}, {"ed", ""}, {"ing", "e"}, {"ing", ""}}};
+const ::std::array<LemmaRule, 9> kNounRules{{{"s", ""}, {"ses", "s"}, {"ves", "f"}, {"xes", "x"}, {"zes", "z"}, {"ches", "ch"}, {"shes", "sh"}, {"men", "man"}, {"ies", "y"}}};
+const ::std::array<LemmaRule, 4> kAdjRules{{{"er", ""}, {"est", ""}, {"er", "e"}, {"est", "e"}}};
+
+// Forms that a rule can reach, in the rule order, restricted to listed words.
+template <typename Rules>
+::std::optional<::std::string> apply_rules(const LemmaTables& t, int pos, const Rules& rules, ::std::string_view w) {
+  for (const auto& r : rules) {
+    if (w.size() <= r.suffix.size() || !w.ends_with(r.suffix)) continue;
+    ::std::string cand(w.substr(0, w.size() - r.suffix.size()));
+    cand += r.replacement;
+    if (t.has(pos, cand)) return cand;
+    // A doubled final consonant (running, bigger) is dropped back to one.
+    if (cand.size() > 2 && cand.back() == cand[cand.size() - 2] && r.replacement.empty()) {
+      cand.pop_back();
+      if (t.has(pos, cand)) return cand;
+    }
+  }
+  return ::std::nullopt;
+}
+
+bool is_uninflected_s(::std::string_view w) {
+  static const ::std::array<::std::string_view, 12> kWords{{"news", "series", "species", "lens", "gas", "bias", "atlas", "canvas", "chaos", "ethics", "physics", "mathematics"}};
+  for (const auto k : kWords) if (w == k) return true;
+  return false;
+}
+
+}  // namespace
+
+WordForms analyze_word_forms(::std::string_view w) {
+  WordForms f;
+  if (w.size() < 2) return f;
+  for (const char c : w) if (!((c >= 'a' && c <= 'z') || c == '-')) return f;
+  const auto& t = lemma_tables();
+  f.verb = t.has(0, w);
+  f.noun = t.has(1, w);
+  f.adj = t.has(2, w);
+  f.adv = t.has(3, w);
+  if (const auto e = t.irregular_of(0, w)) {
+    if (w.ends_with("ing")) f.ving = true; else if (w.ends_with("s")) f.v3sg = true; else f.vpast = true;
+    (void)e;
+  }
+  if (t.irregular_of(1, w)) f.plural = true;
+  if (t.irregular_of(2, w)) {
+    if (w.ends_with("est")) f.sup = true; else f.comp = true;
+  }
+  static const ::std::array<LemmaRule, 6> kPlural{{{"s", ""}, {"ses", "s"}, {"xes", "x"}, {"ches", "ch"}, {"shes", "sh"}, {"ies", "y"}}};
+  static const ::std::array<LemmaRule, 2> kThird{{{"s", ""}, {"es", ""}}};
+  static const ::std::array<LemmaRule, 4> kPast{{{"ed", "e"}, {"ed", ""}, {"ied", "y"}, {"d", ""}}};
+  static const ::std::array<LemmaRule, 2> kIng{{{"ing", "e"}, {"ing", ""}}};
+  static const ::std::array<LemmaRule, 2> kComp{{{"er", ""}, {"er", "e"}}};
+  static const ::std::array<LemmaRule, 2> kSup{{{"est", ""}, {"est", "e"}}};
+  if (w.ends_with("s") && !w.ends_with("ss") && !w.ends_with("us") && !w.ends_with("is")) {
+    if (apply_rules(t, 1, kPlural, w)) f.plural = true;
+    if (apply_rules(t, 0, kThird, w) || apply_rules(t, 0, kPlural, w)) f.v3sg = true;
+  }
+  if (w.ends_with("ed") && apply_rules(t, 0, kPast, w)) f.vpast = true;
+  if (w.ends_with("ing") && apply_rules(t, 0, kIng, w)) f.ving = true;
+  if (w.ends_with("er") && !f.noun && apply_rules(t, 2, kComp, w)) f.comp = true;
+  if (w.ends_with("est") && apply_rules(t, 2, kSup, w)) f.sup = true;
+  return f;
+}
+
 ::std::string simple_lemma_ascii(::std::string_view token) {
   std::string lower = lower_ascii(token);
   if (lower.empty()) return lower;
@@ -2054,43 +2180,61 @@ void hash_bytes_fnv1a_batch(::std::span<const ::std::string_view> in,
   } else if (lower.size() > 1 && lower.back() == '\'' ) {
     lower.pop_back();
   }
-
-  static const std::array<std::pair<std::string_view, std::string_view>, 16> kIrregular{{
-      {"am", "be"}, {"is", "be"}, {"are", "be"}, {"was", "be"},
-      {"were", "be"}, {"has", "have"}, {"had", "have"}, {"does", "do"},
-      {"did", "do"}, {"done", "do"}, {"children", "child"}, {"men", "man"},
-      {"women", "woman"}, {"mice", "mouse"}, {"geese", "goose"}, {"feet", "foot"},
-  }};
-  for (const auto& [from, to] : kIrregular) {
-    if (lower == from) return std::string(to);
+  for (const char c : lower) {
+    if (!((c >= 'a' && c <= 'z') || c == '-')) return lower;
   }
 
-  if (lower.size() > 5 && lower.ends_with("ies")) {
-    lower.replace(lower.size() - 3, 3, "y");
-    return lower;
+  // Pronouns and auxiliaries: their lemmas are fixed by grammar, not by suffix rules.
+  static const ::std::array<::std::pair<::std::string_view, ::std::string_view>, 26> kClosedClass{{
+      {"am", "be"}, {"is", "be"}, {"are", "be"}, {"was", "be"}, {"were", "be"}, {"been", "be"}, {"being", "be"},
+      {"does", "do"}, {"did", "do"}, {"done", "do"}, {"doing", "do"}, {"has", "have"}, {"had", "have"}, {"having", "have"},
+      {"gets", "get"}, {"got", "get"}, {"me", "i"}, {"him", "he"}, {"us", "we"}, {"them", "they"},
+      {"ca", "can"}, {"wo", "will"}, {"goes", "go"}, {"went", "go"}, {"gone", "go"}, {"going", "go"}}};
+  for (const auto& [from, to] : kClosedClass) {
+    if (lower == from) return ::std::string(to);
   }
-  if (lower.size() > 5 && lower.ends_with("ing")) {
-    lower.resize(lower.size() - 3);
-    if (lower.size() >= 2 && lower.back() == lower[lower.size() - 2]) lower.pop_back();
-    return lower;
+  // Words that end like an inflection but are not one.
+  static const ::std::array<::std::string_view, 24> kUninflected{{
+      "its", "this", "his", "hers", "ours", "yours", "theirs", "whose", "across", "always", "sometimes", "besides",
+      "thus", "plus", "versus", "towards", "afterwards", "perhaps", "yes", "has", "as", "us", "was", "less"}};
+  for (const auto w : kUninflected) {
+    if (lower == w) return lower;
   }
-  if (lower.size() > 4 && lower.ends_with("ed")) {
-    lower.resize(lower.size() - 2);
-    if (lower.size() >= 2 && lower.back() == lower[lower.size() - 2]) lower.pop_back();
-    return lower;
+  if (lower.size() <= 2) return lower;
+
+  const auto& t = lemma_tables();
+  // Irregular forms: a listed irregular inflection wins over every rule (men, axes, better).
+  for (const int pos : {1, 0, 2, 3}) {
+    if (const auto e = t.irregular_of(pos, lower)) return ::std::string(*e);
   }
-  if (lower.size() > 4 && lower.ends_with("es")) {
-    if (lower.ends_with("ches") || lower.ends_with("shes") || lower.ends_with("ses") ||
-        lower.ends_with("xes") || lower.ends_with("zes") || lower.ends_with("oes")) {
-      lower.resize(lower.size() - 2);
-    } else {
-      lower.resize(lower.size() - 1);
-    }
-    return lower;
+  // A -ed or -ing form of a listed verb reduces to that verb (rejected, using).
+  if (lower.ends_with("ed") || lower.ends_with("ing")) {
+    if (const auto v = apply_rules(t, 0, kVerbRules, lower)) return *v;
   }
-  if (lower.size() > 3 && lower.ends_with("s") && !lower.ends_with("ss")) {
-    lower.pop_back();
-    return lower;
+  // A listed plural noun (needs, elements) reduces to its listed singular; the
+  // words that end in s without being plurals are kept (news, series, lens).
+  const bool plural_like = lower.ends_with("s") && !lower.ends_with("ss") && !lower.ends_with("us") && !lower.ends_with("is");
+  if (plural_like && !is_uninflected_s(lower)) {
+    if (const auto n = apply_rules(t, 1, kNounRules, lower)) return *n;
+    if (const auto v = apply_rules(t, 0, kVerbRules, lower)) return *v;
+  }
+  // An -er or -est form of a listed adjective (larger, latest) reduces to it, unless the word is a noun or adverb itself.
+  if ((lower.ends_with("er") || lower.ends_with("est")) && !t.has(1, lower) && !t.has(3, lower)) {
+    if (const auto a = apply_rules(t, 2, kAdjRules, lower)) return *a;
+  }
+  // Any other listed word is already a base form.
+  for (int pos = 0; pos < 4; ++pos) {
+    if (t.has(pos, lower)) return lower;
+  }
+  if (const auto n = apply_rules(t, 1, kNounRules, lower)) return *n;
+  if (const auto v = apply_rules(t, 0, kVerbRules, lower)) return *v;
+  if (const auto a = apply_rules(t, 2, kAdjRules, lower)) return *a;
+  // A word the lists do not know: strip a regular plural ending.
+  if (plural_like && lower.size() > 3 && !is_uninflected_s(lower)) {
+    if (lower.ends_with("ies") && lower.size() > 4) return lower.substr(0, lower.size() - 3) + "y";
+    if (lower.ends_with("sses") || lower.ends_with("xes") || lower.ends_with("ches") || lower.ends_with("shes") || lower.ends_with("zzes"))
+      return lower.substr(0, lower.size() - 2);
+    return lower.substr(0, lower.size() - 1);
   }
   return lower;
 }

@@ -137,6 +137,22 @@ try {
 regex().replace: The expression contained mismatched ( and ).
 ```
 
+## Example 6: Marking Word Boundaries
+
+```cpp
+const auto note = pluss::make_note({"ab cd", "end"});
+std::cout << pluss::note::print(note.regex().replace(R"(\b)", "|")) << "\n";
+```
+
+### Output
+
+```text
+Note(shape=[2], dim=1, numel=2, encoding=utf8)
+["|ab| |cd|", "|end|"]
+```
+
+Every `\b` is replaced, including the one after the last word of the cell.
+
 ## See Also
 
 - [`Note::replace`](../note/replace.md): literal (non-regex) global substitution.

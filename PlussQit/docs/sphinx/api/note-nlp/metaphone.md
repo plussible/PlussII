@@ -9,30 +9,35 @@
 Note Note::NlpAccessor::metaphone() const
 ```
 
-## Reduce Each Word To Its Consonant Skeleton
+## Reduce Each Word To Its Pronunciation Key
 
-`metaphone()` replaces each cell with a compact pronunciation key for
-every word it contains: the first letter, then the remaining consonants with
-vowels and near-silent letters removed. `programming` → `PRGRMNG`. It keeps
-more of a word's shape than the four-character [`soundex`](soundex.md)
-code, so it is a better fuzzy-match key for longer words.
+`metaphone()` replaces each cell with the Metaphone key of every word it
+contains: a string of consonant sounds that words which sound alike share.
+`programming` becomes `PRKRMNK` and `Thompson` becomes `0MPSN` (`0` stands for
+the sound of `th`). The key keeps more of a word than the four-character
+[`soundex`](soundex.md) code, so it is a better fuzzy-match key for longer
+words.
 
 ### The key
 
-Each word is upper-cased and reduced as follows:
+Each word is lowercased and read left to right by the original English
+Metaphone rules:
 
-1. Keep the first letter.
-2. From the rest, drop every vowel (`A E I O U`), every `H`, `W`, and `Y`,
-   and every non-letter.
-3. Drop a consonant that immediately repeats the previous kept letter.
-4. Truncate to at most eight characters.
+1. A word that begins with `kn`, `gn`, `pn` or `wr` drops its first letter;
+   `ae` becomes `E`, `wh` becomes `W`, and an initial `x` becomes `S`.
+2. A doubled letter counts once, except `cc`.
+3. Vowels are kept only at the start of the word. `b` after `m` at the end of
+   a word is silent (`bomb` is `BM`).
+4. Letter groups give one sound: `ph` is `F`, `sh` is `X`, `th` is `0`,
+   `ch` is `X`, `ck` is `K`, `dg` before `e`, `i` or `y` is `J`,
+   `c` before `i`, `e` or `y` is `S`, `tio` and `tia` are `X`, and `gh` before
+   a consonant, or `gn` at the end of a word, is silent.
+5. `h` is kept only before a vowel and not after `c`, `g`, `p`, `s` or `t`;
+   `w` and `y` are kept only before a vowel; `q` is `K`, `v` is `F`, `x` is
+   `KS`, `z` is `S`.
 
-This is a lightweight **consonant-skeleton** key. It is *not* the full
-Metaphone algorithm: it does not apply letter-context rules such as `PH` to
-`F`, `CK` to `K`, or silent `GN`, so `Pfister` keeps both `P` and `F` as
-`PFSTR`. A separate double-Metaphone operation is not exposed because the
-implementation does not produce the alternate key that would make that
-contract meaningfully different.
+The key has no length limit. A separate double-Metaphone operation is not
+exposed.
 
 ### Per cell
 
@@ -60,11 +65,12 @@ std::cout << pluss::note::print(
 
 ```text
 Note(shape=[4], dim=1, numel=4, encoding=utf8)
-["TMPSN", "KNGT", "PRGRMNG", "PFSTR"]
+["0MPSN", "NT", "PRKRMNK", "PFSTR"]
 ```
 
-`Thompson` keeps `T` then `MPSN` (the `H` and both `O`s drop); `knight` keeps
-`K` then `NGT` (`I` drops, and this key does not silence the `K` or `GH`).
+`Thompson` is `0MPSN` (`th` is `0`, the `p` is kept, the `o` drops); `knight`
+is `NT` (the initial `k` and the `gh` are silent); `Pfister` is `PFSTR` (the
+`p` and the `f` are both kept).
 
 ## Example 2: Multi-Word Cells
 
@@ -76,8 +82,28 @@ std::cout << pluss::make_note({"quick brown fox"}).nlp().metaphone() << "\n";
 
 ```text
 Note(shape=[1], dim=1, numel=1, encoding=utf8)
-["QCK BRN FX"]
+["KK BRN FKS"]
 ```
+
+## Example 3: Letter Groups
+
+```cpp
+std::cout << pluss::note::print(
+    pluss::make_note({"phone", "Schmidt", "bridge", "science", "Xavier", "bomb"})
+        .nlp().metaphone())
+    << "\n";
+```
+
+### Output
+
+```text
+Note(shape=[6], dim=1, numel=6, encoding=utf8)
+["FN", "SXMTT", "BRJ", "SSNS", "SFR", "BM"]
+```
+
+`phone` is `FN`, `Schmidt` is `SXMTT`, `bridge` is `BRJ`, `science` is `SSNS`,
+`Xavier` is `SFR` and `bomb` is `BM`: each group of letters gives the sound the
+rules above name.
 
 ## See Also
 

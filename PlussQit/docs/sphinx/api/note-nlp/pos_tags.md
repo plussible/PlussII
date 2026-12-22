@@ -11,9 +11,9 @@ TokenBatch Note::NlpAccessor::pos_tags() const
 
 ## Attach Lightweight Part-Of-Speech Tags
 
-`pos_tags()` word-tokenizes each cell and emits `token/tag` strings. Title-cased tokens receive `NNP`; lowercase `-ing` and `-ed` forms receive `VBG` and `VBD`; remaining tokens receive `NN`.
+`pos_tags()` word-tokenizes each cell and emits `token/tag` strings with Penn Treebank tags (`DT`, `IN`, `NN`, `NNS`, `NNP`, `VB`, `VBD`, `VBG`, `VBN`, `VBP`, `VBZ`, `JJ`, `RB`, `PRP`, `CC`, `TO`, `MD`, `CD` and the other closed-class tags). Closed-class words (determiners, prepositions, pronouns, auxiliaries, conjunctions) come from a fixed lexicon; open-class words take the roles their English word lists and inflections allow, and the words around them choose between the roles (after a determiner a noun, after `to` or a modal a verb, after a form of `have` or `be` a participle). A capital letter that is not the start of a sentence marks a proper noun.
 
-The fixed tagger is a deterministic structural heuristic, not a contextual parser. It is suited to inexpensive feature generation where that limited contract is sufficient.
+The tagger is deterministic and local, with no model file. It chooses from the neighbouring tags alone, so a word whose role depends on the rest of the sentence can take the wrong tag.
 
 The result is a closed `TokenBatch`. `tokens()` is one rank-1 Text Note containing every emitted token in row-major cell order; `offsets()` is a rank-1 Int64 Note of length `receiver.numel() + 1`. Cell `r` owns the half-open token range `[offsets[r], offsets[r + 1])`. Empty cells therefore retain an empty range rather than disappearing. Tokens never cross a cell boundary.
 
@@ -39,7 +39,7 @@ std::cout << "]\n";
 
 ```text
 tokens=Note(shape=[15], dim=1, numel=15, encoding=utf8)
-["Alice/NNP", "visited/VBD", "New/NNP", "York/NNP", "Bob/NNP", "is/NN", "running/VBG", "quickly/NN", "The/NNP", "systems/NN", "were/NN", "tested/VBD", "and/NN", "studies/NN", "improved/VBD"]
+["Alice/NNP", "visited/VBD", "New/NNP", "York/NNP", "Bob/NNP", "is/VBZ", "running/VBG", "quickly/RB", "The/DT", "systems/NNS", "were/VBD", "tested/VBN", "and/CC", "studies/VBZ", "improved/VBN"]
 offsets=[0, 8, 15]
 ```
 
@@ -64,6 +64,40 @@ try {
 ```text
 tokens-defined=false offset0=0
 Bool: rejected
+```
+
+## Example 3: A Full Sentence
+
+Closed-class words, a proper noun mid-sentence, adjectives before a noun, and a verb after a noun.
+
+```cpp
+const auto text = pluss::note::make("The quick brown fox jumps over the lazy dog near Berlin.");
+const auto result = text.nlp().pos_tags();
+for (std::int64_t i = 0; i < result.tokens().numel(); ++i)
+  std::cout << result.tokens().at(i) << (i + 1 < result.tokens().numel() ? " " : "\n");
+```
+
+### Output
+
+```text
+The/DT quick/JJ brown/JJ fox/NN jumps/VBZ over/IN the/DT lazy/JJ dog/NN near/IN Berlin/NNP
+```
+
+## Example 4: The Same Word In Two Roles
+
+`report` is a noun after `The` and a verb after `They`; `lists` is a verb after a noun and `plans` is a plural noun after a verb; `training` after `is` is a participle.
+
+```cpp
+const auto text = pluss::note::make({"The report lists plans.", "They report plans.", "The model is training."});
+const auto result = text.nlp().pos_tags();
+for (std::int64_t i = 0; i < result.tokens().numel(); ++i)
+  std::cout << result.tokens().at(i) << (i + 1 < result.tokens().numel() ? " " : "\n");
+```
+
+### Output
+
+```text
+The/DT report/NN lists/VBZ plans/NNS They/PRP report/VBP plans/NNS The/DT model/NN is/VBZ training/VBG
 ```
 
 ## See Also

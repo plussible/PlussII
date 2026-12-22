@@ -150,6 +150,15 @@ void hash_bytes_fnv1a_batch(::std::span<const ::std::string_view> in,
 // Lightweight ASCII lemma normalization for token-like inputs.
 ::std::string simple_lemma_ascii(::std::string_view token);
 
+// Which parts of speech an English word (lowercase ASCII) can take, from the word lists
+// and inflection rules the lemmatizer uses. A base form sets noun, verb, adj or adv;
+// an inflected form sets the matching plural, v3sg, vpast, ving, comp or sup flag.
+struct WordForms {
+  bool noun = false, plural = false, verb = false, v3sg = false, vpast = false, ving = false;
+  bool adj = false, comp = false, sup = false, adv = false;
+};
+WordForms analyze_word_forms(::std::string_view lower);
+
 struct AsciiTokenTraits {
   bool is_ascii = true;
   bool has_alpha = false;

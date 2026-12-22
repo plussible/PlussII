@@ -45,6 +45,10 @@ Int64 output lane per input cell; it does not allocate or retain the matching
 substrings. That makes it the direct choice when extraction would only be used
 to compute a length.
 
+### Word boundaries
+
+`\b` and `\B` are judged at every position of a cell, including the very end: a cell that ends in a word character has a `\b` there, and a cell that ends in a non-word character has a `\B` there.
+
 ### Matches stay on character boundaries
 
 The pattern is matched over the bytes of the cell, so `\w` and the other
@@ -151,6 +155,28 @@ regex().count: expected Text or Bytes storage
 
 Printed boolean spellings are presentation, not stored text, so the regex
 engine does not reinterpret them as character data.
+
+## Example 6: Word Boundaries At The End Of A Cell
+
+```cpp
+const auto note = pluss::make_note({"ab cd", "ab", "", " "});
+std::cout << pluss::note::print(note.regex().count(R"(\b)")) << "\n";
+std::cout << pluss::note::print(note.regex().count(R"(\B)")) << "\n";
+```
+
+### Output
+
+```text
+Note(shape=[4], dim=1, numel=4, dtype=Int64)
+[4, 2, 0, 0]
+Note(shape=[4], dim=1, numel=4, dtype=Int64)
+[2, 1, 0, 2]
+```
+
+`\b` counts the boundary at the end of a cell that ends in a word character
+(`ab cd` has four), and `\B` counts the positions inside words and between
+non-word characters, including those at the end of a cell; an empty cell has
+neither.
 
 ## See Also
 

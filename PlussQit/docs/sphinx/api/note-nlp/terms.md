@@ -11,7 +11,7 @@ TokenBatch Note::NlpAccessor::terms() const
 
 ## Extract Distinct Content Terms
 
-`terms()` lowercases word-like tokens of at least four bytes, removes the built-in stopword set, and emits the first occurrence of each surviving term independently per cell.
+`terms()` lowercases word-like tokens of at least four bytes, removes the built-in stopword set (the standard 179-word English list), and emits the first occurrence of each surviving term independently per cell.
 
 Use `keywords(count)` when frequency ranking and a result limit are required.
 
@@ -25,7 +25,7 @@ The implementation processes cells independently and preserves their order. Its 
 
 ```cpp
 const auto spans = pluss::note::make({
-    "NASA met @ada about #AI at ada@example.com; see https://example.com. Cost 12.50 [7]. x = \alpha + y.",
+    "NASA met @ada about #AI at ada@example.com; see https://example.com. Cost 12.50 [7]. x = \\alpha + y.",
     "API means application interface. Robust parser terms remain."});
 const auto result = spans.nlp().terms();
 std::cout << "tokens=" << pluss::note::print(result.tokens()) << '\n';
@@ -38,9 +38,9 @@ std::cout << "]\n";
 ### Output
 
 ```text
-tokens=Note(shape=[13], dim=1, numel=13, encoding=utf8)
-["nasa", "about", "ada@example.com", "https://example.com", "cost", "alpha", "means", "application", "interface", "robust", "parser", "terms", "remain"]
-offsets=[0, 6, 13]
+tokens=Note(shape=[12], dim=1, numel=12, encoding=utf8)
+["nasa", "ada@example.com", "https://example.com", "cost", "alpha", "means", "application", "interface", "robust", "parser", "terms", "remain"]
+offsets=[0, 5, 12]
 ```
 
 For a `TokenBatch`, the offsets above are part of the result, not display metadata: they are what reconstruct the ragged sequence belonging to each source cell. For a shape-preserving Note, the printed shape confirms that analysis did not reduce or flatten the receiver.
