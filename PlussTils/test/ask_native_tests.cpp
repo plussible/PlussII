@@ -257,6 +257,14 @@ int main() {
     okay &= require(series("root of every element in [4, 9]", ".sqrt()"), "a two-number list after in stays a list");
     okay &= require(series("number of values in [10, 30, 20, 40] that are at most 25", ".le(25"), "at most");
     okay &= require(frame("rank by units from high to low and save as ranked.csv from sales.csv", "sort(false)"), "rank by, save as");
+    okay &= require(series("x^2 - 10 has a root between 3 and 4", "roots::bisect"), "grammar: root, formula first");
+    okay &= require(series("integral from 0 to 3 of x^2", "integ::quadra"), "grammar: integral, bounds first");
+    okay &= require(series("solve for x: x^3 = 8 between 0 and 5", "roots::bisect"), "grammar: the bare unknown is not a formula");
+    okay &= require(series("model dy/dt = 3 - y starting from y(0) = 0 to t = 2", "ode::fluxa"), "grammar: differential equation");
+    okay &= require(series("what is y at t = 2 if dy/dt = -y and y(0) = 1", "ode::fluxa"), "grammar: end time before the equation");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "integrate x^2 from 0 to 3 and plot it"), "grammar: an unknown word declines");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "root of x^2 - 4 and x^2 - 9 between 0 and 5"), "grammar: two formulas decline");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "dy/dt = y^2, y(0) = 1"), "grammar: a differential equation without an end time declines");
     okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
     okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
     okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");

@@ -224,7 +224,7 @@ inline std::optional<std::pair<std::string, std::string>> linear_system(const st
 // operation. A rule matches when every word of the request is accounted for by the rule's phrases, by its choices (such as
 // ascending or descending), or by the small set of words that only frame a request. The order of the words does not matter,
 // and one word the rule does not know declines the request, so a rule never answers a question it has not fully read.
-struct BagHit { std::vector<std::string> numbers, files, columns; std::map<std::string, std::string> chosen; };
+struct BagHit { std::vector<std::string> numbers, files, columns, formulas, numbers_first; std::map<std::string, std::string> chosen; };
 
 inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text, std::size_t lists, std::size_t matrices, bool points) {
   static const std::string num = R"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)";
@@ -246,6 +246,104 @@ inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text,
       named_hit.chosen[key.text()] = got;
       work.replace(hit.position() + hit[1].length(), hit.length() - hit[1].length(), " ");
     }
+  // a differential equation "dy/dt = f(y)" with its starting value "y(0) = a" and the end time: the three are taken out, the rest are words
+  if (bag.get("ode") && bag.get("ode")->scalar == "true") {
+    static const std::regex rate(R"((?:d\s*y\s*/\s*d\s*t|y')\s*=\s*([^,;]*?)(?=\s*(?:,|;|\bwith\b|\band\b|\bstarting\b|\bwhere\b|\bsubject\b|\binitial\b|\bgiven\b|\by\s*\(\s*0\s*\)|$)))", std::regex::icase);
+    std::smatch hit;
+    if (!std::regex_search(work, hit, rate)) return std::nullopt;
+    const auto code = FormulaText(hit[1].str(), "y").code();
+    if (!code) return std::nullopt;
+    named_hit.formulas.push_back(*code);
+    work.replace(hit.position(), hit.length(), " ");
+    static const std::regex start(R"(\by\s*\(\s*0\s*\)\s*=\s*()" + num + R"())", std::regex::icase);
+    if (!std::regex_search(work, hit, start)) return std::nullopt;
+    std::string first = hit[1].str();
+    if (first.find_first_of(".eE") == std::string::npos) first += ".0";
+    work.replace(hit.position(), hit.length(), " ");
+    static const std::regex finish(R"((?:(?:up\s+to|until|to|through|for|at|after)\s+(?:t\s*=?\s*)?|\bt\s*=\s*)()" + num + R"())", std::regex::icase);
+    std::smatch last;
+    bool found = false;
+    for (auto it = std::sregex_iterator(work.begin(), work.end(), finish); it != std::sregex_iterator(); ++it) { last = *it; found = true; }
+    if (!found) return std::nullopt;
+    std::string end = last[1].str();
+    if (end.find_first_of(".eE") == std::string::npos) end += ".0";
+    work.replace(last.position(), last.length(), " ");
+    work = std::regex_replace(work, std::regex(R"(\bt\b)"), " ");
+    named_hit.numbers_first = {first, end};
+  }
+  // a formula such as "x^2 - 9" or "x^2 = 16" is a run of words made only of the variable, numbers, operators and the known functions
+  const std::size_t formula_runs = bag.get("formula") ? static_cast<std::size_t>(std::strtoul(bag.get("formula")->scalar.c_str(), nullptr, 10)) : 0;
+  if (formula_runs) {
+    const std::string variable = value(bag, "variable").empty() ? "x" : value(bag, "variable");
+    struct Word { std::size_t begin, end; std::string text; bool formula; bool brk; };
+    std::vector<Word> words;
+    for (std::size_t i = 0; i < work.size();) {
+      while (i < work.size() && std::isspace(static_cast<unsigned char>(work[i]))) ++i;
+      std::size_t j = i;
+      while (j < work.size() && !std::isspace(static_cast<unsigned char>(work[j]))) ++j;
+      if (j > i) {
+        std::string text = work.substr(i, j - i);
+        std::size_t end = j;
+        while (!text.empty() && (text.back() == ',' || text.back() == ';' || text.back() == ':' || text.back() == '?' || text.back() == '!')) { text.pop_back(); --end; }
+        words.push_back({i, end, text, false, end != j});
+      }
+      i = j;
+    }
+    for (auto& word : words) {
+      std::string rest = word.text;
+      if (rest.empty() || rest[0] == '#') continue;
+      static const std::regex functions(R"((?:sin|cos|tan|exp|log|sqrt|abs|tanh)\()");
+      rest = std::regex_replace(rest, functions, "(");
+      for (std::size_t at; (at = rest.find("pi")) != std::string::npos;) rest.erase(at, 2);
+      std::string cleaned;
+      for (char c : rest) if (c != variable[0]) cleaned += c;
+      word.formula = !cleaned.empty() || rest.size() < word.text.size() || word.text == variable;
+      for (char c : cleaned) if (std::string("0123456789.+-*/^()=").find(c) == std::string::npos) word.formula = false;
+      if (word.text == "-" || word.text == "+") word.formula = true;
+    }
+    struct Run { std::size_t first, last; bool real; };
+    std::vector<Run> runs;
+    for (std::size_t i = 0; i < words.size();) {
+      if (!words[i].formula) { ++i; continue; }
+      std::size_t j = i;
+      while (j + 1 < words.size() && words[j + 1].formula && !words[j].brk) ++j;
+      std::string joined;
+      for (std::size_t k = i; k <= j; ++k) joined += words[k].text + (k < j ? " " : "");
+      const bool real = joined.find(variable) != std::string::npos || joined.find('^') != std::string::npos || joined.find('(') != std::string::npos;
+      if (real) runs.push_back({i, j, true});
+      i = j + 1;
+    }
+    std::vector<Run> kept;
+    for (const auto& run : runs) {
+      std::string joined;
+      for (std::size_t k = run.first; k <= run.last; ++k) joined += words[k].text + (k < run.last ? " " : "");
+      if (joined != variable) kept.push_back(run);  // "for x": the bare variable names the unknown and is not a formula
+    }
+    if (kept.size() != formula_runs) return std::nullopt;
+    std::string rebuilt;
+    std::size_t at = 0;
+    std::vector<std::pair<std::size_t, std::size_t>> spans;
+    for (const auto& run : runs) spans.emplace_back(words[run.first].begin, words[run.last].end);
+    std::size_t kept_at = 0;
+    for (std::size_t r = 0; r < runs.size(); ++r) {
+      rebuilt += work.substr(at, spans[r].first - at);
+      at = spans[r].second;
+      const bool is_kept = kept_at < kept.size() && kept[kept_at].first == runs[r].first;
+      if (!is_kept) { rebuilt += " "; continue; }
+      ++kept_at;
+      std::string got = work.substr(spans[r].first, spans[r].second - spans[r].first);
+      const auto equals = got.find('=');
+      if (equals != std::string::npos) {
+        if (got.find('=', equals + 1) != std::string::npos) return std::nullopt;
+        got = "(" + got.substr(0, equals) + ") - (" + got.substr(equals + 1) + ")";
+      }
+      const auto code = FormulaText(got, variable).code();
+      if (!code) return std::nullopt;
+      named_hit.formulas.push_back(*code);
+      rebuilt += " #e ";
+    }
+    work = rebuilt + work.substr(at);
+  }
   // tokens: words, the placeholders #l #m #p, numbers
   std::vector<std::string> tokens, original;
   {
@@ -302,7 +400,8 @@ inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text,
       if (!met) return std::nullopt;
     }
   BagHit hit = named_hit;
-  hit.numbers = numbers;
+  hit.numbers = named_hit.numbers_first;
+  hit.numbers.insert(hit.numbers.end(), numbers.begin(), numbers.end());
   if (const Json* choices = bag.get("choices"))
     for (const auto& [name, spec] : choices->object) {
       std::string picked;
@@ -448,6 +547,7 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
       if (!hit) continue;
       numbers = hit->numbers;
       chosen = hit->chosen;
+      formulas = hit->formulas;
     } else {
       const std::string match = value(rule, "match");
       std::vector<char> kinds;

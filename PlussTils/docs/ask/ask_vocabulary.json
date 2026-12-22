@@ -306,6 +306,10 @@
   [
    "\\b(?:arrange|order)\\s+(?=\\[)",
    "sort "
+  ],
+  [
+   "\\b(integrate|integral)([^\\[]*?)\\s+(?:over|on|for x in)\\s*\\[\\s*([+-]?[0-9.]+)\\s*,\\s*([+-]?[0-9.]+)\\s*\\]",
+   "$1$2 from $3 to $4"
   ]
  ]
 }

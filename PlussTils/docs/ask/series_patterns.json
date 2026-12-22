@@ -2631,6 +2631,395 @@
      "signature": "roots::Result roots::bisect(const roots::Fn &f, pluss::Series lo, pluss::Series hi, const roots::Options &options = {});"
     }
    ]
+  },
+  {
+   "rule": "bag_root",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace roots = pluss::subsp::math::roots;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "const roots::Fn f = [&](const Series& x) { return {e1}; };",
+    "const auto result = roots::bisect(f, lit({n1}), lit({n2}));",
+    "std::cout << std::setprecision(12) << \"root = \" << result.root.squeeze().item<double>() << \"\\n\";",
+    "std::cout << \"residual = \" << result.residual.squeeze().item<double>() << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/optim/roots/bisect",
+     "signature": "roots::Result roots::bisect(const roots::Fn &f, pluss::Series lo, pluss::Series hi, const roots::Options &options = {});"
+    }
+   ],
+   "bag": {
+    "formula": 1,
+    "numbers": 2,
+    "required": [
+     [
+      "root",
+      "roots",
+      "zero",
+      "zeros",
+      "solution",
+      "solutions",
+      "solve",
+      "bisect",
+      "bisection",
+      "crosses zero",
+      "equals zero",
+      "where",
+      "find x",
+      "crossing"
+     ]
+    ],
+    "accepted": [
+     "between",
+     "and",
+     "interval",
+     "bisection",
+     "method",
+     "using",
+     "with",
+     "numerical",
+     "numerically",
+     "approximate",
+     "approximately",
+     "for",
+     "equation",
+     "has",
+     "at",
+     "when",
+     "such",
+     "that",
+     "equals",
+     "equal",
+     "does",
+     "on",
+     "in",
+     "over",
+     "from",
+     "to",
+     "its",
+     "lies",
+     "lying",
+     "f",
+     "an",
+     "find",
+     "locate",
+     "located",
+     "bracket",
+     "bracketing",
+     "within",
+     "is",
+     "of",
+     "bisect",
+     "by"
+    ]
+   }
+  },
+  {
+   "rule": "bag_integral",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace integ = pluss::subsp::math::integ;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "integ::IntegrandFn f = [&](const Series& x) { return {e1}; };",
+    "const auto result = integ::quadra(f, {n1}, {n2});",
+    "std::cout << std::setprecision(12) << \"integral = \" << result.value.item<double>() << \"\\n\";",
+    "std::cout << \"converged = \" << (result.converged ? \"yes\" : \"no\") << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/numerics/integ/quadra",
+     "signature": "integ::QuadraResult integ::quadra(const integ::IntegrandFn &fn, double a, double b, const integ::QuadraOptions &options = {});"
+    }
+   ],
+   "bag": {
+    "formula": 1,
+    "numbers": 2,
+    "required": [
+     [
+      "integral",
+      "integrate",
+      "integration",
+      "area",
+      "antiderivative",
+      "definite integral"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "to",
+     "between",
+     "and",
+     "of",
+     "under",
+     "below",
+     "beneath",
+     "curve",
+     "definite",
+     "numerical",
+     "numerically",
+     "over",
+     "with",
+     "respect",
+     "dx",
+     "computing",
+     "evaluate",
+     "evaluated",
+     "limits",
+     "bounded",
+     "by",
+     "graph",
+     "function",
+     "on",
+     "in",
+     "for",
+     "at",
+     "approximate",
+     "approximately"
+    ]
+   }
+  },
+  {
+   "rule": "bag_fit",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace reg = pluss::subsp::stats::regression;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto xs = pluss::make_series({{px}}).to(f64);",
+    "const auto ys = pluss::make_series({{py}}).to(f64);",
+    "const auto fit = reg::ols_fit(ys, xs);",
+    "const auto values = fit.coefficients.items<double>();",
+    "for (std::size_t i = 0; i < values.size(); ++i) std::cout << fit.coefficient_names[i] << \" = \" << values[i] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/regression/least_squares/ols_fit",
+     "signature": "regression::OLSFitResult regression::ols_fit(const Series &y, const Series &x, const regression::OLSOptions &options = {}, Config cfg = {});"
+    }
+   ],
+   "bag": {
+    "points": 1,
+    "required": [
+     [
+      "fit",
+      "regression",
+      "best fit",
+      "least squares",
+      "trend",
+      "trend line",
+      "ols",
+      "fitted line",
+      "regress"
+     ],
+     [
+      "line",
+      "linear",
+      "regression",
+      "fit",
+      "least squares",
+      "ols",
+      "trend"
+     ]
+    ],
+    "accepted": [
+     "of",
+     "best",
+     "through",
+     "to",
+     "a",
+     "linear",
+     "regression",
+     "points",
+     "data",
+     "for",
+     "squares",
+     "least",
+     "line",
+     "find",
+     "compute",
+     "trend",
+     "on",
+     "the",
+     "with",
+     "fitted",
+     "ordinary",
+     "run",
+     "do",
+     "these",
+     "those",
+     "pairs",
+     "coordinates",
+     "given"
+    ]
+   }
+  },
+  {
+   "rule": "bag_det",
+   "lists": 0,
+   "lines": [
+    "const auto a = pluss::make_series({{m1}});",
+    "const auto result = a.linearalg.det();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-linearalg/det",
+     "signature": "Series Series::LinearAlgAccessor::det() const"
+    }
+   ],
+   "bag": {
+    "matrices": 1,
+    "required": [
+     [
+      "determinant",
+      "det"
+     ]
+    ],
+    "accepted": [
+     "of",
+     "matrix",
+     "the"
+    ]
+   }
+  },
+  {
+   "rule": "bag_inverse",
+   "lists": 0,
+   "lines": [
+    "const auto a = pluss::make_series({{m1}});",
+    "const auto result = a.linearalg.inverse();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-linearalg/inverse",
+     "signature": "Series Series::LinearAlgAccessor::inverse() const"
+    }
+   ],
+   "bag": {
+    "matrices": 1,
+    "required": [
+     [
+      "inverse",
+      "invert",
+      "inverted",
+      "inv",
+      "matrix inverse"
+     ]
+    ],
+    "accepted": [
+     "of",
+     "matrix",
+     "the"
+    ]
+   }
+  },
+  {
+   "rule": "bag_ode",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace ode = pluss::subsp::math::ode;",
+    "using pluss::Series;"
+   ],
+   "lines": [
+    "const auto f64 = pluss::ScalarType::Float64;",
+    "const auto lit = [&](double v) { return pluss::make_series({v}).to(f64); };",
+    "const ode::OdeFn rhs = [&](double, const Series& y, const Series&) { return {e1}; };",
+    "ode::OdeOptions options;",
+    "options.steps = 400;",
+    "const auto result = ode::fluxa(rhs, lit({n1}), 0.0, {n2}, pluss::series::undefined(), options);",
+    "std::cout << std::setprecision(12) << \"y(\" << {n2} << \") = \" << result.y_final.squeeze().item<double>() << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/numerics/ode/fluxa",
+     "signature": "ode::OdeResult ode::fluxa(const ode::OdeFn &f, const pluss::Series &y0, double t0, double t1, const pluss::Series &theta = pluss::series::undefined(), const ode::OdeOptions &options = {});"
+    }
+   ],
+   "variable": "y",
+   "bag": {
+    "ode": true,
+    "required": [],
+    "accepted": [
+     "with",
+     "and",
+     "starting",
+     "from",
+     "at",
+     "for",
+     "up",
+     "to",
+     "until",
+     "through",
+     "time",
+     "the",
+     "equation",
+     "differential",
+     "value",
+     "initial",
+     "given",
+     "condition",
+     "where",
+     "subject",
+     "y",
+     "t",
+     "of",
+     "in",
+     "solve",
+     "simulate",
+     "integrate",
+     "evolve",
+     "advance",
+     "run",
+     "model",
+     "step",
+     "compute",
+     "ode",
+     "trajectory",
+     "solution",
+     "find",
+     "if",
+     "when",
+     "given",
+     "at",
+     "after",
+     "its",
+     "is",
+     "value",
+     "evaluate",
+     "predict",
+     "estimate",
+     "numerically",
+     "numerical"
+    ]
+   }
   }
  ]
 }

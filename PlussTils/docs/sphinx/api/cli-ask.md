@@ -108,6 +108,8 @@ Before a request is matched, its opening question frame ("what is", "give me", "
 
 A request that names an operation on a list or a CSV file is also read as the data it names plus words, in any order: "the highest entry in [3, 17, 5]", "[5, 2, 8] sorted with the largest first" and "total units for every city in sales.csv" all work. Every word has to belong to the operation, to its choices (such as ascending or descending) or to the few words that only frame a request; one word that no operation accounts for, a second number the program would not use, or a yes-or-no question makes `pluss ask` decline instead of answering something else.
 
+The same reading covers equations and finance: a formula (such as `x^2 - 9`, or `x^2 = 16` for a root) is found wherever it stands, a differential equation `dy/dt = ...` is read with its `y(0) = ...` and its end time, and numbers named by a word (`spot 50`, `volatility 20%`) are taken from wherever they appear. "x^2 - 10 has a root between 3 and 4", "integral from 0 to 3 of x^2" and "what is y at t = 2 if dy/dt = -y and y(0) = 1" are all programs.
+
 | Kind | Request | Calls it writes |
 |---|---|---|
 | `Series` | `sort [5, 3, 9, 1] in ascending order`, also `descending` | `sort` |
