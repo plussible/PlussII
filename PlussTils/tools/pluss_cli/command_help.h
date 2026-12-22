@@ -33,7 +33,7 @@ SOURCE FILES
   Bind multiple results with let x, y = compute(); and discard unused results with let _, y = compute();
   In out.format, {expression:spec} reads the value from your code: out.format("{name} is {age + 1:>3}")
   passes name and age + 1 for you. Any expression works, with {x=} to print "x=3" and {x:{width}.{prec}f} for
-  computed widths. pluss::note::format("Hello, {name}") binds every name it uses from your code.
+  computed widths.
   Pluss translates them to C++20 in the build cache. A project can list .pls sources in plussmap.toml.
   Do not name the files that only implement a header: for every local header a program includes, the .cpp that
   implements it (beside the header, or at the same place under src/) is compiled and linked for you.
