@@ -139,6 +139,15 @@ int main(int argc, char** argv) {
         judge.save(out + ".judge");
         continue;
       }
+      if (kind == "ice.gather_grad") {
+        Series x = parity::read(s.at("in"));
+        x.tracks_slope_(true);
+        const Series idx = parity::read(s.at("idx"));
+        const Series w = parity::read(s.at("w"));
+        (x.gather(1, idx.reshape({idx.sizes()[0], 1})).reshape({idx.sizes()[0]}) * w).sum().reverse();
+        parity::write(out + ".y.bin", x.sensitivity());
+        continue;
+      }
       if (kind == "ice.agent") {
         // ice.agent obs= actions= hidden= layers= discount= double= sync= seed= epochs= batch= lr= huber= + the five batch files:
         // trains an ActionValueAgent on the transitions (no shuffling, no clipping) and saves it to <out>.agent.
@@ -151,6 +160,7 @@ int main(int argc, char** argv) {
         o.learning_rate = std::stod(s.at("lr"));
         o.shuffle = false;
         o.use_huber = integer(s, "huber", 1) != 0;
+        o.validation.split_ratio = 0.0;
         o.execution.max_epochs = integer(s, "epochs", 1);
         o.execution.grad_clip = {.mode = pluss::nn::optim::GradientClipMode::None};
         o.loop_regularization.early_stopping = false;
@@ -158,6 +168,7 @@ int main(int argc, char** argv) {
                                                   .reward = parity::read(s.at("r")), .next_observation = parity::read(s.at("n")),
                                                   .done = parity::read(s.at("d"))}, o);
         agent.save(out + ".agent");
+        parity::write(out + ".q.bin", agent.predict(parity::read(s.at("o"))));
         continue;
       }
       const Series x = parity::read(s.at("in"));

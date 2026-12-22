@@ -120,12 +120,57 @@ Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batc
 | UNet classes=5 channels=1 width=4 depth=3 input=32x32 | 1.1e-16 | agrees |
 | UNet classes=3 channels=3 width=6 depth=1 input=24x24 | 1.1e-16 | agrees |
 
+## Temporal fusion transformer blocks against pytorch-forecasting
+
+The gated residual network, the gated add-and-norm block and the quantile loss, in float64. pytorch-forecasting's quantile loss is twice the pinball loss, so its value is halved before comparing.
+
+| case | largest difference | verdict |
+|---|---|---|
+| gated residual network width=4 hidden=8 context=0 | 6.1e-16 | agrees |
+| gated residual network width=6 hidden=6 context=0 | 4.4e-16 | agrees |
+| gated residual network width=5 hidden=12 context=3 | 1.7e-16 | agrees |
+| gated residual network width=8 hidden=4 context=8 | 1.9e-16 | agrees |
+| gated add-and-norm width=4 | 4.4e-16 | agrees |
+| gated add-and-norm width=16 | 2.6e-16 | agrees |
+| quantile loss quantiles=[0.1, 0.5, 0.9] (pytorch-forecasting's is twice the pinball loss) | 0 | agrees |
+| quantile loss quantiles=[0.02, 0.25, 0.5, 0.75, 0.98] (pytorch-forecasting's is twice the pinball loss) | 0 | agrees |
+| quantile loss quantiles=[0.5] (pytorch-forecasting's is twice the pinball loss) | 0 | agrees |
+
+
+## TextJudge against torch
+
+A bag of word embeddings (mean of each document's rows), a linear layer, cross-entropy and Adam on the whole data set, trained for K steps from the same starting weights; float32 training, so the tolerance is 2e-5.
+
+| case | largest difference | verdict |
+|---|---|---|
+| 2 labels, width 4, 12 documents, 1 steps at 0.01 | 7.2e-09 | agrees |
+| 2 labels, width 8, 30 documents, 20 steps at 0.01 | 8.0e-07 | agrees |
+| 3 labels, width 6, 25 documents, 10 steps at 0.05 | 1.7e-07 | agrees |
+| 4 labels, width 16, 40 documents, 30 steps at 0.003 | 1.0e-06 | agrees |
+| 3 labels, width 5, 9 documents, 50 steps at 0.02 | 1.1e-06 | agrees |
+
+
+## Action-value agent against a hand-written dueling double-Q step
+
+Dueling network, double-estimate target, target network copied every few updates, Huber or squared loss, Adam; both networks compared after training. Note that Ice holds out 10% of the rows for validation by default (`validation.split_ratio`); the comparison sets it to 0.
+
+| case | largest difference | verdict |
+|---|---|---|
+| obs 4, 3 actions, hidden 8 x 2, discount 0.99, double=1, sync 1000, 1 epochs of batch 40, squared loss | 1.5e-08 | agrees |
+| obs 4, 3 actions, hidden 8 x 2, discount 0.99, double=1, sync 1000, 1 epochs of batch 40, Huber loss | 1.5e-08 | agrees |
+| obs 4, 3 actions, hidden 8 x 1, discount 0.99, double=1, sync 1000, 2 epochs of batch 40, squared loss | 1.5e-08 | agrees |
+| obs 4, 3 actions, hidden 8 x 2, discount 0.99, double=1, sync 4, 3 epochs of batch 8, Huber loss | 6.0e-08 | agrees |
+| obs 5, 2 actions, hidden 6 x 1, discount 0.9, double=0, sync 3, 4 epochs of batch 7, Huber loss | 6.0e-08 | agrees |
+| obs 3, 4 actions, hidden 10 x 3, discount 0.95, double=1, sync 1, 2 epochs of batch 10, squared loss | 3.0e-08 | agrees |
+| obs 6, 5 actions, hidden 12 x 2, discount 0.8, double=0, sync 50, 3 epochs of batch 16, squared loss | 1.3e-07 | agrees |
+| obs 4, 3 actions, hidden 8 x 2, discount 0.99, double=1, sync 2, 6 epochs of batch 5, Huber loss | 3.0e-08 | agrees |
+
+
 ## Not covered yet
 
 | what | how it will be checked |
 |---|---|
-| `ice::models::TextJudge` | to be compared with NodeB's own text model |
-| `ice::models::ActionValueAgent` | the target, loss and update of one learning step, to be recomputed by hand |
-| `ice::models::AutoregressiveForecaster`, `TemporalFusionTransformer` | the forward pass against a composition of NodeK recurrent, attention and gating modules |
+| `ice::models::AutoregressiveForecaster` | teacher-forced training and the free-running forecast against a hand-written LSTM with a Gaussian head in torch |
+| `ice::models::TemporalFusionTransformer` as a whole | only its gating, residual and loss blocks are compared; the variable-selection block (a per-variable network on the raw value, where pytorch-forecasting first applies a linear layer) and the attention (standard multi-head, where pytorch-forecasting shares the value projection across heads) are different designs, so a whole-model comparison needs the weights mapped through a written-out equivalent |
 | Callbacks other than early stopping, `save`/`load` round trips of every model, `DataFrame` standardization | covered by the existing Ice tests but not yet by a differential test |
 | Training on a GPU | this report is a CPU report; the Metal and CUDA runs are reported with the GPU work |
