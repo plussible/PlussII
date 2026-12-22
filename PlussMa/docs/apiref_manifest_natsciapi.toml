@@ -359,3 +359,59 @@ kind = "function"
 family = "natsci/biology/population/demography"
 page = "api/natsci/biology/population/demography/lambda_gradient.md"
 summary = "The derivative of the growth rate with respect to the parameters that build a matrix."
+
+[[family]]
+path = "natsci/biology/population/age_structured"
+page = "api/natsci/biology/population/age_structured.md"
+title = "Age-structured populations"
+maxdepth = 2
+children = ["age_structured/total", "age_structured/births", "age_structured/survivorship", "age_structured/step", "age_structured/simulate", "age_structured/trajectory", "age_structured/euler_lotka"]
+
+[[symbol]]
+qualname = "age::total"
+kind = "function"
+family = "natsci/biology/population/age_structured"
+page = "api/natsci/biology/population/age_structured/total.md"
+summary = "The total population, the integral of the age density."
+
+[[symbol]]
+qualname = "age::births"
+kind = "function"
+family = "natsci/biology/population/age_structured"
+page = "api/natsci/biology/population/age_structured/births.md"
+summary = "The birth rate, the integral of fecundity times density over age."
+
+[[symbol]]
+qualname = "age::survivorship"
+kind = "function"
+family = "natsci/biology/population/age_structured"
+page = "api/natsci/biology/population/age_structured/survivorship.md"
+summary = "The probability of surviving to each age node, `exp(-integral mu da)`."
+
+[[symbol]]
+qualname = "age::step"
+kind = "function"
+family = "natsci/biology/population/age_structured"
+page = "api/natsci/biology/population/age_structured/step.md"
+summary = "Advance an age-structured population by one time step of the grid."
+
+[[symbol]]
+qualname = "age::simulate"
+kind = "function"
+family = "natsci/biology/population/age_structured"
+page = "api/natsci/biology/population/age_structured/simulate.md"
+summary = "Advance an age-structured population a number of steps."
+
+[[symbol]]
+qualname = "age::trajectory"
+kind = "function"
+family = "natsci/biology/population/age_structured"
+page = "api/natsci/biology/population/age_structured/trajectory.md"
+summary = "Advance an age-structured population and keep the density at every step."
+
+[[symbol]]
+qualname = "age::euler_lotka"
+kind = "function"
+family = "natsci/biology/population/age_structured"
+page = "api/natsci/biology/population/age_structured/euler_lotka.md"
+summary = "The intrinsic growth rate, net reproductive rate and stable age density from mortality and fecundity on the age grid."
