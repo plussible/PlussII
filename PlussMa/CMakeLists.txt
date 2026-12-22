@@ -92,7 +92,7 @@ endif()
 if(PLUSSMA_ENABLE_ACTUARIAL)
     add_subdirectory(Actuarial)
 endif()
-if(PLUSSMA_ENABLE_EXAMPLES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples")
+if(PLUSSMA_ENABLE_EXAMPLES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/CMakeLists.txt")
 	add_subdirectory(examples)
 endif()
 

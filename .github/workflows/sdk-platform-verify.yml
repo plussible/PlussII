@@ -50,7 +50,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/validation/') }}
+  cancel-in-progress: true
 
 jobs:
   verify-plussview:
