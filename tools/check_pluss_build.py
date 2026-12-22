@@ -530,6 +530,12 @@ write(wanting, "plussmap.toml", '[project]\nname = "wanting"\n[target.wanting]\n
 r = subprocess.run([PLUSS, "build"], cwd=wanting, env={**ENV, "PLUSS_DEPS": str(TOP / "emptydeps")}, capture_output=True, text=True, errors="replace", timeout=600)
 check("a library missing from PLUSS_DEPS is named up front", r.returncode != 0 and "libabsent.a is not in" in r.stderr, r)
 
+# ---- a .pls file with let declarations ------------------------------------------------------------------------------
+pls = TOP / "pls"
+write(pls, "sum.pls", '#include <iostream>\nint main() {\n    let values = pluss::make_series({1.0, 2.0, 3.0});\n    let total = values.sum();\n    std::cout << total.item<double>() << std::endl;\n}\n')
+r = run("run", "sum.pls", cwd=pls)
+check("a .pls file with let runs", r.returncode == 0 and last_line(r) == "6", r)
+
 # ---- tests: arguments, a file no target names, a file git does not know -----------------------------------------
 given = TOP / "given"
 write(given, "tests/args_test.cpp", '#include <cstring>\nint main(int n, char** v) { return n == 2 && std::strcmp(v[1], "one case") == 0 ? 0 : 1; }\n')
