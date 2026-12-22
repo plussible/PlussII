@@ -141,7 +141,7 @@ class Result:
     convention: str = ""
 
 
-def run(cases, runner, libraries=("torch", "tf"), seed=0):
+def run(cases, runner, libraries=("torch", "tf"), seed=0, device="cpu"):
     """Runs every case through the runner once, then compares with each library that has a reference for it."""
     rng = np.random.default_rng(seed)
     results = []
@@ -193,7 +193,8 @@ def run(cases, runner, libraries=("torch", "tf"), seed=0):
             refs.append(per_lib)
         listing = folder / "cases.txt"
         listing.write_text("\n".join(" ".join(w) for _, w, _ in lines) + "\n")
-        subprocess.run([runner, str(listing)], check=True)
+        import os
+        subprocess.run([runner, str(listing)], check=True, env={**os.environ, "PLUSS_PARITY_DEVICE": device})
         for n, ((case, words, prefix), per_lib) in enumerate(zip(lines, refs)):
             error_file = Path(f"{prefix}.err")
             if all(lib in per_lib and not isinstance(per_lib[lib], Exception) for lib in ("torch", "tf")):
@@ -221,6 +222,11 @@ def run(cases, runner, libraries=("torch", "tf"), seed=0):
                     r.note = "the runner wrote no output for this case (" + case.kind + ")"
                 else:
                     outs, gx, gp = ref
+                    ran_on = Path(f"{prefix}.device").read_text().strip() if Path(f"{prefix}.device").exists() else "?"
+                    if ran_on != device:
+                        r.note = f"ran on {ran_on}, not on {device}"
+                        results.append(r)
+                        continue
                     r.forward = relative(read_array(f"{prefix}.y.bin"), outs[0])
                     for j in range(1, len(outs)):
                         extra = Path(f"{prefix}.y{j}.bin")
@@ -254,11 +260,14 @@ def main(builders, description):
     parser.add_argument("runner")
     parser.add_argument("--json", help="write every result here")
     parser.add_argument("--show", type=int, default=40)
+    parser.add_argument("--device", choices=["cpu", "mps", "cuda"], default="cpu", help="run NodeK on this device; the references stay on the CPU")
     arguments = parser.parse_args()
     cases = []
     for build in builders:
         cases += build()
-    results = run(cases, arguments.runner)
+    if arguments.device == "mps":
+        cases = [c for c in cases if c.dtype != "float64"]  # Metal has no 64-bit floating point
+    results = run(cases, arguments.runner, device=arguments.device)
     if arguments.json:
         Path(arguments.json).write_text(json.dumps([r.__dict__ for r in results], indent=1))
     totals = {}

@@ -102,7 +102,7 @@ std::array<std::int64_t, N> fixed(const Settings& s, const std::string& key, std
   for (std::size_t i = 0; i < N; ++i) out[i] = v.empty() ? fallback : v.size() == 1 ? v[0] : v[i];
   return out;
 }
-inline pluss::Config config_of(const Series& like) { return pluss::Config{}.with_dtype(like.scalar_type()).with_platform(pluss::pCPU); }
+inline pluss::Config config_of(const Series& like) { return pluss::Config{}.with_dtype(like.scalar_type()).with_platform(like.platform()); }
 
 template <class Module>
 std::vector<std::pair<std::string, Series*>> parameter_list(Module& module) {
@@ -121,6 +121,14 @@ std::vector<std::pair<std::string, Series*>> parameter_list(Module& module) {
 #include "kinds_optim.inc"
 
 namespace {
+
+// PLUSS_PARITY_DEVICE=mps|cuda: the inputs and weights are placed on that device before the module is built, so the module, its
+// forward pass and its gradients run there; what is written back is moved to the host.
+pluss::Platform device() {
+  const char* name = std::getenv("PLUSS_PARITY_DEVICE");
+  if (name == nullptr || std::string(name) == "cpu") return pluss::pCPU;
+  return std::string(name) == "mps" ? pluss::pMPS : pluss::pCUDA;
+}
 
 std::vector<std::string> split(const std::string& text, char sep) {
   std::vector<std::string> out;
@@ -151,10 +159,10 @@ int main(int argc, char** argv) {
       const auto handler = modparity::registry().find(kind);
       PLUSS_CHECK(handler != modparity::registry().end(), "unknown kind " + kind);
       std::vector<Series> in;
-      if (s.count("in")) for (const std::string& path : split(s.at("in"), ',')) in.push_back(parity::read(path));
+      if (s.count("in")) for (const std::string& path : split(s.at("in"), ',')) in.push_back(parity::read(path).to(device()));
       std::map<std::string, Series> weights;
       for (const auto& [key, value] : s)
-        if (key.rfind("p.", 0) == 0) weights[key.substr(2)] = parity::read(value);
+        if (key.rfind("p.", 0) == 0) weights[key.substr(2)] = parity::read(value).to(device());
       const bool backward = s.count("sens") != 0;
       if (backward)
         for (Series& x : in)
@@ -164,7 +172,7 @@ int main(int argc, char** argv) {
       // bench=<repetitions>: time the forward and backward pass (two warm-up passes first) and write the median seconds to <out>.time
       if (s.count("bench")) {
         const int reps = std::stoi(s.at("bench"));
-        const Series sensitivity = backward ? parity::read(s.at("sens")) : Series{};
+        const Series sensitivity = backward ? parity::read(s.at("sens")).to(device()) : Series{};
         std::vector<double> seconds, forward_seconds;
         for (int r = -2; r < reps; ++r) {
           const auto start = std::chrono::steady_clock::now();
@@ -184,10 +192,11 @@ int main(int argc, char** argv) {
         continue;
       }
       modparity::Built built = handler->second(c);
+      std::ofstream(out + ".device") << (built.y.platform() == pluss::pCPU ? "cpu" : built.y.platform() == pluss::pMPS ? "mps" : "cuda") << "\n";
       parity::write(out + ".y.bin", built.y);
       for (std::size_t i = 0; i < built.extra.size(); ++i) parity::write(out + ".y" + std::to_string(i + 1) + ".bin", built.extra[i]);
       if (backward) {
-        (built.y * parity::read(s.at("sens"))).sum().reverse();
+        (built.y * parity::read(s.at("sens")).to(device())).sum().reverse();
         for (std::size_t i = 0; i < in.size(); ++i)
           if (in[i].tracks_slope() && in[i].sensitivity().defined())
             parity::write(out + ".gx" + std::to_string(i) + ".bin", in[i].sensitivity());

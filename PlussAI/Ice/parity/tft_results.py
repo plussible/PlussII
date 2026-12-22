@@ -116,6 +116,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runner")
     parser.add_argument("--json")
+    parser.add_argument("--device", default="cpu", choices=["cpu", "mps", "cuda"], help="train Ice on this device (pytorch-forecasting stays on the CPU)")
     parser.add_argument("--seeds", type=int, default=3)
     parser.add_argument("--rows", type=int, default=3000)
     parser.add_argument("--epochs", type=int, default=30)
@@ -131,16 +132,18 @@ def main():
                 ice_files(w, folder, tag)
             line = (f"ice.tft enc_len={E} dec_len={H} hidden={hidden} heads={heads} epochs={a.epochs} batch={batch} lr={lr} seed={seed} "
                     f"s={folder}/s.bin e={folder}/e.bin d={folder}/d.bin t={folder}/t.bin vs={folder}/vs.bin ve={folder}/ve.bin "
-                    f"vd={folder}/vd.bin vt={folder}/vt.bin ts={folder}/ts.bin te={folder}/te.bin td={folder}/td.bin out={folder}/run")
+                    f"vd={folder}/vd.bin vt={folder}/vt.bin ts={folder}/ts.bin te={folder}/te.bin td={folder}/td.bin out={folder}/run device={a.device}")
             (folder / "cases.txt").write_text(line + "\n")
             subprocess.run([a.runner, str(folder / "cases.txt")], check=True)
+            ran_on = (folder / "run.device").read_text().strip()
+            assert ran_on == a.device, f"ran on {ran_on}"
             ice = read_array(folder / "run.q.bin").astype(np.float64)
             attn = read_array(folder / "run.attn.bin") if (folder / "run.attn.bin").exists() else None
         ref = train_reference(train, val, test, seed, a.epochs, batch, lr, hidden, heads).astype(np.float64)
         flat = np.quantile(train["target"], QUANTILES)
         floor = np.broadcast_to(flat, (len(test["level"]), H, 3)).copy()
         truth = test["mean"][:, :, None] + test["sigma"][:, :, None] * Z
-        row = {"seed": seed, "rows": a.rows, "epochs": a.epochs,
+        row = {"device": a.device, "seed": seed, "rows": a.rows, "epochs": a.epochs,
                "attention_sums_to_one": None if attn is None else float(np.abs(attn.sum(-1) - 1).max()),
                "ice": summary(ice, test), "pytorch_forecasting": summary(ref, test), "floor": summary(floor, test), "truth": summary(truth, test)}
         results.append(row)

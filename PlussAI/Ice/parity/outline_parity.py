@@ -27,7 +27,8 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "NodeK" / "parity" / "modules"))
 from framework import read_array, write_array  # noqa: E402
 
-TOLERANCE = 5e-5  # float32 training
+TOLERANCE = 5e-5  # float32 training on the CPU
+GPU_TOLERANCE = 5e-4  # float32 training on a GPU, whose sums add in another order
 
 
 def read_weights(path):
@@ -59,6 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runner")
     parser.add_argument("--json")
+    parser.add_argument("--device", default="cpu", choices=["cpu", "mps", "cuda"], help="train Ice on this device; the reference stays on the CPU")
     parser.add_argument("--keep", help="a folder to leave the files in")
     a = parser.parse_args()
     rng = np.random.default_rng(1)
@@ -101,6 +103,8 @@ def main():
                           f"{tr} training and {va} validation rows",
                           dict(n=n, f=f, w=w, epochs=epochs, batch=4, lr=lr, x=x, y=y, xv=xv, yv=yv, xt=xt, patience=patience, min_delta=min_delta, restore=restore)))
         (folder / "cases.txt").write_text("\n".join(lines) + "\n")
+        import os
+        (folder / "cases.txt").write_text("\n".join(l + f" device={a.device}" for l in lines) + "\n")
         subprocess.run([a.runner, str(folder / "cases.txt")], check=True)
 
         results = []
@@ -109,6 +113,8 @@ def main():
             row = {"model": name, "ok": False, "output": None, "stages": None, "note": ""}
             try:
                 tag = "f" if kind == "frame" else "s"
+                tol = TOLERANCE if a.device == "cpu" else GPU_TOLERANCE
+                ran_on = (folder / f"{tag}train{n}.device").read_text().strip()
                 m = net(c["f"], c["w"], read_weights(f"{folder}/{tag}init{n}.model"))
                 opt = torch.optim.Adam(m.parameters(), lr=c["lr"])
                 x, y, xt = (torch.from_numpy(c[k]) for k in ("x", "y", "xt"))
@@ -132,7 +138,7 @@ def main():
                     d_w = gap(got, flat(m))
                     d_load = float(np.max(np.abs(read_array(folder / f"ftrain{n}.pred.bin") - read_array(folder / f"ftrain{n}.loaded.bin"))))
                     row["output"], row["stages"] = max(d_w, d_pred), max(d_stats, d_load)
-                    row["ok"] = max(d_w, d_pred, d_stats) <= TOLERANCE and d_load == 0.0
+                    row["ok"] = max(d_w, d_pred, d_stats) <= tol and d_load <= (0.0 if a.device == "cpu" else 1e-6) and ran_on == a.device
                     row["note"] = f"weights {d_w:.1e}, prediction {d_pred:.1e}, saved statistics {d_stats:.1e}, reloaded {d_load:.1e}"
                 else:
                     xv, yv = torch.from_numpy(c["xv"]), torch.from_numpy(c["yv"])
@@ -165,7 +171,7 @@ def main():
                     d_w = gap(got, flat(m))
                     d_load = float(np.max(np.abs(read_array(folder / f"strain{n}.pred.bin") - read_array(folder / f"strain{n}.loaded.bin"))))
                     row["output"], row["stages"] = max(d_w, d_pred), max(d_val, d_load)
-                    row["ok"] = epochs_run == len(vals) and max(d_w, d_pred, d_val) <= TOLERANCE and d_load == 0.0 and epochs_run < c["epochs"]
+                    row["ok"] = epochs_run == len(vals) and max(d_w, d_pred, d_val) <= tol and d_load <= (0.0 if a.device == "cpu" else 1e-6) and ran_on == a.device and epochs_run < c["epochs"]
                     row["note"] = (f"epochs run {epochs_run} (reference {len(vals)}, limit {c['epochs']}), weights {d_w:.1e}, "
                                    f"validation losses {d_val:.1e}, reloaded {d_load:.1e}")
             except Exception as e:  # noqa: BLE001

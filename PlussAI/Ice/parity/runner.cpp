@@ -141,6 +141,11 @@ int main(int argc, char** argv) {
         o.loss = ice::LossKind::MSE;
         o.execution.max_epochs = integer(s, "epochs", 1);
         o.execution.grad_clip = {.mode = pluss::nn::optim::GradientClipMode::None};
+        const auto platform = [&] {
+          const std::string d = s.count("device") ? s.at("device") : "cpu";
+          return d == "cpu" ? ice::TrainPlatform::CPU : ice::TrainPlatform::GPU;  // GPU is CUDA where there is one, else Metal
+        }();
+        o.execution.platform = platform;
         Series pred;
         if (s.at("mode") == "frame") {
           o.validation.split_ratio = 0.0;
@@ -174,6 +179,7 @@ int main(int argc, char** argv) {
           again.load(out + ".model");
           parity::write(out + ".loaded.bin", again.infer(xt));
         }
+        std::ofstream(out + ".device") << (pred.platform() == pluss::pCPU ? "cpu" : pred.platform() == pluss::pMPS ? "mps" : "cuda") << "\n";
         parity::write(out + ".pred.bin", pred);
         std::ofstream(out + ".epochs") << model.training_report().epochs.size() << "\n";
         std::ofstream val(out + ".val");
@@ -203,9 +209,15 @@ int main(int argc, char** argv) {
         o.learning_rate = std::stod(s.at("lr"));
         o.seed = static_cast<std::uint64_t>(integer(s, "seed", 0));
         o.execution.max_epochs = integer(s, "epochs", 30);
+        const auto platform = [&] {
+          const std::string d = s.count("device") ? s.at("device") : "cpu";
+          return d == "cpu" ? ice::TrainPlatform::CPU : ice::TrainPlatform::GPU;  // GPU is CUDA where there is one, else Metal
+        }();
+        o.execution.platform = platform;
         o.validation.split_ratio = 0.0;
         model.learn(batch_of("s", "e", "d", "t"), batch_of("vs", "ve", "vd", "vt"), o);
         const auto forecast = model.predict(batch_of("ts", "te", "td", nullptr));
+        std::ofstream(out + ".device") << (forecast.quantiles.platform() == pluss::pCPU ? "cpu" : forecast.quantiles.platform() == pluss::pMPS ? "mps" : "cuda") << "\n";
         parity::write(out + ".q.bin", forecast.quantiles);
         if (forecast.attention_weights.defined()) parity::write(out + ".attn.bin", forecast.attention_weights);
         continue;

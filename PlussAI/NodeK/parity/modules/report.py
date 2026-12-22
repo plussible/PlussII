@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Writes the NodeK parity report (Markdown) from the results module_parity.py saved with --json.
 
-    python report.py results.json ../../../reports/NODEK_PARITY.md [bench.json [spatial.json]]
+    python report.py results.json ../../../reports/NODEK_PARITY.md [bench.json [spatial.json [device:modules.json:spatial.json,...]]]
 
 Every number in the tables comes from the results file; the prose around them is in this file.
 """
@@ -98,24 +98,31 @@ def performance(bench):
     return "\n".join(out)
 
 
+def spatial_names():
+    return {k: v[0] for k, v in SPATIAL_NOTES.items()}
+
+
+SPATIAL_NOTES = {
+    "interpolate": ("`interpolate`", "nearest, nearest-exact, bilinear and bicubic resizing, with and without `align_corners` and `antialias`; up, down and mixed sizes; float32, float64 and uint8"),
+    "pad": ("`pad`", "constant, reflect, replicate and circular padding, with positive and negative amounts"),
+    "max_pool": ("max pooling", "kernels, strides, padding, dilation and ceil mode, with ties"),
+    "avg_pool": ("average pooling", "padding counted or not in the divisor, ceil mode, an explicit divisor, and TensorFlow's SAME padding"),
+    "adaptive_pool": ("adaptive pooling", "output sizes that do and do not divide the input"),
+    "conv": ("`conv2d`, value and input gradient", "strides, padding, dilation, groups and SAME padding"),
+    "conv_weight": ("`conv2d`, weight gradient", "the same settings"),
+    "conv_bias": ("`conv2d`, bias gradient", "the same settings"),
+    "transpose": ("`conv_transpose2d`, value and input gradient", "strides, padding, output padding, dilation and groups"),
+    "transpose_weight": ("`conv_transpose2d`, weight gradient", "the same settings"),
+    "group_norm": ("`group_norm`", "1, several and every channel as the group count, on 2-, 3- and 4-dimensional inputs"),
+    "batch_norm": ("`batch_norm`, training", "batch statistics"),
+    "batch_eval": ("`batch_norm`, evaluation", "stored running statistics"),
+    "grid_sample": ("`grid_sample`", "bilinear and nearest sampling, zeros and border padding, `align_corners`"),
+    "grid_points": ("`grid_sample`, gradient with respect to the sampling points", "bilinear sampling, zeros and border padding, `align_corners`"),
+}
+
+
 def spatial_section(data):
-    notes = {
-        "interpolate": ("`interpolate`", "nearest, nearest-exact, bilinear and bicubic resizing, with and without `align_corners` and `antialias`; up, down and mixed sizes; float32, float64 and uint8"),
-        "pad": ("`pad`", "constant, reflect, replicate and circular padding, with positive and negative amounts"),
-        "max_pool": ("max pooling", "kernels, strides, padding, dilation and ceil mode, with ties"),
-        "avg_pool": ("average pooling", "padding counted or not in the divisor, ceil mode, an explicit divisor, and TensorFlow's SAME padding"),
-        "adaptive_pool": ("adaptive pooling", "output sizes that do and do not divide the input"),
-        "conv": ("`conv2d`, value and input gradient", "strides, padding, dilation, groups and SAME padding"),
-        "conv_weight": ("`conv2d`, weight gradient", "the same settings"),
-        "conv_bias": ("`conv2d`, bias gradient", "the same settings"),
-        "transpose": ("`conv_transpose2d`, value and input gradient", "strides, padding, output padding, dilation and groups"),
-        "transpose_weight": ("`conv_transpose2d`, weight gradient", "the same settings"),
-        "group_norm": ("`group_norm`", "1, several and every channel as the group count, on 2-, 3- and 4-dimensional inputs"),
-        "batch_norm": ("`batch_norm`, training", "batch statistics"),
-        "batch_eval": ("`batch_norm`, evaluation", "stored running statistics"),
-        "grid_sample": ("`grid_sample`", "bilinear and nearest sampling, zeros and border padding, `align_corners`"),
-        "grid_points": ("`grid_sample`, gradient with respect to the sampling points", "bilinear sampling, zeros and border padding, `align_corners`"),
-    }
+    notes = SPATIAL_NOTES
     out = ["### Spatial functions\n"]
     out.append("The functions that work on images are checked one case at a time against torch's: each case compares the value and the gradient "
                "with respect to every input, in the dtype it names, on the CPU. @@REF[spatial] counts agreeing cases, not differences; "
@@ -133,14 +140,51 @@ def spatial_section(data):
     return "\n".join(out)
 
 
-def build(results, findings, versions, bench=None, spatial=None):
+def gpu_section(device, label, results, spatial):
+    """The same comparisons run with NodeK on a GPU (the references stay on the CPU), float32 only."""
+    out = [f"### {label}\n"]
+    out.append(f"The module, loss and optimizer cases of the tables above are run again with NodeK's modules, inputs and parameters on the "
+               f"{label} GPU ({device}) and compared with the same torch results computed on the CPU. {'Metal has no 64-bit floating point, so only the float32 cases are run. ' if device == 'mps' else ''}"
+               f"The runner records the device each result was computed on and a case that ran anywhere else does not count. The same tolerance "
+               f"as on the CPU is used (1e-4 relative for float32), which a GPU meets because the sums it forms differ from the CPU's only in "
+               f"the last few digits. @@REF[gpu_{device}] counts the cases and @@REF[gpu_{device}_spatial] the image functions.\n")
+    out.append(f"@@TABLE[gpu_{device}] Accuracy: NodeK on {label} against torch on the CPU, by family\n")
+    out.append("| family | comparisons | agree with torch | worst difference |")
+    out.append("|---|---|---|---|")
+    families = OrderedDict()
+    for r in results:
+        if r["library"] == "torch":
+            families.setdefault(r["family"], []).append(r)
+    total = [0, 0]
+    for family, rows in families.items():
+        ok = sum(r["ok"] for r in rows)
+        gaps = [v for r in rows for v in (r["forward"], r["input_grad"], r["param_grad"]) if v is not None]
+        out.append(f"| {family} | {len(rows)} | {ok} / {len(rows)} | {fmt(max(gaps) if gaps else None)} |")
+        total[0] += ok
+        total[1] += len(rows)
+    out.append(f"\nIn all, {total[0]} of {total[1]} comparisons agree.\n")
+    if spatial is not None:
+        out.append(f"@@TABLE[gpu_{device}_spatial] Accuracy: spatial functions on {label} against torch on the CPU, agreeing cases\n")
+        out.append("| function | cases | agree with torch |")
+        out.append("|---|---|---|")
+        names = spatial_names()
+        t = [0, 0]
+        for group, (agreed, count) in spatial["totals"].items():
+            out.append(f"| {names.get(group, group)} | {count} | {agreed} / {count} |")
+            t[0] += agreed
+            t[1] += count
+        out.append(f"\nIn all, {t[0]} of {t[1]} cases agree. The float64 cases are left out because Metal has no 64-bit floating point.\n")
+    return "\n".join(out)
+
+
+def build(results, findings, versions, bench=None, spatial=None, gpus=()):
     out = [INTRO.format(**versions)]
     families = OrderedDict()
     for r in results:
         families.setdefault(r["family"], []).append(r)
 
     out.append("## Accuracy\n")
-    out.append("Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. @@REF[summary] counts the comparisons for each family, @@REF[fixed] lists what the comparison found and fixed, the family tables after them (from @@REF[activation] to @@REF[optimizer]) give the numbers case by case, and @@REF[spatial] counts the image functions.\n")
+    out.append("Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. @@REF[summary] counts the comparisons for each family, @@REF[fixed] lists what the comparison found and fixed, the family tables after them (from @@REF[activation] to @@REF[optimizer]) give the numbers case by case, @@REF[spatial] counts the image functions, and the GPU part after them repeats the comparisons with NodeK on a GPU.\n")
     out.append("### Summary\n")
     out.append("@@TABLE[summary] Accuracy: agreement with torch and TensorFlow, by family\n")
     out.append("| family | comparisons | agree with torch | agree with TensorFlow | differ from TensorFlow by convention | torch ~ TF agree | worst difference vs torch |")
@@ -196,6 +240,8 @@ def build(results, findings, versions, bench=None, spatial=None):
         out.append("")
     if spatial is not None:
         out.append(spatial_section(spatial))
+    for device, label, res, sp in gpus:
+        out.append(gpu_section(device, label, res, sp))
     if bench is not None:
         out.append(performance(bench))
     return "\n".join(out)
@@ -211,6 +257,11 @@ if __name__ == "__main__":
     versions = {"torch": torch.__version__.split("+")[0], "tf": tensorflow.__version__, "numpy": numpy.__version__}
     bench = json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv) > 3 else None
     spatial = json.loads(Path(sys.argv[4]).read_text()) if len(sys.argv) > 4 else None
+    labels = {"mps": "Metal (MPS)", "cuda": "CUDA"}
+    gpus = []
+    for spec in (sys.argv[5].split(",") if len(sys.argv) > 5 else []):  # device:modules.json:spatial.json
+        device, modules, image = (spec.split(":") + [None])[:3]
+        gpus.append((device, labels[device], json.loads(Path(modules).read_text()), json.loads(Path(image).read_text()) if image else None))
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "parity"))
     from tables import number_tables
-    Path(sys.argv[2]).write_text(number_tables(build(results, FINDINGS, versions, bench, spatial)))
+    Path(sys.argv[2]).write_text(number_tables(build(results, FINDINGS, versions, bench, spatial, gpus)))

@@ -52,7 +52,7 @@ inline pluss::Series read(const std::string& path) {
 }
 
 inline void write(const std::string& path, const pluss::Series& value) {
-  const pluss::Series x = value.contiguous();
+  const pluss::Series x = value.to(pluss::pCPU).contiguous();
   std::ofstream file(path, std::ios::binary);
   file << name_of(x.scalar_type()) << ' ' << x.dim();
   for (const std::int64_t d : x.sizes()) file << ' ' << d;

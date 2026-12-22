@@ -33,7 +33,7 @@ python3 PlussAI/NodeK/parity/modules/report.py results.json PlussAI/reports/NODE
 
 ## Accuracy
 
-Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. Table 2 counts the comparisons for each family, Table 3 lists what the comparison found and fixed, the family tables after them (from Table 4 to Table 13) give the numbers case by case, and Table 14 counts the image functions.
+Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. Table 2 counts the comparisons for each family, Table 3 lists what the comparison found and fixed, the family tables after them (from Table 4 to Table 13) give the numbers case by case, Table 14 counts the image functions, and the GPU part after them repeats the comparisons with NodeK on a GPU.
 
 ### Summary
 
@@ -779,11 +779,54 @@ The functions that work on images are checked one case at a time against torch's
 
 In all, 1029 of 1029 cases agree.
 
+### Metal (MPS)
+
+The module, loss and optimizer cases of the tables above are run again with NodeK's modules, inputs and parameters on the Metal (MPS) GPU (mps) and compared with the same torch results computed on the CPU. Metal has no 64-bit floating point, so only the float32 cases are run. The runner records the device each result was computed on and a case that ran anywhere else does not count. The same tolerance as on the CPU is used (1e-4 relative for float32), which a GPU meets because the sums it forms differ from the CPU's only in the last few digits. Table 15 counts the cases and Table 16 the image functions.
+
+**Table 15. Accuracy: NodeK on Metal (MPS) against torch on the CPU, by family**
+
+| family | comparisons | agree with torch | worst difference |
+|---|---|---|---|
+| activation | 42 | 42 / 42 | 2.7e-07 |
+| loss | 50 | 50 / 50 | 1.3e-06 |
+| normalization | 16 | 16 / 16 | 1.4e-06 |
+| layers | 7 | 7 / 7 | 0 |
+| pooling | 25 | 25 / 25 | 1.2e-07 |
+| convolution | 20 | 20 / 20 | 3.8e-06 |
+| recurrent | 24 | 24 / 24 | 1.9e-06 |
+| attention | 14 | 14 / 14 | 2.0e-06 |
+| transformer | 30 | 30 / 30 | 5.3e-06 |
+| optimizer | 38 | 38 / 38 | 4.8e-07 |
+
+In all, 266 of 266 comparisons agree.
+
+**Table 16. Accuracy: spatial functions on Metal (MPS) against torch on the CPU, agreeing cases**
+
+| function | cases | agree with torch |
+|---|---|---|
+| `interpolate` | 180 | 180 / 180 |
+| `pad` | 40 | 40 / 40 |
+| max pooling | 66 | 66 / 66 |
+| average pooling | 82 | 82 / 82 |
+| adaptive pooling | 48 | 48 / 48 |
+| `conv2d`, value and input gradient | 32 | 32 / 32 |
+| `conv2d`, weight gradient | 22 | 22 / 22 |
+| `conv2d`, bias gradient | 11 | 11 / 11 |
+| `conv_transpose2d`, value and input gradient | 16 | 16 / 16 |
+| `conv_transpose2d`, weight gradient | 16 | 16 / 16 |
+| `group_norm` | 9 | 9 / 9 |
+| `batch_norm`, training | 4 | 4 / 4 |
+| `batch_norm`, evaluation | 4 | 4 / 4 |
+| `grid_sample` | 32 | 32 / 32 |
+| `grid_sample`, gradient with respect to the sampling points | 16 | 16 / 16 |
+
+In all, 578 of 578 cases agree. The float64 cases are left out because Metal has no 64-bit floating point.
+
 ## Performance
 
-Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 15 has the timings.
+Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 17 has the timings.
 
-**Table 15. Performance: time of one forward and backward call, in milliseconds**
+**Table 17. Performance: time of one forward and backward call, in milliseconds**
 
 | work | NodeK build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |
 |---|---|---|---|---|---|---|

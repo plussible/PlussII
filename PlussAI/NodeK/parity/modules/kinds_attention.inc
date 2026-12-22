@@ -115,7 +115,7 @@ void write_names(const std::string& out, M& m) {
 }
 static const Register r_names("names.all", [](const Case& c) {
   const std::string out = c.s.at("out");
-  const Series like = pluss::series::zeros({1}, pluss::Config{}.with_dtype(pluss::ScalarType::Float64).with_platform(pluss::pCPU));
+  const Series like = pluss::series::zeros({1}, pluss::Config{}.with_dtype(c.in[0].platform() == pluss::pCPU ? pluss::ScalarType::Float64 : pluss::ScalarType::Float32).with_platform(c.in[0].platform()));
   Case k{c.s, const_cast<std::vector<Series>&>(c.in), const_cast<std::map<std::string, Series>&>(c.weights)};
   nn::TransformerEncoderLayerOptions el; el.d_model = 8; el.nhead = 2; el.dim_feedforward = 16; el.dropout = 0.0; el.cfg = config_of(like);
   { nn::TransformerEncoderLayer m(el); write_names(out + ".encoder_layer", m); }

@@ -42,7 +42,7 @@ static const Register r_logsoftmax("act.log_softmax", [](const Case& c) {
   return b;
 });
 static const Register r_prelu("act.prelu", [](const Case& c) {
-  nn::PReLU m(nn::PReLUOptions{integer(c.s, "n", 1), 0.25, pluss::Config{}.with_dtype(c.in[0].scalar_type()).with_platform(pluss::pCPU)});
+  nn::PReLU m(nn::PReLUOptions{integer(c.s, "n", 1), 0.25, pluss::Config{}.with_dtype(c.in[0].scalar_type()).with_platform(c.in[0].platform())});
   load_weights(m, c.weights);
   Built b;
   b.y = m->forward(c.in[0]);
