@@ -7,8 +7,23 @@
   "description": "A custom finite-difference C++ solver for GBM. PlussMa's listed Black-Scholes engines do not expose this particular finite-difference path.",
   "usage": "pluss run main.cpp -- put 100 100 0.05 0 0.2 1 200 200 300",
   "match": {
-    "required": [["american"], ["option"], ["gbm", "geometric", "scholes"], ["finite", "fdm"]],
-    "accepted": ["build", "make", "write", "create", "show", "give", "me", "an", "a", "the", "american", "option", "put", "call", "with", "using", "under", "for", "in", "c", "cpp", "code", "program", "solver", "pricer", "pricing", "value", "price", "via", "by", "on", "gbm", "geometric", "brownian", "motion", "black", "scholes", "finite", "difference", "differences", "fdm", "implicit", "backward", "euler", "please", "reusable", "function", "implementation"]
+    "required": [["american"], ["option"], ["gbm", "geometric", "scholes", "volatility"], ["finite", "fdm"]],
+    "accepted": ["build", "make", "write", "create", "show", "give", "me", "an", "a", "the", "american", "option", "put", "call", "with", "using", "under", "for", "in", "c", "cpp", "code", "program", "solver", "pricer", "pricing", "value", "price", "via", "by", "on", "gbm", "geometric", "brownian", "motion", "black", "scholes", "finite", "difference", "differences", "fdm", "implicit", "backward", "euler", "please", "strike", "spot", "rate", "maturity", "year", "years", "interest", "dividend", "stock", "nodes", "time", "steps", "max", "of", "and", "at", "is", "reusable", "function", "implementation"]
+  },
+  "request": {
+    "program_name": "option",
+    "arguments": [
+      {"name": "call_or_put", "choices": ["put", "call"]},
+      {"name": "spot", "words": ["spot price", "spot"]},
+      {"name": "strike", "words": ["strike price", "strike"]},
+      {"name": "rate", "words": ["interest rate", "rate"]},
+      {"name": "dividend_yield", "words": ["dividend yield", "dividend"], "default": "0"},
+      {"name": "volatility", "words": ["volatility"]},
+      {"name": "maturity", "words": ["maturity"]},
+      {"name": "stock_nodes", "words": ["stock nodes"], "default": "200"},
+      {"name": "time_steps", "words": ["time steps"], "default": "200"},
+      {"name": "stock_max", "words": ["stock max"], "scale": {"of": ["spot", "strike"], "factor": 3}}
+    ]
   },
   "method": "backward Euler on a stock-price grid with upwind drift and projected SOR",
   "inputs": ["call_or_put", "spot", "strike", "rate", "dividend_yield", "volatility", "maturity", "stock_nodes", "time_steps", "stock_max"],

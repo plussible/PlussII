@@ -264,6 +264,12 @@ and links its algorithm references. It does not infer market parameters from the
 as `main.cpp`, pass the option kind, spot, strike, rate, dividend yield, volatility, maturity, grid sizes, and
 maximum stock price at run time. The contract is selected only when the requested method is fully covered. For
 example, asking for a payoff plot as well causes pluss ask to decline code composition and show relevant docs.
+When the question gives the numbers, the program is written with them already filled in. A contract lists, for each
+argument of its template, the words a number can follow, a default, or a rule from other arguments; for the American
+option, `price an American put option with strike 100 spot 95 rate 0.05 volatility 0.2 maturity 1 year using finite
+differences` gives a program that runs with `put 95 100 0.05 0 0.2 1 200 200 300`, using a dividend yield of 0, 200
+stock nodes, 200 time steps and a stock maximum of three times the larger of spot and strike. A question that leaves out
+spot, strike, rate, volatility or maturity gets the contract and the argument list instead.
 Adding a new reviewed algorithm requires a contract and template in the download; it does not require another
 algorithm-specific branch in the C++ command. Numerical tests compare the bundled solver with reference European
 values and check its early-exercise bounds.

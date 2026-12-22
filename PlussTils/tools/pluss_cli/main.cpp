@@ -2509,6 +2509,7 @@ int command_ask(const std::vector<std::string>& args) {
   if (!search_only && provider.empty()) {
     auto program = pluss_cli::ask::compose_series(prefix, bundled, question);
     if (!program) program = pluss_cli::ask::compose_dataframe(prefix, bundled, question);
+    if (!program) if (auto code = pluss_cli::ask::algorithm_program(prefix, question)) program = pluss_cli::ask::Program{std::move(*code), {}};
     if (!program) {
       auto plotted = pluss_cli::ask::compose_plot(prefix, bundled, question);
       program = std::move(plotted.program);

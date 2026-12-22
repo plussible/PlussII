@@ -142,7 +142,20 @@ int main() {
   }
   const fs::path algorithms = root / "share/pluss/ask/algorithms";
   fs::create_directories(algorithms);
-  std::ofstream(algorithms / "index.json") << R"(["solver.json"])";
+  std::ofstream(algorithms / "index.json") << R"(["solver.json", "stepper.json"])";
+  std::ofstream(algorithms / "stepper.json") << R"contract({
+    "version":2,"id":"stepper","title":"Checked stepper","template":"stepper.cpp",
+    "code_marker":"int main(int argc","description":"A checked workflow that takes its numbers as arguments.",
+    "usage":"pluss run main.cpp -- 1 2","match":{"required":[["newton"]],
+    "accepted":["find","the","a","with","newton","start","starting","from","x","at","step","size","please"]},
+    "request":{"program_name":"stepper","arguments":[
+      {"name":"start","words":["start","starting from x"]},
+      {"name":"size","words":["step size"],"default":"0.5"},
+      {"name":"limit","words":["limit"],"scale":{"of":["start","size"],"factor":3}}]},
+    "inputs":["start"],"preconditions":["start is finite"],"checks":["converges"],
+    "references":["https://plussible.org/docs/qit/api/series/sum"]
+  })contract";
+  std::ofstream(algorithms / "stepper.cpp") << "#include <cstdlib>\nint main(int argc, char** argv) { return argc == 4 ? std::atoi(argv[1]) : 1; }\n";
   std::ofstream(algorithms / "solver.json") << R"contract({
     "version":2,"id":"solver","title":"Checked solver","template":"solver.cpp",
     "code_marker":"int main()","description":"A checked numerical workflow.",
@@ -155,6 +168,15 @@ int main() {
   const auto algorithm = pluss_cli::ask::algorithm_contract_answer(root, "find a root with bisection");
   okay &= require(algorithm && algorithm->find("int main()") != std::string::npos,
                   "render algorithm from contract");
+  {
+    const auto stepped = pluss_cli::ask::algorithm_program(root, "find with newton starting from x = 4, step size 0.25");
+    okay &= require(stepped && stepped->find("int run_request(int argc, char** argv)") != std::string::npos &&
+                    stepped->find("{\"stepper\", \"4\", \"0.25\", \"12\"}") != std::string::npos, "program from a contract with the question's numbers");
+    const auto defaulted = pluss_cli::ask::algorithm_program(root, "find with newton start 2");
+    okay &= require(defaulted && defaulted->find("\"0.5\"") != std::string::npos, "an argument the question leaves out takes its default");
+    okay &= require(!pluss_cli::ask::algorithm_program(root, "find with newton"), "an argument with no default must be given");
+    okay &= require(!pluss_cli::ask::algorithm_program(root, "find a root with bisection"), "a contract without a request gives no program");
+  }
   okay &= require(!pluss_cli::ask::algorithm_contract_answer(root, "find a root with bisection and plot"),
                   "refuse unaccounted algorithm request");
   okay &= require(!pluss_cli::ask::parse_algorithm_contract(R"contract({

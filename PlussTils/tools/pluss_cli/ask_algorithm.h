@@ -6,8 +6,11 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <cstdlib>
 #include <iterator>
+#include <map>
 #include <optional>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -45,6 +48,7 @@ struct AlgorithmContract {
   std::vector<std::set<std::string>> required;
   std::set<std::string> accepted;
   std::vector<std::string> inputs, preconditions, checks, references;
+  std::optional<Json> request;  // how the numbers in a question fill the template's arguments, when it can be run as asked
 };
 
 inline std::optional<AlgorithmContract> parse_algorithm_contract(std::string_view json) {
@@ -114,6 +118,7 @@ inline std::optional<AlgorithmContract> parse_algorithm_contract(std::string_vie
     if (reference.kind != Json::Kind::String || reference.text().rfind("https://", 0) != 0) return std::nullopt;
     contract.references.push_back(reference.text());
   }
+  if (const auto* request = parsed->get("request")) contract.request = *request;
   if (contract.code_marker.empty() || contract.description.empty() || contract.usage.empty()) return std::nullopt;
   return contract;
 }
@@ -124,8 +129,89 @@ inline bool matches_algorithm(const AlgorithmContract& contract, const std::set<
     for (const auto& token : group) found |= words.count(token) != 0;
     if (!found) return false;
   }
-  for (const auto& token : words) if (!contract.accepted.count(token)) return false;
+  for (const auto& token : words) {
+    if (std::all_of(token.begin(), token.end(), [](unsigned char ch) { return std::isdigit(ch) != 0; })) continue;  // the numbers of a request
+    if (!contract.accepted.count(token)) return false;
+  }
   return true;
+}
+
+// The program of a checked algorithm with the numbers of the question filled in, when the contract says how: each argument of
+// its template is a number found after one of its words, one of a few choices, or a default. A question that leaves out an
+// argument with no default is not given a program.
+inline std::optional<std::string> algorithm_program(const fs::path& prefix, const std::string& question) {
+  const fs::path folder = prefix / "share/pluss/ask/algorithms";
+  const auto index = JsonReader(algorithm_file(folder / "index.json")).parse();
+  if (!index || index->kind != Json::Kind::Array || index->array.empty() || index->array.size() > 64) return std::nullopt;
+  const auto words = algorithm_words(question);
+  std::optional<AlgorithmContract> chosen;
+  for (const Json& name : index->array) {
+    if (name.kind != Json::Kind::String || !algorithm_basename(name.text(), ".json")) return std::nullopt;
+    auto contract = parse_algorithm_contract(algorithm_file(folder / name.text()));
+    if (!contract || !contract->request || !matches_algorithm(*contract, words)) continue;
+    if (chosen) return std::nullopt;
+    chosen = std::move(contract);
+  }
+  if (!chosen) return std::nullopt;
+  std::string code = algorithm_file(folder / chosen->code_file);
+  const std::string entry = "int main(int argc, char** argv)";
+  const auto at = code.find(entry);
+  const Json* arguments = chosen->request->get("arguments");
+  if (code.empty() || code.find(chosen->code_marker) == std::string::npos || at == std::string::npos || !arguments ||
+      arguments->kind != Json::Kind::Array || arguments->array.empty() || arguments->array.size() > 32) return std::nullopt;
+  std::string lowered;
+  for (unsigned char ch : question) lowered += static_cast<char>(std::tolower(ch));
+  static const std::string number = R"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?)";
+  std::map<std::string, std::string> given;
+  std::vector<std::string> order;
+  const auto text_of = [](const Json* field) { return field ? field->text() : std::string{}; };
+  for (const Json& argument : arguments->array) {
+    const std::string name = text_of(argument.get("name"));
+    if (name.empty() || given.count(name)) return std::nullopt;
+    order.push_back(name);
+    std::string found;
+    if (const Json* choices = argument.get("choices")) {
+      for (const Json& choice : choices->array) {
+        std::smatch hit;
+        if (std::regex_search(lowered, hit, std::regex("(?:^|[^a-z0-9_])" + choice.text() + "(?:$|[^a-z0-9_])"))) {
+          if (!found.empty()) return std::nullopt;
+          found = choice.text();
+        }
+      }
+    } else if (const Json* spoken = argument.get("words")) {
+      for (const Json& word : spoken->array) {
+        std::smatch hit;
+        const std::regex pattern("(?:^|[^a-z0-9_])" + word.text() + R"((?:\s+(?:of|is|at|=|:))?\s*=?\s*()" + number + ")");
+        if (std::regex_search(lowered, hit, pattern)) { found = hit[1].str(); break; }
+      }
+    }
+    if (found.empty()) found = text_of(argument.get("default"));
+    if (found.empty()) {
+      if (const Json* scale = argument.get("scale")) {
+        double largest = 0.0;
+        const Json* of = scale->get("of");
+        if (!of || of->kind != Json::Kind::Array) return std::nullopt;
+        for (const Json& other : of->array) {
+          const auto earlier = given.find(other.text());
+          if (earlier == given.end()) return std::nullopt;
+          largest = std::max(largest, std::strtod(earlier->second.c_str(), nullptr));
+        }
+        const Json* factor = scale->get("factor");
+        std::ostringstream made;
+        made << largest * (factor ? std::strtod(factor->scalar.c_str(), nullptr) : 1.0);
+        found = made.str();
+      }
+    }
+    if (found.empty()) return std::nullopt;
+    given[name] = found;
+  }
+  const std::string program_name = text_of(chosen->request->get("program_name"));
+  std::ostringstream tail;
+  tail << "\nint main() {\n  const char* arguments[] = {\"" << (program_name.empty() ? "program" : program_name) << "\"";
+  for (const auto& name : order) tail << ", \"" << given[name] << "\"";
+  tail << "};\n  return run_request(" << order.size() + 1 << ", const_cast<char**>(arguments));\n}\n";
+  code.replace(at, entry.size(), "int run_request(int argc, char** argv)");
+  return code + tail.str();
 }
 
 inline std::optional<std::string> algorithm_contract_answer(const fs::path& prefix, const std::string& question) {
