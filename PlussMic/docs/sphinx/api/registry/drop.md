@@ -5,132 +5,260 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::drop(std::string_view key) const
-Registry Registry::drop(std::span<const std::string_view> keys) const
-Registry Registry::drop(std::initializer_list<std::string_view> keys) const
-Registry Registry::drop(const std::vector<std::string>& keys) const
-template <class NameRange>
-Registry Registry::drop(const NameRange& keys) const
+pluss::scribble::Registry pluss::scribble::Registry::drop(std::span<const std::string_view> keys) const
+pluss::scribble::Registry pluss::scribble::Registry::drop(std::initializer_list<std::string_view> keys) const
+pluss::scribble::Registry pluss::scribble::Registry::drop(const std::vector<std::string>& keys) const
+pluss::scribble::Registry pluss::scribble::Registry::drop(const NameRange& keys) const  pluss::detail::with_name_span(keys, [&](auto names)  drop(names); })
+} pluss::scribble::Registry pluss::scribble::Registry::drop(std::string_view key) const
 ```
 
 ## What It Does
 
-Returns a new registry with the named field(s) removed, keeping every other field
-in its original order. The complement of [`tracks(keys)`](tracks.md) — `tracks(keys)`
-keeps only the named fields, `drop(keys)` keeps everything *except* them.
-
-```{important} An unknown key throws — drop() does not silently ignore it
-Every overload validates all requested keys against the registry's fields before
-removing anything: a name that doesn't exist throws `"Registry::drop: unknown key '<name>'"`.
-This is the same fail-fast behavior [`tracks(keys)`](tracks.md) has, and the opposite
-of `has_all()`/`has_any()`, which report missing keys
-as `false` rather than throwing.
-```
+Removes tracks, keeping the others in their order.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-A single field name to remove (single-key overload).
-
-**keys** (`std::span<const std::string_view>` / `std::initializer_list<std::string_view>` / `const std::vector<std::string>&` / any string-view name range)
-
-Multiple field names to remove.
+| Parameter | Meaning |
+|---|---|
+| `field_name, field_names, fields` | The track, or tracks, to remove. |
 
 ## Returns
 
-`Registry`
-    A new registry with the named field(s) removed and every other field
-    preserved in its original order.
+A new `Registry` without those tracks. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Drop a single field.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove one track.
+
+<!-- example: scribble/reference/registry/drop_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200), pluss::make_series(300)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.drop("city");
-for (const auto& key : out.tracks()) std::cout << key << " ";
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-id population
-```
-
-Example 2. Drop several fields at once (initializer-list overload).
-
-```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200), pluss::make_series(300)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
-
-auto out = rg.drop({"population", "city"});
-for (const auto& key : out.tracks()) std::cout << key << " ";
-```
-
-### Output
-
-```text
-id
-```
-
-Example 3. Dropping a field that doesn't exist throws — nothing is removed.
-
-```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1)})},
-});
-
-try {
-  auto out = rg.drop("zzz");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.drop("score") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Registry::drop: unknown key 'zzz'
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Remove several tracks.
+
+<!-- example: scribble/reference/registry/drop_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.drop({"score", "visits"}) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Throws on any unknown key — see the important callout above. This applies to
-  every overload, including passing a container from a variable (as in Example
-  3's single-key form).
-- Preserves the original field order of everything not dropped.
-- Never mutates the receiver — always returns a new `Registry`.
+```text
+========================================================================================================================
+scribble::Registry  fields=0
+states=0
+------------------------------------------------------------------------------------------------------------------------
+field | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A vector of names works the same way.
+
+<!-- example: scribble/reference/registry/drop_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::string_view> gone = {"visits"};
+  std::cout << data.drop(gone) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 4      | [3, 1, 4, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A vector of strings too.
+
+<!-- example: scribble/reference/registry/drop_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::string> gone = {"visits"};
+  std::cout << data.drop(gone) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 4      | [3, 1, 4, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: every name must be a track.
+
+<!-- example: scribble/reference/registry/drop_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.drop("height") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "drop: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+drop: Registry::drop: unknown track 'height'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/drop_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.drop("score") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "drop: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+drop: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::tracks`](tracks.md): the complementary keep-only operation.
-  by *emptiness*, not by name.
-- [`Registry::has`](has.md) / `Registry::has_all`: non-throwing
-  presence checks, useful for validating keys before calling `drop()` if you're
-  unsure they exist.
-- [`Catalog::drop`](../catalog/drop.md): the equivalent operation on the kindle
-  model.
+- [`rename`](rename.md): change names
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="distinct.html">
+  <a class="prev-link" href="div.html">
     <span class="label">Previous</span>
-    <span class="title">distinct</span>
+    <span class="title">div</span>
   </a>
-  <a class="next-link" href="dropinf.html">
+  <a class="next-link" href="drop_duplicates.html">
     <span class="label">Next</span>
-    <span class="title">dropinf</span>
+    <span class="title">drop_duplicates</span>
   </a>
 </div>

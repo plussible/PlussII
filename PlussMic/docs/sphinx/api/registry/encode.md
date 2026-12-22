@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::encode
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,51 +7,313 @@
 ## Signature
 
 ```cpp
-Registry Registry::encode(std::string_view field, pluss::table::EncodeMode mode = pluss::table::EncodeMode::OneHot, const pluss::table::EncodeOptions& options = {})
+pluss::scribble::Registry pluss::scribble::Registry::encode(std::string_view field, pluss::table::EncodeMode mode = pluss::table::EncodeMode::OneHot, const pluss::table::EncodeOptions& options = {}) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Turns a track of text into numbers: one indicator track for every value (`OneHot`), or one track of value numbers (`Ordinal`).
 
 ## Parameters
 
-**field**
+| Parameter | Meaning |
+|---|---|
+| `field` | The track to encode. |
+| `mode` | `OneHot` (default) or `Ordinal`. |
+| `options` | Name prefix, whether to drop the first indicator, whether to sort the values, whether they are ordered. |
 
-Name of the target stream in the catalog.
+### Encode options tracks
 
-**mode**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**options**
-
-Typed loader, renderer, SQL, plotting, or policy options for this overload.
+| Track | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `prefix` | ``std::string`` | `""` | Put before each indicator track name; empty uses the track name and an underscore. |
+| `drop_first` | ``bool`` | `false` | True leaves out the first value's indicator, which the others imply. |
+| `sort_levels` | ``bool`` | `false` | True orders the values before numbering or spreading them. |
+| `ordered` | ``bool`` | `false` | True marks the values as having an order. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`.
 
-## Examples
+## Errors
 
-Example 1. Pass an explicit options object to control the operation.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+One indicator track for every value of the track.
+
+<!-- example: scribble/reference/registry/encode_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.encode();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << sales.encode("q") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=4
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Note   | 4      | [N, N, S, S]
+q_q1  | Series | 4      | [true, false, true, false]
+q_q2  | Series | 4      | [false, true, false, true]
+amt    | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+`Ordinal` replaces the track by the number of its value.
+
+<!-- example: scribble/reference/registry/encode_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << sales.encode("q", pluss::table::EncodeMode::Ordinal) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=3
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Note   | 4      | [N, N, S, S]
+q      | Series | 4      | [0, 1, 0, 1]
+amt    | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A prefix and `drop_first` keep one indicator fewer.
+
+<!-- example: scribble/reference/registry/encode_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  pluss::table::EncodeOptions options;
+  options.prefix = "is";
+  options.drop_first = true;
+  std::cout << sales.encode("q", pluss::table::EncodeMode::OneHot, options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=3
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Note   | 4      | [N, N, S, S]
+isq2  | Series | 4      | [false, true, false, true]
+amt    | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+`sort_levels` numbers the values in sorted order, not first-seen order.
+
+<!-- example: scribble/reference/registry/encode_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"q", Slot(pluss::make_note({"b", "a", "b"}))},
+  });
+  pluss::table::EncodeOptions options;
+  options.sort_levels = true;
+  std::cout << sales.encode("q", pluss::table::EncodeMode::Ordinal, options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+q     | Series | 3      | [1, 0, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+`ordered` marks the numbers as an order; the numbers shown do not change.
+
+<!-- example: scribble/reference/registry/encode_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  pluss::table::EncodeOptions options;
+  options.ordered = true;
+  std::cout << sales.encode("q", pluss::table::EncodeMode::Ordinal, options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=3
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Note   | 4      | [N, N, S, S]
+q      | Series | 4      | [0, 1, 0, 1]
+amt    | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the track must exist.
+
+<!-- example: scribble/reference/registry/encode_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << sales.encode("zzz") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "encode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+encode: Registry::encode: unknown track 'zzz'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/encode_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.encode("q") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "encode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+encode: Registry::encode: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`factor`](factor.md): the numbers and the values as two tracks
+- [`bucketize`](bucketize.md): bins for numbers
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="empty.html">

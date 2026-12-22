@@ -35,6 +35,38 @@ Raises `pluss::Error` when the catalog was declared without a value.
 Change the catalog in place.
 
 <!-- example: kindle/reference/catalog/map__1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.map_([](const pluss::kindle::Stream& s) { return s * 2.0; });
+  std::cout << data << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [6, 2, 8, 2]                                     
+visits                   | Series       | Series[float64]  | 4       | [20, 40, 60, 80]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 2
@@ -42,6 +74,38 @@ Change the catalog in place.
 The call returns the catalog, so it chains.
 
 <!-- example: kindle/reference/catalog/map__2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.map_([](const pluss::kindle::Stream& s) { return s + 1.0; }).map_([](const pluss::kindle::Stream& s) { return s * 2.0; });
+  std::cout << data << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [8, 4, 10, 4]                                    
+visits                   | Series       | Series[float64]  | 4       | [22, 42, 62, 82]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 3
@@ -49,6 +113,30 @@ The call returns the catalog, so it chains.
 An error: a catalog declared without a value cannot be used.
 
 <!-- example: kindle/reference/catalog/map__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  Catalog data;
+  try {
+    data.map_([](const pluss::kindle::Stream& s) { return s; });
+  } catch (const pluss::Error& e) {
+    std::cout << "map_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+map_: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
 <!-- /example -->
 
 ## See Also

@@ -5,92 +5,187 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Registry::save_parquet(std::string_view filepath) const
-void Registry::save_parquet(std::string_view filepath, const pluss::loader::Config& config) const
+void pluss::scribble::Registry::save_parquet(std::string_view filepath) const
+void pluss::scribble::Registry::save_parquet(std::string_view filepath, const pluss::loader::Config& config) const
 ```
 
 ## What It Does
 
-Writes the registry to a `.parquet` file, following the same
-[`kindelize()`](kindelize.md) → `tabelize()` → format-specific writer path as
-[`save_csv()`](save_csv.md).
-
-```{important} Parquet support is an optional build feature (requires Arrow + Parquet C++)
-`save_parquet()` (and [`load_parquet()`](load_parquet.md)) require the library to
-have been built with Apache Arrow and Parquet C++ available. In a build without
-them, `save_parquet()` throws
-`"loader::save_parquet: built without parquet-cpp support (install Arrow + Parquet C++ and reconfigure)"`.
-```
+Writes the registry to a Parquet file, which keeps each track's type.
 
 ## Parameters
 
-**filepath** (`std::string_view`)
-
-The destination `.parquet` file path.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the underlying Parquet writer
-options.
+| Parameter | Meaning |
+|---|---|
+| `filename` | The file to write; an existing file is replaced. |
+| `config` | Writer settings as `pluss::loader::config_from`; without them the defaults. |
 
 ## Returns
 
-`void`
-    Writes the file as a side effect; produces no return value.
+Nothing; the file is written.
 
-## Examples
+## Errors
 
-Example 1. Attempting to save to `.parquet` in a build without Parquet support
-throws — this is the exact message this documentation environment produces, since
-it was built without Arrow/Parquet C++.
+Raises `pluss::Error` when the registry was declared without a value or the file cannot be written.
 
+## Practical Examples
+
+### Example 1
+
+Save a registry, then read it back.
+
+<!-- example: scribble/reference/registry/save_parquet_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-try {
-  rg.save_parquet("cities.parquet");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_parquet("registry_demo.parquet");
+  std::cout << Registry::load_parquet("registry_demo.parquet") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
 
+### Example 2
+
+Tracks of different lengths are saved with their own lengths.
+
+<!-- example: scribble/reference/registry/save_parquet_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_parquet("registry_ragged.parquet");
+  std::cout << Registry::load_parquet("registry_ragged.parquet") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires Apache Arrow + Parquet C++ at build time and every field to be
-  stream-compatible — see the important callout above. Only the throw example above
-  could actually be verified in this documentation environment; the intended call
-  shape otherwise matches [`save_csv()`](save_csv.md).
-- [`save_as()`](save_as.md)`("parquet", filepath)` is equivalent to this method's
-  no-config overload.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The element type is kept as it was: whole-valued decimal data stays float64, where a CSV would read it back as int64.
+
+<!-- example: scribble/reference/registry/save_parquet_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.5, 2.5}))},
+      {"b", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  data.save_parquet("registry_types.parquet");
+  std::cout << Registry::load_parquet("registry_types.parquet").dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  Series<float64>
+1  Series<int64>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be saved.
+
+<!-- example: scribble/reference/registry/save_parquet_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  try {
+    data.save_parquet("registry_none.parquet");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_parquet: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_parquet: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::load_parquet`](load_parquet.md): the read-side counterpart, with the
-  same Arrow/Parquet C++ requirement.
-- [`Registry::save_csv`](save_csv.md): the equivalent saver with no optional build
-  dependency.
-- [`Catalog::save_parquet`](../catalog/save_parquet.md): the equivalent saver on the
-  kindle model.
+- [`load_parquet`](load_parquet.md): read it back
+- [`save_as`](save_as.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save_json.html">
     <span class="label">Previous</span>
     <span class="title">save_json</span>
   </a>
-  <a class="next-link" href="save_txt.html">
+  <a class="next-link" href="save_streams.html">
     <span class="label">Next</span>
-    <span class="title">save_txt</span>
+    <span class="title">save_streams</span>
   </a>
 </div>

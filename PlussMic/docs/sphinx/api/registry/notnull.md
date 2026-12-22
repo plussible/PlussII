@@ -8,69 +8,98 @@
 ## Signature
 
 ```cpp
-Registry Registry::notnull() const
+pluss::scribble::Registry pluss::scribble::Registry::notnull() const
 ```
 
 ## What It Does
 
-The logical complement of [`isnull()`](isnull.md) — returns a new registry where
-every field's values are replaced by a boolean flag for whether each value is
-**not** null, applying [`Slot::notnull()`](../slot/notnull.md) to every field via
-[`map()`](map.md). Works uniformly across every field regardless of its own value
-kind.
+Gives true where a value is present and false where it is missing, for every track.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Registry`
-    A new registry with every field's values replaced by boolean not-null flags,
-    one per original value.
+A new `Registry` of true and false with the same tracks.
 
-## Examples
+## Errors
 
-Example 1. A field with one null value among numeric values.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+True where a value is present.
+
+<!-- example: scribble/reference/registry/notnull_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::scribble::Slot::Value{std::monostate{}}, pluss::make_series(3)})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.notnull();
-std::cout << out.tracks("id").to_json();
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Series[bool]",
-    "Series[bool]",
-    "Series[bool]"
-  ]
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.notnull() << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- `notnull` is `true` for every cell that is not missing, including a `NaN` or an infinity (they are values). Use [`notnan`](notnan.md) / [`notinf`](notinf.md) to ask about those, and see [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- `notnull()` is exactly `isnull()` with every flag inverted.
-- Never throws on a mismatched field kind — unlike [`fillnull()`](fillnull.md).
-- Full per-value semantics documented on [`Slot::notnull`](../slot/notnull.md).
-- Never mutates the receiver — always returns a new `Registry`.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [true, false, true, true]
+visits | Series | 4      | [true, true, true, true]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/notnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.notnull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "notnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+notnull: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::isnull`](isnull.md): the logical complement.
-- [`Registry::invalid`](invalid.md): a related but distinct check.
-- [`Catalog::notnull`](../catalog/notnull.md): the equivalent operation on the
-  kindle model.
+- [`isnull`](isnull.md): the opposite
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="notnan.html">

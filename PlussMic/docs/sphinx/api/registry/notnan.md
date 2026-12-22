@@ -8,226 +8,135 @@
 ## Signature
 
 ```cpp
-Registry Registry::notnan() const
+pluss::scribble::Registry pluss::scribble::Registry::notnan() const
 ```
 
 ## What It Does
 
-Returns a Bool result of the same shape as the input that is `true` wherever a cell does **not** hold a `NaN`. The answer is about the **value** in the cell: a missing cell has no value, so it is never a `NaN` and never infinite.
-
-Three different things can sit in a numeric cell, and PlussMic keeps them apart on purpose:
-
-| A cell can be | It means | Ask about it with |
-|---|---|---|
-| `NULL` | no value was recorded (the validity mask says so) | `isnull`, `notnull`, `dropnull`, `fillnull` |
-| `NaN` | a value that is not a number: `0/0`, `x % 0`, `sqrt(-1)` | `isnan`, `notnan`, `dropnan`, `fillnan` |
-| `+inf` / `-inf` | a value that is unbounded: `5/0`, `log(0)`, overflow | `isinf`, `notinf`, `isposinf`, `isneginf`, `dropinf`, `dropposinf`, `dropneginf`, `fillinf`, `fillposinf`, `fillneginf` |
-| any of the three | not an ordinary number | `invalid`, `dropinvalid`, `fillinvalid` |
-
-`notnan()` answers one precise question. Here is what it says for each kind of cell:
-
-| A cell holding | `notnan()` |
-|---|---|
-| An ordinary number (`1`, `5`) | `true` |
-| `NaN` | `false` |
-| `+inf` | `true` |
-| `-inf` | `true` |
-| `NULL` (missing) | `true` |
-
-`Registry` applies the [`Slot`](../slot/notnan.md) method to every field. The fields of a registry are independent lists, so each is processed on its own and no alignment between fields is assumed.
+Gives true where a value is not NaN, for every track.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Registry`
-    A registry with the same field names, each slot replaced by its Bool slot.
+A new `Registry` of true and false with the same tracks.
 
-## Examples
+## Errors
 
-Example 1. Mark every cell that does **not** hold a `NaN`, in data that holds all four kinds of cell.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+True where a value is not NaN.
+
+<!-- example: scribble/reference/registry/notnan_1.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto x_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto x_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto x = Registry({{"a", x_a}, {"b", x_b}});
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto out = x.notnan();
-std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.notnan() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  true
-1  false
-2  true
-3  true
-4  true
-5  true
-ptype: Series
-
-0  true
-1  false
-2  false
-3  true
-4  true
-5  true
-ptype: Series
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [true, false, true, true]
+visits | Series | 4      | [true, true, true, true]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Position 0 and 5 are ordinary numbers, position 1 is a `NaN`, positions 2 and 3 are `+inf` and `-inf`, and position 4 is `NULL`. For field `a` the answers are [true, false, true, true, true, true]; field `b` has `NaN` at positions 1 and 2 only, so its answers are [true, false, false, true, true, true].
+### Example 2
 
-Example 2. Ask the three questions on the same data, side by side.
+A track that is not numbers gives all true.
 
+<!-- example: scribble/reference/registry/notnan_2.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto x_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto x_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto x = Registry({{"a", x_a}, {"b", x_b}});
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto missing = x.isnull();
-auto asked = x.notnan();
-auto either = x.invalid();
-std::cout << "isnull\n";
-std::cout << missing.tracks("a") << "\n" << missing.tracks("b") << "\n";
-std::cout << "notnan\n";
-std::cout << asked.tracks("a") << "\n" << asked.tracks("b") << "\n";
-std::cout << "invalid\n";
-std::cout << either.tracks("a") << "\n" << either.tracks("b") << "\n";
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"a", "b"}))},
+  });
+  std::cout << data.notnan() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
-
-notnan
-0  true
-1  false
-2  true
-3  true
-4  true
-5  true
-ptype: Series
-
-0  true
-1  false
-2  false
-3  true
-4  true
-5  true
-ptype: Series
-
-invalid
-0  false
-1  true
-2  true
-3  true
-4  true
-5  false
-ptype: Series
-
-0  false
-1  true
-2  true
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 2      | [true, true]
+========================================================================================================================
 ```
+<!-- /example -->
 
-`isnull` is `true` only for the `NULL` position. `notnan` answers the question about a `NaN` and is never `true` for `NULL`. `invalid` is `true` for all three kinds of not-an-ordinary-number at once: `NULL`, `NaN` and the infinities. The three are different questions; none of them is a synonym for another.
+### Example 3
 
-Example 3. Data that cannot hold NaN or infinity: integers give the same answer everywhere.
+An error: a registry declared without a value cannot be used.
 
+<!-- example: scribble/reference/registry/notnan_3.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-auto x_a = Slot({
-    pluss::make_series(std::vector<std::int64_t>{1}), pluss::make_series(std::vector<std::int64_t>{2}), pluss::make_series(std::vector<std::int64_t>{3}),
-    pluss::make_series(std::vector<std::int64_t>{4}), pluss::make_series(std::vector<std::int64_t>{5}), pluss::make_series(std::vector<std::int64_t>{6})});
-auto x_b = Slot({
-    pluss::make_series(std::vector<std::int64_t>{10}), pluss::make_series(std::vector<std::int64_t>{20}), pluss::make_series(std::vector<std::int64_t>{30}),
-    pluss::make_series(std::vector<std::int64_t>{40}), pluss::make_series(std::vector<std::int64_t>{50}), pluss::make_series(std::vector<std::int64_t>{60})});
-auto x = Registry({{"a", x_a}, {"b", x_b}});
+#include <iostream>
 
-auto out = x.notnan();
-std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.notnan() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "notnan: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  true
-1  true
-2  true
-3  true
-4  true
-5  true
-ptype: Series
-
-0  true
-1  true
-2  true
-3  true
-4  true
-5  true
-ptype: Series
+notnan: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-An integer cell is never a `NaN` and never infinite, so `notnan` is `true` for all of them. There is no error and no conversion to a floating type: the question simply has the answer "no".
-
-## Notes
-
-- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- A registry's fields are independent lists (a `Registry` is not a table), so nothing is aligned between them: each field is processed on its own and may end up a different length.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::isnan`](isnan.md)
-- [`Registry::notinf`](notinf.md)
-- [`Registry::notnull`](notnull.md)
-- [`Registry::invalid`](invalid.md)
-- [`Slot::notnan`](../slot/notnan.md): the one-dimensional rule this type delegates to.
+- [`isnan`](isnan.md): the opposite
+- [`isnull`](isnull.md): missing values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="notinf.html">

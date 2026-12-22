@@ -8,79 +8,255 @@
 ## Signature
 
 ```cpp
-RegistryNoteAccessor Registry::nt() const
+RegistryNoteAccessor pluss::scribble::Registry::nt() const
 ```
 
 ## What It Does
 
-The entry point into **text (`Note`) operations** — `nt()` binds every field of
-the current registry and hands back a `RegistryNoteAccessor`, documented in full
-on its own pages (see
-[`RegistryNoteAccessor` API Reference](../../registry_note_accessor_api_reference)):
-case folding (`upper()`, `lower()`, `titlecase()`), trimming (`strip()`,
-`lstrip()`, `rstrip()`), pattern matching (`matches()`, `count()`, `has()`), and
-more.
-
-```{important} nt() always binds every field — scope it by projecting first
-Same pattern as [`cast()`](cast.md): `nt()` takes no `key` argument and always
-operates on every field. To scope text operations to one field, project first:
-`rg.tracks({"city"}).nt().upper()`.
-```
+Starts text processing: trimming, case, length, splitting, matching and replacing, applied to every track. Every track must hold text; select the text tracks first with `tracks` on a mixed registry. The methods of the accessor are listed in its own reference.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`RegistryNoteAccessor`
-    A binder for the current registry's fields — call one of its methods to run
-    a text operation across every bound field.
+A `RegistryNoteAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Uppercase a single, projected field.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Text methods work on every track, which must hold text.
+
+<!-- example: scribble/reference/registry/nt_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.tracks({"city"}).nt().upper();
-auto city = out.tracks("city");
-std::cout << std::get<pluss::Note>(city.at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({" Accra ", "tema", "Ho"}))},
+      {"zone", Slot(pluss::make_note({"South", "South", "North"}))},
+  });
+  std::cout << data.nt().strip() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-ACCRA
+========================================================================================================================
+scribble::Registry  fields=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [Accra, tema, Ho]
+zone  | Note  | 3      | [South, South, North]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Upper case.
+
+<!-- example: scribble/reference/registry/nt_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({" Accra ", "tema", "Ho"}))},
+      {"zone", Slot(pluss::make_note({"South", "South", "North"}))},
+  });
+  std::cout << data.nt().upper() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `nt()` alone does no work — it only binds the registry's fields; call one of
-  the accessor's methods to actually transform text.
-- See the important callout above for scoping to specific fields.
-- The full accessor surface is documented separately — see
-  [`RegistryNoteAccessor` API Reference](../../registry_note_accessor_api_reference).
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [ ACCRA , TEMA, HO]
+zone  | Note  | 3      | [SOUTH, SOUTH, NORTH]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Pick the text tracks first when the registry is mixed.
+
+<!-- example: scribble/reference/registry/nt_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({" Accra ", "tema"}))},
+      {"v", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  std::cout << data.tracks({"city"}).nt().upper() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 2      | [ ACCRA , TEMA]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Length of each cell.
+
+<!-- example: scribble/reference/registry/nt_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({" Accra ", "tema", "Ho"}))},
+      {"zone", Slot(pluss::make_note({"South", "South", "North"}))},
+  });
+  std::cout << data.nt().length() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [7, 4, 2]
+zone  | Series | 3      | [5, 5, 5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/registry/nt_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({" Accra ", "tema"}))},
+      {"v", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  try {
+    std::cout << data.nt().upper() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nt: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nt: Slot::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/nt_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.nt().upper() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nt: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nt: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::tracks`](tracks.md): project down to specific fields before
-  running text operations, per the important callout above.
-- [`Registry::cast`](cast.md) / [`Registry::tl`](tl.md): the sibling entry
-  points for type casting and datetime operations.
-- [`Catalog::nt`](../catalog/nt.md): the equivalent entry point on the kindle
-  model.
+- [`tracks`](tracks.md): select tracks
+- [`clean`](clean.md): tidy a text track
+- [`fieldaxis`](fieldaxis.md): select the text tracks by kind
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="nstate.html">
     <span class="label">Previous</span>
     <span class="title">nstate</span>
   </a>
-  <a class="next-link" href="profiles.html">
+  <a class="next-link" href="observe.html">
     <span class="label">Next</span>
-    <span class="title">profiles</span>
+    <span class="title">observe</span>
   </a>
 </div>

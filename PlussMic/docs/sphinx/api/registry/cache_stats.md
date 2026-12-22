@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::cache_stats
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,41 +7,70 @@
 ## Signature
 
 ```cpp
-std::pair<std::int64_t, std::int64_t> Registry::cache_stats()
+static std::pair<std::int64_t, std::int64_t> pluss::scribble::Registry::cache_stats()
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives the number of times a join reused a prepared right-hand side (hits) and built one (misses) since the program started or the cache was cleared. A join caches only for large non-text tracks, so small joins do not change the counts.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::pair<std::int64_t, std::int64_t>`
-    Value produced by this call.
+A pair: hits, then misses.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Never raises.
 
+## Practical Examples
+
+### Example 1
+
+Joins on large non-text tracks reuse the prepared right side; this counts hits and misses since the program started.
+
+<!-- example: scribble/reference/registry/cache_stats_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.cache_stats();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  pluss::kindle::CatalogJoinSpec spec;
+  spec.left_keys = {"id"};
+  spec.right_keys = {"id"};
+  const auto joined = people.join(scores, spec);
+  const auto [hits, misses] = Registry::cache_stats();
+  std::cout << hits << " " << misses << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0 0
 ```
+<!-- /example -->
 
+## See Also
+
+- [`clear_cache`](clear_cache.md): drop the cache
+- [`join`](join.md): the call that uses it
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="bucketize.html">

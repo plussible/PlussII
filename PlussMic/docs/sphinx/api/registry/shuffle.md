@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::shuffle
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,43 +7,199 @@
 ## Signature
 
 ```cpp
-Registry Registry::shuffle(std::optional<std::uint64_t> random_state = std::nullopt)
+pluss::scribble::Registry pluss::scribble::Registry::shuffle(std::optional<std::uint64_t> random_state = std::nullopt) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Puts the states in random order. All tracks move together, so each state stays whole.
 
 ## Parameters
 
-**random_state**
-
-Optional seed used to make sampling or shuffling reproducible.
+| Parameter | Meaning |
+|---|---|
+| `random_state` | A seed. The same seed gives the same order; without one the order is different each time. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The same states in a random order, the same order for every track.
+
+<!-- example: scribble/reference/registry/shuffle_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.shuffle();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.shuffle(7) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=5
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 5      | [4, 1, 5, ..., 1]
+visits | Series | 5      | [30, 40, 50, ..., 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The same seed always gives the same order.
+
+<!-- example: scribble/reference/registry/shuffle_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << std::boolalpha << data.shuffle(7).equals(data.shuffle(7)) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 3
+
+A different seed, a different order.
+
+<!-- example: scribble/reference/registry/shuffle_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.shuffle(8) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=5
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 5      | [1, 1, 4, ..., 5]
+visits | Series | 5      | [20, 40, 30, ..., 50]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Without a seed the order differs from run to run.
+
+<!-- example: scribble/reference/registry/shuffle_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.shuffle().nstate() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+5
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/shuffle_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.shuffle(7) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shuffle: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shuffle: Registry::shuffle: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`reshuffle`](reshuffle.md): shuffle the tracks instead
+- [`sample`](sample.md): pick states at random
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="shownull.html">

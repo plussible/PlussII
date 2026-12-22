@@ -39,6 +39,32 @@ Raises `pluss::Error` when the catalog was declared without a value.
 Every key to another type.
 
 <!-- example: kindle/reference/catalog/astype_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto converted = data.astype(pluss::codem::ScalarType::Int64);
+  std::cout << converted.dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+ score  Series<int64>
+visits  Series<int64>
+ptype: Note
+```
 <!-- /example -->
 
 ### Example 2
@@ -46,6 +72,32 @@ Every key to another type.
 Chosen keys to chosen types.
 
 <!-- example: kindle/reference/catalog/astype_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto converted = data.astype({{"score", pluss::codem::ScalarType::Int64}});
+  std::cout << converted.dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+ score  Series<int64>
+visits  Series<float64>
+ptype: Note
+```
 <!-- /example -->
 
 ### Example 3
@@ -53,6 +105,36 @@ Chosen keys to chosen types.
 Values are converted, not just relabelled.
 
 <!-- example: kindle/reference/catalog/astype_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.9, 2.1, -0.5}))},
+  });
+  const auto converted = data.astype(pluss::codem::ScalarType::Int64);
+  std::cout << converted << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[int64]    | 3       | [1, 2, 0]                                        
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 4
@@ -60,6 +142,33 @@ Values are converted, not just relabelled.
 An error: a named key must exist.
 
 <!-- example: kindle/reference/catalog/astype_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.astype({{"height", pluss::codem::ScalarType::Int64}}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "astype: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+astype: Catalog::astype: unknown key 'height'
+```
 <!-- /example -->
 
 ### Example 5
@@ -67,6 +176,29 @@ An error: a named key must exist.
 An error: a catalog declared without a value cannot be used.
 
 <!-- example: kindle/reference/catalog/astype_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.astype(pluss::codem::ScalarType::Int64) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "astype: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+astype: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
 <!-- /example -->
 
 ## See Also

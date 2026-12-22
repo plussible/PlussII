@@ -9,6 +9,23 @@ using detail::RegistryAccess;
 
 }  // namespace
 
+Registry Registry::sort(std::string_view field, bool ascending) const {
+  PLUSS_CHECK(defined(), "Registry: undefined handle");
+  PLUSS_CHECK(!field.empty(), "Registry::sort: track cannot be empty");
+  return sort(ascending).by(field).yield();
+}
+
+Registry Registry::sort(const char* field, bool ascending) const { return sort(std::string_view(field), ascending); }
+
+Registry Registry::sort(std::initializer_list<std::string_view> fields, std::initializer_list<bool> ascending) const {
+  PLUSS_CHECK(defined(), "Registry: undefined handle");
+  PLUSS_CHECK(fields.size() == ascending.size(), "Registry::sort: one direction is needed for each track");
+  std::vector<pluss::table::DataFrame::ArrangeSpec> specs;
+  auto direction = ascending.begin();
+  for (const auto field : fields) specs.push_back({std::string(field), *direction++, true});
+  return sort().by(pluss::msharp::RangeView::Of<pluss::table::DataFrame::ArrangeSpec>(specs)).yield();
+}
+
 RegistrySortBuilder Registry::sort(bool ascending, bool nulls_last) const {
   return RegistrySortBuilder(*this, ascending, nulls_last);
 }

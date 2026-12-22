@@ -39,6 +39,37 @@ Raises `pluss::Error` when the catalog was declared without a value.
 Replace one number with another.
 
 <!-- example: kindle/reference/catalog/replace_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.replace(1.0, 99.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 99, 4, 99]                                   
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 2
@@ -46,6 +77,37 @@ Replace one number with another.
 Replace a number with missing.
 
 <!-- example: kindle/reference/catalog/replace_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.replace(1.0, pluss::series::null) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, NULL, 4, NULL]                               
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 3
@@ -53,6 +115,35 @@ Replace a number with missing.
 Replace missing with a number.
 
 <!-- example: kindle/reference/catalog/replace_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"x", Stream(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))},
+  });
+  std::cout << data.replace(pluss::series::null, 0.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [x]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+x                        | Series       | Series[float64]  | 4       | [1, 0, 0, 4]                                     
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 4
@@ -60,6 +151,38 @@ Replace missing with a number.
 Only some keys.
 
 <!-- example: kindle/reference/catalog/replace_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::string_view> chosen = {"score"};
+  std::cout << data.replace(1.0, 99.0, chosen) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 99, 4, 99]                                   
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 5
@@ -67,6 +190,37 @@ Only some keys.
 A number that is not there changes nothing.
 
 <!-- example: kindle/reference/catalog/replace_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.replace(7.0, 0.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 1]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 6
@@ -74,6 +228,34 @@ A number that is not there changes nothing.
 An error: a named key must exist.
 
 <!-- example: kindle/reference/catalog/replace_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    const std::vector<std::string_view> chosen = {"height"};
+    std::cout << data.replace(1.0, 99.0, chosen) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+replace: Catalog::replace: unknown key 'height'
+```
 <!-- /example -->
 
 ### Example 7
@@ -81,6 +263,29 @@ An error: a named key must exist.
 An error: a catalog declared without a value cannot be used.
 
 <!-- example: kindle/reference/catalog/replace_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.replace(1.0, 2.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+replace: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
 <!-- /example -->
 
 ## See Also

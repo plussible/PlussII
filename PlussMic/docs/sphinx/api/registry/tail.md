@@ -8,108 +8,254 @@
 ## Signature
 
 ```cpp
-Registry Registry::tail(std::int64_t n = 5) const
+pluss::scribble::Registry pluss::scribble::Registry::tail(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Returns a new registry keeping only the **last `n` values of every field**,
-applying [`Slot::tail(n)`](../slot/tail.md) independently to each field — the
-mirror image of [`head()`](head.md).
-
-```{important} Each field is clipped to its own length, independently
-Same caveat as [`head()`](head.md): `Registry` fields are not required to share a
-common length. `tail(n)` never throws for `n` larger than a field's own size — that
-field's `Slot::tail()` clamps internally, so a shorter field just returns
-everything it has, taken from its own end.
-```
+Keeps the last states of every track.
 
 ## Parameters
 
-**n** (`std::int64_t`, default `5`)
-
-The number of trailing values to keep per field. Values less than `0` are
-clamped to `0`.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many states to keep from the back; default 5. Zero keeps none. |
 
 ## Returns
 
-`Registry`
-    A new registry with each field's `Slot` truncated to its own last `n` values
-    (or fewer, if the field itself is shorter).
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Keep the last two rows of a uniform registry.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The default is five states; a short registry is returned whole.
+
+<!-- example: scribble/reference/registry/tail_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3), pluss::make_series(4)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi"), pluss::make_note("Ho")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.tail(2);
-auto ids = out.tracks("id");
-std::cout << "[";
-for (std::int64_t i = 0; i < ids.size(); ++i) {
-  if (i) std::cout << ", ";
-  std::cout << std::get<pluss::Series>(ids.at(i)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tail() << "\n";
+  return 0;
 }
-std::cout << "]";
 ```
 
-### Output
+Output
 
 ```text
-[3, 4]
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Call `tail()` with no argument on a registry whose `id` field has seven cells and whose `city` field has three; `n` defaults to 5.
+### Example 2
 
+The last two states.
+
+<!-- example: scribble/reference/registry/tail_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3), pluss::make_series(4),
-                                  pluss::make_series(5), pluss::make_series(6), pluss::make_series(7)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.tail();
-std::cout << out.tracks("id") << "\n" << out.tracks("city");
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tail(2) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  3
-1  4
-2  5
-3  6
-4  7
-ptype: Series
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [4, 2]
+visits | Series | 2      | [30, 40]
+========================================================================================================================
+```
+<!-- /example -->
 
-0  Accra
-1  Tema
-2  Kumasi
-ptype: Note
+### Example 3
+
+Asking for more than there are gives them all.
+
+<!-- example: scribble/reference/registry/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tail(10) << "\n";
+  return 0;
+}
 ```
 
-Each field is cut on its own: `id` keeps its last five cells, 3 to 7, while `city` has only three and keeps them all.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Applies [`Slot::tail()`](../slot/tail.md) independently per field — a ragged
-  registry can end up with fields of different sizes, same as [`head()`](head.md).
-- `n < 0` is clamped to `0`, returning an all-fields-empty registry rather than
-  throwing.
-- Requires a defined registry — throws `"Registry: undefined handle"` on an
-  undefined one.
+### Example 4
+
+Zero states gives empty tracks.
+
+<!-- example: scribble/reference/registry/tail_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tail(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=0
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Empty | 0      | []
+visits | Empty | 0      | []
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Tracks of different lengths each give what they have within the window.
+
+<!-- example: scribble/reference/registry/tail_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.tail(3) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=1 to 3
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [1, 4, 2]
+visits | Series | 1      | [20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/tail_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.tail() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: Registry::tail: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::head`](head.md): the mirror-image, first-`n`-values selection.
-- [`Registry::slice`](slice.md): an arbitrary `[start, stop)` window, of which
-  `tail(n)` is a specialization (`slice(size() - n, size())` per field).
-- [`Catalog::tail`](../catalog/tail.md): the equivalent operation on the kindle
-  model.
+- [`head`](head.md): the other end
+- [`slice`](slice.md): a range
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tabelize.html">

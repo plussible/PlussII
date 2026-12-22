@@ -1,65 +1,216 @@
+<!-- pluss-hand-authored -->
+
 # Registry::log
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::log()
-
-Registry Registry::log(const Policy::Kinds& kinds)
+pluss::scribble::Registry pluss::scribble::Registry::log() const
+pluss::scribble::Registry pluss::scribble::Registry::log(const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Applies an elementwise cleanup or transformation while preserving the surrounding alignment, labels, and payload family whenever possible.
+The natural logarithm of every number. Tracks that are not numbers are kept as they are.
 
 ## Parameters
 
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+None.
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Apply `log` elementwise and inspect the returned result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The natural logarithm of every number.
+
+<!-- example: scribble/reference/registry/log_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.log();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 2.718281828459045, 10.0, 100.0}))},
+  });
+  std::cout << data.log() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 4      | [0, 1, 2.302585093, 4.605170186]
+========================================================================================================================
 ```
-Example 2. Apply `log` elementwise and inspect the returned result.
+<!-- /example -->
 
+### Example 2
+
+A missing value stays missing.
+
+<!-- example: scribble/reference/registry/log_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.log();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 2.718281828459045, 10.0}), pluss::make_series({true, false, true}))},
+  });
+  std::cout << data.log() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 3      | [0, NULL, 2.302585093]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Every track is worked on.
+
+<!-- example: scribble/reference/registry/log_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.718281828459045, 10.0, 100.0}))},
+      {"b", Slot(pluss::make_series({100.0, 10.0, 2.718281828459045, 1.0}))},
+  });
+  std::cout << data.log() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 4      | [0, 1, 2.302585093, 4.605170186]
+b     | Series | 4      | [4.605170186, 2.302585093, 1, 0]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A ragged registry keeps each track's length.
+
+<!-- example: scribble/reference/registry/log_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.718281828459045, 10.0, 100.0}))},
+      {"b", Slot(pluss::make_series({1.0, 2.718281828459045}))},
+  });
+  std::cout << data.log() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 4      | [0, 1, 2.302585093, 4.605170186]
+b     | Series | 2      | [0, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/log_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.log() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "log: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+log: Registry::log: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`round`](round.md): round to decimals
+- [`clip`](clip.md): limit the range
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="load_txt.html">

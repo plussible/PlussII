@@ -8,122 +8,247 @@
 ## Signature
 
 ```cpp
-Registry Registry::sample(std::int64_t n, std::optional<std::uint64_t> random_state = std::nullopt) const
+pluss::scribble::Registry pluss::scribble::Registry::sample(std::int64_t n, std::optional<std::uint64_t> random_state = std::nullopt) const
 ```
 
 ## What It Does
 
-Returns a new registry with `n` randomly selected rows, drawn without replacement
-and applied identically across every field via a single shuffled index list
-(internally, `take()` with a Fisher–Yates-shuffled `[0, size)` index range,
-truncated to `n`). Unlike every other row-selection method on `Registry`
-(`head()`, `tail()`, `slice()`, `sloc()`, `take()`), which apply independently
-per field, **`sample()` requires every field to share the same length**.
-
-```{important} sample() requires an aligned (non-ragged) registry
-Because `sample()` builds one shared shuffled index list from the *first* field's
-length, then applies it to every field via `take()`, a registry whose fields don't
-all share the same length throws
-`"Registry::sample: requires aligned slot lengths"` — this is a stricter
-requirement than every other row-selection method on `Registry`, none of which
-require field-length agreement. See Example 2.
-```
+Picks `n` states at random without repeating one, keeping the states whole across tracks.
 
 ## Parameters
 
-**n** (`std::int64_t`)
-
-The number of rows to sample. Clamped to `[0, size]` — requesting more than
-the registry's row count returns all rows (still shuffled), not a throw.
-
-**random_state** (`std::optional<std::uint64_t>`, optional)
-
-A seed for the shuffle. Passing the same seed on the same registry reproduces
-the same sample; omitting it seeds from `std::random_device`, giving a
-different result on each call.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many states to pick; more than there are gives all of them. |
+| `random_state` | A seed. The same seed gives the same choice; without it the choice differs from run to run. |
 
 ## Returns
 
-`Registry`
-    A new registry with `n` rows, one per field, selected via the same shuffled
-    index list across all fields.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. The same seed reproduces the same sample.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Two states chosen at random; the same seed gives the same choice.
+
+<!-- example: scribble/reference/registry/sample_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3), pluss::make_series(4)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi"), pluss::make_note("Ho")})},
-});
+#include <pluss/pluss.h>
 
-auto first = rg.sample(2, 42);
-auto second = rg.sample(2, 42);
+#include <iostream>
 
-bool same_ids = true;
-for (std::int64_t i = 0; i < first.tracks("id").size(); ++i) {
-  if (std::get<pluss::Series>(first.tracks("id").at(i)).host<std::int64_t>()[0] !=
-      std::get<pluss::Series>(second.tracks("id").at(i)).host<std::int64_t>()[0]) {
-    same_ids = false;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.sample(2, 7) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [2, 3]
+visits | Series | 2      | [40, 10]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The same seed again gives the same states.
+
+<!-- example: scribble/reference/registry/sample_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.sample(2, 7) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [2, 3]
+visits | Series | 2      | [40, 10]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A different seed may choose differently.
+
+<!-- example: scribble/reference/registry/sample_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.sample(2, 8) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [1, 2]
+visits | Series | 2      | [20, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Asking for more than there are gives all of them, in random order; the states kept are counted.
+
+<!-- example: scribble/reference/registry/sample_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.sample(10, 1).tracks("score").size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a negative count is refused.
+
+<!-- example: scribble/reference/registry/sample_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.sample(-1, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "sample: " << e.message() << "\n";
   }
+  return 0;
 }
-std::cout << "size: " << first.size() << ", reproducible: " << std::boolalpha << same_ids;
 ```
 
-### Output
+Output
 
 ```text
-size: 2, reproducible: true
+sample: Registry::sample: n must be >= 0
 ```
+<!-- /example -->
 
-Example 2. A ragged registry (fields of different lengths) throws.
+### Example 6
 
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/sample_6.cpp -->
 ```cpp
-auto ragged = pluss::scribble::Registry({
-    {"a", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"b", pluss::scribble::Slot({pluss::make_series(10), pluss::make_series(20)})},
-});
+#include <pluss/pluss.h>
 
-try {
-  auto out = ragged.sample(1, 42);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.sample(1, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "sample: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Registry::sample: requires aligned slot lengths
+sample: Registry::sample: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- Requires field-length alignment — see the important callout above. Every other
-  row-selection method on `Registry` tolerates a ragged registry; this one does
-  not.
-- `n` is clamped to `[0, size]`; it never throws for an out-of-range `n` the way it
-  does for misaligned fields.
-- Without `random_state`, results are non-deterministic (seeded from
-  `std::random_device`) — pass a seed whenever reproducibility matters (tests,
-  debugging).
-- An empty registry (`empty() == true`) returns itself unchanged, regardless of
-  `n`.
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::take`](take.md): the underlying selection mechanism `sample()` builds
-  its shuffled index list for.
-- [`Registry::profiles`](profiles.md): inspect per-field type composition when
-  you want to understand kind uniformity rather than length uniformity.
-- [`Catalog::sample`](../catalog/sample.md): the equivalent operation on the
-  kindle model.
+- [`take`](take.md): chosen positions
+- [`shuffle`](shuffle.md): reorder every state
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="rename_.html">
+  <a class="prev-link" href="rxor.html">
     <span class="label">Previous</span>
-    <span class="title">rename_</span>
+    <span class="title">rxor</span>
   </a>
   <a class="next-link" href="save_as.html">
     <span class="label">Next</span>

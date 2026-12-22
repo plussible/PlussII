@@ -167,8 +167,8 @@ Registry Registry::mask(const Slot& flags, pluss::msharp::RangeView::Of<std::str
 
 Registry Registry::put(const Slot& flags, const Slot& value) const {
   PLUSS_CHECK(RegistryAccess::typed(*this),
-              "Registry::put writes values into fields of one kind each; this registry has a field of mixed kinds "
-              "(put into the other fields by selecting them first)");
+              "Registry::put writes values into tracks of one kind each; this registry has a track of mixed kinds "
+              "(put into the other tracks by selecting them first)");
   const auto mask_stream = RegistryAccess::stream(flags, Policy::Kinds{}, "Registry::put");
   const auto value_stream = RegistryAccess::stream(value, Policy::Kinds{}, "Registry::put");
   return RegistryAccess::rows(*this, [&](const RowView& v) { return v.catalog.put(mask_stream, value_stream); },
@@ -177,15 +177,15 @@ Registry Registry::put(const Slot& flags, const Slot& value) const {
 
 Registry Registry::put(const Slot& flags, double value) const {
   PLUSS_CHECK(RegistryAccess::typed(*this),
-              "Registry::put writes values into fields of one kind each; this registry has a field of mixed kinds "
-              "(put into the other fields by selecting them first)");
+              "Registry::put writes values into tracks of one kind each; this registry has a track of mixed kinds "
+              "(put into the other tracks by selecting them first)");
   const auto mask_stream = RegistryAccess::stream(flags, Policy::Kinds{}, "Registry::put");
   return RegistryAccess::rows(*this, [&](const RowView& v) { return v.catalog.put(mask_stream, value); },
                               "Registry::put");
 }
 
 Registry& Registry::put_(std::string_view field, const Slot& flags, const Slot& value) {
-  PLUSS_CHECK(contains(field), "Registry::put_: unknown field '" + std::string(field) + "'", field, tracks());
+  PLUSS_CHECK(contains(field), "Registry::put_: unknown track '" + std::string(field) + "'", field, tracks());
   const auto only = tracks({std::string(field)});
   const auto mask_stream = RegistryAccess::stream(flags, Policy::Kinds{}, "Registry::put_");
   const auto value_stream = RegistryAccess::stream(value, Policy::Kinds{}, "Registry::put_");
@@ -195,7 +195,7 @@ Registry& Registry::put_(std::string_view field, const Slot& flags, const Slot& 
 }
 
 Registry& Registry::put_(std::string_view field, const Slot& flags, double value) {
-  PLUSS_CHECK(contains(field), "Registry::put_: unknown field '" + std::string(field) + "'", field, tracks());
+  PLUSS_CHECK(contains(field), "Registry::put_: unknown track '" + std::string(field) + "'", field, tracks());
   const auto only = tracks({std::string(field)});
   const auto mask_stream = RegistryAccess::stream(flags, Policy::Kinds{}, "Registry::put_");
   const auto written = RegistryAccess::rows(
@@ -229,9 +229,10 @@ Registry Registry::zoom(std::int64_t state_start, std::int64_t state_stop, std::
 // not a selection of it); a field that has no such state shows "<absent>".
 Registry Registry::observe(std::int64_t row) const {
   PLUSS_CHECK(RegistryAccess::typed(*this),
-              "Registry::observe describes a state across fields of one kind each; this registry has a field of "
-              "mixed kinds (select the other fields)");
-  return RegistryAccess::registry(RegistryAccess::catalog(*this, "Registry::observe").observe(row), *this);
+              "Registry::observe describes a state across tracks of one kind each; this registry has a track of "
+              "mixed kinds (select the other tracks)");
+  const auto catalog = RegistryAccess::catalog(*this, "Registry::observe");
+  return RegistryAccess::registry(pluss::mic::for_registry([&] { return catalog.observe(row); }), *this);
 }
 
 namespace {
@@ -240,7 +241,7 @@ std::pair<Registry, Registry> split_rows(
     const Registry& self, std::string_view where,
     const std::function<std::pair<pluss::kindle::Catalog, pluss::kindle::Catalog>(const pluss::kindle::Catalog&)>& fn) {
   const auto v = RegistryAccess::view(self, where);
-  const auto halves = fn(v.catalog);
+  const auto halves = pluss::mic::for_registry([&] { return fn(v.catalog); });
   return {RegistryAccess::back(self, v, halves.first, where), RegistryAccess::back(self, v, halves.second, where)};
 }
 }  // namespace
@@ -269,8 +270,8 @@ Registry Registry::shownull(Axis axis, bool all) const {
     return RegistryAccess::make(std::move(out), *this);
   }
   PLUSS_CHECK(RegistryAccess::typed(*this),
-              "Registry::shownull finds the states with a null across fields of one kind each; this registry has a "
-              "field of mixed kinds (use shownull(Axis::Field), or select the other fields)");
+              "Registry::shownull finds the states with a null across tracks of one kind each; this registry has a "
+              "track of mixed kinds (use shownull(Axis::Field), or select the other tracks)");
   return RegistryAccess::rows(
       *this, [&](const RowView& v) { return v.catalog.shownull(catalog_axis(axis), all); }, "Registry::shownull");
 }
@@ -287,7 +288,7 @@ Registry registry_drop(const Registry& self, std::string_view where, const std::
   std::vector<pluss::kindle::detail::DropFlags> flags;
   flags.reserve(targets.size());
   for (const auto& name : targets) {
-    PLUSS_CHECK(self.contains(name), std::string(where) + ": unknown field '" + name + "'", name, self.tracks());
+    PLUSS_CHECK(self.contains(name), std::string(where) + ": unknown track '" + name + "'", name, self.tracks());
     const auto at = std::find_if(all_fields.begin(), all_fields.end(), [&](const auto& f) { return f.name == name; });
     auto stream = RegistryAccess::stream(bad(at->slot), Policy::Kinds{}, std::string(where) + ": field '" + name + "'");
     if (at->label) stream = stream.with_label(*at->label);
@@ -325,12 +326,14 @@ Registry Registry::dropnull(const pluss::table::DataFrame::DropOptions& options)
 
 Registry Registry::copy() const {
   PLUSS_CHECK(defined(), "Registry: undefined handle");
-  return RegistryAccess::each(*this, [](detail::RegistryField f) -> std::optional<detail::RegistryField> {
+  auto result = RegistryAccess::each(*this, [](detail::RegistryField f) -> std::optional<detail::RegistryField> {
     std::vector<std::int64_t> all(static_cast<std::size_t>(f.slot.size()));
     std::iota(all.begin(), all.end(), std::int64_t{0});
     f.slot = f.slot.take(all);
     return f;
   });
+  if (!title().empty()) result.title_(title());  // as Catalog::copy and DataFrame::copy keep it
+  return result;
 }
 
 std::pair<Registry, Registry> Registry::split(double frac, const pluss::table::DataFrame::SplitOptions& options) const {
@@ -415,7 +418,7 @@ Registry RegistrySearchAccessor::absent(std::initializer_list<std::string_view> 
 
 // The rows where the field has a cell of this kind: the rows it reaches, less those whose cell is another kind or null.
 Registry RegistrySearchAccessor::kind(std::string_view field, SlotKind wanted) const {
-  PLUSS_CHECK(base_.contains(field), "Registry::search().kind: unknown field '" + std::string(field) + "'", field,
+  PLUSS_CHECK(base_.contains(field), "Registry::search().kind: unknown track '" + std::string(field) + "'", field,
               base_.tracks());
   const auto reached = present({field});
   return registry_drop(

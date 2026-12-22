@@ -42,6 +42,38 @@ Raises `pluss::Error` when the catalog was declared without a value.
 Add a key from a stream.
 
 <!-- example: kindle/reference/catalog/assign_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.assign("double", data.keys("score") * 2.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [score, visits, double]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 1]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+double                   | Series       | Series[float64]  | 4       | [6, 2, 8, 2]                                     
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 2
@@ -49,6 +81,38 @@ Add a key from a stream.
 Add a key computed from the whole catalog.
 
 <!-- example: kindle/reference/catalog/assign_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.assign("both", [](const Catalog& c) { return c.keys("score") + c.keys("visits"); }) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [score, visits, both]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 1]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+both                     | Series       | Series[float64]  | 4       | [13, 21, 34, 41]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 3
@@ -56,6 +120,39 @@ Add a key computed from the whole catalog.
 Several keys at once.
 
 <!-- example: kindle/reference/catalog/assign_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.assign({{"a", data.keys("score")}, {"b", data.keys("visits")}}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=4
+keys: [score, visits, a, b]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 1]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+a                        | Series       | Series[float64]  | 4       | [3, 1, 4, 1]                                     
+b                        | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 4
@@ -63,6 +160,37 @@ Several keys at once.
 An existing key is replaced, where it is.
 
 <!-- example: kindle/reference/catalog/assign_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.assign("score", data.keys("visits")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 5
@@ -70,6 +198,38 @@ An existing key is replaced, where it is.
 Keys keep their own lengths; nothing is padded.
 
 <!-- example: kindle/reference/catalog/assign_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.assign("short", Stream(pluss::make_series({1.0, 2.0}))) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [score, visits, short]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 1]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+short                    | Series       | Series[float64]  | 2       | [1, 2]                                           
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 6
@@ -77,6 +237,30 @@ Keys keep their own lengths; nothing is padded.
 An error: a catalog declared without a value cannot be used.
 
 <!-- example: kindle/reference/catalog/assign_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.assign("x", Stream(pluss::make_series({1.0}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "assign: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+assign: Catalog::assign: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
 <!-- /example -->
 
 ## See Also

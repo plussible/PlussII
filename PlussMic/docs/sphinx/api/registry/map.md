@@ -8,71 +8,187 @@
 ## Signature
 
 ```cpp
-Registry Registry::map(const std::function<Slot(const Slot&)>& fn) const
+pluss::scribble::Registry pluss::scribble::Registry::map(const std::function<pluss::scribble::Slot(const pluss::scribble::Slot&)>& fn) const
 ```
 
 ## What It Does
 
-Runs `fn` over every field's `Slot` and returns a new registry with all of them
-replaced.
-
-```{important} Whole-registry transform
-`fn` runs on every field regardless of value kind, so a callback written only for
-one kind can throw on a field of a different kind. `Registry` has no scoped,
-apply-to-named-fields sibling method anymore — to transform just one field, fetch
-it via [`tracks(key)`](tracks.md), call `fn` on it directly, and reinsert with
-[`set()`](set.md): `rg.set("population", fn(rg.tracks("population")))`.
-```
+Applies a function to every track and gives a new registry of the results.
 
 ## Parameters
 
-**fn** (`const std::function<Slot(const Slot&)>&`)
-
-A callback taking each field's `Slot` in turn and returning its replacement.
-Must return a defined `Slot` for every field.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function from a `Slot` to a `Slot`, called once for each track. |
 
 ## Returns
 
-`Registry`
-    A new registry with every field replaced by `fn`'s result.
+A new `Registry` with the same tracks. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Apply one transform to every field.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Double every track.
+
+<!-- example: scribble/reference/registry/map_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.map([](const pluss::scribble::Slot& s) { return s; });
-std::cout << out.nfields();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.map([](const Slot& s) { return s.mul(2.0); }) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [6, 2, 8, 2]
+visits | Series | 4      | [20, 40, 60, 80]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The function sees one whole track at a time, so it can use running values.
+
+<!-- example: scribble/reference/registry/map_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.map([](const Slot& s) { return s.cumsum(); }) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Never mutates the receiver — returns a new `Registry`; use [`map_()`](map_.md)
-  for the in-place form.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 4, 8, 9]
+visits | Series | 4      | [10, 30, 60, 100]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the results must keep the length of the track.
+
+<!-- example: scribble/reference/registry/map_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.map([](const Slot& s) { return s.head(2); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "map: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [3, 1]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/map_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.map([](const Slot& s) { return s; }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "map: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+map: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::map_`](map_.md): the in-place counterpart.
-- [`Registry::tracks`](tracks.md) / [`Registry::set`](set.md): fetch-transform-reinsert
-  for scoping a `Slot -> Slot` transform to one named field instead of every field.
-  to one field.
-- [`Catalog::map`](../catalog/map.md): the closest equivalent on the
-  kindle model.
+- [`map_`](map_.md): in place
+- [`assign`](assign.md): add one computed track
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="load_txt.html">
+  <a class="prev-link" href="lxor.html">
     <span class="label">Previous</span>
-    <span class="title">load_txt</span>
+    <span class="title">lxor</span>
   </a>
   <a class="next-link" href="map_.html">
     <span class="label">Next</span>

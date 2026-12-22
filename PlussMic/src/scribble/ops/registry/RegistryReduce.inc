@@ -209,7 +209,7 @@ namespace {
 Registry catalog_shape(const Registry& self, std::string_view where, const std::optional<Policy::Kinds>& kinds,
                        const std::function<Catalog(const Catalog&)>& fn) {
   const auto numbers = detail::RegistryAccess::numeric_catalog(self, where, kinds, std::nullopt, true, /*skip_text=*/true);
-  return detail::RegistryAccess::registry(fn(numbers), self);
+  return detail::RegistryAccess::registry(pluss::mic::for_registry([&] { return fn(numbers); }), self);
 }
 }  // namespace
 

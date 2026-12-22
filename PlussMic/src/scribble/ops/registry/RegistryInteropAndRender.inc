@@ -7,8 +7,8 @@ pluss::table::DataFrame Registry::tabelize() const {
 }
 
 pluss::table::DataFrame Registry::tabelize(const pluss::kindle::TabelizePolicy& policy) const {
-  PLUSS_CHECK(defined(), "Registry::tabelize: registry undefined");
-  return kindelize().tabelize(policy);
+  PLUSS_CHECK(defined(), "Registry::tabelize: undefined handle");
+  return pluss::mic::for_registry([&] { return kindelize().tabelize(policy); });
 }
 
 namespace {
@@ -49,6 +49,7 @@ void Registry::save_json(std::string_view filepath) const {
 }
 
 void Registry::save_json(std::string_view filepath, const pluss::loader::Config& config) const {
+  PLUSS_CHECK(defined(), "Registry::save_json: undefined handle");
   if (streamable()) {
     registry_to_io_frame(*this).save_json(filepath, config);
     return;

@@ -5,114 +5,210 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-RegistryCastAccessor Registry::cast() const
-RegistryCastAccessor Registry::cast(const pluss::table::ShelfCastOptions& options) const
+RegistryCastAccessor pluss::scribble::Registry::cast() const
+RegistryCastAccessor pluss::scribble::Registry::cast(const pluss::table::ShelfCastOptions& options) const
 ```
 
 ## What It Does
 
-The entry point into **type casting** — `cast()` binds every field of the
-current registry and hands back a `RegistryCastAccessor`, documented in full on
-its own pages (see
-[`RegistryCastAccessor` API Reference](../../registry_cast_accessor_api_reference)):
-`series()`, `note()`, `timeline()`, `timeindex()`, one per target kind. Each
-accessor method returns a new `Registry` with every bound field cast to that
-kind.
-
-```{important} cast() always binds every field — scope it by projecting first
-Unlike the field-scoped mutation methods (`push(key, ...)`, `keep(key, ...)`,
-`morph(key, ...)`, `concat(key, ...)`), `cast()` takes no `key` argument — it
-always operates on **every** field of the registry it's called on. To cast only
-some fields, call `cast()` on a narrower, projected registry instead:
-`rg.tracks({"id"}).cast().note()`.
-```
+Starts a conversion of the tracks to another kind of value. `cast()` gives an accessor on which you choose the target: numbers, text, points in time or lengths of time. The accessor's methods are listed in its own reference.
 
 ## Parameters
 
-**options** (`const pluss::table::ShelfCastOptions&`, optional)
-
-Casting behavior options (e.g. how parse failures are handled), shared with
-the table model's cast machinery.
+| Parameter | Meaning |
+|---|---|
+| `options` | Conversion settings: `series_dtype`, `format` and `invalid` (`Raise` or `Null`). |
 
 ## Returns
 
-`RegistryCastAccessor`
-    A binder for the current registry's fields — call one of its methods to cast
-    every bound field to that kind.
+A `RegistryCastAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Cast every field of a registry to `Note`-kind.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Every track to numbers, through the accessor.
+
+<!-- example: scribble/reference/registry/cast_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.cast().note();
-std::cout << out.tracks("id").to_json();
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 2,
-  "values": [
-    "Note[numel=1]",
-    "Note[numel=1]"
-  ]
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_note({"1", "2.5"}))},
+  });
+  std::cout << data.cast().series() << "\n";
+  return 0;
 }
 ```
 
-Example 2. Cast only one field by projecting first.
-
-```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200)})},
-});
-
-auto id_as_note = rg.tracks({"id"}).cast().note();
-std::cout << id_as_note.tracks("id").to_json();
-```
-
-### Output
+Output
 
 ```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 2,
-  "values": [
-    "Note[numel=1]",
-    "Note[numel=1]"
-  ]
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 2      | [1, 2.5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+With options for the conversion.
+
+<!-- example: scribble/reference/registry/cast_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_note({"1", "x"}))},
+  });
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Null;
+  std::cout << data.cast(options).series() << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- `cast()` alone does no work — it only binds the registry's fields; call one of
-  the accessor's methods to actually cast.
-- See the important callout above for scoping to specific fields.
-- The full accessor surface is documented separately — see
-  [`RegistryCastAccessor` API Reference](../../registry_cast_accessor_api_reference).
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 2      | [1, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Only some tracks are cast through `tracks`.
+
+<!-- example: scribble/reference/registry/cast_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_note({"1"}))},
+      {"b", Slot(pluss::make_note({"2"}))},
+  });
+  std::cout << data.tracks({"a"}).cast().series() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 1      | [1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a text that is not a date raises.
+
+<!-- example: scribble/reference/registry/cast_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_note({"x"}))},
+  });
+  try {
+    std::cout << data.cast().timeline() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: moment: failed to parse datetime
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/cast_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.cast().series() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::tracks`](tracks.md): project down to specific fields before
-  casting, per the important callout above.
-- [`Registry::nt`](nt.md) / [`Registry::tl`](tl.md): the sibling entry points
-  for text and datetime operations, following the same every-field binding
-  pattern.
-- [`Catalog::cast`](../catalog/cast.md): the equivalent entry point on the
-  kindle model.
+- [`tracks`](tracks.md): select tracks
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cache_stats.html">

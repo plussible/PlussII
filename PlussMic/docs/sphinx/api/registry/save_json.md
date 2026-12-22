@@ -5,158 +5,146 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Registry::save_json(std::string_view filepath) const
-void Registry::save_json(std::string_view filepath, const pluss::loader::Config& config) const
+void pluss::scribble::Registry::save_json(std::string_view filepath) const
+void pluss::scribble::Registry::save_json(std::string_view filepath, const pluss::loader::Config& config) const
 ```
 
 ## What It Does
 
-Writes the registry to a JSON file. Unlike every other `save_*` method,
-`save_json()` does **not** unconditionally require the registry to bridge cleanly
-into the kindle model:
-
-- **Uniform field kinds**: converts via
-  [`kindelize()`](kindelize.md) and writes a row-major array-of-objects JSON, same
-  shape as `Catalog::save_json()`.
-- **Mixed field kinds**: falls back to
-  writing this registry's own [`to_json()`](to_json.md) output directly — the `config`
-  parameter is ignored in this path.
-
-```{important} save_json is the one saver that accepts heterogeneous registries
-Every other `save_*` method (`save_csv`, `save_txt`, `save_excel`, `save_parquet`,
-and `save_as` for any target other than `"json"`) throws on a registry with a
-genuinely mixed-type field. `save_json()` is the only one that can round-trip such a
-registry at all, via its `to_json()` fallback.
-```
+Writes the registry to a JSON file as a list of records, one record per state, that `load_json` and `from_json` read.
 
 ## Parameters
 
-**filepath** (`std::string_view`)
-
-The destination file path.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the underlying JSON writer
-options. Ignored when the registry takes the `to_json()`
-fallback path).
+| Parameter | Meaning |
+|---|---|
+| `filename` | The file to write; an existing file is replaced. |
+| `config` | Writer settings as `pluss::loader::config_from`; without them the defaults. |
 
 ## Returns
 
-`void`
-    Writes the file as a side effect; produces no return value.
+Nothing; the file is written.
 
-## Examples
+## Errors
 
-Example 1. A stream-compatible registry writes a row-major array-of-objects JSON,
-the same shape [`load_json()`](load_json.md) reads back.
+Raises `pluss::Error` when the registry was declared without a value or the file cannot be written.
 
+## Practical Examples
+
+### Example 1
+
+Save a registry, then read it back.
+
+<!-- example: scribble/reference/registry/save_json_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-rg.save_json("cities.json");
+#include <iostream>
 
-std::ifstream saved("cities.json");
-std::cout << saved.rdbuf();
-```
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-### Output
-
-```text
-[
-  {
-    "id": 1,
-    "city": "Accra"
-  },
-  {
-    "id": 2,
-    "city": "Tema"
-  },
-  {
-    "id": 3,
-    "city": "Kumasi"
-  }
-]
-```
-
-Example 2. A registry with a genuinely mixed-type field falls back to `to_json()`'s
-per-value output, rather than throwing.
-
-```cpp
-auto mixed = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"mixed", pluss::scribble::Slot({pluss::make_series(10), pluss::make_note("hello"), pluss::make_series(3.5)})},
-});
-
-mixed.save_json("mixed.json");
-
-std::ifstream saved("mixed.json");
-std::cout << saved.rdbuf();
-```
-
-### Output
-
-```text
-{
-  "_type": "Registry",
-  "defined": true,
-  "nfields": 2,
-  "fields": {
-    "id": {
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Series[int64]",
-    "Series[int64]",
-    "Series[int64]"
-  ]
-},
-    "mixed": {
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Series[int64]",
-    "Note[numel=1]",
-    "Series[float64]"
-  ]
-}
-  }
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_json("registry_demo.json");
+  std::cout << Registry::load_json("registry_demo.json") << "\n";
+  return 0;
 }
 ```
 
-Note that every `id` row correctly reports `Series[int64]` — CSV-loaded or
-directly-constructed integer values no longer get mistyped as `Series[bool]` for an
-ambiguous first value; see [`Registry::to_json`](to_json.md) for details.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
 
-- The only `save_*` method that can succeed on a genuinely heterogeneous registry —
-  see the important callout above.
-- The uniform-kind path's JSON shape matches
-  [`Catalog::save_json`](../catalog/save_json.md).
-- The fallback path's shape matches [`Registry::to_json`](to_json.md) exactly, since
-  it writes that method's output verbatim.
-- [`save_as()`](save_as.md)`("json", filepath)` is equivalent to this method's
-  no-config overload — `Registry::save_as` special-cases `"json"` to call
-  `save_json()` directly, rather than routing through the shared
-  `kindelize()`-requiring path every other target type uses.
+### Example 2
+
+Tracks of different lengths are saved with their own lengths.
+
+<!-- example: scribble/reference/registry/save_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_json("registry_ragged.json");
+  std::cout << Registry::load_json("registry_ragged.json") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be saved.
+
+<!-- example: scribble/reference/registry/save_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  try {
+    data.save_json("registry_none.json");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_json: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_json: Registry::save_json: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::load_json`](load_json.md): the read-side counterpart for the
-  stream-compatible shape.
-- [`Registry::to_json`](to_json.md): the per-value output this method falls back
-  to for heterogeneous registries.
-- [`Catalog::save_json`](../catalog/save_json.md): the equivalent saver on the
-  kindle model.
+- [`load_json`](load_json.md): read it back
+- [`save_as`](save_as.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save_excel.html">

@@ -8,128 +8,254 @@
 ## Signature
 
 ```cpp
-Registry Registry::head(std::int64_t n = 5) const
+pluss::scribble::Registry pluss::scribble::Registry::head(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Returns a new registry keeping only the **first `n` values of every field**,
-applying [`Slot::head(n)`](../slot/head.md) independently to each field.
-
-```{important} Each field is clipped to its own length, independently
-`Registry` fields are not required to share a common length (see
-[`shape()`](shape.md)'s ragged-registry example). `head(n)` never throws for `n`
-larger than a field's own size — that field's `Slot::head()` simply clamps to its
-own length internally, so a shorter field just returns everything it has. On a
-ragged registry, `head(n)` can leave fields with different sizes than each other.
-```
+Keeps the first states of every track.
 
 ## Parameters
 
-**n** (`std::int64_t`, default `5`)
-
-The number of leading values to keep per field. Values less than `0` are
-clamped to `0`.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many states to keep from the front; default 5. Zero keeps none. |
 
 ## Returns
 
-`Registry`
-    A new registry with each field's `Slot` truncated to its own first `n` values
-    (or fewer, if the field itself is shorter).
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Keep the first two rows of a uniform registry.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The default is five states; a short registry is returned whole.
+
+<!-- example: scribble/reference/registry/head_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3), pluss::make_series(4)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi"), pluss::make_note("Ho")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.head(2);
-auto ids = out.tracks("id");
-std::cout << "[";
-for (std::int64_t i = 0; i < ids.size(); ++i) {
-  if (i) std::cout << ", ";
-  std::cout << std::get<pluss::Series>(ids.at(i)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.head() << "\n";
+  return 0;
 }
-std::cout << "]";
 ```
 
-### Output
+Output
 
 ```text
-[1, 2]
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. On a ragged registry, `n` exceeding a field's own length leaves that
-field shorter than the others, rather than throwing.
+### Example 2
 
+The first two states.
+
+<!-- example: scribble/reference/registry/head_2.cpp -->
 ```cpp
-auto ragged = pluss::scribble::Registry({
-    {"a", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"b", pluss::scribble::Slot({pluss::make_series(10), pluss::make_series(20)})},
-});
+#include <pluss/pluss.h>
 
-auto out = ragged.head(5);
-auto sizes = out.sizes();
-std::cout << "a: " << sizes["a"] << ", b: " << sizes["b"];
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.head(2) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-a: 3, b: 2
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [3, 1]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. Call `head()` with no argument on a registry whose `id` field has seven cells and whose `city` field has three; `n` defaults to 5.
+### Example 3
 
+Asking for more than there are gives them all.
+
+<!-- example: scribble/reference/registry/head_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3), pluss::make_series(4),
-                                  pluss::make_series(5), pluss::make_series(6), pluss::make_series(7)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.head();
-std::cout << out.tracks("id") << "\n" << out.tracks("city");
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.head(10) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  4
-4  5
-ptype: Series
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
 
-0  Accra
-1  Tema
-2  Kumasi
-ptype: Note
+### Example 4
+
+Zero states gives empty tracks.
+
+<!-- example: scribble/reference/registry/head_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.head(0) << "\n";
+  return 0;
+}
 ```
 
-Each field is cut on its own: `id` keeps five cells, while `city` has only three and keeps them all.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=0
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Empty | 0      | []
+visits | Empty | 0      | []
+========================================================================================================================
+```
+<!-- /example -->
 
-- Applies [`Slot::head()`](../slot/head.md) independently per field — see the
-  important callout above for the ragged-registry consequence.
-- `n < 0` is clamped to `0`, returning an all-fields-empty registry rather than
-  throwing.
-- Requires a defined registry — throws `"Registry: undefined handle"` on an
-  undefined one.
+### Example 5
+
+Tracks of different lengths each give what they have within the window.
+
+<!-- example: scribble/reference/registry/head_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.head(3) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 3
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [3, 1, 4]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/head_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.head() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "head: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+head: Registry::head: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::tail`](tail.md): the mirror-image, last-`n`-values selection.
-- [`Registry::slice`](slice.md): an arbitrary `[start, stop)` window, of which
-  `head(n)` is a specialization (`slice(0, n)`).
-- [`Catalog::head`](../catalog/head.md): the equivalent operation on the kindle
-  model, where streams are typically expected to share a common length.
+- [`tail`](tail.md): the other end
+- [`slice`](slice.md): a range
+- [`take`](take.md): chosen positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="has.html">

@@ -1,5 +1,6 @@
 #include "scribble/registry.h"
 #include "scribble/RegistryAccess.h"
+#include "common/ErrorName.h"
 #include "kindle/RowDrop.h"
 #include "kindle/Ragged.h"
 #include "scribble/SlotDisplay.h"
@@ -331,7 +332,7 @@ RegistryGridModel::RegistryGridModel(const Registry& registry) : RaggedGridModel
 
 // The page Registry::show() opens, the same ragged window a catalog opens: the grid, its cards and the view tabs.
 pluss::table::display::ModelPage registry_page(const Registry& registry) {
-  PLUSS_CHECK(registry.defined(), "Registry::show: registry undefined");
+  PLUSS_CHECK(registry.defined(), "Registry::show: undefined handle");
   std::vector<std::pair<std::string, std::shared_ptr<const pluss::table::Shelf>>> streams;
   for (const auto& name : registry.tracks()) {
     const auto slot = registry.tracks(name);

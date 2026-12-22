@@ -35,6 +35,39 @@ Raises `pluss::Error` when the catalog was declared without a value.
 Words are lower-cased, punctuation is dropped and spaces are single.
 
 <!-- example: kindle/reference/catalog/clean_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"text", Stream(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Stream(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  std::cout << data.clean("text") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [text, id, other]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+text                     | Note         | Note             | 3       | [hello world, hello again, fine day]             
+id                       | Series       | Series[float64]  | 3       | [1, 2, 3]                                        
+other                    | Note         | Note             | 3       | [hello there, again hello, fine]                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 2
@@ -42,6 +75,31 @@ Words are lower-cased, punctuation is dropped and spaces are single.
 Other keys are unchanged.
 
 <!-- example: kindle/reference/catalog/clean_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"text", Stream(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Stream(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  const auto cleaned = data.clean("text");
+  std::cout << cleaned.keys("id").size() << " " << cleaned.nkeys() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+3 3
+```
 <!-- /example -->
 
 ### Example 3
@@ -49,6 +107,39 @@ Other keys are unchanged.
 A key of numbers is turned into text.
 
 <!-- example: kindle/reference/catalog/clean_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"text", Stream(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Stream(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  std::cout << data.clean("id") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=3
+keys: [text, id, other]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+text                     | Note         | Note             | 3       | [Hello, World!, hello again,   Fine   day  ]     
+id                       | Note         | Note             | 3       | [1, 2, 3]                                        
+other                    | Note         | Note             | 3       | [hello there, again hello, fine]                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 4
@@ -56,6 +147,34 @@ A key of numbers is turned into text.
 An error: the key must exist.
 
 <!-- example: kindle/reference/catalog/clean_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"text", Stream(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Stream(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Stream(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  try {
+    std::cout << data.clean("zzz") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "clean: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+clean: Catalog::clean: unknown key 'zzz'
+```
 <!-- /example -->
 
 ### Example 5
@@ -63,6 +182,29 @@ An error: the key must exist.
 An error: a catalog declared without a value cannot be used.
 
 <!-- example: kindle/reference/catalog/clean_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+
+int main() {
+  Catalog none;
+  try {
+    std::cout << none.clean("text") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "clean: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+clean: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
 <!-- /example -->
 
 ## See Also

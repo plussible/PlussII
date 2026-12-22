@@ -8,74 +8,134 @@
 ## Signature
 
 ```cpp
-RegistryFieldAxisAccessor Registry::fieldaxis() const
+RegistryFieldAxisAccessor pluss::scribble::Registry::fieldaxis() const
 ```
 
 ## What It Does
 
-The entry point into **field-name and field-kind filtering** — `fieldaxis()` binds
-the current registry and hands back a `RegistryFieldAxisAccessor`, documented in
-full on its own pages (see
-[`RegistryFieldAxisAccessor` API Reference](../../registry_fieldaxis_accessor_api_reference)):
-name-pattern filters (`like()`, `match()`, `prefix()`, `suffix()`) and value-kind
-filters (`kind()`, `series()`, `note()`, `timeline()`, `timeindex()`, `mixed()`,
-`nulls()`, `empty()`). Each accessor method returns a new `Registry` containing only
-the matching fields.
+Starts a selection of tracks by their name or kind. The selections (`like`, `match`, `prefix`, `suffix`, `series`, `note`, `timeline`, `duration`) are listed in the accessor's own reference.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`RegistryFieldAxisAccessor`
-    A binder for the current registry — call one of its methods to select a subset
-    of fields by name or by value kind.
+A `RegistryFieldAxisAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Select only the fields whose values are entirely `Series`-kind.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The accessor works on the names and kinds of tracks.
+
+<!-- example: scribble/reference/registry/fieldaxis_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto series_only = rg.fieldaxis().series();
-for (const auto& key : series_only.tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"user_id", Slot(pluss::make_series({1.0}))},
+      {"score", Slot(pluss::make_series({2.0}))},
+  });
+  const auto picked = data.fieldaxis().prefix("user");
+  for (const auto& field : picked.tracks()) std::cout << field << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id
+user_id 
+```
+<!-- /example -->
+
+### Example 2
+
+Choose tracks by the kind of value they hold.
+
+<!-- example: scribble/reference/registry/fieldaxis_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({" Accra ", "tema"}))},
+      {"v", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  const auto picked = data.fieldaxis().note();
+  for (const auto& field : picked.tracks()) std::cout << field << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `fieldaxis()` alone does no work — it only binds the registry; call one of its
-  methods to actually filter fields.
-- Distinct from [`tracks(keys)`](tracks.md), which selects fields you already know
-  the names of — `fieldaxis()` selects fields by pattern or by value kind instead.
-- The full accessor surface is documented separately — see
-  [`RegistryFieldAxisAccessor` API Reference](../../registry_fieldaxis_accessor_api_reference).
+```text
+city 
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/fieldaxis_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    const auto picked = none.fieldaxis().like("a");
+  for (const auto& field : picked.tracks()) std::cout << field << " ";
+  std::cout << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fieldaxis: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fieldaxis: Registry::fieldaxis: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::tracks`](tracks.md): field access when you already know the exact
-  field names, rather than a pattern or kind — `tracks(keys)` is the lower-level
-  explicit-list projection this accessor's filters are built on top of.
-- [`AtlasLabelAccessor`](../../atlas_label_accessor_api_reference): a similarly-shaped
-  filtering accessor on the table model, for depth labels rather than field names.
+- [`tracks`](tracks.md): select tracks by name
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="end.html">
+  <a class="prev-link" href="ffill.html">
     <span class="label">Previous</span>
-    <span class="title">end</span>
+    <span class="title">ffill</span>
   </a>
-  <a class="next-link" href="fields.html">
+  <a class="next-link" href="fillabsent.html">
     <span class="label">Next</span>
-    <span class="title">fields</span>
+    <span class="title">fillabsent</span>
   </a>
 </div>

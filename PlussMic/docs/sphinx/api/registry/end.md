@@ -8,62 +8,127 @@
 ## Signature
 
 ```cpp
-Registry::const_iterator Registry::end() const
+const_iterator pluss::scribble::Registry::end() const
 ```
 
 ## What It Does
 
-Returns the past-the-end iterator matching [`begin()`](begin.md) — together they
-make `Registry` usable in a range-`for` loop and with standard algorithms,
-iterating field names.
+Marks the end of the walk over the track names started by `begin`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Registry::const_iterator`
-    The past-the-end iterator; equal to `begin()` for an empty registry.
+A constant iterator one past the last name.
 
-## Examples
+## Errors
 
-Example 1. Manual iteration using `begin()`/`end()` directly.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The walk ends after the last track.
+
+<!-- example: scribble/reference/registry/end_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra")})},
-});
+#include <pluss/pluss.h>
 
-for (auto it = rg.begin(); it != rg.end(); ++it) std::cout << *it << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::size_t count = 0;
+  for (auto it = data.begin(); it != data.end(); ++it) ++count;
+  std::cout << count << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id city
+2
+```
+<!-- /example -->
+
+### Example 2
+
+An empty registry begins at its end.
+
+<!-- example: scribble/reference/registry/end_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry(std::vector<std::pair<std::string, Slot>>{});
+  std::cout << std::boolalpha << (data.begin() == data.end()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined registry — throws `"Registry: undefined handle"` on an
-  undefined one (via the underlying `keys()` accessor).
+```text
+true
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/end_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << (data.begin() == data.end()) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "end: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+end: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::begin`](begin.md): the matching begin iterator, including the
-  important callout about what gets iterated (field names, not `Slot`s).
-- [`Catalog::end`](../catalog/end.md): the equivalent iterator on the kindle
-  model.
+- [`begin`](begin.md): the start
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="empty.html">
+  <a class="prev-link" href="encode.html">
     <span class="label">Previous</span>
-    <span class="title">empty</span>
+    <span class="title">encode</span>
   </a>
-  <a class="next-link" href="fieldaxis.html">
+  <a class="next-link" href="eq.html">
     <span class="label">Next</span>
-    <span class="title">fieldaxis</span>
+    <span class="title">eq</span>
   </a>
 </div>

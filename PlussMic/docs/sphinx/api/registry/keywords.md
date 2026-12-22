@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::keywords
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,47 +7,216 @@
 ## Signature
 
 ```cpp
-Registry Registry::keywords(std::string_view field, int top_n = 10)
+pluss::scribble::Registry pluss::scribble::Registry::keywords(std::string_view field, int top_n = 10) const
 ```
 
 ## What It Does
 
-This is part of the text-processing surface for note-backed or text-oriented data.
+Counts the words of one track of text, over all states. The result is a registry with a `fieldword` track and a `count` track.
 
 ## Parameters
 
-**field**
-
-Name of the target stream in the catalog.
-
-**top_n**
-
-Optional cap on how many grouped rows to keep after sorting. Use `0` to keep every group.
+| Parameter | Meaning |
+|---|---|
+| `field` | The track of text. |
+| `top_n` | How many words to keep; default 10. Zero or less keeps every word. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry` with `fieldword` and `count`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The words of the track, most common first; ties are in alphabetical order.
+
+<!-- example: scribble/reference/registry/keywords_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.keywords();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"text", Slot(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Slot(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  std::cout << data.keywords("text") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=5
+------------------------------------------------------------------------------------------------------------------------
+field   | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+keyword | Note   | 5      | [hello, again, day, ..., world]
+count   | Series | 5      | [2, 1, 1, ..., 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Only the most common two.
+
+<!-- example: scribble/reference/registry/keywords_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"text", Slot(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Slot(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  std::cout << data.keywords("text", 2) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field   | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+keyword | Note   | 2      | [hello, again]
+count   | Series | 2      | [2, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A `top_n` of 0 keeps every word.
+
+<!-- example: scribble/reference/registry/keywords_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"text", Slot(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Slot(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  std::cout << data.keywords("text", 0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=5
+------------------------------------------------------------------------------------------------------------------------
+field   | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+keyword | Note   | 5      | [hello, again, day, ..., world]
+count   | Series | 5      | [2, 1, 1, ..., 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the track must exist.
+
+<!-- example: scribble/reference/registry/keywords_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"text", Slot(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Slot(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  try {
+    std::cout << data.keywords("zzz") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "keywords: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+keywords: Registry::keywords: unknown track 'zzz'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/keywords_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.keywords("text") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "keywords: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+keywords: Registry::keywords: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`freq`](freq.md): count whole values
+- [`tfidf`](tfidf.md): weigh words by rarity
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="join_detailed.html">

@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::info_string
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,41 +7,137 @@
 ## Signature
 
 ```cpp
-std::string Registry::info_string()
+std::string pluss::scribble::Registry::info_string() const
 ```
 
 ## What It Does
 
-Serializes or renders the current object into a text form you can inspect, log, or export.
+Gives the text that `info` prints, as a string.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    Rendered string result.
+The summary as a string.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The text as a string.
+
+<!-- example: scribble/reference/registry/info_string_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.info_string();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.info_string();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Tracks of different kinds.
+
+<!-- example: scribble/reference/registry/info_string_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.info_string();
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/info_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.info_string();
+  } catch (const pluss::Error& e) {
+    std::cout << "info_string: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+scribble::Registry <undefined>
+```
+<!-- /example -->
+
+## See Also
+
+- [`info`](info.md): print it
+- [`to_string`](to_string.md): the registry as text
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="info.html">

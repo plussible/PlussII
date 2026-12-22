@@ -3,9 +3,9 @@ namespace {
 template <class Fn>
 Registry registry_map_selected(const Registry& base, const std::vector<std::string>& keys, Fn&& fn) {
   PLUSS_CHECK(base.defined(), "Registry: undefined handle");
-  PLUSS_CHECK(!keys.empty(), "Registry: at least one field is required");
+  PLUSS_CHECK(!keys.empty(), "Registry: at least one track is required");
   for (const auto& key : keys) {
-    PLUSS_CHECK(base.contains(key), "Registry: unknown field '" + key + "'", key, base.tracks());
+    PLUSS_CHECK(base.contains(key), "Registry: unknown track '" + key + "'", key, base.tracks());
   }
   return base.tracks(keys).map(std::function<Slot(const Slot&)>(std::forward<Fn>(fn)));
 }
@@ -283,16 +283,16 @@ namespace {
 // The selected fields as a Catalog (each of one kind; Catalog raises, naming a mixed one).
 pluss::kindle::Catalog selected_catalog(const Registry& base, const std::vector<std::string>& keys, std::string_view where) {
   PLUSS_CHECK(base.defined(), std::string(where) + ": undefined handle");
-  PLUSS_CHECK(!keys.empty(), std::string(where) + ": at least one field is required");
+  PLUSS_CHECK(!keys.empty(), std::string(where) + ": at least one track is required");
   for (const auto& key : keys)
-    PLUSS_CHECK(base.contains(key), std::string(where) + ": unknown field '" + key + "'", key, base.tracks());
+    PLUSS_CHECK(base.contains(key), std::string(where) + ": unknown track '" + key + "'", key, base.tracks());
   return detail::RegistryAccess::catalog(base.tracks(keys), where);
 }
 
 // A text expansion makes new fields from one field.
 template <typename Fn>
 Registry expand_note(const Registry& base, const std::vector<std::string>& keys, std::string_view where, Fn&& fn) {
-  PLUSS_CHECK(keys.size() == 1, std::string(where) + ": takes exactly one field, as DataFrame's does (select it with tracks({...}).nt())");
+  PLUSS_CHECK(keys.size() == 1, std::string(where) + ": takes exactly one track, as DataFrame's does (select it with tracks({...}).nt())");
   const auto catalog = selected_catalog(base, keys, where);
   return detail::RegistryAccess::registry(fn(pluss::kindle::CatalogNoteAccessor(catalog, keys)), base);
 }

@@ -1,102 +1,228 @@
+<!-- pluss-hand-authored -->
+
 # Registry::corr_with
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::corr_with(pluss::RangeView<Registry> others, pluss::table::ShelfCorrMethod method = pluss::table::ShelfCorrMethod::Pearson, std::int64_t min_count = 1)
-
-Slot Registry::corr_with(const Registry& other, pluss::table::ShelfCorrMethod method = pluss::table::ShelfCorrMethod::Pearson, std::int64_t min_count = 1)
-
-Slot Registry::corr_with(const Registry& other, pluss::table::ShelfCorrMethod method, std::int64_t min_count, const Policy::Kinds& kinds)
+pluss::scribble::Slot pluss::scribble::Registry::corr_with(const pluss::scribble::Registry& other, pluss::table::ShelfCorrMethod method = pluss::table::ShelfCorrMethod::Pearson, std::int64_t min_count = 1) const
+pluss::scribble::Slot pluss::scribble::Registry::corr_with(const pluss::scribble::Registry& other, pluss::table::ShelfCorrMethod method, std::int64_t min_count, const pluss::scribble::Policy::Kinds& kinds) const
+pluss::scribble::Registry pluss::scribble::Registry::corr_with(pluss::msharp::RangeView::Of<pluss::scribble::Registry> others, pluss::table::ShelfCorrMethod method = pluss::table::ShelfCorrMethod::Pearson, std::int64_t min_count = 1) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Correlates each track with the track of the same name in another registry, or in several.
 
 ## Parameters
 
-**others**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**method**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**min_count**
-
-Minimum non-null observations required before a grouped or rolling summary is considered valid.
-
-**other**
-
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `other, others` | The registry, or registries, to correlate with; tracks are paired by name. |
+| `method` | `Pearson` (default), `Spearman` or `KendallTau`. |
+| `min_count` | How many pairs a correlation needs; fewer gives a missing value. Default 1. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A `Slot` with one correlation per shared track for one registry; for several, a `Registry` with one slot per other registry, named `frame_0`, `frame_1` and so on in the order given, as `DataFrame` names them.
 
-`Slot`
-    Value produced by this call.
+## Errors
 
-## Examples
+Raises `pluss::Error` when the registry was declared without a value.
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+## Practical Examples
 
+### Example 1
+
+Each track of this registry against the track of the same name in the other.
+
+<!-- example: scribble/reference/registry/corr_with_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.corr_with();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"b", Slot(pluss::make_series({2.0, 4.0, 5.0, 4.0, 5.0}))},
+      {"c", Slot(pluss::make_series({5.0, 4.0, 3.0, 2.0, 1.0}))},
+  });
+  const auto other = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"b", Slot(pluss::make_series({5.0, 3.0, 4.0, 1.0, 2.0}))},
+  });
+  std::cout << data.corr_with(other) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+1  -0.5163977795
+ptype: Series
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Rank correlation.
+
+<!-- example: scribble/reference/registry/corr_with_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.corr_with();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"b", Slot(pluss::make_series({2.0, 4.0, 5.0, 4.0, 5.0}))},
+      {"c", Slot(pluss::make_series({5.0, 4.0, 3.0, 2.0, 1.0}))},
+  });
+  const auto other = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"b", Slot(pluss::make_series({5.0, 3.0, 4.0, 1.0, 2.0}))},
+  });
+  std::cout << data.corr_with(other, pluss::table::ShelfCorrMethod::Spearman) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  1
+1  -0.316227766
+ptype: Series
 ```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 3
+
+`min_count` is how many pairs are needed for a result.
+
+<!-- example: scribble/reference/registry/corr_with_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.corr_with();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"b", Slot(pluss::make_series({2.0, 4.0, 5.0, 4.0, 5.0}))},
+      {"c", Slot(pluss::make_series({5.0, 4.0, 3.0, 2.0, 1.0}))},
+  });
+  const auto other = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"b", Slot(pluss::make_series({5.0, 3.0, 4.0, 1.0, 2.0}))},
+  });
+  std::cout << data.corr_with(other, pluss::table::ShelfCorrMethod::Pearson, 6) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  NULL
+1  NULL
+ptype: Null
+```
+<!-- /example -->
+
+### Example 4
+
+Against several registries at once.
+
+<!-- example: scribble/reference/registry/corr_with_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"b", Slot(pluss::make_series({2.0, 4.0, 5.0, 4.0, 5.0}))},
+      {"c", Slot(pluss::make_series({5.0, 4.0, 3.0, 2.0, 1.0}))},
+  });
+  const auto other = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))},
+      {"b", Slot(pluss::make_series({5.0, 3.0, 4.0, 1.0, 2.0}))},
+  });
+  const std::vector<Registry> others = {other, other};
+  std::cout << data.corr_with(others) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field   | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+frame_0 | Series | 2      | [1, -0.5163977795]
+frame_1 | Series | 2      | [1, -0.5163977795]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/corr_with_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.corr_with(data) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "corr_with: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+corr_with: Registry::corr_with: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`corr`](corr.md): within one registry
+- [`covar`](covar.md): covariance
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="corr.html">

@@ -12,6 +12,6 @@ int main() {
       {"other", Stream(pluss::make_note({"hello there", "again hello", "fine"}))},
   });
   const auto cleaned = data.clean("text");
-  std::cout << cleaned.get("id")->size() << " " << cleaned.nkeys() << "\n";
+  std::cout << cleaned.keys("id").size() << " " << cleaned.nkeys() << "\n";
   return 0;
 }

@@ -5,125 +5,190 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-static Registry Registry::load(std::string_view source_type, std::string_view filepath)
-static Registry Registry::load(std::string_view source_type, std::string_view filepath, const pluss::loader::Config& config)
+static pluss::scribble::Registry pluss::scribble::Registry::load(std::string_view source_type, std::string_view filepath)
+static pluss::scribble::Registry pluss::scribble::Registry::load(std::string_view source_type, std::string_view filepath, const pluss::loader::Config& config)
 ```
 
 ## What It Does
 
-**A `static` factory method** that dispatches by name to one of the format-specific
-loaders — `"csv"` to [`load_csv()`](load_csv.md), `"txt"`/`"text"` to
-[`load_txt()`](load_txt.md), `"excel"`/`"xlsx"` to [`load_excel()`](load_excel.md),
-`"parquet"` to [`load_parquet()`](load_parquet.md), `"json"` to
-[`load_json()`](load_json.md). Matching is case-insensitive. Use `load()` when the
-format is only known at runtime; reach for the specific `load_*()` method directly
-otherwise.
+Reads a file whose format is named at run time, instead of calling the loader for that format.
 
 ## Parameters
 
-**source_type** (`std::string_view`)
-
-The format name — `"csv"`, `"txt"`/`"text"`, `"excel"`/`"xlsx"`, `"parquet"`, or
-`"json"` (case-insensitive). Anything else throws.
-
-**filepath** (`std::string_view`)
-
-The file to read.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic, format-agnostic configuration scribble, translated internally into the
-format-specific options.
+| Parameter | Meaning |
+|---|---|
+| `source_type` | The format: `csv`, `json`, `txt`, `parquet` or `excel`. |
+| `filepath` | The file to read. |
+| `config` | Reader settings. |
 
 ## Returns
 
-`Registry`
-    A new registry with one field (slot) per detected column.
+A new `Registry`.
 
-## Examples
+## Errors
 
-Example 1. Load a CSV file by naming the format explicitly.
+Raises `pluss::Error` when the registry was declared without a value.
 
-Given `cities.csv`:
+## Practical Examples
 
-```text
-city,population
-Accra,2500000
-Tema,161000
-Kumasi,3000000
-```
+### Example 1
 
+Pick the format by name.
+
+<!-- example: scribble/reference/registry/load_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry::load("csv", "cities.csv");
-std::cout << rg;
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("registry_demo.csv");
+  std::cout << Registry::load("csv", "registry_demo.csv") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 scribble::Registry  fields=2
-states=3
+states=4
 ------------------------------------------------------------------------------------------------------------------------
-field      | ptype  | states | preview
+field | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
-city       | Note   | 3      | [Accra, Tema, Kumasi]
-population | Series | 3      | [2500000, 161000, 3000000]
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. An unrecognized format name throws.
+### Example 2
 
-Given `cities.csv`:
+Settings through a config.
 
-```text
-city,population
-Accra,2500000
-Tema,161000
-Kumasi,3000000
-```
-
+<!-- example: scribble/reference/registry/load_2.cpp -->
 ```cpp
-try {
-  auto rg = pluss::scribble::Registry::load("xml", "cities.csv");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("registry_demo.csv");
+  std::cout << Registry::load("csv", "registry_demo.csv", pluss::loader::config_from({{"ncases", 2}})) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Registry::load: unsupported source type 'xml'
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 2      | [Accra, Tema]
+score | Series | 2      | [3, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Other formats work the same way.
+
+<!-- example: scribble/reference/registry/load_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_json("registry_demo.json");
+  std::cout << Registry::load("json", "registry_demo.json") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `source_type` matching is case-insensitive.
-- The two-argument overload dispatches directly to the matching no-config `load_*()`
-  method; the three-argument overload additionally accepts a generic `Config` scribble.
-- Every underlying `load_*()` method's own throw conditions (missing file, malformed
-  content, unsupported build configuration for Excel/Parquet) apply once dispatched.
-- A `Registry` prints as an overview with one row per field (what its slot holds, how
-  many states it has, and a preview of them), as a [`Catalog`](../catalog/load.md)
-  prints one row per key — see any example's output above. [`to_string()`](to_string.md)
-  is the full JSON dump.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the format name must be one that is known.
+
+<!-- example: scribble/reference/registry/load_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  try {
+    std::cout << Registry::load("xyz", "registry_demo.csv") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "load: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load: Registry::load: unsupported source type 'xyz'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::load_csv`](load_csv.md) / [`Registry::load_txt`](load_txt.md) /
-  [`Registry::load_excel`](load_excel.md) / [`Registry::load_parquet`](load_parquet.md) /
-  [`Registry::load_json`](load_json.md): the format-specific methods this one
-  dispatches to.
-- [`Catalog::load`](../catalog/load.md): the equivalent factory on the kindle model.
+- [`load_csv`](load_csv.md): the CSV loader
+- [`save_as`](save_as.md): write by format name
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="kindelize.html">
+  <a class="prev-link" href="lengthen.html">
     <span class="label">Previous</span>
-    <span class="title">kindelize</span>
+    <span class="title">lengthen</span>
   </a>
   <a class="next-link" href="load_csv.html">
     <span class="label">Next</span>

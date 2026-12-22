@@ -1,109 +1,197 @@
+<!-- pluss-hand-authored -->
+
 # Registry::ror
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::ror(const Registry& other)
-
-Registry Registry::ror(const Registry& other, const pluss::mic::Policy::Ragged& policy)
-
-Registry Registry::ror(const Registry& other, const pluss::mic::Policy::Ragged& policy, const Policy::Kinds& kinds)
-
-Registry Registry::ror(const Registry& other, const Policy::Kinds& kinds)
+pluss::scribble::Registry pluss::scribble::Registry::ror(const pluss::scribble::Registry& other) const
+pluss::scribble::Registry pluss::scribble::Registry::ror(const pluss::scribble::Registry& other, const pluss::mic::Policy::Ragged& policy) const
+pluss::scribble::Registry pluss::scribble::Registry::ror(const pluss::scribble::Registry& other, const pluss::mic::Policy::Ragged& policy, const pluss::scribble::Policy::Kinds& kinds) const
+pluss::scribble::Registry pluss::scribble::Registry::ror(const pluss::scribble::Registry& other, const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+The reflected form of `lor`: `a.ror(b)` is `b.lor(a)`. The result is the same for these symmetric operations.
 
 ## Parameters
 
-**other**
-
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
-
-**policy**
-
-Policy object that changes the structural behavior of this overload.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `other` | A registry of true and false with the same tracks. |
+| `policy` | How a ragged registry is lined up with the other. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The right-hand form of the same operation.
+
+<!-- example: scribble/reference/registry/ror_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.ror();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 0.0, 1.0, 0.0}))},
+  });
+  const auto other = Registry({
+      {"x", Slot(pluss::make_series({1.0, 1.0, 0.0, 0.0}))},
+  });
+  const auto a = data.gt(0.5);
+  const auto b = other.gt(0.5);
+  std::cout << a.ror(b) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 4      | [true, true, true, false]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Same result as the `l` form for these symmetric operations.
+
+<!-- example: scribble/reference/registry/ror_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.ror();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 0.0, 1.0, 0.0}))},
+  });
+  const auto other = Registry({
+      {"x", Slot(pluss::make_series({1.0, 1.0, 0.0, 0.0}))},
+  });
+  const auto a = data.gt(0.5);
+  const auto b = other.gt(0.5);
+  std::cout << a.lor(b) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 4      | [true, true, true, false]
+========================================================================================================================
 ```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 3
+
+A policy for a shorter registry.
+
+<!-- example: scribble/reference/registry/ror_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.ror();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 0.0, 1.0, 0.0}))},
+  });
+  const auto other = Registry({
+      {"x", Slot(pluss::make_series({1.0, 1.0}))},
+  });
+  const auto a = data.gt(0.5);
+  const auto b = other.gt(0.5);
+  pluss::mic::Policy::Ragged policy;
+  policy.absent = pluss::mic::Policy::Absent::Null;
+  std::cout << a.ror(b, policy) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 4      | [true, true, NULL, NULL]
+========================================================================================================================
 ```
-Example 4. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/ror_4.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.ror();
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.ror(data) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ror: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+ror: Registry::ror: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
+<!-- /example -->
 
+## See Also
+
+- [`lor`](lor.md): the plain form
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rmul.html">

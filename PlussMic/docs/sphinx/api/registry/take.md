@@ -5,147 +5,220 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::take(std::span<const std::int64_t> indices) const
-Registry Registry::take(const std::vector<std::int64_t>& indices) const
-Registry Registry::take(std::string_view key, std::span<const std::int64_t> indices) const
-Registry Registry::take(std::string_view key, const std::vector<std::int64_t>& indices) const
+pluss::scribble::Registry pluss::scribble::Registry::take(std::span<const std::int64_t> indices) const
+pluss::scribble::Registry pluss::scribble::Registry::take(const std::vector<std::int64_t>& indices) const
 ```
 
 ## What It Does
 
-`take()` has **two roles**, split by argument count:
-
-- **No-key overloads** — `take(indices)` applies the same positional index list
-  to **every** field independently, applying
-  [`Slot::take(indices)`](../slot/take.md) to each. Unlike
-  [`slice()`](slice.md)/[`head()`](head.md)/[`tail()`](tail.md), it is not
-  restricted to a contiguous range — indices may repeat, skip around, or reorder
-  arbitrarily.
-- **Keyed overloads** — `take(key, indices)` scopes the same positional
-  selection to a **single named field**, leaving every other field untouched.
-
-```{important} Out-of-range indices throw — no clamping, no negative-index wraparound
-Both roles perform no clamping and no negative-index support. Each
-index is looked up via `Slot::at()`, which throws
-`"Slot::at: index out of bounds"` for any index `< 0` or `>= size()` for that
-field. On a ragged registry, an index valid for one field can throw for a shorter
-one — and the keyed overload only checks the one field you name.
-```
+Picks states by position, in the order given. A position may repeat.
 
 ## Parameters
 
-**indices** (`std::span<const std::int64_t>` / `const std::vector<std::int64_t>&`)
-
-The positions to select. May repeat or appear out of order.
-
-**key** (`std::string_view`, keyed overloads only)
-
-The single field to scope the selection to. Throws if it doesn't exist.
+| Parameter | Meaning |
+|---|---|
+| `indices` | The positions to take, counted from 0. |
 
 ## Returns
 
-`Registry`
-    The no-key overloads return a new registry with every field's `Slot`
-    rebuilt from `indices`. The keyed overloads return a new registry with only
-    the named field's `Slot` rebuilt; every other field is unchanged.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Reorder and repeat positions across every field.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Entries by position, in the order given.
+
+<!-- example: scribble/reference/registry/take_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3), pluss::make_series(4)})},
-});
+#include <pluss/pluss.h>
 
-std::vector<std::int64_t> picks{3, 0, 0};
-auto out = rg.take(picks);
-auto ids = out.tracks("id");
-std::cout << "[";
-for (std::int64_t i = 0; i < ids.size(); ++i) {
-  if (i) std::cout << ", ";
-  std::cout << std::get<pluss::Series>(ids.at(i)).host<std::int64_t>()[0];
-}
-std::cout << "]";
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-[4, 1, 1]
-```
-
-Example 2. An out-of-range index throws — no clamping.
-
-```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3), pluss::make_series(4)})},
-});
-
-std::vector<std::int64_t> picks{99};
-try {
-  auto out = rg.take(picks);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::int64_t> picks = {3, 0};
+  std::cout << data.take(picks) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Slot::at: index out of bounds
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [2, 3]
+visits | Series | 2      | [40, 10]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. The keyed overload reorders one field's `Slot`, leaving the rest of
-the registry — including that field's own length elsewhere in a ragged
-registry — untouched.
+### Example 2
 
+A position may repeat.
+
+<!-- example: scribble/reference/registry/take_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-std::vector<std::int64_t> picks{2, 0};
-auto out = rg.take("id", picks);
-auto ids = out.tracks("id");
-std::cout << "[";
-for (std::int64_t i = 0; i < ids.size(); ++i) {
-  if (i) std::cout << ", ";
-  std::cout << std::get<pluss::Series>(ids.at(i)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::int64_t> picks = {1, 1, 2};
+  std::cout << data.take(picks) << "\n";
+  return 0;
 }
-std::cout << "] city size=" << out.tracks("city").size();
 ```
 
-### Output
+Output
 
 ```text
-[3, 1] city size=3
+========================================================================================================================
+scribble::Registry  fields=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [1, 1, 4]
+visits | Series | 3      | [20, 20, 30]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+No positions gives empty tracks.
+
+<!-- example: scribble/reference/registry/take_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::int64_t> picks = {};
+  std::cout << data.take(picks) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- No clamping and no negative-index support in either role — contrast with
-  [`slice()`](slice.md)'s important callout, which clamps and supports negative
-  indices.
-- The keyed overload throws `"Registry::take: unknown key '<name>'"` for a
-  missing field.
-- [`sample()`](sample.md) is built on top of the no-key `take(indices)`, with an
-  internally generated shuffled index list.
-- Never mutates the receiver — use `take_()` for the in-place forms.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=0
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Empty | 0      | []
+visits | Empty | 0      | []
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a position past the end is refused.
+
+<!-- example: scribble/reference/registry/take_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::int64_t> picks = {9};
+  try {
+    std::cout << data.take(picks) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+take: Registry: index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/take_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    const std::vector<std::int64_t> picks = {0};
+    std::cout << data.take(picks) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "take: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+take: Registry::take: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::slice`](slice.md): the clamping, negative-index-aware, contiguous-range
-  alternative to the no-key overloads.
-- [`Registry::sample`](sample.md): random sampling, implemented via the no-key
-  `take(indices)`.
-  rather than reordering.
-- [`Catalog::take`](../catalog/take.md): the equivalent whole-catalog operation
-  on the kindle model.
+- [`slice`](slice.md): a range
+- [`sample`](sample.md): random positions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tail.html">

@@ -8,110 +8,144 @@
 ## Signature
 
 ```cpp
-bool Registry::defined() const noexcept
+bool pluss::scribble::Registry::defined() const noexcept
 ```
 
 ## What It Does
 
-Reports whether the registry owns a concrete backing handle at all — the same
-undefined/defined distinction `Shelf::defined()`, `DataFrame::defined()`, and
-`Catalog::defined()` make. A default-constructed `Registry` is **undefined**; almost
-every other method throws `"Registry: undefined handle"` if called on one. A
-`Registry` built from an explicit (even empty) field list is defined — `defined()`
-is about handle existence, not about whether the registry has any fields.
-
-```{important} An empty-but-defined registry is different from an undefined one
-`Registry{}` (default-constructed) is **undefined** — `defined()` is `false`, and
-calling almost anything else on it throws. `Registry(std::vector<std::pair<std::string, Slot>>{})`
-(an explicit, zero-length field list) is **defined but empty** — `defined()` is
-`true`, [`empty()`](empty.md) is also `true`, and every introspection method works
-normally, reporting zero fields. See Example 3.
-```
+Tells whether the registry has a value. A registry declared without one, or moved from, is not defined and raises an error when used.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the registry owns a backing handle; `false` for a default-constructed
-    (moved-from, or otherwise handle-less) registry.
+`true` when the registry has a value.
 
-## Examples
+## Errors
 
-Example 1. A registry built from named fields is defined.
+Never raises.
 
+## Practical Examples
+
+### Example 1
+
+A registry built from tracks.
+
+<!-- example: scribble/reference/registry/defined_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-std::cout << std::boolalpha << rg.defined();
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-true
-```
-
-Example 2. A default-constructed registry is undefined, and most other methods throw
-when called on it.
-
-```cpp
-pluss::scribble::Registry rg;
-std::cout << std::boolalpha << rg.defined() << "\n";
-
-try {
-  auto n = rg.nfields();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.defined() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A registry declared without a value.
+
+<!-- example: scribble/reference/registry/defined_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  std::cout << std::boolalpha << data.defined() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 false
-Registry: undefined handle
 ```
+<!-- /example -->
 
-Example 3. An explicitly empty field list produces a *defined* registry with zero
-fields — not an undefined one. Compare with Example 2.
+### Example 3
 
+A moved-from registry has no value.
+
+<!-- example: scribble/reference/registry/defined_3.cpp -->
 ```cpp
-pluss::scribble::Registry rg(std::vector<std::pair<std::string, pluss::scribble::Slot>>{});
-std::cout << std::boolalpha << rg.defined() << "\n";
-std::cout << std::boolalpha << rg.empty() << "\n";
-std::cout << rg.nfields();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto moved = std::move(data);
+  std::cout << std::boolalpha << data.defined() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
-true
-0
+```
+<!-- /example -->
+
+### Example 4
+
+A registry with no tracks is still defined.
+
+<!-- example: scribble/reference/registry/defined_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry(std::vector<std::pair<std::string, Slot>>{});
+  std::cout << std::boolalpha << data.defined() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `noexcept`: safe to call on any registry, including an undefined one.
-- Undefined is not the same as empty — see the important callout above and Example 3.
-- Almost every other `Registry` method throws `"Registry: undefined handle"` when
-  called on an undefined registry; check `defined()` first if you're unsure of a
-  registry's origin.
+```text
+true
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::empty`](empty.md): whether a *defined* registry has zero fields — a
-  different question from whether it's defined at all.
-- [`Registry::unique`](unique.md): whether this registry is the sole owner of its
-  backing storage, a separate question from whether that storage exists.
-- [`Catalog::defined`](../catalog/defined.md): the equivalent check on the kindle
-  model.
+- [`empty`](empty.md): whether it holds data
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cumsum.html">

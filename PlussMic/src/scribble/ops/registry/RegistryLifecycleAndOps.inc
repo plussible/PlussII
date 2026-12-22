@@ -24,7 +24,7 @@ Registry project_registry_fields(const Registry& registry,
   out.reserve(names.size());
   for (const auto& name : names) {
     const auto it = at.find(name);
-    PLUSS_CHECK(it != at.end(), std::string(where) + ": unknown field '" + name + "'");
+    PLUSS_CHECK(it != at.end(), std::string(where) + ": unknown track '" + name + "'");
     out.push_back(all[it->second]);
   }
   return detail::RegistryAccess::make(std::move(out), registry);
@@ -252,7 +252,7 @@ bool Registry::contains_any(std::initializer_list<std::string_view> keys_probe) 
 Slot Registry::slot(std::string_view key) const {
   PLUSS_CHECK(defined(), "Registry: undefined handle");
   auto it = impl_ref_().name_to_pos_.find(key);
-  PLUSS_CHECK(it != impl_ref_().name_to_pos_.end(), "Registry: field '" + std::string(key) + "' not found", key, tracks());
+  PLUSS_CHECK(it != impl_ref_().name_to_pos_.end(), "Registry: track '" + std::string(key) + "' not found", key, tracks());
   return impl_ref_().slots_[static_cast<std::size_t>(it->second)];
 }
 
@@ -285,10 +285,10 @@ Registry Registry::transform_fields(std::span<const std::string_view> fields_sel
   PLUSS_CHECK(defined(), "Registry: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Registry::tracks().map: fn is empty");
   const auto names = normalize_names(fields_sel);
-  PLUSS_CHECK(!names.empty(), "Registry::tracks: at least one field is required");
+  PLUSS_CHECK(!names.empty(), "Registry::tracks: at least one track is required");
   Registry out = *this;
   for (const auto& name : names) {
-    PLUSS_CHECK(contains(name), "Registry::tracks: unknown field '" + name + "'", name, tracks());
+    PLUSS_CHECK(contains(name), "Registry::tracks: unknown track '" + name + "'", name, tracks());
     auto transformed = fn(slot(name));
     PLUSS_CHECK(transformed.defined(), "Registry::tracks().map: function returned undefined Slot");
     out.set_slot_(name, transformed);
@@ -344,7 +344,7 @@ Registry Registry::drop(std::span<const std::string_view> keys_drop) const {
   const auto names = normalize_names(keys_drop);
   std::unordered_set<std::string> drop_set(names.begin(), names.end());
   for (const auto& n : names) {
-    PLUSS_CHECK(contains(n), "Registry::drop: unknown key '" + n + "'", n, tracks());
+    PLUSS_CHECK(contains(n), "Registry::drop: unknown track '" + n + "'", n, tracks());
   }
   return detail::RegistryAccess::each(*this, [&](detail::RegistryField f) -> std::optional<detail::RegistryField> {
     if (drop_set.contains(f.name)) return std::nullopt;
@@ -361,7 +361,7 @@ Registry Registry::drop(const std::vector<std::string>& keys_drop) const {
   const auto names = normalize_names(keys_drop);
   std::unordered_set<std::string> drop_set(names.begin(), names.end());
   for (const auto& n : names) {
-    PLUSS_CHECK(contains(n), "Registry::drop: unknown key '" + n + "'", n, tracks());
+    PLUSS_CHECK(contains(n), "Registry::drop: unknown track '" + n + "'", n, tracks());
   }
   return detail::RegistryAccess::each(*this, [&](detail::RegistryField f) -> std::optional<detail::RegistryField> {
     if (drop_set.contains(f.name)) return std::nullopt;
@@ -381,7 +381,7 @@ Registry Registry::rename(std::initializer_list<std::pair<std::string_view, std:
     const auto f = std::string(from);
     const auto t = trim_copy(to);
     PLUSS_CHECK(!f.empty() && !t.empty(), "Registry::rename: keys cannot be empty");
-    PLUSS_CHECK(contains(f), "Registry::rename: unknown key '" + f + "'");
+    PLUSS_CHECK(contains(f), "Registry::rename: unknown track '" + f + "'");
     const auto inserted = mp.emplace(f, t).second;
     PLUSS_CHECK(inserted, "Registry::rename: duplicate source key in mapping");
   }
@@ -392,13 +392,13 @@ Registry Registry::rename(const std::unordered_map<std::string, std::string>& ma
   PLUSS_CHECK(defined(), "Registry: undefined handle");
   if (mapping.empty()) return *this;
   for (const auto& [from, to] : mapping) {
-    PLUSS_CHECK(contains(from), "Registry::rename: unknown key '" + from + "'");
-    PLUSS_CHECK(!trim_copy(to).empty(), "Registry::rename: target key cannot be empty");
+    PLUSS_CHECK(contains(from), "Registry::rename: unknown track '" + from + "'");
+    PLUSS_CHECK(!trim_copy(to).empty(), "Registry::rename: target track cannot be empty");
   }
   std::unordered_set<std::string> seen;
   return detail::RegistryAccess::each(*this, [&](detail::RegistryField f) -> std::optional<detail::RegistryField> {
     if (const auto it = mapping.find(f.name); it != mapping.end()) f.name = trim_copy(it->second);
-    PLUSS_CHECK(seen.insert(f.name).second, "Registry::rename: duplicate target key '" + f.name + "'");
+    PLUSS_CHECK(seen.insert(f.name).second, "Registry::rename: duplicate target track '" + f.name + "'");
     return f;
   });
 }
@@ -408,7 +408,9 @@ Registry Registry::rename(std::string_view from, std::string_view to) const {
 }
 
 Registry& Registry::rename_(std::string_view from, std::string_view to) {
+  const auto kept = title();
   *this = rename(from, to);
+  if (!kept.empty()) title_(kept);
   return *this;
 }
 
@@ -447,7 +449,7 @@ Registry Registry::has(const Slot& values) const {
       *this,
       [&](const Slot& s) {
         PLUSS_CHECK(detail::RegistryAccess::typed(s) && detail::RegistryAccess::typed(values),
-                    "Registry::has(values) compares fields of one kind each; this field has cells of mixed kinds");
+                    "Registry::has(values) compares tracks of one kind each; this track has cells of mixed kinds");
         return Slot::from_shelf(s.tabelize().has(values.tabelize()));
       },
       "Registry::has");
@@ -595,7 +597,7 @@ Registry::LetSlot& Registry::LetSlot::operator=(const Slot& value) {
 
 Registry::LetSlot& Registry::LetSlot::operator=(const Registry& single_field) {
   PLUSS_CHECK(single_field.defined() && single_field.nfields() == 1,
-              "Registry::set(\"" + field_ + "\"): assigning a registry needs exactly one field");
+              "Registry::set(\"" + field_ + "\"): assigning a registry needs exactly one track");
   owner_->set_slot_(field_, single_field.tracks(single_field.tracks().front()));
   return *this;
 }
@@ -604,7 +606,7 @@ Registry::LetSlots::LetSlots(Registry& owner, std::vector<std::string> fields)
     : owner_(&owner), fields_(std::move(fields)) {}
 
 Registry::LetSlots& Registry::LetSlots::operator=(const std::vector<Slot>& values) {
-  PLUSS_CHECK(values.size() == fields_.size(), "Registry::set(fields): needs one slot per field");
+  PLUSS_CHECK(values.size() == fields_.size(), "Registry::set(tracks): needs one slot per track");
   for (std::size_t i = 0; i < fields_.size(); ++i) owner_->set_slot_(fields_[i], values[i]);
   return *this;
 }
@@ -615,7 +617,7 @@ Registry::LetSlots& Registry::LetSlots::operator=(std::initializer_list<Slot> va
 
 Registry::LetSlots& Registry::LetSlots::operator=(const Registry& other) {
   PLUSS_CHECK(other.defined() && static_cast<std::size_t>(other.nfields()) == fields_.size(),
-              "Registry::set(fields): the registry needs one field per name");
+              "Registry::set(tracks): the registry needs one track per name");
   std::vector<Slot> values;
   for (const auto& name : other.tracks()) values.push_back(other.tracks(name));
   return *this = values;

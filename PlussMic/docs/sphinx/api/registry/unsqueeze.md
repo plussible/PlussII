@@ -1,65 +1,204 @@
+<!-- pluss-hand-authored -->
+
 # Registry::unsqueeze
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Axel Registry::unsqueeze()
-
-Axel Registry::unsqueeze(const Slot& depth_labels)
+Axel pluss::scribble::Registry::unsqueeze() const
+Axel pluss::scribble::Registry::unsqueeze(const pluss::scribble::Slot& depth_labels) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Wraps a registry in an `Archive` of depth one. An archive is a stack of registries; this is how a registry enters one.
 
 ## Parameters
 
-**depth_labels**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `depth_labels` | One label for the depth; without it the depth is numbered. |
 
 ## Returns
 
-`Axel`
-    Value produced by this call.
+An `Archive` holding this registry.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A registry becomes a one-depth archive.
+
+<!-- example: scribble/reference/registry/unsqueeze_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.unsqueeze();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"text", Slot(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Slot(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  const auto archive = data.unsqueeze();
+  std::cout << archive.depth() << " " << archive.nfields() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+1 3
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+With a label for that depth.
+
+<!-- example: scribble/reference/registry/unsqueeze_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.unsqueeze();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"text", Slot(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Slot(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  const auto archive = data.unsqueeze(Slot(pluss::make_note({"first"})));
+  std::cout << archive.depth() << "\n" << archive.label().values() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+1
+0  first
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+The registry comes back with `squeeze`.
+
+<!-- example: scribble/reference/registry/unsqueeze_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"text", Slot(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Slot(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  const auto back = data.unsqueeze().squeeze();
+  std::cout << back.nfields() << " " << back.nstate() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+3 3
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the depth label must be one value.
+
+<!-- example: scribble/reference/registry/unsqueeze_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"text", Slot(pluss::make_note({"Hello, World!", "hello again", "  Fine   day  "}))},
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+      {"other", Slot(pluss::make_note({"hello there", "again hello", "fine"}))},
+  });
+  try {
+    const auto archive = data.unsqueeze(Slot(pluss::make_note({"a", "b"})));
+    std::cout << archive.depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "unsqueeze: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+unsqueeze: Registry::unsqueeze: depth labels must have size 1
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/unsqueeze_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    const auto archive = none.unsqueeze();
+    std::cout << archive.depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "unsqueeze: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+unsqueeze: Registry::unsqueeze: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`stack`](stack.md): put tracks end to end
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="unique.html">

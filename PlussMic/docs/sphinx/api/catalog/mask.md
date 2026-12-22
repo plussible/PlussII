@@ -36,6 +36,37 @@ Raises `pluss::Error` when the catalog was declared without a value.
 Blank the entries where the flag is true.
 
 <!-- example: kindle/reference/catalog/mask_1.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.mask(Stream(pluss::make_series({true, false, true, false}))) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [NULL, 1, NULL, 1]                               
+visits                   | Series       | Series[float64]  | 4       | [NULL, 20, NULL, 40]                             
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 2
@@ -43,6 +74,38 @@ Blank the entries where the flag is true.
 Only some keys.
 
 <!-- example: kindle/reference/catalog/mask_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::string_view> chosen = {"score"};
+  std::cout << data.mask(Stream(pluss::make_series({true, false, true, false})), chosen) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [NULL, 1, NULL, 1]                               
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 3
@@ -50,6 +113,37 @@ Only some keys.
 A flag that is all false changes nothing.
 
 <!-- example: kindle/reference/catalog/mask_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.mask(Stream(pluss::make_series({false, false, false, false}))) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [3, 1, 4, 1]                                     
+visits                   | Series       | Series[float64]  | 4       | [10, 20, 30, 40]                                 
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 4
@@ -57,6 +151,41 @@ A flag that is all false changes nothing.
 An error: the flag needs one entry per row.
 
 <!-- example: kindle/reference/catalog/mask_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Catalog({
+      {"score", Stream(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.mask(Stream(pluss::make_series({true, false}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "mask: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+kindle::Catalog  keys=2
+keys: [score, visits]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+score                    | Series       | Series[float64]  | 4       | [NULL, 1, 4, 1]                                  
+visits                   | Series       | Series[float64]  | 4       | [NULL, 20, 30, 40]                               
+========================================================================================================================
+```
 <!-- /example -->
 
 ### Example 5
@@ -64,6 +193,30 @@ An error: the flag needs one entry per row.
 An error: a catalog declared without a value cannot be used.
 
 <!-- example: kindle/reference/catalog/mask_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const Catalog data;
+  try {
+    std::cout << data.mask(Stream(pluss::make_series({true}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "mask: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+mask: Catalog: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
 <!-- /example -->
 
 ## See Also

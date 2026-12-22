@@ -1,90 +1,165 @@
+<!-- pluss-hand-authored -->
+
 # Registry::ragged
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::ragged(const pluss::mic::Policy::Ragged& policy)
-
-Registry Registry::ragged(std::nullopt_t arg1)
-
-std::optional<pluss::mic::Policy::Ragged> Registry::ragged()
+pluss::scribble::Registry pluss::scribble::Registry::ragged(const pluss::mic::Policy::Ragged& policy) const
+pluss::scribble::Registry pluss::scribble::Registry::ragged(std::nullopt_t) const
+std::optional<pluss::mic::Policy::Ragged> pluss::scribble::Registry::ragged() const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Reads, sets or clears the ragged policy a registry carries. A carried policy is used by operations on tracks of different lengths unless one is passed to the call.
 
 ## Parameters
 
-**policy**
-
-Policy object that changes the structural behavior of this overload.
-
-**arg1**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `policy` | The policy to carry. |
+| `nullopt` | Clears the carried policy. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+With no argument, an optional policy. With a policy or `std::nullopt`, a new `Registry` that carries it or none.
 
-`std::optional<pluss::mic::Policy::Ragged>`
-    Value produced by this call.
+## Errors
 
-## Examples
+Raises `pluss::Error` when the registry was declared without a value.
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+## Practical Examples
 
+### Example 1
+
+A registry starts with no ragged policy of its own.
+
+<!-- example: scribble/reference/registry/ragged_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.ragged();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  std::cout << data.ragged().has_value() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Set one; it is carried by the registry and the results made from it.
+
+<!-- example: scribble/reference/registry/ragged_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.ragged();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  const auto policy = pluss::kindle::RaggedPolicy::defaults(pluss::kindle::OpClass::Elementwise);
+  const auto carried = data.ragged(policy);
+  std::cout << carried.ragged().has_value() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+1
 ```
-Example 3. Call the simplest overload.
+<!-- /example -->
 
+### Example 3
+
+Remove it again.
+
+<!-- example: scribble/reference/registry/ragged_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.ragged();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  const auto policy = pluss::kindle::RaggedPolicy::defaults(pluss::kindle::OpClass::Elementwise);
+  const auto carried = data.ragged(policy);
+  std::cout << carried.ragged(std::nullopt).ragged().has_value() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/ragged_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.ragged().has_value() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ragged: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
+Output
+
+```text
+ragged: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`add`](add.md): an operation that uses it
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="radd.html">

@@ -8,63 +8,155 @@
 ## Signature
 
 ```cpp
-std::int64_t Registry::nfields() const
+std::int64_t pluss::scribble::Registry::nfields() const
 ```
 
 ## What It Does
 
-Returns the number of named fields (slots) in the registry — the registry's
-*width*, not the length of any individual field. This is a question about how many
-slots the registry holds, not about how many values are inside any one of them.
+Gives the number of tracks.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The number of fields in the registry.
+A whole number.
 
-## Examples
+## Errors
 
-Example 1. A registry with two fields.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The number of tracks.
+
+<!-- example: scribble/reference/registry/nfields_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-std::cout << rg.nfields();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.nfields() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 2
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Counts fields, not values — for per-field value counts, see `sizes()`;
-  for the longest field's length paired with the field count, see
-  [`shape()`](shape.md).
-  method (`size()` is a pure alias; `empty()` checks `nfields() == 0`).
-- Requires a defined registry — throws `"Registry: undefined handle"` on an
-  undefined one.
+Tracks of different lengths.
+
+<!-- example: scribble/reference/registry/nfields_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.nfields() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 3
+
+One track.
+
+<!-- example: scribble/reference/registry/nfields_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+  });
+  std::cout << data.nfields() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+1
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/nfields_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.nfields() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nfields: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nfields: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::shape`](shape.md): pairs this count with the longest field's length.
-  report.
-- [`Catalog::nkeys`](../catalog/nkeys.md): the equivalent count on the kindle
-  model.
+- [`shape`](shape.md): both counts
+- [`empty`](empty.md): whether there is nothing
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ndistinct.html">
+  <a class="prev-link" href="ne.html">
     <span class="label">Previous</span>
-    <span class="title">ndistinct</span>
+    <span class="title">ne</span>
   </a>
   <a class="next-link" href="notinf.html">
     <span class="label">Next</span>

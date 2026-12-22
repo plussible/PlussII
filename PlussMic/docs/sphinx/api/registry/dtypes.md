@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::dtypes
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,41 +7,125 @@
 ## Signature
 
 ```cpp
-Slot Registry::dtypes()
+pluss::scribble::Slot pluss::scribble::Registry::dtypes() const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives the kind and element type of each track, as text, labelled by the track.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+A `Slot` of text, one state per track.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The element type of every track.
+
+<!-- example: scribble/reference/registry/dtypes_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.dtypes();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.dtypes() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  Series<float64>
+1  Series<float64>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+Different kinds of track.
+
+<!-- example: scribble/reference/registry/dtypes_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"a", "b"}))},
+      {"n", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  std::cout << data.dtypes() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  Note<utf8>
+1  Series<float64>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/dtypes_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.dtypes() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dtypes: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dtypes: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`ptypes`](ptypes.md): the kind only
+- [`astype`](astype.md): change the types
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropposinf.html">

@@ -12,11 +12,17 @@ Registry run_text(const Registry& base, std::initializer_list<std::string_view> 
                   const std::function<pluss::kindle::Catalog(const pluss::kindle::Catalog&)>& fn) {
   PLUSS_CHECK(base.defined(), std::string(where) + ": undefined handle");
   for (const auto name : names) {
-    PLUSS_CHECK(base.contains(name), std::string(where) + ": unknown field '" + std::string(name) + "'", name, base.tracks());
+    PLUSS_CHECK(base.contains(name), std::string(where) + ": unknown track '" + std::string(name) + "'", name, base.tracks());
     (void)RegistryAccess::catalog(base.tracks({std::string(name)}), where);  // raises for a mixed field
   }
   const auto input = sql_catalog(base, std::nullopt, nullptr, where);
-  const auto result = fn(input);
+  const auto result = [&] {
+    try {
+      return fn(input);
+    } catch (const pluss::Error& e) {
+      pluss::mic::rethrow_for_registry(e);
+    }
+  }();
   // A helper that answers with only its own fields (clean, keywords) is returned as it is.
   for (const auto& key : input.keys())
     if (!result.contains(key)) return RegistryAccess::registry(result, base);
@@ -47,7 +53,8 @@ Registry Registry::isabsent() const { return isabsent(pluss::kindle::TabelizePol
 
 Registry Registry::fillabsent(const pluss::mic::FillValue& value, const pluss::kindle::TabelizePolicy& policy) const {
   PLUSS_CHECK(defined(), "Registry::fillabsent: undefined handle");
-  const auto padded = sql_catalog(*this, std::nullopt, nullptr, "Registry::fillabsent").fillabsent(value, policy);
+  const auto catalog = sql_catalog(*this, std::nullopt, nullptr, "Registry::fillabsent");
+  const auto padded = pluss::mic::for_registry([&] { return catalog.fillabsent(value, policy); });
   return RegistryAccess::each(*this, [&](RegistryField f) -> std::optional<RegistryField> {
     if (!padded.contains(f.name)) return f;  // a field of mixed kinds is left as it is
     const auto stream = padded.keys(f.name);
@@ -65,7 +72,8 @@ Registry Registry::fillabsent(const pluss::mic::FillValue& value) const {
 
 Registry Registry::reduce(const std::vector<std::string>& ops, const pluss::kindle::CatalogReduceOptions& options) const {
   PLUSS_CHECK(defined(), "Registry::reduce: undefined handle");
-  return RegistryAccess::registry(sql_catalog(*this, std::nullopt, nullptr, "Registry::reduce").reduce(ops, options), *this);
+  const auto input = sql_catalog(*this, std::nullopt, nullptr, "Registry::reduce");
+  return RegistryAccess::registry(pluss::mic::for_registry([&] { return input.reduce(ops, options); }), *this);
 }
 
 Registry Registry::reduce(const std::vector<std::string>& ops) const { return reduce(ops, pluss::kindle::CatalogReduceOptions{}); }
@@ -98,7 +106,7 @@ Registry Registry::similarity(std::string_view field1, std::string_view field2, 
 
 // Keeps the states whose text has the pattern, every field with them (any kinds).
 Registry Registry::grep(std::string_view field, std::string_view pattern) const {
-  PLUSS_CHECK(contains(field), "Registry::grep: unknown field '" + std::string(field) + "'", field, tracks());
+  PLUSS_CHECK(contains(field), "Registry::grep: unknown track '" + std::string(field) + "'", field, tracks());
   detail::RowsOptions options;
   options.reads = {std::string(field)};
   return RegistryAccess::rows(
@@ -173,5 +181,5 @@ void Registry::save_streams(std::string_view directory, std::string_view store_k
 }
 
 Registry Registry::load_streams(std::string_view directory) {
-  return RegistryAccess::registry(pluss::kindle::Catalog::load_streams(directory), Registry());
+  return RegistryAccess::registry(pluss::mic::for_registry([&] { return pluss::kindle::Catalog::load_streams(directory); }), Registry());
 }

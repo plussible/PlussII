@@ -5,138 +5,256 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-const std::vector<std::string>& Registry::tracks() const
-Slot Registry::tracks(std::string_view key) const
-Registry Registry::tracks(std::span<const std::string_view> keys) const
-Registry Registry::tracks(std::initializer_list<std::string_view> keys) const
-template <class NameRange>
-Registry Registry::tracks(const NameRange& keys) const
+const std::vector<std::string>& pluss::scribble::Registry::tracks() const
+pluss::scribble::Slot pluss::scribble::Registry::tracks(std::string_view key) const
+pluss::scribble::Registry pluss::scribble::Registry::tracks(std::span<const std::string_view> keys) const
+pluss::scribble::Registry pluss::scribble::Registry::tracks(std::initializer_list<std::string_view> keys) const
+pluss::scribble::Registry pluss::scribble::Registry::tracks(const NameRange& keys) const
 ```
 
 ## What It Does
 
-`tracks()` has two roles:
-
-- `tracks()` with no argument returns the registry's field names.
-- `tracks("name")` returns one `Slot`.
-- `tracks(keys)` with a multi-name list returns a projected `Registry` containing only those fields, in the requested order.
-
-This keeps `Registry` aligned with the table and kindle stacks:
-
-- no-arg selector returns names
-- one-name selector returns the leaf object
-- multi-name selector returns the projected container
-
-That gives you both direct slot work and projection-first registry work:
-
-```cpp
-auto slot = rg.tracks("city").nt().upper();
-```
-
-```cpp
-auto out = rg.tracks({"city"}).nt().upper();
-```
-
-The first example returns a `Slot`. The second returns a one-field `Registry`.
-
-If you want to rewrite one field while keeping the rest of the registry, fetch the slot, do the slot work, then reinsert with [`set`](set.md) or `set_`.
+Reads the tracks: the list of names, one slot by name, or a registry of some of them.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-One field name to fetch as a `Slot`.
-
-**keys** (`std::span<const std::string_view>` / `std::initializer_list<std::string_view>` / any string-view name range)
-
-The field names to keep in a projected registry, in the order you want them returned.
+| Parameter | Meaning |
+|---|---|
+| `field` | The name of the slot to read. |
+| `names` | The tracks to keep, in the order wanted; the result has them in that order. |
 
 ## Returns
 
-`const std::vector<std::string>&`
-    The registry's field names when called with no argument.
+A vector of names, a `Slot`, or a new `Registry`, by overload.
 
-`Slot`
-    The named slot when called with one field name.
+## Errors
 
-`Registry`
-    A projected registry containing only the requested fields when called with a name list.
+Raises `pluss::Error` when the registry was declared without a value.
 
-## Examples
+## Practical Examples
 
-Example 1. Introspect field names.
+### Example 1
 
+The names of the tracks, in order.
+
+<!-- example: scribble/reference/registry/tracks_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
+#include <pluss/pluss.h>
 
-for (const auto& name : rg.tracks()) std::cout << name << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto& names = data.tracks();
+  for (const auto& name : names) std::cout << name << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id city
+score
+visits
 ```
+<!-- /example -->
 
-Example 2. Fetch one slot directly.
+### Example 2
 
+One track by name gives its slot.
+
+<!-- example: scribble/reference/registry/tracks_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.tracks("city").nt().upper();
-std::cout << std::get<pluss::Note>(out.at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tracks("score") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-ACCRA
+0  3
+1  1
+2  4
+3  2
+Name: score, ptype: Series
 ```
+<!-- /example -->
 
-Example 3. Project one field, then run a note accessor on the projected registry.
+### Example 3
 
+Several tracks give a smaller registry, in the order asked.
+
+<!-- example: scribble/reference/registry/tracks_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.tracks({"city"}).nt().upper();
-std::cout << out.nfields() << " " << std::get<pluss::Note>(out.tracks("city").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.tracks({"visits", "score"}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1 ACCRA
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+visits | Series | 4      | [10, 20, 30, 40]
+score  | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A vector of names works the same way.
+
+<!-- example: scribble/reference/registry/tracks_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::string_view> wanted = {"visits"};
+  std::cout << data.tracks(wanted) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Unknown field names throw.
-- `tracks(keys)` is projection, not a hidden accessor binder.
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not there is refused.
+
+<!-- example: scribble/reference/registry/tracks_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.tracks("height") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fields: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fields: Registry: track 'height' not found
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/tracks_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.tracks("score") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fields: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fields: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::fieldaxis`](fieldaxis.md): project by field-name pattern or slot kind.
-- [`Registry::set`](set.md): reinsert a transformed slot into a full registry.
+- [`get`](get.md): a slot that may be absent
+- [`contains`](contains.md): whether a track exists
+- [`drop`](drop.md): remove tracks
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="fieldaxis.html">
+  <a class="prev-link" href="top.html">
     <span class="label">Previous</span>
-    <span class="title">fieldaxis</span>
+    <span class="title">top</span>
   </a>
-  <a class="next-link" href="fillinf.html">
+  <a class="next-link" href="transform.html">
     <span class="label">Next</span>
-    <span class="title">fillinf</span>
+    <span class="title">transform</span>
   </a>
 </div>

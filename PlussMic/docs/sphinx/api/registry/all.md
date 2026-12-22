@@ -1,69 +1,275 @@
+<!-- pluss-hand-authored -->
+
 # Registry::all
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Slot Registry::all(Axis axis, bool skipnull = true)
-
-Slot Registry::all(bool skipnull = true)
+pluss::scribble::Slot pluss::scribble::Registry::all(bool skipnull = true) const
+pluss::scribble::Slot pluss::scribble::Registry::all(pluss::kindle::Axis axis, bool skipnull = true) const
 ```
 
 ## What It Does
 
-Reduces boolean-like values across the current object and returns whether every value or at least one value satisfies the requested truth test.
+Gives true when every value is true or nonzero: for each track, or for each state across the tracks.
 
 ## Parameters
 
-**axis**
-
-Axis selector. On `DataFrame`, `0` usually means rows/cases and `1` means features/columns.
-
-**skipnull**
-
-When `true`, missing values are skipped during the reduction. When `false`, missing state can affect the result.
+| Parameter | Meaning |
+|---|---|
+| `axis` | `Axis::State` (default) works on each track; `Axis::Field` across tracks. |
+| `skipnull` | True (default) leaves missing values out; false makes the result missing wherever a missing value took part. |
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+A `Slot` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Without an axis and with one
+- skipnull true and false
+- A missing value
+- An undefined registry
+
+### Example 1
+
+Whether every value is true or nonzero, for each track.
+
+<!-- example: scribble/reference/registry/all_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.all();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto base = Registry({
+      {"x", Slot(pluss::make_series({1.0, 0.0, 1.0, 1.0}))},
+      {"y", Slot(pluss::make_series({1.0, 1.0, 1.0, 1.0}))},
+  });
+  const auto data = base.gt(0.5);
+  std::cout << data.all() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  false
+1  true
+ptype: Series
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Across the tracks, for each state.
+
+<!-- example: scribble/reference/registry/all_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.all();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto base = Registry({
+      {"x", Slot(pluss::make_series({1.0, 0.0, 1.0, 1.0}))},
+      {"y", Slot(pluss::make_series({1.0, 1.0, 1.0, 1.0}))},
+  });
+  const auto data = base.gt(0.5);
+  std::cout << data.all(pluss::scribble::Axis::Field) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  true
+1  false
+2  true
+3  true
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A missing value is skipped by default.
+
+<!-- example: scribble/reference/registry/all_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto base = Registry({
+      {"x", Slot(pluss::make_series({1.0, 0.0, 1.0}), pluss::make_series({true, false, true}))},
+  });
+  const auto data = base.gt(0.5);
+  std::cout << data.all() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  true
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+With `skipnull` false, a missing value makes the result missing.
+
+<!-- example: scribble/reference/registry/all_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto base = Registry({
+      {"x", Slot(pluss::make_series({1.0, 0.0, 1.0}), pluss::make_series({true, false, true}))},
+  });
+  const auto data = base.gt(0.5);
+  std::cout << data.all(false) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  NULL
+ptype: Null
+```
+<!-- /example -->
+
+### Example 5
+
+With an axis and `skipnull` together.
+
+<!-- example: scribble/reference/registry/all_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto base = Registry({
+      {"x", Slot(pluss::make_series({1.0, 0.0, 1.0}), pluss::make_series({true, false, true}))},
+  });
+  const auto data = base.gt(0.5);
+  std::cout << data.all(pluss::scribble::Axis::Field, false) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  true
+1  NULL
+2  true
+ptype: Series
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the tracks must hold true and false.
+
+<!-- example: scribble/reference/registry/all_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.all() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "all: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+all: Registry::all: field 'score': Slot::all is only valid for Bool Series payload
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/all_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.all() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "all: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+all: Registry::all: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`count`](count.md): count the values
+- [`any`](any.md): the other
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="align.html">

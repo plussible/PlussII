@@ -5,156 +5,231 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::fillnull(double value) const
-Registry Registry::fillnull(std::string_view value) const
-Registry Registry::fillnull(const char* value) const
-Registry Registry::fillnull(const pluss::Timeline& value) const
-Registry Registry::fillnull(const pluss::Duration& value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(double value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(T value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(const pluss::mic::FillValue& value) const  value.dispatch([&](const auto& v)  fillnull(v); }); } pluss::scribble::Registry fillnull(std::string_view value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(const char* value) const  fillnull(std::string_view{value != nullptr ? value : ""})
+} pluss::scribble::Registry pluss::scribble::Registry::fillnull(const pluss::Timeline& value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillnull(const pluss::Duration& value) const
 ```
 
 ## What It Does
 
-Returns a new registry with null values replaced by `value`, applying
-[`Slot::fillnull(value)`](../slot/fillnull.md) to **every** field via
-[`map()`](map.md) — one overload per fill-value kind (`double` for numeric
-fields, `std::string_view`/`const char*` for text fields, `Timeline` for
-datetime fields, `Duration` for duration fields).
-
-```{important} Every field is filled, and every field's kind must match — even fields with no nulls
-Because `fillnull()` applies to every field unconditionally via `map()`, calling
-`fillnull(double value)` on a registry that has **any** non-numeric field throws
-— even if that field has zero null values. `Slot::fillnull(double)` requires
-every *existing, non-null* value in the slot to already be numeric-compatible
-before it will fill anything; a `Note`-kind field fails that check outright. The
-same applies symmetrically to the other overloads: `fillnull(string_view)`
-requires every field to be text-compatible, and so on. There is no way to scope
-`fillnull()` to specific fields at the `Registry` level — for a mixed-kind
-registry, fetch the field via [`tracks(key)`](tracks.md), call `fillnull()` on
-just that `Slot`, and reinsert with [`set()`](set.md).
-```
+Replaces every missing value with a number, a text, a duration or a timeline value; the type that fits each track is the one used.
 
 ## Parameters
 
-**value** (`double` / `std::string_view` / `const char*` / `const pluss::Timeline&` / `const pluss::Duration&`)
-
-The replacement for null values, in the kind matching the overload selected.
+| Parameter | Meaning |
+|---|---|
+| `value` | What goes into a missing slot: a number (any numeric type), text, `pluss::Duration`, `pluss::Timeline` or `pluss::mic::FillValue`. A track of another type is left as it is. |
 
 ## Returns
 
-`Registry`
-    A new registry with every field's null values replaced by `value`.
+A new `Registry` with the missing values filled. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. On a registry where every field is numeric, `fillnull(double)`
-succeeds and fills the null.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Fill missing numbers with a number.
+
+<!-- example: scribble/reference/registry/fillnull_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::scribble::Slot::Value{std::monostate{}}, pluss::make_series(3)})},
-    {"population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200), pluss::make_series(300)})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.fillnull(99.0);
-std::cout << out.tracks("id").to_json();
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Series[int64]",
-    "Series[float64]",
-    "Series[int64]"
-  ]
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.fillnull(0.0) << "\n";
+  return 0;
 }
 ```
 
-Example 2. On a registry with a mixed numeric field *and* a `Note` field,
-`fillnull(double)` throws — even though the `Note` field itself has no nulls to
-fill.
+Output
 
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 0, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A whole number fills the same way.
+
+<!-- example: scribble/reference/registry/fillnull_2.cpp -->
 ```cpp
-auto mixed = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::scribble::Slot::Value{std::monostate{}}, pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-try {
-  auto out = mixed.fillnull(99.0);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.fillnull(7) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Slot::fillnull(double): non-null Slot values must match fill payload type
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 7, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. On a `Note`-only registry, `fillnull(string_view)` (via the
-`const char*` overload) fills the null with the given text.
+### Example 3
 
+A text fill leaves number tracks, and text tracks with nothing missing, as they are.
+
+<!-- example: scribble/reference/registry/fillnull_3.cpp -->
 ```cpp
-auto notes = pluss::scribble::Registry({
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::scribble::Slot::Value{std::monostate{}}, pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = notes.fillnull("Unknown");
-std::cout << out.tracks("city").to_json();
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Note[numel=1]",
-    "Note[numel=1]",
-    "Note[numel=1]"
-  ]
+int main() {
+  const auto base = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto data = base.fillnull("none");
+  std::cout << data << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- `fillnull` fills missing cells only; a `NaN` or an infinity is a value and is left as it is. Use [`fillnan`](fillnan.md), [`fillinf`](fillinf.md) / [`fillposinf`](fillposinf.md) / [`fillneginf`](fillneginf.md) or [`fillinvalid`](fillinvalid.md) for those, and chain them to give each kind its own value. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- See the important callout above — this is the single most surprising thing
-  about `Registry::fillnull()`: it can throw on fields that don't even have
-  nulls, because it applies unconditionally to every field.
-- Filling a null in an integer `Series` field with a `double` promotes that
-  slot's numeric entries to `Series[float64]` — see Example 1.
-- Never mutates the receiver — always returns a new `Registry`.
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 4      | [Accra, Tema, Ho, Wa]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A fill value built from a number, as other calls take it.
+
+<!-- example: scribble/reference/registry/fillnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.fillnull(pluss::mic::FillValue(-1)) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, -1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/fillnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.fillnull(0.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: Registry::fillnull: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::dropnull`](dropnull.md): removes null values instead of filling
-  them, and (unlike `fillnull()`) never throws over kind mismatches.
-- [`Registry::isnull`](isnull.md): identify which values are null before
-  deciding how to fill them.
-- [`Registry::tracks`](tracks.md) / [`Registry::set`](set.md): scope a fill to a
-  single field on a mixed-kind registry, avoiding the important callout above.
-- [`Catalog::fillnull`](../catalog/fillnull.md): the equivalent operation on the
-  kindle model.
+- [`fillnull_`](fillnull_.md): fill in place
+- [`dropnull`](dropnull.md): drop instead
+- [`ffill`](ffill.md): carry the last value forward
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillneginf.html">
     <span class="label">Previous</span>
     <span class="title">fillneginf</span>
   </a>
-  <a class="next-link" href="fillposinf.html">
+  <a class="next-link" href="fillnull_.html">
     <span class="label">Next</span>
-    <span class="title">fillposinf</span>
+    <span class="title">fillnull_</span>
   </a>
 </div>

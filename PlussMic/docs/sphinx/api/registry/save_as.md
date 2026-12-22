@@ -8,112 +8,186 @@
 ## Signature
 
 ```cpp
-void Registry::save_as(std::string_view target_type, std::string_view filepath, const pluss::loader::Config& config = {}) const
+void pluss::scribble::Registry::save_as(std::string_view target_type, std::string_view filepath, const pluss::loader::Config& config = {}) const
 ```
 
 ## What It Does
 
-Saves the registry to a format chosen by a runtime string — `"csv"`, `"txt"`,
-`"excel"`/`"xlsx"`, `"json"`, or `"parquet"` — rather than calling a fixed method
-name.
-
-`target_type == "json"` is special-cased: it calls [`save_json()`](save_json.md)
-directly, which means it inherits that method's heterogeneous-registry fallback.
-Every other target type routes through the shared `kindelize()`-requiring path (the
-same one [`save_csv()`](save_csv.md), [`save_txt()`](save_txt.md),
-[`save_excel()`](save_excel.md), and [`save_parquet()`](save_parquet.md) use), and
-throws on a genuinely mixed-type field.
+Writes a file in a format named at run time, instead of calling the saver for that format.
 
 ## Parameters
 
-**target_type** (`std::string_view`)
-
-The output format name. Anything not recognized by the underlying writer throws.
-
-**filepath** (`std::string_view`)
-
-The destination file path.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the format-specific writer
-options.
+| Parameter | Meaning |
+|---|---|
+| `target_type` | The format: `csv`, `json`, `txt`, `parquet` or `excel`. |
+| `filename` | The file to write. |
+| `config` | Writer settings. |
 
 ## Returns
 
-`void`
-    Writes the file as a side effect; produces no return value.
+Nothing; the file is written.
 
-## Examples
+## Errors
 
-Example 1. Save to JSON by naming the format explicitly.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Write by format name.
+
+<!-- example: scribble/reference/registry/save_as_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-rg.save_as("json", "cities.json");
+#include <iostream>
 
-std::ifstream saved("cities.json");
-std::cout << saved.rdbuf();
-```
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-### Output
-
-```text
-[
-  {
-    "id": 1,
-    "city": "Accra"
-  },
-  {
-    "id": 2,
-    "city": "Tema"
-  },
-  {
-    "id": 3,
-    "city": "Kumasi"
-  }
-]
-```
-
-Example 2. An unrecognized `target_type` throws.
-
-```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
-
-try {
-  rg.save_as("xml", "cities.xml");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_as("csv", "registry_demo.csv");
+  std::cout << Registry::load_csv("registry_demo.csv") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-loader::save_as: unsupported target type 'xml'
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Settings through a config.
+
+<!-- example: scribble/reference/registry/save_as_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_as("csv", "registry_demo.csv", pluss::loader::config_from({}));
+  std::cout << Registry::load_csv("registry_demo.csv") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `"json"` is the only target type that tolerates a heterogeneous registry — see the
-  important behavior described above.
-- Use `save_as()` when the output format is only known at runtime; reach for the
-  specific `save_*()` method directly otherwise.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Other formats.
+
+<!-- example: scribble/reference/registry/save_as_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_as("json", "registry_demo.json");
+  std::cout << Registry::load_json("registry_demo.json") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the format name must be one that is known.
+
+<!-- example: scribble/reference/registry/save_as_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  try {
+    data.save_as("xyz", "registry_demo.xyz");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_as: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_as: loader::save_as: unsupported target type 'xyz'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::load`](load.md): the format-dispatching read-side counterpart.
-- [`Registry::save_json`](save_json.md): the method `save_as("json", ...)` calls
-  directly, including its heterogeneous-registry fallback.
-- [`Catalog::save_as`](../catalog/save_as.md): the equivalent saver on the kindle
-  model.
+- [`save_csv`](save_csv.md): the CSV saver
+- [`load`](load.md): read by format name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="sample.html">

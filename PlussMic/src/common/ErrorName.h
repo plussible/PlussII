@@ -72,4 +72,27 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
   rethrow_as(error, owner);
 }
 
+// Called from a catch block of a Registry call that ran its work on a Catalog: the error is raised again in the registry's words
+// (a field is a key, a state is a row or an entry, a Slot is a Stream).
+[[noreturn]] inline void rethrow_for_registry(const pluss::Error& error) {
+  const std::string message = error.message();
+  std::string out = message;
+  for (const auto& [from, to] : {std::pair<std::string_view, std::string_view>{"Catalog", "Registry"}, {"DataFrame", "Registry"}, {"Stream", "Slot"},
+                                  {"catalogs", "registries"}, {"catalog", "registry"}, {"streams", "slots"}, {"stream", "slot"}, {"keys", "tracks"}, {"key", "track"}, {"columns", "tracks"}, {"column", "track"}, {"features", "tracks"}, {"feature", "track"},
+                                  {"entries", "states"}, {"entry", "state"}, {"rows", "states"}, {"row", "state"}})
+    out = replace_word(std::move(out), from, to);
+  if (out == message) throw;
+  PLUSS_FAIL(out);
+}
+
+// Runs work that goes through Catalog and raises its errors in the registry's words.
+template <typename Fn>
+auto for_registry(Fn&& fn) -> decltype(fn()) {
+  try {
+    return fn();
+  } catch (const pluss::Error& e) {
+    rethrow_for_registry(e);
+  }
+}
+
 }  // namespace pluss::mic

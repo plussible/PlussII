@@ -8,122 +8,205 @@
 ## Signature
 
 ```cpp
-Registry Registry::combine(const Registry& other, std::string suffix = "_other") const
+pluss::scribble::Registry pluss::scribble::Registry::combine(const pluss::scribble::Registry& other, std::string collision_suffix = "_right") const
+pluss::scribble::Registry pluss::scribble::Registry::combine(const pluss::scribble::Registry& other, const pluss::table::DataFrame::CombineSpec& spec) const
 ```
 
 ## What It Does
 
-Merges all of `other`'s fields into a copy of this registry and returns the
-result. Fields unique to either side pass through unchanged. When a field name
-exists in **both** registries, this registry's field wins the plain name, and
-`other`'s field is added under `name + suffix` — if that suffixed name *also*
-collides (with either registry's fields, including ones already renamed by a
-prior collision in the same call), a numeric counter (`_2`, `_3`, ...) is appended
-until a unique name is found.
+Combines two registries track by track: this registry's tracks, then the other's, with a suffix on a clashing name.
 
 ## Parameters
 
-**other** (`const Registry&`)
-
-The registry whose fields to merge in. Must be defined.
-
-**suffix** (`std::string`, optional, defaults to `"_other"`)
-
-The suffix appended to `other`'s field name on a collision.
+| Parameter | Meaning |
+|---|---|
+| `other` | The registry to combine with. |
+| `spec` | `op` (what is combined, default the tracks), `collision_suffix` (default `_right`), `overwrite` (default true) and `cases` (which states are kept, default every one). |
 
 ## Returns
 
-`Registry`
-    A new registry containing every field from both registries, positioned
-    this-registry-first then `other`-second, with collisions resolved via the
-    suffix rule above.
+A new `Registry`.
 
-## Examples
+## Errors
 
-Example 1. No overlapping field names — a straightforward union.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Side by side: the other registry's tracks follow; a clashing name gets the suffix.
+
+<!-- example: scribble/reference/registry/combine_1.cpp -->
 ```cpp
-auto left = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1)})}});
-auto right = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra")})}});
+#include <pluss/pluss.h>
 
-auto out = left.combine(right);
-for (const auto& key : out.tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto more = Registry({
+      {"id", Slot(pluss::make_series({9.0, 9.0, 9.0, 9.0}))},
+  });
+  std::cout << people.combine(more) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id city
+========================================================================================================================
+scribble::Registry  fields=3
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field    | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id       | Series | 4      | [1, 2, 3, 4]
+city     | Note   | 4      | [Accra, Tema, Ho, Wa]
+id_right | Series | 4      | [9, 9, 9, 9]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. A colliding field name gets the default `"_other"` suffix.
+### Example 2
 
+Choose the suffix and the way through a spec.
+
+<!-- example: scribble/reference/registry/combine_2.cpp -->
 ```cpp
-auto left = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1)})}});
-auto right = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(99)})}});
+#include <pluss/pluss.h>
 
-auto out = left.combine(right);
-for (const auto& key : out.tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto more = Registry({
+      {"id", Slot(pluss::make_series({9.0, 9.0, 9.0, 9.0}))},
+  });
+  pluss::table::DataFrame::CombineSpec spec;
+  spec.collision_suffix = "_new";
+  std::cout << people.combine(more, spec) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id id_other
+========================================================================================================================
+scribble::Registry  fields=3
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id     | Series | 4      | [1, 2, 3, 4]
+city   | Note   | 4      | [Accra, Tema, Ho, Wa]
+id_new | Series | 4      | [9, 9, 9, 9]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. Pass an explicit suffix instead of the default.
+### Example 3
 
+A different way of combining through the spec.
+
+<!-- example: scribble/reference/registry/combine_3.cpp -->
 ```cpp
-auto left = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1)})}});
-auto right = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(99)})}});
+#include <pluss/pluss.h>
 
-auto out = left.combine(right, "_right");
-for (const auto& key : out.tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto more = Registry({
+      {"id", Slot(pluss::make_series({9.0, 9.0, 9.0, 9.0}))},
+  });
+  pluss::table::DataFrame::CombineSpec spec;
+  spec.op = pluss::table::DataFrame::CombineOp::Features;
+  spec.overwrite = false;
+  std::cout << people.combine(more, spec) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id id_right
+========================================================================================================================
+scribble::Registry  fields=3
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field    | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id       | Series | 4      | [1, 2, 3, 4]
+city     | Note   | 4      | [Accra, Tema, Ho, Wa]
+id_right | Series | 4      | [9, 9, 9, 9]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 4. If the suffixed name is *also* already taken, a numeric counter is
-appended until the name is unique.
+### Example 4
 
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/combine_4.cpp -->
 ```cpp
-auto left = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1)})},
-    {"id_other", pluss::scribble::Slot({pluss::make_series(2)})},
-});
-auto right = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(99)})}});
+#include <pluss/pluss.h>
 
-auto out = left.combine(right);
-for (const auto& key : out.tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  Registry none;
+  try {
+    std::cout << none.combine(none) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "combine: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id id_other id_other_2
+combine: Registry::join: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- This registry's field wins the plain name on a collision; `other`'s field is
-  always the one that gets renamed.
-- Field order in the result is this-registry's fields (in their original order),
-  followed by `other`'s fields (in their original order, suffixed where needed).
-- Neither input registry is mutated — `combine()` always returns a new `Registry`.
-- Both registries must be defined — throws `"Registry: undefined handle"` /
-  `"Registry::combine: other registry undefined"` otherwise.
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::rename`](rename.md): rename a field explicitly, if you'd rather
-  control collision naming yourself before combining.
-- [`Registry::tracks`](tracks.md) / [`Registry::drop`](drop.md): narrow a
-  registry's fields before combining, to avoid unwanted collisions entirely.
+- [`join`](join.md): match states on tracks
+- [`update`](update.md): overwrite values
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="clip.html">

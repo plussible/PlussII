@@ -8,68 +8,130 @@
 ## Signature
 
 ```cpp
-Registry::const_iterator Registry::begin() const
+const_iterator pluss::scribble::Registry::begin() const
 ```
 
 ## What It Does
 
-Returns an iterator over the registry's **field names** — `begin()`/[`end()`](end.md)
-are what make `Registry` usable in a range-`for` loop and with standard
-algorithms. `const_iterator` is `std::vector<std::string>::const_iterator`.
-
-```{important} Iterates field names, not values or Slots
-A range-`for` over a `Registry` yields `const std::string&` field names, one per
-field — the same sequence [`tracks()`](tracks.md)'s no-arg overload returns. It
-does **not** yield `Slot`s, and it does not iterate row values within any field.
-```
+Starts a walk over the track names, so a registry can be used in a range `for`. Together with `end` it visits each track name once, in order.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Registry::const_iterator`
-    An iterator to the first field name; equal to `end()` for an empty
-    registry.
+A constant iterator over the names.
 
-## Examples
+## Errors
 
-Example 1. Iterate a registry's field names with a range-`for` loop.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Walk the track names.
+
+<!-- example: scribble/reference/registry/begin_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
+#include <pluss/pluss.h>
 
-for (const auto& name : rg) std::cout << name << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  for (const auto& name : data) std::cout << name << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id city
+score
+visits
+```
+<!-- /example -->
+
+### Example 2
+
+Use the names to read each stream.
+
+<!-- example: scribble/reference/registry/begin_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  for (const auto& name : data) std::cout << name << " " << data.tracks(name).size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — this iterates field *names*, matching
-  [`tracks()`](tracks.md)'s no-arg overload, not field values.
-- Requires a defined registry — throws `"Registry: undefined handle"` on an
-  undefined one (via the underlying `keys()` accessor).
+```text
+score 4
+visits 4
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/begin_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    for (const auto& name : data) std::cout << name << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "begin: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+begin: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::end`](end.md): the matching end iterator.
-- [`Registry::tracks`](tracks.md): the no-arg overload returns the same field
-  names as a `std::vector<std::string>`, without needing manual iteration.
-- [`Catalog::begin`](../catalog/begin.md): the equivalent iterator on the
-  kindle model.
+- [`end`](end.md): the end of the walk
 
 <div class="pluss-inline-prev-next">
-  <a class="next-link" href="cast.html">
+  <a class="prev-link" href="audit_keys.html">
+    <span class="label">Previous</span>
+    <span class="title">audit_keys</span>
+  </a>
+  <a class="next-link" href="bfill.html">
     <span class="label">Next</span>
-    <span class="title">cast</span>
+    <span class="title">bfill</span>
   </a>
 </div>

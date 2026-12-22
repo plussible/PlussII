@@ -1,73 +1,297 @@
+<!-- pluss-hand-authored -->
+
 # Registry::scan
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::scan(pluss::table::ScanStatistic statistic, bool skip_nulls = true)
-
-Registry Registry::scan(pluss::table::ScanStatistic statistic, bool skip_nulls, const Policy::Kinds& kinds)
+pluss::scribble::Registry pluss::scribble::Registry::scan(pluss::table::ScanStatistic statistic, bool skip_nulls = true) const
+pluss::scribble::Registry pluss::scribble::Registry::scan(pluss::table::ScanStatistic statistic, bool skip_nulls, const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives a running statistic down each track. Use it to pick the statistic by value; `cumsum`, `cumprod`, `cummin` and `cummax` are the same call with the statistic fixed.
 
 ## Parameters
 
-**statistic**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**skip_nulls**
-
-When `true`, a null output remains null only at that case and later cumulative values resume; when `false`, every output after the first null is null.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `statistic` | `Sum`, `Product`, `Minimum` or `Maximum`: which running value to keep. |
+| `skip_nulls` | True (default) leaves missing values out of the running value; false makes every state from the first missing one onward missing. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Running total down each track.
+
+<!-- example: scribble/reference/registry/scan_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.scan();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.scan(pluss::table::ScanStatistic::Sum) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 4, 8, 10]
+visits | Series | 4      | [10, 30, 60, 100]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Running product down each track.
+
+<!-- example: scribble/reference/registry/scan_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.scan();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.scan(pluss::table::ScanStatistic::Product) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 3, 12, 24]
+visits | Series | 4      | [10, 200, 6000, 240000]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Running minimum down each track.
+
+<!-- example: scribble/reference/registry/scan_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.scan(pluss::table::ScanStatistic::Minimum) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 1, 1]
+visits | Series | 4      | [10, 10, 10, 10]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Running maximum down each track.
+
+<!-- example: scribble/reference/registry/scan_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.scan(pluss::table::ScanStatistic::Maximum) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 3, 4, 4]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A missing value is skipped by default.
+
+<!-- example: scribble/reference/registry/scan_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+  });
+  std::cout << data.scan(pluss::table::ScanStatistic::Sum) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 4      | [3, NULL, 7, 9]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+With `skip_nulls` false, a missing value makes the rest missing.
+
+<!-- example: scribble/reference/registry/scan_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+  });
+  std::cout << data.scan(pluss::table::ScanStatistic::Sum, false) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 4      | [3, NULL, NULL, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/scan_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.scan(pluss::table::ScanStatistic::Sum) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "scan: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+scan: Registry::scan: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`cumsum`](cumsum.md): running total
+- [`cumprod`](cumprod.md): running product
+- [`cummin`](cummin.md): running minimum
+- [`cummax`](cummax.md): running maximum
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save_txt.html">

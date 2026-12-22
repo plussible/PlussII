@@ -1,101 +1,218 @@
+<!-- pluss-hand-authored -->
+
 # Registry::fillnull_
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry& Registry::fillnull_(const char* value)
-
-Registry& Registry::fillnull_(const pluss::mic::FillValue& value)
-
-Registry& Registry::fillnull_(double value)
-
-Registry& Registry::fillnull_(std::string_view value)
+pluss::scribble::Registry& pluss::scribble::Registry::fillnull_(double value)
+pluss::scribble::Registry& pluss::scribble::Registry::fillnull_(T value)
+pluss::scribble::Registry& pluss::scribble::Registry::fillnull_(const pluss::mic::FillValue& value)
+pluss::scribble::Registry& pluss::scribble::Registry::fillnull_(std::string_view value)
+pluss::scribble::Registry& pluss::scribble::Registry::fillnull_(const char* value)
 ```
 
 ## What It Does
 
-This is part of the missing-data cleanup path and is usually applied before summaries, grouping, or export.
+Replaces every missing value in place, like `fillnull` but changing this registry and returning it.
 
 ## Parameters
 
-**value**
-
-Replacement, fill, or write value used by mutation-style methods such as `put(...)`, `fillnull(...)`, or `replace(...)`.
+| Parameter | Meaning |
+|---|---|
+| `value` | What goes into a missing slot: a number, text, `pluss::Duration`, `pluss::Timeline` or `pluss::mic::FillValue`. |
 
 ## Returns
 
-`Registry&`
-    Value produced by this call.
+A reference to this registry.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Fill in place; the registry itself changes.
+
+<!-- example: scribble/reference/registry/fillnull__1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.fillnull_();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+  });
+  data.fillnull_(0.0);
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 4      | [3, 0, 4, 2]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+The call returns the registry, so it chains.
+
+<!-- example: scribble/reference/registry/fillnull__2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.fillnull_();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+  });
+  data.fillnull_(1).fillnull_(2);
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
 ```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 3
+
+A text fill leaves a number track as it is.
+
+<!-- example: scribble/reference/registry/fillnull__3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.fillnull_();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({{"city", Slot(pluss::make_note({"Accra", "Tema"}))}});
+  data.fillnull_("none");
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 2      | [Accra, Tema]
+========================================================================================================================
 ```
-Example 4. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 4
+
+A fill value.
+
+<!-- example: scribble/reference/registry/fillnull__4.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.fillnull_();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+  });
+  data.fillnull_(pluss::mic::FillValue(9));
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 4      | [3, 9, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be filled.
+
+<!-- example: scribble/reference/registry/fillnull__5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  try {
+    std::cout << data.fillnull_(0.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull_: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
+Output
+
+```text
+fillnull_: Registry::fillnull: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`fillnull`](fillnull.md): a new registry instead
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillnull.html">

@@ -5,115 +5,185 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Registry::save_csv(std::string_view filepath) const
-void Registry::save_csv(std::string_view filepath, const pluss::loader::Config& config) const
+void pluss::scribble::Registry::save_csv(std::string_view filepath) const
+void pluss::scribble::Registry::save_csv(std::string_view filepath, const pluss::loader::Config& config) const
 ```
 
 ## What It Does
 
-Writes the registry to a CSV file. Internally, `save_csv()` (and every `save_*`
-method except [`save_json()`](save_json.md)) first converts the registry to a
-`Catalog` via [`kindelize()`](kindelize.md), then aligns it into a `DataFrame` via
-`tabelize()`, then writes that `DataFrame` to CSV.
-
-```{important} Every field must be stream-compatible
-Because the conversion goes through `kindelize()`, every field (slot) must hold
-values of a single, uniform kind — the same requirement `kindelize()` itself
-enforces. A registry with a genuinely mixed-type field (e.g. one row `Series`, the
-next `Note`) throws before anything is written. [`save_json()`](save_json.md) is the
-one exception — it falls back to `to_json()`'s per-value output for mixed fields
-instead of throwing.
-```
+Writes the registry to a CSV file: one column per track, the header holding the track names. Tracks of different lengths keep their own lengths, so shorter columns end early. Numbers saved from decimal data come back as whole numbers when every value is whole.
 
 ## Parameters
 
-**filepath** (`std::string_view`)
-
-The destination file path.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the underlying CSV writer
-options.
+| Parameter | Meaning |
+|---|---|
+| `filename` | The file to write; an existing file is replaced. |
+| `config` | Writer settings as `pluss::loader::config_from`; without them the defaults. |
 
 ## Returns
 
-`void`
-    Writes the file as a side effect; produces no return value.
+Nothing; the file is written.
 
-## Examples
+## Errors
 
-Example 1. Save a registry to CSV and read the file back to confirm its contents.
+Raises `pluss::Error` when the registry was declared without a value or the file cannot be written.
 
+## Practical Examples
+
+### Example 1
+
+Save a registry, then read it back.
+
+<!-- example: scribble/reference/registry/save_csv_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-rg.save_csv("cities.csv");
+#include <iostream>
 
-std::ifstream saved("cities.csv");
-std::cout << saved.rdbuf();
-```
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-### Output
-
-```text
-id,city
-1,Accra
-2,Tema
-3,Kumasi
-```
-
-Example 2. A field with genuinely mixed value kinds throws — the underlying
-`kindelize()` conversion cannot represent it as a uniform `Stream`.
-
-```cpp
-auto mixed = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"mixed", pluss::scribble::Slot({pluss::make_series(10), pluss::make_note("hello"), pluss::make_series(3.5)})},
-});
-
-try {
-  mixed.save_csv("bad.csv");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("registry_demo.csv");
+  std::cout << Registry::load_csv("registry_demo.csv") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Registry::kindelize: slot 'mixed': slot is not stream-compatible (kind=Mixed)
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Tracks of different lengths are saved with their own lengths.
+
+<!-- example: scribble/reference/registry/save_csv_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_csv("registry_ragged.csv");
+  std::cout << Registry::load_csv("registry_ragged.csv") << "\n";
+  return 0;
+}
 ```
 
-```{important} The throw message says "kindelize", not "save_csv"
-Every `save_*` method except `save_json()` routes through
-[`kindelize()`](kindelize.md) internally, so the stream-compatibility check
-reports the error under the name `"Registry::kindelize"` regardless of which
-`save_*` method was actually called.
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Settings go in a config.
+
+<!-- example: scribble/reference/registry/save_csv_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_csv("registry_cfg.csv", pluss::loader::config_from({}));
+  std::cout << Registry::load_csv("registry_cfg.csv") << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires every field to be stream-compatible — see the important callout above.
-- Column order in the file follows the registry's own field order.
-- [`save_as()`](save_as.md)`("csv", filepath)` is equivalent to this method's
-  no-config overload.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be saved.
+
+<!-- example: scribble/reference/registry/save_csv_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  try {
+    data.save_csv("registry_none.csv");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_csv: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_csv: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::load_csv`](load_csv.md): the read-side counterpart.
-- [`Registry::save_as`](save_as.md): save to a format chosen by a runtime string,
-  rather than a fixed method name.
-- [`Registry::kindelize`](kindelize.md): the underlying conversion every `save_*`
-  method except `save_json()` performs first.
-- [`Catalog::save_csv`](../catalog/save_csv.md): the equivalent saver on the kindle
-  model.
+- [`load_csv`](load_csv.md): read it back
+- [`save_as`](save_as.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save_as.html">

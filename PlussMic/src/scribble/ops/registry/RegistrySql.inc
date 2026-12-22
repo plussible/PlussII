@@ -38,14 +38,14 @@ pluss::table::DataFrame mixed_table(const detail::RegistryField& field, std::str
     switch (cell.kind()) {
       case SlotKind::Series:
         PLUSS_CHECK(cell.as_series().numel() == 1,
-                    std::string(where) + ": field '" + field.name + "' has a cell with several values (state " +
+                    std::string(where) + ": track '" + field.name + "' has a cell with several values (state " +
                         std::to_string(i) + "), which one number column cannot hold");
         number[i] = cell.to_dbl();
         has_number[i] = true;
         break;
       case SlotKind::Note:
         PLUSS_CHECK(cell.as_note().numel() == 1,
-                    std::string(where) + ": field '" + field.name + "' has a cell with several texts (state " +
+                    std::string(where) + ": track '" + field.name + "' has a cell with several texts (state " +
                         std::to_string(i) + "), which one text column cannot hold");
         text[i] = cell.to_str();
         has_text[i] = true;
@@ -59,7 +59,7 @@ pluss::table::DataFrame mixed_table(const detail::RegistryField& field, std::str
         has_duration[i] = true;
         break;
       default:
-        PLUSS_FAIL(std::string(where) + ": field '" + field.name + "' has a cell of no known kind");
+        PLUSS_FAIL(std::string(where) + ": track '" + field.name + "' has a cell of no known kind");
     }
   }
   pluss::table::Shelf entry;
@@ -127,7 +127,7 @@ std::shared_ptr<SqlSetup> make_sql_setup(const Registry& registry, const Registr
 [[noreturn]] void rethrow_with_hint(const SqlSetup& setup, std::string_view where) {
   std::string names;
   for (const auto& n : setup.left_out) names += (names.empty() ? "'" : ", '") + n + "'";
-  PLUSS_FAIL_FROM(std::string(where) + ": the query failed, and the whole-registry table leaves out the field(s) of mixed "
+  PLUSS_FAIL_FROM(std::string(where) + ": the query failed, and the whole-registry table leaves out the track(s) of mixed "
                       "kinds " + names + " (each is a table of its own with columns entry, kind, number, text, time, "
                       "duration; pass or carry a kinds policy to read it in the whole table)",
                   std::current_exception());
@@ -148,15 +148,17 @@ Registry RegistrySqlAccessor::execute(std::string_view statement) const {
   const auto setup = make_sql_setup(base_, options_, "Registry::sql");
   try {
     return RegistryAccess::registry(setup->base.sql(setup->options).execute(statement), base_);
-  } catch (const pluss::Error&) {
-    if (setup->left_out.empty()) throw;
+  } catch (const pluss::Error& e) {
+    if (setup->left_out.empty()) pluss::mic::rethrow_for_registry(e);
     rethrow_with_hint(*setup, "Registry::sql");
   }
 }
 
 RegistrySqlPrepared RegistrySqlAccessor::prepare(std::string_view statement) const {
   auto setup = make_sql_setup(base_, options_, "Registry::sql().prepare");
-  auto prepared = std::make_shared<pluss::kindle::CatalogSqlPrepared>(setup->base.sql(setup->options).prepare(statement));
+  auto prepared = pluss::mic::for_registry([&] {
+    return std::make_shared<pluss::kindle::CatalogSqlPrepared>(setup->base.sql(setup->options).prepare(statement));
+  });
   return RegistrySqlPrepared(std::move(prepared), base_, std::move(setup));
 }
 
@@ -164,7 +166,9 @@ RegistrySqlPrepared::RegistrySqlPrepared(std::shared_ptr<pluss::kindle::CatalogS
                                          std::shared_ptr<const void> keep_alive)
     : prepared_(std::move(prepared)), from_(std::move(from)), keep_alive_(std::move(keep_alive)) {}
 
-Registry RegistrySqlPrepared::execute() const { return RegistryAccess::registry(prepared_->execute(), from_); }
+Registry RegistrySqlPrepared::execute() const {
+  return RegistryAccess::registry(pluss::mic::for_registry([&] { return prepared_->execute(); }), from_);
+}
 
 Registry RegistrySqlPrepared::execute(
     std::unordered_map<std::string, pluss::table::DataFrame::SqlOptions::SqlParam> params) const {

@@ -8,87 +8,136 @@
 ## Signature
 
 ```cpp
-std::optional<Slot> Registry::get(std::string_view key) const
+} std::optional<pluss::scribble::Slot> pluss::scribble::Registry::get(std::string_view key) const
 ```
 
 ## What It Does
 
-Fetches a field's `Slot` by name, returning `std::nullopt` instead of throwing when
-the name doesn't exist. This is the safe way to test for a field's presence and
-retrieve it in one call — use [`has()`](has.md) if you only need the presence check,
-or [`tracks(key)`](tracks.md) if you're confident the field exists and want the
-`Slot` directly (throwing otherwise).
+Looks a track up and gives its slot, or nothing when the track is not there.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The field name to look up.
+| Parameter | Meaning |
+|---|---|
+| `field` | The name to look up. |
 
 ## Returns
 
-`std::optional<Slot>`
-    The field's `Slot` if `key` exists; `std::nullopt` otherwise. Requires a defined
-    registry; throws on an undefined one.
+A `std::optional<Stream>`: the slot, or empty.
 
-## Examples
+## Errors
 
-Example 1. An existing key returns an engaged `optional`.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A track that exists gives its stream.
+
+<!-- example: scribble/reference/registry/get_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto slot = rg.get("city");
-std::cout << std::boolalpha << slot.has_value();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.get("score").has_value() << "\n";
+  std::cout << *data.get("score") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 true
+0  3
+1  1
+2  4
+3  2
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. A missing key returns `std::nullopt` — no throw.
+### Example 2
 
+A track that does not exist gives nothing, not an error.
+
+<!-- example: scribble/reference/registry/get_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-});
+#include <pluss/pluss.h>
 
-auto slot = rg.get("zzz");
-std::cout << std::boolalpha << slot.has_value();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << data.get("height").has_value() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 false
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- Never throws on a missing key — unlike `tracks(key)`, which throws.
-- Key comparison is exact and case-sensitive, same as [`has()`](has.md).
-- Requires a defined registry — throws `"Registry: undefined handle"` on an
-  undefined one.
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/get_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << std::boolalpha << data.get("score").has_value() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "get: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::has`](has.md): a pure presence check, without fetching the `Slot`.
-- [`Registry::tracks`](tracks.md): fetch the `Slot` directly (single-key overload),
-  throwing if the field is missing.
-- [`Catalog::get`](../catalog/get.md): the equivalent lookup on the kindle model.
+- [`contains`](contains.md): only test for the track
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="freq.html">
+  <a class="prev-link" href="ge.html">
     <span class="label">Previous</span>
-    <span class="title">freq</span>
+    <span class="title">ge</span>
   </a>
-  <a class="next-link" href="has.html">
+  <a class="next-link" href="grep.html">
     <span class="label">Next</span>
-    <span class="title">has</span>
+    <span class="title">grep</span>
   </a>
 </div>

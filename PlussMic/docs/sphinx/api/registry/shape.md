@@ -8,83 +8,152 @@
 ## Signature
 
 ```cpp
-std::pair<std::int64_t, std::int64_t> Registry::shape() const
+std::pair<std::int64_t, std::int64_t> pluss::scribble::Registry::shape() const
 ```
 
 ## What It Does
 
-Returns a `(state, fields)` pair summarizing the registry's overall size in one call
-— the first element is the **longest** field's length (found by scanning every
-slot's [`size()`](../slot/size.md)), the second is [`nfields()`](nfields.md).
-Because it takes the maximum rather than requiring agreement, `shape()` never
-throws on a **ragged** registry (one whose fields don't all share the same
-length) — unlike `Registry`'s stream-conversion methods, which require every field
-to individually be stream-compatible but say nothing about fields matching each
-other's length.
+Gives the number of states and the number of tracks as a pair. With tracks of different lengths the states are those of the longest track.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::pair<std::int64_t, std::int64_t>`
-    `(maxstate(), nfields())`.
+A pair: states first, tracks second.
 
-## Examples
+## Errors
 
-Example 1. A registry whose fields all share the same length.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Entries and tracks as a pair.
+
+<!-- example: scribble/reference/registry/shape_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto [state, fields] = rg.shape();
-std::cout << "(" << state << ", " << fields << ")";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto [states, fields] = data.shape();
+  std::cout << states << " " << fields << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-(3, 2)
+4 2
 ```
+<!-- /example -->
 
-Example 2. A **ragged** registry (fields of different lengths) reports the longest
-field's length as the row count, rather than throwing.
+### Example 2
 
+Tracks of different lengths: the states are those of the longest track.
+
+<!-- example: scribble/reference/registry/shape_2.cpp -->
 ```cpp
-auto ragged = pluss::scribble::Registry({
-    {"a", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"b", pluss::scribble::Slot({pluss::make_series(10), pluss::make_series(20)})},
-});
+#include <pluss/pluss.h>
 
-auto [state, fields] = ragged.shape();
-std::cout << "(" << state << ", " << fields << ")";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  const auto [states, fields] = data.shape();
+  std::cout << states << " " << fields << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-(3, 2)
+4 2
+```
+<!-- /example -->
+
+### Example 3
+
+A registry with no tracks.
+
+<!-- example: scribble/reference/registry/shape_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry(std::vector<std::pair<std::string, Slot>>{});
+  const auto [states, fields] = data.shape();
+  std::cout << states << " " << fields << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- The pair order is `(state, fields)`.
-- Never throws on a ragged registry — see Example 2. `Registry` does not require
-  fields to share a common length the way `Catalog`'s streams often do.
-- An explicitly empty registry reports `(0, 0)`.
+```text
+0 0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/shape_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    const auto [states, fields] = data.shape();
+    std::cout << states << fields << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shape: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shape: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::nstate`](nstate.md) / [`Registry::minstate`](minstate.md) /
-  [`Registry::maxstate`](maxstate.md): the strict and ragged state-count surfaces.
-- [`Registry::nfields`](nfields.md) / `Registry::sizes`: field count
-  and per-field lengths.
-- [`Catalog::shape`](../catalog/shape.md): the equivalent summary on the kindle
-  model.
+- [`nfields`](nfields.md): tracks only
+- [`maxstate`](maxstate.md): states only
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="set.html">

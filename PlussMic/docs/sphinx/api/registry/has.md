@@ -8,80 +8,218 @@
 ## Signature
 
 ```cpp
-bool Registry::has(std::string_view key) const
+pluss::scribble::Registry pluss::scribble::Registry::has(double value) const
+pluss::scribble::Registry pluss::scribble::Registry::has(std::string_view value) const
+pluss::scribble::Registry pluss::scribble::Registry::has(const char* value) const  has(std::string_view{value != nullptr ? value : ""}); } pluss::scribble::Registry has(const pluss::scribble::Slot& values) const
 ```
 
 ## What It Does
 
-Checks whether a named field exists in the registry, without throwing regardless of
-the answer. This is the safe way to test for a key's presence before calling
-[`tracks(key)`](tracks.md) (which throws on a missing key) — or use
-[`get()`](get.md) directly if you also want the `Slot` itself when present.
+Tests every value against one value or against a set of values and gives true or false, track by track. To test whether a track exists, use `contains`.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-The field name to check.
+| Parameter | Meaning |
+|---|---|
+| `value` | A number or text to match. |
+| `values` | A slot of values; a cell is true when it equals any of them. |
 
 ## Returns
 
-`bool`
-    `true` if a field with that exact name exists; `false` otherwise (including for
-    a misspelled or differently-cased name — key lookup is exact and
-    case-sensitive).
+A new `Registry` of true and false with the same tracks.
 
-## Examples
+## Errors
 
-Example 1. An existing key returns `true`; a missing one returns `false` — no
-throw.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+True where a value equals a number, in every track.
+
+<!-- example: scribble/reference/registry/has_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-std::cout << std::boolalpha << rg.has("city") << " " << rg.has("zzz");
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.has(3.0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [true, false, false, false]
+visits | Series | 4      | [false, false, false, false]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Key lookup is exact and case-sensitive — a differently-cased name is
-treated as missing.
+### Example 2
 
+True where a text value matches.
+
+<!-- example: scribble/reference/registry/has_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"City", pluss::scribble::Slot({pluss::make_note("Accra")})},
-});
+#include <pluss/pluss.h>
 
-std::cout << std::boolalpha << rg.has("city") << " " << rg.has("City");
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.has("Tema") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-false true
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 4      | [false, true, false, false]
+score | Series | 4      | [false, false, false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+True where a value is one of several, given as a slot.
+
+<!-- example: scribble/reference/registry/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.has(Slot(pluss::make_series({3.0, 20.0}))) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Never throws — `has()` is the safe presence check, unlike [`tracks(key)`](tracks.md),
-  which throws on a missing field.
-- Key comparison is exact and case-sensitive.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [true, false, false, false]
+visits | Series | 4      | [false, true, false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A number matches nothing in a text track.
+
+<!-- example: scribble/reference/registry/has_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.has(3.0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 4      | [false, false, false, false]
+score | Series | 4      | [true, false, false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/has_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.has(3.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: Registry::eq: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::tracks`](tracks.md): fetch the field's `Slot` directly (single-key
-  overload), throwing if the key is missing.
-- [`Registry::get`](get.md): fetch the field's `Slot` as `std::optional<Slot>`,
-  combining the presence check and the fetch into one call.
-  multi-key versions of this check.
-- [`Catalog::has`](../catalog/has.md): the equivalent check on the kindle model.
+- [`contains`](contains.md): whether a track exists
+- [`eq`](eq.md): the same test for one value
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="gt.html">

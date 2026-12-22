@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::stamp
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,41 +7,122 @@
 ## Signature
 
 ```cpp
-std::uint64_t Registry::stamp()
+std::uint64_t pluss::scribble::Registry::stamp() const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives a cheap token for the storage behind the registry: the same for handles that share it while nothing is edited, different for a separate rebuild with the same values. Use it as a cache track while a copy of the registry is kept alive; use `fingerprint` to compare contents.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::uint64_t`
-    Value produced by this call.
+A 64-bit number.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A registry and a copy of the handle share storage, so the stamp is the same.
+
+<!-- example: scribble/reference/registry/stamp_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.stamp();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto same = data;
+  std::cout << std::boolalpha << (data.stamp() == same.stamp()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A deep copy has its own storage, so its stamp differs although the contents are equal.
+
+<!-- example: scribble/reference/registry/stamp_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << (data.stamp() == data.copy().stamp()) << " " << (data.fingerprint() == data.copy().fingerprint()) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+false true
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/stamp_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.stamp() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "stamp: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+stamp: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`fingerprint`](fingerprint.md): compare contents
+- [`identity`](identity.md): the handle itself
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="stack.html">

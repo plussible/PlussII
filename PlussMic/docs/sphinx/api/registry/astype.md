@@ -1,87 +1,209 @@
+<!-- pluss-hand-authored -->
+
 # Registry::astype
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::astype(pluss::RangeView<std::pair<std::string_view, pluss::ScalarType>> field_dtypes)
-
-Registry Registry::astype(pluss::ScalarType dtype)
-
-Registry Registry::astype(std::initializer_list<std::pair<std::string_view, pluss::ScalarType>> field_dtypes)
+pluss::scribble::Registry pluss::scribble::Registry::astype(pluss::codem::ScalarType dtype) const
+pluss::scribble::Registry pluss::scribble::Registry::astype(std::initializer_list<std::pair<std::string_view, pluss::codem::ScalarType>> field_dtypes) const
+pluss::scribble::Registry pluss::scribble::Registry::astype(pluss::msharp::RangeView::Of<std::pair<std::string_view, pluss::codem::ScalarType>> field_dtypes) const
 ```
 
 ## What It Does
 
-This changes the semantic or numeric type so later operations route through the correct implementation path.
+Converts the values of every track, or of chosen tracks, to another number type.
 
 ## Parameters
 
-**field_dtypes**
-
-Collection of `(feature_name, dtype)` pairs used to cast several existing features to explicit scalar dtypes in one call.
-
-**dtype**
-
-Target scalar dtype used by this conversion overload.
+| Parameter | Meaning |
+|---|---|
+| `dtype` | The type for every track. |
+| `field_dtypes` | Key and type pairs, for chosen tracks only. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Every track to another type.
+
+<!-- example: scribble/reference/registry/astype_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.astype();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto converted = data.astype(pluss::codem::ScalarType::Int64);
+  std::cout << converted.dtypes() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  Series<int64>
+1  Series<int64>
+ptype: Note
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Chosen tracks to chosen types.
+
+<!-- example: scribble/reference/registry/astype_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.astype();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto converted = data.astype({{"score", pluss::codem::ScalarType::Int64}});
+  std::cout << converted.dtypes() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  Series<int64>
+1  Series<float64>
+ptype: Note
 ```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 3
+
+Values are converted, not just relabelled.
+
+<!-- example: scribble/reference/registry/astype_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.astype();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.9, 2.1, -0.5}))},
+  });
+  const auto converted = data.astype(pluss::codem::ScalarType::Int64);
+  std::cout << converted << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 3      | [1, 2, 0]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a named track must exist.
+
+<!-- example: scribble/reference/registry/astype_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << data.astype({{"height", pluss::codem::ScalarType::Int64}}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "astype: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
+Output
+
+```text
+astype: Registry::astype: unknown track 'height'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/astype_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.astype(pluss::codem::ScalarType::Int64) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "astype: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+astype: Registry::astype: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`dtypes`](dtypes.md): read the types
+- [`cast`](cast.md): more conversions
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="assign.html">

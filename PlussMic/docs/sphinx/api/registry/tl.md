@@ -8,73 +8,197 @@
 ## Signature
 
 ```cpp
-RegistryTimelineAccessor Registry::tl() const
+RegistryTimelineAccessor pluss::scribble::Registry::tl() const
 ```
 
 ## What It Does
 
-The entry point into **datetime (`Timeline`/`TimeIndex`) operations** — `tl()`
-binds every field of the current registry and hands back a
-`RegistryTimelineAccessor`, documented in full on its own pages (see
-[`RegistryTimelineAccessor` API Reference](../../registry_timeline_accessor_api_reference)):
-calendar field extraction (`year()`, `month()`, `weekday()`, ...), formatting
-(`fmt()`, `iso()`), rounding (`floor()`, `ceil()`, `round()`), timezone handling
-(`tz()`, `localize()`, `utc()`), and more.
-
-```{important} tl() always binds every field — scope it by projecting first
-Same pattern as [`cast()`](cast.md) and [`nt()`](nt.md): `tl()` takes no `key`
-argument and always operates on every field. To scope datetime operations to one
-field, project first: `rg.tracks({"created_at"}).tl().year()`.
-```
+Starts the reading of points in time: calendar parts, weekday, rounding, time zones and formatting, applied to every track. Every track must hold points in time. The methods of the accessor are listed in its own reference.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`RegistryTimelineAccessor`
-    A binder for the current registry's fields — call one of its methods to run
-    a datetime operation across every bound field.
+A `RegistryTimelineAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Extract the calendar year from a projected `Timeline` field.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Calendar parts of every track, which must hold points in time.
+
+<!-- example: scribble/reference/registry/tl_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"created_at", pluss::scribble::Slot({pluss::make_timeline("2024-03-15"), pluss::make_timeline("2023-07-04")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.tracks({"created_at"}).tl().year();
-auto years = out.tracks("created_at");
-std::cout << std::get<pluss::Series>(years.at(0)).host<std::int64_t>()[0] << " ";
-std::cout << std::get<pluss::Series>(years.at(1)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({{"when", Slot(pluss::make_note({"2024-05-01", "2023-01-02"}))}}).cast().timeline();
+  std::cout << data.tl().year() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2024 2023
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [2024, 2023]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The month.
+
+<!-- example: scribble/reference/registry/tl_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({{"when", Slot(pluss::make_note({"2024-05-01", "2023-01-02"}))}}).cast().timeline();
+  std::cout << data.tl().month() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `tl()` alone does no work — it only binds the registry's fields; call one of
-  the accessor's methods to actually operate on datetime values.
-- See the important callout above for scoping to specific fields.
-- The full accessor surface, including verified examples, is documented
-  separately — see
-  [`RegistryTimelineAccessor` API Reference](../../registry_timeline_accessor_api_reference).
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [5, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Weekday names.
+
+<!-- example: scribble/reference/registry/tl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({{"when", Slot(pluss::make_note({"2024-05-01", "2023-01-02"}))}}).cast().timeline();
+  std::cout << data.tl().weekday_name() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Note  | 2      | [Wednesday, Monday]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not a point in time.
+
+<!-- example: scribble/reference/registry/tl_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({" Accra ", "tema"}))},
+      {"v", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  try {
+    std::cout << data.tl().year() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Slot::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/tl_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.tl().year() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::tracks`](tracks.md): project down to specific fields before
-  running datetime operations, per the important callout above.
-- [`Registry::cast`](cast.md) / [`Registry::nt`](nt.md): the sibling entry
-  points for type casting and text operations.
-- [`Catalog::tl`](../catalog/tl.md): the equivalent entry point on the kindle
-  model.
+- [`cast`](cast.md): turn text into points in time
+- [`tracks`](tracks.md): select tracks
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="title_.html">

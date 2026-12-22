@@ -36,37 +36,52 @@ Registry in_field_order(const Registry& self, const pluss::table::DataFrame& ord
   return RegistryAccess::make(std::move(out), self);
 }
 
+// The field-order frame is a DataFrame; its errors are raised again in the registry's words.
+template <typename Fn>
+Registry ordered(Fn&& fn) {
+  try {
+    return fn();
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_for_registry(e);
+  }
+}
+
 // A registry of one-kind fields through Catalog and back (Catalog raises, naming the field, on a mixed one).
 template <typename Fn>
 Registry via_catalog(const Registry& self, std::string_view where, Fn&& fn) {
   PLUSS_CHECK(self.defined(), std::string(where) + ": undefined handle");
-  return RegistryAccess::registry(fn(RegistryAccess::catalog(self, where)), self);
+  const auto input = RegistryAccess::catalog(self, where);
+  try {
+    return RegistryAccess::registry(fn(input), self);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_for_registry(e);
+  }
 }
 
 }  // namespace
 
 Registry Registry::insert(std::int64_t index, std::string field, const Slot& value) const {
   PLUSS_CHECK(defined(), "Registry::insert: undefined handle");
-  PLUSS_CHECK(!field.empty(), "Registry::insert: field cannot be empty");
+  PLUSS_CHECK(!field.empty(), "Registry::insert: track cannot be empty");
   PLUSS_CHECK(value.defined(), "Registry::insert: slot is undefined");
-  PLUSS_CHECK(!contains(field), "Registry::insert: duplicate field '" + field + "'");
-  return in_field_order(*this, field_order_frame(*this).insert(index, field, new_field_marker()), field, &value);
+  PLUSS_CHECK(!contains(field), "Registry::insert: duplicate track '" + field + "'");
+  return ordered([&] { return in_field_order(*this, field_order_frame(*this).insert(index, field, new_field_marker()), field, &value); });
 }
 
 Registry Registry::place(std::string field, const Slot& value, std::string_view anchor, bool after) const {
   PLUSS_CHECK(defined(), "Registry::place: undefined handle");
   PLUSS_CHECK(value.defined(), "Registry::place: slot is undefined");
-  return in_field_order(*this, field_order_frame(*this).place(field, new_field_marker(), anchor, after), field, &value);
+  return ordered([&] { return in_field_order(*this, field_order_frame(*this).place(field, new_field_marker(), anchor, after), field, &value); });
 }
 
 Registry Registry::place(std::string_view field, std::string_view anchor, bool after) const {
   PLUSS_CHECK(defined(), "Registry::place: undefined handle");
-  return in_field_order(*this, field_order_frame(*this).place(field, anchor, after));
+  return ordered([&] { return in_field_order(*this, field_order_frame(*this).place(field, anchor, after)); });
 }
 
 Registry Registry::reorder(pluss::msharp::RangeView::Of<std::string_view> fields) const {
   PLUSS_CHECK(defined(), "Registry::reorder: undefined handle");
-  return in_field_order(*this, field_order_frame(*this).reorder(fields));
+  return ordered([&] { return in_field_order(*this, field_order_frame(*this).reorder(fields)); });
 }
 
 Registry Registry::align(const Slot& new_labels) const { return labels().align(new_labels); }
@@ -137,7 +152,7 @@ Registry Registry::transpose() const {
   for (const auto& key : moved.keys()) {
     const auto stream = moved.keys(key);
     const auto at = detail::host_positions(stream.clear_label().to_shelf());
-    PLUSS_CHECK(stream.has_label(), "Registry::transpose: a transposed field lost its labels");
+    PLUSS_CHECK(stream.has_label(), "Registry::transpose: a transposed track lost its labels");
     const auto names = stream.label()->cast().note().as_note();
     std::vector<detail::SlotCell> cells;
     cells.reserve(at.size());
@@ -240,7 +255,7 @@ Registry Registry::astype(
   PLUSS_CHECK(defined(), "Registry::astype: undefined handle");
   std::unordered_map<std::string, pluss::codem::ScalarType> wanted;
   for (const auto& [name, dtype] : field_dtypes) {
-    PLUSS_CHECK(contains(name), "Registry::astype: unknown field '" + std::string(name) + "'", name, tracks());
+    PLUSS_CHECK(contains(name), "Registry::astype: unknown track '" + std::string(name) + "'", name, tracks());
     wanted.emplace(std::string(name), dtype);
   }
   return RegistryAccess::each(*this, [&](RegistryField f) -> std::optional<RegistryField> {
@@ -259,7 +274,7 @@ Registry Registry::select(pluss::msharp::RangeView::Of<pluss::table::Shelf> cond
   PLUSS_CHECK(conditions.size() == choices.size(), "Registry::select: condition/choice count mismatch");
   for (const auto& choice : choices) {
     PLUSS_CHECK(choice.defined(), "Registry::select: choice is undefined");
-    PLUSS_CHECK(choice.tracks() == default_value.tracks(), "Registry::select: all choices must have the same fields and order");
+    PLUSS_CHECK(choice.tracks() == default_value.tracks(), "Registry::select: all choices must have the same tracks and order");
   }
   std::vector<RegistryField> out;
   for (auto& f : RegistryAccess::fields(default_value)) {
@@ -280,7 +295,7 @@ Slot corr_values(const Registry& self, const Registry& other, std::string_view w
     if (!other.contains(name)) continue;
     values.push_back(corr(self.tracks(name), other.tracks(name)));
   }
-  PLUSS_CHECK(!values.empty(), std::string(where) + ": the registries share no field");
+  PLUSS_CHECK(!values.empty(), std::string(where) + ": the registries share no track");
   return Slot(std::move(values));
 }
 }  // namespace
@@ -322,7 +337,7 @@ Registry bucketize_fields(const Registry& base, const std::vector<std::string>& 
                           const std::optional<Policy::Kinds>& passed) {
   PLUSS_CHECK(base.defined(), "Registry::bucketize: undefined handle");
   for (const auto& name : names)
-    PLUSS_CHECK(base.contains(name), "Registry::bucketize: unknown field '" + name + "'", name, base.tracks());
+    PLUSS_CHECK(base.contains(name), "Registry::bucketize: unknown track '" + name + "'", name, base.tracks());
   const bool all = names.empty();
   const auto wanted = [&](const std::string& field) {
     return all || std::find(names.begin(), names.end(), field) != names.end();
@@ -338,8 +353,9 @@ Registry bucketize_fields(const Registry& base, const std::vector<std::string>& 
   std::optional<pluss::kindle::Catalog> binned;
   if (!typed.empty()) {
     std::vector<std::string_view> views(typed.begin(), typed.end());
-    binned = RegistryAccess::catalog(base.tracks(typed), "Registry::bucketize")
-                 .bucketize(pluss::msharp::RangeView::Of<std::string_view>(views), bins, labels, right, include_lowest);
+    const auto input = RegistryAccess::catalog(base.tracks(typed), "Registry::bucketize");
+    binned = pluss::mic::for_registry(
+        [&] { return input.bucketize(pluss::msharp::RangeView::Of<std::string_view>(views), bins, labels, right, include_lowest); });
   }
   bool any = binned.has_value();
   auto out = RegistryAccess::each(base, [&](RegistryField f) -> std::optional<RegistryField> {
@@ -352,11 +368,11 @@ Registry bucketize_fields(const Registry& base, const std::vector<std::string>& 
       f.slot = f.slot.bucketize(bins, labels, right, include_lowest, *kinds);
       any = true;
     } else {
-      PLUSS_CHECK(all, "Registry::bucketize: field '" + f.name + "' has cells of mixed kinds; pass or carry a kinds policy");
+      PLUSS_CHECK(all, "Registry::bucketize: track '" + f.name + "' has cells of mixed kinds; pass or carry a kinds policy");
     }
     return f;
   });
-  PLUSS_CHECK(any, "Registry::bucketize: no numeric field available");
+  PLUSS_CHECK(any, "Registry::bucketize: no numeric track available");
   return out;
 }
 
@@ -382,7 +398,7 @@ Registry Registry::bucketize(pluss::msharp::RangeView::Of<std::string_view> fiel
 Registry Registry::encode(std::string_view field, pluss::table::EncodeMode mode,
                           const pluss::table::EncodeOptions& options) const {
   PLUSS_CHECK(defined(), "Registry::encode: undefined handle");
-  PLUSS_CHECK(contains(field), "Registry::encode: unknown field '" + std::string(field) + "'", field, tracks());
+  PLUSS_CHECK(contains(field), "Registry::encode: unknown track '" + std::string(field) + "'", field, tracks());
   const auto encoded = RegistryAccess::catalog(tracks({std::string(field)}), "Registry::encode").encode(field, mode, options);
   std::vector<RegistryField> out;
   for (auto& f : RegistryAccess::fields(*this)) {
@@ -404,7 +420,8 @@ Registry Registry::unstack(const pluss::table::DataFrame::UnstackOptions& option
 
 Registry::FrameMatch Registry::match(const Registry& other, const pluss::table::FrameMatchOptions& options) const {
   PLUSS_CHECK(defined() && other.defined(), "Registry::match: undefined handle");
-  const auto matched = RegistryAccess::catalog(*this, "Registry::match").match(RegistryAccess::catalog(other, "Registry::match"), options);
+  const auto matched = pluss::mic::for_registry(
+      [&] { return RegistryAccess::catalog(*this, "Registry::match").match(RegistryAccess::catalog(other, "Registry::match"), options); });
   return {RegistryAccess::registry(matched.left, *this), RegistryAccess::registry(matched.right, other)};
 }
 
@@ -420,7 +437,7 @@ Registry Registry::join(const Registry& other, std::string collision_suffix) con
     const auto base = f.name;
     if (used.contains(f.name)) {
       PLUSS_CHECK(!collision_suffix.empty(),
-                  "Registry::join: collision_suffix must be non-empty when both registries have the field '" + base + "'");
+                  "Registry::join: collision_suffix must be non-empty when both registries have the track '" + base + "'");
       f.name = base + collision_suffix;
       for (std::size_t id = 2; used.contains(f.name); ++id) f.name = base + collision_suffix + "_" + std::to_string(id);
     }
@@ -449,8 +466,10 @@ Registry Registry::join(const Registry& other, const pluss::kindle::CatalogJoinS
 Registry::JoinResult Registry::join_detailed(const Registry& other, const pluss::kindle::CatalogJoinSpec& spec,
                                              const pluss::kindle::CatalogJoinOptions& options) const {
   PLUSS_CHECK(defined() && other.defined(), "Registry::join_detailed: undefined handle");
-  const auto joined = RegistryAccess::catalog(*this, "Registry::join_detailed")
-                          .join_detailed(RegistryAccess::catalog(other, "Registry::join_detailed"), spec, options);
+  const auto joined = pluss::mic::for_registry([&] {
+    return RegistryAccess::catalog(*this, "Registry::join_detailed")
+        .join_detailed(RegistryAccess::catalog(other, "Registry::join_detailed"), spec, options);
+  });
   return {RegistryAccess::registry(joined.catalog, *this), joined.report};
 }
 
@@ -466,15 +485,19 @@ pluss::kindle::CatalogMatch Registry::match_keys(const Registry& other, const st
                                                  std::optional<pluss::relational::RelationshipCardinality> validate,
                                                  const pluss::mic::Policy::Ragged& ragged) const {
   PLUSS_CHECK(defined() && other.defined(), "Registry::match_keys: undefined handle");
-  return RegistryAccess::catalog(*this, "Registry::match_keys")
-      .match_keys(RegistryAccess::catalog(other, "Registry::match_keys"), left_keys, right_keys, how, validate, ragged);
+  return pluss::mic::for_registry([&] {
+    return RegistryAccess::catalog(*this, "Registry::match_keys")
+        .match_keys(RegistryAccess::catalog(other, "Registry::match_keys"), left_keys, right_keys, how, validate, ragged);
+  });
 }
 
 pluss::kindle::CatalogKeyAudit Registry::audit_keys(const Registry& other, const std::vector<std::string>& left_keys,
                                                     const std::vector<std::string>& right_keys,
                                                     const pluss::mic::Policy::Ragged& ragged) const {
   PLUSS_CHECK(defined() && other.defined(), "Registry::audit_keys: undefined handle");
-  return RegistryAccess::catalog(*this, "Registry::audit_keys")
-      .audit_keys(RegistryAccess::catalog(other, "Registry::audit_keys"), left_keys, right_keys, ragged);
+  return pluss::mic::for_registry([&] {
+    return RegistryAccess::catalog(*this, "Registry::audit_keys")
+        .audit_keys(RegistryAccess::catalog(other, "Registry::audit_keys"), left_keys, right_keys, ragged);
+  });
 }
 

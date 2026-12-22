@@ -1,65 +1,100 @@
+<!-- pluss-hand-authored -->
+
 # Registry::payloads
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::kindle::PayloadValues Registry::payloads()
-
-pluss::kindle::PayloadValues Registry::payloads(const Policy::Kinds& kinds)
+pluss::kindle::PayloadValues pluss::scribble::Registry::payloads() const
+pluss::kindle::PayloadValues pluss::scribble::Registry::payloads(const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives the data behind the tracks, grouped by kind: the series, the notes, the timelines and the durations, each in track order.
 
 ## Parameters
 
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+None.
 
 ## Returns
 
-`pluss::kindle::PayloadValues`
-    Value produced by this call.
+A tuple of lists: series, notes, timelines, durations.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The underlying series and notes of the tracks, grouped by kind.
+
+<!-- example: scribble/reference/registry/payloads_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.payloads();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  const auto payloads = data.payloads();
+  std::cout << std::get<0>(payloads).size() << " series, " << std::get<1>(payloads).size() << " notes\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+1 series, 1 notes
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/payloads_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.payloads();
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    const auto payloads = data.payloads();
+    std::cout << std::get<0>(payloads).size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "payloads: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+payloads: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
+<!-- /example -->
 
+## See Also
+
+- [`ptypes`](ptypes.md): the kind of each track
+- [`scribbelize`](scribbelize.md): keep the data as a Registry
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="observe.html">

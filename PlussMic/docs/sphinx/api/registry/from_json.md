@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::from_json
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,43 +7,159 @@
 ## Signature
 
 ```cpp
-Registry Registry::from_json(std::string_view json_text)
+static pluss::scribble::Registry pluss::scribble::Registry::from_json(std::string_view json_text)
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Builds a registry from JSON text holding a list of records, the form `save_json` writes.
 
 ## Parameters
 
-**json_text**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `json_text` | A JSON list of records (objects with the same tracks). |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Records become tracks: each track is one track, each record one state.
+
+<!-- example: scribble/reference/registry/from_json_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.from_json();
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Registry::from_json(R"([{"id": 1, "city": "Accra"}, {"id": 2, "city": "Tema"}])");
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id    | Series | 2      | [1, 2]
+city  | Note   | 2      | [Accra, Tema]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A track a record lacks is missing for that record.
+
+<!-- example: scribble/reference/registry/from_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Registry::from_json(R"([{"id": 1, "city": "Accra"}, {"id": 2}])");
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id    | Series | 2      | [1, 2]
+city  | Note   | 2      | [Accra, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Number tracks become numbers, text tracks text.
+
+<!-- example: scribble/reference/registry/from_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Registry::from_json(R"([{"id": 1, "price": 2.5, "city": "Accra"}])");
+  std::cout << data.dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  Series<int64>
+1  Series<float64>
+2  Note<utf8>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the text must be JSON.
+
+<!-- example: scribble/reference/registry/from_json_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  try {
+    std::cout << Registry::from_json("not json") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "from_json: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+from_json: loader::read_json_raw_batch: invalid keyword
+```
+<!-- /example -->
+
+## See Also
+
+- [`load_json`](load_json.md): read a file
+- [`to_json`](to_json.md): describe a registry as JSON
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="freq.html">

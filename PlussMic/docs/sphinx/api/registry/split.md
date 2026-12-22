@@ -1,117 +1,350 @@
+<!-- pluss-hand-authored -->
+
 # Registry::split
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-std::pair<Registry, Registry> Registry::split(double frac)
-
-std::pair<Registry, Registry> Registry::split(double frac, Axis axis, bool shuffle = false)
-
-std::pair<Registry, Registry> Registry::split(double frac, const pluss::table::DataFrame::SplitOptions& options)
-
-std::pair<Registry, Registry> Registry::split(double frac, std::uint64_t random_state, Axis axis = Axis::State, bool shuffle = true)
+std::pair<pluss::scribble::Registry, pluss::scribble::Registry> pluss::scribble::Registry::split(double frac) const
+std::pair<pluss::scribble::Registry, pluss::scribble::Registry> pluss::scribble::Registry::split(double frac, pluss::kindle::Axis axis, bool shuffle = false) const
+std::pair<pluss::scribble::Registry, pluss::scribble::Registry> pluss::scribble::Registry::split(double frac, std::uint64_t random_state, pluss::kindle::Axis axis = pluss::kindle::Axis::State, bool shuffle = true) const
+std::pair<pluss::scribble::Registry, pluss::scribble::Registry> pluss::scribble::Registry::split(double frac, const pluss::table::DataFrame::SplitOptions& options) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Cuts a registry into two parts. `frac` is the share given to the second part, as in `DataFrame::split`: `split(0.2)` gives the first 80 percent and the last 20 percent. Use it for a training and a test set.
 
 ## Parameters
 
-**frac**
+| Parameter | Meaning |
+|---|---|
+| `frac` | The share of the second part, between 0 and 1. |
+| `axis` | `State` (default) or `Field`. |
+| `shuffle` | True mixes before splitting; false (default) keeps the order. |
+| `random_state` | The seed of the mix. Giving it turns shuffling on by default. |
+| `options` | The three of them in one value. |
 
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+### Split options tracks
 
-**axis**
-
-Axis selector. On `DataFrame`, `0` usually means rows/cases and `1` means features/columns.
-
-**shuffle**
-
-Boolean switch that changes how this overload behaves. Read the method notes and examples to see the effect of `true` versus `false`.
-
-**options**
-
-Typed loader, renderer, SQL, plotting, or policy options for this overload.
-
-**random_state**
-
-Optional seed used to make sampling or shuffling reproducible.
+| Track | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `axis` | ``pluss::table::Axis`` | `Case` | What is split: `Case` splits the states, `Feature` the tracks. The overloads that take `pluss::scribble::Axis` call them `State` and `Field`. |
+| `shuffle` | ``bool`` | `false` | True mixes the states before splitting. |
+| `random_state` | ``std::optional<std::uint64_t>`` | `none` | The seed of the mix; the same seed gives the same split. |
 
 ## Returns
 
-`std::pair<Registry, Registry>`
-    Value produced by this call.
+A pair of `Registry`: the first part and the second.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Half and half, in order; the second part gets `frac` of the states.
+
+<!-- example: scribble/reference/registry/split_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.split();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  const auto [first, second] = data.split(0.5);
+  std::cout << first << "\n" << second << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
-```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 2      | [1, 5]
+w     | Series | 2      | [2, 4]
+========================================================================================================================
 
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 2      | [9, 12]
+w     | Series | 2      | [6, 8]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A share of 0.75 gives the second part three of the four states.
+
+<!-- example: scribble/reference/registry/split_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.split();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  const auto [first, second] = data.split(0.75);
+  std::cout << first << "\n" << second << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
-```
-Example 3. Pass an explicit options object to control the operation.
+========================================================================================================================
+scribble::Registry  fields=2
+states=1
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 1      | [1]
+w     | Series | 1      | [2]
+========================================================================================================================
 
+========================================================================================================================
+scribble::Registry  fields=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 3      | [5, 9, 12]
+w     | Series | 3      | [4, 6, 8]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Split the tracks instead of the states.
+
+<!-- example: scribble/reference/registry/split_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.split();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  const auto [first, second] = data.split(0.5, pluss::scribble::Axis::Field);
+  std::cout << first.tracks().size() << " " << second.tracks().size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+1 1
 ```
-Example 4. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 4
+
+Mix first: the same seed always gives the same split.
+
+<!-- example: scribble/reference/registry/split_4.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.split();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  const auto [first, second] = data.split(0.5, 7);
+  std::cout << first << "\n" << second << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 2      | [12, 1]
+w     | Series | 2      | [8, 2]
+========================================================================================================================
+
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 2      | [9, 5]
+w     | Series | 2      | [6, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Through the options.
+
+<!-- example: scribble/reference/registry/split_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  pluss::table::DataFrame::SplitOptions options;
+  options.shuffle = true;
+  options.random_state = 3;
+  const auto [first, second] = data.split(0.25, options);
+  std::cout << first << "\n" << second << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 3      | [12, 9, 1]
+w     | Series | 3      | [8, 6, 2]
+========================================================================================================================
+
+========================================================================================================================
+scribble::Registry  fields=2
+states=1
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 1      | [5]
+w     | Series | 1      | [4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the share must lie between 0 and 1.
+
+<!-- example: scribble/reference/registry/split_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  try {
+    const auto [first, second] = data.split(1.5);
+    std::cout << first << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "split: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+split: Registry::split: frac must be in [0, 1]
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/split_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    const auto [first, second] = none.split(0.5);
+    std::cout << first << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "split: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+split: Registry::split: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`sample`](sample.md): draw states
+- [`take`](take.md): choose by position
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="sort.html">

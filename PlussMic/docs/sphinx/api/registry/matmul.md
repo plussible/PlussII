@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::matmul
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,43 +7,178 @@
 ## Signature
 
 ```cpp
-Registry Registry::matmul(const Registry& other)
+pluss::scribble::Registry pluss::scribble::Registry::matmul(const pluss::scribble::Registry& other) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Multiplies two registries as matrices: each state is a state, each track a column. Every track must be numbers of the same length.
 
 ## Parameters
 
-**other**
-
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
+| Parameter | Meaning |
+|---|---|
+| `other` | The right-hand registry; its number of states must equal this registry's number of tracks. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry` with the tracks of the other registry.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Matrix product: the tracks of this registry times the states of the other.
+
+<!-- example: scribble/reference/registry/matmul_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.matmul();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto m = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0}))},
+      {"b", Slot(pluss::make_series({3.0, 4.0}))},
+  });
+  std::cout << m.matmul(m) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 2      | [7, 10]
+b     | Series | 2      | [15, 22]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A non-square product.
+
+<!-- example: scribble/reference/registry/matmul_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto m = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0}))},
+      {"b", Slot(pluss::make_series({3.0, 4.0}))},
+  });
+  const auto n = Registry({
+      {"c", Slot(pluss::make_series({1.0, 1.0}))},
+  });
+  std::cout << m.matmul(n) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+c     | Series | 2      | [4, 6]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the number of tracks must equal the other's number of states.
+
+<!-- example: scribble/reference/registry/matmul_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto m = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0}))},
+      {"b", Slot(pluss::make_series({3.0, 4.0}))},
+  });
+  const auto n = Registry({
+      {"c", Slot(pluss::make_series({1.0, 1.0, 1.0}))},
+  });
+  try {
+    std::cout << m.matmul(n) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "matmul: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+matmul: Registry::matmul: the number of tracks of this registry must equal the number of states of the other
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/matmul_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.matmul(none) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "matmul: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+matmul: Registry::matmul: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`stats`](stats.md): summary of tracks
+- [`tabelize`](tabelize.md): make the registry rectangular first
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="match_keys.html">

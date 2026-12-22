@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::fold
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,47 +7,202 @@
 ## Signature
 
 ```cpp
-Slot Registry::fold(const std::function<Slot(const Registry&)>& fn, pluss::table::ResultShape shape = pluss::table::ResultShape::Reduce)
+pluss::scribble::Slot pluss::scribble::Registry::fold(const std::function<pluss::scribble::Slot(const pluss::scribble::Registry&)>& fn, pluss::table::ResultShape shape = pluss::table::ResultShape::Reduce) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives your function the whole registry and checks the shape of the slot it returns.
 
 ## Parameters
 
-**fn**
-
-Callback function used by this overload. The callable signature shown in the type tells you what input is provided and what you must return.
-
-**shape**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function of the whole registry. |
+| `shape` | `Reduce` (default, one value), `Preserve` (one per state), `Expand`, or `Infer`. |
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+A `Slot`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the function is empty, or when the result does not have the shape asked for.
 
+## Practical Examples
+
+### Example 1
+
+One value for each state.
+
+<!-- example: scribble/reference/registry/fold_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.fold();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  const auto total = [](const Registry& all) { return all.tracks("score").add(all.tracks("visits")); };
+  std::cout << data.fold(total, pluss::table::ResultShape::Preserve) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  13
+1  21
+2  34
+3  41
+4  55
+ptype: Series
+```
+<!-- /example -->
+
+### Example 2
+
+One value for the whole registry.
+
+<!-- example: scribble/reference/registry/fold_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.fold([](const Registry& all) { return Slot(pluss::make_series({all.tracks("score").sum().to_dbl()})); }) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  14
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Let the result decide.
+
+<!-- example: scribble/reference/registry/fold_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  const auto total = [](const Registry& all) { return all.tracks("score").add(all.tracks("visits")); };
+  std::cout << data.fold(total, pluss::table::ResultShape::Infer) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  13
+1  21
+2  34
+3  41
+4  55
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the shape asked for must be the shape returned.
+
+<!-- example: scribble/reference/registry/fold_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  const auto total = [](const Registry& all) { return all.tracks("score").add(all.tracks("visits")); };
+  try {
+    std::cout << data.fold(total, pluss::table::ResultShape::Reduce) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fold: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fold: Registry::fold: Reduce requires one value
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/fold_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.fold([](const Registry& all) { return all.tracks("score"); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fold: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fold: Registry::fold: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`flow`](flow.md): a registry result without the check
+- [`transform`](transform.md): apply a function to every track
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="flow.html">

@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::merge
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,60 +7,324 @@
 ## Signature
 
 ```cpp
-Registry Registry::merge(const Registry& other, std::string_view on, std::string_view how = "inner")
+pluss::scribble::Registry pluss::scribble::Registry::merge(const pluss::scribble::Registry& other, std::string_view on, std::string_view how = "inner") const
 ```
 
 ## What It Does
 
-Use this when you need to merge compatible objects or extend the current one with another input.
+Joins two registries on one track that has the same name in both. A short form of `join`.
 
 ## Parameters
 
-**other**
-
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
-
-**on**
-
-Field name used as the match or join key for this overload.
-
-**how**
-
-Join mode for `DataFrame::unify(...)`.
-
-Supported values:
-- `common`: Keep only rows whose key values match on both sides.
-- `keep_left`: Preserve left keys and attach right-hand matches where they exist.
-- `keep_right`: Preserve right keys and attach left-hand matches where they exist.
-- `unite`: Keep the stable union of keys from both frames.
-- `cross`: Create the cartesian product; key feature arguments must be empty.
-- `left_only`: Keep left rows whose keys do not occur on the right.
-- `right_only`: Keep right rows whose keys do not occur on the left.
+| Parameter | Meaning |
+|---|---|
+| `other` | The right-hand registry. |
+| `on` | The track, present in both registries. |
+| `how` | `inner` (default), `left`, `right` or `outer`. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Inner by default: the states both have.
+
+<!-- example: scribble/reference/registry/merge_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.merge();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  std::cout << people.merge(scores, "id") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=3
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id    | Series | 2      | [2, 3]
+city  | Note   | 2      | [Tema, Ho]
+score | Series | 2      | [20, 30]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+`left` keeps every left state.
+
+<!-- example: scribble/reference/registry/merge_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  std::cout << people.merge(scores, "id", "left") << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=3
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id    | Series | 4      | [1, 2, 3, 4]
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [NULL, 20, 30, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+`right` keeps every right state.
+
+<!-- example: scribble/reference/registry/merge_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  std::cout << people.merge(scores, "id", "right") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=4
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field    | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id       | Series | 3      | [2, 3, NULL]
+city     | Note   | 3      | [Tema, Ho, NULL]
+id_right | Series | 3      | [2, 3, 5]
+score    | Series | 3      | [20, 30, 50]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+`outer` keeps every state of both.
+
+<!-- example: scribble/reference/registry/merge_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  std::cout << people.merge(scores, "id", "outer") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=4
+states=5
+------------------------------------------------------------------------------------------------------------------------
+field    | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+id       | Series | 5      | [1, 2, 3, ..., NULL]
+city     | Note   | 5      | [Accra, Tema, Ho, ..., NULL]
+id_right | Series | 5      | [NULL, 2, 3, ..., 5]
+score    | Series | 5      | [NULL, 20, 30, ..., 50]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the track must exist in both registries.
+
+<!-- example: scribble/reference/registry/merge_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  try {
+    std::cout << people.merge(scores, "height") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "merge: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+merge: Registry::merge: left registry has no track 'height'
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the way must be one that is known.
+
+<!-- example: scribble/reference/registry/merge_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  try {
+    std::cout << people.merge(scores, "id", "sideways") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "merge: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+merge: Registry::merge: how must be inner, left, right or outer, got 'sideways'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/merge_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  Registry none;
+  try {
+    std::cout << none.merge(none, "id") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "merge: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+merge: Registry::merge: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`join`](join.md): several tracks and a contract
+- [`unify`](unify.md): tracks with different names
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="median.html">

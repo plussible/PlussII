@@ -1,69 +1,256 @@
+<!-- pluss-hand-authored -->
+
 # Registry::mode
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::mode(bool drop_nulls = true)
-
-Registry Registry::mode(bool drop_nulls, const Policy::Kinds& kinds)
+pluss::scribble::Registry pluss::scribble::Registry::mode(bool drop_nulls = true) const
+pluss::scribble::Registry pluss::scribble::Registry::mode(bool drop_nulls, const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Finds the most frequent value of each track. A track may give several values when several are equally frequent.
 
 ## Parameters
 
-**drop_nulls**
-
-When `true`, missing values do not participate while the most-frequent value is selected.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `drop_nulls` | True (default) ignores missing values; false counts them, so a missing value can be the mode. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry` with the modes of each track.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The most frequent value of each track.
+
+<!-- example: scribble/reference/registry/mode_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.mode();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Ho"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 3.0, 2.0}))},
+  });
+  std::cout << data.mode() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=1
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 1      | [Accra]
+score | Series | 1      | [3]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+With a tie, every tied value is given.
+
+<!-- example: scribble/reference/registry/mode_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.mode();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.mode() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [1, 2, 3, 4]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A missing value is ignored by default.
+
+<!-- example: scribble/reference/registry/mode_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 9.0, 1.0, 2.0, 9.0}), pluss::make_series({true, false, true, true, false}))},
+  });
+  std::cout << data.mode() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 1      | [1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+With `drop_nulls` false, a missing value can be the most frequent one.
+
+<!-- example: scribble/reference/registry/mode_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 9.0, 1.0, 2.0, 9.0}), pluss::make_series({true, false, true, true, false}))},
+  });
+  std::cout << data.mode(false) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 2      | [1, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A ragged registry keeps each track apart.
+
+<!-- example: scribble/reference/registry/mode_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.mode() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [1, 2, 3, 4]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/mode_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.mode() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "mode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+mode: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`tally`](tally.md): count every value
+- [`median`](median.md): the middle value
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="mod.html">

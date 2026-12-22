@@ -35,7 +35,7 @@ Registry RegistryAccess::make(std::vector<RegistryField> fields, const Registry&
     auto& label = fields[i].label;
     if (label) {
       PLUSS_CHECK(label->size() == impl.slots_[i].size(),
-                  pluss::tils::OutputEngine::format("Registry: field '{}' has {} states but {} labels", fields[i].name,
+                  pluss::tils::OutputEngine::format("Registry: track '{}' has {} states but {} labels", fields[i].name,
                                                     impl.slots_[i].size(), label->size()));
     }
     impl.labels_[i] = std::move(label);
@@ -90,9 +90,9 @@ Registry RegistryAccess::values(const Registry& registry, const std::function<Sl
                                 std::string_view where) {
   return each(registry, [&](RegistryField f) -> std::optional<RegistryField> {
     auto slot = fn(f.slot);
-    PLUSS_CHECK(slot.defined(), std::string(where) + ": the result for field '" + f.name + "' is undefined");
+    PLUSS_CHECK(slot.defined(), std::string(where) + ": the result for track '" + f.name + "' is undefined");
     PLUSS_CHECK(!f.label || slot.size() == f.slot.size(),
-                pluss::tils::OutputEngine::format("{}: field '{}' has state labels and changed length ({} to {})",
+                pluss::tils::OutputEngine::format("{}: track '{}' has state labels and changed length ({} to {})",
                                                   where, f.name, f.slot.size(), slot.size()));
     f.slot = std::move(slot);
     return f;
@@ -110,10 +110,10 @@ Registry RegistryAccess::reshaped(const Registry& registry, const std::function<
 
 Registry RegistryAccess::grow(const Registry& registry, std::string_view key, const Slot& grown,
                               std::string_view where) {
-  PLUSS_CHECK(registry.contains(key), std::string(where) + ": unknown field '" + std::string(key) + "'", key, registry.tracks());
+  PLUSS_CHECK(registry.contains(key), std::string(where) + ": unknown track '" + std::string(key) + "'", key, registry.tracks());
   return each(registry, [&](RegistryField f) -> std::optional<RegistryField> {
     if (f.name != key) return f;
-    PLUSS_CHECK(!f.label, std::string(where) + ": field '" + f.name +
+    PLUSS_CHECK(!f.label, std::string(where) + ": track '" + f.name +
                               "' has state labels and the new states have none; label them (labels()) first");
     f.slot = grown;
     return f;
@@ -145,7 +145,7 @@ pluss::kindle::Catalog RegistryAccess::numeric_catalog(const Registry& registry,
     if (typed(f.slot)) {
       if (numeric_only && payload != SlotKind::Series) {
         if (skip_text) continue;
-        PLUSS_FAIL(at + " holds " + payload_name(payload) + " cells, not numbers; select the numeric fields first");
+        PLUSS_FAIL(at + " holds " + payload_name(payload) + " cells, not numbers; select the numeric tracks first");
       }
       streams.emplace_back(f.name, pluss::kindle::Stream::from_shelf(f.slot.tabelize(), f.label));
       continue;
@@ -165,8 +165,8 @@ pluss::kindle::Catalog RegistryAccess::numeric_catalog(const Registry& registry,
 }
 
 Registry RegistryAccess::binary(const Registry& lhs, const Registry& rhs, const BinaryOp& op,
-                                const std::optional<Ragged>& passed, const std::optional<Policy::Kinds>& passed_kinds) {
-  PLUSS_CHECK(lhs.defined() && rhs.defined(), op.where + ": registry undefined");
+                                const std::optional<Ragged>& passed, const std::optional<Policy::Kinds>& passed_kinds) try {
+  PLUSS_CHECK(lhs.defined() && rhs.defined(), op.where + ": undefined handle");
   auto left = fields(lhs);
   const auto right = fields(rhs);
   std::unordered_map<std::string, std::size_t> right_at;
@@ -228,13 +228,19 @@ Registry RegistryAccess::binary(const Registry& lhs, const Registry& rhs, const 
   for (const auto& r : right)
     if (std::none_of(left.begin(), left.end(), [&](const RegistryField& f) { return f.name == r.name; })) left.push_back(r);
   return make(std::move(left), lhs);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_for_registry(e);
 }
 
 Slot RegistryAccess::reduce(const Registry& registry, const ReduceOp& op) {
-  PLUSS_CHECK(registry.defined(), op.where + ": registry undefined");
+  PLUSS_CHECK(registry.defined(), op.where + ": undefined handle");
   if (op.axis == Axis::Field) {
-    const auto catalog = numeric_catalog(registry, op.where, op.kinds, op.ragged, op.numeric_across, false);
-    return slot(op.across(catalog));
+    const auto catalog = numeric_catalog(registry, op.where, op.kinds, op.ragged, op.numeric_across, true);
+    try {
+      return slot(op.across(catalog));
+    } catch (const pluss::Error& e) {
+      pluss::mic::rethrow_for_registry(e);
+    }
   }
   const auto resolved = kinds(registry, op.kinds);
   auto cells = fan<SlotValue>(registry, op.where, [&](const RegistryField& f) -> SlotValue {
@@ -244,6 +250,9 @@ Slot RegistryAccess::reduce(const Registry& registry, const ReduceOp& op) {
     // Slot reductions skip missing cells; skipnull = false makes the result missing where one took part.
     if (!op.skipnull && f.slot.nnull() > 0) return SlotValue(pluss::series::null);
     return op.state(f.slot, resolved);
+  }, [&](const RegistryField& f) {
+    // A field of text, times or durations is left out of a reduction that needs numbers, as DataFrame leaves out a column.
+    return !op.numeric_across || f.slot.kind() == SlotKind::Series || f.slot.kind() == SlotKind::Mixed || !typed(f.slot);
   });
   return Slot(std::move(cells));
 }
@@ -267,9 +276,9 @@ Registry RegistryAccess::per_slot(const Registry& registry, std::string_view whe
 
 Registry RegistryAccess::fieldwise(const Registry& registry, const FieldwiseOp& op,
                                    const std::optional<Policy::Kinds>& passed) {
-  PLUSS_CHECK(registry.defined(), op.where + ": registry undefined");
+  PLUSS_CHECK(registry.defined(), op.where + ": undefined handle");
   for (const auto& name : op.only) {
-    PLUSS_CHECK(registry.contains(name), op.where + ": unknown field '" + name + "'");
+    PLUSS_CHECK(registry.contains(name), op.where + ": unknown track '" + name + "'");
   }
   const std::unordered_set<std::string> only(op.only.begin(), op.only.end());
   const auto applies = [&](const RegistryField& f) { return only.empty() || only.contains(f.name); };
@@ -284,7 +293,13 @@ Registry RegistryAccess::fieldwise(const Registry& registry, const FieldwiseOp& 
     typed_at.push_back(i);
   }
   if (!streams.empty()) {
-    const auto result = op.typed(pluss::kindle::Catalog(std::move(streams)));
+    const auto result = [&] {
+      try {
+        return op.typed(pluss::kindle::Catalog(std::move(streams)));
+      } catch (const pluss::Error& e) {
+        pluss::mic::rethrow_for_registry(e);
+      }
+    }();
     for (const auto i : typed_at) {
       const auto stream = result.keys(all[i].name);
       all[i].slot = slot(stream);
@@ -297,12 +312,12 @@ Registry RegistryAccess::fieldwise(const Registry& registry, const FieldwiseOp& 
     auto& f = all[i];
     if (!applies(f) || typed(f.slot)) continue;
     PLUSS_CHECK(!(op.reads_kinds && f.slot.kind() == SlotKind::Mixed && resolved.mixed == Policy::Mixed::Strict),
-                op.where + ": field '" + f.name +
+                op.where + ": track '" + f.name +
                     "' holds cells of more than one kind; choose a kinds policy (Registry::kinds(...) or the "
                     "overload that takes one, e.g. Policy::series_only)");
     auto out = op.mixed(f.slot, resolved);
     PLUSS_CHECK(out.defined() && out.size() == f.slot.size(),
-                op.where + ": field '" + f.name + "' changed length; a per-field operation keeps every state");
+                op.where + ": track '" + f.name + "' changed length; a per-track operation keeps every state");
     f.slot = std::move(out);
   }
   return make(std::move(all), registry);
@@ -352,9 +367,9 @@ std::string RowView::key(std::string_view field) const {
 }
 
 RowView RegistryAccess::view(const Registry& registry, std::string_view where, const RowsOptions& options) {
-  PLUSS_CHECK(registry.defined(), std::string(where) + ": registry undefined");
+  PLUSS_CHECK(registry.defined(), std::string(where) + ": undefined handle");
   for (const auto& name : options.reads) {
-    PLUSS_CHECK(registry.contains(name), std::string(where) + ": unknown field '" + name + "'", name, registry.tracks());
+    PLUSS_CHECK(registry.contains(name), std::string(where) + ": unknown track '" + name + "'", name, registry.tracks());
   }
   RowView view{pluss::kindle::Catalog{}, options.ragged};
   if (!options.positions && typed(registry)) {
@@ -369,8 +384,8 @@ RowView RegistryAccess::view(const Registry& registry, std::string_view where, c
   view.policy = ragged(registry, options.ragged);
   Ragged proxy = view.policy.value_or(Ragged::defaults(pluss::mic::Policy::Operation::Rows));
   PLUSS_CHECK(proxy.absent != pluss::mic::Policy::Absent::Interpolate,
-              std::string(where) + ": absent Interpolate reads numbers along a field; this registry has fields of "
-                                   "mixed kinds (select the numeric fields, or fill with a value)");
+              std::string(where) + ": absent Interpolate reads numbers along a track; this registry has tracks of "
+                                   "mixed kinds (select the numeric tracks, or fill with a value)");
   view.fills = proxy.absent == pluss::mic::Policy::Absent::Fill;
   if (view.fills) {
     proxy.absent = pluss::mic::Policy::Absent::Null;
@@ -406,7 +421,11 @@ RowView RegistryAccess::view(const Registry& registry, std::string_view where, c
 Registry RegistryAccess::rows(const Registry& registry, const RowOp& op, std::string_view where,
                               const RowsOptions& options) {
   const auto v = view(registry, where, options);
-  return back(registry, v, op(v), where, options);
+  try {
+    return back(registry, v, op(v), where, options);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_for_registry(e);
+  }
 }
 
 Registry RegistryAccess::back(const Registry& registry, const RowView& v, const pluss::kindle::Catalog& result,
@@ -455,7 +474,7 @@ Slot RegistryAccess::per_field(const Registry& registry, const std::function<std
 
 detail::SlotCell RegistryAccess::cell(const pluss::mic::FillValue& fill, const Slot& field, std::string_view where) {
   // Slot's own fill makes the cell, so a fill cell is exactly what fillnull would write.
-  PLUSS_CHECK(field.defined(), std::string(where) + ": field undefined");
+  PLUSS_CHECK(field.defined(), std::string(where) + ": track undefined");
   const auto one = make_slot(SlotCell{std::monostate{}});
   const auto made = slot_at(fill.dispatch([&](const auto& v) { return one.fillnull(v); }), 0);
   if (!fill.is_number() || field.state() != CellKind::Series || !typed(field)) return made;

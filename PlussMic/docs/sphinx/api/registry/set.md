@@ -5,120 +5,269 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::set(std::string_view key, const Slot& value) const
-Registry Registry::set(std::initializer_list<std::pair<std::string_view, Slot>> items) const
-Registry Registry::set(std::initializer_list<std::pair<std::string, Slot>> items) const
+LetSlot pluss::scribble::Registry::set(std::string_view key)
+LetSlots pluss::scribble::Registry::set(pluss::msharp::RangeView::Of<std::string_view> keys)
+LetSlots pluss::scribble::Registry::set(std::initializer_list<std::string_view> keys)
 ```
 
 ## What It Does
 
-Returns a new registry with the named field(s) set to the given `Slot` — this is
-**upsert** semantics: a key that already exists gets its `Slot` replaced, and a
-key that doesn't exist yet gets added as a new field. This is the primary way to
-reinsert a field-scoped transform's result back into a full registry, e.g. after
-fetching a field via [`tracks(key)`](tracks.md) and transforming it directly.
+Stores streams under tracks in place, with assignment: `registry.set("x") = stream`. An existing track is replaced and a new one is added at the end. Use `assign` for the form that gives a new registry.
 
 ## Parameters
 
-**key** (`std::string_view`)
-
-A single field name to set (single-item overload).
-
-**value** (`const Slot&`)
-
-The new `Slot` for that field. Must be defined.
-
-**items** (`std::initializer_list<std::pair<std::string_view, Slot>>` / `std::initializer_list<std::pair<std::string, Slot>>`)
-
-Several `{key, Slot}` pairs to set at once (multi-item overload).
+| Parameter | Meaning |
+|---|---|
+| `field` | The track to write. |
+| `fields` | Several tracks, assigned from a list of slots in the same order. |
 
 ## Returns
 
-`Registry`
-    A new registry with the given field(s) set — existing fields replaced,
-    unknown field names added.
+An assignment target; assign a `Slot`, a one-track `Registry`, or for several tracks a list of streams.
 
-## Examples
+## Errors
 
-Example 1. Overwrite an existing field.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Store a slot under a new track; the registry changes in place.
+
+<!-- example: scribble/reference/registry/set_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.set("id", pluss::scribble::Slot({pluss::make_series(99)}));
-auto ids = out.tracks("id");
-std::cout << "[" << std::get<pluss::Series>(ids.at(0)).host<std::int64_t>()[0] << "] nfields=" << out.nfields();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set("double") = data.tracks("score").mul(2.0);
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-[99] nfields=2
+========================================================================================================================
+scribble::Registry  fields=3
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+double | Series | 4      | [6, 2, 8, 4]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Setting a name that doesn't exist yet adds it as a new field.
+### Example 2
 
+An existing track is replaced.
+
+<!-- example: scribble/reference/registry/set_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.set("population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200), pluss::make_series(300)}));
-std::cout << "nfields=" << out.nfields() << " fields: ";
-for (const auto& key : out.tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set("score") = Slot(pluss::make_series({0.0, 0.0, 0.0, 0.0}));
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-nfields=2 fields: id population
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [0, 0, 0, 0]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. The scoped fetch-transform-reinsert idiom this method enables — see
-[`map()`](map.md)'s important callout.
+### Example 3
 
+Tracks keep their own lengths; nothing is padded.
+
+<!-- example: scribble/reference/registry/set_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"population", pluss::scribble::Slot({pluss::make_series(100), pluss::make_series(200), pluss::make_series(300)})},
-});
+#include <pluss/pluss.h>
 
-auto doubled = rg.tracks("population").transform([](const pluss::scribble::Slot::Value& v) -> pluss::scribble::Slot::Value {
-  return pluss::make_series(std::get<pluss::Series>(v).host<std::int64_t>()[0] * 2);
-});
-auto out = rg.set("population", doubled);
-auto pop = out.tracks("population");
-std::cout << std::get<pluss::Series>(pop.at(0)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set("short") = Slot(pluss::make_series({1.0, 2.0}));
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-200
+========================================================================================================================
+scribble::Registry  fields=3
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+short  | Series | 2      | [1, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Several tracks at once from a list of streams.
+
+<!-- example: scribble/reference/registry/set_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set({"a", "b"}) = {Slot(pluss::make_series({1.0, 2.0})), Slot(pluss::make_series({3.0, 4.0}))};
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Upsert semantics: existing keys are replaced, unknown keys are appended as new
-  fields — never throws for an unknown key, unlike most other field-scoped
-  methods (`push()`, `keep()`, `morph()`, `take()`, `concat()`).
-- New fields are appended at the end of field order; existing fields keep their
-  original position when replaced.
-- The `Slot` passed in must be defined — throws `"Registry::set_slot_: slot undefined"`
-  otherwise.
-- Never mutates the receiver — use `set_()` for the in-place form.
+```text
+========================================================================================================================
+scribble::Registry  fields=4
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+a      | Series | 2      | [1, 2]
+b      | Series | 2      | [3, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A registry with one track can be stored the same way.
+
+<!-- example: scribble/reference/registry/set_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.set("score") = data.tracks({"visits"});
+  std::cout << data << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [10, 20, 30, 40]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/set_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  Registry data;
+  try {
+    data.set("x") = Slot(pluss::make_series({1.0}));
+  } catch (const pluss::Error& e) {
+    std::cout << "set: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+set: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::tracks`](tracks.md): the typical source of the `Slot` you pass in.
-  rather than replacing the whole field.
-- [`Catalog::set`](../catalog/set.md): the equivalent operation on the kindle
-  model.
+- [`assign`](assign.md): the same on a copy
+- [`put`](put.md): write where a mask is true
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="select.html">

@@ -8,86 +8,136 @@
 ## Signature
 
 ```cpp
-Registry Registry::isnull() const
+pluss::scribble::Registry pluss::scribble::Registry::isnull() const
 ```
 
 ## What It Does
 
-Returns a new registry where every field's values are replaced by a boolean flag
-for whether each value is null — applies [`Slot::isnull()`](../slot/isnull.md) to
-every field via [`map()`](map.md). Works uniformly across every field regardless
-of its own value kind (`Series`, `Note`, `Timeline`, `TimeIndex`) — the result is
-always a `Series[bool]`-valued field.
+Gives true where a value is missing and false elsewhere, for every track.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Registry`
-    A new registry with every field's values replaced by boolean null-flags, one
-    per original value.
+A new `Registry` of true and false with the same tracks.
 
-## Examples
+## Errors
 
-Example 1. A field with one null value among numeric values, alongside an
-all-present `Note` field — both fields report boolean flags.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+True where a value is missing.
+
+<!-- example: scribble/reference/registry/isnull_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::scribble::Slot::Value{std::monostate{}}, pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.isnull();
-std::cout << out.tracks("id").to_json() << "\n";
-std::cout << out.tracks("city").to_json();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.isnull() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Series[bool]",
-    "Series[bool]",
-    "Series[bool]"
-  ]
-}
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Series[bool]",
-    "Series[bool]",
-    "Series[bool]"
-  ]
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [false, true, false, false]
+visits | Series | 4      | [false, false, false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A registry without missing values gives all false.
+
+<!-- example: scribble/reference/registry/isnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  std::cout << data.isnull() << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- `isnull` finds missing cells only. A `NaN` or an infinity is a **value**, so it is not flagged here: ask [`isnan`](isnan.md) or [`isinf`](isinf.md) for those, and [`invalid`](invalid.md) for all three at once. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- Unlike [`fillnull()`](fillnull.md), `isnull()` never throws on a field whose
-  kind doesn't match a fill payload — it works identically on every kind.
-- The full per-value semantics (what counts as "null" for each domain kind) are
-  documented on [`Slot::isnull`](../slot/isnull.md).
-- Never mutates the receiver — always returns a new `Registry`.
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 2      | [false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/isnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.isnull() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnull: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::notnull`](notnull.md): the logical complement.
-- [`Registry::invalid`](invalid.md): a related but distinct check — invalid
-  (not-a-value) rather than strictly null.
-- [`Registry::dropnull`](dropnull.md): removes null values instead of flagging
-  them.
-- [`Catalog::isnull`](../catalog/isnull.md): the equivalent operation on the
-  kindle model.
+- [`notnull`](notnull.md): the opposite
+- [`isabsent`](isabsent.md): states a track does not have
+- [`shownull`](shownull.md): only the states that have one
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="isneginf.html">

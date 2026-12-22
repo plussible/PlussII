@@ -5,107 +5,186 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-static Registry Registry::load_parquet(std::string_view filepath)
-static Registry Registry::load_parquet(std::string_view filepath, const pluss::loader::Config& config)
+static pluss::scribble::Registry pluss::scribble::Registry::load_parquet(std::string_view filepath)
+static pluss::scribble::Registry pluss::scribble::Registry::load_parquet(std::string_view filepath, const pluss::loader::Config& config)
 ```
 
 ## What It Does
 
-**A `static` factory method** — loads a `.parquet` file into a new `Registry`, one
-field (slot) per column. Parquet already carries per-column types, so this generally
-preserves dtypes more precisely than the text-based loaders
-([`load_csv()`](load_csv.md)/[`load_txt()`](load_txt.md)/[`load_json()`](load_json.md)),
-which have to infer them.
-
-```{important} Parquet support is an optional build feature (requires Arrow + Parquet C++)
-`load_parquet()` (and `save_parquet()`) require the library to have been built with
-Apache Arrow and Parquet C++ available. In a build without them, both throw
-`"...: built without parquet-cpp support (install Arrow + Parquet C++ and reconfigure)"`
-— but only once the file itself is found; a nonexistent path throws its own
-`"Registry::load_parquet: file not found '<path>'"` first, checked before the
-build-support check.
-```
+Reads a Parquet file into a registry, keeping each track's type.
 
 ## Parameters
 
-**filepath** (`std::string_view`)
-
-The `.parquet` file to read.
-
-**config** (`const pluss::loader::Config&`, optional)
-
-A generic configuration scribble, translated into the underlying reader options.
+| Parameter | Meaning |
+|---|---|
+| `filepath` | The file to read. |
+| `config / options` | Reader settings: `pluss::loader::config_from({...})`, or for CSV `pluss::loader::ReadCsvOptions`. Common settings are `ncases` (read only the first states). |
 
 ## Returns
 
-`Registry`
-    A new registry with one field per column.
+A new `Registry` with one track per column.
 
-## Examples
+## Errors
 
-Example 1. Attempting to load an existing `.parquet` file in a build without Parquet
-support throws — this is the exact message this documentation environment produces,
-since it was built without Arrow/Parquet C++.
+Raises `pluss::Error` when the file cannot be opened or read.
 
+## Practical Examples
+
+### Example 1
+
+Load a file written by `save_parquet`.
+
+<!-- example: scribble/reference/registry/load_parquet_1.cpp -->
 ```cpp
-try {
-  auto rg = pluss::scribble::Registry::load_parquet("cities.parquet");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  data.save_parquet("registry_demo.parquet");
+  std::cout << Registry::load_parquet("registry_demo.parquet") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Registry::load_parquet: file not found 'cities.parquet'
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 4      | [Accra, Tema, Ho, Wa]
+score | Series | 4      | [3, 1, 4, 2]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. A path that doesn't exist at all throws a distinct, earlier message —
-checked before the build-support requirement.
+### Example 2
 
+Tracks of different lengths come back with their own lengths.
+
+<!-- example: scribble/reference/registry/load_parquet_2.cpp -->
 ```cpp
-try {
-  auto rg = pluss::scribble::Registry::load_parquet("does_not_exist.parquet");
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_parquet("registry_ragged.parquet");
+  std::cout << Registry::load_parquet("registry_ragged.parquet") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Registry::load_parquet: file not found 'does_not_exist.parquet'
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The element type is kept: float64 stays float64.
+
+<!-- example: scribble/reference/registry/load_parquet_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.5, 2.5}))},
+      {"b", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  data.save_parquet("registry_types.parquet");
+  std::cout << Registry::load_parquet("registry_types.parquet").dtypes() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires Apache Arrow + Parquet C++ at build time — see the important callout
-  above. Only the two throw examples above could actually be verified in this
-  documentation environment.
-- File existence is checked before the build-support check — a missing file always
-  throws the "file not found" message, even in a build with Parquet support.
-- Parquet's own column types generally survive the load more precisely than
-  text-format loaders' inferred types.
+```text
+0  Series<float64>
+1  Series<int64>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the file must exist.
+
+<!-- example: scribble/reference/registry/load_parquet_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  try {
+    std::cout << Registry::load_parquet("missing.parquet") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "load_parquet: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load_parquet: Registry::load_parquet: file not found 'missing.parquet'
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::load_csv`](load_csv.md): the equivalent CSV loader, with no optional
-  build dependency.
-- [`Catalog::load_parquet`](../catalog/load_parquet.md): the equivalent loader on the
-  kindle model, with the same Arrow/Parquet C++ requirement.
-- [`Registry::save_parquet`](save_parquet.md): the write-side counterpart.
+- [`save_parquet`](save_parquet.md): write the same format
+- [`load`](load.md): choose the format by name
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="load_json.html">
+  <a class="prev-link" href="load_labeled.html">
     <span class="label">Previous</span>
-    <span class="title">load_json</span>
+    <span class="title">load_labeled</span>
   </a>
-  <a class="next-link" href="load_txt.html">
+  <a class="next-link" href="load_streams.html">
     <span class="label">Next</span>
-    <span class="title">load_txt</span>
+    <span class="title">load_streams</span>
   </a>
 </div>

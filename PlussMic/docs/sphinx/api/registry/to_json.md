@@ -8,51 +8,51 @@
 ## Signature
 
 ```cpp
-std::string Registry::to_json() const
+std::string pluss::scribble::Registry::to_json() const
 ```
 
 ## What It Does
 
-Renders the registry as a JSON string with **per-value** type detail — for each
-field, a `values` array listing every individual value's type (e.g.
-`"Series[int64]"`, `"Note[numel=1]"`), in order. This is finer-grained than
-[`to_string()`](to_string.md)/[`show()`](show.md), which only report a per-kind
-*count* per field, not each value's own type.
-
-```{important} Correctly types CSV-loaded integer columns, including the first row
-A field loaded from a CSV column of plain integers reports `"Series[int64]"` for
-**every** row, including the first one — even when that row's literal string is
-`"1"` or `"0"`. Earlier versions of the per-cell type-inference path used during
-CSV loading could misresolve an ambiguous literal like `"1"` toward `Series[bool]`
-for a single-token cell; this is fixed, and integer columns type consistently
-regardless of which row's value happens to look boolean-like. See
-[`Registry::load_csv`](load_csv.md).
-```
+Describes the registry as JSON text: its type, the number of tracks and states, the track names and each track's kind, type and values. It is a description for reading and logging; to write data that can be loaded again use `save_json`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    A JSON string with a `values` array per field, one entry per value.
+The JSON text.
 
-## Examples
+## Errors
 
-Example 1. A registry with a uniform-kind field and a genuinely mixed field —
-each value's own type is listed individually.
+Never raises: a registry without a value gives `{ "_type": "Registry", "defined": false }`.
 
+## Practical Examples
+
+### Example 1
+
+A registry as a description in JSON: its type, sizes, track names and the values of each track.
+
+<!-- example: scribble/reference/registry/to_json_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"mixed", pluss::scribble::Slot({pluss::make_series(10), pluss::make_note("hello"), pluss::make_series(3.5)})},
-});
+#include <pluss/pluss.h>
 
-std::cout << rg.to_json();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 {
@@ -60,47 +60,119 @@ std::cout << rg.to_json();
   "defined": true,
   "nfields": 2,
   "fields": {
-    "id": {
+    "city": {
   "_type": "Slot",
   "defined": true,
-  "size": 3,
+  "size": 4,
   "values": [
-    "Series[int64]",
-    "Series[int64]",
-    "Series[int64]"
+    "Note[numel=1]",
+    "Note[numel=1]",
+    "Note[numel=1]",
+    "Note[numel=1]"
   ]
 },
-    "mixed": {
+    "score": {
   "_type": "Slot",
   "defined": true,
-  "size": 3,
+  "size": 4,
   "values": [
-    "Series[int64]",
-    "Note[numel=1]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
     "Series[float64]"
   ]
 }
   }
 }
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Each field's embedded object is exactly [`Slot::to_json()`](../slot/to_json.md)'s
-  own output, concatenated in — not independently re-derived.
-- Every `id` value above reports `Series[int64]` consistently, including the
-  first row — see the important callout above.
-- On an undefined registry, returns `{ "_type": "Registry", "defined": false }`
-  rather than throwing.
+Tracks of different lengths report the shortest and longest instead of one count.
+
+<!-- example: scribble/reference/registry/to_json_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{
+  "_type": "Registry",
+  "defined": true,
+  "nfields": 2,
+  "fields": {
+    "score": {
+  "_type": "Slot",
+  "defined": true,
+  "size": 4,
+  "values": [
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]"
+  ]
+},
+    "visits": {
+  "_type": "Slot",
+  "defined": true,
+  "size": 2,
+  "values": [
+    "Series[float64]",
+    "Series[float64]"
+  ]
+}
+  }
+}
+```
+<!-- /example -->
+
+### Example 3
+
+A registry without a value.
+
+<!-- example: scribble/reference/registry/to_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{ "_type": "Registry", "defined": false }
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::to_string`](to_string.md): the coarser, per-kind-count
-  counterpart.
-- [`Registry::load_csv`](load_csv.md): the loader whose per-cell type inference
-  this method's important callout describes.
-- [`Slot::to_json`](../slot/to_json.md): the per-field method this one embeds
-  for every field.
+- [`from_json`](from_json.md): build a registry from records
+- [`save_json`](save_json.md): write records to a file
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tl.html">

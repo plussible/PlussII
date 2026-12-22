@@ -8,80 +8,158 @@
 ## Signature
 
 ```cpp
-std::int64_t Registry::maxstate() const
+std::int64_t pluss::scribble::Registry::maxstate() const
 ```
 
 ## What It Does
 
-Returns the **longest** field's length in the registry — never throws, even on a
-ragged registry (fields of differing lengths), unlike [`nstate()`](nstate.md). This
-is the same value [`shape()`](shape.md) reports as its row count.
+Gives the number of states of the longest track.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The longest field's value count; `0` for an empty registry.
+A whole number.
 
-## Examples
+## Errors
 
-Example 1. A ragged registry reports its longest field's length.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The number of states of the longest track.
+
+<!-- example: scribble/reference/registry/maxstate_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"a", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"b", pluss::scribble::Slot({pluss::make_series(10), pluss::make_series(20)})},
-});
+#include <pluss/pluss.h>
 
-std::cout << rg.maxstate();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.maxstate() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 2
+
+Tracks of different lengths.
+
+<!-- example: scribble/reference/registry/maxstate_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.maxstate() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 3
+
+One track.
+
+<!-- example: scribble/reference/registry/maxstate_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+  });
+  std::cout << data.maxstate() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 3
 ```
+<!-- /example -->
 
-Example 2. An explicitly empty registry reports `0`.
+### Example 4
 
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/maxstate_4.cpp -->
 ```cpp
-pluss::scribble::Registry rg(std::vector<std::pair<std::string, pluss::scribble::Slot>>{});
-std::cout << rg.maxstate();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.maxstate() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "maxstate: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+maxstate: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-## Notes
-
-- Never throws, regardless of field-length agreement — contrast with
-  [`nstate()`](nstate.md), which requires it.
-- [`shape()`](shape.md) is built directly from this method: `{maxstate(), nfields()}`.
-- Requires a defined registry — throws `"Registry: undefined handle"` on an
-  undefined one.
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::minstate`](minstate.md): the shortest-field counterpart.
-- [`Registry::nstate`](nstate.md): the strict, throwing form that requires every
-  field to share this same length.
-- [`Registry::shape`](shape.md): pairs this value with the field count.
-- [`Catalog::maxentries`](../catalog/maxentries.md): the equivalent check on the
-  kindle model.
+- [`shape`](shape.md): both counts
+- [`empty`](empty.md): whether there is nothing
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="map_.html">
+  <a class="prev-link" href="max.html">
     <span class="label">Previous</span>
-    <span class="title">map_</span>
+    <span class="title">max</span>
   </a>
-  <a class="next-link" href="minstate.html">
+  <a class="next-link" href="mean.html">
     <span class="label">Next</span>
-    <span class="title">minstate</span>
+    <span class="title">mean</span>
   </a>
 </div>

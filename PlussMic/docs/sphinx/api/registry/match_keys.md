@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::match_keys
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,78 +7,221 @@
 ## Signature
 
 ```cpp
-pluss::kindle::CatalogMatch Registry::match_keys(const Registry& other, const std::vector<std::string>& left_keys, const std::vector<std::string>& right_keys, pluss::relational::JoinHow how, std::optional<pluss::relational::RelationshipCardinality> validate = std::nullopt, const pluss::mic::Policy::Ragged& ragged = pluss::mic::Policy::Ragged::defaults(pluss::mic::Policy::Operation::Relational))
+pluss::kindle::CatalogMatch pluss::scribble::Registry::match_keys(const pluss::scribble::Registry& other, const std::vector<std::string>& left_keys, const std::vector<std::string>& right_keys, pluss::relational::JoinHow how, std::optional<pluss::relational::RelationshipCardinality> validate = std::nullopt, const pluss::mic::Policy::Ragged& ragged = pluss::mic::Policy::Ragged::defaults(pluss::mic::Policy::Operation::Relational)) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Finds which state of each registry pairs with which, on tracks, without building the joined registry. `join` uses it; call it when you want the pairs themselves.
 
 ## Parameters
 
-**other**
-
-Second frame, shelf, or scalar operand supplied for binary combination, comparison, alignment, or join-style work.
-
-**left_keys**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**right_keys**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**how**
-
-Join mode for `DataFrame::unify(...)`.
-
-Supported values:
-- `common`: Keep only rows whose key values match on both sides.
-- `keep_left`: Preserve left keys and attach right-hand matches where they exist.
-- `keep_right`: Preserve right keys and attach left-hand matches where they exist.
-- `unite`: Keep the stable union of keys from both frames.
-- `cross`: Create the cartesian product; key feature arguments must be empty.
-- `left_only`: Keep left rows whose keys do not occur on the right.
-- `right_only`: Keep right rows whose keys do not occur on the left.
-
-**validate**
-
-Optional key-cardinality check for `DataFrame::unify(...)`.
-
-Supported values:
-- `many_to_many`: Allow duplicate key values on both sides. This is the default.
-- `one_to_one`: Require each key to appear at most once on both sides.
-- `one_to_many`: Require unique keys on the left and allow duplicates on the right.
-- `many_to_one`: Allow duplicates on the left and require unique keys on the right.
-
-**ragged**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `other` | The right-hand registry. |
+| `left_keys, right_keys` | The tracks that are compared, in the same order. |
+| `how` | Which pairs are made, as for `join`. |
+| `validate` | A contract the tracks must meet; none by default. |
+| `ragged` | How tracks of different lengths are treated; the relational defaults. |
 
 ## Returns
 
-`pluss::kindle::CatalogMatch`
-    Value produced by this call.
+A `RegistryMatch`: `pairs` (the matched state positions of both sides) and the layouts of both registries.
 
-## Examples
+## Errors
 
-Example 1. Pass several names together from a standard string container.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The matching states as positions on each side, for an inner match on a track.
+
+<!-- example: scribble/reference/registry/match_keys_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.match_keys();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  const auto matched = people.match_keys(scores, {"id"}, {"id"}, pluss::relational::JoinHow::Inner);
+  std::cout << matched.pairs.left.size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+2
+```
+<!-- /example -->
+
+### Example 2
+
+A left match: every left state has a pair, even without a partner.
+
+<!-- example: scribble/reference/registry/match_keys_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  const auto matched = people.match_keys(scores, {"id"}, {"id"}, pluss::relational::JoinHow::Left);
+  std::cout << matched.pairs.left.size() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 3
+
+A contract: met here.
+
+<!-- example: scribble/reference/registry/match_keys_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  const auto matched = people.match_keys(scores, {"id"}, {"id"}, pluss::relational::JoinHow::Inner, pluss::relational::RelationshipCardinality::OneToOne);
+  std::cout << matched.pairs.left.size() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track must exist.
+
+<!-- example: scribble/reference/registry/match_keys_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  try {
+    const auto matched = people.match_keys(scores, {"height"}, {"id"}, pluss::relational::JoinHow::Inner);
+    std::cout << matched.pairs.left.size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "match_keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+match_keys: Registry::match_keys: left registry has no track 'height'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/match_keys_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto people = Registry({
+      {"id", Slot(pluss::make_series({1.0, 2.0, 3.0, 4.0}))},
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+  });
+  const auto scores = Registry({
+      {"id", Slot(pluss::make_series({2.0, 3.0, 5.0}))},
+      {"score", Slot(pluss::make_series({20.0, 30.0, 50.0}))},
+  });
+  Registry none;
+  try {
+    const auto matched = none.match_keys(none, {"id"}, {"id"}, pluss::relational::JoinHow::Inner);
+    std::cout << matched.pairs.left.size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "match_keys: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+match_keys: Registry::match_keys: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`join`](join.md): build the joined registry
+- [`audit_keys`](audit_keys.md): count orphans
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="match.html">

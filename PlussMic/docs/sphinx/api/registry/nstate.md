@@ -8,103 +8,154 @@
 ## Signature
 
 ```cpp
-std::int64_t Registry::nstate() const
+std::int64_t pluss::scribble::Registry::nstate() const
 ```
 
 ## What It Does
 
-Returns the registry's shared row count, **requiring** every field to have the
-same length — the strict counterpart to [`minstate()`](minstate.md)/[`maxstate()`](maxstate.md),
-which never throw on a ragged registry.
-
-```{important} Throws on a ragged registry
-Unlike every row-selection method on `Registry` (`head()`, `tail()`, `slice()`,
-`take()`), which tolerate fields of differing lengths, `nstate()` throws
-`"Registry::nstate: registry has ragged slot lengths; use minstate()/maxstate() or shape()"`
-the moment any field's length disagrees with the first field's. Use it when you
-specifically want to assert alignment, not merely inspect size.
-```
+Gives the number of states every track has. It raises for tracks of different lengths: use `minstate` or `maxstate`.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The common field length; `0` for an empty registry.
+A whole number.
 
-## Examples
+## Errors
 
-Example 1. A registry whose fields all share the same length.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The number of states every track has.
+
+<!-- example: scribble/reference/registry/nstate_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-std::cout << rg.nstate();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.nstate() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+4
+```
+<!-- /example -->
+
+### Example 2
+
+Tracks of different lengths.
+
+<!-- example: scribble/reference/registry/nstate_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  try {
+    std::cout << data.nstate() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nstate: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nstate: Registry::nstate: registry has ragged slot lengths; use minstate()/maxstate() or shape()
+```
+<!-- /example -->
+
+### Example 3
+
+One track.
+
+<!-- example: scribble/reference/registry/nstate_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.0, 2.0, 3.0}))},
+  });
+  std::cout << data.nstate() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 3
 ```
+<!-- /example -->
 
-Example 2. A ragged registry (fields of different lengths) throws.
+### Example 4
 
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/nstate_4.cpp -->
 ```cpp
-auto ragged = pluss::scribble::Registry({
-    {"a", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"b", pluss::scribble::Slot({pluss::make_series(10), pluss::make_series(20)})},
-});
+#include <pluss/pluss.h>
 
-try {
-  auto n = ragged.nstate();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.nstate() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nstate: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Registry::nstate: registry has ragged slot lengths; use minstate()/maxstate() or shape()
+nstate: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-Example 3. An explicitly empty registry reports `0`, not a throw.
-
-```cpp
-pluss::scribble::Registry rg(std::vector<std::pair<std::string, pluss::scribble::Slot>>{});
-std::cout << rg.nstate();
-```
-
-### Output
-
-```text
-0
-```
-
-## Notes
-
-- Requires field-length alignment — see the important callout above. This is the
-  same requirement [`sample()`](sample.md) enforces internally.
-- An empty registry (`empty() == true`) reports `0` rather than throwing.
-- Requires a defined registry — throws `"Registry: undefined handle"` on an
-  undefined one.
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::minstate`](minstate.md) / [`Registry::maxstate`](maxstate.md): the
-  non-throwing, ragged-safe alternatives.
-- [`Registry::shape`](shape.md): pairs `maxstate()` with the field count in one
-  call, also ragged-safe.
-- [`Registry::sample`](sample.md): the row-selection method that shares this
-  same alignment requirement.
-- [`Catalog::nentries`](../catalog/nentries.md): the equivalent strict row-count check
-  on the kindle model.
+- [`shape`](shape.md): both counts
+- [`empty`](empty.md): whether there is nothing
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="notnull.html">

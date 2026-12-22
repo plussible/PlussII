@@ -1,65 +1,223 @@
+<!-- pluss-hand-authored -->
+
 # Registry::filter
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::filter(const pluss::Series& condition)
-
-Registry Registry::filter(const Slot& condition)
+pluss::scribble::Registry pluss::scribble::Registry::filter(const pluss::scribble::Slot& condition) const
+pluss::scribble::Registry pluss::scribble::Registry::filter(const pluss::Series& condition) const
 ```
 
 ## What It Does
 
-Use this to reduce the current object to the rows or fields that matter for the next step.
+Keeps the states where the condition is true, from every track at once. Same result as `where`.
 
 ## Parameters
 
-**condition**
-
-Boolean mask used by this overload to decide which rows, values, or items participate.
+| Parameter | Meaning |
+|---|---|
+| `condition` | A Bool `Series` with one flag per state. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Entries where the flag is true.
+
+<!-- example: scribble/reference/registry/filter_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.filter();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto flags = pluss::make_series({true, false, true, false});
+  std::cout << data.filter(flags) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [3, 4]
+visits | Series | 2      | [10, 30]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+A condition built from the data itself.
+
+<!-- example: scribble/reference/registry/filter_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.filter();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto flags = data.tracks("score").gt(1.5);
+  std::cout << data.filter(flags) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [3, 4, 2]
+visits | Series | 3      | [10, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+All false gives empty tracks.
+
+<!-- example: scribble/reference/registry/filter_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto flags = pluss::make_series({false, false, false, false});
+  std::cout << data.filter(flags) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=0
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Empty | 0      | []
+visits | Empty | 0      | []
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the condition must have as many states as the registry.
+
+<!-- example: scribble/reference/registry/filter_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto flags = pluss::make_series({true, false});
+  try {
+    std::cout << data.filter(flags) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "filter: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+filter: Registry::filter: the condition needs one flag per state
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/filter_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    const auto flags = pluss::make_series({true});
+    std::cout << data.filter(flags) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "filter: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+filter: Registry::filter: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`where`](where.md): the same
+- [`mask`](mask.md): keep the shape, blank the rest
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillposinf.html">

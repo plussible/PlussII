@@ -1,69 +1,214 @@
+<!-- pluss-hand-authored -->
+
 # Registry::round
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::round(std::int64_t decimals = 0)
-
-Registry Registry::round(std::int64_t decimals, const Policy::Kinds& kinds)
+pluss::scribble::Registry pluss::scribble::Registry::round(std::int64_t decimals = 0) const
+pluss::scribble::Registry pluss::scribble::Registry::round(std::int64_t decimals, const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-This is part of the time-aware surface and expects timeline or time-index semantics.
+Rounds every number to a number of decimals. Halves go to the nearest even value.
 
 ## Parameters
 
-**decimals**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `decimals` | How many places after the point to keep; default 0; negative rounds to the left of the point. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Round to whole numbers.
+
+<!-- example: scribble/reference/registry/round_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.round();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.234, 2.5, 3.5, -1.5}))},
+  });
+  std::cout << data.round() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 4      | [1, 2, 4, -2]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Keep two decimals.
+
+<!-- example: scribble/reference/registry/round_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.round();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.2345, 2.5555, -3.14159}))},
+  });
+  std::cout << data.round(2) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 3      | [1.23, 2.56, -3.14]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A negative count rounds to tens, hundreds, and so on.
+
+<!-- example: scribble/reference/registry/round_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1234.0, 1250.0, 99.0}))},
+  });
+  std::cout << data.round(-2) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 3      | [1200, 1200, 100]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A missing value stays missing.
+
+<!-- example: scribble/reference/registry/round_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"x", Slot(pluss::make_series({1.26, 2.0, 3.14}), pluss::make_series({true, false, true}))},
+  });
+  std::cout << data.round(1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+x     | Series | 3      | [1.3, NULL, 3.1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/round_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.round() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "round: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+round: Registry::round: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`floordiv`](floordiv.md): round down
+- [`clip`](clip.md): limit the range
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ror.html">

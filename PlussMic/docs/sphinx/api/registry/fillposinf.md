@@ -8,209 +8,182 @@
 ## Signature
 
 ```cpp
-Registry Registry::fillposinf(double value) const
+pluss::scribble::Registry pluss::scribble::Registry::fillposinf(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every +inf cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillposinf(value)` does to each kind of cell:
-
-| A cell holding | After `fillposinf(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | unchanged |
-| `+inf` | `value` |
-| `-inf` | unchanged |
-| `NULL` (missing) | `NULL` (unchanged) |
-
-A missing cell is never filled by this method, because a missing cell holds no +inf to replace; use `fillnull` for that.
-
-`Registry` applies the [`Slot`](../slot/fillposinf.md) method to every field. The fields of a registry are independent lists, so each is processed on its own and no alignment between fields is assumed.
+Replaces positive infinity with one value, in every track that can hold it.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The replacement: a number, text or other `pluss::mic::FillValue`. Tracks of a type that cannot hold it are left as they are. |
 
 ## Returns
 
-`Registry`
-    A registry of the same fields; every slot is filled.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Replace every +inf with `1000.0`.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Replaces positive infinity with a number.
+
+<!-- example: scribble/reference/registry/fillposinf_1.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto x_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto x_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto x = Registry({{"a", x_a}, {"b", x_b}});
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto out = x.fillposinf(1000.0);
-std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}), pluss::make_series({true, true, false, true}))},
+  });
+  std::cout << data.fillposinf(0.0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  NaN
-2  1000
-3  -inf
-4  NULL
-5  5
-ptype: Series
-
-0  10
-1  NaN
-2  NaN
-3  40
-4  50
-5  60
-ptype: Series
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, NaN, -inf, 0]
+visits | Series | 4      | [10, 20, NULL, 40]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Every matching cell now holds `1000.0`: field `a` is [1, NaN, 1000, -inf, NULL, 5] and field `b` is [10, NaN, NaN, 40, 50, 60]. The `NULL` position is not touched: it is still `NULL`.
+### Example 2
 
-Example 2. A fill never invents a value for a missing cell.
+A fill value built from a number.
 
+<!-- example: scribble/reference/registry/fillposinf_2.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto x_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto x_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto x = Registry({{"a", x_a}, {"b", x_b}});
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto out = x.fillposinf(1000.0);
-auto still_null = out.isnull();
-std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
-std::cout << "isnull\n";
-std::cout << still_null.tracks("a") << "\n" << still_null.tracks("b") << "\n";
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}), pluss::make_series({true, true, false, true}))},
+  });
+  std::cout << data.fillposinf(pluss::mic::FillValue(-1)) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  NaN
-2  1000
-3  -inf
-4  NULL
-5  5
-ptype: Series
-
-0  10
-1  NaN
-2  NaN
-3  40
-4  50
-5  60
-ptype: Series
-
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, NaN, -inf, -1]
+visits | Series | 4      | [10, 20, NULL, 40]
+========================================================================================================================
 ```
+<!-- /example -->
 
-`fillposinf` only touches +inf cells. The `isnull` check on the result still reports the `NULL` at position 4 (`true` there and `false` elsewhere); filling `NULL` is the job of `fillnull`.
+### Example 3
 
-Example 3. Give each kind its own value by chaining the fills.
+An error: these fills need a number, and text is refused.
 
+<!-- example: scribble/reference/registry/fillposinf_3.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto x_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto x_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto x = Registry({{"a", x_a}, {"b", x_b}});
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-std::cout << out.tracks("a") << "\n" << out.tracks("b") << "\n";
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}), pluss::make_series({true, true, false, true}))},
+  });
+  pluss::mic::FillValue text("none");
+  try {
+    std::cout << data.fillposinf(text) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillposinf: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  -1
-2  100
-3  -100
-4  0
-5  5
-ptype: Series
+fillposinf: Registry::fillposinf: this fill needs a number, not text
+```
+<!-- /example -->
 
-0  10
-1  -1
-2  -1
-3  40
-4  50
-5  60
-ptype: Series
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/fillposinf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.fillposinf(0.0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillposinf: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`fillposinf` is one link of this chain. Chained, `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100, so every cell ends up an ordinary number with a value chosen for what it was.
+Output
 
-## Notes
-
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- A registry's fields are independent lists (a `Registry` is not a table), so nothing is aligned between them: each field is processed on its own and may end up a different length.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+```text
+fillposinf: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::isposinf`](isposinf.md)
-- [`Registry::dropposinf`](dropposinf.md)
-- [`Registry::fillneginf`](fillneginf.md)
-- [`Registry::fillinf`](fillinf.md)
-- [`Slot::fillposinf`](../slot/fillposinf.md): the one-dimensional rule this type delegates to.
+- [`fillnull`](fillnull.md): fill missing values
+- [`dropinvalid`](dropinvalid.md): drop the states instead
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="fillnull.html">
+  <a class="prev-link" href="fillnull_.html">
     <span class="label">Previous</span>
-    <span class="title">fillnull</span>
+    <span class="title">fillnull_</span>
   </a>
-  <a class="next-link" href="freq.html">
+  <a class="next-link" href="filter.html">
     <span class="label">Next</span>
-    <span class="title">freq</span>
+    <span class="title">filter</span>
   </a>
 </div>

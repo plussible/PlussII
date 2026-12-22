@@ -1,7 +1,7 @@
 Catalog Catalog::clean(std::string_view field) const try {
   PLUSS_CHECK(defined(), "Catalog: undefined handle");
   PLUSS_CHECK(contains(std::string(field)), "Catalog::clean: unknown key '" + std::string(field) + "'", std::string(field), keys());
-  return keys({field}).map([](const Stream& s) {
+  const auto cleaned = keys({field}).map([](const Stream& s) {
     const auto t = s.to_shelf().cast().note().as_note();
     std::vector<std::string> out;
     out.reserve(static_cast<std::size_t>(s.size()));
@@ -16,6 +16,7 @@ Catalog Catalog::clean(std::string_view field) const try {
     }
     return Stream(pluss::make_note(out), detail::validity_mask(s), s.label());
   });
+  return assign(field, cleaned.keys(std::string(field)));
 } catch (const pluss::Error& e) {
   pluss::mic::rethrow_as(e, "Catalog");
 }

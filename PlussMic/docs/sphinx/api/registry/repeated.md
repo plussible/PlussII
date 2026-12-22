@@ -1,65 +1,173 @@
+<!-- pluss-hand-authored -->
+
 # Registry::repeated
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Slot Registry::repeated()
-
-Slot Registry::repeated(const Policy::Kinds& kinds)
+pluss::scribble::Slot pluss::scribble::Registry::repeated() const
+pluss::scribble::Slot pluss::scribble::Registry::repeated(const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Marks every state that has an equal state elsewhere in the registry, the first of a set included.
 
 ## Parameters
 
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+None.
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+A `Slot` of true and false, one for each state.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Mark every state that has an equal state anywhere.
+
+<!-- example: scribble/reference/registry/repeated_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.repeated();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Ho", "Tema"}))},
+      {"score", Slot(pluss::make_series({1.0, 2.0, 1.0, 3.0, 2.0}))},
+  });
+  std::cout << data.repeated() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  true
+1  true
+2  true
+3  false
+4  true
+Name: repeated, ptype: Series
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+No repeats, nothing marked.
+
+<!-- example: scribble/reference/registry/repeated_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.repeated();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.repeated() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  false
+1  false
+2  false
+3  false
+4  false
+Name: repeated, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+A ragged registry.
+
+<!-- example: scribble/reference/registry/repeated_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))},
+  });
+  std::cout << data.repeated() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  false
+1  false
+2  false
+3  false
+4  false
+Name: repeated, ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/repeated_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.repeated() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "repeated: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+repeated: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`duplicated`](duplicated.md): leave one of each set unmarked
+- [`drop_duplicates`](drop_duplicates.md): remove them
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="reorder.html">

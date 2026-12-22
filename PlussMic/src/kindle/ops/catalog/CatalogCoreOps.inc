@@ -196,7 +196,9 @@ Catalog Catalog::rename(std::string_view from, std::string_view to) const try {
 }
 
 Catalog& Catalog::rename_(std::string_view from, std::string_view to) try {
+  const auto kept = title();
   *this = rename(from, to);
+  if (!kept.empty()) title_(kept);
   return *this;
 } catch (const pluss::Error& e) {
   std::string message = pluss::mic::replace_word(e.message(), "Catalog::rename", "Catalog::rename_");
@@ -998,7 +1000,7 @@ Catalog Catalog::transform(const std::function<Stream(const Stream&)>& fn) const
   }
   return carry_policy(Catalog(std::move(out)), *this);
 } catch (const pluss::Error& e) {
-  pluss::mic::rethrow_as(e, "Catalog");
+  pluss::mic::rethrow_calling(e, "Catalog", "Stream::map", "Catalog::transform");
 }
 
 std::string Catalog::info_string() const try {

@@ -8,85 +8,149 @@
 ## Signature
 
 ```cpp
-Registry& Registry::map_(const std::function<Slot(const Slot&)>& fn)
+pluss::scribble::Registry& pluss::scribble::Registry::map_(const std::function<pluss::scribble::Slot(const pluss::scribble::Slot&)>& fn)
 ```
 
 ## What It Does
 
-The in-place counterpart to [`map()`](map.md) — runs `fn` over every field's
-`Slot` and rewrites this registry directly.
-
-```{important} Whole-registry transform
-`fn` runs on every field regardless of value kind, so a callback written only for
-one kind can throw on a field of a different kind. To scope a `Slot -> Slot`
-transform to one field, fetch it via [`tracks(key)`](tracks.md), call `fn` on it,
-and reinsert with `set_()`: `rg.set_("population", fn(rg.tracks("population")))`.
-```
+Applies a function to every track in place, like `map` but changing this registry and returning it.
 
 ## Parameters
 
-**fn** (`const std::function<Slot(const Slot&)>&`)
-
-A callback taking each field's `Slot` in turn and returning its replacement.
-Must return a defined `Slot` for every field.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function from a `Slot` to a `Slot`, called once for each track. |
 
 ## Returns
 
-`Registry&`
-    A reference to this registry, now holding every field transformed by `fn`.
+A reference to this registry.
 
-## Examples
+## Errors
 
-Example 1. Add 5 to every value in a registry, in place.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Change the registry in place.
+
+<!-- example: scribble/reference/registry/map__1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-});
+#include <pluss/pluss.h>
 
-rg.map_([](const pluss::scribble::Slot& s) {
-  return s.transform([](const pluss::scribble::Slot::Value& v) -> pluss::scribble::Slot::Value {
-    return pluss::make_series(std::get<pluss::Series>(v).host<std::int64_t>()[0] + 5);
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
   });
-});
-
-auto ids = rg.tracks("id");
-std::cout << "[";
-for (std::int64_t i = 0; i < ids.size(); ++i) {
-  if (i) std::cout << ", ";
-  std::cout << std::get<pluss::Series>(ids.at(i)).host<std::int64_t>()[0];
+  data.map_([](const Slot& s) { return s.mul(2.0); });
+  std::cout << data << "\n";
+  return 0;
 }
-std::cout << "]";
 ```
 
-### Output
+Output
 
 ```text
-[6, 7]
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [6, 2, 8, 2]
+visits | Series | 4      | [20, 40, 60, 80]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The call returns the registry, so it chains.
+
+<!-- example: scribble/reference/registry/map__2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.map_([](const Slot& s) { return s.add(1.0); }).map_([](const Slot& s) { return s.mul(2.0); });
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Performs a full-registry reassignment under the hood, not a field-by-field
-  mutation of the existing slots.
-- Mutates the registry it's called on and returns `*this` by reference.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [8, 4, 10, 4]
+visits | Series | 4      | [22, 42, 62, 82]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/map__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  Registry data;
+  try {
+    data.map_([](const Slot& s) { return s; });
+  } catch (const pluss::Error& e) {
+    std::cout << "map_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+map_: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::map`](map.md): the non-mutating counterpart this method wraps.
-- [`Registry::tracks`](tracks.md) / `Registry::set_`: fetch-transform-reinsert
-  for scoping a `Slot -> Slot` transform to one named field in place.
-  transform, scoped to one field.
-- [`Catalog::map`](../catalog/map.md): the closest equivalent on the
-  kindle model.
+- [`map`](map.md): a new registry instead
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="map.html">
     <span class="label">Previous</span>
     <span class="title">map</span>
   </a>
-  <a class="next-link" href="maxstate.html">
+  <a class="next-link" href="mask.html">
     <span class="label">Next</span>
-    <span class="title">maxstate</span>
+    <span class="title">mask</span>
   </a>
 </div>

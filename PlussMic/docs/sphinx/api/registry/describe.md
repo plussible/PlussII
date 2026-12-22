@@ -1,65 +1,225 @@
+<!-- pluss-hand-authored -->
+
 # Registry::describe
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::describe()
-
-Registry Registry::describe(const Policy::Kinds& kinds)
+pluss::scribble::Registry pluss::scribble::Registry::describe() const
+pluss::scribble::Registry pluss::scribble::Registry::describe(const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Use this when you want a summary view instead of carrying the full input forward unchanged.
+Summarises every numeric track in one table: the count, mean, spread and quantiles, one state per statistic.
 
 ## Parameters
 
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+None.
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry` with one state per statistic for each numeric track.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The usual statistics of every numeric track; one track printed whole shows the states.
+
+<!-- example: scribble/reference/registry/describe_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.describe();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.describe().tracks("score").to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+{
+  "_type": "Slot",
+  "defined": true,
+  "size": 8,
+  "values": [
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]",
+    "Series[float64]"
+  ]
+}
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+A track that is not numbers is left out.
+
+<!-- example: scribble/reference/registry/describe_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.describe();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Ho"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 3.0, 2.0}))},
+  });
+  std::cout << data.describe() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=8
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 8      | [4, 2.25, 0.9574271078, ..., 3]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Missing values are not counted.
+
+<!-- example: scribble/reference/registry/describe_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.describe() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=8
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 8      | [3, 3, 1, ..., 4]
+visits | Series | 8      | [4, 25, 12.90994449, ..., 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A ragged registry: each track is described from its own values.
+
+<!-- example: scribble/reference/registry/describe_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.describe() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=8
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 8      | [4, 2.5, 1.290994449, ..., 4]
+visits | Series | 8      | [2, 15, 7.071067812, ..., 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/describe_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.describe() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "describe: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+describe: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`percentiles`](percentiles.md): chosen quantiles
+- [`mean`](mean.md): one statistic
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="defined.html">

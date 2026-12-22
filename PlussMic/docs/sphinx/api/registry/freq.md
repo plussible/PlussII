@@ -8,104 +8,241 @@
 ## Signature
 
 ```cpp
-Registry Registry::freq(pluss::kindle::FreqOptions options = {}) const
+pluss::scribble::Registry pluss::scribble::Registry::freq(pluss::kindle::FreqOptions options = {}) const
 ```
 
 ## What It Does
 
-Returns a new registry where each field's values are replaced by their
-**frequency counts** — how many times each distinct value occurs, sorted by
-descending frequency — applying [`Slot::freq(options)`](../slot/freq.md) to
-every field independently via [`map()`](map.md).
+Counts how often each value of each track occurs, most common first.
 
 ## Parameters
 
-**options** (`pluss::kindle::FreqOptions`, optional)
+| Parameter | Meaning |
+|---|---|
+| `options` | How many values to keep per track and whether missing values count. |
 
-`{std::int64_t top = 0, bool dropnull = true}` — `top` limits the result to
-the `top` most frequent values (`0` means no limit); `dropnull` controls
-whether nulls are excluded before counting.
+### Frequency options tracks
+
+| Track | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `top` | ``std::int64_t`` | `0` | Keep only this many of the most common values per track; 0 keeps all. |
+| `dropnull` | ``bool`` | `true` | True leaves missing values out of the count. |
 
 ## Returns
 
-`Registry`
-    A new registry where each field's `Slot` holds one count per distinct value,
-    most frequent first.
+A new `Registry` of counts.
 
-## Examples
+## Errors
 
-Example 1. A field with one repeated value: the repeated value's count (`2`)
-sorts before the singleton's count (`1`).
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+For each track, how many times each value occurs. The values themselves are the labels of each track.
+
+<!-- example: scribble/reference/registry/freq_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(1), pluss::make_series(2)})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.freq();
-auto counts = out.tracks("id");
-std::cout << "[";
-for (std::int64_t i = 0; i < counts.size(); ++i) {
-  if (i) std::cout << ", ";
-  std::cout << std::get<pluss::Series>(counts.at(i)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto counts = sales.freq();
+  std::cout << counts << "\n" << counts.labels().values() << "\n";
+  return 0;
 }
-std::cout << "]";
 ```
 
-### Output
+Output
 
 ```text
-[2, 1]
+========================================================================================================================
+scribble::Registry  fields=3
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Series | 2      | [2, 2]
+q      | Series | 2      | [2, 2]
+amt    | Series | 4      | [1, 1, 1, 1]
+========================================================================================================================
+
+0  0
+1  1
+2  2
+3  3
+ptype: Series
 ```
+<!-- /example -->
 
-Example 2. Limit to the single most frequent value's count via `top`.
+### Example 2
 
+Only the most common value of each track.
+
+<!-- example: scribble/reference/registry/freq_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(1), pluss::make_series(2)})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.freq(pluss::kindle::FreqOptions{1, true});
-auto counts = out.tracks("id");
-std::cout << "[";
-for (std::int64_t i = 0; i < counts.size(); ++i) {
-  if (i) std::cout << ", ";
-  std::cout << std::get<pluss::Series>(counts.at(i)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  pluss::kindle::FreqOptions options;
+  options.top = 1;
+  std::cout << sales.freq(options) << "\n";
+  return 0;
 }
-std::cout << "]";
 ```
 
-### Output
+Output
 
 ```text
-[2]
+========================================================================================================================
+scribble::Registry  fields=3
+states=1
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Series | 1      | [2]
+q      | Series | 1      | [2]
+amt    | Series | 1      | [1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Missing values are left out by default.
+
+<!-- example: scribble/reference/registry/freq_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"q", Slot(pluss::make_series({1.0, 1.0, 2.0}), pluss::make_series({true, false, true}))},
+  });
+  std::cout << sales.freq() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns the frequency **counts**, not the distinct values themselves — pair
-  with [`distinct()`](distinct.md) if you need both, in the same
-  descending-frequency order.
-- Per-field, independent — a previously-aligned registry can come out ragged,
-  same as [`distinct()`](distinct.md).
-- Full semantics documented on [`Slot::freq`](../slot/freq.md).
-- Never mutates the receiver — always returns a new `Registry`.
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+q     | Series | 2      | [1, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+With `dropnull` false, missing values are counted too.
+
+<!-- example: scribble/reference/registry/freq_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"q", Slot(pluss::make_series({1.0, 1.0, 2.0}), pluss::make_series({true, false, true}))},
+  });
+  pluss::kindle::FreqOptions options;
+  options.dropnull = false;
+  std::cout << sales.freq(options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+q     | Series | 3      | [1, 1, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/freq_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.freq() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "freq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+freq: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::distinct`](distinct.md): the distinct values these counts
-  correspond to.
-- [`Registry::ndistinct`](ndistinct.md): the total distinct-value count.
-- [`Catalog::freq`](../catalog/freq.md): the equivalent operation on the kindle
-  model.
+- [`contingency`](contingency.md): count pairs
+- [`distinct`](distinct.md): the values without counts
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="fillposinf.html">
+  <a class="prev-link" href="fold.html">
     <span class="label">Previous</span>
-    <span class="title">fillposinf</span>
+    <span class="title">fold</span>
   </a>
-  <a class="next-link" href="get.html">
+  <a class="next-link" href="from_json.html">
     <span class="label">Next</span>
-    <span class="title">get</span>
+    <span class="title">from_json</span>
   </a>
 </div>

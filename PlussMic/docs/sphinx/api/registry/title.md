@@ -1,68 +1,164 @@
+<!-- pluss-hand-authored -->
+
 # Registry::title
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::title(std::string title)
-
-std::string Registry::title()
+std::string pluss::scribble::Registry::title() const
+pluss::scribble::Registry pluss::scribble::Registry::title(std::string title) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Reads the display title, or gives a copy with a new one. The title is shown when the registry is displayed and is kept by copies.
 
 ## Parameters
 
-**title**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `title` | The new title; an empty text clears it. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+The title as text, or a new `Registry` with the title set.
 
-`std::string`
-    Rendered string result.
+## Errors
 
-## Examples
+Raises `pluss::Error` when the registry was declared without a value.
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+## Practical Examples
 
+### Example 1
+
+A registry starts without a title.
+
+<!-- example: scribble/reference/registry/title_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.title();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << "[" << data.title() << "]\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+[]
 ```
-Example 2. Call the simplest overload.
+<!-- /example -->
 
+### Example 2
+
+Give it a title; the call returns a new registry.
+
+<!-- example: scribble/reference/registry/title_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.title();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto named = data.title("Sales");
+  std::cout << named.title() << "\n";
+  std::cout << "[" << data.title() << "]\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+Sales
+[]
+```
+<!-- /example -->
+
+### Example 3
+
+The title is kept by copies.
+
+<!-- example: scribble/reference/registry/title_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto copy = data.title("Sales").copy();
+  std::cout << copy.title() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+Sales
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/title_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.title("Sales") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "title: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+title: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`title_`](title_.md): set it in place
+- [`show`](show.md): print the registry
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tfidf.html">

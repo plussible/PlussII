@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::query
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,43 +7,175 @@
 ## Signature
 
 ```cpp
-Registry Registry::query(const QueryFn& fn)
+pluss::scribble::Registry pluss::scribble::Registry::query(const QueryFn& fn) const
 ```
 
 ## What It Does
 
-Use this to reduce the current object to the rows or fields that matter for the next step.
+Keeps the states for which a function of the registry gives true.
 
 ## Parameters
 
-**fn**
-
-Callable used to transform, map, or derive values in this overload.
+| Parameter | Meaning |
+|---|---|
+| `fn` | A function that takes the registry and returns a `pluss::Series` of true and false, one for each state. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keep the states where a test on the registry is true.
+
+<!-- example: scribble/reference/registry/query_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.query();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  std::cout << data.query([](const Registry& c) { return c.tracks("v").gt(4.0); }) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 3      | [5, 9, 12]
+w     | Series | 3      | [4, 6, 8]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The test may use several tracks.
+
+<!-- example: scribble/reference/registry/query_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  std::cout << data.query([](const Registry& c) {
+      return (c.tracks("v").gt(4.0)).land(c.tracks("w").lt(8.0));
+    }) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Series | 2      | [5, 9]
+w     | Series | 2      | [4, 6]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the test must give true and false, not numbers.
+
+<!-- example: scribble/reference/registry/query_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  try {
+    std::cout << data.query([](const Registry& c) { return c.tracks("v"); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "query: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+query: Registry::filter: bool mask dtype must be Bool
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/query_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.query([](const Registry&) { return pluss::make_series({true}); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "query: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+query: Registry::filter: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`filter`](filter.md): give the flags yourself
+- [`where`](where.md): keep the registry's shape
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="put_.html">

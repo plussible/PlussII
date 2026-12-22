@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::save_streams
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,47 +7,175 @@
 ## Signature
 
 ```cpp
-void Registry::save_streams(std::string_view directory, std::string_view store_kind = "parquet")
+void pluss::scribble::Registry::save_streams(std::string_view directory, std::string_view store_kind = "parquet") const
 ```
 
 ## What It Does
 
-Writes the current object to disk using the corresponding PlussMic saver route.
+Saves every track to a file of its own in a folder, so tracks of different lengths are kept as they are and a track can be read alone.
 
 ## Parameters
 
-**directory**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**store_kind**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `directory` | The folder to write; it is created when missing. |
+| `store_kind` | The file format for each track; default `parquet`. |
 
 ## Returns
 
-`void`
-    Performs the side effect and returns no value.
+Nothing; the folder is written.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Each track is saved to its own file in a folder.
+
+<!-- example: scribble/reference/registry/save_streams_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.save_streams();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_streams("registry_streams");
+  std::cout << Registry::load_streams("registry_streams") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-saved: out.*
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The file format can be chosen: `csv` instead of the default `parquet`.
+
+<!-- example: scribble/reference/registry/save_streams_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_streams("registry_streams_csv", "csv");
+  std::cout << Registry::load_streams("registry_streams_csv") << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The element type is kept with the default `parquet`: float64 stays float64.
+
+<!-- example: scribble/reference/registry/save_streams_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.5, 2.5}))},
+      {"b", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  data.save_streams("registry_streams");
+  std::cout << Registry::load_streams("registry_streams").dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  Series<float64>
+1  Series<float64>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be saved.
+
+<!-- example: scribble/reference/registry/save_streams_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  try {
+    data.save_streams("registry_streams_none");
+  } catch (const pluss::Error& e) {
+    std::cout << "save_streams: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+save_streams: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`load_streams`](load_streams.md): read the folder
+- [`save_parquet`](save_parquet.md): one file for all tracks
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="save_parquet.html">

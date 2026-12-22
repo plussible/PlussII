@@ -1,109 +1,191 @@
+<!-- pluss-hand-authored -->
+
 # Registry::group
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-RegistryGroupBuilder Registry::group()
-
-RegistryGroupBuilder Registry::group(const pluss::table::DataFrame::GroupOptions& options)
-
-RegistryGroupBuilder Registry::group(const pluss::table::DataFrame::GroupOptions& options, const pluss::mic::Policy::Ragged& policy)
-
-RegistryGroupBuilder Registry::group(const pluss::table::DataFrame::GroupOptions& options, const pluss::mic::Policy::Ragged& policy, const Policy::Kinds& kinds)
+pluss::scribble::RegistryGroupBuilder pluss::scribble::Registry::group() const
+pluss::scribble::RegistryGroupBuilder pluss::scribble::Registry::group(const pluss::table::DataFrame::GroupOptions& options) const
+pluss::scribble::RegistryGroupBuilder pluss::scribble::Registry::group(const pluss::table::DataFrame::GroupOptions& options, const pluss::mic::Policy::Ragged& policy) const
+pluss::scribble::RegistryGroupBuilder pluss::scribble::Registry::group(const pluss::table::DataFrame::GroupOptions& options, const pluss::mic::Policy::Ragged& policy, const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Use this when you want a summary view instead of carrying the full input forward unchanged.
+Starts a grouping. `group()` only binds the registry and the options; `by` names the track to group by and gives a grouped registry on which `sum`, `mean`, `count` and the other group operations run.
 
 ## Parameters
 
-**options**
-
-Typed loader, renderer, SQL, plotting, or policy options for this overload.
-
-**policy**
-
-Policy object that changes the structural behavior of this overload.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `options` | Grouping settings; `dropnull` (default true) leaves out states whose group value is missing. |
+| `policy` | How tracks of different lengths line up. |
+| `kinds` | How a track of mixed kinds is read. |
 
 ## Returns
 
-`RegistryGroupBuilder`
-    Value produced by this call.
+A `RegistryGroupBuilder`.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Group by a track and add up another.
+
+<!-- example: scribble/reference/registry/group_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.group();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Tema"}))},
+      {"sales", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.group().by("city").sum("sales") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field     | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city      | Note   | 2      | [Accra, Tema]
+sales_sum | Series | 2      | [40, 60]
+========================================================================================================================
 ```
-Example 2. Pass an explicit options object to control the operation.
+<!-- /example -->
 
+### Example 2
+
+Options for grouping; here missing group values are kept.
+
+<!-- example: scribble/reference/registry/group_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.group();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Tema"}))},
+      {"sales", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  pluss::table::DataFrame::GroupOptions options;
+  options.dropnull = false;
+  std::cout << data.group(options).by("city").count() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field       | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city        | Note   | 2      | [Accra, Tema]
+sales_count | Series | 2      | [2, 2]
+========================================================================================================================
 ```
-Example 3. Pass an explicit options object to control the operation.
+<!-- /example -->
 
+### Example 3
+
+Options and a ragged policy.
+
+<!-- example: scribble/reference/registry/group_3.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.group();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Tema"}))},
+      {"sales", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  pluss::table::DataFrame::GroupOptions options;
+  const auto policy = pluss::mic::Policy::Ragged::defaults(pluss::mic::Policy::Operation::Reduce);
+  std::cout << data.group(options, policy).by("city").mean("sales") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field      | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city       | Note   | 2      | [Accra, Tema]
+sales_mean | Series | 2      | [20, 30]
+========================================================================================================================
 ```
-Example 4. Pass an explicit options object to control the operation.
+<!-- /example -->
 
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/group_4.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.group();
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.group().by("a").count() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "group: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+group: Registry::group: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
+<!-- /example -->
 
+## See Also
+
+- [`sort`](sort.md): order the states
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="grep.html">

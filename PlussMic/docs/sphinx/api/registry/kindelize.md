@@ -8,52 +8,98 @@
 ## Signature
 
 ```cpp
-pluss::kindle::Catalog Registry::kindelize() const
+pluss::kindle::Catalog pluss::scribble::Registry::kindelize() const
 ```
 
 ## What It Does
 
-Converts the registry into a `pluss::kindle::Catalog`, one stream per field, in
-the registry's field order.
+Gives the registry as a registry. It exists so the same call turns a table, a slot or a slot into its registry form and leaves a registry as it is.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`pluss::kindle::Catalog`
-    A new catalog with one stream per field.
+The same `Registry`.
 
-## Examples
+## Errors
 
-Example 1. `kindelize()` produces one catalog key per registry field.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Plain data: a registry is itself.
+
+<!-- example: scribble/reference/registry/kindelize_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1)})},
-});
+#include <pluss/pluss.h>
 
-std::cout << rg.kindelize().nkeys();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"a", Slot(pluss::make_series({1.0, 2.0}))},
+  });
+  const auto again = data.kindelize();
+  std::cout << again << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+========================================================================================================================
+kindle::Catalog  keys=1
+keys: [a]
+------------------------------------------------------------------------------------------------------------------------
+key                      | kind         | dtype            | cs      | preview                                          
+------------------------------------------------------------------------------------------------------------------------
+a                        | Series       | Series[float64]  | 2       | [1, 2]                                           
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/kindelize_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.kindelize() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "kindelize: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every field must be stream-compatible; mixed-kind slots throw.
-- Requires a defined registry.
+```text
+kindelize: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Catalog::scribbelize`](../catalog/scribbelize.md): the reverse bridge from
-  Kindle back into the scribble model.
-- [`Registry::save_csv`](save_csv.md): one of the export methods that routes
-  through this conversion internally.
+- [`tabelize`](tabelize.md): turn a registry into a DataFrame
+- [`scribbelize`](scribbelize.md): turn it into a Registry
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="keywords.html">

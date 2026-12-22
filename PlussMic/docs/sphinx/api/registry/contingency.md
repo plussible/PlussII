@@ -1,77 +1,227 @@
+<!-- pluss-hand-authored -->
+
 # Registry::contingency
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Registry::contingency(pluss::RangeView<std::string_view> row_fields, pluss::RangeView<std::string_view> column_fields)
-
-Registry Registry::contingency(std::string_view row_field, std::string_view column_field)
+pluss::scribble::Registry pluss::scribble::Registry::contingency(std::string_view row_field, std::string_view column_field) const
+pluss::scribble::Registry pluss::scribble::Registry::contingency(pluss::msharp::RangeView::Of<std::string_view> row_fields, pluss::msharp::RangeView::Of<std::string_view> column_fields) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Counts how often each pair of a state value and a column value occurs: a table of counts, one state for every state value and one track for every column value.
 
 ## Parameters
 
-**row_fields**
-
-Feature or field names supplied as a lightweight view over several strings.
-
-**column_fields**
-
-Feature or field names supplied as a lightweight view over several strings.
-
-**row_field**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
-
-**column_field**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `state_field / state_fields` | The track, or tracks, whose values form the states. |
+| `column_field / column_fields` | The track, or tracks, whose values become the new tracks. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry` of counts.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Counts of every pair of a state value and a column value.
+
+<!-- example: scribble/reference/registry/contingency_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.contingency();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << sales.contingency("region", "q") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=3
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Note   | 2      | [N, S]
+q1     | Series | 2      | [1, 1]
+q2     | Series | 2      | [1, 1]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+The same with the tracks as lists.
+
+<!-- example: scribble/reference/registry/contingency_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.contingency();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const std::vector<std::string_view> states = {"region"};
+  const std::vector<std::string_view> columns = {"q"};
+  std::cout << sales.contingency(states, columns) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=3
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Note   | 2      | [N, S]
+q1     | Series | 2      | [1, 1]
+q2     | Series | 2      | [1, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A pair that never occurs counts zero.
+
+<!-- example: scribble/reference/registry/contingency_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1"}))},
+  });
+  std::cout << sales.contingency("region", "q") << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=3
+states=2
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+region | Note   | 2      | [N, S]
+q1     | Series | 2      | [1, 1]
+q2     | Series | 2      | [1, 0]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track must exist.
+
+<!-- example: scribble/reference/registry/contingency_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto sales = Registry({
+      {"region", Slot(pluss::make_note({"N", "N", "S", "S"}))},
+      {"q", Slot(pluss::make_note({"q1", "q2", "q1", "q2"}))},
+      {"amt", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    std::cout << sales.contingency("region", "zzz") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "contingency: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+contingency: Registry::contingency: unknown track 'zzz'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/contingency_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.contingency("a", "b") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "contingency: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+contingency: Registry::contingency: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`freq`](freq.md): count one track
+- [`pivot_table`](pivot_table.md): combine values instead of counting
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="contains_any.html">

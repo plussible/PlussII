@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::reshuffle
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,47 +7,165 @@
 ## Signature
 
 ```cpp
-Registry Registry::reshuffle(Axis axis = Axis::State, std::optional<std::uint64_t> random_state = std::nullopt)
+pluss::scribble::Registry pluss::scribble::Registry::reshuffle(pluss::kindle::Axis axis = pluss::kindle::Axis::State, std::optional<std::uint64_t> random_state = std::nullopt) const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Puts the states, or the tracks, in random order. Use it to randomise either side of the registry with one call.
 
 ## Parameters
 
-**axis**
-
-Axis selector. On `DataFrame`, `0` usually means rows/cases and `1` means features/columns.
-
-**random_state**
-
-Optional seed used to make sampling or shuffling reproducible.
+| Parameter | Meaning |
+|---|---|
+| `axis` | `State` (default) shuffles the states; `Field` shuffles the order of the tracks. |
+| `random_state` | A seed; the same seed gives the same order. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`. The original is unchanged.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+By default the states are shuffled, as `shuffle` does.
+
+<!-- example: scribble/reference/registry/reshuffle_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.reshuffle();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.reshuffle(pluss::scribble::Axis::State, 7) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=2
+states=5
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 5      | [4, 1, 5, ..., 1]
+visits | Series | 5      | [30, 40, 50, ..., 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+With `Field` the tracks are put in random order and the states stay as they are.
+
+<!-- example: scribble/reference/registry/reshuffle_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Kumasi", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  const auto result = data.reshuffle(pluss::scribble::Axis::Field, 3);
+  for (const auto& field : result.tracks()) std::cout << field << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+score visits city 
+```
+<!-- /example -->
+
+### Example 3
+
+Without arguments the states are shuffled with a seed of the library's choosing.
+
+<!-- example: scribble/reference/registry/reshuffle_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))},
+  });
+  std::cout << data.reshuffle().nstate() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+5
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/reshuffle_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.reshuffle() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "reshuffle: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+reshuffle: Registry::reshuffle: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`shuffle`](shuffle.md): the states only
+- [`reorder`](reorder.md): choose the order of the tracks
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="replace.html">

@@ -204,3 +204,21 @@ TEST_CASE("sql and direct cast errors speak of the Catalog", "[catalog][errors]"
   const auto cast = message_of([&] { (void)data.keys({"t"}).cast(pluss::table::ShelfCastTarget::Timeline); });
   CHECK(cast.rfind("Catalog", 0) == 0);
 }
+
+TEST_CASE("clean keeps the other keys, and transform names its own errors", "[catalog][errors]") {
+  const auto data = Catalog({{"text", Stream(pluss::make_note({"Hello, World!", " fine  day "}))}, {"id", Stream(pluss::make_series({1.0, 2.0}))}});
+  const auto cleaned = data.clean("text");
+  CHECK(cleaned.nkeys() == 2);
+  CHECK(cleaned.keys("text").size() == 2);
+  CHECK(cleaned.keys("id").as_series().host<double>() == std::vector<double>{1.0, 2.0});
+  const auto text = message_of([&] { (void)data.transform([](const Stream& s) { return s.head(1); }); });
+  CHECK(text.find("Catalog::transform") != std::string::npos);
+  CHECK(text.find("Catalog::map") == std::string::npos);
+}
+
+TEST_CASE("rename_ keeps the title", "[catalog][title]") {
+  auto data = Catalog({{"score", Stream(pluss::make_series({1.0, 2.0}))}});
+  data.title_("Sales").rename_("score", "points");
+  CHECK(data.title() == "Sales");
+  CHECK(data.copy().title() == "Sales");
+}

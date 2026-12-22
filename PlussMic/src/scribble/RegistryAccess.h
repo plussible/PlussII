@@ -138,7 +138,8 @@ struct RegistryAccess {
   // `fn(field)` for every field, in field order: side by side when that pays (see fan_out), else one after another.
   // A field's error is raised here naming the field, the same either way.
   template <typename Result, typename Fn>
-  static std::vector<Result> fan(const Registry& registry, std::string_view where, Fn&& fn);
+  static std::vector<Result> fan(const Registry& registry, std::string_view where, Fn&& fn,
+                                 const std::function<bool(const RegistryField&)>& keep = {});
   // Whether to run per-field work side by side: enough fields and cells to pay for it, the fields too small for a
   // Series operation to spread over the cores by itself (or enough fields to keep every core busy), and no two fields
   // sharing one Slot (its caches are not shared between threads).
@@ -196,8 +197,10 @@ struct RegistryAccess {
 
 // Side-by-side field work. Each field's outcome is a value or an error text, so the loop itself never throws.
 template <typename Result, typename Fn>
-std::vector<Result> RegistryAccess::fan(const Registry& registry, std::string_view where, Fn&& fn) {
-  const auto all = fields(registry);
+std::vector<Result> RegistryAccess::fan(const Registry& registry, std::string_view where, Fn&& fn,
+                                        const std::function<bool(const RegistryField&)>& keep) {
+  auto all = fields(registry);
+  if (keep) std::erase_if(all, [&](const RegistryField& f) { return !keep(f); });
   struct Outcome {
     std::optional<Result> value;
     std::string error;

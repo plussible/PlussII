@@ -88,7 +88,7 @@ int main() {
 Output
 
 ```text
-
+Sales
 ```
 <!-- /example -->
 

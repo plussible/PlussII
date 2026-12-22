@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::load_streams
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,40 +7,139 @@
 ## Signature
 
 ```cpp
-Registry Registry::load_streams(std::string_view directory)
+static pluss::scribble::Registry pluss::scribble::Registry::load_streams(std::string_view directory)
 ```
 
 ## What It Does
 
-Loads the object from disk using the corresponding PlussMic loader route.
+Reads a folder written by `save_streams`: one track for each file.
 
 ## Parameters
 
-**directory**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `directory` | The folder to read. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry`.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Read a folder written by `save_streams`.
+
+<!-- example: scribble/reference/registry/load_streams_1.cpp -->
 ```cpp
-auto out = pluss::scribble::Registry::load_streams("path/to/data.csv");
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_streams("registry_streams");
+  std::cout << Registry::load_streams("registry_streams") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-out.head():
-ids  -> Slot([Series(1), Series(2), Series(3)])
-city -> Slot([Note("Accra"), Note("Tema"), Note("Kumasi")])
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A folder saved as `csv`.
+
+<!-- example: scribble/reference/registry/load_streams_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  data.save_streams("registry_streams_csv", "csv");
+  std::cout << Registry::load_streams("registry_streams_csv") << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=2 to 4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 2      | [10, 20]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the folder must exist.
+
+<!-- example: scribble/reference/registry/load_streams_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  try {
+    std::cout << Registry::load_streams("missing_folder") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "load_streams: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+load_streams: Registry::load_streams: no slots.csv in 'missing_folder'
+```
+<!-- /example -->
+
+## See Also
+
+- [`save_streams`](save_streams.md): write the folder
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="load_parquet.html">

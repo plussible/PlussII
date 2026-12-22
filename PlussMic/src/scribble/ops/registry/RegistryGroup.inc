@@ -24,7 +24,7 @@ GroupView group_view(const Registry& base, const std::vector<std::string>& keys,
                      std::string_view where) {
   PLUSS_CHECK(base.defined(), std::string(where) + ": undefined handle");
   for (const auto& key : keys)
-    PLUSS_CHECK(base.contains(key), std::string(where) + ": unknown group field '" + key + "'", key, base.tracks());
+    PLUSS_CHECK(base.contains(key), std::string(where) + ": unknown group track '" + key + "'", key, base.tracks());
   const auto kinds = passed ? passed : base.kinds();
   GroupView view;
   std::vector<std::pair<std::string, pluss::kindle::Stream>> streams;
@@ -54,7 +54,7 @@ GroupView group_view(const Registry& base, const std::vector<std::string>& keys,
       if (f.label) read = read.with_label(*f.label);
       streams.emplace_back(f.name, std::move(read));
     } else if (std::find(named.begin(), named.end(), f.name) != named.end()) {
-      PLUSS_FAIL(std::string(where) + ": field '" + f.name +
+      PLUSS_FAIL(std::string(where) + ": track '" + f.name +
                  "' has cells of mixed kinds; pass or carry a kinds policy to read it");
     }
   }

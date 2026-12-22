@@ -1,69 +1,200 @@
+<!-- pluss-hand-authored -->
+
 # Registry::count
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Slot Registry::count(Axis axis = Axis::State)
-
-Slot Registry::count(Axis axis, const Policy::Kinds& kinds)
+pluss::scribble::Slot pluss::scribble::Registry::count(pluss::kindle::Axis axis = pluss::kindle::Axis::State) const
+pluss::scribble::Slot pluss::scribble::Registry::count(pluss::kindle::Axis axis, const pluss::scribble::Policy::Kinds& kinds) const
 ```
 
 ## What It Does
 
-Returns a size/count summary for the current object without changing it.
+Counts the values that are present: in each track, or in each state across the tracks.
 
 ## Parameters
 
-**axis**
-
-Axis selector. On `DataFrame`, `0` usually means rows/cases and `1` means features/columns.
-
-**kinds**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `axis` | `Axis::State` (default) counts each track; `Axis::Field` counts, at each state, the tracks that have a value there. |
 
 ## Returns
 
-`Slot`
-    Value produced by this call.
+A `Slot` of counts.
 
-## Examples
+## Errors
 
-Example 1. Compute `count` and inspect the resulting summary value or summary object.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The number of values in each track.
+
+<!-- example: scribble/reference/registry/count_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.count();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.count() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  4
+1  4
+ptype: Series
 ```
-Example 2. Compute `count` and inspect the resulting summary value or summary object.
+<!-- /example -->
 
+### Example 2
+
+Across tracks: how many tracks have a value at each state.
+
+<!-- example: scribble/reference/registry/count_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.count();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0}))},
+  });
+  std::cout << data.count(pluss::scribble::Axis::Field) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+0  2
+1  2
+2  1
+3  1
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Missing values are not counted.
+
+<!-- example: scribble/reference/registry/count_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}), pluss::make_series({true, false, true, true}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << data.count() << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+0  3
+1  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+A track that is not numbers is counted too.
+
+<!-- example: scribble/reference/registry/count_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"city", Slot(pluss::make_note({"Accra", "Tema", "Ho", "Wa"}))},
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+  });
+  std::cout << data.count() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  4
+1  4
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/count_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    std::cout << data.count() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: Registry::count: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`sum`](sum.md): add them up
+- [`mean`](mean.md): their average
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="corr_with.html">

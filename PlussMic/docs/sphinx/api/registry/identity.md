@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::identity
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,41 +7,118 @@
 ## Signature
 
 ```cpp
-const void* Registry::identity()
+const void* pluss::scribble::Registry::identity() const noexcept
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Gives an opaque address that is equal for copies of the same handle. Use it only to tell whether two registries are one handle; it is valid as a cache track only while a copy is kept alive.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const void*`
-    Value produced by this call.
+An opaque pointer.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Never raises.
 
+## Practical Examples
+
+### Example 1
+
+A handle and its copy are the same handle.
+
+<!-- example: scribble/reference/registry/identity_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.identity();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  const auto same = data;
+  std::cout << std::boolalpha << (data.identity() == same.identity()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A deep copy is a different handle.
+
+<!-- example: scribble/reference/registry/identity_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::cout << std::boolalpha << (data.identity() == data.copy().identity()) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+A registry without a value has no handle, so its identity is null; nothing is raised.
+
+<!-- example: scribble/reference/registry/identity_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  std::cout << std::boolalpha << (data.identity() == nullptr) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+## See Also
+
+- [`stamp`](stamp.md): a token for the storage
+- [`unique`](unique.md): whether the handle is the only one
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="head.html">

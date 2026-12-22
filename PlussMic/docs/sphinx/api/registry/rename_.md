@@ -8,76 +8,182 @@
 ## Signature
 
 ```cpp
-Registry& Registry::rename_(std::string_view from, std::string_view to)
+pluss::scribble::Registry& pluss::scribble::Registry::rename_(std::string_view from, std::string_view to)
 ```
 
 ## What It Does
 
-The in-place counterpart to the single-pair form of [`rename()`](rename.md) —
-renames exactly one field on this registry directly. Implemented as
-`*this = rename(from, to)`. There is no in-place overload for the multi-field
-mapping forms; call `rename_()` repeatedly, or use [`rename()`](rename.md)'s
-mapping overloads and reassign, if you need to rename several fields in place.
+Gives a track a new name in place, like `rename` but changing this registry and returning it.
 
 ## Parameters
 
-**from** (`std::string_view`)
-
-The field's current name.
-
-**to** (`std::string_view`)
-
-The field's new name.
+| Parameter | Meaning |
+|---|---|
+| `from, to` | The old name and the new one. |
 
 ## Returns
 
-`Registry&`
-    A reference to this registry, with the named field renamed.
+A reference to this registry.
 
-## Examples
+## Errors
 
-Example 1. Rename a field in place.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Rename in place; the registry itself changes.
+
+<!-- example: scribble/reference/registry/rename__1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra")})},
-});
+#include <pluss/pluss.h>
 
-rg.rename_("city", "location");
-for (const auto& key : rg.tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.rename_("score", "points");
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id location
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+points | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The call returns the registry, so it chains.
+
+<!-- example: scribble/reference/registry/rename__2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.rename_("score", "points").rename_("visits", "views");
+  std::cout << data << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Implemented as `*this = rename(from, to)` — full-registry reassignment under the
-  hood, not a field-by-field in-place rename.
-- Only the single-pair form has an in-place overload; the initializer-list and
-  `unordered_map` mapping overloads exist only on [`rename()`](rename.md).
-- Same throw conditions as `rename()`'s single-pair overload — an unknown source
-  key, an empty target name, or a target name colliding with another field all
-  throw.
+```text
+========================================================================================================================
+scribble::Registry  fields=2
+states=4
+------------------------------------------------------------------------------------------------------------------------
+field  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+points | Series | 4      | [3, 1, 4, 2]
+views  | Series | 4      | [10, 20, 30, 40]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An error: the old name must exist.
+
+<!-- example: scribble/reference/registry/rename__3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  try {
+    data.rename_("height", "tall");
+  } catch (const pluss::Error& e) {
+    std::cout << "rename_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rename_: Registry::rename: unknown track 'height'
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/rename__4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry data;
+  try {
+    data.rename_("a", "b");
+  } catch (const pluss::Error& e) {
+    std::cout << "rename_: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rename_: Registry: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::rename`](rename.md): the non-mutating counterpart, including the
-  multi-field mapping overloads this method doesn't have.
-- [`Catalog::rename_`](../catalog/rename_.md): the equivalent operation on the
-  kindle model.
+- [`rename`](rename.md): a new registry instead
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rename.html">
     <span class="label">Previous</span>
     <span class="title">rename</span>
   </a>
-  <a class="next-link" href="sample.html">
+  <a class="next-link" href="reorder.html">
     <span class="label">Next</span>
-    <span class="title">sample</span>
+    <span class="title">reorder</span>
   </a>
 </div>

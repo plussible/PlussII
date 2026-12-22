@@ -5,96 +5,166 @@
 
 [Back to Registry API Reference](../../registry_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Registry::show(std::ostream& os) const
-void Registry::show() const
+void pluss::scribble::Registry::show(std::ostream& os) const
+void pluss::scribble::Registry::show() const
 ```
 
 ## What It Does
 
-The `std::ostream&` overload writes the registry's overview — one row per field, with what its
-slot holds (`Series`, `Note`, …, or `Mixed`), how many states it has, and a preview of them —
-the same text `operator<<` writes. [`to_string()`](to_string.md) is different: it is the full
-JSON dump.
-
-The no-argument overload opens the registry in the PlussView window as a **ragged grid**, the
-window a [`Catalog`](../catalog/show.md) opens: the fields sit side by side, each exactly as
-long as its own slot, and where a field has no state at a row nothing is drawn (which is not
-a `NULL`). Inside a PlussII notebook it hands the registry to the notebook as the same grid
-as an HTML table instead of opening a window.
+Shows the registry. With a stream it writes the text to that stream. With no stream it opens the viewer, one card per track, or an inline grid in a notebook, and writes the text to standard output only when no window is available.
 
 ## Parameters
 
-**os** (`std::ostream&`, stream overload)
-
-The destination stream.
+| Parameter | Meaning |
+|---|---|
+| `os` | The stream to write the text to; without it the viewer is used. |
 
 ## Returns
 
-`void`
-    Writes to `os` (or opens the window) as a side effect; produces no return value.
+Nothing.
 
-## Examples
+## Errors
 
-Example 1. Print a registry's overview.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Print to standard output.
+
+<!-- example: scribble/reference/registry/show_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
+#include <pluss/pluss.h>
 
-rg.show(std::cout);
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.show(std::cout);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
 scribble::Registry  fields=2
-states=2
+states=4
 ------------------------------------------------------------------------------------------------------------------------
-field | ptype  | states | preview
+field  | ptype  | states | preview
 ------------------------------------------------------------------------------------------------------------------------
-id    | Series | 2      | [1, 2]
-city  | Note   | 2      | [Accra, Tema]
+score  | Series | 4      | [3, 1, 4, 2]
+visits | Series | 4      | [10, 20, 30, 40]
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `show(os)` writes the same text as `operator<<`.
+### Example 2
 
+With no stream the registry goes to the viewer, not to standard output, so this run prints nothing here.
+
+<!-- example: scribble/reference/registry/show_2.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-});
+#include <pluss/pluss.h>
 
-std::ostringstream via_show;
-rg.show(via_show);
+#include <iostream>
 
-std::ostringstream via_operator;
-via_operator << rg;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-std::cout << std::boolalpha << (via_show.str() == via_operator.str());
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  data.show();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true
+
+```
+<!-- /example -->
+
+### Example 3
+
+Print into text.
+
+<!-- example: scribble/reference/registry/show_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"score", Slot(pluss::make_series({3.0, 1.0, 4.0, 2.0}))},
+      {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0}))},
+  });
+  std::ostringstream out;
+  data.show(out);
+  std::cout << out.str().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- The overview shows only the rows that fit, so it stays short for a registry with many fields
-  and costs the same however long its slots are.
-- A cell with no value is shown as `NULL`.
+```text
+641
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/show_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  const Registry data;
+  try {
+    data.show();
+  } catch (const pluss::Error& e) {
+    std::cout << "show: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+show: Registry::show: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Registry::to_string`](to_string.md): the full JSON dump of the registry.
-- [`Catalog::show`](../catalog/show.md): the equivalent method on the kindle model.
+- [`to_string`](to_string.md): the same as text
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="shift.html">

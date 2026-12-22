@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # Registry::stack
 
 [Back to Registry API Reference](../../registry_api_reference)
@@ -5,47 +7,177 @@
 ## Signature
 
 ```cpp
-Registry Registry::stack(std::string field_name = "feature", std::string value_name = "value")
+pluss::scribble::Registry pluss::scribble::Registry::stack(std::string field_name = "feature", std::string value_name = "value") const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Puts every track end to end in a single track, so a registry of columns becomes one long column.
 
 ## Parameters
 
-**field_name**
-
-Field name used to select the target text, stream, or grouping column.
-
-**value_name**
-
-Parameter used by this overload. The examples below show the supported call shapes and how the argument changes behavior.
+| Parameter | Meaning |
+|---|---|
+| `field_name` | Name for the track that would hold the source names; default `feature`. |
+| `value_name` | Name of the one track of the result; default `value`. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A new `Registry` with one track.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the registry was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Every track is put end to end in one track named `value`.
+
+<!-- example: scribble/reference/registry/stack_1.cpp -->
 ```cpp
-auto rg = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2), pluss::make_series(3)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema"), pluss::make_note("Kumasi")})},
-});
+#include <pluss/pluss.h>
 
-auto out = rg.stack();
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  std::cout << data.stack() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  fields=1
+states=8
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+value | Series | 8      | [1, 5, 9, ..., 8]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Name the track that holds the values.
+
+<!-- example: scribble/reference/registry/stack_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  std::cout << data.stack("var", "val") << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  fields=1
+states=8
+------------------------------------------------------------------------------------------------------------------------
+field | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+val   | Series | 8      | [1, 5, 9, ..., 8]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The state labels of the result tell where each value came from.
+
+<!-- example: scribble/reference/registry/stack_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Registry({
+      {"v", Slot(pluss::make_series({1.0, 5.0, 9.0, 12.0}))},
+      {"w", Slot(pluss::make_series({2.0, 4.0, 6.0, 8.0}))},
+  });
+  const auto stacked = data.stack();
+  std::cout << stacked.labels().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  0v
+1  1v
+2  2v
+3  3v
+4  0w
+5  1w
+6  2w
+7  3w
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a registry declared without a value cannot be used.
+
+<!-- example: scribble/reference/registry/stack_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Registry;
+
+int main() {
+  Registry none;
+  try {
+    std::cout << none.stack() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "stack: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+stack: Registry::stack: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`lengthen`](lengthen.md): keep some tracks as ids
+- [`unstack`](unstack.md): the opposite
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="sql.html">
