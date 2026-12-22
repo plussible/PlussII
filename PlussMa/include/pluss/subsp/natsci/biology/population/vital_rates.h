@@ -45,6 +45,8 @@ inline Series design(const Series &z, bool quadratic) { return quadratic ? z.uns
 } // namespace detail
 
 [[nodiscard]] inline Fit fit(const Observations &data, bool quadratic_survival = false) {
+  dynamics::require(data.survived.sum().item<double>() >= 3.0, "vital_rates::fit: at least three individuals must have survived to fit growth");
+  dynamics::require(data.recruit_size.size(0) >= 2, "vital_rates::fit: at least two recruit sizes are needed");
   Fit out;
   out.quadratic_survival = quadratic_survival;
   out.survival = reg::glm_fit(data.survived, detail::design(data.size, quadratic_survival), {.family = reg::GLMFamily::Binomial, .link = reg::GLMLink::Canonical});

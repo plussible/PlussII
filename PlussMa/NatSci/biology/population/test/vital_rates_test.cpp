@@ -58,6 +58,27 @@ int main() {
       expect(worst < 1e-5, "bootstrap replicate lambdas vs R, worst " + std::to_string(worst));
       expect(std::abs(bs.standard_error - ref::boot_se[0]) < 1e-5 && std::abs(bs.lower - ref::boot_ci[0]) < 1e-5 && std::abs(bs.upper - ref::boot_ci[1]) < 1e-5, "bootstrap standard error and percentile interval");
     }
+    {
+      // a sample with no survivors, or a single recruit, is reported by name rather than from inside a regression
+      auto none = data;
+      none.survived = none.survived.mul(0.0);
+      bool raised = false;
+      try {
+        (void)vr::fit(none);
+      } catch (const pluss::Error &e) {
+        raised = std::string(e.message()).find("vital_rates::fit") != std::string::npos;
+      }
+      expect(raised, "fit without survivors names vital_rates::fit");
+      auto one = data;
+      one.recruit_size = one.recruit_size.slice(0, 0, 1, 1);
+      raised = false;
+      try {
+        (void)vr::fit(one);
+      } catch (const pluss::Error &e) {
+        raised = std::string(e.message()).find("vital_rates::fit") != std::string::npos;
+      }
+      expect(raised, "fit with one recruit names vital_rates::fit");
+    }
     std::cout << "vital_rates tests passed\n";
   } catch (const std::exception &e) {
     std::cerr << "FAILED: " << e.what() << "\n";
