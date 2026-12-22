@@ -52,7 +52,6 @@ FINDINGS = [
 NOT_YET = [
     ("`ice::models::TemporalFusionTransformer`, weight for weight", "its variable-selection and attention blocks are different designs from pytorch-forecasting's, so only the gating blocks and the loss are compared by value; the whole model is judged on its results"),
     ("Callbacks other than early stopping, and `save`/`load` of the models other than `Outline`", "covered by the existing Ice tests but not yet by a differential test; the `Outline` round trip is in the standardization and early-stopping part"),
-    ("Ice training of the image, text, forecaster and agent models on a GPU", "only the Outline cases and the whole transformer are run on Metal and CUDA; the other models are CPU-only here"),
 ]
 
 
@@ -221,6 +220,31 @@ def main():
             d = max(x for x in (m["output"], m["stages"]) if x is not None)
             out.append(f"| {m['model']} | {fmt(d)} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
         out.append("")
+    names = {d: (label, name) for d, label, _, _, name in gpu_specs}
+    for spec in (sys.argv[12].split(",") if len(sys.argv) > 12 else []):  # device:images.json:text.json:forecaster.json:agent.json ("-" = not run)
+        device, *files = spec.split(":")
+        label, name = names[device]
+        gpu = f"the {label} GPU" + (f" ({name})" if name else "")
+        parts = [("images", "Image models (ResNet, ViT, U-Net)", "float32 on the GPU against the float64 torchvision / Pytorch-UNet reference on the CPU; the tolerance is 1e-3 of the largest value of the output, because float32 keeps its digits relative to the size of the activations, which random weights make large"),
+                 ("text", "TextJudge", "the cases of @@REF[text], trained on the GPU, against the same torch loop on the CPU, tolerance 2e-4 instead of 2e-5"),
+                 ("forecaster", "Autoregressive forecaster", "the cases of @@REF[forecaster], trained and forecasting on the GPU, tolerance 5e-4 instead of 5e-5"),
+                 ("agent", "Action-value agent", "the cases of @@REF[agent], trained on the GPU, tolerance 5e-4 instead of 5e-5")]
+        out.append(f"### Image, text, forecaster and agent models, on {gpu}\n")
+        out.append(f"Every row runs Ice on {gpu} (the run is rejected unless the result lives there) and compares with the same reference as the CPU tables.\n")
+        for (key, title, text), path in zip(parts, files):
+            if path == "-":
+                continue
+            rows_g = json.loads(Path(path).read_text())
+            if key == "images":
+                rows_g = [m for m in rows_g]
+            out.append(f"{title}: {text}.\n")
+            out.append(f"@@TABLE[{key}_{device}] Accuracy: {title} on {gpu}, largest difference\n")
+            out.append("| case | largest difference | verdict |")
+            out.append("|---|---|---|")
+            for m in rows_g:
+                d = max(x for x in (m["output"], m["stages"]) if x is not None)
+                out.append(f"| {m['model']} | {fmt(d)} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
+            out.append("")
     if len(sys.argv) > 10:
         tft_section(out, json.loads(Path(sys.argv[10]).read_text()))
     for device, label, _, runs_g, name in gpu_specs:
@@ -242,6 +266,11 @@ def main():
     out.append("@@TABLE Coverage: what is not yet checked\n")
     out.append("| what | how it will be checked |")
     out.append("|---|---|")
+    for spec in (sys.argv[12].split(",") if len(sys.argv) > 12 else []):
+        device, *files = spec.split(":")
+        missing = [n for n, f in zip(("image", "text", "forecaster", "agent"), files) if f == "-"]
+        if missing:
+            out.append(f"| {', '.join(missing).capitalize()} models on {names[device][0]} | not run yet |")
     for what, how in NOT_YET:
         out.append(f"| {what} | {how} |")
     out.append("")
@@ -250,6 +279,10 @@ def main():
     text = "\n".join(out)
     where = [f"on {label}: the Outline cases in @@REF[outline_{d}]" + (f" and the transformer in @@REF[tftloss_{d}] and @@REF[tftshape_{d}]" if runs else "")
              for d, label, _, runs, _ in gpu_specs]
+    for spec in (sys.argv[12].split(",") if len(sys.argv) > 12 else []):
+        device, *files = spec.split(":")
+        keys = [f"@@REF[{k}_{device}]" for k, f in zip(("images", "text", "forecaster", "agent"), files) if f != "-"]
+        where = [w + ("; the image, text, forecaster and agent models in " + ", ".join(keys) if w.startswith(f"on {names[device][0]}") and keys else "") for w in where]
     text = text.replace("@@GPUREFS", (" With Ice on a GPU, " + "; ".join(where) + ".") if where else "")
     Path(sys.argv[3]).write_text(number_tables(text))
 
