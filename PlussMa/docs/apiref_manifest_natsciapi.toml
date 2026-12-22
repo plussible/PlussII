@@ -1311,3 +1311,31 @@ kind = "function"
 family = "natsci/biology/spatial/turing"
 page = "api/natsci/biology/spatial/turing/unstable_modes.md"
 summary = "The number of growing modes of a reaction-diffusion system with any number of species."
+
+[[family]]
+path = "natsci/biology/systems/enzyme_fitting"
+page = "api/natsci/biology/systems/enzyme_fitting.md"
+title = "Enzyme progress-curve fitting"
+maxdepth = 2
+children = ["enzyme_fitting/initial_guess", "enzyme_fitting/fit_integrated", "enzyme_fitting/fit_product_inhibition"]
+
+[[symbol]]
+qualname = "ef::initial_guess"
+kind = "function"
+family = "natsci/biology/systems/enzyme_fitting"
+page = "api/natsci/biology/systems/enzyme_fitting/initial_guess.md"
+summary = "Starting values for fitting progress curves."
+
+[[symbol]]
+qualname = "ef::fit_integrated"
+kind = "function"
+family = "natsci/biology/systems/enzyme_fitting"
+page = "api/natsci/biology/systems/enzyme_fitting/fit_integrated.md"
+summary = "Fit Vmax and Km to progress curves with the integrated rate law."
+
+[[symbol]]
+qualname = "ef::fit_product_inhibition"
+kind = "function"
+family = "natsci/biology/systems/enzyme_fitting"
+page = "api/natsci/biology/systems/enzyme_fitting/fit_product_inhibition.md"
+summary = "Fit Vmax, Km and a product-inhibition constant to progress curves."

@@ -39,6 +39,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Pathway thermodynamics](natsci/biology/metabolism/pathway_thermodynamics.md) | Thermodynamic limits on metabolic pathways |
 | [Reaction-diffusion](natsci/biology/spatial/reaction_diffusion.md) | Reaction-diffusion systems on one-, two- and three-dimensional grids of cell centres with periodic, no-flux or fixed-value boundaries: the grid, the Laplacian, and a Runge-Kutta integrator of `du/dt = D lap(u) + f(u)`, all batched over lanes and species |
 | [Turing instability](natsci/biology/spatial/turing.md) | Diffusion-driven (Turing) instability of a homogeneous steady state of a reaction-diffusion system: the conditions and the band of unstable wavenumbers for two species, the growth rate of each wavenumber, and the count of growing modes for any number of species |
+| [Enzyme progress-curve fitting](natsci/biology/systems/enzyme_fitting.md) | Fitting enzyme progress curves: the substrate concentration measured over time at several starting levels, fitted together for the Michaelis-Menten constants, with or without product inhibition, with confidence intervals |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -73,4 +74,5 @@ natsci/biology/metabolism/control
 natsci/biology/metabolism/pathway_thermodynamics
 natsci/biology/spatial/reaction_diffusion
 natsci/biology/spatial/turing
+natsci/biology/systems/enzyme_fitting
 ```
