@@ -121,6 +121,47 @@ TEST_CASE("Curved equality constraints do not force tiny steps (second-order cor
   }
 }
 
+TEST_CASE("Working set stops at a feasible optimum instead of repeating restoration steps", "[optima][working_set][regression]") {
+  // A GARCH(1,1) likelihood has a feasible interior optimum with bounds and one linear row. Once the iterate is
+  // there, no step improves the objective by more than rounding; restoration has no violation to repair and must not
+  // be counted as progress, otherwise the run repeats zero-length steps until the iteration budget is spent.
+  constexpr std::int64_t n = 200;
+  for (const double seed : {12.9898, 78.233, 4.1414, 39.346, 0.7071, 91.1234}) {
+  std::vector<double> r(static_cast<std::size_t>(n));
+  double variance = 0.2;
+  for (std::int64_t t = 0; t < n; ++t) {
+    const double z = std::sin(seed * static_cast<double>(t + 1)) * 2.2;
+    r[static_cast<std::size_t>(t)] = std::sqrt(variance) * z;
+    variance = 0.05 + 0.12 * r[static_cast<std::size_t>(t)] * r[static_cast<std::size_t>(t)] + 0.8 * variance;
+  }
+  ConstrainedProblem problem;
+  problem.objective.autodiff = [r](const ParameterPack<Series>& p) -> Series {
+    const Series omega = p.at("omega"), alpha = p.at("alpha"), beta = p.at("beta");
+    Series var = omega / (1.0 - alpha - beta).clamp(1e-8, 1e30);
+    Series nll = pluss::series::make({0.0});
+    for (std::size_t t = 0; t < r.size(); ++t) {
+      if (t > 0) var = omega + alpha * pluss::series::make({r[t - 1] * r[t - 1]}) + beta * var;
+      const Series vc = var.clamp(1e-12, 1e12);
+      nll = nll + 0.5 * (vc.log() + pluss::series::make({r[t] * r[t]}) / vc);
+    }
+    return nll.sum();
+  };
+  problem.bounds.lower = ParameterPack<Series>({{"omega", scalar(1e-8)}, {"alpha", scalar(0.0)}, {"beta", scalar(0.0)}});
+  problem.bounds.upper = ParameterPack<Series>({{"omega", scalar(1e30)}, {"alpha", scalar(1.0)}, {"beta", scalar(1.0)}});
+  problem.linear.Aineq = pluss::series::make({{0.0, 1.0, 1.0}});
+  problem.linear.bineq = pluss::series::make({0.999});
+  OptimaOptions options;
+  options.algorithm = OptimaAlgorithm::WorkingSet;
+  options.working_set.optimality_tolerance = 1e-6;
+  options.working_set.constraint_tolerance = 1e-8;
+  const auto result = optima(problem, ParameterPack<Series>({{"omega", scalar(0.01)}, {"alpha", scalar(0.15)}, {"beta", scalar(0.7)}}), options);
+  CHECK(result.evaluation.max_constraint_violation <= 1e-8);
+  INFO("seed " << seed);
+  CHECK(result.exit_flag == OptimaExitFlag::Converged);
+  CHECK(result.iteration < 40);
+  }
+}
+
 TEST_CASE("Optima working set remains robust on structured active-constraint families", "[optima][working_set][stress]") {
   constexpr std::int64_t n = 24;
   const Series target =

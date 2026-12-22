@@ -143,13 +143,13 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 | sv_qml_300_fwd | MeritMethod | 691.3439006 | yes | 0 |
 | sv_qml_300 | WorkingSet | 691.3439006 | yes | 0 |
 | sv_qml_300 | MeritMethod | 691.3439006 | yes | 0 |
-| sv_pf_300 | WorkingSet | 221.9256426 | yes | 0 |
+| sv_pf_300 | WorkingSet | 222.3127598 | yes | 0 |
 | sv_pf_300 | MeritMethod | 222.8626456 | no | 0 |
 | sv_qml_1000_fwd | WorkingSet | 2315.876293 | yes | 0 |
 | sv_qml_1000_fwd | MeritMethod | 2315.876293 | yes | 0 |
 | sv_qml_1000 | WorkingSet | 2315.876293 | yes | 0 |
 | sv_qml_1000 | MeritMethod | 2315.876293 | yes | 0 |
-| sv_pf_1000 | WorkingSet | 972.8639956 | yes | 0 |
+| sv_pf_1000 | WorkingSet | 972.7522807 | yes | 0 |
 | sv_pf_1000 | MeritMethod | 973.2219618 | no | 0 |
 
 ## Performance results
@@ -228,9 +228,9 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 | garch11_40 | MeritMethod | 54.8 | 17 / 16 |
 | garch11_40_fwd | WorkingSet | 8.61 | 7 / 9 |
 | garch11_40_fwd | MeritMethod | 5.72 | 17 / 16 |
-| garch11_200 | WorkingSet | 1.07e+04 | 80 / 337 |
+| garch11_200 | WorkingSet | 1.66e+03 | 17 / 22 |
 | garch11_200 | MeritMethod | 690 | 31 / 40 |
-| garch11_200_fwd | WorkingSet | 141 | 80 / 337 |
+| garch11_200_fwd | WorkingSet | 19.4 | 17 / 22 |
 | garch11_200_fwd | MeritMethod | 13 | 31 / 40 |
 | garch11_800 | WorkingSet | 6.33e+03 | 22 / 38 |
 | garch11_800 | MeritMethod | 6.4e+03 | 37 / 79 |
@@ -240,13 +240,13 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 | sv_qml_300_fwd | MeritMethod | 7.05 | 23 / 20 |
 | sv_qml_300 | WorkingSet | 2.11e+03 | 14 / 18 |
 | sv_qml_300 | MeritMethod | 1.24e+03 | 23 / 20 |
-| sv_pf_300 | WorkingSet | 1.15e+04 | 13 / 159 |
+| sv_pf_300 | WorkingSet | 6.76e+03 | 9 / 65 |
 | sv_pf_300 | MeritMethod | 7.97e+03 | 18 / 127 |
 | sv_qml_1000_fwd | WorkingSet | 27.5 | 21 / 29 |
 | sv_qml_1000_fwd | MeritMethod | 9.41 | 26 / 28 |
 | sv_qml_1000 | WorkingSet | 1.87e+04 | 21 / 29 |
 | sv_qml_1000 | MeritMethod | 2.47e+04 | 27 / 70 |
-| sv_pf_1000 | WorkingSet | 4.19e+05 | 80 / 1283 |
+| sv_pf_1000 | WorkingSet | 1.35e+05 | 21 / 183 |
 | sv_pf_1000 | MeritMethod | 3.8e+04 | 24 / 165 |
 
 ## Random quadratic programs (120)
@@ -279,8 +279,7 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 - Evaluation counts of the two sides are not equal in kind (see Table 1): `optima` counts one call for a value-and-gradient pair.
 
 **Weak spots that remain (Tables 4 and 7).**
-- `optima WorkingSet` on `garch11_200`: 80 iterations and 337 evaluations where the other three algorithms need 18 to 31 iterations. The objective it reaches is the same; the cause of the extra iterations was not investigated.
-- `optima WorkingSet` on the tape-differentiated particle filter, `sv_pf_1000`: 80 iterations and 1283 evaluations (`419 s`), against 81 evaluations for `SequentialQP`. The cause was not investigated. The objective reached, `972.9`, is the lowest of the four algorithms.
+- `optima WorkingSet` on the tape-differentiated particle filter, `sv_pf_1000`: 21 iterations and 183 evaluations, but `135 s` against `17 s` for `SequentialQP` (81 evaluations); the extra time per evaluation was not investigated (the machine was loaded, see Environment). The objective reached, `972.75`, is the lowest of the four algorithms.
 - `optima InternalProtocol` and `MeritMethod` report "not converged" on the particle-filter likelihood; they reach objectives at or below `fmincon`'s, but their line searches stop without an acceptable step on a likelihood with resampling jumps.
 - `optima InternalProtocol` on `hs_26`: converged flag set at `2.3e-7` (see above), looser than `fmincon`.
 
@@ -296,6 +295,8 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 5. Second-order correction in the line searches of `InternalProtocol` and `WorkingSet`. A full step along the linearised constraints leaves a curved constraint by an amount that grows with the square of the step (the Maratos effect); the merit test then rejected the step and the search cut it, to one sixty-fourth on `hs_26` (`InternalProtocol`: 613 iterations, 1580 evaluations, not converged) and until the feasibility test passed on `hs_6` (`WorkingSet`: 1097 evaluations, each failed iteration followed by a restoration of about 90). A rejected trial point now gets a correction, the smallest move that restores the active constraints at that point: in `InternalProtocol` straight away (one correction, up to three while the violation halves), in `WorkingSet`, for problems with equality constraints and after three plain cuts of the step, with the correction chain re-linearised at each corrected point so it converges quadratically (inequalities are corrected only when violated). Re-measured: `InternalProtocol` `hs_26` 12 iterations and 35 evaluations, converged; `hs_6` 12 and 58 (was 22 and 88). `WorkingSet` `hs_6` 34 iterations and 276 evaluations (was 37 and 1097), `hs_26` 244 evaluations (was 182). A regression test covers both.
 6. `InternalProtocol` declared "constraint violation locally stationary" at a point whose Lagrangian gradient was small but whose violated constraints could still be reduced (violation `9e-5` on `hs_6` after the correction steps). The test now also requires that the gradient of the violation itself vanishes.
 7. The stochastic-volatility objectives are written as plain functions and differentiated by `optima` (the quasi-likelihood as a `Series` recursion, the particle filter as vector operations with the resampling indices read from the weights); the earlier rows that were handed finite differences by the benchmark program were removed.
+
+8. `WorkingSet` repeated restoration at a feasible point. On `garch11_200` the run reached the optimum (`67.82618543`) at iteration 17 and then spent 62 further iterations (315 evaluations) on "restoration steps" that did not move the point: the line search could not improve the objective by more than rounding, restoration was tried although nothing was violated, reported an unchanged point as progress and reset the stall counter, so the stall exit never fired and the run ended only at the iteration budget of 80. Restoration is now tried only when a constraint is violated; a feasible stall goes to the stall counter and the sequential-QP exit, as in `SequentialQP`. `garch11_200`: 80 iterations and 337 evaluations became 17 and 22; `sv_pf_1000`: 80 and 1283 became 21 and 183, with a lower objective (`972.75` against `972.86`); `sv_pf_300`: 13 and 159 became 9 and 65, with `222.31` against `221.93` (the particle-filter likelihood has resampling jumps, so the two are different local stops, both below `fmincon sqp`'s `230.8`). No other row of Tables 2 to 7 changed in a re-run of all cases. A regression test (a GARCH likelihood on six deterministic data sets; one of them took 80 iterations before the change) is in the optima robustness tests.
 
 ## Not found to be defects
 

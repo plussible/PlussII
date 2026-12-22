@@ -7727,7 +7727,9 @@ inline WorkingSetState working_set_step(const ConstrainedProblem& problem,
     step_size *= options.backtracking;
   }
 
-  if (options.enable_restoration) {
+  // Restoration repairs a violated constraint; at a feasible point it has nothing to repair and would report an
+  // unchanged point as progress, so a feasible stall goes to the stall counter and the sequential QP exit instead.
+  if (options.enable_restoration && state.evaluation.max_constraint_violation > options.constraint_tolerance) {
     const auto recovery = detail::restore_feasibility_(problem, state.params, state.evaluation, state.normalization, options);
     next.function_evaluations += recovery.function_evaluations;
     if (recovery.success) {
