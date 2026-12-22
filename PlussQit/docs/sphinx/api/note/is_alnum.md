@@ -12,12 +12,13 @@ Note Note::is_alnum() const
 ## Test Whether Every Character In A Cell Is A Letter Or Digit
 
 `is_alnum()` reports, for each cell, whether the cell is **non-empty and
-every byte is an ASCII letter or digit** (`A`–`Z`, `a`–`z`, `0`–`9`). Use it
+every character is a Unicode letter or an ASCII digit** (`0`–`9`). Use it
 to validate identifier-like fields — slugs, codes, keys — that must contain
 no spaces, punctuation, or separators.
 
-The check is **ASCII-only** (byte-level), so `é`, `ü`, or any non-Latin
-letter fails the cell. An **empty cell is `0`**, consistent with the rest of the
+Letters follow the Unicode general category (`é`, `ß`, `日` pass); digits
+stay ASCII-only, so `²`, `①` and Arabic-Indic digits fail, the same rule as
+[`is_digit`](is_digit.md). An **empty cell is `0`**, consistent with the rest of the
 `is_*` family.
 
 ### Return value

@@ -15,8 +15,10 @@ Note Note::is_upper() const
 letter and none of them are lower-case**. Digits, spaces, and punctuation are
 ignored; a cell with no letters (`"123"`, `""`) fails.
 
-Case is judged on **ASCII letters**. A non-ASCII letter is treated as
-uncased.
+Case follows the Unicode Lowercase, Uppercase and Titlecase properties:
+`"ÀÉÎ"` and `"ΣΊΣ"` are upper-case, and a title-case letter such as `"ǅ"`
+is neither upper nor lower. A letter with no case (CJK, Hebrew, Arabic) is
+ignored.
 
 ### Return value
 

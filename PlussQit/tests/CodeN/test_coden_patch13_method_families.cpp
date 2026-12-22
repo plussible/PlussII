@@ -432,9 +432,9 @@ TEST_CASE("CodeN character-class filters keep the right classes", "[coden][patch
   pluss::Note n = pluss::make_note("Hello, World! 42 café");
   REQUIRE(n.remove_punctuation().at(0) == "Hello World 42 café");  // keeps letters/digits/space/non-ASCII
   REQUIRE(n.remove_digits().at(0)      == "Hello, World!  café");
-  REQUIRE(n.remove_letters().at(0)     == ", ! 42 é");             // ASCII letters only; é byte kept
-  REQUIRE(n.remove_symbols().at(0)     == "Hello World 42 café");  // strips ASCII punct, keeps non-ASCII
-  REQUIRE(n.keep_alnum().at(0)         == "HelloWorld42caf");      // ASCII alnum only, no spaces
+  REQUIRE(n.remove_letters().at(0)     == ", ! 42 ");              // every Unicode letter, é included
+  REQUIRE(n.remove_symbols().at(0)     == "Hello World 42 café");  // strips punctuation and symbols, keeps letters
+  REQUIRE(n.keep_alnum().at(0)         == "HelloWorld42café");     // letters and ASCII digits, no spaces
   REQUIRE(n.keep_digits().at(0)        == "42");
   REQUIRE(pluss::make_note("café résumé").keep_ascii().at(0) == "caf rsum");
 }
@@ -466,9 +466,9 @@ TEST_CASE("CodeN Unicode normalization family", "[coden][patch13]") {
   // to_nfkc / to_nfkd apply compatibility folds.
   REQUIRE(pluss::make_note(std::string("\xEF\xAC\x81") + "le").to_nfkc().at(0) == "file");
   REQUIRE(pluss::make_note("\xC2\xB2").to_nfkd().at(0) == "2");
-  // strip_accents: Latin-1 folded; Latin Extended-A only after to_nfd.
+  // strip_accents: every letter with a canonical decomposition folds to its base letter.
   REQUIRE(pluss::make_note("café señor").strip_accents().at(0) == "cafe senor");
-  REQUIRE(pluss::make_note("ĥ").strip_accents().at(0) == "ĥ");
+  REQUIRE(pluss::make_note("ĥ").strip_accents().at(0) == "h");
   REQUIRE(pluss::make_note("ĥ").to_nfd().strip_accents().at(0) == "h");
   // strip_bom: leading only.
   REQUIRE(pluss::make_note(std::string("\xEF\xBB\xBF") + "x").strip_bom().at(0) == "x");

@@ -17,9 +17,10 @@ punctuation are ignored, so
 `"abc123"` and `"a b"` pass, but a cell with no letters at all (`"123"`,
 `""`) fails because there is nothing cased to be lower-case.
 
-Case is judged on **ASCII letters** (`A`–`Z` / `a`–`z`). A non-ASCII letter
-is treated as uncased — it neither satisfies nor breaks the check — so
-`"café"` passes on the strength of its ASCII `caf`.
+Case follows the Unicode Lowercase, Uppercase and Titlecase properties, so
+`"café"`, `"straße"` and `"ǆ"` are lower-case and `"É"` or `"Σ"` break the
+check. A letter that has no case (CJK, Hebrew, Arabic) is ignored like a
+digit.
 
 ### Return value
 

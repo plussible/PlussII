@@ -160,3 +160,63 @@ TEST_CASE("CodeN Note metadata distinguishes rank absence and empty extents",
   REQUIRE(empty.sizes() == std::vector<std::int64_t>{2, 0});
   REQUIRE(empty.numel() == 0);
 }
+
+TEST_CASE("CodeN letter, case, punctuation and space classes follow Unicode",
+          "[coden][unicode]") {
+  const auto bools = [](const pluss::Note& n) {
+    std::vector<int> v;
+    for (auto b : n.bools()) v.push_back(static_cast<int>(b));
+    return v;
+  };
+  const auto words = pluss::make_note(
+      {"stra\xC3\x9F" "e", "\xE6\x97\xA5\xE6\x9C\xAC", "\xCE\xA3\xCE\x8A\xCE\xA3", "abc1", "a b", "", "cafe\xCC\x81"});
+
+  SECTION("predicates") {
+    REQUIRE(bools(words.is_alpha()) == std::vector<int>{1, 1, 1, 0, 0, 0, 0});
+    REQUIRE(bools(words.is_alnum()) == std::vector<int>{1, 1, 1, 1, 0, 0, 0});
+    REQUIRE(bools(words.contains_any_alpha()) == std::vector<int>{1, 1, 1, 1, 1, 0, 1});
+    const auto cased = pluss::make_note({"\xC3\x80\xC3\x89", "\xC3\xA0\xC3\xA9", "\xC7\x85ungla", "\xC3\x85ngstr\xC3\xB6m"});
+    REQUIRE(bools(cased.is_upper()) == std::vector<int>{1, 0, 0, 0});
+    REQUIRE(bools(cased.is_lower()) == std::vector<int>{0, 1, 0, 0});
+    REQUIRE(bools(cased.is_title()) == std::vector<int>{0, 0, 1, 1});
+  }
+
+  SECTION("digits stay ASCII-only") {
+    const auto d = pluss::make_note({"123", "\xE2\x91\xA0", "x\xC2\xB2", "\xD9\xA3\xD9\xA4"});
+    REQUIRE(bools(d.is_digit()) == std::vector<int>{1, 0, 0, 0});
+    REQUIRE(bools(d.contains_any_digit()) == std::vector<int>{1, 0, 0, 0});
+    REQUIRE(d.keep_digits().at(1).empty());
+  }
+
+  SECTION("filters and case") {
+    REQUIRE(words.keep_alpha().at(0) == "stra\xC3\x9F" "e");
+    REQUIRE(words.keep_alpha().at(1) == "\xE6\x97\xA5\xE6\x9C\xAC");
+    REQUIRE(words.remove_letters().at(1).empty());
+    REQUIRE(words.keep_alnum().at(3) == "abc1");
+    REQUIRE(pluss::make_note("\xCE\xA3\xCE\x8A\xCE\xA3\xCE\xA5\xCE\xA6\xCE\x9F\xCE\xA3").swapcase().at(0) ==
+            "\xCF\x83\xCE\xAF\xCF\x83\xCF\x85\xCF\x86\xCE\xBF\xCF\x82");
+    REQUIRE(pluss::make_note("stra\xC3\x9F" "e").swapcase().at(0) == "STRASSE");
+    REQUIRE(pluss::make_note("\xEF\xAC\x81ne \xEF\xAC\x82ow").capitalize().at(0) == "Fine \xEF\xAC\x82ow");
+    REQUIRE(pluss::make_note("\xCE\x91\xCE\xA3").capitalize().at(0) == "\xCE\x91\xCF\x82");
+    REQUIRE(pluss::make_note("a\xE2\x80\x94" "b \xE2\x80\x9Cq\xE2\x80\x9D $5").remove_punctuation().at(0) == "ab q 5");
+    REQUIRE(pluss::make_note("a \xF0\x9F\x98\x80 b\xE2\x82\xAC").remove_symbols().at(0) == "a  b");
+    REQUIRE(pluss::make_note("\xC4\xB0stanbul").strip_accents().at(0) == "Istanbul");
+    REQUIRE(pluss::make_note("\xED\x95\x9C").strip_accents().at(0) == "\xED\x95\x9C");
+  }
+
+  SECTION("Unicode spaces separate words") {
+    const auto t = pluss::make_note("a\xC2\xA0" "b\xE3\x80\x80" "c d");
+    const auto parts = t.split_whitespace();
+    REQUIRE(parts.tokens().numel() == 4);
+    REQUIRE(t.collapse_whitespace().at(0) == "a b c d");
+    REQUIRE(bools(pluss::make_note({"\xC2\xA0", " \xE3\x80\x80"}).is_blank()) == std::vector<int>{1, 1});
+  }
+
+  SECTION("ASCII behaviour is still reachable") {
+    const auto mixed = pluss::make_note({"caf\xC3\xA9", "abc"});
+    REQUIRE(mixed.keep_ascii().keep_alpha().at(0) == "caf");
+    REQUIRE(bools(mixed.is_alpha()) == std::vector<int>{1, 1});
+    REQUIRE(bools(mixed.is_ascii().bools().empty() ? mixed.is_alpha() : mixed.is_ascii()) ==
+            std::vector<int>{0, 1});
+  }
+}

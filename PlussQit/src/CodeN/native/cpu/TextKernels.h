@@ -37,11 +37,30 @@ namespace pluss::coden::native::cpu {
 ::std::string keep_alnum_ascii(::std::string_view s);
 ::std::string keep_alpha_ascii(::std::string_view s);
 ::std::string keep_digits_ascii(::std::string_view s);
+// Unicode-aware counterparts (UTF-8 input); digits stay ASCII-only.
+bool is_alpha_utf8(::std::string_view s);
+bool is_alnum_utf8(::std::string_view s);
+bool is_lower_utf8(::std::string_view s);
+bool is_upper_utf8(::std::string_view s);
+bool is_title_utf8(::std::string_view s);
+bool contains_alpha_utf8(::std::string_view s);
+::std::string swapcase_utf8(::std::string_view s);
+::std::string capitalize_utf8(::std::string_view s);
+::std::string remove_letters_utf8(::std::string_view s);
+::std::string keep_alpha_utf8(::std::string_view s);
+::std::string keep_alnum_utf8(::std::string_view s);
+::std::string remove_punctuation_utf8(::std::string_view s);
+::std::string remove_symbols_utf8(::std::string_view s);
+::std::string collapse_whitespace_utf8(::std::string_view s);
+// Byte length of the Unicode space character at s[i], or 0 if there is none.
+::std::size_t space_length_utf8(::std::string_view s, ::std::size_t i);
 ::std::string keep_printable_ascii(::std::string_view s);
 ::std::string normalize_quotes_utf8(::std::string_view s);
 ::std::string normalize_dashes_utf8(::std::string_view s);
 ::std::string normalize_ellipsis_utf8(::std::string_view s);
 ::std::string strip_accents_utf8(::std::string_view s);
+// Also reduces every other letter with a canonical decomposition to its base letter.
+::std::string strip_accents_full_utf8(::std::string_view s);
 ::std::string strip_zero_width_utf8(::std::string_view s);
 ::std::string strip_bom_utf8(::std::string_view s);
 ::std::string collapse_repeats_ascii(::std::string_view s);

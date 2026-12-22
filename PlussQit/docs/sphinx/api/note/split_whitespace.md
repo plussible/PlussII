@@ -16,8 +16,10 @@ TokenBatch Note::split_whitespace(std::int64_t limit) const
 whitespace and returns them as a `TokenBatch`. It is usually the first
 tokenization step for prose: fast, structural, and free of empty tokens.
 
-Whitespace is the ASCII set space, `\t`, `\n`, `\r`, `\f`, `\v`. **Any run**
-of one or more whitespace bytes is a single separator, and leading and
+Whitespace is the Unicode White_Space set: the ASCII space, `\t`, `\n`, `\r`,
+`\f`, `\v`, plus the non-breaking space (U+00A0), the en and em spaces, the
+ideographic space (U+3000) and the other Unicode spaces. **Any run**
+of one or more whitespace characters is a single separator, and leading and
 trailing whitespace are ignored, so consecutive spaces never produce empty
 tokens and a padded cell does not gain blank ends. This is the key
 difference from [`split(" ")`](split.md), which is a literal single-space

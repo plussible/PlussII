@@ -673,21 +673,37 @@ static void split_delim_with_limit_to(::std::string_view s,
 static void split_whitespace_with_limit_to(::std::string_view s,
                                            ::std::int64_t limit,
                                            ::std::vector<::std::string>& out) {
-  auto is_ws = [](unsigned char c) -> bool {
-    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
+  // Unicode White_Space separates words (non-breaking, em and ideographic
+  // spaces included); the byte test keeps the ASCII case fast.
+  auto ws_len = [&s](::std::size_t at) -> ::std::size_t {
+    const unsigned char c = static_cast<unsigned char>(s[at]);
+    if (c < 0x80) return (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v') ? 1 : 0;
+    return ::pluss::coden::native::cpu::space_length_utf8(s, at);
   };
 
   ::std::size_t i = 0;
   ::std::int64_t splits = 0;
   while (i < s.size()) {
-    while (i < s.size() && is_ws(static_cast<unsigned char>(s[i]))) ++i;
+    while (i < s.size()) {
+      const ::std::size_t w = ws_len(i);
+      if (w == 0) break;
+      i += w;
+    }
     if (i >= s.size()) break;
     if (limit >= 0 && splits >= limit) {
-      out.emplace_back(::pluss::coden::native::cpu::strip_ascii(s.substr(i)));
+      ::std::size_t end = s.size();
+      while (end > i) {
+        ::std::size_t k = end - 1;
+        while (k > i && (static_cast<unsigned char>(s[k]) & 0xC0) == 0x80) --k;
+        const ::std::size_t w = ws_len(k);
+        if (w == 0 || k + w != end) break;
+        end = k;
+      }
+      out.emplace_back(s.substr(i, end - i));
       return;
     }
     const ::std::size_t start = i;
-    while (i < s.size() && !is_ws(static_cast<unsigned char>(s[i]))) ++i;
+    while (i < s.size() && ws_len(i) == 0) ++i;
     out.emplace_back(s.substr(start, i - start));
     ++splits;
   }
@@ -5457,13 +5473,13 @@ Note title(const Note& x) {
   });
 #endif
 }
-Note capitalize(const Note& x) { return transform_note_text(x, "Note::capitalize", ::pluss::coden::native::cpu::capitalize_ascii); }
-Note swapcase(const Note& x) { return transform_note_text(x, "Note::swapcase", ::pluss::coden::native::cpu::swapcase_ascii); }
+Note capitalize(const Note& x) { return transform_note_text(x, "Note::capitalize", ::pluss::coden::native::cpu::capitalize_utf8); }
+Note swapcase(const Note& x) { return transform_note_text(x, "Note::swapcase", ::pluss::coden::native::cpu::swapcase_utf8); }
 Note strip(const Note& x) { return transform_note_text(x, "Note::strip", [](auto s) { return ::pluss::coden::native::cpu::strip_ascii(s); }); }
 Note lstrip(const Note& x) { return transform_note_text(x, "Note::lstrip", [](auto s) { return ::pluss::coden::native::cpu::lstrip_ascii(s); }); }
 Note rstrip(const Note& x) { return transform_note_text(x, "Note::rstrip", [](auto s) { return ::pluss::coden::native::cpu::rstrip_ascii(s); }); }
 Note collapse_whitespace(const Note& x) {
-  return transform_note_text(x, "Note::collapse_whitespace", ::pluss::coden::native::cpu::collapse_whitespace_ascii);
+  return transform_note_text(x, "Note::collapse_whitespace", ::pluss::coden::native::cpu::collapse_whitespace_utf8);
 }
 Note dedent(const Note& x) { return transform_note_text(x, "Note::dedent", ::pluss::coden::native::cpu::dedent_ascii); }
 Note indent(const Note& x) {
@@ -5479,25 +5495,25 @@ Note to_ascii(const Note& x) {
   return transform_note_text(x, "Note::to_ascii", ::pluss::coden::native::cpu::to_ascii_lossy);
 }
 Note remove_punctuation(const Note& x) {
-  return transform_note_text(x, "Note::remove_punctuation", ::pluss::coden::native::cpu::remove_punctuation_ascii);
+  return transform_note_text(x, "Note::remove_punctuation", ::pluss::coden::native::cpu::remove_punctuation_utf8);
 }
 Note remove_digits(const Note& x) {
   return transform_note_text(x, "Note::remove_digits", ::pluss::coden::native::cpu::remove_digits_ascii);
 }
 Note remove_letters(const Note& x) {
-  return transform_note_text(x, "Note::remove_letters", ::pluss::coden::native::cpu::remove_letters_ascii);
+  return transform_note_text(x, "Note::remove_letters", ::pluss::coden::native::cpu::remove_letters_utf8);
 }
 Note remove_symbols(const Note& x) {
-  return transform_note_text(x, "Note::remove_symbols", ::pluss::coden::native::cpu::remove_symbols_ascii);
+  return transform_note_text(x, "Note::remove_symbols", ::pluss::coden::native::cpu::remove_symbols_utf8);
 }
 Note remove_emojis(const Note& x) {
   return transform_note_text(x, "Note::remove_emojis", ::pluss::coden::native::cpu::remove_emojis_utf8);
 }
 Note keep_alnum(const Note& x) {
-  return transform_note_text(x, "Note::keep_alnum", ::pluss::coden::native::cpu::keep_alnum_ascii);
+  return transform_note_text(x, "Note::keep_alnum", ::pluss::coden::native::cpu::keep_alnum_utf8);
 }
 Note keep_alpha(const Note& x) {
-  return transform_note_text(x, "Note::keep_alpha", ::pluss::coden::native::cpu::keep_alpha_ascii);
+  return transform_note_text(x, "Note::keep_alpha", ::pluss::coden::native::cpu::keep_alpha_utf8);
 }
 Note keep_digits(const Note& x) {
   return transform_note_text(x, "Note::keep_digits", ::pluss::coden::native::cpu::keep_digits_ascii);
@@ -5515,7 +5531,7 @@ Note normalize_ellipsis(const Note& x) {
   return transform_note_text(x, "Note::normalize_ellipsis", ::pluss::coden::native::cpu::normalize_ellipsis_utf8);
 }
 Note strip_accents(const Note& x) {
-  return transform_note_text(x, "Note::strip_accents", ::pluss::coden::native::cpu::strip_accents_utf8);
+  return transform_note_text(x, "Note::strip_accents", ::pluss::coden::native::cpu::strip_accents_full_utf8);
 }
 Note strip_zero_width(const Note& x) {
   return transform_note_text(x, "Note::strip_zero_width", ::pluss::coden::native::cpu::strip_zero_width_utf8);

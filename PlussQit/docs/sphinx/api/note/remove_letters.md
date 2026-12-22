@@ -9,16 +9,16 @@
 Note Note::remove_letters() const
 ```
 
-## Delete ASCII Letters From Every Cell
+## Delete Letters From Every Cell
 
 `remove_letters()` returns a new `Note`, same shape as the input, with every
-ASCII letter (`A`–`Z`, `a`–`z`) deleted from each cell. It leaves the
-numeric, punctuation, whitespace, and non-ASCII skeleton — useful for
+Unicode letter deleted from each cell. It leaves the
+numeric, punctuation and whitespace skeleton — useful for
 extracting the shape of a coded value, or for measuring how "numeric" a
 field is.
 
-The removal is **ASCII-only**: a non-ASCII letter such as `é` or `本` is not
-an ASCII letter, so its bytes are kept. Nothing is trimmed or collapsed.
+Letters follow the Unicode general category, so `é` and `本` are removed
+too. Nothing is trimmed or collapsed.
 
 `remove_letters` is shape-preserving, cell-independent, and returns a fresh
 `Note`.
@@ -35,16 +35,16 @@ std::cout << pluss::note::print(
 
 ```text
 Note(shape=[3], dim=1, numel=3, encoding=utf8)
-[" 17!", "é", "42.0"]
+[" 17!", "", "42.0"]
 ```
 
-`"café"` keeps only the non-ASCII `é`; `"42.0"` has no letters and is
+`"café"` is all letters and becomes empty; `"42.0"` has no letters and is
 unchanged.
 
 ## See Also
 
 - [`Note::keep_alpha`](keep_alpha.md): the complement — keep **only** the
-  ASCII letters.
+  letters.
 - [`Note::remove_digits`](remove_digits.md) /
   [`Note::remove_punctuation`](remove_punctuation.md): drop other classes.
 

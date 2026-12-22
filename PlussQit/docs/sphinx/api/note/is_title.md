@@ -20,8 +20,9 @@ have any letters.
 
 Word boundaries are any non-letter (space, punctuation, digit). A cell with
 no cased letters at all — `"123"`, `"  "`, `""` — is **not** title-cased and
-returns `0`. Case is judged on **ASCII letters**; a non-ASCII letter is
-uncased and does not start or break a word for this check.
+returns `0`. Case follows the Unicode Lowercase, Uppercase and Titlecase properties, so
+`"Ångström"`, `"Zürich"` and `"ǅungla"` are title-cased; a letter with no
+case (CJK, Hebrew, Arabic) ends a word.
 
 ### Return value
 

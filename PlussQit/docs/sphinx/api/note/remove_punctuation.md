@@ -9,23 +9,24 @@
 Note Note::remove_punctuation() const
 ```
 
-## Delete ASCII Punctuation From Every Cell
+## Delete Punctuation From Every Cell
 
 `remove_punctuation()` returns a new `Note`, same shape as the input, with
-every ASCII punctuation character deleted from each cell. Use it as a
+every punctuation character deleted from each cell. Use it as a
 normalization step before tokenization, hashing, or comparison, when marks
 like `,`, `.`, `!`, `-`, `_`, `#`, `%` are noise.
 
-The characters removed are the ASCII punctuation class — the visible ASCII
-symbols that are not letters or digits (`!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~`).
-Everything else is **kept**: letters, digits, whitespace, and — importantly
-— **all non-ASCII bytes**, so accented and non-Latin text (`café`, `日本語`)
-passes through unchanged. Nothing is trimmed or collapsed, so removing a
+The characters removed are the visible ASCII symbols that are not letters
+or digits (`!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~`) and, outside ASCII, the
+Unicode punctuation categories: curly quotes, dashes, `…`, `¿`, `。` and
+`«»`. Everything else is **kept**: letters (accented and non-Latin text such
+as `café` and `日本語` passes through unchanged), digits, whitespace, and
+non-ASCII symbols such as `€`, `×` and emoji. Nothing is trimmed or collapsed, so removing a
 mid-string mark can leave the surrounding spaces.
 
 `remove_punctuation` is shape-preserving, cell-independent, and returns a
 fresh `Note`. Contrast [`remove_symbols`](remove_symbols.md), which also
-strips ASCII control bytes but likewise keeps non-ASCII.
+strips the non-ASCII symbols and control characters.
 
 ## Example 1: A Batch
 

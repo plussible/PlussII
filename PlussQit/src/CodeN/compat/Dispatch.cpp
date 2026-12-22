@@ -31,6 +31,7 @@
 #endif
 
 #include "CodeN/compat/Dispatch.h"
+#include "CodeN/native/cpu/TextKernels.h"
 
 #include <array>
 #include <cctype>
@@ -145,8 +146,16 @@ static bool is_ascii_sv(::std::string_view s) {
 
 // is_blank: empty OR all-whitespace (a field with no visible content).
 static bool is_blank_sv(::std::string_view s) {
-  for (unsigned char c : s) {
-    if (!::std::isspace(c)) return false;
+  for (::std::size_t i = 0; i < s.size();) {
+    const unsigned char c = static_cast<unsigned char>(s[i]);
+    ::std::size_t w = 1;
+    if (c < 0x80) {
+      if (!::std::isspace(c)) return false;
+    } else {
+      w = ::pluss::coden::native::cpu::space_length_utf8(s, i);
+      if (w == 0) return false;
+    }
+    i += w;
   }
   return true;
 }
@@ -159,15 +168,11 @@ static bool is_whitespace_sv(::std::string_view s) {
 }
 
 static bool is_alpha_sv(::std::string_view s) {
-  if (s.empty()) return false;
-  for (unsigned char c : s) if (!::std::isalpha(c)) return false;
-  return true;
+  return ::pluss::coden::native::cpu::is_alpha_utf8(s);
 }
 
 static bool is_alnum_sv(::std::string_view s) {
-  if (s.empty()) return false;
-  for (unsigned char c : s) if (!::std::isalnum(c)) return false;
-  return true;
+  return ::pluss::coden::native::cpu::is_alnum_utf8(s);
 }
 
 static bool is_digit_sv(::std::string_view s) {
@@ -177,49 +182,18 @@ static bool is_digit_sv(::std::string_view s) {
 }
 
 static bool is_lower_sv(::std::string_view s) {
-  bool has_alpha = false;
-  for (unsigned char c : s) {
-    if (::std::isalpha(c)) {
-      has_alpha = true;
-      if (!::std::islower(c)) return false;
-    }
-  }
-  return has_alpha;
+  return ::pluss::coden::native::cpu::is_lower_utf8(s);
 }
 
 static bool is_upper_sv(::std::string_view s) {
-  bool has_alpha = false;
-  for (unsigned char c : s) {
-    if (::std::isalpha(c)) {
-      has_alpha = true;
-      if (!::std::isupper(c)) return false;
-    }
-  }
-  return has_alpha;
+  return ::pluss::coden::native::cpu::is_upper_utf8(s);
 }
 
 // is_title: every alphabetic word starts with an upper-case letter and
 // continues lower-case, and there is at least one such cased word (matches
 // Python str.istitle(), so a digits-only string is NOT title-cased).
 static bool is_title_sv(::std::string_view s) {
-  bool in_word = false;
-  bool saw_cased = false;
-  for (unsigned char c : s) {
-    if (::std::isalpha(c)) {
-      if (!in_word) {
-        if (!::std::isupper(c)) return false;
-        in_word = true;
-        saw_cased = true;
-      } else if (!::std::islower(c)) {
-        return false;
-      }
-    } else if (::std::isalnum(c)) {
-      in_word = true;
-    } else {
-      in_word = false;
-    }
-  }
-  return saw_cased;
+  return ::pluss::coden::native::cpu::is_title_utf8(s);
 }
 
 static bool validate_utf8(::std::string_view s) {
@@ -302,9 +276,7 @@ static ::pluss::coden::Note default_bool_note(::std::string_view op,
     else if (op == "is_title" && args.empty()) v = is_title_sv(s);
     else if (op == "contains_any_digit" && args.empty()) v = s.find_first_of("0123456789") != ::std::string_view::npos;
     else if (op == "contains_any_alpha" && args.empty()) {
-      for (unsigned char c : s) {
-        if (::std::isalpha(c)) { v = true; break; }
-      }
+      v = ::pluss::coden::native::cpu::contains_alpha_utf8(s);
     }
     out[static_cast<::std::size_t>(i)] = v ? 1 : 0;
   }

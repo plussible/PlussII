@@ -9,28 +9,29 @@
 Note Note::strip_accents() const
 ```
 
-## Fold Accented Letters To Their Base ASCII Form
+## Fold Accented Letters To Their Base Letter
 
 `strip_accents()` returns a new `Note`, same shape as the input, with
 accent marks removed from each cell: `café` becomes `cafe`, `señor` becomes
-`senor`, `naïve` becomes `naive`. Use it to build a loose, ASCII-only key
+`senor`, `naïve` becomes `naive`. Use it to build a loose key
 for search or matching where accented and unaccented spellings should count
 as the same.
 
 ### What it covers
 
-Two things are folded:
+Three things are folded:
 
 - **Standalone combining diacritics** anywhere in the text (U+0300–U+036F
-  and similar) are dropped, so any text already in decomposed form
+  and similar) are dropped, so text already in decomposed form
   ([`to_nfd`](to_nfd.md)) is handled fully.
-- **Precomposed Latin-1 accented letters** (`À`–`ÿ`: the common
-  European set — `é è ê ë`, `ñ`, `ç`, `ü`, …) are mapped to their base
-  letter.
+- **Precomposed Latin-1 accented letters** (`À`–`ÿ`) are mapped to their
+  base letter; `Æ`, `æ`, `Œ`, `œ` become `AE`, `ae`, `OE`, `oe`.
+- **Every other precomposed letter that has a canonical decomposition**
+  (Latin Extended-A and beyond, Greek with tonos, Cyrillic `й`) is reduced to
+  its base letter: `ĥ` becomes `h`, `İ` becomes `I`, `Ά` becomes `Α`.
 
-Precomposed letters outside that Latin-1 set — Latin Extended-A and beyond
-(`ā ē ĥ ă ķ ő ...`) — are **not** in the table and pass through unchanged.
-To fold those too, decompose first: `to_nfd().strip_accents()`.
+Letters with no decomposition (`ß`, `ł`, `đ`) and Hangul syllables are kept
+as they are.
 
 `strip_accents` is shape-preserving, cell-independent, and returns a fresh
 `Note`.
@@ -50,23 +51,24 @@ Note(shape=[3], dim=1, numel=3, encoding=utf8)
 ["cafe resume", "naive", "senor"]
 ```
 
-## Example 2: The Latin-Extended Limit
+## Example 2: Latin Extended And Greek Letters
 
 ```cpp
-const pluss::Note n = pluss::make_note({"ĥăçķ ō"}).strip_accents();
+const pluss::Note n = pluss::make_note({"ĥăçķ ō", "Ά"}).strip_accents();
 std::cout << n << "\n";
 ```
 
 ### Output
 
 ```text
-Note(shape=[1], dim=1, numel=1, encoding=utf8)
-["ĥăcķ ō"]
+Note(shape=[2], dim=1, numel=2, encoding=utf8)
+["hack o", "Α"]
 ```
 
-Only `ç` (Latin-1) is folded; `ĥ`, `ă`, `ķ`, `ō` (Latin Extended-A) are not.
+`ĥ`, `ă`, `ç`, `ķ` and `ō` are all folded; the Greek `Ά` becomes the plain
+Greek `Α`, still a Greek letter.
 
-## Example 3: Decompose First To Fold Everything
+## Example 3: Text That Is Already Decomposed
 
 ```cpp
 std::cout << pluss::note::print(
@@ -81,8 +83,8 @@ Note(shape=[1], dim=1, numel=1, encoding=utf8)
 ["hack o"]
 ```
 
-After [`to_nfd`](to_nfd.md) the accents are standalone combining marks, which
-`strip_accents` removes.
+After [`to_nfd`](to_nfd.md) the accents are standalone combining marks; the
+result is the same as for the precomposed input.
 
 ## See Also
 

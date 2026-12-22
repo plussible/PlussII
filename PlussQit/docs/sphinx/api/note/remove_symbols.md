@@ -9,18 +9,19 @@
 Note Note::remove_symbols() const
 ```
 
-## Delete ASCII Punctuation And Control Bytes From Every Cell
+## Delete Punctuation, Symbols And Control Characters From Every Cell
 
 `remove_symbols()` returns a new `Note`, same shape as the input, keeping
-only ASCII letters, ASCII digits, ASCII whitespace, and **every non-ASCII
-byte**. Everything else — ASCII punctuation (`!`, `#`, `%`, `_`, `-`, `.`, …)
-**and** ASCII control bytes (`\t`, `\n`, other C0 controls) — is deleted.
+letters, digits and whitespace. Everything else is deleted: ASCII
+punctuation (`!`, `#`, `%`, `_`, `-`, `.`, …), ASCII control bytes (`\t`,
+`\n`, other C0 controls), and the Unicode punctuation and symbol categories
+(curly quotes, dashes, `€`, `×`, `™`, emoji) together with the C1 control
+characters.
 
-It is very close to [`remove_punctuation`](remove_punctuation.md); the extra
-step is that `remove_symbols` also strips ASCII control characters. Both keep
-non-ASCII text intact, so accented and non-Latin words survive. If you want
-to drop non-ASCII too, use [`keep_alnum`](keep_alnum.md) (which also drops
-whitespace) or [`keep_ascii`](keep_ascii.md) first.
+It is a superset of [`remove_punctuation`](remove_punctuation.md): it also
+strips control characters and non-ASCII symbols. Accented and non-Latin
+letters survive. To drop everything that is not a letter or digit, use
+[`keep_alnum`](keep_alnum.md) (which also drops whitespace).
 
 `remove_symbols` is shape-preserving, cell-independent, and returns a fresh
 `Note`. Nothing is trimmed or collapsed.
@@ -40,10 +41,10 @@ Note(shape=[3], dim=1, numel=3, encoding=utf8)
 ["100 sure", "abc", "café 9"]
 ```
 
-## Example 2: Non-ASCII Text Is Kept
+## Example 2: Non-ASCII Letters Are Kept, Symbols Are Not
 
 ```cpp
-const pluss::Note n = pluss::make_note({"café — résumé"}).remove_symbols();
+const pluss::Note n = pluss::make_note({"café — résumé €5 😀"}).remove_symbols();
 std::cout << n << "\n";
 ```
 
@@ -51,11 +52,11 @@ std::cout << n << "\n";
 
 ```text
 Note(shape=[1], dim=1, numel=1, encoding=utf8)
-["café — résumé"]
+["café  résumé 5 "]
 ```
 
-The em dash and the accented letters are non-ASCII, so they stay; only
-ASCII punctuation/controls would have been removed.
+The accented letters stay; the em dash, the euro sign and the emoji are
+punctuation or symbols and are removed. Spaces around them are kept.
 
 ## See Also
 

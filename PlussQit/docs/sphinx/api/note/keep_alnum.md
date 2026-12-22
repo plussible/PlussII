@@ -9,21 +9,22 @@
 Note Note::keep_alnum() const
 ```
 
-## Keep Only ASCII Letters And Digits In Every Cell
+## Keep Only Letters And Digits In Every Cell
 
 `keep_alnum()` returns a new `Note`, same shape as the input, with every
-character that is **not** an ASCII letter or digit deleted from each cell —
-including whitespace, punctuation, and all non-ASCII bytes. Use it to
+character that is **not** a Unicode letter or an ASCII digit deleted from each
+cell — including whitespace and punctuation. Use it to
 collapse a value to a bare alphanumeric key for comparison, hashing, or
 slug-like identifiers.
 
 This is stricter than [`remove_punctuation`](remove_punctuation.md) /
 [`remove_symbols`](remove_symbols.md): those keep spaces and non-ASCII;
-`keep_alnum` keeps neither. A non-ASCII letter (`é`, `本`) is dropped along
-with its accent, so `"café"` becomes `"caf"`.
+`keep_alnum` keeps neither. Letters follow the Unicode general category, so
+`"café"` stays `"café"`; digits stay ASCII-only, so `²` and `①` are dropped
+([`keep_digits`](keep_digits.md) follows the same rule).
 
 `keep_alnum` is shape-preserving, cell-independent, and returns a fresh
-`Note`. A cell with no ASCII alphanumerics becomes `""`.
+`Note`. A cell with no letters or ASCII digits becomes `""`.
 
 ## Example 1: A Batch
 
@@ -37,11 +38,11 @@ std::cout << pluss::note::print(
 
 ```text
 Note(shape=[3], dim=1, numel=3, encoding=utf8)
-["HelloWorld42", "xy", "caf"]
+["HelloWorld42", "xy", "café"]
 ```
 
-Spaces, the comma, the exclamation mark, the hyphens, and the `é` are all
-gone.
+Spaces, the comma, the exclamation mark and the hyphens are gone; the `é`
+stays.
 
 ## See Also
 

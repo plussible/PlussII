@@ -11,14 +11,13 @@ Note Note::contains_any_alpha() const
 
 ## Test Whether A Cell Has At Least One Letter
 
-`contains_any_alpha()` reports, for each cell, whether **any** byte is an
-ASCII letter (`A`–`Z`, `a`–`z`). It is the "some" counterpart of
+`contains_any_alpha()` reports, for each cell, whether **any** character is a
+Unicode letter. It is the "some" counterpart of
 [`is_alpha`](is_alpha.md)'s "all": use it to separate rows that carry text
 from rows that are pure numbers, codes, or punctuation.
 
-The check is **ASCII-only** — a cell whose only letters are non-ASCII (`é`,
-`日`) returns `0` unless it also has an ASCII letter. An empty cell returns
-`0`.
+Letters follow the Unicode general category, so a cell whose only letters
+are `é` or `日` returns `1`. An empty cell returns `0`.
 
 ### Return value
 

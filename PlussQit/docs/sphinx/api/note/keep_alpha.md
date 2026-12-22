@@ -9,19 +9,21 @@
 Note Note::keep_alpha() const
 ```
 
-## Keep Only ASCII Letters In Every Cell
+## Keep Only Letters In Every Cell
 
 `keep_alpha()` returns a new `Note`, same shape as the input, with every
-non-letter deleted from each cell — digits, whitespace, punctuation, and all
-non-ASCII bytes. What remains is a pure run of ASCII letters. Use it to
+non-letter deleted from each cell — digits, whitespace and punctuation.
+What remains is a pure run of Unicode letters. Use it to
 reduce a value to its "word" content for a loose match or a phonetic key.
 
-The scope is **ASCII letters only** (`A`–`Z`, `a`–`z`). A non-ASCII letter is
-not kept, so `"café"` becomes `"caf"`. Word boundaries are lost — `"A B C"`
-becomes `"ABC"`.
+Letters follow the Unicode general category, so `"café"` stays `"café"` and
+`"日本 42"` becomes `"日本"`. Combining marks are not letters: compose first
+([`to_nfc`](to_nfc.md)) if the text may be decomposed. Word boundaries are
+lost — `"A B C"` becomes `"ABC"`. For ASCII letters only, call
+[`keep_ascii`](keep_ascii.md) first.
 
 `keep_alpha` is shape-preserving, cell-independent, and returns a fresh
-`Note`. A cell with no ASCII letters becomes `""`.
+`Note`. A cell with no letters becomes `""`.
 
 ## Example 1: A Batch
 
@@ -35,7 +37,7 @@ std::cout << pluss::note::print(
 
 ```text
 Note(shape=[4], dim=1, numel=4, encoding=utf8)
-["abc", "ABC", "caf", ""]
+["abc", "ABC", "café", ""]
 ```
 
 `"42"` has no letters and reduces to `""`.

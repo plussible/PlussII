@@ -5,6 +5,7 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -17,6 +18,33 @@
 #include <arm_neon.h>
 #elif defined(__SSE2__)
 #include <emmintrin.h>
+#endif
+
+#if defined(PLUSSQIT_HAS_LIBUNISTRING)
+#include <unicase.h>
+#include <unictype.h>
+#include <uninorm.h>
+#include <unistr.h>
+// Some libunistring packages expose fixed-width C types as macros on
+// non-glibc platforms; do not let them rewrite std::uint*_t in this file.
+#ifdef int8_t
+#undef int8_t
+#endif
+#ifdef uint8_t
+#undef uint8_t
+#endif
+#ifdef int16_t
+#undef int16_t
+#endif
+#ifdef uint16_t
+#undef uint16_t
+#endif
+#ifdef int32_t
+#undef int32_t
+#endif
+#ifdef uint32_t
+#undef uint32_t
+#endif
 #endif
 
 namespace pluss::coden::native::cpu {
@@ -1117,6 +1145,76 @@ inline bool suppress_sentence_break(std::string_view s,
   return out;
 }
 
+::std::string strip_accents_full_utf8(::std::string_view s) {
+  std::string out;
+  out.reserve(s.size());
+  std::size_t i = 0;
+  while (i < s.size()) {
+    const auto start = i;
+    std::uint32_t cp = 0;
+    if (!decode_utf8(s, i, cp)) break;
+    if (cp < 0x80) {
+      out.push_back(static_cast<char>(cp));
+      continue;
+    }
+    if (is_combining_diacritic(cp)) continue;
+
+    switch (cp) {
+      case 0x00C0: case 0x00C1: case 0x00C2: case 0x00C3: case 0x00C4: case 0x00C5: out.push_back('A'); continue;
+      case 0x00E0: case 0x00E1: case 0x00E2: case 0x00E3: case 0x00E4: case 0x00E5: out.push_back('a'); continue;
+      case 0x00C8: case 0x00C9: case 0x00CA: case 0x00CB: out.push_back('E'); continue;
+      case 0x00E8: case 0x00E9: case 0x00EA: case 0x00EB: out.push_back('e'); continue;
+      case 0x00CC: case 0x00CD: case 0x00CE: case 0x00CF: out.push_back('I'); continue;
+      case 0x00EC: case 0x00ED: case 0x00EE: case 0x00EF: out.push_back('i'); continue;
+      case 0x00D2: case 0x00D3: case 0x00D4: case 0x00D5: case 0x00D6: case 0x00D8: out.push_back('O'); continue;
+      case 0x00F2: case 0x00F3: case 0x00F4: case 0x00F5: case 0x00F6: case 0x00F8: out.push_back('o'); continue;
+      case 0x00D9: case 0x00DA: case 0x00DB: case 0x00DC: out.push_back('U'); continue;
+      case 0x00F9: case 0x00FA: case 0x00FB: case 0x00FC: out.push_back('u'); continue;
+      case 0x00DD: case 0x0178: out.push_back('Y'); continue;
+      case 0x00FD: case 0x00FF: out.push_back('y'); continue;
+      case 0x00C7: out.push_back('C'); continue;
+      case 0x00E7: out.push_back('c'); continue;
+      case 0x00D1: out.push_back('N'); continue;
+      case 0x00F1: out.push_back('n'); continue;
+      case 0x00C6: out.append("AE"); continue;
+      case 0x00E6: out.append("ae"); continue;
+      case 0x0152: out.append("OE"); continue;
+      case 0x0153: out.append("oe"); continue;
+      default: break;
+    }
+
+#if defined(PLUSSQIT_HAS_LIBUNISTRING)
+    if (cp >= 0xAC00 && cp <= 0xD7A3) {  // Hangul syllables stay whole
+      out.append(s.substr(start, i - start));
+      continue;
+    }
+    {
+      // Any other character with a canonical decomposition keeps its base
+      // letter (recursively) and loses the combining marks.
+      std::string base;
+      std::function<bool(std::uint32_t)> expand = [&](std::uint32_t c) -> bool {
+        ucs4_t d[4];
+        const int n = uc_canonical_decomposition(c, d);
+        if (n <= 0) {
+          if (uc_is_general_category(c, UC_NON_SPACING_MARK)) return true;
+          std::uint8_t buf[4];
+          const int m = u8_uctomb(buf, c, 4);
+          if (m > 0) base.append(reinterpret_cast<const char*>(buf), static_cast<std::size_t>(m));
+          return true;
+        }
+        for (int k = 0; k < n; ++k) expand(d[k]);
+        return true;
+      };
+      expand(cp);
+      out += base;
+      continue;
+    }
+#endif
+    out.append(s.substr(start, i - start));
+  }
+  return out;
+}
+
 ::std::string strip_zero_width_utf8(::std::string_view s) {
   std::string out;
   out.reserve(s.size());
@@ -2175,6 +2273,295 @@ void tokenize_words_ascii_lower_filtered(::std::string_view s,
   }
 }
 
+// ---------------------------------------------------------------------------
+// Unicode-aware classification and case mapping (UTF-8 input).
+//
+// Letters are the Unicode letter categories (L*), case follows the Unicode
+// Lowercase / Uppercase / Titlecase properties, punctuation and symbols are
+// the P* and S* categories, and space is the White_Space property. Digits are
+// deliberately left ASCII-only (see is_digit): a "digit" here is meant to be
+// safe to parse. Bytes that are not valid UTF-8 are never classified and are
+// copied through unchanged.
+// ---------------------------------------------------------------------------
+namespace {
+
+struct Utf8Step {
+  std::uint32_t cp = 0;
+  std::size_t len = 1;
+  bool valid = true;
+};
+
+inline Utf8Step utf8_step(std::string_view s, std::size_t i) {
+  Utf8Step r;
+  const unsigned char b0 = static_cast<unsigned char>(s[i]);
+  if (b0 < 0x80) { r.cp = b0; return r; }
+#if defined(PLUSSQIT_HAS_LIBUNISTRING)
+  ucs4_t uc = 0;
+  const int n = u8_mbtouc(&uc, reinterpret_cast<const std::uint8_t*>(s.data() + i), s.size() - i);
+  if (n > 0 && uc != 0xFFFD) { r.cp = uc; r.len = static_cast<std::size_t>(n); return r; }
+  if (n == 3 && uc == 0xFFFD && static_cast<unsigned char>(s[i]) == 0xEF) { r.cp = uc; r.len = 3; return r; }
+  r.valid = false;
+  return r;
+#else
+  std::size_t j = i;
+  std::uint32_t cp = 0;
+  if (!decode_utf8(s, j, cp)) { r.valid = false; return r; }
+  r.cp = cp; r.len = j - i;
+  return r;
+#endif
+}
+
+#if defined(PLUSSQIT_HAS_LIBUNISTRING)
+inline bool u_letter(std::uint32_t c) {
+  if (c < 0x80) return is_ascii_alpha(static_cast<unsigned char>(c));
+  return uc_is_general_category(c, UC_LETTER);
+}
+inline bool u_lower(std::uint32_t c) { return uc_is_property_lowercase(c); }
+inline bool u_upper(std::uint32_t c) { return uc_is_property_uppercase(c); }
+inline bool u_titlecase(std::uint32_t c) { return uc_is_general_category(c, UC_TITLECASE_LETTER); }
+inline bool u_space(std::uint32_t c) {
+  if (c < 0x80) return is_ascii_space(static_cast<unsigned char>(c));
+  return uc_is_property_white_space(c);
+}
+inline bool u_punct(std::uint32_t c) {
+  if (c < 0x80) return is_ascii_punct(static_cast<unsigned char>(c));
+  return uc_is_general_category(c, UC_PUNCTUATION);
+}
+inline bool u_symbol(std::uint32_t c) { return uc_is_general_category(c, UC_SYMBOL); }
+
+std::string u_map(std::uint8_t* (*fn)(const std::uint8_t*, std::size_t, const char*, uninorm_t, std::uint8_t*, std::size_t*),
+                  std::uint32_t cp) {
+  std::uint8_t in[4];
+  const int n = u8_uctomb(in, cp, 4);
+  if (n <= 0) return std::string();
+  std::size_t out_len = 0;
+  std::uint8_t* o = fn(in, static_cast<std::size_t>(n), nullptr, nullptr, nullptr, &out_len);
+  if (o == nullptr) return std::string(reinterpret_cast<const char*>(in), static_cast<std::size_t>(n));
+  std::string r(reinterpret_cast<const char*>(o), out_len);
+  std::free(o);
+  return r;
+}
+
+// Final-sigma rule used by the Unicode lower-casing: a capital sigma that
+// follows a cased letter and is not followed by one becomes the final form.
+bool sigma_is_final(std::string_view s, std::size_t at, std::size_t after) {
+  std::size_t j = at;
+  bool before = false;
+  while (j > 0) {
+    std::size_t k = j - 1;
+    while (k > 0 && (static_cast<unsigned char>(s[k]) & 0xC0) == 0x80) --k;
+    const Utf8Step st = utf8_step(s, k);
+    if (!st.valid) break;
+    if (uc_is_property_case_ignorable(st.cp)) { j = k; continue; }
+    before = uc_is_property_cased(st.cp);
+    break;
+  }
+  if (!before) return false;
+  j = after;
+  while (j < s.size()) {
+    const Utf8Step st = utf8_step(s, j);
+    if (!st.valid) break;
+    if (uc_is_property_case_ignorable(st.cp)) { j += st.len; continue; }
+    return !uc_is_property_cased(st.cp);
+  }
+  return true;
+}
+#else
+inline bool u_letter(std::uint32_t c) { return c < 0x80 && is_ascii_alpha(static_cast<unsigned char>(c)); }
+inline bool u_lower(std::uint32_t c) { return c < 0x80 && c >= 'a' && c <= 'z'; }
+inline bool u_upper(std::uint32_t c) { return c < 0x80 && c >= 'A' && c <= 'Z'; }
+inline bool u_titlecase(std::uint32_t) { return false; }
+inline bool u_space(std::uint32_t c) { return c < 0x80 && is_ascii_space(static_cast<unsigned char>(c)); }
+inline bool u_punct(std::uint32_t c) { return c < 0x80 && is_ascii_punct(static_cast<unsigned char>(c)); }
+inline bool u_symbol(std::uint32_t) { return false; }
+#endif
+
+inline bool u_cased(std::uint32_t c) { return u_lower(c) || u_upper(c) || u_titlecase(c); }
+
+template <class Keep>
+std::string filter_utf8(std::string_view s, Keep keep) {
+  std::string out;
+  out.reserve(s.size());
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    if (!st.valid || keep(st.cp)) out.append(s.substr(i, st.len));
+    i += st.len;
+  }
+  return out;
+}
+
+}  // namespace
+
+bool is_alpha_utf8(std::string_view s) {
+  if (s.empty()) return false;
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    if (!st.valid || !u_letter(st.cp)) return false;
+    i += st.len;
+  }
+  return true;
+}
+
+bool is_alnum_utf8(std::string_view s) {
+  if (s.empty()) return false;
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    if (!st.valid || !(u_letter(st.cp) || (st.cp < 0x80 && is_ascii_digit(static_cast<unsigned char>(st.cp))))) return false;
+    i += st.len;
+  }
+  return true;
+}
+
+bool contains_alpha_utf8(std::string_view s) {
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    if (st.valid && u_letter(st.cp)) return true;
+    i += st.len;
+  }
+  return false;
+}
+
+bool is_lower_utf8(std::string_view s) {
+  bool cased = false;
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    if (st.valid && u_cased(st.cp)) {
+      if (!u_lower(st.cp)) return false;
+      cased = true;
+    }
+    i += st.len;
+  }
+  return cased;
+}
+
+bool is_upper_utf8(std::string_view s) {
+  bool cased = false;
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    if (st.valid && u_cased(st.cp)) {
+      if (!u_upper(st.cp)) return false;
+      cased = true;
+    }
+    i += st.len;
+  }
+  return cased;
+}
+
+// A cased letter that is upper or title case must start a word and the rest
+// of the word must be lower case; digits belong to a word, anything else ends it.
+bool is_title_utf8(std::string_view s) {
+  bool in_word = false;
+  bool saw_cased = false;
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    i += st.len;
+    if (!st.valid) { in_word = false; continue; }
+    if (u_cased(st.cp)) {
+      if (!in_word) {
+        if (u_lower(st.cp)) return false;
+        in_word = true;
+        saw_cased = true;
+      } else if (!u_lower(st.cp)) {
+        return false;
+      }
+    } else if (st.cp < 0x80 && is_ascii_digit(static_cast<unsigned char>(st.cp))) {
+      in_word = true;
+    } else {
+      in_word = false;
+    }
+  }
+  return saw_cased;
+}
+
+std::string remove_letters_utf8(std::string_view s) {
+  return filter_utf8(s, [](std::uint32_t c) { return !u_letter(c); });
+}
+std::string keep_alpha_utf8(std::string_view s) {
+  return filter_utf8(s, [](std::uint32_t c) { return u_letter(c); });
+}
+std::string keep_alnum_utf8(std::string_view s) {
+  return filter_utf8(s, [](std::uint32_t c) {
+    return u_letter(c) || (c < 0x80 && is_ascii_digit(static_cast<unsigned char>(c)));
+  });
+}
+std::string remove_punctuation_utf8(std::string_view s) {
+  return filter_utf8(s, [](std::uint32_t c) { return !u_punct(c); });
+}
+// Symbols: ASCII punctuation and control bytes as before, plus the Unicode
+// punctuation, symbol (currency, maths, emoji) and C1 control characters.
+std::string remove_symbols_utf8(std::string_view s) {
+  return filter_utf8(s, [](std::uint32_t c) {
+    if (c < 0x80) return is_ascii_alnum(static_cast<unsigned char>(c)) || is_ascii_space(static_cast<unsigned char>(c));
+    if (c < 0xA0) return false;
+    return !(u_punct(c) || u_symbol(c));
+  });
+}
+
+std::string collapse_whitespace_utf8(std::string_view s) {
+  std::string out;
+  out.reserve(s.size());
+  bool in_ws = false;
+  bool emitted = false;
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    if (st.valid && u_space(st.cp)) {
+      in_ws = emitted;
+    } else {
+      if (in_ws) { out.push_back(' '); in_ws = false; }
+      out.append(s.substr(i, st.len));
+      emitted = true;
+    }
+    i += st.len;
+  }
+  return out;
+}
+
+std::size_t space_length_utf8(std::string_view s, std::size_t i) {
+  if (i >= s.size()) return 0;
+  const Utf8Step st = utf8_step(s, i);
+  return (st.valid && u_space(st.cp)) ? st.len : 0;
+}
+
+#if defined(PLUSSQIT_HAS_LIBUNISTRING)
+std::string swapcase_utf8(std::string_view s) {
+  std::string out;
+  out.reserve(s.size());
+  for (std::size_t i = 0; i < s.size();) {
+    const Utf8Step st = utf8_step(s, i);
+    if (!st.valid) { out.append(s.substr(i, st.len)); i += st.len; continue; }
+    if (u_lower(st.cp)) {
+      out += u_map(u8_toupper, st.cp);
+    } else if (u_upper(st.cp)) {
+      if (st.cp == 0x03A3) out += sigma_is_final(s, i, i + st.len) ? "\xCF\x82" : "\xCF\x83";
+      else out += u_map(u8_tolower, st.cp);
+    } else {
+      out.append(s.substr(i, st.len));
+    }
+    i += st.len;
+  }
+  return out;
+}
+
+// First character to title case, every other character to lower case.
+std::string capitalize_utf8(std::string_view s) {
+  if (s.empty()) return std::string();
+  const Utf8Step head = utf8_step(s, 0);
+  if (!head.valid) return std::string(s);
+  std::size_t lower_len = 0;
+  std::uint8_t* lw = u8_tolower(reinterpret_cast<const std::uint8_t*>(s.data()), s.size(), nullptr, nullptr, nullptr, &lower_len);
+  if (lw == nullptr) return std::string(s);
+  std::string lowered(reinterpret_cast<const char*>(lw), lower_len);
+  std::free(lw);
+  const std::string head_lower = u_map(u8_tolower, head.cp);
+  std::string out = u_map(u8_totitle, head.cp);
+  out.append(lowered, head_lower.size(), std::string::npos);
+  return out;
+}
+#else
+std::string swapcase_utf8(std::string_view s) { return swapcase_ascii(s); }
+std::string capitalize_utf8(std::string_view s) { return capitalize_ascii(s); }
+#endif
+
 } // namespace pluss::coden::native::cpu
 
 ::std::vector<::std::pair<::std::size_t, ::std::size_t>>
@@ -2193,4 +2580,5 @@ pluss::coden::native::cpu::split_delim_spans(::std::string_view s, ::std::string
     pos = p + delim.size();
   }
   return out;
+
 }

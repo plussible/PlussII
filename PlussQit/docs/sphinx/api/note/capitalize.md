@@ -13,7 +13,7 @@ Note Note::capitalize() const
 
 `capitalize()` returns a new `Note`, same shape as the input, with each cell
 "sentence-cased": the **first character** is uppercased in place and every
-following ASCII letter is lowercased. Use it to normalize a free-text field
+following letter is lowercased. Use it to normalize a free-text field
 to a single leading capital — a name, a short label, a one-line description.
 
 The transform acts on **position 0** regardless of what character is there. A leading space or digit is left
@@ -22,9 +22,11 @@ lowercased from the second character on. It does **not** search for the first
 letter — `"3rd place"` stays `"3rd place"`, not `"3Rd place"`. For "capital
 letter at the start of every word", use [`title`](title.md).
 
-The lower-casing of the tail is **ASCII-only**: a non-ASCII letter after
-position 0 is passed through unchanged. `capitalize()` changes case only, is
-idempotent, shape-preserving, and returns a fresh `Note`.
+Case mapping is Unicode-aware: the first character takes its title-case
+form (`ǆ` becomes `ǅ`, the ligature `ﬁ` becomes `Fi`), the tail is lowered
+with the full mappings (`É` becomes `é`, a final capital sigma becomes `ς`).
+`capitalize()` changes case only, is idempotent, shape-preserving, and
+returns a fresh `Note`.
 
 ## Example 1: A Batch
 
@@ -42,8 +44,7 @@ Note(shape=[4], dim=1, numel=4, encoding=utf8)
 ```
 
 `3rd place` is unchanged (position 0 is a digit); `café MODE` →
-`Café mode` (the `é` after position 0 is passed through, the ASCII tail is
-lowercased).
+`Café mode` (the tail is lowercased).
 
 ## Example 2: A Scalar
 

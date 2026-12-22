@@ -17,14 +17,16 @@ interior run of one or more whitespace characters replaced by a **single
 space**. It is the one-call "tidy the spacing" step for text pulled from
 HTML, PDFs, wrapped source, or copy-paste.
 
-Whitespace is the ASCII set space, `\t`, `\n`, `\r`, `\f`, `\v`. A tab
-becomes a space; a run of blank lines becomes a single space, so multi-line
+Whitespace is the Unicode White_Space set (the ASCII space, `\t`, `\n`,
+`\r`, `\f`, `\v`, the non-breaking space, the en and em spaces, the
+ideographic space and the other Unicode spaces). A tab or a non-breaking
+space becomes a space; a run of blank lines becomes a single space, so multi-line
 content is flattened to one line — use [`collapse_newlines`](collapse_newlines.md)
 instead when line breaks must survive, or [`dedent`](dedent.md) to strip only
 common indentation.
 
-`collapse_whitespace` changes only spacing — no letters, punctuation, or
-non-ASCII are touched. It is shape-preserving, cell-independent, and returns
+`collapse_whitespace` changes only spacing — no letters or punctuation
+are touched. It is shape-preserving, cell-independent, and returns
 a fresh `Note`.
 
 ## Example 1: A Batch

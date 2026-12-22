@@ -12,17 +12,21 @@ Note Note::is_alpha() const
 ## Test Whether Every Character In A Cell Is A Letter
 
 `is_alpha()` reports, for each cell, whether the cell is **non-empty and
-every byte is an ASCII letter** (`A`–`Z`, `a`–`z`). It is one of the
+every character is a Unicode letter** (general category L: Latin with accents, Greek, Cyrillic, Hebrew, Arabic, CJK, Hangul). It is one of the
 character-property predicates, for validating that a field contains only the
 class of characters you expect before parsing or storing it.
 
 ### Scope
 
-The check is **ASCII-only**: it uses byte-level classification, so an
-accented letter (`é`, `ü`) or a non-Latin letter causes the cell to fail
-even though a human would call it alphabetic. If your data has non-ASCII
-letters, transliterate first ([`to_ascii`](../../note_api_reference.md)), or
-use a regex predicate with an explicit class.
+Letters are classified by the Unicode general category, so `"straße"`,
+`"Ångström"` and `"日本語"` pass. Combining marks, digits, spaces and
+punctuation are not letters, so a decomposed `"cafe\u0301"` fails until
+it is composed ([`to_nfc`](to_nfc.md)). Bytes that are not valid UTF-8 are
+never letters.
+
+To accept ASCII letters only, test [`is_ascii`](is_ascii.md) as well:
+`n.is_alpha()` is true for `"café"`, and a cell passes the ASCII-only test
+when both `is_alpha()` and `is_ascii()` are true.
 
 ### Return value
 
@@ -34,7 +38,7 @@ Use `bools()` for a borrowed contiguous host view.
 
 ```cpp
 const auto n = pluss::make_note(
-    {"abc", "ABC", "Abc", "abc123", "123", "", "a b", "café"});
+    {"abc", "ABC", "Abc", "abc123", "123", "", "a b", "café", "日本"});
 const auto mask = n.is_alpha();
 std::cout << "[";
 for (std::size_t i = 0; i < mask.bools().size(); ++i)
@@ -45,11 +49,12 @@ std::cout << "]\n";
 ### Output
 
 ```text
-[1, 1, 1, 0, 0, 0, 0, 0]
+[1, 1, 1, 0, 0, 0, 0, 1, 1]
 ```
 
 `"abc123"` has digits, `"123"` has no letters, the empty and space cells have
-none, `"a b"` has a space, and `"café"` has the non-ASCII `é` — all `0`.
+none, and `"a b"` has a space — all `0`. `"café"` and `"日本"` are all letters,
+so they are `1`.
 
 ## See Also
 
