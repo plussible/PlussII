@@ -541,3 +541,45 @@ kind = "function"
 family = "natsci/biology/population/community"
 page = "api/natsci/biology/population/community/singular_strategy.md"
 summary = "Find a singular strategy by Newton's method on the selection gradient."
+
+[[family]]
+path = "natsci/biology/population/count_pva"
+page = "api/natsci/biology/population/count_pva.md"
+title = "Count-based viability analysis"
+maxdepth = 2
+children = ["count_pva/to_grid", "count_pva/loglik", "count_pva/fit", "count_pva/extinction_risk", "count_pva/ultimate_extinction_risk"]
+
+[[symbol]]
+qualname = "pva::to_grid"
+kind = "function"
+family = "natsci/biology/population/count_pva"
+page = "api/natsci/biology/population/count_pva/to_grid.md"
+summary = "Place census counts taken at irregular times on a regular grid, with missing years as NaN."
+
+[[symbol]]
+qualname = "pva::loglik"
+kind = "function"
+family = "natsci/biology/population/count_pva"
+page = "api/natsci/biology/population/count_pva/loglik.md"
+summary = "The exact log-likelihood of a census series under the diffusion model with observation error."
+
+[[symbol]]
+qualname = "pva::fit"
+kind = "function"
+family = "natsci/biology/population/count_pva"
+page = "api/natsci/biology/population/count_pva/fit.md"
+summary = "Fit the drift, process variance and observation variance of a census series by maximum likelihood."
+
+[[symbol]]
+qualname = "pva::extinction_risk"
+kind = "function"
+family = "natsci/biology/population/count_pva"
+page = "api/natsci/biology/population/count_pva/extinction_risk.md"
+summary = "The probability that the population falls to a threshold within each of several horizons."
+
+[[symbol]]
+qualname = "pva::ultimate_extinction_risk"
+kind = "function"
+family = "natsci/biology/population/count_pva"
+page = "api/natsci/biology/population/count_pva/ultimate_extinction_risk.md"
+summary = "The probability that the population ever falls to a threshold."
