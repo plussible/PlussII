@@ -71,7 +71,7 @@ path = "natsci/biology/biomechanics/hemodynamics"
 page = "api/natsci/biology/biomechanics/hemodynamics.md"
 title = "Haemodynamics"
 maxdepth = 2
-children = ["hemodynamics/windkessel2_impedance", "hemodynamics/windkessel3_impedance", "hemodynamics/windkessel_capacitor_step", "hemodynamics/poiseuille_resistance", "hemodynamics/womersley_number"]
+children = ["hemodynamics/windkessel2_impedance", "hemodynamics/windkessel3_impedance", "hemodynamics/windkessel_capacitor_step", "hemodynamics/poiseuille_resistance", "hemodynamics/womersley_number", "hemodynamics/womersley_flow", "hemodynamics/womersley_velocity", "hemodynamics/womersley_wall_shear", "hemodynamics/bessel_j01", "hemodynamics/moens_korteweg", "hemodynamics/bramwell_hill"]
 
 [[symbol]]
 qualname = "hemo::windkessel2_impedance"
@@ -107,6 +107,48 @@ kind = "function"
 family = "natsci/biology/biomechanics/hemodynamics"
 page = "api/natsci/biology/biomechanics/hemodynamics/womersley_number.md"
 summary = "The Womersley number: the ratio of unsteady inertia to viscous forces in oscillating tube flow."
+
+[[symbol]]
+qualname = "hemo::womersley_flow"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/womersley_flow.md"
+summary = "The complex flow amplitude of Womersley oscillating flow in a rigid tube."
+
+[[symbol]]
+qualname = "hemo::womersley_velocity"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/womersley_velocity.md"
+summary = "The complex amplitude of the axial velocity at a relative radius in Womersley flow."
+
+[[symbol]]
+qualname = "hemo::womersley_wall_shear"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/womersley_wall_shear.md"
+summary = "The complex wall shear stress amplitude in Womersley flow."
+
+[[symbol]]
+qualname = "hemo::bessel_j01"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/bessel_j01.md"
+summary = "The Bessel functions `J0` and `J1` of complex argument."
+
+[[symbol]]
+qualname = "hemo::moens_korteweg"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/moens_korteweg.md"
+summary = "The pulse-wave speed of a thin elastic tube."
+
+[[symbol]]
+qualname = "hemo::bramwell_hill"
+kind = "function"
+family = "natsci/biology/biomechanics/hemodynamics"
+page = "api/natsci/biology/biomechanics/hemodynamics/bramwell_hill.md"
+summary = "The pulse-wave speed from the measured compliance of a vessel."
 
 [[family]]
 path = "natsci/biology/population/growth"

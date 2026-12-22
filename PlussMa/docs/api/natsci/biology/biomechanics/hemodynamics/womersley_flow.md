@@ -162,3 +162,16 @@ pi R^2 A                     = 0.0196349541
 - [`hemo::womersley_number`](womersley_number.md) gives `alpha`.
 - [`hemo::womersley_wall_shear`](womersley_wall_shear.md) gives the wall shear that balances this flow.
 - [`hemo::poiseuille_resistance`](poiseuille_resistance.md) is the steady limit.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="womersley_number.html">
+    <span class="label">Previous</span>
+    <span class="title">womersley_number</span>
+  </a>
+  <a class="next-link" href="womersley_velocity.html">
+    <span class="label">Next</span>
+    <span class="title">womersley_velocity</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

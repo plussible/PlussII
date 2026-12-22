@@ -140,3 +140,16 @@ J0'(z) by central difference : Re = [-0.66006938]  Im = [-0.10240696]
 ## See Also
 
 - [`hemo::womersley_velocity`](womersley_velocity.md), [`hemo::womersley_flow`](womersley_flow.md) and [`hemo::womersley_wall_shear`](womersley_wall_shear.md) are built on it.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="womersley_wall_shear.html">
+    <span class="label">Previous</span>
+    <span class="title">womersley_wall_shear</span>
+  </a>
+  <a class="next-link" href="moens_korteweg.html">
+    <span class="label">Next</span>
+    <span class="title">moens_korteweg</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

@@ -141,3 +141,16 @@ c0 (m/s) = [4.758, 9.214, 13.736]
 ## See Also
 
 - [`hemo::bramwell_hill`](bramwell_hill.md) gives the speed from a measured area-pressure relation instead of wall properties.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="bessel_j01.html">
+    <span class="label">Previous</span>
+    <span class="title">bessel_j01</span>
+  </a>
+  <a class="next-link" href="bramwell_hill.html">
+    <span class="label">Next</span>
+    <span class="title">bramwell_hill</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

@@ -159,3 +159,16 @@ alpha    = [15.4228, 18.8890, 24.3856]
 
 - [`hemo::womersley_flow`](womersley_flow.md) is the flow this stress balances.
 - [`hemo::womersley_velocity`](womersley_velocity.md) gives the profile whose wall slope this is.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="womersley_velocity.html">
+    <span class="label">Previous</span>
+    <span class="title">womersley_velocity</span>
+  </a>
+  <a class="next-link" href="bessel_j01.html">
+    <span class="label">Next</span>
+    <span class="title">bessel_j01</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

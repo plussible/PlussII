@@ -157,3 +157,16 @@ alpha      = [1.000e-01, 1.000e+00, 3.000e+00, 1.000e+01, 3.000e+01]
 - [`hemo::womersley_flow`](womersley_flow.md) integrates this profile over the cross-section.
 - [`hemo::womersley_number`](womersley_number.md) gives `alpha`.
 - [`hemo::bessel_j01`](bessel_j01.md) evaluates the Bessel functions inside.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="womersley_flow.html">
+    <span class="label">Previous</span>
+    <span class="title">womersley_flow</span>
+  </a>
+  <a class="next-link" href="womersley_wall_shear.html">
+    <span class="label">Next</span>
+    <span class="title">womersley_wall_shear</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

@@ -137,3 +137,12 @@ c     = [3.400, 4.808, 6.799] m/s
 ## See Also
 
 - [`hemo::moens_korteweg`](moens_korteweg.md) gives the same speed from wall properties.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="moens_korteweg.html">
+    <span class="label">Previous</span>
+    <span class="title">moens_korteweg</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

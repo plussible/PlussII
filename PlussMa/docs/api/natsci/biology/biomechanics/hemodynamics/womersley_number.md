@@ -146,5 +146,9 @@ alpha / alpha(1) = [1.0000, 2.0000, 4.0000]
     <span class="label">Previous</span>
     <span class="title">poiseuille_resistance</span>
   </a>
+  <a class="next-link" href="womersley_flow.html">
+    <span class="label">Next</span>
+    <span class="title">womersley_flow</span>
+  </a>
 </div>
 <!-- apiref:nav:end -->
