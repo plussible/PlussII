@@ -142,3 +142,52 @@ kind = "function"
 family = "natsci/biology/population/growth"
 page = "api/natsci/biology/population/growth/theta_logistic_rate.md"
 summary = "The growth rate `dn/dt` of the theta-logistic model, `r n (1 - (n/K)^theta)`."
+
+[[family]]
+path = "natsci/biology/population/maps"
+page = "api/natsci/biology/population/maps.md"
+title = "Population maps"
+maxdepth = 2
+children = ["maps/iterate", "maps/attractor", "maps/lyapunov", "maps/detect_period", "maps/periodic_point", "maps/superstable_parameter"]
+
+[[symbol]]
+qualname = "maps::iterate"
+kind = "function"
+family = "natsci/biology/population/maps"
+page = "api/natsci/biology/population/maps/iterate.md"
+summary = "Advance a population map a fixed number of steps."
+
+[[symbol]]
+qualname = "maps::attractor"
+kind = "function"
+family = "natsci/biology/population/maps"
+page = "api/natsci/biology/population/maps/attractor.md"
+summary = "Sample the long-run states of a population map after a burn-in."
+
+[[symbol]]
+qualname = "maps::lyapunov"
+kind = "function"
+family = "natsci/biology/population/maps"
+page = "api/natsci/biology/population/maps/lyapunov.md"
+summary = "The Lyapunov exponent of a population map along its orbit."
+
+[[symbol]]
+qualname = "maps::detect_period"
+kind = "function"
+family = "natsci/biology/population/maps"
+page = "api/natsci/biology/population/maps/detect_period.md"
+summary = "The period of the cycle in a sampled attractor."
+
+[[symbol]]
+qualname = "maps::periodic_point"
+kind = "function"
+family = "natsci/biology/population/maps"
+page = "api/natsci/biology/population/maps/periodic_point.md"
+summary = "Find a point of a period-`p` cycle by Newton's method and the cycle's stability multiplier."
+
+[[symbol]]
+qualname = "maps::superstable_parameter"
+kind = "function"
+family = "natsci/biology/population/maps"
+page = "api/natsci/biology/population/maps/superstable_parameter.md"
+summary = "Find the parameter at which a map has a superstable cycle of a given period."

@@ -15,6 +15,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Delay models](natsci/biology/population/delay.md) | Delayed logistic and blowfly growth, exact stability of linear delay equations, and a delay-equation integrator |
 | [Haemodynamics](natsci/biology/biomechanics/hemodynamics.md) | Arterial haemodynamics: lumped Windkessel loads, steady and pulsatile flow in a tube, Bessel functions of complex argument and pulse-wave speed |
 | [Growth laws](natsci/biology/population/growth.md) | Single-species growth laws: unlimited exponential growth, logistic and Gompertz growth to a carrying capacity, and the theta-logistic rate |
+| [Population maps](natsci/biology/population/maps.md) | Discrete-time population maps `x_{t+1} = f(x_t)` and their dynamics: iteration, attractor samples for bifurcation diagrams, Lyapunov exponents, cycle detection, periodic points with their multipliers, and superstable parameters of the period-doubling cascade |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -25,4 +26,5 @@ The reference is being expanded family by family; the user guide covers the rest
 natsci/biology/population/delay
 natsci/biology/biomechanics/hemodynamics
 natsci/biology/population/growth
+natsci/biology/population/maps
 ```
