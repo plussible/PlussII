@@ -1,0 +1,65 @@
+#include "../tools/pluss_cli/letpp.h"
+#include <iostream>
+
+using pluss_cli::letpp::translate;
+
+int main() {
+  for (const auto* bad : {"let a, b = x,y,z;", "let a,b = {x};", "let a = x, a = y;",
+                          "let one,one = f();", "let a = ;", "let [x = f();",
+                          "let [a,b] = f();", "let [a,b] = {x,y};", "let [only] = f();",
+                          "let f() { return x,; }", "let g() { return x,,y; }",
+                          "let h() { return x,y }", "let x = /*", "let x = \"open",
+                          "let f() { return R\"(broken; }", "let x = a);", "let = 2;"}) {
+    try {
+      translate(std::string("// comment\n") + bad, "bad.pls");
+    } catch (const std::runtime_error& error) {
+      if (std::string_view(error.what()).starts_with("bad.pls:2:")) continue;
+      std::cerr << error.what() << '\n';
+      return 1;
+    }
+    std::cerr << "unexpected success for " << bad << '\n';
+    return 2;
+  }
+  const std::string opaque = R"test(// let nope;
+#define FOO let nope
+/* let x = x; */
+const char* s = R"tag(let x = y;)tag";
+const auto c = '}';
+const char* t = "return a, b;";)test";
+  if (!translate(opaque, "opaque.pls").ends_with(opaque)) return 3;
+  const auto result = translate(R"test(auto native() { return x, y; }
+const let f(const let& x, let... args) noexcept {
+    auto inner = []() { return x, y; };
+    if (flag) { return (x, y); }
+    return f(x, y), g({1, 2});
+})test", "mixed.pls");
+  for (auto text : {"auto native() { return x, y; }", "[]() { return x, y; }",
+                    "return (x, y);", "return std::tuple{f(x, y), g({1, 2})};",
+                    "const ::letpp::Result auto f(const ::letpp::Payload auto& x, ::letpp::Payload auto... args)"}) {
+    if (result.find(text) == std::string::npos) {
+      std::cerr << "missing " << text << '\n';
+      return 4;
+    }
+  }
+  const auto members = translate(
+      "struct Stats { let evaluate(const let& x) const & noexcept { return x.mean(), x.sum(); } };",
+      "members.pls");
+  if (members.find("return std::tuple{x.mean(), x.sum()};") == std::string::npos) return 6;
+  const auto record = translate(
+      "class Stats { public: let scores = f(); let summary() const; }; "
+      "inline let Stats::summary() const { let avg = scores.mean(); return avg, scores.sum(); }",
+      "Stats.h");
+  for (auto fragment : {"::letpp::Field<decltype(f())> scores = f();",
+                        "inline ::letpp::Result auto Stats::summary() const",
+                        "const ::letpp::Payload auto avg", "return std::tuple{avg, scores.sum()}"})
+    if (record.find(fragment) == std::string::npos) return 7;
+  const auto chain = translate("let x = y = z = make_once();", "chain.pls");
+  const auto shadow = translate("let grades, weights = grades(scores);", "grades.pls");
+  if (shadow.find("const auto pls_result_0 = grades(scores); const auto& [grades, weights] = pls_result_0;") == std::string::npos) return 8;
+  if (translate("let a,b = lookup(x);", "plain.pls").find("const auto [a, b] = lookup(x);") == std::string::npos) return 9;
+  const std::string native = "auto [a,b] = f();";
+  if (!translate(native, "native.pls").ends_with(native)) return 10;
+  if (translate("let _,_,x = f();", "discard.pls").find("pls_discard_") == std::string::npos) return 11;
+  if (chain.find("make_once()") == std::string::npos || chain.find("make_once()") != chain.rfind("make_once()")) return 5;
+  return 0;
+}

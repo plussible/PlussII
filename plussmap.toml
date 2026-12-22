@@ -1044,6 +1044,12 @@ sources = ["PlussTils/tools/pluss_cli/main.cpp", "PlussTils/src/doc/doc.cpp"]
 include = ["${gen}", "${gen}/pluss/tils", "PlussQit/include"]
 needs = ["doc_index"]
 
+[target.pluss_let_frontend_tests]
+type = "test"
+sources = ["PlussTils/test/let_frontend_tests.cpp"]
+pch = "none"
+
+
 [target.pluss_ask_native_tests]
 type = "test"
 sources = ["PlussTils/test/ask_native_tests.cpp"]

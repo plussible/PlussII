@@ -11,6 +11,6 @@ namespace tils = pluss::tils;
 int main() {
   // let binds a core payload. The binding is read-only, and reading the payload gives the same numbers.
   tils::let values = pluss::make_series(std::vector<double>{1.0, 2.0, 3.0}, {3});
-  std::cout << "bound count: " << values.get().numel() << '\n';
+  std::cout << "bound count: " << values.numel() << '\n';
   return 0;
 }

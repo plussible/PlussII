@@ -16,6 +16,7 @@
 #include <thread>
 
 #include "native_build.h"
+#include "letpp.h"
 #include "project_file.h"
 
 namespace pluss_cli::project {
@@ -890,8 +891,13 @@ class Planner {
       }
       const bool with_header = header && !is_c && !is_objc && !is_cuda;
       if (with_header) command.insert(command.end(), {"-Winvalid-pch", "-include", header->include.string()});
-      commands_.emplace_back(source.string(), command);
-      commands_.back().second.insert(commands_.back().second.end(), {"-c", source.string(), "-o", object.string()});
+      fs::path input = source;
+      if (letpp::is_source(source)) {
+        input = gen_ / "pls" / target.name / (object.stem().string() + ".cpp");
+        command.insert(command.end(), {"-iquote", source.parent_path().string()});
+      }
+      commands_.emplace_back(input.string(), command);
+      commands_.back().second.insert(commands_.back().second.end(), {"-c", input.string(), "-o", object.string()});
 
       std::string identity = options_.compiler_version + (needs.pluss ? sdk().stamp : std::string()) + (is_cuda ? cuda_version_ : std::string());
       for (const auto& word : command) identity += "\n" + word;
@@ -903,8 +909,16 @@ class Planner {
       step.after = generated;
       if (with_header) step.after.push_back(header->step);
       step.seconds = 2.0 + static_cast<double>(fs::file_size(source, ec)) / 20000.0 * (ec ? 0.0 : 1.0);
-      step.work = [this, command, source, object, identity, header = with_header ? header->built : fs::path{}, user = &target, includes](
+      step.work = [this, command, source, input, shown, object, identity, header = with_header ? header->built : fs::path{}, user = &target, includes](
                       bool& did, std::string& output) {
+        if (source != input) {
+          try {
+            letpp::generate(source, input, (shown.empty() ? source : shown).generic_string());
+          } catch (const std::exception& error) {
+            output = std::string(error.what()) + "\n";
+            return false;
+          }
+        }
         const std::string how = digest(identity + (header.empty() ? std::string() : records_.digest_of(Records::key_of(header).string())));
         const fs::path how_file = fs::path(object.string() + ".how");
         if (text_of(how_file) == how && records_.current(object)) return true;
@@ -914,7 +928,7 @@ class Planner {
         const fs::path listed = fs::path(object.string() + ".d");
         const fs::path staged = fs::path(object.string() + ".tmp.o");  // nvcc wants an object's name to end as one
         std::vector<std::string> full = command;
-        full.insert(full.end(), {"-MD", "-MF", listed.string(), "-c", source.string(), "-o", staged.string()});
+        full.insert(full.end(), {"-MD", "-MF", listed.string(), "-c", input.string(), "-o", staged.string()});
         if (options_.verbose) say(full);
         const auto started = Records::start(object);
         const ToolResult done = options_.run(full);
@@ -929,7 +943,7 @@ class Planner {
         fs::rename(staged, object, failed);
         if (failed) return false;
         records_.forget(object.string());
-        records_.remember(object, source, native::dependencies_in(text_of(listed)), started);
+        records_.remember(object, input, native::dependencies_in(text_of(listed)), started);
         std::ofstream(how_file, std::ios::trunc) << how;
         return true;
       };

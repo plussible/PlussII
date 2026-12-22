@@ -9,8 +9,8 @@ the name point at another value. The two do not depend on each other.
 
 - [`flow` and `FlowBox`](../core-flow.md): the box, its value and
   unwrap accessors, `then` and `transform`, `tap`, `into`, and `as`.
-- [`let`](../core-let.md): the binding, its read-only access, `map`, `peek`,
-  `unwrap`, the payload trait, and the opt-in for new payload types.
+- [`let`](../core-let.md) covers immutable bindings, native methods and
+  declaration metadata through `inspect(binding)`.
 
 For a guide with worked programs, see
 [Values in pipelines: flow and let](../../manual/tils-suppose-let.md).

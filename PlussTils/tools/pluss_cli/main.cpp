@@ -432,7 +432,7 @@ bool is_source(std::string_view arg) {
   if (dot == std::string_view::npos) return false;
   std::string ext(arg.substr(dot));
   std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-  return ext == ".cpp" || ext == ".cc" || ext == ".cxx";
+  return ext == ".cpp" || ext == ".cc" || ext == ".cxx" || ext == ".pls";
 }
 
 // ---- run: one shared project per download, so every program reuses one precompiled header -------
@@ -772,7 +772,7 @@ std::optional<BuildRequest> read_request(const std::string& command, const std::
     }
   }
   if (request.sources.empty()) {
-    std::cerr << "pluss " << command << ": give a .cpp file, for example: pluss " << command << " hello.cpp\n";
+    std::cerr << "pluss " << command << ": give a .cpp or .pls file, for example: pluss " << command << " hello.cpp\n";
     return std::nullopt;
   }
   for (const auto& source : request.sources) {
@@ -892,6 +892,17 @@ std::vector<Built> build_native(const fs::path& prefix, const std::vector<BuildR
     program.id = hash_hex(slashes(request.sources.front()));
     program.stem = request.sources.front().stem().string();
     program.sources = request.sources;
+    for (auto& source : program.sources) {
+      if (!pluss_cli::letpp::is_source(source)) continue;
+      const auto generated = work / "gen" / (source.stem().string() + "-" + hash_hex(slashes(source)) + ".cpp");
+      try {
+        pluss_cli::letpp::generate(source, generated, slashes(source));
+      } catch (const std::exception& error) {
+        built[programs.size()] = {.stage = "translate", .output = std::string(error.what()) + "\n"};
+        return built;
+      }
+      source = generated;
+    }
     const auto dirs = program_include_dirs(request.sources.front());
     program.include_dirs.assign(program.sources.size(), dirs);
     programs.push_back(std::move(program));

@@ -151,6 +151,11 @@ if(BUILD_TESTING)
     target_compile_features(plusstils_suppose_reasoning_tests PRIVATE cxx_std_20)
     add_test(NAME plusstils_suppose_reasoning COMMAND plusstils_suppose_reasoning_tests)
 
+    add_executable(plusstils_let_tests test/let_tests.cpp)
+    target_link_libraries(plusstils_let_tests PRIVATE PlussTils)
+    target_compile_features(plusstils_let_tests PRIVATE cxx_std_20)
+    add_test(NAME plusstils_let COMMAND plusstils_let_tests)
+
     add_executable(plusstils_suppose_tests
         ${CMAKE_CURRENT_SOURCE_DIR}/test/suppose_tests.cpp
     )

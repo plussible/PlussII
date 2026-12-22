@@ -1,33 +1,18 @@
 #pragma once
 
-// `let` -- an immutable binding for Pluss core value types, deliberately opt-in.
+// Include <pluss/tils/let.h> or <pluss/tils.h>.
+//   let scores = pluss::make_series({34.55, 79.24, 94.23});
+// Define PLUSSTILS_NO_GLOBAL_LET before including Pluss headers to use
+// only pluss::tils::let.
 //
-//   #include <pluss/tils/let.h>
-//   pluss::tils::let s1 = pluss::make_series({1.0, 2.0, 3.0});
-//   pluss::tils::let n1 = pluss::note::make({"a", "b"});
-//
-// This header is NOT pulled in by <pluss/tils.h>; including it opts into the
-// utility without injecting a name into the global namespace.
-//
-// Semantics (vs plain `auto`):
-//   * The binding cannot be rebound: `s1 = other;` does not compile.
-//   * Access to the payload is const-only (`get()` / `*` / `->` yield `const T`).
-//     Note: Pluss core types follow Torch handle semantics -- their in-place
-//     `_`-suffixed ops are `const` methods -- so `let` stops rebinding and
-//     mutable-reference escape, but not `s1->mul_(x)` on the type's own const
-//     mutators. Take an independent copy first (`s1.get().clone()`) if that
-//     matters. `std::move(s1).unwrap()` moves the payload out and spends the
-//     binding.
-//   * Transparent where a `const T&` (or a by-value `T`) is expected, via an
-//     implicit conversion, so `f(s1)` still works for `f(const Series&)` /
-//     `f(Series)` but not for `f(Series&)`.
-//   * `s1.map(fn)` stays in `let` when `fn`'s result is itself a payload type,
-//     otherwise yields the bare value.
-//
-// Payloads are cheap handles (shared impl), so `let` always owns its value; a
-// copy is a refcount bump, not a deep copy.
+// Bindings cannot be reassigned. Operations that can expose mutable handles
+// use snapshots. Keep *binding in a local variable before borrowing a view.
 
-#include <functional>
+#include <cstdint>
+#include <initializer_list>
+#include <iostream>
+#include <source_location>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -38,82 +23,190 @@
 
 namespace pluss::tils {
 
-// ---- extension point -------------------------------------------------------
-// Opt a type in by specializing this to `true`. No need to open any `detail`
-// namespace; downstream code can add its own specializations.
-template <class T>
-inline constexpr bool enable_let = false;
-
-template <> inline constexpr bool enable_let<::pluss::Series> = true;
-template <> inline constexpr bool enable_let<::pluss::Note> = true;
-template <> inline constexpr bool enable_let<::pluss::codeh::Timeline> = true;
-template <> inline constexpr bool enable_let<::pluss::codeh::Duration> = true;
-template <> inline constexpr bool enable_let<::pluss::codev::Queue> = true;
-
+// Only these five Pluss types participate in deduction.
 template <class T>
 concept let_payload =
-    std::is_object_v<std::remove_cvref_t<T>> && enable_let<std::remove_cvref_t<T>>;
+    std::is_same_v<std::remove_cvref_t<T>, ::pluss::Series> ||
+    std::is_same_v<std::remove_cvref_t<T>, ::pluss::Note> ||
+    std::is_same_v<std::remove_cvref_t<T>, ::pluss::Timeline> ||
+    std::is_same_v<std::remove_cvref_t<T>, ::pluss::Duration> ||
+    std::is_same_v<std::remove_cvref_t<T>, ::pluss::Queue>;
 
-// ---- let ------------------------------------------------------------------
+// Retain the existing query for callers. Specializations cannot widen let_payload.
+template <class T>
+inline constexpr bool enable_let = let_payload<T>;
+
+namespace detail {
+// A const handle can still be copied into a writable alias. Isolate both
+// incoming values (including temporaries that are views) and outgoing reads.
+template <let_payload V>
+V let_snapshot(const V& value) {
+  if (!value.defined()) return value;
+  if constexpr (std::is_same_v<V, ::pluss::Series>) {
+    return value.clone();
+  } else if constexpr (std::is_same_v<V, ::pluss::Timeline>) {
+    auto result = value;
+    result.unsafe_ticks() = value.unsafe_ticks().clone();
+    return result;
+  } else if constexpr (std::is_same_v<V, ::pluss::Duration>) {
+    // A Duration can have been built from a shared nanoseconds Series.
+    return ::pluss::codeh::ops_internal::duration_from_nanos(
+        ::pluss::codeh::detail::impl_to_nanos_flat(value), value.sizes().vec());
+  } else if constexpr (std::is_same_v<V, ::pluss::Queue>) {
+    return value.visit([](const auto& item) -> V { return let_snapshot(item); });
+  } else {
+    // Note lanes are immutable. Operations that change a Note replace its handle.
+    static_assert(std::is_same_v<V, ::pluss::Note>);
+    return value;
+  }
+}
+
+template <class V>
+constexpr std::string_view let_type_name() {
+  if constexpr (std::is_same_v<V, ::pluss::Series>) return "pluss::Series";
+  if constexpr (std::is_same_v<V, ::pluss::Note>) return "pluss::Note";
+  if constexpr (std::is_same_v<V, ::pluss::Timeline>) return "pluss::Timeline";
+  if constexpr (std::is_same_v<V, ::pluss::Duration>) return "pluss::Duration";
+  if constexpr (std::is_same_v<V, ::pluss::Queue>) return "pluss::Queue";
+}
+}  // namespace detail
+
+template <let_payload T> class let;
+
+template <let_payload T>
+void inspect(const let<T>& binding, std::ostream& out = std::cout);
+
 template <let_payload T>
 class let {
   using V = std::remove_cvref_t<T>;
-  V v_;
+  V value_;
+  std::source_location origin_;
+  bool moved_ = false;
+
+  const V read_snapshot() const { return detail::let_snapshot(value_); }
 
  public:
   using value_type = V;
 
-  // Bind by copying or moving the payload in.
-  let(const V& value) : v_(value) {}
-  let(V&& value) noexcept(std::is_nothrow_move_constructible_v<V>)
-      : v_(std::move(value)) {}
+  let(const V& value, std::source_location origin = std::source_location::current())
+      : value_(detail::let_snapshot(value)), origin_(origin) {}
 
-  // A `let` is copyable/movable as a whole (binding a fresh `let` is fine) ...
-  let(const let&) = default;
-  let(let&&) noexcept = default;
-  ~let() = default;
+  // Default arguments capture the caller even for copy and move construction.
+  let(const let& other, std::source_location origin = std::source_location::current())
+      : value_(other.read_snapshot()), origin_(origin) {}
+  let(let&& other, std::source_location origin = std::source_location::current())
+      noexcept(std::is_nothrow_move_constructible_v<V>)
+      : value_(std::move(other.value_)), origin_(origin),
+        moved_(std::exchange(other.moved_, true)) {}
 
-  // ... but the binding itself can never be reassigned.
+  // The binding itself cannot be reassigned.
   let& operator=(const let&) = delete;
   let& operator=(let&&) = delete;
 
-  // Read-only access to the payload.
-  const V& get() const noexcept { return v_; }
-  const V& operator*() const noexcept { return v_; }
-  const V* operator->() const noexcept { return &v_; }
-  operator const V&() const noexcept { return v_; }  // NOLINT(google-explicit-constructor)
+  [[nodiscard]] const V operator*() const { return read_snapshot(); }
+  operator V() const { return read_snapshot(); }
 
-  // Consume the binding: move the payload out. After this the `let` is spent.
-  [[nodiscard]] V unwrap() && noexcept(std::is_nothrow_move_constructible_v<V>) {
-    return std::move(v_);
-  }
-  // For a mutable / independent payload, go through `get()` explicitly and use
-  // the payload's own facilities, e.g. `x.get().clone()` for a deep copy vs
-  // `x.get()` for a shared-storage handle. `let` does not guess which you want.
+ private:
+  struct arrow_snapshot {
+    V value;
+    const V* operator->() const noexcept { return &value; }
+  };
 
-  // Pipeline: stay in `let` when the result is itself a payload, else drop to
-  // the bare value.
-  template <class F>
-  [[nodiscard]] auto map(F&& fn) const& {
-    using U = std::remove_cvref_t<std::invoke_result_t<F&&, const V&>>;
-    if constexpr (let_payload<U>) {
-      return let<U>(std::invoke(std::forward<F>(fn), v_));
-    } else {
-      return std::invoke(std::forward<F>(fn), v_);
-    }
-  }
+ public:
+  [[nodiscard]] arrow_snapshot operator->() const { return {read_snapshot()}; }
 
-  template <class F>
-  const let& peek(F&& fn) const& {
-    std::invoke(std::forward<F>(fn), v_);
-    return *this;
+  // Read metadata directly without handing out a mutable payload handle.
+#define PLUSS_TILS_LET_METADATA(name)                                      \
+  template <class... A>                                                    \
+    requires requires(const V& v, A&&... a) { v.name(std::forward<A>(a)...); } \
+  [[nodiscard]] auto name(A&&... args) const {                             \
+    return value_.name(std::forward<A>(args)...);                       \
   }
+  PLUSS_TILS_LET_METADATA(defined)
+  PLUSS_TILS_LET_METADATA(dim)
+  PLUSS_TILS_LET_METADATA(numel)
+  PLUSS_TILS_LET_METADATA(size)
+  PLUSS_TILS_LET_METADATA(dtype)
+  PLUSS_TILS_LET_METADATA(scalar_type)
+  PLUSS_TILS_LET_METADATA(platform)
+  PLUSS_TILS_LET_METADATA(is_contiguous)
+  PLUSS_TILS_LET_METADATA(kind)
+  PLUSS_TILS_LET_METADATA(kind_name)
+  PLUSS_TILS_LET_METADATA(is_series)
+  PLUSS_TILS_LET_METADATA(is_note)
+  PLUSS_TILS_LET_METADATA(is_timeline)
+  PLUSS_TILS_LET_METADATA(is_duration)
+#undef PLUSS_TILS_LET_METADATA
+
+  // These views borrow storage from the binding, never a temporary snapshot.
+  auto sizes() const& requires requires(const V& v) { v.sizes(); } { return value_.sizes(); }
+  auto strides() const& requires requires(const V& v) { v.strides(); } { return value_.strides(); }
+  auto tz() const& requires requires(const V& v) { v.tz(); } { return value_.tz(); }
+  auto sizes() const&& = delete;
+  auto strides() const&& = delete;
+  auto tz() const&& = delete;
+
+  // Forward operations on a snapshot, since even a const method can return
+  // a writable alias (e.g. reshape). Decay reference results to owned values.
+#define PLUSS_TILS_LET_METHOD(name)                                        \
+  template <class... A>                                                    \
+    requires requires(const V& v, A&&... a) { v.name(std::forward<A>(a)...); } \
+  auto name(A&&... args) const {                                           \
+    return read_snapshot().name(std::forward<A>(args)...);                 \
+  }
+#include "pluss/tils/detail/let_methods.h"
+#undef PLUSS_TILS_LET_METHOD
+
+  // Explicit template arguments and braced lists cannot be deduced by A&&...
+  template <class U> requires std::is_same_v<V, ::pluss::Series>
+  auto item() const { return value_.template item<U>(); }
+  template <class U> requires std::is_same_v<V, ::pluss::Series>
+  auto items() const { return value_.template items<U>(); }
+  template <class U> requires std::is_same_v<V, ::pluss::Series>
+  auto host() const { return value_.template host<U>(); }
+  template <class U> requires std::is_same_v<V, ::pluss::Queue>
+  bool is() const { return value_.template is<U>(); }
+  template <class U> requires std::is_same_v<V, ::pluss::Queue>
+  auto as() const { return read_snapshot().template as<U>(); }
+
+  auto reshape(std::initializer_list<std::int64_t> dims) const
+      requires std::is_same_v<V, ::pluss::Series> { return read_snapshot().reshape(dims); }
+  auto view(std::initializer_list<std::int64_t> dims) const
+      requires std::is_same_v<V, ::pluss::Series> { return read_snapshot().view(dims); }
+
+  friend void inspect<T>(const let&, std::ostream&);
 };
 
-// CTAD: `let x = payload_expr;` -> `let<PayloadType>`. Copying a `let` uses the
-// implicit copy/move deduction candidate, so there is no `let<let<T>>`.
-template <class T>
-  requires let_payload<T>
+template <let_payload T>
 let(T) -> let<std::remove_cvref_t<T>>;
 
+// Read metadata only. Inspection must never clone the bound data.
+template <let_payload T>
+void inspect(const let<T>& binding, std::ostream& out) {
+  const auto& origin = binding.origin_;
+  std::string_view file = origin.file_name();
+  const auto slash = file.find_last_of("/\\");
+  if (slash != file.npos) file.remove_prefix(slash + 1);
+
+  // Compilers can report a signature such as "int main()" or a bare name.
+  std::string_view function = origin.function_name();
+  function = function.substr(0, function.find('('));
+  const auto space = function.rfind(' ');
+  if (space != function.npos) function.remove_prefix(space + 1);
+
+  const auto state = binding.moved_ ? "Moved from" :
+                     binding.value_.defined() ? "Initialized" : "Undefined";
+  out << "Type          " << detail::let_type_name<typename let<T>::value_type>()
+      << "\nBinding       Immutable"
+      << "\nOwnership     " << (binding.moved_ ? "None" : "Owned")
+      << "\nState         " << state
+      << "\nDeclared in   " << file
+      << "\nLine          " << origin.line()
+      << "\nFunction      " << (function.empty() ? "<global>" : function) << '\n';
+}
+
 }  // namespace pluss::tils
+
+#ifndef PLUSSTILS_NO_GLOBAL_LET
+using pluss::tils::let;
+#endif

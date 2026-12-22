@@ -6,13 +6,13 @@
 
 [Back to PlussTils](../index.md) · [PlussTils Core Manual](core.md)
 
-Two small utilities wrap a value so that you can work with it in steps. `flow` wraps any value and lets you chain changes to it. `let` binds one of the core payload types, a series, a note, a timeline, or a duration, and refuses to rebind it. Use `flow` when you are shaping a value with a sequence of steps, and `let` when a value should stay fixed once it is named.
+Two small utilities wrap a value so that you can work with it in steps. `flow` wraps any value and lets you chain changes to it. `let` binds one of the core payload types, a series, a note, a timeline, a duration, or a queue, and refuses to rebind it. Use `flow` when you are shaping a value with a sequence of steps, and `let` when a value should stay fixed once it is named.
 
 For named premises and checked derivations about Pluss values, use [`suppose`](../api/core-suppose.md).
 
 ## How it works
 
-Both utilities are boxes. You put a value in, and the box gives it back through `value()`, `get()`, or `unwrap()`. The difference is what the box allows. A `flow` box accepts any type, and every step returns a new box, so the one you started with never changes. A `let` box accepts only the payload types it was built for, and it never accepts a new value: once bound, the name always refers to the same payload.
+A `flow` accepts any type. Read it with `value()` or move the value out with `std::move(items).unwrap()`. A `let` keeps a fixed Pluss binding. Call native methods directly and use `inspect(binding)` to find its declaration.
 
 ## Worked tour
 
@@ -278,336 +278,34 @@ taken size: 3
 
 The vector has its three elements, and no copy was made.
 
-## Example 9: let binds a series
-
-A `let` binds a core payload. This example binds a series and reads its count through `get`.
+## Example 9. Inspecting a Pluss binding
 
 ```cpp
-#include <pluss/mic.h>
 #include <pluss/tils/let.h>
 
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
 int main() {
-  // let binds a core payload. The binding is read-only, and reading the payload gives the same numbers.
-  tils::let values = pluss::make_series(std::vector<double>{1.0, 2.0, 3.0}, {3});
-  std::cout << "bound count: " << values.get().numel() << '\n';
-  return 0;
+  let scores = pluss::make_series({10.0, 20.0, 30.0});
+  inspect(scores);
 }
 ```
 
-Output
+When compiled as `main.cpp`, this prints
 
 ```text
-bound count: 3
+Type          pluss::Series
+Binding       Immutable
+Ownership     Owned
+State         Initialized
+Declared in   main.cpp
+Line          4
+Function      main
 ```
 
-The bound series has three elements.
+`inspect(scores)` writes to standard output. Use `inspect(scores, stream)` for another output stream. Argument-dependent lookup finds `pluss::tils::inspect`. Inspection reads metadata without cloning or printing the payload.
 
-## Example 10: map keeps the binding when the result is a payload
+The binding records the constructor call site using `std::source_location`. Copy and move construction record their own locations. References retain the original location. If the compiler elides a copy, the location can point inside the factory that constructed the binding. Function names depend on the compiler. A moved source reports `Moved from`. A binding containing an undefined Pluss handle reports `Undefined`.
 
-`map` applies a function to a `let`. When the result is itself a payload type, the result is a `let` again. This example doubles a series.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // map keeps the binding when the function returns a payload type.
-  tils::let values = pluss::make_series(std::vector<double>{1.0, 2.0, 3.0}, {3});
-  auto doubled = values.map([](const pluss::Series& s) { return s * 2.0; });
-  std::cout << "map returns a let when the result is a payload: " << std::is_same_v<decltype(doubled), tils::let<pluss::Series>> << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-map returns a let when the result is a payload: 1
-```
-
-The result is still a `let`, so you can keep chaining.
-
-## Example 11: map drops to the bare value otherwise
-
-When the result of `map` is not a payload, the result is the bare value. This example counts the elements of a series.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // map drops to the bare value when the function returns something that is not a payload.
-  tils::let values = pluss::make_series(std::vector<double>{1.0, 2.0, 3.0}, {3});
-  auto count = values.map([](const pluss::Series& s) { return s.numel(); });
-  std::cout << "map drops to the bare value: " << std::is_same_v<decltype(count), std::int64_t> << '\n';
-  std::cout << "count: " << count << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-map drops to the bare value: 1
-count: 3
-```
-
-The count is a plain integer, and the value is 3.
-
-## Example 12: a let passes where a const payload is expected
-
-A `let` converts implicitly to a constant reference of its payload, so a function that takes a const payload accepts it directly. This example passes one.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // A let converts implicitly to const T&, so a function that takes a const payload accepts it.
-  tils::let values = pluss::make_series(std::vector<double>{1.0, 2.0}, {2});
-  auto size_of = [](const pluss::Series& s) { return s.numel(); };
-  std::cout << "passed through as const: " << size_of(values) << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-passed through as const: 2
-```
-
-The function receives the payload and returns its count, two.
-
-## Example 13: unwrap moves the payload out and spends the let
-
-`unwrap` on a `let` that you no longer need moves its payload out. This example moves a note out of its binding.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // unwrap on a binding that is about to end moves the payload out. The binding is then spent.
-  tils::let names = pluss::make_note({"north", "south"});
-  pluss::Note moved = std::move(names).unwrap();
-  std::cout << "moved out count: " << moved.numel() << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-moved out count: 2
-```
-
-The payload comes out with its two entries.
-
-## Example 14: peek runs a function and keeps the binding
-
-`peek` runs a function on the payload and returns the same binding, so calls can be chained. This example peeks twice and then reads the binding.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // peek runs a function on the payload and returns the same binding, so it can be chained.
-  tils::let names = pluss::make_note({"north", "south", "east"});
-  names.peek([](const pluss::Note& n) { std::cout << "peeked count: " << n.numel() << '\n'; })
-       .peek([](const pluss::Note& n) { std::cout << "peeked again: " << n.numel() << '\n'; });
-  std::cout << "binding unchanged: " << names.get().numel() << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-peeked count: 3
-peeked again: 3
-binding unchanged: 3
-```
-
-Both peeks read three, and the binding still holds three.
-
-## Example 15: a let cannot be reassigned
-
-Assignment to a `let` is removed, so the name cannot be pointed at another value. This example checks the traits that say so.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // The binding itself cannot change, so assignment does not compile. This check reads the trait, which says so.
-  std::cout << "let is copy-assignable: " << std::is_copy_assignable_v<tils::let<pluss::Series>> << '\n';
-  std::cout << "let is move-assignable: " << std::is_move_assignable_v<tils::let<pluss::Series>> << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-let is copy-assignable: 0
-let is move-assignable: 0
-```
-
-Both copy assignment and move assignment are unavailable, so the name always refers to the same payload.
-
-## Example 16: only opted-in types are payloads
-
-A `let` accepts only types that are marked as payloads. This example checks an integer and a series against that rule.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // Only the core payload types are opted in, so a plain int is not a let payload.
-  std::cout << "int is a let payload: " << tils::let_payload<int> << '\n';
-  std::cout << "series is a let payload: " << tils::let_payload<pluss::Series> << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-int is a let payload: 0
-series is a let payload: 1
-```
-
-An integer is not a payload, and a series is.
-
-## Example 17: timelines and durations are payloads too
-
-Timelines are payloads, so they bind the same way as series. This example binds two dates.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-int main() {
-  // Timelines and durations are payloads too, so they can be bound the same way.
-  tils::let dates = pluss::make_timeline({"2024-01-05", "2024-02-10"});
-  std::cout << "timeline bound count: " << dates.get().numel() << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-timeline bound count: 2
-```
-
-The binding holds two dates.
-
-## Example 18: a new type can join by opting in
-
-A type outside the core set becomes a payload by specializing the opt-in trait. This example defines a small user type and opts it in.
-
-```cpp
-#include <pluss/mic.h>
-#include <pluss/tils/let.h>
-
-#include <iostream>
-#include <string>
-#include <type_traits>
-#include <vector>
-
-namespace tils = pluss::tils;
-
-struct Reading {
-  double value;
-};
-
-// Any type can join the family by specializing enable_let. Nothing else is needed.
-template <>
-inline constexpr bool pluss::tils::enable_let<Reading> = true;
-
-int main() {
-  tils::let reading = Reading{2.5};
-  std::cout << "custom payload value: " << reading.get().value << '\n';
-  std::cout << "custom payload is a let payload: " << tils::let_payload<Reading> << '\n';
-  return 0;
-}
-```
-
-Output
-
-```text
-custom payload value: 2.5
-custom payload is a let payload: 1
-```
-
-The custom payload reads back its value, and the trait is true for it.
+The declaration fixes the binding. Use `scores.mean()` to compute the mean, or make an independent working value with `auto working = *scores;`.
 
 ## Decisions
 
@@ -616,7 +314,6 @@ The custom payload reads back its value, and the trait is true for it.
 | A value you shape with several steps, of any type | `flow` | Each step returns a new box, so the starting value is kept. |
 | A core payload that must stay the same once named | `let` | The name cannot be reassigned, and the payload is read-only. |
 | A plain value you only read once | plain `auto` | A box adds nothing when no step is chained. |
-| A chain over a let that should stay a let | `map` returning a payload | A non-payload result drops to the bare value. |
 
 ## Pitfalls
 
@@ -624,7 +321,6 @@ The custom payload reads back its value, and the trait is true for it.
 
 **Expecting a let to be reassigned.** let_07 shows assignment is unavailable, so the name cannot be pointed at a new value.
 
-**Expecting map on a let to always return a let.** let_03 shows a count comes back as a bare integer.
 
 **Expecting any type to be accepted by let.** let_08 shows an integer is refused as a payload.
 

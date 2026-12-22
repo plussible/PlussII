@@ -11,6 +11,7 @@ on:
       - PlussTils/tools/pluss_cli/**
       - PlussTils/include/**
       - PlussTils/test/**
+      - examples/sdk_consumer/let.pls
       - tools/bootstrap_pluss.py
       - .github/workflows/pluss-self-build.yml
 
@@ -83,7 +84,7 @@ jobs:
       # All four are built above. The two PlussMic ones read data files that are not in the repository, so are not run here.
       - name: Run its test programs
         shell: bash
-        run: tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests
+        run: tool/pluss test --release ${{ matrix.options }} plusstils_parallel_tests lymph_metrics_test plusstils_core_doc_tests pluss_ask_native_tests pluss_let_frontend_tests
 
       - name: Package it
         shell: bash
@@ -96,6 +97,7 @@ jobs:
           chmod +x unpacked/*/bin/* 2>/dev/null || true
           prefix="$(echo unpacked/*)"
           "$prefix/bin/pluss" doctor || { echo "::error::pluss doctor failed"; exit 1; }
+          "$prefix/bin/pluss" run examples/sdk_consumer/let.pls --release
           # each failed check is also written as an annotation, with the first lines of what the command printed
           status=0
           PLUSS_CHECK_UPDATE=1 python tools/check_pluss_build.py "$prefix/bin/pluss" > check.log 2>&1 || status=$?

@@ -19,7 +19,7 @@ inline constexpr Topic kTopics[] = {
     {"run",
      "  pluss run [--target name] [-- args]               build and run a program of the project here: plussmap.toml, or\n"
      "                                                     with no file at all, src/ lib/ include/ tests/\n"
-     "  pluss run program.cpp [more.cpp ...] [-- args]     build each program (a file with main) and run it; the\n"
+     "  pluss run program.cpp [more.pls ...] [-- args]     build each program (a file with main) and run it; the\n"
      "                                                     .cpp beside each local header it includes is built in\n",
      R"(pluss run - build a program and run it, in one step
 
@@ -28,7 +28,10 @@ USAGE
   pluss run [folder] [--target name] [options] [-- arguments]       a project
 
 SOURCE FILES
-  Each file you name is a program of its own and needs its own int main(). Files end in .cpp, .cc or .cxx.
+  Each file you name is a program of its own and needs its own int main(). Files end in .cpp, .cc, .cxx or .pls.
+  Experimental .pls files support typed let declarations and multiple returns.
+  Bind multiple results with let x, y = compute(); and discard unused results with let _, y = compute();
+  Pluss translates them to C++20 in the build cache. A project can list .pls sources in plussmap.toml.
   Do not name the files that only implement a header: for every local header a program includes, the .cpp that
   implements it (beside the header, or at the same place under src/) is compiled and linked for you.
   Several programs are built and run one after another, stopping at the first that fails.
@@ -83,6 +86,7 @@ WHEN IT FAILS
 
 EXAMPLES
   pluss run hello.cpp
+  pluss run example.pls
   pluss run hello.cpp -- --rows 10 data.csv
   pluss run first.cpp second.cpp --parallel
   pluss run analysis.cpp --release --report=analysis.html
@@ -201,7 +205,7 @@ EXAMPLES
   pluss test --debug -k
 )"},
     {"check",
-     "  pluss check file.cpp [--json]                      build without running; list errors (- reads stdin)\n",
+     "  pluss check file.cpp|file.pls [--json]             build without running; list errors (- reads stdin)\n",
      R"(pluss check - find out whether a program compiles and links, without running it
 
 USAGE
@@ -232,6 +236,7 @@ EXIT CODE
 
 EXAMPLES
   pluss check main.cpp
+  pluss check example.pls
   pluss check main.cpp --json
   cat snippet.cpp | pluss check -
 )"},

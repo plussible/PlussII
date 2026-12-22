@@ -5,6 +5,7 @@
 //   include/      headers for everything.
 //   tests/        each file with a main() is a test; the other files are helpers for the tests.
 #pragma once
+#include "letpp.h"
 
 #include <algorithm>
 #include <cctype>
@@ -22,7 +23,7 @@ namespace fs = std::filesystem;
 
 inline bool is_source(const fs::path& file) {
   const std::string e = file.extension().string();
-  return e == ".cpp" || e == ".cc" || e == ".cxx" || e == ".c" || e == ".cu";
+  return e == ".cpp" || e == ".cc" || e == ".cxx" || e == ".c" || e == ".cu" || e == ".pls";
 }
 
 inline bool is_header(const fs::path& file) {
@@ -108,6 +109,7 @@ inline bool has_main(const fs::path& file) {
 
 // Whether a file includes a PlussII header (the include line is read from the text, as its path is a string).
 inline bool uses_pluss(const fs::path& file) {
+  if (letpp::is_source(file)) return true;
   const std::string text = text_of(file);
   const std::string code = code_of(text);
   for (std::size_t at = code.find('#'); at != std::string::npos; at = code.find('#', at + 1)) {

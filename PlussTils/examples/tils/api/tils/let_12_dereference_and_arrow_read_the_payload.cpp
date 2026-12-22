@@ -9,7 +9,7 @@
 namespace tils = pluss::tils;
 
 int main() {
-  // * and -> read the same payload that get returns, so either spelling reads the same numbers.
+  // * and -> read snapshots with the same values as binding.
   tils::let values = pluss::make_series(std::vector<double>{1.0, 2.0, 3.0, 4.0}, {4});
   std::cout << "through *: " << (*values).numel() << '\n';
   std::cout << "through ->: " << values->numel() << '\n';

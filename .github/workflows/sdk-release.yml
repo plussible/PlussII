@@ -159,6 +159,13 @@ jobs:
           python -c "import glob, zipfile; zipfile.ZipFile(glob.glob('dist/*.zip')[0]).extractall('staged')"
           python tools/check_distribution_relocation.py "$(echo staged/*)" "$GITHUB_WORKSPACE" "$PLUSS_CACHE_DIR"
 
+      - name: Verify let with the packaged Pluss CLI
+        shell: bash
+        run: |
+          prefix="$(echo staged/*)"
+          if [ "$RUNNER_OS" != "Windows" ]; then chmod +x "$prefix/bin/pluss"; fi
+          "$prefix/bin/pluss" run examples/sdk_consumer/let.pls --release
+
       # The other way of using the download: a CMake project with find_package(Pluss). This also runs `pluss doctor`.
       - name: Check the download with a CMake project
         shell: bash
