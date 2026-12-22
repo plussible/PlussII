@@ -133,8 +133,9 @@ int main() {
 Output
 
 ```text
-0  1
-ptype: Series
+0  Accra
+1  1
+ptype: Mixed (Note, Series)
 ```
 <!-- /example -->
 

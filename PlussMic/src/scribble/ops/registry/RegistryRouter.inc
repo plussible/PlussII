@@ -252,7 +252,15 @@ Slot RegistryAccess::reduce(const Registry& registry, const ReduceOp& op) {
     return op.state(f.slot, resolved);
   }, [&](const RegistryField& f) {
     // A field of text, times or durations is left out of a reduction that needs numbers, as DataFrame leaves out a column.
-    return !op.numeric_across || f.slot.kind() == SlotKind::Series || f.slot.kind() == SlotKind::Mixed || !typed(f.slot);
+    if (!op.numeric_across || f.slot.kind() == SlotKind::Series || f.slot.kind() == SlotKind::Mixed || !typed(f.slot)) return true;
+    // Text, times and durations stay where the reduction has a meaning for them (min, max, count); where it has none the
+    // field is left out of the result, as the column of a DataFrame is.
+    try {
+      (void)op.state(f.slot, resolved);
+      return true;
+    } catch (const pluss::Error&) {
+      return false;
+    }
   });
   return Slot(std::move(cells));
 }

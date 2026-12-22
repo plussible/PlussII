@@ -129,3 +129,11 @@ TEST_CASE("the forms Catalog has that Registry lacked", "[registry][parity]") {
   CHECK((s * s).as_series().host<double>() == std::vector<double>{1.0, 4.0, 9.0});
   CHECK((2.0 < s).as_series().host<bool>() == std::vector<bool>{false, false, true});
 }
+
+TEST_CASE("text against a number: numbers in text compare as numbers, other text is never equal", "[registry][compare]") {
+  const auto text = Slot(pluss::make_note({"Accra", "3", "Tema"}));
+  CHECK(text.eq(3.0).as_series().host<bool>() == std::vector<bool>{false, true, false});
+  CHECK(text.ne(3.0).as_series().host<bool>() == std::vector<bool>{true, false, true});
+  const auto numbers = Slot(pluss::make_series({1.0, 2.0}));
+  CHECK(numbers.gt(1.5).as_series().host<bool>() == std::vector<bool>{false, true});
+}

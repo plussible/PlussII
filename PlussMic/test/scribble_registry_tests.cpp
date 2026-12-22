@@ -428,13 +428,9 @@ void test_reductions() {
   const auto lows = mixed_kinds.min();
   expect(cell(lows, 0).to_dbl() == 1.0 && cell(lows, 1).to_str() == "a", "min of a text field is text");
   expect(cell(mixed_kinds.max(), 1).to_str() == "c" && cell(mixed_kinds.count(), 1).to_int() == 3, "max and count work on text");
-  try {
-    (void)mixed_kinds.sum();
-    fail("sum of a text field must raise");
-  } catch (const pluss::Error& e) {
-    expect(std::string(e.what()).find("field 't'") != std::string::npos, "the error names the field");
-  }
-  expect_pluss_error([&] { (void)mixed_kinds.sum(Axis::Field); }, "across fields, a text field is refused");
+  // Where a reduction has no meaning for text, the field is left out of the result (as DataFrame leaves out a column).
+  expect(mixed_kinds.sum().size() == 1 && cell(mixed_kinds.sum(), 0).to_dbl() == 6.0, "sum leaves a text field out");
+  expect(mixed_kinds.sum(Axis::Field).size() == 3, "across fields, a text field is left out");
 
   // A field of mixed kinds needs a kinds policy; then it contributes its numbers.
   const auto with_mixed = Registry({{"n", pluss::make_series({1.0, 2.0, 3.0, 4.0})}, {"m", Slot::mix({1.5, "two", 3.0, pluss::series::null})}});
@@ -487,12 +483,12 @@ void test_reductions() {
   expect(doubles_of(twins.sum()) == std::vector<double>({double(kStates), double(kStates), 2.0 * kStates}), "fields sharing a Slot");
   // An error in one field names that field, the same however the work was run.
   auto broken = wide;
-  broken.set("f7") = Slot(pluss::make_note(std::vector<std::string>(kStates, "x")));
+  broken.set("f7") = Slot::mix({1.5, "two", 3.0});
   try {
     (void)broken.sum();
-    fail("a text field among many must raise");
+    fail("a field of mixed kinds among many must raise");
   } catch (const pluss::Error& e) {
-    expect(std::string(e.what()).find("field 'f7'") != std::string::npos, "an error among many fields names the field");
+    expect(std::string(e.what()).find("track 'f7'") != std::string::npos, "an error among many fields names the track");
   }
   expect(Registry(std::vector<std::pair<std::string, Slot>>{}).sum().size() == 0, "no fields: no values");
 }
@@ -609,7 +605,7 @@ void test_binary_operations() {
     (void)lm.add(rm);
     fail("a mixed pair under Strict must raise");
   } catch (const pluss::Error& e) {
-    expect(std::string(e.what()).find("field 'a'") != std::string::npos, "the error names the field");
+    expect(std::string(e.what()).find("track 'a'") != std::string::npos, "the error names the field");
   }
   const auto added = lm.add(rm, Ragged::defaults(mp::Operation::Elementwise), K::series_only);
   expect(added.tracks("a").size() == 3 && number_at(added.tracks("a"), 0) == 11.5 && number_at(added.tracks("a"), 2) == 33.0,
