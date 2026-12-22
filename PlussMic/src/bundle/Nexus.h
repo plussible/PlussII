@@ -139,7 +139,7 @@ public:
   template<class Fn>
     requires std::invocable<Fn, const pluss::table::DataFrame&>
   [[nodiscard]] auto evaluate(std::string_view key, Fn&& fn) const {
-    const auto source = frame(key);
+    const auto source = read_(key);
     return std::invoke(std::forward<Fn>(fn), source);
   }
 
@@ -334,6 +334,7 @@ private:
 
   explicit Nexus(pluss::msharp::intrusive_ptr<detail::NexusImpl> impl);
 
+  pluss::table::DataFrame read_(std::string_view key) const;
   const detail::NexusImpl& impl_ref_() const;
   detail::NexusImpl& mut_impl_();
   void require_enforced_(std::string_view changed, std::string_view where) const;

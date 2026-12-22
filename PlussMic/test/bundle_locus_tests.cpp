@@ -1324,6 +1324,21 @@ void test_enforced_relationships() {
   fs::remove_all(dir);
 }
 
+void test_nexus_evaluate() {
+  using pluss::bundle::Nexus;
+  const Nexus data({{"t", pluss::table::DataFrame({{"a", pluss::table::Shelf(pluss::make_series({1.0, 2.0, 3.0}))}})}});
+  const auto count = data.evaluate("t", [](const pluss::table::DataFrame& f) { return f.ncases(); });
+  expect(count == 3, "evaluate returns what the function returns");
+  expect(data.frame("t").ncases() == 3, "evaluate leaves the table in place");
+  std::string text;
+  try {
+    (void)data.evaluate("nope", [](const pluss::table::DataFrame& f) { return f.ncases(); });
+  } catch (const pluss::Error& e) {
+    text = e.message();
+  }
+  expect(text.rfind("Nexus::evaluate:", 0) == 0, "evaluate error names evaluate: " + text);
+}
+
 void test_locus_error_names_and_ragged() {
   auto shop = make_linked_shop();
   auto message_of = [](const std::function<void()>& call) {
@@ -1456,6 +1471,7 @@ int main() {
     test_in_place_and_sharing();
     test_enforced_relationships();
     test_nexus_relationship_key_features();
+    test_nexus_evaluate();
     test_locus_error_names_and_ragged();
   } catch (const std::exception& e) {
     std::cerr << "[bundle_locus_tests] failure: " << e.what() << "\n";

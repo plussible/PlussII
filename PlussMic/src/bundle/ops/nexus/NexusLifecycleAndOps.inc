@@ -42,6 +42,14 @@ bool Nexus::has(std::string_view key) const {
   return src.name_to_pos_.find(std::string(key)) != src.name_to_pos_.end();
 }
 
+pluss::table::DataFrame Nexus::read_(std::string_view key) const {
+  try {
+    return frame(key);
+  } catch (const pluss::Error& error) {
+    pluss::mic::rethrow_calling(error, "Nexus", "Nexus::frame", "Nexus::evaluate");
+  }
+}
+
 pluss::table::DataFrame Nexus::frame(std::string_view key) const {
   const auto& src = impl_ref_();
   const auto it = src.name_to_pos_.find(std::string(key));

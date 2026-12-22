@@ -83,6 +83,7 @@ api/nexus/dropnull
 api/nexus/dropposinf
 api/nexus/duplicates
 api/nexus/empty
+api/nexus/evaluate
 api/nexus/fillinf
 api/nexus/fillinvalid
 api/nexus/fillnan

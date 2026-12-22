@@ -2779,6 +2779,7 @@ window.PLUSS_API_NAV = {
       "dropposinf",
       "duplicates",
       "empty",
+      "evaluate",
       "fillinf",
       "fillinvalid",
       "fillnan",
