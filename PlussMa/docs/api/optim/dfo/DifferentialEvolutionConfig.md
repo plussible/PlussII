@@ -52,7 +52,7 @@ Probability a trial coordinate comes from the mutant.
 
 ### `best_mix`
 
-`double`, default `0`.
+`double`, default `0.5`.
 
 Blend of the mutant toward the best member, from 0 to 1.
 
@@ -141,8 +141,8 @@ Output
 
 ```text
 population 20 : evaluations = 20000 , minimum = 0.000000
-population 60 : evaluations = 20040 , minimum = 0.000000
-population 200 : evaluations = 20000 , minimum = 0.178024
+population 60 : evaluations = 20040 , minimum = 0.994959
+population 200 : evaluations = 20000 , minimum = 0.000000
 ```
 
 ### Example 2
@@ -183,10 +183,10 @@ int main() {
 Output
 
 ```text
-F 0.40000 CR 0.30000 : minimum = 0.58587
-F 0.40000 CR 0.90000 : minimum = 0.36120
-F 0.80000 CR 0.30000 : minimum = 0.69072
-F 0.80000 CR 0.90000 : minimum = 1.13689
+F 0.40000 CR 0.30000 : minimum = 0.00000
+F 0.40000 CR 0.90000 : minimum = 0.00000
+F 0.80000 CR 0.30000 : minimum = 0.00126
+F 0.80000 CR 0.90000 : minimum = 0.08776
 ```
 
 ### Example 3
@@ -257,8 +257,8 @@ int main() {
 Output
 
 ```text
-tolerance 0.0010000000 : generations = 75 , minimum = 0.0000174989
-tolerance 0.0000000010 : generations = 110 , minimum = 0.0000005547
+tolerance 0.0010000000 : generations = 60 , minimum = 0.0000000000
+tolerance 0.0000000010 : generations = 60 , minimum = 0.0000000000
 ```
 
 ## See Also

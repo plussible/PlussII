@@ -58,8 +58,8 @@ Output
 ```text
 iter=0 evals=20 f=7.90371 step=initial_population
 iter=1 evals=40 f=7.90371 step=generation
-iter=2 evals=60 f=7.90371 step=generation
-iter=3 evals=80 f=4.25727 step=generation
+iter=2 evals=60 f=3.52427 step=generation
+iter=3 evals=80 f=1.88242 step=generation
 ```
 
 ### Example 2

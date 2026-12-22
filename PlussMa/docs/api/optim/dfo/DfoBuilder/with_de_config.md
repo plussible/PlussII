@@ -60,8 +60,8 @@ int main() {
 Output
 
 ```text
-population 20 : evaluations = 7420 , minimum = 0.00000000
-population 100 : evaluations = 33100 , minimum = 0.00000000
+population 20 : evaluations = 6420 , minimum = 1.49700256
+population 100 : evaluations = 17100 , minimum = 0.00000000
 ```
 
 ### Example 2
@@ -93,7 +93,7 @@ int main() {
 Output
 
 ```text
-evaluations = 48200 , minimum = 0.00000000
+evaluations = 96200 , minimum = 0.74649507
 ```
 
 ### Example 3

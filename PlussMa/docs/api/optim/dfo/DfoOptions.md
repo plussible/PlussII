@@ -188,9 +188,9 @@ int main() {
 Output
 
 ```text
-seed 1 : minimum = 0.01077316 , evaluations = 1640
-seed 1 : minimum = 0.01077316 , evaluations = 1640
-seed 2 : minimum = 0.00559327 , evaluations = 1640
+seed 1 : minimum = 0.00293690 , evaluations = 1640
+seed 1 : minimum = 0.00293690 , evaluations = 1640
+seed 2 : minimum = 0.00002267 , evaluations = 1640
 ```
 
 ### Example 3

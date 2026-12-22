@@ -50,7 +50,7 @@ Probability a trial coordinate comes from the mutant.
 
 ### `best_mix`
 
-`double`, default `0`.
+`double`, default `0.5`.
 
 Blend of the mutant toward the best member, from 0 to 1.
 

@@ -62,7 +62,7 @@ struct DifferentialEvolutionConfig {
 
   double mutation_factor{0.8};
   double crossover_rate{0.9};
-  double best_mix{0.0};
+  double best_mix{0.5};
 
   double initial_radius{std::numeric_limits<double>::infinity()};  // infinity: the whole box if bounded, else start +- 0.5
   Series lower_bounds{pluss::series::undefined()};

@@ -62,8 +62,8 @@ int main() {
 Output
 
 ```text
-0 : evaluations = 8000 , minimum = 1.136888
-1 : evaluations = 8000 , minimum = 2.245459
+0 : evaluations = 8000 , minimum = 0.087756
+1 : evaluations = 8000 , minimum = 1.151573
 ```
 
 ### Example 2
@@ -102,8 +102,8 @@ int main() {
 Output
 
 ```text
-seed 1 : minimum = 5.64296065
-seed 1 : minimum = 5.64296065
+seed 1 : minimum = 3.58490661
+seed 1 : minimum = 3.58490661
 ```
 
 ### Example 3

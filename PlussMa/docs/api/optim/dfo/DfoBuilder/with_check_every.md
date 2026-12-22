@@ -59,8 +59,8 @@ int main() {
 Output
 
 ```text
-check every 1 : generations = 75 , minimum = 0.00000883
-check every 25 : generations = 375 , minimum = 0.00000000
+check every 1 : generations = 31 , minimum = 0.00000387
+check every 25 : generations = 150 , minimum = 0.00000000
 ```
 
 ### Example 2

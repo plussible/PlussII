@@ -20,7 +20,7 @@ Choose it for unconstrained problems of medium dimension, where [`Auto`](DfoSolv
 ## Parameters
 
 `Fn &&objective`
-: A callable `Series (Series)` (real scalar) or `Series -> number`.
+: A callable `Series -> Series` (real scalar) or `Series -> number`.
 
 `const pluss::Series &initial`
 : The starting point.
@@ -72,7 +72,7 @@ int main() {
 Output
 
 ```text
-minimizer = [-0.000000, 0.000000, -0.000000] , minimum = 0.000000
+minimizer = [0.000000, -0.000000, -0.000000] , minimum = 0.000000
 status = ReachedIterationBudget , evaluations = 19700
 ```
 

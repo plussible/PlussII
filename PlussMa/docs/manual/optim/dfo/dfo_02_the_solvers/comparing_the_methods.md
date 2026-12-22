@@ -80,15 +80,15 @@ sphere 5-D
   NelderMead                 Converged                2.62e-09  evals 377
   PatternSearch              Converged                2.36e-10  evals 804
   OrthoMads                  Converged                9.51e-26  evals 2224
-  DifferentialEvolution      Converged                4.63e-06  evals 28200
+  DifferentialEvolution      ReachedEvaluationBudget  5.73e-23  evals 30000
   DifferentialEvolutionPrmm  ReachedEvaluationBudget  7.38e-13  evals 30000
-  ParticleSwarm              Converged                1.58e-30  evals 14271
+  ParticleSwarm              Converged                7.89e-31  evals 14271
   ParticleSwarmDv            ReachedEvaluationBudget  6.45e-07  evals 30111
 rosenbrock 2-D
   NelderMead                 Converged                8.18e-10  evals 159
   PatternSearch              Converged                1.14e-08  evals 935
   OrthoMads                  ReachedIterationBudget   1.09e-19  evals 15940
-  DifferentialEvolution      ReachedEvaluationBudget  2.61e-15  evals 30000
+  DifferentialEvolution      Converged                4.70e-28  evals 20200
   DifferentialEvolutionPrmm  ReachedEvaluationBudget  3.98e-15  evals 30000
   ParticleSwarm              ReachedEvaluationBudget  2.09e-09  evals 30149
   ParticleSwarmDv            ReachedEvaluationBudget  1.69e-03  evals 30040
@@ -96,15 +96,15 @@ rastrigin 4-D
   NelderMead                 Converged                4.18e+01  evals 180
   PatternSearch              Converged                1.39e+01  evals 688
   OrthoMads                  Converged                5.97e+00  evals 772
-  DifferentialEvolution      ReachedEvaluationBudget  3.18e+00  evals 30000
+  DifferentialEvolution      ReachedEvaluationBudget  3.02e-14  evals 30000
   DifferentialEvolutionPrmm  ReachedEvaluationBudget  4.61e-06  evals 30000
-  ParticleSwarm              ReachedEvaluationBudget  0.00e+00  evals 30149
+  ParticleSwarm              ReachedEvaluationBudget  3.55e-15  evals 30149
   ParticleSwarmDv            ReachedEvaluationBudget  5.92e+00  evals 30155
 sum |x-c| 4-D
   NelderMead                 Converged                2.38e+00  evals 378
   PatternSearch              Converged                2.09e-05  evals 663
   OrthoMads                  Converged                4.63e-13  evals 1423
-  DifferentialEvolution      ReachedEvaluationBudget  5.32e-05  evals 30000
+  DifferentialEvolution      ReachedEvaluationBudget  4.00e-14  evals 30000
   DifferentialEvolutionPrmm  ReachedEvaluationBudget  2.40e-08  evals 30000
   ParticleSwarm              Converged                0.00e+00  evals 16281
   ParticleSwarmDv            ReachedEvaluationBudget  1.29e-03  evals 30142
@@ -229,11 +229,11 @@ method                    global found    mean evaluations      mean minimum
 NelderMead                       0 / 30            84            26.864
 PatternSearch                    1 / 30           334            18.838
 OrthoMads                        0 / 30           519             5.970
-DifferentialEvolution            0 / 30          6000             2.841
+DifferentialEvolution            0 / 30          6000             0.863
 ParticleSwarm                   20 / 30          6029             0.200
 ```
 
-Read the second column as a probability, and the surprise in it. Particle swarm finds the global minimum on 20 of the 30 seeds (mean final value 0.2). The three local methods almost never do (Nelder–Mead 0, OrthoMADS 0, pattern search 1 of 30): started in a local basin, they converge to a local minimum and stop, in a few hundred evaluations, which is exactly what they are built for. The differential-evolution method, which the earlier table suggests is a global method, found it on **none** of the 30 seeds within this budget, ending at a mean value of 2.8 after spending all 6000 evaluations. With its default population size it spends the budget on a few generations of a large population, and has not yet collapsed onto a basin; the parameters page of the differential-evolution chapter shows that a smaller population is the better use of a tight budget. So a method's global reputation depends on the budget as well as on the method: compare them at the budget you have, and over several seeds, before choosing. The evaluations column is the price: the population methods spend the whole budget where the local methods stop early.
+Read the second column as a probability, and the surprise in it. Particle swarm finds the global minimum on 20 of the 30 seeds (mean final value 0.2). The three local methods almost never do (Nelder–Mead 0, OrthoMADS 0, pattern search 1 of 30): started in a local basin, they converge to a local minimum and stop, in a few hundred evaluations, which is exactly what they are built for. The differential-evolution method, which the earlier table suggests is a global method, found it on **none** of the 30 seeds within this budget, ending at a mean value of 0.86 after spending all 6000 evaluations. With its default population size it spends the budget on a few generations of a large population, and has not yet collapsed onto a basin; the parameters page of the differential-evolution chapter shows how the population size shares the budget. So a method's global reputation depends on the budget as well as on the method: compare them at the budget you have, and over several seeds, before choosing. The evaluations column is the price: the population methods spend the whole budget where the local methods stop early.
 
 ## Decisions and pitfalls
 

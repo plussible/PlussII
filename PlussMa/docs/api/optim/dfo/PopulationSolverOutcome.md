@@ -71,7 +71,7 @@ int main() {
 Output
 
 ```text
-minimizer = [-0.024462, 0.012126, 0.012378] , minimum = 0.178024 , status = ReachedEvaluationBudget
+minimizer = [0.000000, -0.000000, 0.000000] , minimum = 0.000000 , status = ReachedEvaluationBudget
 ```
 
 ### Example 2
@@ -144,7 +144,7 @@ int main() {
 Output
 
 ```text
-DE      : 1.136888
+DE      : 0.087756
 DE-PRMM : 0.000000
 PSO     : 0.000000
 PSO-DV  : 9.909159

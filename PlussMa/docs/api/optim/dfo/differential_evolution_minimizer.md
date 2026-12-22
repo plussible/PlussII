@@ -20,7 +20,7 @@ The sampling region is the box `[lower_bounds, upper_bounds]` when bounds are gi
 ## Parameters
 
 `Fn &&objective`
-: A callable `Series (Series)` (real scalar) or `Series -> number`.
+: A callable `Series -> Series` (real scalar) or `Series -> number`.
 
 `const pluss::Series &initial`
 : The starting point; fixes the dimension and the sampling box when there are no bounds.
@@ -72,7 +72,7 @@ int main() {
 Output
 
 ```text
-minimizer = [-0.024462, 0.012126, 0.012378] , minimum = 0.178024
+minimizer = [0.000000, -0.000000, 0.000000] , minimum = 0.000000
 status = ReachedEvaluationBudget , generations = 99 , evaluations = 20000
 ```
 
@@ -140,7 +140,7 @@ int main() {
 Output
 
 ```text
-ReachedEvaluationBudget , evaluations = 1000 , minimum = 11.8751
+ReachedEvaluationBudget , evaluations = 1000 , minimum = 4.4551
 ```
 
 ### Example 4

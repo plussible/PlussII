@@ -98,9 +98,9 @@ int main() {
 Output
 
 ```text
-tolerance 0.010000000000 : generations = 85 , minimum = 0.000001224706
-tolerance 0.000001000000 : generations = 100 , minimum = 0.000000006231
-tolerance 0.000000000100 : generations = 105 , minimum = 0.000000006231
+tolerance 0.010000000000 : generations = 70 , minimum = 0.000000000000
+tolerance 0.000001000000 : generations = 80 , minimum = 0.000000000000
+tolerance 0.000000000100 : generations = 80 , minimum = 0.000000000000
 ```
 
 ### Example 3

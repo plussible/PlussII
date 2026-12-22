@@ -57,8 +57,8 @@ int main() {
 Output
 
 ```text
-seed 3 : minimum = 0.01603337
-seed 3 : minimum = 0.01603337
+seed 3 : minimum = 0.00000158
+seed 3 : minimum = 0.00000158
 ```
 
 ### Example 2
@@ -127,12 +127,12 @@ int main() {
 Output
 
 ```text
-seed 1 : minimizer = [-0.006460] , minimum = 0.003798
-seed 2 : minimizer = [-0.015503] , minimum = 0.021856
-seed 3 : minimizer = [0.012301] , minimum = 0.013763
-seed 4 : minimizer = [-0.075921] , minimum = 0.515615
-seed 5 : minimizer = [-0.020258] , minimum = 0.037298
-best = 0.003798
+seed 1 : minimizer = [-0.097374] , minimum = 0.838836
+seed 2 : minimizer = [0.053139] , minimum = 0.254820
+seed 3 : minimizer = [0.000094] , minimum = 0.000001
+seed 4 : minimizer = [-0.098709] , minimum = 0.861319
+seed 5 : minimizer = [-0.000748] , minimum = 0.000051
+best = 0.000001
 ```
 
 ## See Also
