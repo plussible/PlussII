@@ -23,6 +23,7 @@ namespace delay = pluss::subsp::natsci::biology::population::delay;
 | [Birth-death populations](natsci/biology/population/birth_death.md) | Demographic stochasticity: exact theory for populations of discrete individuals |
 | [Community ecology](natsci/biology/population/community.md) | Community ecology and adaptive dynamics |
 | [Count-based viability analysis](natsci/biology/population/count_pva.md) | Count-based population viability analysis with observation error |
+| [Integral projection models](natsci/biology/population/ipm.md) | Integral projection models and integrodifference equations |
 
 The reference is being expanded family by family; the user guide covers the rest of the natural sciences.
 
@@ -41,4 +42,5 @@ natsci/biology/population/age_structured
 natsci/biology/population/birth_death
 natsci/biology/population/community
 natsci/biology/population/count_pva
+natsci/biology/population/ipm
 ```

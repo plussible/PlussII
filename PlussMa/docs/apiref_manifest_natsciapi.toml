@@ -583,3 +583,52 @@ kind = "function"
 family = "natsci/biology/population/count_pva"
 page = "api/natsci/biology/population/count_pva/ultimate_extinction_risk.md"
 summary = "The probability that the population ever falls to a threshold."
+
+[[family]]
+path = "natsci/biology/population/ipm"
+page = "api/natsci/biology/population/ipm.md"
+title = "Integral projection models"
+maxdepth = 2
+children = ["ipm/mesh", "ipm/discretize", "ipm/analyze", "ipm/life_expectancy", "ipm/net_reproductive_rate", "ipm/spreading_speed"]
+
+[[symbol]]
+qualname = "ipm::mesh"
+kind = "function"
+family = "natsci/biology/population/ipm"
+page = "api/natsci/biology/population/ipm/mesh.md"
+summary = "The midpoints and width of the cells that discretise a size range."
+
+[[symbol]]
+qualname = "ipm::discretize"
+kind = "function"
+family = "natsci/biology/population/ipm"
+page = "api/natsci/biology/population/ipm/discretize.md"
+summary = "The matrix `A_ij = h K(z_i, z_j)` of a kernel on a mesh."
+
+[[symbol]]
+qualname = "ipm::analyze"
+kind = "function"
+family = "natsci/biology/population/ipm"
+page = "api/natsci/biology/population/ipm/analyze.md"
+summary = "The growth rate, stable size density, reproductive value, sensitivity and elasticity of a discretised model."
+
+[[symbol]]
+qualname = "ipm::life_expectancy"
+kind = "function"
+family = "natsci/biology/population/ipm"
+page = "api/natsci/biology/population/ipm/life_expectancy.md"
+summary = "The expected number of steps an individual of each size stays in the state space."
+
+[[symbol]]
+qualname = "ipm::net_reproductive_rate"
+kind = "function"
+family = "natsci/biology/population/ipm"
+page = "api/natsci/biology/population/ipm/net_reproductive_rate.md"
+summary = "The expected number of offspring per individual over its life."
+
+[[symbol]]
+qualname = "ipm::spreading_speed"
+kind = "function"
+family = "natsci/biology/population/ipm"
+page = "api/natsci/biology/population/ipm/spreading_speed.md"
+summary = "The asymptotic spreading speed of an integrodifference equation."
