@@ -2485,6 +2485,11 @@ int command_ask(const std::vector<std::string>& args) {
     else if (!arg.empty() && arg.front() == '-') { std::cerr << "pluss ask: unknown option: " << arg << '\n'; return 2; }
     else { if (!question.empty()) question += ' '; question += arg; }
   }
+  // The same question gives the same answer wherever it came from: a question piped in ends with a line break, and a line break
+  // inside one is a space.
+  for (char& c : question) if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+  while (!question.empty() && question.back() == ' ') question.pop_back();
+  question.erase(0, question.find_first_not_of(' ') == std::string::npos ? question.size() : question.find_first_not_of(' '));
   if (top < 1 || top > 8 || (offline && refresh)) { std::cerr << "pluss ask: use --top 1..8 and choose --offline or --refresh.\n"; return 2; }
   if (question.empty()) { std::cerr << "pluss ask: give a question or pipe it with -.\n"; return 2; }
   if (json && (example_only || !provider.empty())) { std::cerr << "pluss ask: --json cannot be combined with --example or --provider.\n"; return 2; }
