@@ -23,9 +23,13 @@ struct TapeState {
 
 // Keep tape globals alive until process exit to avoid static-destruction-order
 // issues when SeriesImpl teardown still calls purge_impl_state.
+//
+// A Series' record lives on its SeriesImpl (SeriesImpl::tape_slot), created on first use and freed with the impl.
+// Every read or write of a record holds g_mu, as the table this replaces was guarded; the one thing done without the
+// lock is asking whether a record exists (a pointer load), which is what lets a Series with no history be queried and
+// destroyed without taking it. A record is never used after the lock is released, since another thread may prune it.
 std::recursive_mutex& g_mu = *new std::recursive_mutex();
-std::unordered_map<const SeriesImpl*, TapeState>& g_states =
-    *new std::unordered_map<const SeriesImpl*, TapeState>();
+std::atomic<std::size_t>& g_live_states = *new std::atomic<std::size_t>(0);
 thread_local int g_pause_depth = 0;
 thread_local bool g_grad_mode_enabled = true;
 thread_local ReverseDiagnostics g_reverse_diag{};
@@ -36,31 +40,41 @@ const SeriesImpl* key_of_(const Series& s) noexcept {
   return s.defined() ? s.unsafe_impl() : nullptr;
 }
 
+// Whether the Series has a record right now, without the lock. False is final for a Series this thread alone holds.
+bool has_state_(const Series& s) noexcept {
+  const auto* key = key_of_(s);
+  return key != nullptr && key->tape_slot().load(std::memory_order_acquire) != nullptr;
+}
+
 void maybe_prune_locked_(const SeriesImpl* key) {
   if (key == nullptr) return;
-  auto it = g_states.find(key);
-  if (it == g_states.end()) return;
-  const auto& st = it->second;
-  if (!st.tracks_slope && !st.keep_sensitivity && !st.sensitivity.has_value() && !st.source_link) {
-    g_states.erase(it);
+  auto* st = static_cast<TapeState*>(key->tape_slot().load(std::memory_order_acquire));
+  if (st == nullptr) return;
+  if (!st->tracks_slope && !st->keep_sensitivity && !st->sensitivity.has_value() && !st->source_link) {
+    key->tape_slot().store(nullptr, std::memory_order_release);
+    delete st;
+    g_live_states.fetch_sub(1, std::memory_order_relaxed);
   }
 }
 
 TapeState* find_locked_(const Series& s) {
   const auto* key = key_of_(s);
   if (key == nullptr) return nullptr;
-  auto it = g_states.find(key);
-  if (it == g_states.end()) return nullptr;
-  return &it->second;
+  return static_cast<TapeState*>(key->tape_slot().load(std::memory_order_acquire));
 }
 
 TapeState& ensure_locked_(const Series& s) {
   const auto* key = key_of_(s);
   PLUSS_CHECK(key != nullptr, "series_tape: expected defined Series");
-  return g_states[key];
+  if (auto* st = static_cast<TapeState*>(key->tape_slot().load(std::memory_order_acquire))) return *st;
+  auto* fresh = new TapeState();
+  g_live_states.fetch_add(1, std::memory_order_relaxed);
+  key->tape_slot().store(fresh, std::memory_order_release);
+  return *fresh;
 }
 
 std::shared_ptr<SourceLink> source_link_copy_(const Series& s) {
+  if (!has_state_(s)) return nullptr;
   std::scoped_lock lk(g_mu);
   auto* st = find_locked_(s);
   return st ? st->source_link : nullptr;
@@ -74,8 +88,9 @@ struct NodeSnapshot {
 
 // One lock and one hash lookup for everything the reverse sweep needs from a node.
 NodeSnapshot snapshot_(const Series& s) {
-  std::scoped_lock lk(g_mu);
   NodeSnapshot out;
+  if (!has_state_(s)) return out;
+  std::scoped_lock lk(g_mu);
   if (auto* st = find_locked_(s)) {
     out.sens = st->sensitivity;
     out.link = st->source_link;
@@ -85,6 +100,7 @@ NodeSnapshot snapshot_(const Series& s) {
 }
 
 std::optional<Series> sensitivity_copy_(const Series& s) {
+  if (!has_state_(s)) return std::nullopt;
   std::scoped_lock lk(g_mu);
   auto* st = find_locked_(s);
   return st ? st->sensitivity : std::nullopt;
@@ -197,6 +213,7 @@ ReverseDiagnosticsScope::~ReverseDiagnosticsScope() {
 bool recording_enabled() noexcept { return g_pause_depth == 0 && g_grad_mode_enabled; }
 
 bool tracks_slope(const Series& s) {
+  if (!has_state_(s)) return false;
   std::scoped_lock lk(g_mu);
   auto* st = find_locked_(s);
   return st ? st->tracks_slope : false;
@@ -204,6 +221,7 @@ bool tracks_slope(const Series& s) {
 
 void set_tracks_slope(const Series& s, bool enabled) {
   if (!s.defined()) return;
+  if (!enabled && !has_state_(s)) return;  // nothing recorded, nothing to turn off
   std::scoped_lock lk(g_mu);
   auto& st = ensure_locked_(s);
   st.tracks_slope = enabled;
@@ -217,6 +235,7 @@ void set_tracks_slope(const Series& s, bool enabled) {
 }
 
 bool keeps_sensitivity(const Series& s) {
+  if (!has_state_(s)) return false;
   std::scoped_lock lk(g_mu);
   auto* st = find_locked_(s);
   return st ? st->keep_sensitivity : false;
@@ -224,6 +243,7 @@ bool keeps_sensitivity(const Series& s) {
 
 void set_keep_sensitivity(const Series& s, bool keep) {
   if (!s.defined()) return;
+  if (!keep && !has_state_(s)) return;
   std::scoped_lock lk(g_mu);
   auto& st = ensure_locked_(s);
   st.keep_sensitivity = keep;
@@ -231,6 +251,7 @@ void set_keep_sensitivity(const Series& s, bool keep) {
 }
 
 bool is_leaf(const Series& s) {
+  if (!has_state_(s)) return true;
   std::scoped_lock lk(g_mu);
   auto* st = find_locked_(s);
   if (!st) return true;
@@ -306,7 +327,7 @@ void bind_alias_link(
 }
 
 void clear_source_link(const Series& s) {
-  if (!s.defined()) return;
+  if (!has_state_(s)) return;
   std::scoped_lock lk(g_mu);
   auto* st = find_locked_(s);
   if (!st) return;
@@ -319,7 +340,7 @@ void clear_source_link(const Series& s) {
 }
 
 void clear_sensitivity(const Series& s) {
-  if (!s.defined()) return;
+  if (!has_state_(s)) return;
   std::scoped_lock lk(g_mu);
   clear_sensitivity_locked_(s);
 }
@@ -555,14 +576,13 @@ void purge_impl_state(const SeriesImpl* impl) {
   if (impl == nullptr) return;
   // Dropping a node frees the Series its rule holds, which brings their own purges here. They are queued instead of
   // nested, so that a graph of any depth is freed without using up the stack.
+  auto* record = static_cast<TapeState*>(impl->tape_slot().exchange(nullptr, std::memory_order_acq_rel));
+  if (record == nullptr) return;
   thread_local std::vector<TapeState>* queue = nullptr;
   std::vector<TapeState> pending;
-  {
-    std::scoped_lock lk(g_mu);
-    auto node = g_states.extract(impl);
-    if (node.empty()) return;
-    (queue ? *queue : pending).push_back(std::move(node.mapped()));
-  }
+  (queue ? *queue : pending).push_back(std::move(*record));
+  delete record;
+  g_live_states.fetch_sub(1, std::memory_order_relaxed);
   if (queue) return;
   queue = &pending;
   while (!pending.empty()) {
@@ -584,9 +604,6 @@ SavedOutput::operator Series() const {
   return again;
 }
 
-std::size_t live_states() noexcept {
-  std::scoped_lock lk(g_mu);
-  return g_states.size();
-}
+std::size_t live_states() noexcept { return g_live_states.load(std::memory_order_relaxed); }
 
 } // namespace pluss::codem::series_tape

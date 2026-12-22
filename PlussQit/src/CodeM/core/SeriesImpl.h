@@ -1,5 +1,6 @@
 #pragma once
 #include "pluss/export.h"
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -41,6 +42,11 @@ public:
   Platform platform() const noexcept { return platform_; }
   std::uint64_t instance_id() const noexcept { return instance_id_; }
 
+  // The gradient tape's record for this Series (nullptr when it has none). series_tape creates, reads and frees it, and
+  // nothing else touches it; keeping it here makes a lookup a pointer load, and a Series that never takes part in a tape
+  // costs the tape nothing when it is made, read or destroyed.
+  std::atomic<void*>& tape_slot() const noexcept { return tape_; }
+
   const Storage& storage() const noexcept { return storage_; }
   std::int64_t storage_offset() const noexcept { return storage_offset_elems_ * static_cast<std::int64_t>(dtype_of(st_).itemsize); }
   std::int64_t storage_offset_elems() const noexcept { return storage_offset_elems_; }
@@ -53,6 +59,7 @@ private:
   ScalarType st_{ScalarType::Float32};
   Platform platform_{Platform::CPU};
   std::uint64_t instance_id_{0};
+  mutable std::atomic<void*> tape_{nullptr};
 };
 
 std::vector<std::int64_t> contiguous_strides(std::span<const std::int64_t> sizes);
