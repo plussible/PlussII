@@ -1976,13 +1976,6 @@ each = ["PlussMa/Math/examples/Finance/*.cpp"]
 name = "plussma_math_finance_{file}"
 deps = ["pluss"]
 
-# The natural-science reference pages' example programs, built when named: pluss run --target natsci_ref_delay_hutchinson_rate_1
-[programs.natsci_reference_examples]
-default = false
-each = ["PlussMa/examples/natsci/reference/*/*.cpp"]
-name = "natsci_ref_{folder}_{file}"
-deps = ["pluss"]
-
 [programs.math_numerical_optimization_executables]
 default = false
 each = ["PlussMa/Math/examples/Numerical/optimization/*.cpp"]
