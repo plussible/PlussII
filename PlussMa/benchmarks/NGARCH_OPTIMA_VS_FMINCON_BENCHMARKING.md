@@ -9,18 +9,13 @@ with the four `optima` algorithms. The question is whether `optima` finds the sa
 Apple M1 Pro, 10 cores, 16 GB, macOS (Darwin arm64); MATLAB R2025b Update 4 with Optimization Toolbox; `pluss` built with the
 project's own `pluss` build engine. The machine was shared with other jobs, so times are indicative and ratios under about 3 are ties.
 
-## Reproduce
+## What was done
 
-The raw returns file has the columns `exret` and `Date` with the date written as the whole number `yyyymmdd`. `prepare_returns.cpp`
-reads it with the PlussMic `DataFrame`, parses the dates with `Shelf::cast` (format `%Y%m%d`) into a timeline, and writes `date,ret`:
+The raw returns file has the columns `exret` and `Date`, with the date written as the whole number `yyyymmdd`. It was read with the PlussMic `DataFrame`, the dates were parsed with the shelf cast (format `%Y%m%d`) into a timeline, and the series was written out as dates and returns (5,017 rows, no missing dates).
 
-    prepare_returns  <raw returns.csv>  returns.csv
-    matlab -batch "addpath('<ngarch_fit dir>'); matlab_fit('returns.csv','out',5)"     # writes out/starts_*.csv and out/matlab_*.txt
-    optima_fit  MODEL  returns.csv  out/starts_MODEL.csv  sqp|internal-protocol|working-set|merit
+Five random starts per model were drawn once by the MATLAB side and shared with the `optima` side, so every solver starts from the same points. Both sides use the same scaled parameters (each divided by `10^ceil(log10|p|)`), the same bounds and the same likelihood. `fmincon` is the interior-point algorithm with 1000 iterations and 150,000 evaluations allowed; `optima` runs each of its four algorithms with 1000 iterations allowed.
 
-Both programs use the same scaled parameters (`10^ceil(log10|p|)`), the same bounds and the same five starts. `fmincon` uses its default
-finite-difference gradients; `optima` uses the exact gradient from forward-mode scalars (`optim::Fwd<N>`), because a tape over 5,017
-recurrence steps is far slower.
+Gradients: `fmincon` uses its default finite differences. `optima` uses the exact gradient from forward-mode scalars (`optim::Fwd<N>`). `optima` can differentiate the objective itself with its autodiff engine, but the tape records every operation of the 5,017-step variance recursion, which costs several microseconds per operation per evaluation, so for a long scalar recurrence the forward-mode scalars are the right tool and give the same exact gradient.
 
 ## Models
 
@@ -111,5 +106,5 @@ Accuracy (what each solver reached) and performance (what it cost) are in separa
 
 ## Not done
 
-- No `optima` run with finite-difference gradients, which is what `fmincon` uses; the exact-gradient comparison is the intended use of `optima`.
+- No `optima` run through its tape-based autodiff on these likelihoods (slow for 5,017 steps, as explained above), and none with finite-difference gradients. The comparison is therefore exact gradient (`optima`) against finite-difference gradient (`fmincon`), which is how each is normally used; evaluation counts are not like for like for that reason (a `fmincon` iteration pays `n` extra evaluations for its gradient).
 - Five starts per model; a larger set of starts would give a better estimate of how often each solver finds the best fit.
