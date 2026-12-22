@@ -2,6 +2,7 @@
 
 - [Solvers against scipy.optimize](OPTIM_SCIPY_BENCHMARKING.md): linear, integer and quadratic programs, roots and smooth minimisation, timed with the objective each reached (2026-12-15). Programs: [`optim_bench.cpp`](optim_bench.cpp), [`optim_vs_scipy.py`](optim_vs_scipy.py).
 - [Solvers against MATLAB](OPTIM_MATLAB_BENCHMARKING.md): the same problems with fmincon, fminunc, quadprog, linprog, intlinprog, fzero and fsolve, objectives side by side, and the GARCH slice (2026-12-15). Programs: [`optim_vs_matlab.m`](optim_vs_matlab.m), [`optim_vs_matlab.py`](optim_vs_matlab.py), [`garch_dump.cpp`](garch_dump.cpp).
+- [Septima against Minimax and MATLAB](SEPTIMA_BENCHMARKING.md): Rosenbrock to 1000 variables, constrained least squares on the simplex, and a step into a region where the objective is NaN (2026-12-21). Programs: [`septima_vs_minimax_bench.cpp`](septima_vs_minimax_bench.cpp), [`septima_vs_fmincon.m`](septima_vs_fmincon.m).
 - [Optima against MATLAB fmincon](OPTIMA_VS_FMINCON_BENCHMARKING.md): Hock-Schittkowski programs, 120 random quadratic programs, GARCH(1,1) and stochastic-volatility likelihoods (Kalman and particle filter), with the objective reached beside time and iterations (2026-12-21). Programs: [`optima_vs_fmincon_bench.cpp`](optima_vs_fmincon_bench.cpp), [`optima_vs_fmincon.m`](optima_vs_fmincon.m).
 - [Optimizer benchmarking and findings](OPTIMIZER_BENCHMARKING.md)
 - [Optima clone parity](OPTIMA_CLONE_PARITY_BENCHMARKING.md)

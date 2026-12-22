@@ -1,0 +1,97 @@
+# Septima against Minimax and MATLAB
+
+Septima is the functional optimizer of PlussMa for problems with many parameters: Adam or limited-memory BFGS on an objective written in `Series` arithmetic, with bounds, equality and inequality constraints. `Minimax` (PlussAI) is its object-style counterpart: the same Adam update and the same augmented-Lagrangian constraint idea, driven by a user loop. This report compares the two, and MATLAB `fminunc` / `fmincon` as the classical reference, on three kinds of problem: a long curved valley, a constrained least-squares problem, and an objective that is NaN outside part of the space. MATLAB has no counterpart to Septima's step recovery; the `fmincon` rows are there to show what a Hessian-based solver reaches on the same problem, and where it stops being practical (it needs a dense or limited-memory Hessian, which Septima never forms).
+
+## Environment
+
+Apple M1 Pro, macOS 27.2.1, `pluss` build (RelWithDebInfo, CPU, Float64), MATLAB R2025b Update 4, Optimization Toolbox. Other sessions shared the machine, so ratios under about 3 are ties. Date 2026-12-21.
+
+## Reproduce
+
+```bash
+export PATH=<cpp_env prefix>/bin:$PATH
+P=<tool folder>/pluss; B="--project . --build-dir <build folder>"
+$P run $B PlussMa/benchmarks/septima_vs_minimax_bench.cpp -- dump /tmp/optim_data
+$P run $B PlussMa/benchmarks/septima_vs_minimax_bench.cpp -- run /tmp/optim_data > septima.txt
+matlab -batch "addpath('PlussMa/benchmarks'); septima_vs_fmincon('/tmp/optim_data','fmincon.jsonl')"
+```
+
+Programs: [`septima_vs_minimax_bench.cpp`](septima_vs_minimax_bench.cpp), [`septima_vs_fmincon.m`](septima_vs_fmincon.m). Raw output: [`septima_vs_minimax_darwin_arm64_2026-12-21.txt`](septima_vs_minimax_darwin_arm64_2026-12-21.txt). The random matrices come from `std::mt19937_64` seeded with 20261223 (entries standard normal) and are written to disk by `dump`, so MATLAB reads the same numbers.
+
+## Problems
+
+| Problem | Definition | Start |
+|---|---|---|
+| `rosenbrock_n` | `sum_(i<n) (1 - x_i)^2 + 100 (x_(i+1) - x_i^2)^2`, minimum 0 at all ones. Curved, narrow valley, any n. | alternating -1.2, 1 |
+| `simplex_ls_n` | `|A x - b|^2` with `A` of size 2n by n, `b` random, under `sum x = 1`, `x >= 0`. | uniform 1/n |
+| `log_barrier_n` | `sum 0.5 x_i^2 - log x_i`, minimum at all ones, and NaN for `x_i <= 0`. Adam with step 3 from 2 lands at -1 on its first step. | all 2 |
+
+## Settings
+
+Septima and Minimax get the same budget (1000 iterations, 2000 for n = 1000) and the same Adam learning rate (0.01 on Rosenbrock and simplex, 3.0 on the barrier problem). Septima L-BFGS uses the strong-Wolfe line search with its defaults. Minimax constraint settings: dual learning rate 1.0, equality penalty 10. MATLAB gets an analytic gradient, `fmincon` interior-point uses the limited-memory Hessian approximation, `fminunc` uses quasi-Newton; limits 1000 iterations.
+
+## How to read the table
+
+| Column | Meaning and how it is obtained |
+|---|---|
+| ms | Wall-clock milliseconds of one solve. |
+| objective | The objective value at the returned point computed in plain double arithmetic outside the solver. Lower is better. |
+| iterations, evals | Iterations run, and objective evaluations (an L-BFGS line search spends several per iteration; Adam spends one). |
+| converged | The solver's own claim: Septima exit flag Converged (gradient, step and constraint violation all within tolerance), `fmincon` exit flag above 0. Minimax has no stopping rule, so it always runs the full count and reports `no`. |
+| constraint violation | Largest of `|sum x - 1|` and the most negative `x` (0 where there are no constraints). |
+| largest gradient component | The largest absolute component of the objective gradient at the returned point, from the autodiff tape (MATLAB: the supplied gradient). At a constrained optimum it is not zero; compare it with the other rows of the same case. |
+
+## Results
+
+| case | solver | ms | objective | iterations | evals | converged | constraint violation | largest gradient component |
+|---|---|---:|---:|---:|---:|---|---:|---:|
+| rosenbrock_10 | septima L-BFGS | 54.91 | 0 | 74 | 245 | yes | 0 | 1.02e-09 |
+| rosenbrock_10 | septima Adam | 96.26 | 9.361535 | 1000 | 1000 | no | 0 | 1.47 |
+| rosenbrock_10 | Minimax Adam | 81.01 | 9.361535 | 1000 | 1000 | no | 0 | 1.47 |
+| rosenbrock_10 | fminunc quasi-newton | 3161 | 4.378797127e-10 | 76 | 85 | yes | 0 | 0.000628 |
+| rosenbrock_10 | fmincon interior-point | 936.5 | 9.611575398e-16 | 73 | 87 | yes | 0 | 6.25e-07 |
+| rosenbrock_100 | septima L-BFGS | 335.9 | 0 | 526 | 1669 | yes | 0 | 2.69e-08 |
+| rosenbrock_100 | septima Adam | 99.29 | 98.452251 | 1000 | 1000 | no | 0 | 1.47 |
+| rosenbrock_100 | Minimax Adam | 83.74 | 98.452251 | 1000 | 1000 | no | 0 | 1.47 |
+| rosenbrock_100 | fminunc quasi-newton | 177.9 | 4.867263261e-11 | 505 | 569 | yes | 0 | 0.000135 |
+| rosenbrock_100 | fmincon interior-point | 468.5 | 3.927165303e-14 | 533 | 592 | yes | 0 | 9.27e-07 |
+| rosenbrock_1000 | septima L-BFGS | 1624 | 586.672868 | 2000 | 6385 | no | 0 | 7.29 |
+| rosenbrock_1000 | septima Adam | 271.8 | 987.514353 | 2000 | 2000 | no | 0 | 2.4 |
+| rosenbrock_1000 | Minimax Adam | 213.1 | 987.514353 | 2000 | 2000 | no | 0 | 2.4 |
+| rosenbrock_1000 | fminunc quasi-newton | 1785 | 784.9722819 | 1000 | 1139 | no | 0 | 4.42 |
+| rosenbrock_1000 | fmincon interior-point | 1268 | 790.9233246 | 1000 | 1138 | no | 0 | 8.46 |
+| simplex_ls_50 | septima L-BFGS | 5154 | 71.885625 | 1000 | 51712 | no | 0.059 | 31.8 |
+| simplex_ls_50 | septima Adam | 131.4 | 63.218771 | 1000 | 1000 | no | 4.2e-05 | 26.3 |
+| simplex_ls_50 | Minimax Adam | 176.1 | 63.219322 | 1000 | 1000 | no | 8.9e-16 | 26.3 |
+| simplex_ls_50 | fmincon interior-point | 88.03 | 63.21932567 | 20 | 21 | yes | 0 | 26.3 |
+| simplex_ls_50 | fmincon sqp | 199.5 | 63.21932247 | 25 | 110 | yes | 6e-15 | 26.3 |
+| simplex_ls_200 | septima L-BFGS | 9193 | 391.584103 | 1000 | 51429 | no | 2.5e-06 | 102 |
+| simplex_ls_200 | septima Adam | 212.7 | 384.886606 | 1000 | 1000 | no | 0.00059 | 101 |
+| simplex_ls_200 | Minimax Adam | 255.8 | 384.907761 | 1000 | 1000 | no | 2e-14 | 101 |
+| simplex_ls_200 | fmincon interior-point | 65 | 384.907827 | 18 | 19 | yes | 2.2e-16 | 101 |
+| simplex_ls_200 | fmincon sqp | 636.8 | 384.9077614 | 72 | 495 | yes | 9.5e-15 | 101 |
+| simplex_ls_500 | septima L-BFGS | 2.081e+04 | 914.773013 | 1000 | 51522 | no | 0.00029 | 169 |
+| simplex_ls_500 | septima Adam | 458.5 | 896.951211 | 1000 | 1000 | no | 0.0049 | 161 |
+| simplex_ls_500 | Minimax Adam | 509.4 | 897.296517 | 1000 | 1000 | no | 5.2e-11 | 161 |
+| simplex_ls_500 | fmincon interior-point | 91 | 897.2972176 | 22 | 23 | yes | 2.2e-16 | 161 |
+| simplex_ls_500 | fmincon sqp | 7566 | 897.2965169 | 122 | 963 | yes | 6.3e-14 | 161 |
+| log_barrier_100 | septima L-BFGS | 1.551 | 50 | 7 | 22 | yes | 0 | 1.36e-12 |
+| log_barrier_100 | septima Adam | 26.41 | 50 | 383 | 383 | yes | 0 | 2.54e-09 |
+| log_barrier_100 | Minimax Adam | 53.08 | NaN (parameters non-finite) | 1000 | 1000 | no | 0 | 0 |
+| log_barrier_1000 | septima L-BFGS | 1.79 | 500 | 7 | 22 | yes | 0 | 1.36e-12 |
+| log_barrier_1000 | septima Adam | 35.11 | 500 | 383 | 383 | yes | 0 | 2.54e-09 |
+| log_barrier_1000 | Minimax Adam | 126.1 | NaN (parameters non-finite) | 2000 | 2000 | no | 0 | 0 |
+
+## What the numbers say
+
+- **Septima Adam and Minimax Adam are the same update.** On the unconstrained problems they return the same objective to the printed digits (for example `rosenbrock_100`: 98.452251 for both) and the same gradient to three digits, so the two are interchangeable there. Their times are within the load noise of this machine.
+- **Septima L-BFGS is the one that solves the curved valley.** It reaches 0 on `rosenbrock_10` and `rosenbrock_100` and reports converged, as `fminunc` and `fmincon` do (`fminunc` 4e-10 and 5e-11); `fmincon` takes about the same iterations (73 and 533 against 74 and 526). At n = 1000 none of the Hessian-based solvers converge within 1000 iterations (`fminunc` ends at 785, `fmincon` at 791, Septima L-BFGS at 587 after 2000 iterations), and Adam is far behind (about 988).
+- **Constrained problems: the gap that is left.** `fmincon` solves the simplex least-squares problem to 63.2193 in 20 iterations (88 ms at n = 50). Septima Adam gets to 63.2188 with a violation of 4e-5, and Minimax Adam to 63.2193 with a violation near 1e-15 (its equality penalty and dual step keep the sum exact); both are first-order and take 1000 iterations. Septima L-BFGS does not converge on these: it ends at 71.9 (n = 50), 391.6 (n = 200), 914.8 (n = 500) after about 51 thousand evaluations, which takes 15 to 200 seconds. The inner L-BFGS solves of the augmented Lagrangian are the cost, and tuning them is open work.
+- **A step into an undefined region.** On `log_barrier_n` Minimax Adam leaves the parameters NaN and carries on for the full iteration count without a way back. Septima Adam used to stop at the first non-finite value with exit flag NonFiniteEvaluation; it now undoes the step, halves the step scale and continues (`nonfinite_retries`, default 8), reaching the minimum 50 and 500 in 383 iterations with a gradient of 2.5e-9. Septima L-BFGS never left the domain, because its line search shortens the step. The change comes with a regression test in `septima_optimizer_selection_test.cpp`; setting `nonfinite_retries = 0` gives the previous behaviour.
+
+## Not done
+
+- Torch's optimizers and the MATLAB deep-learning optimizers were not run.
+- Minimax's own NaN recovery option (`nan_recovery_attempts`) did not rescue this case in this driver loop; whether it needs a different call pattern was not examined.
+- Septima L-BFGS on constrained problems is the open weak spot above.
+- DFO solvers against the MATLAB global solvers, and the NGARCH fits on the real returns file, remain to do.
