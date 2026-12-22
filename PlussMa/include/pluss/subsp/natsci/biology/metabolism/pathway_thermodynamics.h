@@ -161,6 +161,8 @@ inline TfaResult thermodynamic_flux_balance(const TfaNetwork &net, const lp::Mip
     const double lo = net.lower[static_cast<std::size_t>(j)], hi = net.upper[static_cast<std::size_t>(j)];
     m.col_hi[static_cast<std::size_t>(ivf + j)] = std::max(0.0, hi);
     m.col_hi[static_cast<std::size_t>(ivr + j)] = std::max(0.0, -lo);
+    m.col_lo[static_cast<std::size_t>(ivf + j)] = std::max(0.0, lo);  // a positive lower bound forces forward flux
+    m.col_lo[static_cast<std::size_t>(ivr + j)] = std::max(0.0, -hi); // a negative upper bound forces reverse flux
     m.cost[static_cast<std::size_t>(ivf + j)] = -net.objective[static_cast<std::size_t>(j)];
     m.cost[static_cast<std::size_t>(ivr + j)] = net.objective[static_cast<std::size_t>(j)];
     m.col_lo[static_cast<std::size_t>(iz + j)] = 0.0;

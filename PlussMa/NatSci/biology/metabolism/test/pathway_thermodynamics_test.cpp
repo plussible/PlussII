@@ -94,6 +94,23 @@ int main() {
         expect((r.flux[1] > 0.0) == (r.delta_g[1] < 0.0), "flux direction agrees with the sign of the reaction energy, case " + std::to_string(k));
       }
     }
+    // ---- a forced flux (positive lower bound) is honoured: through a downhill step it is carried, through an uphill step it is infeasible
+    for (const double dg : {-5.0, 40.0}) {
+      pt::TfaNetwork net;
+      net.stoichiometry = mat({1, -1, 0, 0, 1, -1}, 2, 3);
+      net.dg0 = vec({0.0, dg, 0.0});
+      net.lower = {0.0, -10.0, 5.0};
+      net.upper = {10.0, 10.0, 10.0};
+      net.constrained = {0, 1, 0};
+      net.c_min = {1e-6, 1e-6};
+      net.c_max = {1e-2, 1e-2};
+      net.objective = {0.0, 0.0, -1.0}; // minimise the export, so only the forced lower bound keeps it above zero
+      const auto r = pt::thermodynamic_flux_balance(net);
+      if (dg < 0.0)
+        expect(r.status == pluss::subsp::math::lp::SolveStatus::Optimal && std::abs(r.flux[2] - 5.0) < 1e-6, "the forced export of 5 is carried through a downhill step");
+      else
+        expect(r.status != pluss::subsp::math::lp::SolveStatus::Optimal, "a forced flux through an uphill step is infeasible");
+    }
   } catch (const std::exception &e) {
     std::cerr << "FAILED: " << e.what() << "\n";
     return 1;
