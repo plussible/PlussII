@@ -204,6 +204,8 @@ inline std::optional<std::tuple<Series, Series, Series>> lstm_layer_fused(
     link->parents = {input, h0, c0, weight_ih, weight_hh};
     for (const Series* b : {&bias, &bias_ih, &bias_hh}) if (b->defined()) link->parents.push_back(*b);
     link->higher_order_support = tape::HigherOrderSupport::Unsupported;
+    // The rule is held by packed's own link, so it keeps the values alone: holding packed would make a cycle that is never freed.
+    const Series packed_values = tape::separate(packed);
     link->propagate = [=](const Series& arriving) {
       tape::DisableGrad no_grad;
       const Series up = arriving.contiguous();  // [T, B, 2H]: gradient of the hidden rows and of the cell rows
@@ -218,7 +220,7 @@ inline std::optional<std::tuple<Series, Series, Series>> lstm_layer_fused(
           if (t == 0) {
             std::memcpy(c_prev.data(), c0.contiguous().raw_data(), c_prev.size() * sizeof(T));
           } else {
-            const T* prev = reinterpret_cast<const T*>(packed.raw_data()) + (t - 1) * batch * 2 * hidden;
+            const T* prev = reinterpret_cast<const T*>(packed_values.raw_data()) + (t - 1) * batch * 2 * hidden;
             for (std::int64_t r = 0; r < batch; ++r)
               std::memcpy(c_prev.data() + r * hidden, prev + r * 2 * hidden + hidden, static_cast<std::size_t>(hidden) * sizeof(T));
           }
@@ -251,7 +253,7 @@ inline std::optional<std::tuple<Series, Series, Series>> lstm_layer_fused(
       if (tape::tracks_slope(weight_hh)) {
         // previous hidden rows: h0 then the first T-1 hidden outputs
         Series prev = pluss::codem::factory::empty(std::vector<std::int64_t>{steps * batch, hidden}, type, Platform::CPU);
-        const Series hs = ::pluss::detail::nn::narrow_dim_(packed, 2, 0, hidden).contiguous();  // [T,B,H]
+        const Series hs = ::pluss::detail::nn::narrow_dim_(packed_values, 2, 0, hidden).contiguous();  // [T,B,H]
         const auto fill = [&](auto tag) {
           using T = decltype(tag);
           T* d = reinterpret_cast<T*>(prev.raw_data());
