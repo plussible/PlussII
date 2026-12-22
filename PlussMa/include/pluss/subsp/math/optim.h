@@ -10817,6 +10817,25 @@ inline double septima_projected_gradient_norm_(const std::vector<Series>& params
   return norm;
 }
 
+// 1 where a variable is free to move along the negative gradient, 0 where an active bound blocks it (at its lower bound
+// with a positive gradient, or at its upper bound with a negative one). Blocks without bounds are all ones.
+inline std::vector<Series> septima_free_masks_(const std::vector<Series>& params,
+                                               const std::vector<Series>& grads,
+                                               const SeptimaConstraints& constraints) {
+  std::vector<Series> masks;
+  masks.reserve(params.size());
+  for (std::size_t i = 0; i < params.size(); ++i) {
+    const Series& g = grads[i];
+    const bool has_lower = !constraints.lbs.empty() && constraints.lbs[i].defined();
+    const bool has_upper = !constraints.ubs.empty() && constraints.ubs[i].defined();
+    Series blocked = pluss::series::zeros_like(g, ScalarType::Bool).to(g.platform());
+    if (has_lower) blocked = blocked.logical_or(params[i].le(constraints.lbs[i]).logical_and(g.gt(0.0)));
+    if (has_upper) blocked = blocked.logical_or(params[i].ge(constraints.ubs[i]).logical_and(g.lt(0.0)));
+    masks.push_back(blocked.logical_not().to(g.scalar_type()));
+  }
+  return masks;
+}
+
 inline double septima_step_inplace_(std::vector<Series>& params,
                                     const std::vector<Series>& sensitivities,
                                     SeptimaState& state,
@@ -10920,7 +10939,15 @@ inline double septima_step_inplace_(std::vector<Series>& params,
   } else {
     const auto params_layout = septima_make_layout_(params);
     const Series flat_params = septima_flatten_values_(params);
-    const Series flat_grad = septima_flatten_values_(grads).to(flat_params.platform());
+    // Variables held by an active bound do not take part in the quasi-Newton model: their gradient component is dropped, so
+    // the curvature pairs describe the free variables only, and the search direction does not move them.
+    const bool has_bounds = !constraints.lbs.empty() || !constraints.ubs.empty();
+    Series flat_free = pluss::series::undefined();
+    Series flat_grad = septima_flatten_values_(grads).to(flat_params.platform());
+    if (has_bounds && options.project_bounds) {
+      flat_free = septima_flatten_values_(septima_free_masks_(params, grads, constraints)).to(flat_params.platform());
+      flat_grad = flat_grad.mul(flat_free);
+    }
 
     std::vector<Series> next_s_history = state.lbfgs_s_history;
     std::vector<Series> next_y_history = state.lbfgs_y_history;
@@ -10939,6 +10966,7 @@ inline double septima_step_inplace_(std::vector<Series>& params,
           options.lbfgs.curvature_tolerance);
     }
     Series direction = lbfgs_direction_(flat_grad, next_s_history, next_y_history);
+    if (flat_free.defined()) direction = direction.mul(flat_free);
     if (!septima_finite_(direction) || !(series_dot_(flat_grad, direction) < 0.0)) {
       direction = flat_grad.mul(-1.0);
     }

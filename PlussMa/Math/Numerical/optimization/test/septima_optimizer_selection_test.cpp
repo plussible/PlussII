@@ -243,6 +243,31 @@ int main() {
     expect(threw, "LBFGS invalid wolfe_c2 should throw", &failures);
   }
 
+  // --- Scenario: L-BFGS with bounds and an equality (least squares on the probability simplex) converges ---
+  {
+    const int n = 30, m = 60;
+    std::vector<double> a(static_cast<std::size_t>(m) * n), b(m);
+    unsigned long long st = 12345ULL;
+    const auto next = [&st]() { st = st * 6364136223846793005ULL + 1442695040888963407ULL; return (static_cast<double>(st >> 11) / 9007199254740992.0) * 2.0 - 1.0; };
+    for (auto& v : a) v = next();
+    for (auto& v : b) v = next();
+    const Series A = pluss::make_series(a, {m, n}, cfg);
+    const Series bv = pluss::make_series(b, {m}, cfg);
+    const auto ls = [A, bv](const Series& x) -> Series { return (A.matmul(x) - bv).square().sum(); };
+    SeptimaSolveOptions o;
+    o.max_iterations = 500;
+    o.step.optimizer = SeptimaOptimizer::Lbfgs;
+    o.step.lbfgs.line_search = SeptimaLbfgsLineSearch::StrongWolfe;
+    SeptimaConstraints c;
+    c.equalities = [](const std::vector<Series>& q) { return std::vector<Series>{q[0].sum() - 1.0}; };
+    c.lbs = {pluss::make_series(std::vector<double>(n, 0.0), {n}, cfg)};
+    const Series x0 = pluss::make_series(std::vector<double>(n, 1.0 / n), {n}, cfg);
+    const auto r = pluss::subsp::math::optim::septima(ls, x0, o, c);
+    expect(r.exit_flag == pluss::subsp::math::optim::SeptimaExitFlag::Converged, "bounded L-BFGS: converged", &failures);
+    expect(r.function_evaluations < 1000, "bounded L-BFGS: does not burn the line-search budget", &failures);
+    expect(as_f64_scalar(r.params[0].min()) >= 0.0 && std::abs(as_f64_scalar(r.params[0].sum()) - 1.0) < 1e-5, "bounded L-BFGS: feasible", &failures);
+  }
+
   // --- Scenario: a step that leaves the objective's domain is undone and shortened, not the end of the run ---
   {
     // 0.5 x^2 - log x is NaN for x <= 0; from x = 2 the first Adam step of 3 lands at -1.
