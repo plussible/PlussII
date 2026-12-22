@@ -146,6 +146,62 @@
   [
    "\\b(?:below|under)\\s+(?=[-+]?[0-9.])",
    "less than "
+  ],
+  [
+   "\\barithmetic mean\\b",
+   "mean"
+  ],
+  [
+   "\\b(?:middle value|midpoint value)\\b",
+   "median"
+  ],
+  [
+   "\\brunning sum\\b",
+   "cumulative sum"
+  ],
+  [
+   "\\bsuccessive differences\\b",
+   "differences"
+  ],
+  [
+   "\\bput (\\[[^\\]]*\\]) in (ascending|descending) order",
+   "sort $1 $2"
+  ],
+  [
+   "(\\.csv),? (?:what(?:'s| is| are)|tell me|show me)(?: the)? ",
+   "$1 the "
+  ],
+  [
+   "\\b(?:list|show)(?: me)? the first ([0-9]+) lines\\b",
+   "show the first $1 rows"
+  ],
+  [
+   "\\bincomplete rows\\b",
+   "rows with missing values"
+  ],
+  [
+   "\\b(?:entries|records|lines) where\\b",
+   "rows where"
+  ],
+  [
+   "\\bwhere does\\b",
+   "find where"
+  ],
+  [
+   "\\bblack[- ]scholes price for (an? european (?:put|call)):?,?",
+   "price $1 with black-scholes,"
+  ],
+  [
+   "\\b(?:the )?leading ([0-9]+) (?=values|numbers|elements|items|entries)",
+   "first $1 "
+  ],
+  [
+   "\\bnumerically integrate\\b",
+   "integrate"
+  ],
+  [
+   "\\b(?:evolve|run|advance|simulate) (?:to|until|up to|through) t",
+   "up to t"
   ]
  ]
 }

@@ -352,7 +352,7 @@
   },
   {
    "rule": "integral",
-   "match": "(?:integrate|the integral of) #e from #n to #n(?: numerically)?",
+   "match": "(?:integrate|(?:the )?integral of) #e from #n to #n(?: numerically)?",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -482,7 +482,7 @@
   },
   {
    "rule": "count_greater",
-   "match": "(?:how many (?:values|numbers|elements|items) (?:in|of) #l (?:are|is) (?:greater|larger|bigger|more|higher) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items) (?:in|of) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher) than #n|count (?:the )?(?:values|numbers|elements|items) (?:in|of) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher) than #n)",
+   "match": "(?:how many (?:values|numbers|elements|items|entries) (?:in|of) #l (?:are|is) (?:greater|larger|bigger|more|higher) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher) than #n|count (?:the )?(?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher) than #n)",
    "lists": 1,
    "lines": [
     "const auto result = {list1}.gt({n1}).sum();",
@@ -501,7 +501,7 @@
   },
   {
    "rule": "count_less",
-   "match": "(?:how many (?:values|numbers|elements|items) (?:in|of) #l (?:are|is) (?:less|smaller|lower|fewer) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items) (?:in|of) #l (?:that are |which are )?(?:less|smaller|lower|fewer) than #n|count (?:the )?(?:values|numbers|elements|items) (?:in|of) #l (?:that are |which are )?(?:less|smaller|lower|fewer) than #n)",
+   "match": "(?:how many (?:values|numbers|elements|items|entries) (?:in|of) #l (?:are|is) (?:less|smaller|lower|fewer) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are )?(?:less|smaller|lower|fewer) than #n|count (?:the )?(?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are )?(?:less|smaller|lower|fewer) than #n)",
    "lists": 1,
    "lines": [
     "const auto result = {list1}.lt({n1}).sum();",
@@ -566,7 +566,7 @@
   },
   {
    "rule": "first_values",
-   "match": "(?:the )?first #i (?:values|numbers|elements|items) (?:of|in) #l",
+   "match": "(?:the )?first #i (?:values|numbers|elements|items|entries) (?:of|in) #l",
    "lists": 1,
    "lines": [
     "const auto result = {list1}.slice(0, 0, {n1});",
@@ -712,7 +712,7 @@
   },
   {
    "rule": "ode_simulate",
-   "match": "(?:solve|simulate|integrate) d?y/dt = #e,? (?:with |starting from |where )?y\\(0\\) = #n(?:,)? (?:up to|until|to|for) t = #n",
+   "match": "(?:(?:solve|simulate|integrate) )?d?y/dt = #e,? (?:with |starting from |where )?y\\(0\\) = #n(?:,)? (?:up to|until|to|for) t = #n",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",

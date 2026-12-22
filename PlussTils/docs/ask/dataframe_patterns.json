@@ -448,7 +448,7 @@
   },
   {
    "rule": "column_mean",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:mean|average) (?:of|in) the #c column",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:mean|average) (?:of|in) the #c column",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).mean() << '\\n';"
@@ -470,7 +470,7 @@
   },
   {
    "rule": "column_sum",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:sum|total) (?:of|in) the #c column",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:sum|total) (?:of|in) the #c column",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).sum() << '\\n';"
@@ -492,7 +492,7 @@
   },
   {
    "rule": "column_max",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:maximum|max|largest(?: value)?) (?:of|in) the #c column",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:maximum|max|largest(?: value)?) (?:of|in) the #c column",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).max() << '\\n';"
@@ -514,7 +514,7 @@
   },
   {
    "rule": "column_min",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:minimum|min|smallest(?: value)?) (?:of|in) the #c column",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:minimum|min|smallest(?: value)?) (?:of|in) the #c column",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).min() << '\\n';"
@@ -536,7 +536,7 @@
   },
   {
    "rule": "column_median",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the median (?:of|in) the #c column",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?median (?:of|in) the #c column",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).median() << '\\n';"
@@ -631,7 +631,7 @@
   },
   {
    "rule": "column_std",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:standard deviation|std) (?:of|in) (?:the )?#c(?: column)?",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:standard deviation|std) (?:of|in) (?:the )?#c(?: column)?",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).std() << '\\n';"
@@ -653,7 +653,7 @@
   },
   {
    "rule": "column_var",
-   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?the (?:variance|var) (?:of|in) (?:the )?#c(?: column)?",
+   "match": "(?:from |in |using )?#f,? (?:and )?(?:then )?(?:compute |calculate |find |get |print |show )?(?:the )?(?:variance|var) (?:of|in) (?:the )?#c(?: column)?",
    "lines": [
     "auto data = DataFrame::load_csv({f1});",
     "std::cout << data.features({c1}).var() << '\\n';"

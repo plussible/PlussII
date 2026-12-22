@@ -230,6 +230,11 @@ int main() {
     okay &= require(frame("from sales.csv delete rows with missing values and save", "dropnull"), "delete rows with missing values");
     okay &= require(frame("from sales.csv change the column units to quantity and save", "rename(\"units\", \"quantity\")"), "change a column name");
     okay &= require(frame("from sales.csv show the first 3 rows", "head(3)"), "show first rows");
+    okay &= require(series("what's the arithmetic mean of [6, 10, 14]", ".mean()") || series("what's the arithmetic mean of [6, 10, 14]", "mean"), "what's frame");
+    okay &= require(series("count the entries of [3, 8, 2, 9] larger than 2.5", ".gt(2.5"), "entries");
+    okay &= require(series("the leading 3 entries of [5, 4, 3, 2]", "slice(0, 0, 3)"), "leading entries");
+    okay &= require(frame("from sales.csv what is the mean of revenue", ".mean()"), "csv question frame after the file name");
+    okay &= require(frame("from sales.csv drop incomplete rows and save", "dropnull"), "incomplete rows");
     okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
     okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
     okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");
