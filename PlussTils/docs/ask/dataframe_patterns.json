@@ -1834,7 +1834,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "choices": {
@@ -1966,7 +1974,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "choices": {
@@ -2186,7 +2202,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "choices": {
@@ -2305,7 +2329,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "choices": {
@@ -2406,7 +2438,12 @@
       "remove",
       "discard",
       "exclude",
-      "skip"
+      "skip",
+      "dropped",
+      "removed",
+      "deleted",
+      "discarded",
+      "excluded"
      ],
      [
       "missing values",
@@ -2448,7 +2485,8 @@
      "all",
      "values",
      "entries",
-     "cells"
+     "cells",
+     "dropped"
     ],
     "files": 1
    },
@@ -2478,7 +2516,12 @@
       "remove",
       "discard",
       "exclude",
-      "skip"
+      "skip",
+      "dropped",
+      "removed",
+      "deleted",
+      "discarded",
+      "excluded"
      ],
      [
       "missing values",
@@ -2502,7 +2545,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "accepted": [
@@ -2541,7 +2592,8 @@
      "the",
      "result",
      "results",
-     "into"
+     "into",
+     "dropped"
     ],
     "files": 1
    },
@@ -2579,7 +2631,12 @@
       "remove",
       "discard",
       "exclude",
-      "skip"
+      "skip",
+      "dropped",
+      "removed",
+      "deleted",
+      "discarded",
+      "excluded"
      ],
      [
       "missing values",
@@ -2603,7 +2660,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "accepted": [
@@ -2642,7 +2707,8 @@
      "the",
      "result",
      "results",
-     "into"
+     "into",
+     "dropped"
     ],
     "files": 2
    },
@@ -2764,7 +2830,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "accepted": [
@@ -2857,7 +2931,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "accepted": [
@@ -2995,7 +3077,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "accepted": [
@@ -3077,7 +3167,15 @@
       "write to",
       "write them to",
       "save it",
-      "save them"
+      "save them",
+      "saved",
+      "saved as",
+      "saved to",
+      "saved in",
+      "stored",
+      "stored as",
+      "written to",
+      "written as"
      ]
     ],
     "accepted": [
