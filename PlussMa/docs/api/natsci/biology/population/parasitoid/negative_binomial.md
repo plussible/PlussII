@@ -57,6 +57,30 @@ Raises `pluss::Error` (message beginning `natsci:`) when the last axis of `state
 One step, against the formula.
 
 <!-- example: natsci/reference/parasitoid/negative_binomial_1.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  const double lambda = 2.0, a = 0.05, c = 1.0, k = 0.8;
+  const auto next = par::negative_binomial(pluss::make_series({100.0, 10.0}), lambda, a, c, k);
+  const double escape = std::pow(1.0 + a * 10.0 / k, -k);
+  out.writeln("next =", next.items<double>());
+  out.writeln("exact =", std::vector<double>{lambda * 100.0 * escape, c * 100.0 * (1.0 - escape)});
+}
+```
+
+Output
+
+```text
+next = [135.627358, 32.186321]
+exact = [135.627358, 32.186321]
+```
 <!-- /example -->
 
 ### Example 2
@@ -64,6 +88,32 @@ One step, against the formula.
 The limit of large `k`: the step approaches the Nicholson-Bailey step.
 
 <!-- example: natsci/reference/parasitoid/negative_binomial_2.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  const auto state = pluss::make_series({100.0, 10.0});
+  out.writeln("Nicholson-Bailey =", par::nicholson_bailey(state, 2.0, 0.05, 1.0).items<double>());
+  for (double k : {1.0, 10.0, 100.0, 10000.0})
+    out.writeln("k =", k, " =", par::negative_binomial(state, 2.0, 0.05, 1.0, k).items<double>());
+}
+```
+
+Output
+
+```text
+Nicholson-Bailey = [121.306132, 39.346934]
+k = 1.000000  = [133.333333, 33.333333]
+k = 10.000000  = [122.782651, 38.608675]
+k = 100.000000  = [121.457355, 39.271322]
+k = 10000.000000  = [121.307648, 39.346176]
+```
 <!-- /example -->
 
 ### Example 3
@@ -71,6 +121,32 @@ The limit of large `k`: the step approaches the Nicholson-Bailey step.
 Stability against aggregation: a population started 0.1% from the equilibrium returns to it for a clumped model (`k = 0.5`) and moves away from it for an almost random one (`k = 50`). Relative distance from the equilibrium after 40 generations.
 
 <!-- example: natsci/reference/parasitoid/negative_binomial_3.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  for (double k : {0.5, 50.0}) {
+    const auto at = par::negative_binomial_equilibrium(2.0, 0.05, 1.0, k, pluss::make_series({0.0}).sum());
+    auto x = at.mul(1.001);
+    for (int t = 0; t < 40; ++t)
+      x = par::negative_binomial(x, 2.0, 0.05, 1.0, k);
+    out.writeln("k =", k, " relative distance from equilibrium after 40 generations =", x.sub(at).square().sum().sqrt().div(at.square().sum().sqrt()).item<double>());
+  }
+}
+```
+
+Output
+
+```text
+k = 0.5000  relative distance from equilibrium after 40 generations = 0.0000
+k = 50.0000  relative distance from equilibrium after 40 generations = 0.7140
+```
 <!-- /example -->
 
 ## See Also

@@ -53,6 +53,28 @@ Raises `pluss::Error` (message beginning `natsci:`) when the last axis of `state
 One step from `H = 100, P = 10` with `lambda = 2, a = 0.05, c = 1`.
 
 <!-- example: natsci/reference/parasitoid/nicholson_bailey_1.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  const auto next = par::nicholson_bailey(pluss::make_series({100.0, 10.0}), 2.0, 0.05, 1.0);
+  out.writeln("next =", next.items<double>());
+  out.writeln("exact =", std::vector<double>{200.0 * std::exp(-0.5), 100.0 * (1.0 - std::exp(-0.5))});
+}
+```
+
+Output
+
+```text
+next = [121.306132, 39.346934]
+exact = [121.306132, 39.346934]
+```
 <!-- /example -->
 
 ### Example 2
@@ -60,6 +82,35 @@ One step from `H = 100, P = 10` with `lambda = 2, a = 0.05, c = 1`.
 Growing oscillations: twelve generations from near the equilibrium. The deviation from the fixed point grows every cycle.
 
 <!-- example: natsci/reference/parasitoid/nicholson_bailey_2.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  const auto eq = par::nicholson_bailey_equilibrium(2.0, 0.05, 1.0, pluss::make_series({0.0}).sum());
+  auto x = eq.mul(1.01);
+  for (int t = 0; t <= 12; ++t) {
+    if (t % 3 == 0)
+      out.writeln("generation", t, " distance from equilibrium =", x.sub(eq).square().sum().sqrt().item<double>());
+    x = par::nicholson_bailey(x, 2.0, 0.05, 1.0);
+  }
+}
+```
+
+Output
+
+```text
+generation 0  distance from equilibrium = 0.3100
+generation 3  distance from equilibrium = 0.5215
+generation 6  distance from equilibrium = 0.5798
+generation 9  distance from equilibrium = 1.0056
+generation 12  distance from equilibrium = 2.2411
+```
 <!-- /example -->
 
 ### Example 3
@@ -67,6 +118,33 @@ Growing oscillations: twelve generations from near the equilibrium. The deviatio
 Lanes: three search rates at once. Raising `a` lowers the host density after one step.
 
 <!-- example: natsci/reference/parasitoid/nicholson_bailey_3.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  const auto state = pluss::make_series({100.0, 10.0}).unsqueeze(0).expand({3, 2});
+  const auto a = pluss::make_series({0.01, 0.05, 0.1});
+  out.writeln("hosts and parasitoids per lane:");
+  const auto next = par::nicholson_bailey(state, 2.0, a, 1.0);
+  for (int i = 0; i < 3; ++i)
+    out.writeln(next.select(0, i).items<double>());
+}
+```
+
+Output
+
+```text
+hosts and parasitoids per lane:
+[180.9675, 9.5163]
+[121.3061, 39.3469]
+[73.5759, 63.2121]
+```
 <!-- /example -->
 
 ### Example 4
@@ -74,6 +152,28 @@ Lanes: three search rates at once. Raising `a` lowers the host density after one
 A state that is not a (host, parasitoid) pair is rejected.
 
 <!-- example: natsci/reference/parasitoid/nicholson_bailey_4.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  try {
+    par::nicholson_bailey(pluss::make_series({100.0, 10.0, 5.0}), 2.0, 0.05, 1.0);
+  } catch (const pluss::Error &e) {
+    out.writeln(e.message());
+  }
+}
+```
+
+Output
+
+```text
+natsci: parasitoid::nicholson_bailey: state (hosts, parasitoids) must have 2 species on its last axis
+```
 <!-- /example -->
 
 ## See Also

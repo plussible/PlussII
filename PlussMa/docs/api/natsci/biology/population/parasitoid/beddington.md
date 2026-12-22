@@ -57,6 +57,28 @@ Raises `pluss::Error` (message beginning `natsci:`) when the last axis of `state
 With no parasitoids the hosts follow the Ricker map: one step from `H = 50` with `r = 1, K = 100`.
 
 <!-- example: natsci/reference/parasitoid/beddington_1.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  const auto next = par::beddington(pluss::make_series({50.0, 0.0}), 1.0, 100.0, 0.05, 1.0);
+  out.writeln("next =", next.items<double>());
+  out.writeln("exact hosts =", 50.0 * std::exp(1.0 * (1.0 - 0.5)));
+}
+```
+
+Output
+
+```text
+next = [82.436064, 0.000000]
+exact hosts = 82.436064
+```
 <!-- /example -->
 
 ### Example 2
@@ -64,6 +86,31 @@ With no parasitoids the hosts follow the Ricker map: one step from `H = 50` with
 Outcomes depend on the parameters: with `r = 0.6, K = 100, a = 0.02` the parasitoids persist for `c = 2` and are lost for `c = 5`. Densities after 2000 and 2001 generations.
 
 <!-- example: natsci/reference/parasitoid/beddington_2.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  for (double c : {2.0, 5.0}) {
+    auto x = pluss::make_series({50.0, 5.0});
+    for (int t = 0; t < 2000; ++t)
+      x = par::beddington(x, 0.6, 100.0, 0.02, c);
+    out.writeln("c =", c, " state at 2000 =", x.items<double>(), " at 2001 =", par::beddington(x, 0.6, 100.0, 0.02, c).items<double>());
+  }
+}
+```
+
+Output
+
+```text
+c = 2.0000  state at 2000 = [5.9959, 10.2206]  at 2001 = [8.5908, 2.2170]
+c = 5.0000  state at 2000 = [100.0000, 0.0000]  at 2001 = [100.0000, 0.0000]
+```
 <!-- /example -->
 
 ### Example 3
@@ -71,6 +118,30 @@ Outcomes depend on the parameters: with `r = 0.6, K = 100, a = 0.02` the parasit
 Three growth rates at once, one generation each from the same state.
 
 <!-- example: natsci/reference/parasitoid/beddington_3.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(4));
+  const auto state = pluss::make_series({50.0, 5.0}).unsqueeze(0).expand({3, 2});
+  const auto next = par::beddington(state, pluss::make_series({0.5, 1.0, 2.0}), 100.0, 0.05, 1.0);
+  for (int i = 0; i < 3; ++i)
+    out.writeln(next.select(0, i).items<double>());
+}
+```
+
+Output
+
+```text
+[50.0000, 11.0600]
+[64.2013, 11.0600]
+[105.8500, 11.0600]
+```
 <!-- /example -->
 
 ## See Also

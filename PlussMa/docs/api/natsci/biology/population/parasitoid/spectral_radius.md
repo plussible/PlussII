@@ -35,6 +35,26 @@ None are raised.
 A diagonal matrix, an upper triangular one and a rotation: moduli 0.8, 0.6 and 0.9.
 
 <!-- example: natsci/reference/parasitoid/spectral_radius_1.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  const auto a = pluss::make_series({0.5, 0.0, 0.0, -0.8,   0.6, 1.0, 0.0, 0.2,   0.0, -0.9, 0.9, 0.0}).reshape({3, 2, 2});
+  out.writeln("radius =", par::spectral_radius(a).items<double>());
+}
+```
+
+Output
+
+```text
+radius = [0.800000, 0.600000, 0.900000]
+```
 <!-- /example -->
 
 ### Example 2
@@ -42,6 +62,27 @@ A diagonal matrix, an upper triangular one and a rotation: moduli 0.8, 0.6 and 0
 A complex pair: a rotation by 40 degrees scaled by 1.05 has eigenvalues of modulus 1.05, which the radius reports.
 
 <!-- example: natsci/reference/parasitoid/spectral_radius_2.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  const double theta = 40.0 * std::numbers::pi / 180.0;
+  const auto a = pluss::make_series({std::cos(theta), -std::sin(theta), std::sin(theta), std::cos(theta)}).reshape({2, 2}).mul(1.05);
+  out.writeln("radius =", par::spectral_radius(a).item<double>());
+}
+```
+
+Output
+
+```text
+radius = 1.050000
+```
 <!-- /example -->
 
 ### Example 3
@@ -49,6 +90,26 @@ A complex pair: a rotation by 40 degrees scaled by 1.05 has eigenvalues of modul
 A negative dominant eigenvalue: `[[-1.2, 0], [0, 0.3]]` has radius 1.2, so the sign does not matter for stability.
 
 <!-- example: natsci/reference/parasitoid/spectral_radius_3.cpp -->
+```cpp
+#include <pluss/ma.h>
+#include <pluss/tils/kit/output.h>
+
+namespace par = pluss::subsp::natsci::biology::population::parasitoid;
+using namespace pluss::tils;
+
+int main() {
+  OutputEngine out;
+  out.print_defaults(PrintOptions{}.fixed(6));
+  const auto a = pluss::make_series({-1.2, 0.0, 0.0, 0.3}).reshape({2, 2});
+  out.writeln("radius =", par::spectral_radius(a).item<double>());
+}
+```
+
+Output
+
+```text
+radius = 1.200000
+```
 <!-- /example -->
 
 ## See Also
