@@ -3,6 +3,7 @@
 #include "pluss/subsp/math/optim.h"
 #include "pluss/subsp/math/optim_fwd.h"
 #include "pluss/subsp/math/optim_lsr1.h"
+#include "pluss/subsp/math/optim_scan.h"
 #include "pluss/subsp/math/linprog.h"
 #include "pluss/subsp/math/milp.h"
 #include "pluss/subsp/math/roots.h"
