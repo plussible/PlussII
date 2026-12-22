@@ -13,6 +13,12 @@ on:
       - cmake/**
       - .github/workflows/cmake-build.yml
 
+# One run at a time per branch, with only the newest push waiting: a push no longer queues another set of macOS jobs,
+# which are in short supply on GitHub.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-archive:
     strategy:
