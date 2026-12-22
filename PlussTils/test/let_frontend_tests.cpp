@@ -66,9 +66,15 @@ const let f(const let& x, let... args) noexcept {
   out.writef("My name is {name} and I am {age:>3} years old, {{ok}} {p.score:.2f} {std::max(a, b)}");
   out.writelnf("{} of {}", 3, 10);
   out.writef("{x}, {x}", opts);
+  out.writef("{m[\"key\"]} {s.substr(0, 3)} {ok ? \"yes\" : \"no\"} {n > 1 ? 1 : 2:>4} {a::b::c} {x=} {x * 2 = :.1f} {a == b}");
+  out.writef("{v:{width}.{prec}f} {w:>{n + 1}}");
+  out.writelnf(R"({m["key"]} and {name.substr(0, 2)})");
 })test", "fstring.pls");
   for (auto fragment : {"out.writef(\"My name is {} and I am {:>3} years old, {{ok}} {:.2f} {}\", name, age, p.score, std::max(a, b));",
-                        "out.writelnf(\"{} of {}\", 3, 10);", "out.writef(\"{}, {}\", x, x, opts);"})
+                        "out.writelnf(\"{} of {}\", 3, 10);", "out.writef(\"{}, {}\", x, x, opts);",
+                        "out.writef(\"{} {} {} {:>4} {} x={} x * 2 = {:.1f} {}\", m[\"key\"], s.substr(0, 3), ok ? \"yes\" : \"no\", n > 1 ? 1 : 2, a::b::c, x, x * 2, a == b);",
+                        "out.writef(\"{:{}.{}f} {:>{}}\", v, width, prec, w, n + 1);",
+                        "out.writelnf(\"{} and {}\", m[\"key\"], name.substr(0, 2));"})
     if (fs.find(fragment) == std::string::npos) { std::cerr << "missing " << fragment << '\n'; return 20; }
   try {
     translate("void f() { out.writef(\"{} and {name}\", 1); }", "mix.pls");

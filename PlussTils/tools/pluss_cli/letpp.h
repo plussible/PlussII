@@ -453,16 +453,73 @@ class Translator {
 public:
   Translator(View source, std::string file) : src_(source), file_(std::move(file)) {}
 
-  // f-strings: out.writef("{name} is {age:>3}") becomes out.writef("{} is {:>3}", name, age). Each placeholder whose
-  // text before any format spec is not empty and not a number is an expression, taken from the literal as written, and
-  // is passed as the next argument; its spec stays in the placeholder. `{{` and `}}` are braces, a colon inside
-  // brackets or after `::` does not start the spec, and a literal that has only `{}` / `{N}` placeholders is left alone.
+  // f-strings: out.writef("{name} is {age:>3}") becomes out.writef("{} is {:>3}", name, age). The text of a
+  // placeholder before its format spec is a C++ expression, taken as written and passed as the next argument:
+  // arithmetic, calls, members, indexing, quoted strings (\" inside the literal), and a conditional
+  // {ok ? "yes" : "no"} (its colon is not a spec). {x=} prints "x=" and then the value. Fields inside a spec,
+  // {x:{width}.{prec}}, are expressions too and follow the value in order. {{ and }} are braces. A literal
+  // with only {} / {N} placeholders is left alone, and one cannot mix both kinds.
+  static std::string unescape(View s) {
+    std::string out;
+    for (Index i = 0; i < s.size(); ++i) {
+      if (s[i] == '\\' && i+1 < s.size() && among(s.substr(i+1, 1), {"\"", "\\", "'"})) ++i;
+      out += s[i];
+    }
+    return out;
+  }
+  static std::string escape(View s) {
+    std::string out;
+    for (char c : s) {
+      if (c == '\\' || c == '"') out += '\\';
+      out += c;
+    }
+    return out;
+  }
+  static std::string trimmed(View s) {
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.remove_prefix(1);
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.remove_suffix(1);
+    return std::string(s);
+  }
+  // Index of the colon that starts the format spec, or npos. Skips quoted text, nested brackets, `::`
+  // and the colon of a conditional.
+  static Index spec_colon(View e) {
+    int nest = 0, open = 0;
+    for (Index m = 0; m < e.size(); ++m) {
+      const char c = e[m];
+      if (c == '"' || c == '\'') {
+        for (++m; m < e.size() && e[m] != c; ++m) if (e[m] == '\\') ++m;
+      } else if (c == '(' || c == '[' || c == '{') ++nest;
+      else if (c == ')' || c == ']' || c == '}') --nest;
+      else if (nest == 0 && c == '?') ++open;
+      else if (nest == 0 && c == ':') {
+        if (m+1 < e.size() && e[m+1] == ':') ++m;
+        else if (open > 0) --open;
+        else return m;
+      }
+    }
+    return View::npos;
+  }
+  static std::string braces(View s) {
+    std::string out;
+    for (char c : s) {
+      out += c;
+      if (c == '{' || c == '}') out += c;
+    }
+    return out;
+  }
   bool fstring(Index i, std::string& out) const {
     const auto text = word(i);
-    if (i < 2 || text.size() < 2 || text.front() != '"' || word(i-1) != "(" ||
+    // A raw literal, writef(R"(... {m["key"]} ...)"), needs no escapes for the quotes inside the braces.
+    const bool raw = text.starts_with("R\"");
+    if (i < 2 || text.size() < 2 || (text.front() != '"' && !raw) || word(i-1) != "(" ||
         !among(word(i-2), {"writef", "writelnf"}))
       return false;
-    const auto body = text.substr(1, text.size()-2);
+    View body = text.substr(1, text.size()-2);
+    if (raw) {
+      const auto open = text.find('(');
+      const auto delimiter = open - 2;
+      body = text.substr(open+1, text.size() - (open+1) - (delimiter+2));
+    }
     std::string pattern, args;
     bool named = false, positional = false;
     for (Index k = 0; k < body.size();) {
@@ -471,7 +528,13 @@ public:
         k += 2;
         continue;
       }
-      if (body[k] != '{') { pattern += body[k++]; continue; }
+      if (body[k] != '{') {
+        if (raw && body[k] == '\n') pattern += "\\n";
+        else if (raw && (body[k] == '"' || body[k] == '\\')) { pattern += '\\'; pattern += body[k]; }
+        else pattern += body[k];
+        ++k;
+        continue;
+      }
       Index e = k+1;
       int depth = 0;
       while (e < body.size() && (body[e] != '}' || depth > 0)) {
@@ -479,34 +542,40 @@ public:
         ++e;
       }
       if (e >= body.size()) fail(i, "unclosed '{' in a format string");
-      const auto inner = body.substr(k+1, e-k-1);
-      Index colon = View::npos;
-      int nest = 0;
-      for (Index m = 0; m < inner.size(); ++m) {
-        const char c = inner[m];
-        if (c == '(' || c == '[' || c == '{') ++nest;
-        else if (c == ')' || c == ']' || c == '}') --nest;
-        else if (c == ':' && nest == 0) {
-          if (m+1 < inner.size() && inner[m+1] == ':') { ++m; continue; }
-          colon = m;
-          break;
-        }
-      }
-      auto expr = inner.substr(0, colon);
-      const auto spec = colon == View::npos ? View{} : inner.substr(colon);
-      while (!expr.empty() && std::isspace(static_cast<unsigned char>(expr.front()))) expr.remove_prefix(1);
-      while (!expr.empty() && std::isspace(static_cast<unsigned char>(expr.back()))) expr.remove_suffix(1);
-      if (expr.empty() || std::all_of(expr.begin(), expr.end(), [](unsigned char c) { return std::isdigit(c); })) {
-        positional = true;
-        pattern += "{" + std::string(inner) + "}";
-      } else {
-        if (expr.find('\\') != View::npos || expr.find('"') != View::npos)
-          fail(i, "a placeholder expression cannot contain a quote or a backslash");
-        named = true;
-        pattern += "{" + std::string(spec) + "}";
-        args += ", " + std::string(expr);
-      }
+      const auto inner = raw ? std::string(body.substr(k+1, e-k-1)) : unescape(body.substr(k+1, e-k-1));
       k = e+1;
+      const auto colon = spec_colon(inner);
+      auto expr = View(inner).substr(0, colon);
+      auto spec = colon == View::npos ? View{} : View(inner).substr(colon);
+      const auto name = trimmed(expr);
+      if (name.empty() || std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isdigit(c); })) {
+        positional = true;
+        pattern += "{" + escape(inner) + "}";
+        continue;
+      }
+      named = true;
+      std::string label;
+      if (name.back() == '=' && name.size() > 1 && !among(View(name).substr(name.size()-2), {"==","!=","<=",">="})) {
+        label = escape(braces(expr));
+        expr = View(name).substr(0, name.size()-1);
+      }
+      std::string fields, extra;
+      for (Index m = 0; m < spec.size(); ++m) {
+        if (spec[m] != '{') { fields += spec[m]; continue; }
+        const auto close = spec.find('}', m);
+        if (close == View::npos) fail(i, "unclosed '{' in a format spec");
+        const auto field = trimmed(spec.substr(m+1, close-m-1));
+        if (field.empty() || std::all_of(field.begin(), field.end(), [](unsigned char c) { return std::isdigit(c); })) {
+          positional = true;
+          fields += "{" + field + "}";
+        } else {
+          fields += "{}";
+          extra += ", " + field;
+        }
+        m = close;
+      }
+      pattern += label + "{" + escape(fields) + "}";
+      args += ", " + trimmed(expr) + extra;
     }
     if (!named) return false;
     if (positional) fail(i, "a format string cannot mix {} or {N} placeholders with {expression} placeholders");
