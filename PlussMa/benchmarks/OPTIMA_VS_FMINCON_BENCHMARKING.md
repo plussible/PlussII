@@ -280,7 +280,7 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 
 **Weak spots that remain (Tables 4 and 7).**
 - `optima WorkingSet` on the tape-differentiated particle filter, `sv_pf_1000`: 21 iterations and 183 evaluations, but `135 s` against `17 s` for `SequentialQP` (81 evaluations); the extra time per evaluation was not investigated (the machine was loaded, see Environment). The objective reached, `972.75`, is the lowest of the four algorithms.
-- `optima InternalProtocol` on `hs_26`: converged flag set at `2.3e-7` (see above), looser than `fmincon`.
+- `optima InternalProtocol` on `hs_26`: converged flag set at `2.3e-7` (see above), looser than `fmincon`. The cause is understood: the objective is a quartic in one direction, so a stationarity measure of `1e-5` (the practical stopping gate is ten times the optimality tolerance) leaves an objective of `2e-7`. Tightening the gate to the tolerance itself reaches `7.7e-9` in 15 iterations and moves the other `InternalProtocol` cases by one iteration, but the conjugate-gradient interior-point case with inexact steps then stops converging within 100 iterations, so the gate stays as it is. A user who needs the tighter answer lowers `optimality_tolerance`; with `1e-8` it reaches `5e-10` in 18 iterations.
 
 ## Fixes made in this change
 
