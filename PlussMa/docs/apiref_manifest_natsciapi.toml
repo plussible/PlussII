@@ -1150,3 +1150,45 @@ kind = "function"
 family = "natsci/biology/biophysics/linkage"
 page = "api/natsci/biology/biophysics/linkage/bound_complex.md"
 summary = "The concentration of a one-to-one complex when the ligand is depleted."
+
+[[family]]
+path = "natsci/biology/metabolism/constraint_based"
+page = "api/natsci/biology/metabolism/constraint_based.md"
+title = "Constraint-based metabolism"
+maxdepth = 2
+children = ["constraint_based/flux_balance", "constraint_based/flux_variability", "constraint_based/single_knockouts", "constraint_based/elementary_modes", "constraint_based/sample_fluxes"]
+
+[[symbol]]
+qualname = "met::flux_balance"
+kind = "function"
+family = "natsci/biology/metabolism/constraint_based"
+page = "api/natsci/biology/metabolism/constraint_based/flux_balance.md"
+summary = "The flux distribution that maximises a linear objective at steady state."
+
+[[symbol]]
+qualname = "met::flux_variability"
+kind = "function"
+family = "natsci/biology/metabolism/constraint_based"
+page = "api/natsci/biology/metabolism/constraint_based/flux_variability.md"
+summary = "The range of every flux among the solutions that stay near the optimum."
+
+[[symbol]]
+qualname = "met::single_knockouts"
+kind = "function"
+family = "natsci/biology/metabolism/constraint_based"
+page = "api/natsci/biology/metabolism/constraint_based/single_knockouts.md"
+summary = "The optimum after removing each reaction in turn."
+
+[[symbol]]
+qualname = "met::elementary_modes"
+kind = "function"
+family = "natsci/biology/metabolism/constraint_based"
+page = "api/natsci/biology/metabolism/constraint_based/elementary_modes.md"
+summary = "The minimal steady-state flux patterns of a network."
+
+[[symbol]]
+qualname = "met::sample_fluxes"
+kind = "function"
+family = "natsci/biology/metabolism/constraint_based"
+page = "api/natsci/biology/metabolism/constraint_based/sample_fluxes.md"
+summary = "Uniform samples of the flux vectors a network allows."
