@@ -627,9 +627,16 @@ Axel Axel::concat_depth(const Axel& other) const {
   out.insert(out.end(), left.begin(), left.end());
   out.insert(out.end(), right.begin(), right.end());
 
+  // Labels are never dropped silently: both axels carry them, or neither does.
+  PLUSS_CHECK(labels().has_value() == other.labels().has_value() || left.empty() || right.empty(),
+              "Axel::concat_depth: only one of the axels has depth labels; label both (label().set or label().range()) or remove them from the one that has them (label().reset())");
   std::optional<Slot> merged_labels = std::nullopt;
   if (labels().has_value() && other.labels().has_value()) {
     merged_labels = labels()->concat(*other.labels());
+  } else if (right.empty()) {
+    merged_labels = labels();
+  } else if (left.empty()) {
+    merged_labels = other.labels();
   }
   return Axel(std::move(out), std::move(merged_labels));
 }

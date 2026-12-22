@@ -14,6 +14,10 @@ int main() {
   },
       Slot(pluss::make_note({"mon", "tue", "wed"})));
   const auto plain = Axel({Registry({{"score", Slot(pluss::make_series({1.0}))}})});
-  std::cout << std::boolalpha << (data.concat_depth(plain).label().has()) << "\n";
+  try {
+    std::cout << data.concat_depth(plain).depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "concat_depth: " << e.message() << "\n";
+  }
   return 0;
 }

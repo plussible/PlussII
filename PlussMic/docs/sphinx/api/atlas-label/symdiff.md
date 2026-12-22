@@ -8,71 +8,180 @@
 ## Signature
 
 ```cpp
-Shelf AtlasLabelAccessor::symdiff(const Shelf& other) const
+pluss::table::Shelf pluss::table::AtlasLabelAccessor::symdiff(const pluss::table::Shelf& other) const
 ```
 
 ## What It Does
 
-Returns the symmetric set difference of the atlas's current depth labels and `other` —
-labels present in exactly one of the two sets, excluding anything present in both. A
-pure set operation: it returns a `Shelf` of labels, not a new `Atlas`, and does not
-touch the bound atlas's frames.
+Gives the labels that are in exactly one of the atlas's labels and `other`. The atlas's labels are those of [`values`](values.md): positions when none were set.
 
 ## Parameters
 
-**other** (`const Shelf&`)
-
-The other set of labels to compute the symmetric difference against.
+| Parameter | Meaning |
+|---|---|
+| `other` | The other set of labels, a `Shelf`. |
 
 ## Returns
 
-`Shelf`
-    The labels present in exactly one of the two sets, named `"symdiff"`.
+A `Shelf` of labels.
 
-## Examples
+## Errors
 
-Example 1. Find the depth labels that are unique to one atlas or the other.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Labels in exactly one.
+
+<!-- example: table/reference/atlas_label/symdiff_1.cpp -->
 ```cpp
-auto q1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto q3 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({95.0, 130.0}))},
-});
-auto a1 = pluss::table::Atlas({q1, q2, q3}, pluss::table::Shelf(pluss::make_note({"jan", "feb", "mar"})));
-auto a2 = pluss::table::Atlas({q1, q2, q3}, pluss::table::Shelf(pluss::make_note({"feb", "mar", "apr"})));
+#include <pluss/pluss.h>
 
-std::cout << a1.label().symdiff(a2.label().values());
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  const auto other = Shelf(pluss::make_note({"tue", "thu"}));
+  std::cout << data.label().symdiff(other) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  jan
-1  apr
+0  mon
+1  wed
+2  thu
 Name: symdiff, ptype: Note
 ```
+<!-- /example -->
 
-`"jan"` (unique to `a1`) and `"apr"` (unique to `a2`) both appear; `"feb"` and `"mar"`
-(shared by both) are excluded.
+### Example 2
 
-## Notes
+With number labels.
 
-- Unlike [`diff()`](diff.md), direction doesn't matter — `a.label().symdiff(b)` and the
-  equivalent call the other direction produce the same set of labels (order may differ).
-- Pure set operation — returns a `Shelf`, not an `Atlas`.
+<!-- example: table/reference/atlas_label/symdiff_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0}))}}),
+  },
+      Shelf(pluss::make_series({10.0, 20.0, 30.0})));
+  const auto other = Shelf(pluss::make_series({20.0, 40.0}));
+  std::cout << data.label().symdiff(other) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  10
+1  30
+2  40
+Name: symdiff, ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+An atlas without labels uses positions `0, 1, 2`.
+
+<!-- example: table/reference/atlas_label/symdiff_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto other = Shelf(pluss::make_series({1.0, 5.0}));
+  std::cout << data.label().symdiff(other) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  0
+1  5
+Name: symdiff, ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_label/symdiff_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::Shelf;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.label().symdiff(Shelf(pluss::make_note({"a"}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "symdiff: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+symdiff: Atlas::label: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasLabelAccessor::diff`](diff.md): the one-directional (asymmetric) difference.
-- [`AtlasLabelAccessor::intersect`](intersect.md): the complement of this
-  operation — labels present in both sets.
-- [`AtlasLabelAccessor::unite`](unite.md): the labels present in either set, including
-  the ones this method excludes.
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="sort.html">

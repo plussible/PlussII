@@ -8,95 +8,145 @@
 ## Signature
 
 ```cpp
-bool Atlas::defined() const noexcept
+bool pluss::table::Atlas::defined() const noexcept
 ```
 
 ## What It Does
 
-Reports whether the `Atlas` owns a real payload — a non-empty internal handle created by
-the constructor that takes a `std::vector<DataFrame>` — as opposed to a default-constructed
-`Atlas()`, which owns nothing. Every other `Atlas` method that reads state (`depth()`,
-`ncases()`, `frames()`, and so on) calls this check internally and throws
-`"Atlas: undefined handle"` if it fails, so `defined()` is the one call that's always safe
-to make on any `Atlas`, defined or not, and the one to reach for before working with an
-`Atlas` that might have come from a default-constructed variable or a moved-from value.
+Tells whether the atlas holds a value. A default-constructed `Atlas` holds none, and every other call on it raises. `defined()` is the one question that is safe to ask of it.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the `Atlas` was constructed with frame data (even zero frames, via an empty
-    vector); `false` for a default-constructed `Atlas()` or a moved-from `Atlas`.
+A `bool`: true when the atlas holds a value (even one with no frames).
 
-## Examples
+## Errors
 
-Example 1. A default-constructed `Atlas` is not defined.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+An atlas built from frames is defined.
+
+<!-- example: table/reference/atlas/defined_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-Atlas empty_atlas;
-std::cout << empty_atlas.defined();
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+true
 ```
+<!-- /example -->
 
-Example 2. An `Atlas` built from frames is defined, even once every frame is later
-removed by slicing.
+### Example 2
 
+A default-constructed atlas is not.
+
+<!-- example: table/reference/atlas/defined_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"sales", Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = DataFrame({
-    {"sales", Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto atlas = Atlas({q1, q2});
-std::cout << "defined: " << atlas.defined() << "\n";
+#include <iostream>
 
-auto sliced_away = atlas.slice_frames(0, 0);
-std::cout << "defined after emptying: " << sliced_away.defined() << "\n";
-std::cout << "depth after emptying: " << sliced_away.depth();
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-defined: 1
-defined after emptying: 1
-depth after emptying: 0
+false
+```
+<!-- /example -->
+
+### Example 3
+
+An atlas with no frames is still defined.
+
+<!-- example: table/reference/atlas/defined_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
 ```
 
-`sliced_away` still owns a real (if zero-frame) internal handle — `slice_frames()` always
-returns a constructed `Atlas`, never a default one — so `defined()` stays `true` even
-though `depth()` is `0`. This mirrors [`empty()`](empty.md), which is the check that
-actually reports "zero frames"; `defined()` only ever answers "does this handle have a
-payload at all."
+Output
 
-## Notes
+```text
+true
+```
+<!-- /example -->
 
-- `defined()` never throws, unlike almost every other `Atlas` method — it is
-  `noexcept` specifically so it can be called safely on any `Atlas`, including one that
-  failed to construct or was moved from.
-- A defined `Atlas` can still have zero frames (`depth() == 0`); see [`empty()`](empty.md)
-  for that check.
+### Example 4
+
+Guarding a call that would raise.
+
+<!-- example: table/reference/atlas/defined_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  if (data.defined()) {
+    std::cout << data.depth() << "\n";
+  } else {
+    std::cout << "no value\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+no value
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::empty`](empty.md): whether the atlas has zero frames — a distinct question from
-  whether it has a payload at all.
-- [`Atlas::unique`](unique.md): whether this `Atlas` is the sole owner of its underlying
-  data, a separate concern from whether it is defined.
-- [`Atlas::depth`](depth.md): the frame count, only safe to call once `defined()` is `true`.
+- [`empty`](empty.md): whether there are no frames
+- [`unique`](unique.md): whether the handle is the only one
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="column_names.html">

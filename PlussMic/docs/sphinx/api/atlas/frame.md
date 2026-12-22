@@ -8,108 +8,207 @@
 ## Signature
 
 ```cpp
-DataFrame Atlas::frame(std::int64_t index) const
+pluss::table::DataFrame pluss::table::Atlas::frame(std::int64_t index) const
 ```
 
 ## What It Does
 
-Retrieves one frame from the stack by its depth position, returning it as a plain
-`DataFrame`. `index` supports negative indexing: `-1` is the last frame,
-`-2` the second-to-last, and so on, the same convention [`dloc()`](dloc.md) (its exact
-synonym) and slicing methods like [`head()`](head.md)/[`tail()`](tail.md) use elsewhere
-on `Atlas`.
+Returns one frame of the stack by its position (its depth index). A negative index counts from the end, so `-1` is the last frame.
 
 ## Parameters
 
-**index** (`std::int64_t`)
-
-Zero-based position in the stack. Negative values count back from the end
-(`-1` is `depth() - 1`). Out-of-range values (after negative-index normalization) throw.
+| Parameter | Meaning |
+|---|---|
+| `i` | The depth index. Negative values count from the end; the valid range is `-depth()` to `depth() - 1`. |
 
 ## Returns
 
-`DataFrame`
-    The frame at the requested depth position.
+A `DataFrame`: the frame at that depth.
 
-## Examples
+## Errors
 
-Example 1. Retrieve a frame by its forward position.
+Raises `pluss::Error` when the index is outside the stack, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The first frame.
+
+<!-- example: table/reference/atlas/frame_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-std::cout << atlas.frame(0);
-```
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-### Output
-
-```text
-============
-     | sales
-------------
-0    | 100  
-1    | 120  
-------------
-[2 cs x 1 feat]
-```
-
-Example 2. A negative index counts back from the end of the stack.
-
-```cpp
-std::cout << atlas.frame(-1);
-```
-
-### Output
-
-```text
-============
-     | sales
-------------
-0    | 110  
-1    | 90   
-------------
-[2 cs x 1 feat]
-```
-
-`frame(-1)` returns the same frame as `frame(1)` here, since the stack has two frames —
-`q2`, the last one.
-
-Example 3. An out-of-range index throws, rather than clamping or returning an undefined
-frame.
-
-```cpp
-try {
-  auto out = atlas.frame(5);
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.frame(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Atlas: frame index out of bounds
+====================
+     | score  visits
+--------------------
+0    | 3      10    
+1    | 1      20    
+2    | 4      30    
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A negative index counts from the end.
+
+<!-- example: table/reference/atlas/frame_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.frame(-1) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `frame()` and [`dloc()`](dloc.md) are exact synonyms — `dloc()` forwards directly to
-  `frame()`. Use whichever name reads better at the call site.
-- The returned `DataFrame` is a cheap handle copy, not a deep copy — retrieving the same
-  frame twice does not duplicate its underlying data.
-- Requires a defined `Atlas`; throws `"Atlas: undefined handle"` on a
-  default-constructed `Atlas()`.
+```text
+====================
+     | score  visits
+--------------------
+0    | 2      40    
+1    | 7      50    
+2    | 1      60    
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The frame is an ordinary `DataFrame`, so its own methods apply.
+
+<!-- example: table/reference/atlas/frame_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.frame(1).nfeatures() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the index is outside the stack.
+
+<!-- example: table/reference/atlas/frame_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.frame(5) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frame: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+frame: Atlas: frame index out of bounds. A position counts from 0 up to the length minus 1; size() gives the length.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/frame_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frame: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+frame: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::dloc`](dloc.md): the exact same operation, under a second name.
-- [`Atlas::frames`](frames.md): retrieve every frame at once as a `std::vector<DataFrame>`.
-- [`Atlas::loc`](loc.md): retrieve a frame by its depth **label** instead of its
-  positional index.
+- [`dloc`](dloc.md): the same call under the name used with `loc`
+- [`loc`](loc.md): read a frame by its label
+- [`frames`](frames.md): every frame at once
+- [`squeeze`](squeeze.md): the only frame of a depth-1 atlas
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="flow.html">

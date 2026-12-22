@@ -8,92 +8,203 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::year() const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::year() const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with its
-calendar year, as a numeric `Series` — the same transform
-[`DataFrame::tl().year()`](../dataframe-timeline/year.md) applies to a single frame,
-broadcast across the whole `Atlas` via [`map_frames()`](../atlas/map_frames.md). The
-result is a new `Atlas` with the same `depth()` and the same depth labels as the
-source — only each frame's time feature changes, one frame at a time.
+Extracts the calendar year of each timestamp.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature replaced by its `Int64` year.
+An `Atlas` of whole numbers (the years) in every feature.
 
-## Examples
+## Errors
 
-Example 1. Extract the year from a `Timeline` feature stacked across two frames from
-different years.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: table/reference/atlas_timeline/year_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-03-15T09:10:00Z", "2024-07-01T09:40:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2023-11-20T09:10:00Z", "2023-12-31T09:40:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().year();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().year().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
-     | ts  
+     | when
 -----------
 0    | 2024
 1    | 2024
 -----------
 [2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: table/reference/atlas_timeline/year_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().year().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ===========
-     | ts  
+     | when
 -----------
-0    | 2023
-1    | 2023
+0    | 2024
+1    | NULL
 -----------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Each frame is converted independently: `frame(0)`'s `2024`-dated timestamps become
-`2024`, and `frame(1)`'s `2023`-dated timestamps become `2023` — `year()` never mixes
-values across the depth axis, only within each frame.
+### Example 3
 
-## Notes
+The depth and the features are kept.
 
-- `Atlas::tl()` (like [`DataFrame::tl()`](../dataframe/tl.md)) requires **every**
-  feature on each stacked frame to already be `Timeline`-kind; there is no
-  public way to narrow to a subset of features first the way
-  [`Atlas::features()`](../atlas/features.md) narrows for other operations. Build the
-  atlas from frames that already contain only time features if this matters.
-- A row whose underlying timestamp is `NaT` displays as `"NULL"` in the year output, the
-  same as on a single frame.
-- `year()` reads local calendar fields relative to whatever timezone each frame's
-  `Timeline` currently carries (`"UTC"` unless changed via
-  [`tz()`](tz.md)/[`localize()`](localize.md)).
+<!-- example: table/reference/atlas_timeline/year_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().year().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/year_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().year().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "year: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+year: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/year_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().year().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "year: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+year: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::year`](../dataframe-timeline/year.md): the single-frame
-  operation this method broadcasts across the stack.
-- [`AtlasTimelineAccessor::month`](month.md), [`AtlasTimelineAccessor::day`](day.md): the
-  other calendar-date components, extracted the same way.
-- [`Atlas::map_frames`](../atlas/map_frames.md): the general per-frame transform this
-  accessor is built on.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
+- [`hour`](hour.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="weekend.html">

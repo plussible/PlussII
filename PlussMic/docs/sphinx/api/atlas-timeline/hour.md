@@ -8,82 +8,203 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::hour() const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::hour() const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with its
-hour-of-day (`0`-`23`), as a numeric `Series` — the same transform
-[`DataFrame::tl().hour()`](../dataframe-timeline/hour.md) applies to a single frame,
-broadcast across the whole `Atlas` via [`map_frames()`](../atlas/map_frames.md).
+Extracts the hour of the day, 0 to 23.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature replaced by its `Int64` hour-of-day.
+An `Atlas` of whole numbers (the hours).
 
-## Examples
+## Errors
 
-Example 1. Extract the hour-of-day from a `Timeline` feature stacked across two frames.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: table/reference/atlas_timeline/hour_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().hour();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().hour().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
-     | ts  
+     | when
 -----------
 0    | 9   
 1    | 23  
 -----------
 [2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: table/reference/atlas_timeline/hour_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().hour().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ===========
-     | ts  
+     | when
 -----------
-0    | 14  
-1    | 0   
+0    | 9   
+1    | NULL
 -----------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row displays as `"NULL"` in the output, same as on a single frame — see
-  [`AtlasTimelineAccessor::isnat`](isnat.md).
-- Reads the local clock hour relative to each frame's `Timeline`'s current timezone.
-- Each frame is transformed independently — see
-  [`AtlasTimelineAccessor::year`](year.md) for a worked example of this per-frame
-  independence.
+The depth and the features are kept.
+
+<!-- example: table/reference/atlas_timeline/hour_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().hour().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/hour_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().hour().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "hour: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hour: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/hour_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().hour().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "hour: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+hour: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::hour`](../dataframe-timeline/hour.md): the single-frame
-  operation this method broadcasts across the stack.
-- [`AtlasTimelineAccessor::minute`](minute.md), [`AtlasTimelineAccessor::second`](second.md):
-  the finer-grained time-of-day components.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fmt.html">

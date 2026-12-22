@@ -8,91 +8,163 @@
 ## Signature
 
 ```cpp
-const std::optional<Shelf>& Atlas::axis0_labels() const
+const std::optional<pluss::table::Shelf>& pluss::table::Atlas::axis0_labels() const
 ```
 
 ## What It Does
 
-Returns the labels attached to the depth axis — the name given to each stacked frame's
-position, the same role a `DataFrame`'s case labels play for rows. Unlike case labels,
-depth labels are **optional**: an `Atlas` constructed without an explicit label `Shelf`
-has `axis0_labels()` return an empty `std::optional`, and every depth-label-aware method
-(`loc()`, [`sort_depth()`](sort_depth.md), [`align_depth()`](align_depth.md)) either
-requires labels to be set first or falls back to plain integer positions. This is the raw
-accessor; [`label()`](label.md) wraps it with a friendlier get/set/sort/align surface.
+Gives the depth labels as an optional `Shelf`: the names, dates or numbers that say which frame is which. It holds no value when the atlas has no labels. [`label`](label.md) is the accessor that sets and edits them.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const std::optional<Shelf>&`
-    The depth-axis labels, if any were set; an empty `std::optional` otherwise.
+A `const std::optional<Shelf>&`: empty when there are no labels, otherwise a `Shelf` with one value for each frame.
 
-## Examples
+## Errors
 
-Example 1. An atlas constructed with explicit depth labels.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A labelled atlas holds a value.
+
+<!-- example: table/reference/atlas/axis0_labels_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto atlas = Atlas({q1, q2}, Shelf(pluss::make_note({"2024Q1", "2024Q2"})));
+#include <iostream>
 
-std::cout << atlas.axis0_labels().has_value() << "\n";
-std::cout << *atlas.axis0_labels();
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << std::boolalpha << (data.axis0_labels().has_value()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
-0  2024Q1
-1  2024Q2
+true
+```
+<!-- /example -->
+
+### Example 2
+
+Read the labels.
+
+<!-- example: table/reference/atlas/axis0_labels_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << *data.axis0_labels() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  mon
+1  tue
+2  wed
 ptype: Note
 ```
+<!-- /example -->
 
-Example 2. An atlas constructed without labels has none — `axis0_labels()` reports an
-empty `std::optional`, not a default integer range.
+### Example 3
 
+An atlas built without labels has none.
+
+<!-- example: table/reference/atlas/axis0_labels_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-std::cout << atlas.axis0_labels().has_value();
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.axis0_labels().has_value()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+false
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/axis0_labels_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.axis0_labels().has_value() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "axis0_labels: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined `Atlas`; throws `"Atlas: undefined handle"` on a
-  default-constructed `Atlas()`.
-- The absence of labels is a distinct state from labels being `0, 1, 2, ...` — dereference
-  the returned `std::optional` only after checking `has_value()`, or use
-  [`label().values()`](label.md), which fills in default integer labels automatically
-  when none are set.
-- When present, depth labels must have exactly `depth()` entries — enforced at
-  construction time.
+```text
+axis0_labels: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::label`](label.md): the friendlier accessor built on top of this raw optional
-  — `values()` defaults to integer labels instead of throwing or requiring a manual
-  `has_value()` check.
-- [`Atlas::relabel_depth`](relabel_depth.md): replace the depth labels with a new
-  `Shelf`.
-- [`Atlas::sort_depth`](sort_depth.md) / [`Atlas::align_depth`](align_depth.md): reorder
-  the stack using these labels.
+- [`depth`](depth.md): the number of frames
+- [`ncases`](ncases.md): cases in each frame
+- [`nfeatures`](nfeatures.md): features in each frame
+- [`column_names`](column_names.md): the feature names
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="align_depth.html">

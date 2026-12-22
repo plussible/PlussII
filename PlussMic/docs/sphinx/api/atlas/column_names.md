@@ -8,86 +8,153 @@
 ## Signature
 
 ```cpp
-const std::vector<std::string>& Atlas::column_names() const
+const std::vector<std::string>& pluss::table::Atlas::column_names() const
 ```
 
 ## What It Does
 
-Returns the ordered feature names shared by every frame in the stack — equivalent to
-calling [`features()`](../dataframe/features.md) (the no-argument overload) on any one
-frame in the atlas, since the strict-cube guarantee means they all agree. This is a
-borrowed reference into the atlas's internal state, not a copy; it stays valid as long as
-the `Atlas` that produced it is alive.
+Gives the feature names, in order. Every frame of an atlas has the same names, so this is the list for all of them.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const std::vector<std::string>&`
-    The feature names, in their shared left-to-right order. Empty for an atlas built
-    from an empty frame vector.
+A `const std::vector<std::string>&`.
 
-## Examples
+## Errors
 
-Example 1. List the feature names shared across the stack.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The names of a two-feature atlas.
+
+<!-- example: table/reference/atlas/column_names_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"sales",  Shelf(pluss::make_series({100.0, 120.0}))},
-    {"orders", Shelf(pluss::make_series({12.0, 15.0}))},
-});
-auto q2 = DataFrame({
-    {"sales",  Shelf(pluss::make_series({110.0, 90.0}))},
-    {"orders", Shelf(pluss::make_series({14.0, 9.0}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-for (const auto& name : atlas.column_names()) {
-  std::cout << name << " ";
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  for (const auto& name : data.column_names()) std::cout << name << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-sales orders
+score
+visits
 ```
+<!-- /example -->
 
-Example 2. An atlas built from an empty frame vector has no column names to report.
+### Example 2
 
+Count them.
+
+<!-- example: table/reference/atlas/column_names_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto atlas = Atlas(std::vector<DataFrame>{});
-std::cout << atlas.column_names().size();
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.column_names().size() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 3
+
+An atlas with no frames has no names.
+
+<!-- example: table/reference/atlas/column_names_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  std::cout << data.column_names().size() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 0
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Requires a defined `Atlas`; throws `"Atlas: undefined handle"` on a
-  default-constructed `Atlas()`.
-- Returns a reference, not a copy — do not hold onto it past the lifetime of the `Atlas`
-  it came from.
-- Because of the strict-cube guarantee, this is the same name list every individual
-  frame in the stack would report from its own `features()`.
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/column_names_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.column_names().size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "column_names: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+column_names: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::nfeatures`](nfeatures.md): the count matching this list's length.
-- [`Atlas::features`](features.md): project the stack down to a named subset, changing
-  this list.
-- [`DataFrame::features`](../dataframe/features.md): the equivalent no-argument call on
-  a single frame.
+- [`depth`](depth.md): the number of frames
+- [`ncases`](ncases.md): cases in each frame
+- [`nfeatures`](nfeatures.md): features in each frame
+- [`axis0_labels`](axis0_labels.md): the depth labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="axis0_labels.html">

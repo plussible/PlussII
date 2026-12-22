@@ -8,97 +8,148 @@
 ## Signature
 
 ```cpp
-bool Atlas::empty() const
+bool pluss::table::Atlas::empty() const
 ```
 
 ## What It Does
 
-Reports whether the atlas has zero frames — `depth() == 0` — with one extra
-convenience: it's also safe to call on an undefined `Atlas`, unlike `depth()` itself.
-A default-constructed `Atlas()` is not defined at all ([`defined()`](defined.md) reports
-`false` for it), and `empty()` treats that case as empty too, rather than throwing.
+Tells whether the atlas holds no frames. An atlas whose frames have no features is not empty: it still has depth.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the atlas is undefined, or defined with zero frames; `false` if it holds
-    one or more frames.
+A `bool`: true when [`depth`](depth.md) is 0.
 
-## Examples
+## Errors
 
-Example 1. A non-empty atlas.
+Does not raise: an atlas declared without a value is empty.
 
+## Practical Examples
+
+### Example 1
+
+A two-date atlas is not empty.
+
+<!-- example: table/reference/atlas/empty_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-std::cout << atlas.empty();
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.empty()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0
+false
 ```
+<!-- /example -->
 
-Example 2. An atlas constructed from an empty vector of frames is empty, but still
-defined.
+### Example 2
 
+An atlas built from no frames is empty.
+
+<!-- example: table/reference/atlas/empty_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto atlas = Atlas(std::vector<DataFrame>{});
-std::cout << "defined: " << atlas.defined() << "\n";
-std::cout << "empty: " << atlas.empty() << "\n";
-std::cout << "depth: " << atlas.depth();
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  std::cout << std::boolalpha << (data.empty()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-defined: 1
-empty: 1
-depth: 0
+true
 ```
+<!-- /example -->
 
-Example 3. A default-constructed atlas is empty too, even though it isn't defined —
-`empty()` doesn't throw here the way `depth()` would.
+### Example 3
 
+The first two dates are not empty, the last zero dates are.
+
+<!-- example: table/reference/atlas/empty_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-Atlas undefined_atlas;
-std::cout << "defined: " << undefined_atlas.defined() << "\n";
-std::cout << "empty: " << undefined_atlas.empty();
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.head(2).empty()) << "\n";
+  std::cout << std::boolalpha << (data.tail(0).empty()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-defined: 0
-empty: 1
+false
+true
+```
+<!-- /example -->
+
+### Example 4
+
+An atlas declared without a value holds no frames, so it is empty.
+
+<!-- example: table/reference/atlas/empty_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  std::cout << std::boolalpha << (data.empty()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `empty()` is one of the few `Atlas` methods safe to call on an undefined `Atlas` — it
-  reports `true` instead of throwing.
-- Distinct from `defined()`: an atlas can be defined and still empty (Example 2), and an
-  undefined atlas is treated as empty rather than raising an error (Example 3).
+```text
+true
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::depth`](depth.md): the exact frame count this method checks against zero;
-  throws on an undefined `Atlas`, unlike `empty()`.
-- [`Atlas::defined`](defined.md): whether the atlas has a payload at all, independent of
-  frame count.
+- [`depth`](depth.md): the count behind it
+- [`defined`](defined.md): whether a value is present
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropposinf.html">

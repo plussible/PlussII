@@ -8,85 +8,203 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::time() const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::time() const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with just
-its time-of-day portion — the date is reset to the Unix epoch day (`1970-01-01`), and
-the clock time is kept, in local wall time — the same transform
-[`DataFrame::tl().time()`](../dataframe-timeline/time.md) applies to a single frame,
-broadcast across the whole `Atlas` via [`map_frames()`](../atlas/map_frames.md).
+Keeps only the time of day: the date is reset to 1970-01-01. The features stay timelines.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature's date portion reset to `1970-01-01`, keeping only the time-of-day.
+An `Atlas` of timelines on the first day of the epoch.
 
-## Examples
+## Errors
 
-Example 1. Keep only the time-of-day from a `Timeline` feature stacked across two
-frames.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: table/reference/atlas_timeline/time_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().time();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().time().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
-     | ts                 
+     | when               
 --------------------------
 0    | 1970-01-01 09:15:30
 1    | 1970-01-01 23:45:00
 --------------------------
 [2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: table/reference/atlas_timeline/time_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().time().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ==========================
-     | ts                 
+     | when               
 --------------------------
-0    | 1970-01-01 14:00:00
-1    | 1970-01-01 00:00:00
+0    | 1970-01-01 09:15:30
+1    | NULL               
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Every row's date is now `1970-01-01`; each original time-of-day is preserved exactly.
+### Example 3
 
-## Notes
+The depth and the features are kept.
 
-- The result is still `Timeline`-kind with a fixed date component — it's
-  meant for comparing or grouping by time-of-day, not as a display format. Use
-  [`fmt("%H:%M:%S")`](fmt.md) for a bare text time.
-- Operates in **local wall time**, per each frame's `Timeline`'s current timezone.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row stays `NaT` (displays as `"NULL"`).
+<!-- example: table/reference/atlas_timeline/time_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().time().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/time_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().time().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "time: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+time: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/time_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().time().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "time: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+time: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::time`](../dataframe-timeline/time.md): the single-frame
-  operation this method broadcasts across the stack.
-- [`AtlasTimelineAccessor::date`](date.md): the mirror-image operation, keeping the
-  date and zeroing the time-of-day.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="span.html">

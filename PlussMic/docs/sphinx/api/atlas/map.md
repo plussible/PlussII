@@ -8,112 +8,222 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::map(const std::function<ShelfValue(const ShelfValue&)>& fn) const
+pluss::table::Atlas pluss::table::Atlas::map( const std::function<pluss::table::ShelfValue(const pluss::table::ShelfValue&)>& fn) const
 ```
 
 ## What It Does
 
-Applies `fn` to every cell of every feature, in every frame, one scalar value at a time —
-the whole-atlas analog of [`DataFrame::map`](../dataframe/map.md). `fn` receives one cell
-as a `ShelfValue` and must return one `ShelfValue` back. It is skipped entirely for
-missing cells (a `NULL` cell stays `NULL` without `fn` ever being called), and every
-non-null cell within one feature's column must map to the same output kind.
+Applies a function to the value of every feature of every frame and gathers the results into a new atlas of the same depth. The function receives a `ShelfValue` and returns the replacement.
 
 ## Parameters
 
-**fn** (`const std::function<ShelfValue(const ShelfValue&)>&`)
-
-A callback receiving one cell and returning its replacement. Must not be empty.
+| Parameter | Meaning |
+|---|---|
+| `fn` | Called once for every feature of every frame with its `ShelfValue`; returns the replacement value. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same shape as the receiver, with every non-null cell replaced by `fn`'s
-    result.
+An `Atlas` with the same depth and labels, holding the returned values.
 
-## Examples
+## Errors
 
-Example 1. Scale every numeric cell by 10, across every frame.
+Raises `pluss::Error` when the function is empty, and when the atlas was declared without a value. Errors raised by the function are passed on.
 
+## Practical Examples
+
+### Example 1
+
+Double every number.
+
+<!-- example: table/reference/atlas/map_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({4.0, 5.0, 6.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1});
+#include <pluss/pluss.h>
 
-auto out = atlas.map([](const pluss::table::ShelfValue& v) {
-  const auto x = v.to_dbl();
-  return pluss::table::ShelfValue(pluss::table::Shelf(pluss::make_series({x * 10.0})));
-});
-std::cout << out.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto twice = [](const pluss::table::ShelfValue& value) {
+    return pluss::table::ShelfValue(value.as_series() * 2.0);
+  };
+  std::cout << data.map(twice) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-===========
-     | id  
------------
-0    | 10  
-1    | 20  
-2    | 30  
------------
-[3 cs x 1 feat]
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `NULL` cells are skipped — `fn` is never called for them, and they stay `NULL`.
+### Example 2
 
+The depth labels are kept.
+
+<!-- example: table/reference/atlas/map_2.cpp -->
 ```cpp
-auto mask = pluss::make_series(std::vector<bool>{true, false, true});
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0, 2.0, 3.0}), mask)},
-});
-auto atlas = pluss::table::Atlas({f0});
+#include <pluss/pluss.h>
 
-int calls = 0;
-auto out = atlas.map([&calls](const pluss::table::ShelfValue& v) {
-  ++calls;
-  const auto x = v.to_dbl();
-  return pluss::table::ShelfValue(pluss::table::Shelf(pluss::make_series({x * 10.0})));
-});
-std::cout << "calls: " << calls << "\n";
-std::cout << out.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  const auto twice = [](const pluss::table::ShelfValue& value) {
+    return pluss::table::ShelfValue(value.as_series() * 2.0);
+  };
+  std::cout << data.map(twice).label().values() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-calls: 2
-===========
-     | id  
------------
-0    | 10  
-1    | NULL
-2    | 30  
------------
-[3 cs x 1 feat]
+0  mon
+1  tue
+2  wed
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+The function is applied to every feature, so it must accept all of them; here a function that reads numbers meets a text feature.
+
+<!-- example: table/reference/atlas/map_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  const auto twice = [](const pluss::table::ShelfValue& value) {
+    return pluss::table::ShelfValue(value.as_series() * 2.0);
+  };
+  try {
+    std::cout << data.map(twice) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "map: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`fn` was called only twice for three rows — the masked `NULL` at index 1 was skipped
-entirely and stays `NULL` in the output.
+Output
 
-## Notes
+```text
+map: Atlas: payload is not Series
+```
+<!-- /example -->
 
-- Applies to every feature in every frame — no feature selector of its own. Narrow with
-  [`features()`](features.md) first if only some features need `fn`.
-- Skips `NULL` cells without calling `fn` — see Example 2.
-- Every non-null cell within one feature's column must map to the same output kind.
-- `fn` must not be empty; throws `"Atlas::map: callback is empty"` otherwise.
+### Example 4
+
+An error: an empty function.
+
+<!-- example: table/reference/atlas/map_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.map(std::function<pluss::table::ShelfValue(const pluss::table::ShelfValue&)>{}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "map: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+map: Atlas::map: callback is empty. Pass a function here, such as a lambda: [](const auto& x) { return ...; }.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/map_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  const auto twice = [](const pluss::table::ShelfValue& value) {
+    return pluss::table::ShelfValue(value.as_series() * 2.0);
+  };
+  try {
+    std::cout << data.map(twice) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "map: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+map: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::map_frames`](map_frames.md): transform whole frames at once, instead of one cell
-  at a time.
-- [`Atlas::features`](features.md): narrow to specific features before mapping.
-- [`DataFrame::map`](../dataframe/map.md): the single-frame analog of this method.
+- [`map_frames`](map_frames.md): work frame by frame
+- [`flow`](flow.md): a function of the whole atlas
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="loc.html">

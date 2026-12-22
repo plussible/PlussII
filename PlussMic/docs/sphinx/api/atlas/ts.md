@@ -8,87 +8,177 @@
 ## Signature
 
 ```cpp
-AtlasTsAccessor Atlas::ts() const
+pluss::table::AtlasTsAccessor pluss::table::Atlas::ts() const
 ```
 
 ## What It Does
 
-The entry point into the time-series operations accessor, applied across every frame in
-the atlas. `ts()` itself binds the current atlas and returns an `AtlasTsAccessor`:
-
-| Operation | Purpose |
-|---|---|
-| [`returns`](../atlas-ts/returns.md), [`log_returns`](../atlas-ts/log_returns.md), [`diff`](../atlas-ts/diff.md) | Compute changes between observations. |
-| [`lag`](../atlas-ts/lag.md), [`lead`](../atlas-ts/lead.md) | Shift observations backward or forward. |
-| [`rolling`](../atlas-ts/rolling.md), [`expanding`](../atlas-ts/expanding.md), [`ewm`](../atlas-ts/ewm.md) | Calculate windowed statistics. |
-| [`fill_gaps`](../atlas-ts/fill_gaps.md), [`sort`](../atlas-ts/sort.md) | Fill missing values or order observations. |
-| [`resample`](../atlas-ts/resample.md), [`asfreq`](../atlas-ts/asfreq.md) | Change the time frequency. |
-
-This is the same operation family as [`DataFrame::ts()`](../dataframe/ts.md)/
-[`DataFrameTsAccessor`](../../dataframe_ts_accessor_api_reference), applied per-frame across
-the whole atlas. Every method on the returned `AtlasTsAccessor` has its own page under
-[`AtlasTsAccessor` API Reference](../../atlas_ts_accessor_api_reference), including
-[`resample()`](../atlas-ts/resample.md)'s chainable
-[`AtlasTsResampler`](../../atlas_ts_resampler_api_reference) return type.
+Returns the accessor for time-series operations: returns, differences, lags, rolling and expanding windows, resampling and the rest, each applied to every frame. See [`AtlasTsAccessor`](../../atlas_ts_accessor_api_reference).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`AtlasTsAccessor`
-    A binder for the current atlas — call one of its methods to perform a time-series
-    operation across every frame.
+An `AtlasTsAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Compute period-over-period returns across every frame.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The one-step difference of each series.
+
+<!-- example: table/reference/atlas/ts_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-});
-auto atlas = pluss::table::Atlas({f0});
+#include <pluss/pluss.h>
 
-auto out = atlas.ts().returns();
-std::cout << out.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 101.0, 103.0, 102.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-05T00:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 51.0, 55.0, 54.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-05T00:00:00Z"}))),
+  });
+  std::cout << data.ts().diff().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-============
-     | sales
-------------
-0    | NULL 
-1    | 1    
-2    | 0.5  
-------------
-[3 cs x 1 feat]
+==================
+           | price
+------------------
+2024-01-01 | NULL 
+2024-01-02 |  1   
+2024-01-03 |  2   
+2024-01-05 | -1   
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+The value one step earlier.
+
+<!-- example: table/reference/atlas/ts_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 101.0, 103.0, 102.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-05T00:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 51.0, 55.0, 54.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-05T00:00:00Z"}))),
+  });
+  std::cout << data.ts().lag().frame(0) << "\n";
+  return 0;
+}
 ```
 
-The first row shows `NULL` — there's no prior period to compute a return against. The cell
-is genuinely `NULL` (confirmed via `dloc(0).isnull()`, which reports `true` for that row);
-it just renders here as `NULL` rather than the `NULL` text
-[`DataFrame::ts()`](../dataframe/ts.md)`.returns()`'s own docs show for the identical
-case — a display-only difference between the two paths, not a difference in validity.
+Output
 
-## Notes
+```text
+==================
+           | price
+------------------
+2024-01-01 | NULL 
+2024-01-02 | 100  
+2024-01-03 | 101  
+2024-01-05 | 103  
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
 
-- `ts()` alone does no work — it only binds the atlas.
-- Every method runs independently per frame — see the individual
-  [`AtlasTsAccessor`](../../atlas_ts_accessor_api_reference) method pages for exactly how
-  each one treats the depth stack.
+### Example 3
+
+A rolling mean over two cases.
+
+<!-- example: table/reference/atlas/ts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 101.0, 103.0, 102.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-05T00:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 51.0, 55.0, 54.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-05T00:00:00Z"}))),
+  });
+  std::cout << data.ts().rolling(2).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+           | price
+------------------
+2024-01-01 | 100  
+2024-01-02 | 100.5
+2024-01-03 | 102  
+2024-01-05 | 102.5
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/ts_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.ts().diff().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ts: Atlas::ts: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasTsAccessor` API Reference](../../atlas_ts_accessor_api_reference): every method
-  on the accessor this call returns.
-- [`DataFrame::ts`](../dataframe/ts.md): the single-frame delegate each `AtlasTsAccessor`
-  method broadcasts.
-- [`Atlas::tl`](tl.md): the calendar/timestamp-field accessor, fully documented on its own
-  pages, as distinct from this time-series accessor.
+- [`tl`](tl.md): time features
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_string.html">

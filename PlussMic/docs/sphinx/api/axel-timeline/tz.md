@@ -176,7 +176,7 @@ int main() {
 Output
 
 ```text
-tz: Unknown timezone: Mars/Olympus (currently supported: UTC, America/Edmonton, America/New_York, Europe/London)
+tz: Axel::tl().tz: Unknown timezone: Mars/Olympus (use an IANA name such as Europe/Paris or America/Edmonton)
 ```
 <!-- /example -->
 

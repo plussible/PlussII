@@ -8,78 +8,211 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::tail(std::int64_t n = 5) const
+pluss::table::Atlas pluss::table::Atlas::tail(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Returns a new atlas containing the last `n` frames (depth-wise), defaulting to 5 when
-omitted — the mirror of [`head()`](head.md), and the `Atlas` analog of
-[`Archive::tail`](../archive/tail.md). Same clamping behavior as `head()`: requesting more
-than the atlas's depth clamps to the whole atlas, and `n <= 0` returns an empty atlas,
-rather than throwing.
+Keeps the last `n` frames. The depth labels, when there are some, are cut to match. Asking for more than there are keeps them all.
 
 ## Parameters
 
-**n** (`std::int64_t`, defaults to `5`)
-
-The number of trailing frames to keep.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many frames to keep, counted from the end (default 5). Values below 0 act as 0 and values above the depth act as the depth. |
 
 ## Returns
 
-`Atlas`
-    A new atlas containing at most the last `n` frames.
+An `Atlas` of at most `n` frames.
 
-## Examples
+## Errors
 
-Example 1. Take the last two frames of a multi-frame atlas.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The default is five, which keeps a small stack whole.
+
+<!-- example: table/reference/atlas/tail_1.cpp -->
 ```cpp
-std::vector<pluss::table::DataFrame> frames;
-for (int i = 0; i < 7; ++i) {
-  frames.push_back(pluss::table::DataFrame({
-      {"id", pluss::table::Shelf(pluss::make_series({double(i)}))},
-  }));
-}
-auto atlas = pluss::table::Atlas(frames);
+#include <pluss/pluss.h>
 
-auto out = atlas.tail(2);
-std::cout << "depth: " << out.depth() << "\n";
-std::cout << out.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth: 2
-===========
-     | id  
------------
-0    | 5   
------------
-[1 cs x 1 feat]
+====================
+     | score  visits
+--------------------
+0    | 3      10    
+1    | 1      20    
+2    | 4      30    
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Keep the last frame.
+
+<!-- example: table/reference/atlas/tail_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail(1).frame(0) << "\n";
+  return 0;
+}
 ```
 
-The frame returned re-indexes from depth `0`, same as every other depth-selecting method —
-`dloc(0)` here is the atlas's original depth-index `5`, not `0`.
+Output
 
-## Notes
+```text
+====================
+     | score  visits
+--------------------
+0    | 2      40    
+1    | 7      50    
+2    | 1      60    
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
 
-- Defaults to `5` when `n` is omitted.
-- Clamps at both ends rather than throwing, same as [`head()`](head.md).
-- Returns a new `Atlas`; the receiver is unmodified.
+### Example 3
+
+The labels follow.
+
+<!-- example: table/reference/atlas/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.tail(2).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  tue
+1  wed
+ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+A count of zero or less keeps nothing.
+
+<!-- example: table/reference/atlas/tail_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail(0).depth() << "\n";
+  std::cout << data.tail(-3).depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+0
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/tail_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tail(1).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::head`](head.md): the mirror operation, taking the first `n` frames.
-- [`Atlas::slice_frames`](slice_frames.md): an arbitrary `[start, stop)` depth range instead
-  of a fixed count from the back.
-- [`Archive::tail`](../archive/tail.md): the depth-stacked-catalog analog of this method.
+- [`head`](head.md): the first frames
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="squeeze.html">
+  <a class="prev-link" href="sum_depth.html">
     <span class="label">Previous</span>
-    <span class="title">squeeze</span>
+    <span class="title">sum_depth</span>
   </a>
   <a class="next-link" href="tl.html">
     <span class="label">Next</span>

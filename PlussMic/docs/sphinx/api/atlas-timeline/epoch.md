@@ -8,92 +8,285 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::epoch(TimeUnit unit = TimeUnit::Nanos) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::epoch(TimeUnit unit = TimeUnit::Nanos) const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with its
-Unix epoch value in `unit`, as a numeric `Series` — the same transform
-[`DataFrame::tl().epoch()`](../dataframe-timeline/epoch.md) applies to a single frame,
-broadcast across the whole `Atlas` via [`map_frames()`](../atlas/map_frames.md).
+Gives each timestamp as a count of units since 1970-01-01 00:00:00 UTC. The default unit is nanoseconds.
 
 ## Parameters
 
-**unit** (`TimeUnit`, default `TimeUnit::Nanos`)
-
-One of the fixed-duration units: `Nanos`, `Micros`, `Millis`, `Seconds`, or `Days`.
-Passing a span-only unit (`Weeks`, `Months`, `Years`, `BusinessDays` — meant for
-[`span()`](span.md), not a fixed epoch count) throws.
+| Parameter | Meaning |
+|---|---|
+| `unit` | The `pluss::table::TimeUnit` to count in: `Nanos` (default), `Micros`, `Millis`, `Seconds`, `Days`, `Weeks`. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature replaced by an `Int64` Series of epoch counts in `unit`.
+An `Atlas` of 64-bit whole numbers.
 
-## Examples
+## Errors
 
-Example 1. Extract the epoch second from a `Timeline` feature stacked across two
-frames.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Nanoseconds, the default.
+
+<!-- example: table/reference/atlas_timeline/epoch_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().epoch(TimeUnit::Seconds);
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+==========================
+     | when               
+--------------------------
+0    | 1706692530000000000
+1    | 1709250300000000000
+--------------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Seconds.
+
+<!-- example: table/reference/atlas_timeline/epoch_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch(pluss::table::TimeUnit::Seconds).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 =================
-     | ts        
+     | when      
 -----------------
 0    | 1706692530
 1    | 1709250300
 -----------------
 [2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+Milliseconds.
+
+<!-- example: table/reference/atlas_timeline/epoch_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch(pluss::table::TimeUnit::Millis).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | when         
+--------------------
+0    | 1706692530000
+1    | 1709250300000
+--------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+Days.
+
+<!-- example: table/reference/atlas_timeline/epoch_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch(pluss::table::TimeUnit::Days).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | when 
+------------
+0    | 19753
+1    | 19782
+------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+A missing timestamp gives a missing result.
+
+<!-- example: table/reference/atlas_timeline/epoch_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch(pluss::table::TimeUnit::Seconds).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 =================
-     | ts        
+     | when      
 -----------------
-0    | 1720274400
-1    | 1677628800
+0    | 1706692530
+1    | NULL      
 -----------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 6
 
-- The default unit is `Nanos`, not `Seconds` — see
-  [`DataFrameTimelineAccessor::epoch`](../dataframe-timeline/epoch.md) for a worked
-  example of the default confirmed against `Seconds`.
-- Only fixed-duration units are accepted; passing `Weeks`, `Months`, `Years`, or
-  `BusinessDays` throws — use [`span()`](span.md) for calendar-relative distances
-  instead.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row displays as `"NULL"` in the output, same as on a single frame — see
-  [`AtlasTimelineAccessor::isnat`](isnat.md).
-- Each frame is transformed independently — see
-  [`AtlasTimelineAccessor::year`](year.md) for a worked example of this per-frame
-  independence.
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/epoch_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().epoch().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "epoch: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+epoch: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/epoch_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().epoch().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "epoch: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+epoch: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::epoch`](../dataframe-timeline/epoch.md): the
-  single-frame operation this method broadcasts across the stack.
-- [`AtlasTimelineAccessor::span`](span.md): elapsed distance *between* two timelines,
-  including calendar-relative units `epoch()` doesn't support.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="day.html">

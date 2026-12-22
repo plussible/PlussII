@@ -8,73 +8,219 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::flow(const std::function<Atlas(const Atlas&)>& fn) const
+pluss::table::Atlas pluss::table::Atlas::flow(const std::function<pluss::table::Atlas(const pluss::table::Atlas&)>& fn) const
 ```
 
 ## What It Does
 
-Calls `fn` **exactly once**, passing the entire current atlas, and returns exactly what
-`fn` returns — with no depth or shape validation at all, the `Atlas` analog of
-[`Shelf::flow`](../shelf/flow.md). Reach for `flow()` when you want to drop into a
-pipeline stage that changes depth arbitrarily (filtering, expanding, reducing to a single
-frame's worth of depth) without a shape check getting in the way.
+Hands the whole atlas to a function and returns what the function returns. It lets a chain of calls continue through a step written as a function.
 
 ## Parameters
 
-**fn** (`const std::function<Atlas(const Atlas&)>&`)
-
-Called exactly once with `*this`. Must return a defined `Atlas`; must not be empty.
+| Parameter | Meaning |
+|---|---|
+| `fn` | Called once with the atlas; returns an `Atlas`. |
 
 ## Returns
 
-`Atlas`
-    Exactly what `fn` returns.
+The `Atlas` the function returns.
 
-## Examples
+## Errors
 
-Example 1. Drop into a pipeline stage that reduces depth arbitrarily.
+Raises `pluss::Error` when the function is empty or returns an undefined atlas.
 
+## Practical Examples
+
+### Example 1
+
+A step that keeps the first frame.
+
+<!-- example: table/reference/atlas/flow_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0, 2.0, 3.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({4.0, 5.0, 6.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1});
+#include <pluss/pluss.h>
 
-auto out = atlas.flow([](const pluss::table::Atlas& a) { return a.head(1); });
-std::cout << "depth: " << out.depth() << "\n";
-std::cout << out.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.flow([](const Atlas& a) { return a.head(1); }) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth: 1
-===========
-     | id  
------------
-0    | 1   
-1    | 2   
-2    | 3   
------------
-[3 cs x 1 feat]
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 1 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 2
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The function can be named, so the chain reads in order.
+
+<!-- example: table/reference/atlas/flow_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto first_only = [](const Atlas& a) { return a.head(1); };
+  std::cout << data.flow(first_only).flow([](const Atlas& a) { return a.features({"score"}); }) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- No shape validation — `fn` can return an `Atlas` of any depth, including one different
-  from the receiver's.
-- `fn` must not be empty; throws `"Atlas::flow: callback is empty"` otherwise.
-- The single call point makes `flow()` a natural place to insert an arbitrary
-  transformation into a larger method chain without breaking it into separate statements.
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 1 frames
+cases         | 3 each
+features      | 1 each
+feature names | the same in every frame
+ptypes        | Series × 1
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The input is passed unchanged.
+
+<!-- example: table/reference/atlas/flow_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.flow([](const Atlas& a) { return a; }).depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an empty function.
+
+<!-- example: table/reference/atlas/flow_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.flow(std::function<Atlas(const Atlas&)>{}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "flow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+flow: Atlas::flow: callback is empty. Pass a function here, such as a lambda: [](const auto& x) { return ...; }.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a function that returns an undefined atlas.
+
+<!-- example: table/reference/atlas/flow_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.flow([](const Atlas&) { return Atlas(); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "flow: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+flow: Atlas::flow: callback returned an undefined Atlas
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::map_frames`](map_frames.md): transform each frame independently instead of the
-  whole atlas at once.
-- [`Shelf::flow`](../shelf/flow.md): the single-column analog of this method.
+- [`map_frames`](map_frames.md): work frame by frame
+- [`aggregate_depth`](aggregate_depth.md): combine frames
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillposinf.html">

@@ -8,104 +8,247 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::shift(std::int64_t periods, std::string_view freq) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::shift(std::int64_t periods, std::string_view freq) const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with each
-row shifted forward (or backward, if `periods` is negative) by `periods * freq` — the
-same transform [`DataFrame::tl().shift()`](../dataframe-timeline/shift.md) applies to a
-single frame, broadcast across the whole `Atlas` via
-[`map_frames()`](../atlas/map_frames.md). Month/year shifts are calendar-aware: a
-day-of-month that doesn't exist in the target month is clamped down to that month's
-last valid day.
+Moves each timestamp forward by `periods` of a frequency, or back when `periods` is negative. Month and year steps follow the calendar.
 
 ## Parameters
 
-**periods** (`std::int64_t`)
-
-How many `freq` units to shift by. Positive moves forward in time, negative moves
-backward.
-
-**freq** (`std::string_view`)
-
-One of `"y"`/`"yr"`/`"year"`/`"years"`/`"annual"`, `"mo"`/`"mth"`/`"month"`/`"months"`,
-`"d"`/`"day"`/`"days"`, `"h"`/`"hr"`/`"hour"`/`"hours"`,
-`"t"`/`"min"`/`"minute"`/`"minutes"`, or `"s"`/`"sec"`/`"second"`/`"seconds"`
-(case-insensitive). Cannot be empty.
+| Parameter | Meaning |
+|---|---|
+| `periods` | How many steps; negative moves back. |
+| `freq` | The step size as text such as `"hour"`, `"day"`, `"month"`, `"year"`. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature shifted by `periods * freq`.
+An `Atlas` of shifted timelines.
 
-## Examples
+## Errors
 
-Example 1. Shift a `Timeline` feature forward one calendar month, stacked across two
-frames, showing day-of-month clamping in `frame(0)`.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A day later.
+
+<!-- example: table/reference/atlas_timeline/shift_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().shift(1, "months");
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().shift(1, "day").frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
-     | ts                 
+     | when               
 --------------------------
-0    | 2024-02-29 09:15:30
-1    | 2024-03-29 23:45:00
---------------------------
-[2 cs x 1 feat]
-==========================
-     | ts                 
---------------------------
-0    | 2024-08-06 14:00:00
-1    | 2023-04-01 00:00:00
+0    | 2024-02-01 09:15:30
+1    | 2024-03-01 23:45:00
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-`frame(0)`'s January 31st shifted one month forward lands on February 29th (2024 is a
-leap year) — day `31` is clamped down to February's last valid day rather than
-overflowing into March.
+### Example 2
 
-## Notes
+Two months earlier.
 
-- `freq` accepts calendar units (`years`/`months`, day-of-month-clamping) and fixed
-  units (`days`/`hours`/`minutes`/`seconds`, exact elapsed-time arithmetic with no
-  clamping) — there's no `"week"` frequency.
-- `freq` cannot be empty, and an unrecognized string throws
-  `"Timeline::shift: unsupported frequency"`.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row stays `NaT` regardless of `periods`/`freq`.
-- Each frame is transformed independently — see
-  [`AtlasTimelineAccessor::year`](year.md) for a worked example of this per-frame
-  independence.
+<!-- example: table/reference/atlas_timeline/shift_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().shift(-2, "month").frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | when               
+--------------------------
+0    | 2023-11-30 09:15:30
+1    | 2023-12-29 23:45:00
+--------------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+A year later: 29 February clamps to the end of the month.
+
+<!-- example: table/reference/atlas_timeline/shift_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().shift(1, "year").frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | when               
+--------------------------
+0    | 2025-01-31 09:15:30
+1    | 2025-02-28 23:45:00
+--------------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frequency that is not known.
+
+<!-- example: table/reference/atlas_timeline/shift_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().shift(1, "fortnight").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shift: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shift: Atlas::tl().shift: unsupported frequency
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/shift_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().shift(1, "day").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shift: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shift: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/shift_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().shift(1, "day").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shift: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shift: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::shift`](../dataframe-timeline/shift.md): the
-  single-frame operation this method broadcasts across the stack, with the full set of
-  calendar-clamping and fixed-arithmetic worked examples.
-- [`AtlasTimelineAccessor::span`](span.md): the elapsed distance between two
-  timelines, rather than shifting one by a fixed amount.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="second.html">

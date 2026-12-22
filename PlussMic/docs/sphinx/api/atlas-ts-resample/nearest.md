@@ -8,97 +8,179 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTsResampler::nearest() const
+pluss::table::Atlas pluss::table::AtlasTsResampler::nearest() const
 ```
 
 ## What It Does
 
-Reindexes each frame's original (unaggregated) rows onto that frame's own regular
-grid produced by [`AtlasTsAccessor::resample()`](../atlas-ts/resample.md), using
-nearest-tick matching — each grid tick takes the value of whichever of that frame's
-source observations is closest to it in time (ties break toward the earlier
-candidate) — the same transform
-[`DataFrameTsResampler::nearest`](../dataframe-ts-resample/nearest.md) applies to a
-single frame's resampler, broadcast across every frame the parent
-[`resample()`](../atlas-ts/resample.md) call was bound to. A tick with no source
-observations at all, within that frame, produces `NULL`.
+Puts the cases on a regular calendar and fills each empty period with the case closest to it in time.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with one row per tick
-    in each frame's regular grid, each taking that frame's closest source
-    observation's value.
+An `Atlas` on the regular calendar.
 
-## Examples
+## Errors
 
-Example 1. Nearest-fill two frames' 3-point series onto their own daily grids.
+Raises `pluss::Error` when the frequency text is empty or the step is not positive (when `resample` is called), when a feature has no time labels, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Daily periods, where a day without cases is filled.
+
+<!-- example: table/reference/atlas_ts_resampler/nearest_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-auto q2 = DataFrame(
-    {{"value", Shelf(pluss::make_series({200.0, 204.0, 220.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.ts().resample("D").nearest();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D").nearest().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
-           | value
+           | price
 ------------------
-2024-01-01 | 100  
-2024-01-02 | 102  
-2024-01-03 | 102  
-2024-01-04 | 110  
-2024-01-05 | 110  
+2024-01-01 | 1    
+2024-01-02 | 3    
+2024-01-03 | 4    
+2024-01-04 | 5    
 ------------------
-[5 cs x 1 feat]
-==================
-           | value
-------------------
-2024-01-01 | 200  
-2024-01-02 | 204  
-2024-01-03 | 204  
-2024-01-04 | 220  
-2024-01-05 | 220  
-------------------
-[5 cs x 1 feat]
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Two-day periods.
+
+<!-- example: table/reference/atlas_ts_resampler/nearest_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D", 2).nearest().frame(0) << "\n";
+  return 0;
+}
 ```
 
-`frame(1)`'s `2024-01-03` is 1 day from its own `2024-01-02` (`204`) and 2 days
-from its own `2024-01-05` (`220`), so it takes `204` — the same tie-break logic as
-`frame(0)`, computed independently.
+Output
 
-## Notes
+```text
+==================
+           | price
+------------------
+2024-01-01 | 1    
+2024-01-03 | 4    
+------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
 
-- Compare with [`ffill()`](ffill.md) (always the prior observation) and
-  [`bfill()`](bfill.md) (always the next observation) — `nearest()` picks whichever
-  of the two is closer, independently for every grid tick, within each frame.
-- Each frame is reindexed independently, from that frame's own observations only.
+### Example 3
+
+Each frame is resampled on its own.
+
+<!-- example: table/reference/atlas_ts_resampler/nearest_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D").nearest().frame(1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+           | price
+------------------
+2024-01-01 | 10   
+2024-01-02 | 30   
+2024-01-03 | 40   
+2024-01-04 | 50   
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_ts_resampler/nearest_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.ts().resample("D").nearest().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nearest: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nearest: Atlas::ts: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTsResampler::nearest`](../dataframe-ts-resample/nearest.md): the
-  single-frame operation this method broadcasts across the stack.
-- [`AtlasTsResampler::ffill`](ffill.md), [`AtlasTsResampler::bfill`](bfill.md),
-  [`AtlasTsResampler::asfreq`](asfreq.md): the other reindex modes.
-- [`AtlasTsAccessor::resample`](../atlas-ts/resample.md): the entry point that
-  produces this accessor.
+- [`mean`](mean.md): another way to combine
+- [`sum`](sum.md): another way to combine
+- [`min`](min.md): another way to combine
+- [`max`](max.md): another way to combine
+- [`first`](first.md): another way to combine
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="min.html">

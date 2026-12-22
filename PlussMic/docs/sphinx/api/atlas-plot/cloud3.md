@@ -5,118 +5,227 @@
 
 [Back to AtlasPlotAccessor API Reference](../../atlas_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio AtlasPlotAccessor::cloud3(std::string_view x_feature,
-                                            std::string_view y_feature,
-                                            std::string_view z_feature) const
-
-pluss::pl::Studio AtlasPlotAccessor::cloud3(std::string_view x_feature,
-                                            std::string_view y_feature,
-                                            std::string_view z_feature,
-                                            const Scatter3DPlotOptions& options) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::cloud3(std::string_view x_feature, std::string_view y_feature, std::string_view z_feature) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::cloud3(std::string_view x_feature, std::string_view y_feature, std::string_view z_feature, const Scatter3DPlotOptions& options) const
 ```
 
 ## What It Does
 
-Builds a genuine 3-feature 3D scatter — one point per case, per selected frame — plotting
-`x_feature`, `y_feature`, and `z_feature` as coordinates. Unlike [`surface()`](surface.md)/
-[`wireframe()`](wireframe.md), which grid a *single* feature against case and depth position,
-`cloud3()` plots three independent data features against each other; each selected frame becomes
-its own colored, labeled point cloud.
-
-```{important} Returns a Studio, not printable output
-Like every method on `AtlasPlotAccessor`, this builds and returns a `pluss::pl::Studio` —
-call `.show()`/`.to_svg()`/`.save_svg(path)`/etc. to view or persist it; `std::cout << chart` does
-not compile.
-```
+Draws three features against each other as a 3D scatter: one point for each case of each frame, with every frame a cloud of its own.
 
 ## Parameters
 
-**x_feature**, **y_feature**, **z_feature** (`std::string_view`)
-
-The three numeric features forming each point's coordinates. Each must exist in every
-selected frame.
-
-**options** (`const Scatter3DPlotOptions&`)
-
-`scene` (`Plot3DSceneOptions`), `trace` (`Plot3DTraceOptions`), and `default_marker_size`
-(`double`, default `12.0`) — the point size applied when no per-point size series is given.
+| Parameter | Meaning |
+|---|---|
+| `x_feature` | The feature for the x axis. |
+| `y_feature` | The feature for the y axis. |
+| `z_feature` | The feature for the z axis. |
+| `options` | A `Scatter3DPlotOptions` with `scene`, `trace` and `default_marker_size` settings. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one 3D pane holding one labeled point-cloud trace per selected frame.
+A `pluss::pl::Studio`: call `save_pdf`, `save_svg` or `show` on it; it cannot be printed with `<<`.
 
-## Examples
+## Errors
 
-Example 1. Plot `temp_c`/`humidity`/`pressure` as a 3D scatter, one point cloud per frame.
+Raises `pluss::Error` when a feature named is not in the atlas (the message names the closest feature and lists the features there are), when the atlas has no frames, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Three features as a point cloud.
+
+<!-- example: table/reference/atlas_plot/cloud3_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-        {"pressure", Shelf(pluss::make_series({1005.0 + base * 2, 1008.0 + base * 2, 1010.0 + base * 2, 1012.0 + base * 2, 1015.0 + base * 2}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().cloud3("a", "b", "c").save_svg("cloud.svg");
+  std::cout << "saved cloud.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().cloud3("temp_c", "humidity", "pressure");
-chart.show();
 ```
+
+Output
+
+```text
+saved cloud.svg
+```
+<!-- /example -->
 
 ![Output of Example 1](img/cloud3-1.svg)
 
-Each of the five frames' 5 cases forms a 5-point cloud, colored and legend-labeled by depth
-(`"day1"`...`"day5"`).
+### Example 2
 
-Example 2. Same three features, with a larger fixed marker size and a `Presentation`-preset
-scene.
+The frames are named by the depth labels when there are some.
 
+<!-- example: table/reference/atlas_plot/cloud3_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-        {"pressure", Shelf(pluss::make_series({1005.0 + base * 2, 1008.0 + base * 2, 1010.0 + base * 2, 1012.0 + base * 2, 1015.0 + base * 2}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  data.plot().cloud3("a", "b", "c").save_svg("labelled.svg");
+  std::cout << "saved labelled.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-Scatter3DPlotOptions options;
-options.default_marker_size = 20.0;
-options.scene.preset = pluss::pl::flash::ScenePreset3D::Presentation;
-auto chart = atlas.plot().cloud3("temp_c", "humidity", "pressure", options);
-chart.show();
 ```
+
+Output
+
+```text
+saved labelled.svg
+```
+<!-- /example -->
 
 ![Output of Example 2](img/cloud3-2.svg)
 
-## Notes
+### Example 3
 
-- All three features must be numeric and present in every frame selected by
-  `options().depth_axis` — a missing feature in any of them throws.
-- Every selected frame must share the same case count — a mismatched frame throws.
-- Each frame gets its own consistent color across its point cloud, drawn from a fixed
-  10-color palette cycling by depth position.
+With options: a larger marker.
+
+<!-- example: table/reference/atlas_plot/cloud3_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::Scatter3DPlotOptions options;
+  options.default_marker_size = 20.0;
+  data.plot().cloud3("a", "b", "c", options).save_svg("styled.svg");
+  std::cout << "saved styled.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved styled.svg
+```
+<!-- /example -->
+
+![Output of Example 3](img/cloud3-3.svg)
+
+### Example 4
+
+An error: a feature that is not there.
+
+<!-- example: table/reference/atlas_plot/cloud3_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  try {
+    data.plot().cloud3("a", "b", "price").save_svg("missing.svg");
+    std::cout << "saved missing.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cloud3: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cloud3: Atlas::plot().cloud3: one or more requested features are missing in one or more frames
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be drawn.
+
+<!-- example: table/reference/atlas_plot/cloud3_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    data.plot().cloud3("a", "b", "c").save_svg("cloud.svg");
+    std::cout << "saved cloud.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cloud: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cloud: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasPlotAccessor::surface`](surface.md) / [`wireframe()`](wireframe.md): a single feature
-  gridded over case and depth position, rather than three independent features.
-- [`Atlas::plot`](../atlas/plot.md): the entry point this accessor is reached from.
+- [`frames`](frames.md): another plot
+- [`depth`](depth.md): another plot
+- [`depth_compare`](depth_compare.md): another plot
+- [`depth_facet`](depth_facet.md): another plot
+- [`depth_rolling`](depth_rolling.md): another plot
+- [`surface`](surface.md): another plot
+- [`wireframe`](wireframe.md): another plot
+- [`triplot`](triplot.md): another plot
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="depth.html">

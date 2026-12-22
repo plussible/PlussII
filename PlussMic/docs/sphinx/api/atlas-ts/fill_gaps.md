@@ -8,100 +8,328 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTsAccessor::fill_gaps(pluss::subsp::stats::ts::GapFillMode mode = pluss::subsp::stats::ts::GapFillMode::Forward, std::optional<double> constant = std::nullopt) const
+pluss::table::Atlas pluss::table::AtlasTsAccessor::fill_gaps(pluss::subsp::stats::ts::GapFillMode mode = pluss::subsp::stats::ts::GapFillMode::Forward, std::optional<double> constant = std::nullopt) const
 ```
 
 ## What It Does
 
-Fills missing (`NULL`) values in every bound feature, in **every frame of the
-stack**, according to `mode` — the same transform
-[`DataFrameTsAccessor::fill_gaps`](../dataframe-ts/fill_gaps.md) applies to a single
-frame, broadcast across the whole `Atlas` via [`Atlas::map_frames()`](../atlas/map_frames.md).
-`Forward`/`Backward` carry the nearest neighbor within that frame; `Zero`/`Constant`
-fill every gap unconditionally.
+Fills the missing values of each frame by a rule: carry the last present value forward, carry the next one back, use zero, or a constant.
 
 ## Parameters
 
-**mode** (`GapFillMode`, default `Forward`)
-
-`Forward`, `Backward`, `Zero`, or `Constant` — see
-[`DataFrameTsAccessor::fill_gaps`](../dataframe-ts/fill_gaps.md) for the full
-behavior of each.
-
-**constant** (`std::optional<double>`, default `std::nullopt`)
-
-The fill value for `GapFillMode::Constant`. Required (and only meaningful) when
-`mode == Constant`.
+| Parameter | Meaning |
+|---|---|
+| `mode` | A `pluss::subsp::stats::ts::GapFillMode`: `Forward` (default), `Backward`, `Zero` or `Constant`. |
+| `constant` | The value for `Constant`; required with it. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's bound
-    feature's gaps filled according to `mode`.
+An `Atlas` of the same shape without gaps (where the rule can fill them).
 
-## Examples
+## Errors
 
-Example 1. Forward-fill a gapped feature stacked across two frames.
+Raises `pluss::Error` when the mode is `Constant` and no constant is given, when a frame has no numeric feature (a feature that is not numeric is left out of the result), and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Forward, the default.
+
+<!-- example: table/reference/atlas_ts/fill_gaps_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"load", Shelf(pluss::make_series({10.0, 0.0, 0.0, 30.0}), pluss::make_series(std::vector<bool>{true, false, false, true}))}});
-auto q2 = DataFrame({{"load", Shelf(pluss::make_series({12.0, 0.0, 14.0, 0.0}), pluss::make_series(std::vector<bool>{true, false, true, false}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.ts().fill_gaps();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().fill_gaps().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-===========
-     | load
------------
-0    | 10  
-1    | 10  
-2    | 10  
-3    | 30  
------------
-[4 cs x 1 feat]
-===========
-     | load
------------
-0    | 12  
-1    | 12  
-2    | 14  
-3    | 14  
------------
+============
+     | price
+------------
+0    | 100  
+1    | 100  
+2    | 99   
+3    | 120  
+------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Each frame's gaps are carried forward using only that frame's own values —
-`frame(1)`'s row `3` carries forward `14` from `frame(1)`'s own row `2`, never a
-value from `frame(0)`.
+### Example 2
 
-```{note} How the gapped columns are built
-`pluss::make_series({10.0, std::nullopt, ...})` does not compile in this build (`DataReader`
-has no `std::optional<double>` element-type support), so the example builds each column from
-its values plus a validity mask: the `0.0` under a missing cell is only a placeholder. A
-`NaN` would not do here, because a `NaN` is a value and not a gap (see
-[Missing, NaN and infinity](../../guide/missing_nan_and_inf.md)).
+Backward.
+
+<!-- example: table/reference/atlas_ts/fill_gaps_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Backward).frame(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `Forward`/`Backward` gaps with no qualifying neighbor within that frame (leading
-  nulls under `Forward`, trailing nulls under `Backward`) remain `NULL`.
-- `Constant` requires `constant` to be supplied; calling it without one throws.
-- Each frame's gap-filling is independent — a gap in one frame is never filled from
-  another frame's values.
+```text
+============
+     | price
+------------
+0    | 100  
+1    | 99   
+2    | 99   
+3    | 120  
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+Zero.
+
+<!-- example: table/reference/atlas_ts/fill_gaps_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Zero).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | 100  
+1    | 0    
+2    | 99   
+3    | 120  
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A constant.
+
+<!-- example: table/reference/atlas_ts/fill_gaps_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Constant, 7.5).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | 100  
+1    | 7.5  
+2    | 99   
+3    | 120  
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: `Constant` needs a constant.
+
+<!-- example: table/reference/atlas_ts/fill_gaps_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  try {
+    std::cout << data.ts().fill_gaps(pluss::subsp::stats::ts::GapFillMode::Constant).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fill_gaps: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fill_gaps: Atlas::ts().fill_gaps: constant mode requires a value
+```
+<!-- /example -->
+
+### Example 6
+
+A feature that is not numeric is left out of the result.
+
+<!-- example: table/reference/atlas_ts/fill_gaps_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0}))}, {"city", Shelf(pluss::make_note({"a", "b"}))}}),
+  });
+  std::cout << data.ts().fill_gaps().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | 100  
+1    | 110  
+------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 7
+
+An error: no feature is numeric.
+
+<!-- example: table/reference/atlas_ts/fill_gaps_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"a", "b"}))}}),
+  });
+  try {
+    std::cout << data.ts().fill_gaps().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fill_gaps: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fill_gaps: Atlas::ts: no features supplied; current frame contains no numeric Series feature to bind. Select time-series value feature(s) first, e.g. atlas.features({"price"}).ts()
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_ts/fill_gaps_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.ts().fill_gaps().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fill_gaps: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fill_gaps: Atlas::ts: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTsAccessor::fill_gaps`](../dataframe-ts/fill_gaps.md): the single-frame
-  operation this method broadcasts across the stack, with the full set of
-  `Forward`/`Backward`/`Zero`/`Constant` worked examples.
+- [`returns`](returns.md): a neighbour
+- [`log_returns`](log_returns.md): a neighbour
+- [`diff`](diff.md): a neighbour
+- [`lag`](lag.md): a neighbour
+- [`lead`](lead.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="expanding.html">

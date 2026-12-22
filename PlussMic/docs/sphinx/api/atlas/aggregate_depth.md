@@ -8,82 +8,214 @@
 ## Signature
 
 ```cpp
-DataFrame Atlas::aggregate_depth(const std::function<DataFrame(const std::vector<DataFrame>&)>& fn) const
+pluss::table::DataFrame pluss::table::Atlas::aggregate_depth(const std::function<pluss::table::DataFrame(const std::vector<pluss::table::DataFrame>&)>& fn) const
 ```
 
 ## What It Does
 
-Reduces the **entire** atlas down to a single `DataFrame` by handing `fn` every frame at
-once (as a `const std::vector<DataFrame>&`) and returning whatever `fn` builds — distinct
-from [`map_frames()`](map_frames.md), which transforms each frame independently and keeps
-the atlas's own depth. The `Atlas` analog of
-[`Archive::aggregate_depth`](../archive/aggregate_depth.md).
+Hands the vector of frames to a function that combines them into one frame. Use it for a reduction across depth that [`sum_depth`](sum_depth.md) and its neighbours do not cover.
 
 ## Parameters
 
-**fn** (`const std::function<DataFrame(const std::vector<DataFrame>&)>&`)
-
-A callback receiving every frame in the atlas at once, returning a single `DataFrame`.
-Must not be empty.
+| Parameter | Meaning |
+|---|---|
+| `fn` | Called once with every frame in depth order; returns the combined `DataFrame`. |
 
 ## Returns
 
-`DataFrame`
-    Whatever `fn` returns — the atlas collapses to this one frame.
+The `DataFrame` the function returns.
 
-## Examples
+## Errors
 
-Example 1. Sum a feature across every frame into a single-row summary frame.
+Raises `pluss::Error` when the function is empty, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keep only the last frame.
+
+<!-- example: table/reference/atlas/aggregate_depth_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 200.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({300.0, 400.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1}, pluss::table::Shelf(pluss::make_note({"jan", "feb"})));
+#include <pluss/pluss.h>
 
-auto total = atlas.aggregate_depth([](const std::vector<pluss::table::DataFrame>& dfs) {
-  double sum = 0.0;
-  for (const auto& df : dfs) {
-    auto s = df.features("sales").sum().as_series().host<double>();
-    sum += s[0];
-  }
-  return pluss::table::DataFrame({
-      {"total_sales", pluss::table::Shelf(pluss::make_series({sum}))},
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
   });
-});
-std::cout << total;
+  std::cout << data.aggregate_depth([](const std::vector<DataFrame>& all) { return all.back(); }) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-==================
-     | total_sales
-------------------
-0    | 1000       
-------------------
-[1 cs x 1 feat]
+====================
+     | score  visits
+--------------------
+0    | 2      40    
+1    | 7      50    
+2    | 1      60    
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Count the frames in a one-case frame.
+
+<!-- example: table/reference/atlas/aggregate_depth_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.aggregate_depth([](const std::vector<DataFrame>& all) { return DataFrame({{"depth", Shelf(pluss::make_series({static_cast<double>(all.size())}))}}); }) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Collapses the whole atlas to a single `DataFrame` — not depth-preserving, unlike
-  [`map_frames()`](map_frames.md).
-- `fn` must not be empty; throws `"Atlas::aggregate_depth: reducer function is
-  empty"` otherwise.
-- `fn` receives every frame; it's responsible for handling any per-frame differences
-  itself (though `Atlas`'s strict-cube constraint means every frame it receives already
-  has the same row count).
+```text
+============
+     | depth
+------------
+0    | 2    
+------------
+[1 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The function sees every frame in depth order.
+
+<!-- example: table/reference/atlas/aggregate_depth_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.aggregate_depth([](const std::vector<DataFrame>& all) { return all.front(); }) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | score  visits
+--------------------
+0    | 3      10    
+1    | 1      20    
+2    | 4      30    
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an empty function.
+
+<!-- example: table/reference/atlas/aggregate_depth_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.aggregate_depth(std::function<DataFrame(const std::vector<DataFrame>&)>{}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "aggregate_depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+aggregate_depth: Atlas::aggregate_depth: reducer function is empty. Pass a function here, such as a lambda: [](const auto& x) { return ...; }.
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/aggregate_depth_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.aggregate_depth([](const std::vector<DataFrame>& all) { return all.front(); }) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "aggregate_depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+aggregate_depth: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::map_frames`](map_frames.md): transform each frame independently, preserving
-  depth, instead of reducing to one.
-- [`Archive::aggregate_depth`](../archive/aggregate_depth.md): the
-  depth-stacked-catalog analog of this method.
+- [`sum_depth`](sum_depth.md): add across depth
+- [`mean_depth`](mean_depth.md): average across depth
+- [`map_frames`](map_frames.md): work frame by frame
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="align_depth.html">

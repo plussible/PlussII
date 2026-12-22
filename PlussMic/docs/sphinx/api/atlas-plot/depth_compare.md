@@ -5,146 +5,355 @@
 
 [Back to AtlasPlotAccessor API Reference](../../atlas_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio AtlasPlotAccessor::depth_compare(pluss::RangeView<std::string_view> features = {}) const
-
-pluss::pl::Studio AtlasPlotAccessor::depth_compare(pluss::RangeView<std::string_view> features,
-                                                    const AtlasDepthComparePlotOptions& options) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::depth_compare(pluss::msharp::RangeView::Of<std::string_view> features = {}) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::depth_compare(pluss::msharp::RangeView::Of<std::string_view> features, const AtlasDepthComparePlotOptions& options) const
 ```
 
 ## What It Does
 
-Like [`depth()`](depth.md), reduces each feature to a single scalar per frame (statistic
-`options.statistic`, default `Mean`), but overlays **several features at once** as separate lines
-on one pane, rather than one feature's center-plus-band. Useful for comparing how differently
-several numeric features trend across the depth stack.
-
-```{important} Returns a Studio, not printable output
-Like every method on `AtlasPlotAccessor`, this builds and returns a `pluss::pl::Studio` —
-call `.show()`/`.to_svg()`/`.save_svg(path)`/etc. to view or persist it; `std::cout << chart` does
-not compile.
-```
+Draws several features together, each reduced to one number for each frame and drawn against depth as a line of its own on one pane. With no features named it uses the features the plot selection chooses (see [`Atlas::plot`](../atlas/plot.md)); with none selected, every numeric feature.
 
 ## Parameters
 
-**features** (`pluss::RangeView<std::string_view>`, defaults to `{}`)
+| Parameter | Meaning |
+|---|---|
+| `features` | The features to draw; empty means the selection. |
+| `options` | An `AtlasDepthComparePlotOptions`; its fields are listed below. |
 
-The numeric features to overlay. An empty range (the default) selects **every** numeric
-feature present in the first frame.
+### AtlasDepthComparePlotOptions fields
 
-**options** (`const AtlasDepthComparePlotOptions&`)
-
-`statistic` (`AtlasDepthStatistic`, default `Mean`): the per-frame reduction applied to every
-feature. `show_grid` (default `true`). `line_width` (default `1.5F`). `max_features`
-(`std::int64_t`, default `0`): caps the number of features actually plotted — `0` means no
-cap; a positive value truncates the (deduplicated) selection down to that many, keeping the
-first ones in selection order.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `statistic` | `AtlasDepthStatistic` | `Mean` | The number each frame is reduced to: `Mean`, `Median`, `Min` or `Max`. |
+| `show_grid` | `bool` | `true` | Whether grid lines are drawn. |
+| `line_width` | `float` | `1.5` | Width of each line. |
+| `max_features` | `std::int64_t` | `0` | Draw at most this many features; 0 draws all. |
+| `features` | `FeatureSelection` | `all numeric features` | `all_features`, `include_features` and `exclude_features` choose which features. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one 2D pane, one labeled line per selected feature.
+A `pluss::pl::Studio`: call `save_pdf`, `save_svg` or `show` on it; it cannot be printed with `<<`.
 
-## Examples
+## Errors
 
-Example 1. Default call: overlay every numeric feature's per-frame mean.
+Raises `pluss::Error` when a feature named is not in the atlas (the message names the closest feature and lists the features there are), when the atlas has no frames, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Every feature at once.
+
+<!-- example: table/reference/atlas_plot/depth_compare_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-        {"pressure", Shelf(pluss::make_series({1005.0 + base * 2, 1008.0 + base * 2, 1010.0 + base * 2, 1012.0 + base * 2, 1015.0 + base * 2}))},
-    }));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().depth_compare().save_svg("all.svg");
+  std::cout << "saved all.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().depth_compare();
-chart.show();
 ```
+
+Output
+
+```text
+saved all.svg
+```
+<!-- /example -->
 
 ![Output of Example 1](img/depth_compare-1.svg)
 
-All three features — `temp_c`, `humidity`, `pressure` — each get their own line, since `features`
-was left at its empty default.
+### Example 2
 
-Example 2. Passing explicit `features` narrows the comparison to just those.
+Three features named.
 
+<!-- example: table/reference/atlas_plot/depth_compare_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-        {"pressure", Shelf(pluss::make_series({1005.0 + base * 2, 1008.0 + base * 2, 1010.0 + base * 2, 1012.0 + base * 2, 1015.0 + base * 2}))},
-    }));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  const std::vector<std::string_view> features{"a", "b"};
+  data.plot().depth_compare(features).save_svg("two.svg");
+  std::cout << "saved two.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().depth_compare({"temp_c", "pressure"});
-chart.show();
 ```
+
+Output
+
+```text
+saved two.svg
+```
+<!-- /example -->
 
 ![Output of Example 2](img/depth_compare-2.svg)
 
-Only `temp_c` and `humidity` — sorry, `temp_c` and `pressure` — are drawn; `humidity` is left out.
+### Example 3
 
-Example 3. `options.statistic` and `options.max_features` together: compare per-frame *maximums*
-instead of means, and cap the plotted feature count to `2` even though `features` was left empty
-(matching all three).
+The maximum instead of the mean.
 
+<!-- example: table/reference/atlas_plot/depth_compare_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-        {"pressure", Shelf(pluss::make_series({1005.0 + base * 2, 1008.0 + base * 2, 1010.0 + base * 2, 1012.0 + base * 2, 1015.0 + base * 2}))},
-    }));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasDepthComparePlotOptions options;
+  const std::vector<std::string_view> all;
+  options.statistic = pluss::table::AtlasDepthStatistic::Max;
+  data.plot().depth_compare(all, options).save_svg("max.svg");
+  std::cout << "saved max.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-AtlasDepthComparePlotOptions options;
-options.statistic = AtlasDepthStatistic::Max;
-options.max_features = 2;
-auto chart = atlas.plot().depth_compare({}, options);
-chart.show();
 ```
+
+Output
+
+```text
+saved max.svg
+```
+<!-- /example -->
 
 ![Output of Example 3](img/depth_compare-3.svg)
 
-Only the first two features in the frame's own feature order survive the `max_features = 2`
-truncation, even though the empty `features` argument would otherwise have matched all three.
+### Example 4
 
-## Notes
+Features with options: a thicker line and no grid.
 
-- `features = {}` selects every numeric feature in the **first** frame — a feature only present in
-  later frames is never picked up this way.
-- `max_features` truncates *after* deduplication, keeping the first ones in whatever order they
-  were resolved (request order for an explicit list, feature-declaration order for the
-  all-features default) — see Example 3.
-- `options.depth_axis` (shared with [`depth()`](depth.md)/[`depth_facet()`](depth_facet.md)/
-  [`depth_rolling()`](depth_rolling.md)) controls which frames are included and in what order.
+<!-- example: table/reference/atlas_plot/depth_compare_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  const std::vector<std::string_view> features{"a", "c"};
+  pluss::table::AtlasDepthComparePlotOptions options;
+  options.line_width = 3.0F;
+  options.show_grid = false;
+  data.plot().depth_compare(features, options).save_svg("styled.svg");
+  std::cout << "saved styled.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved styled.svg
+```
+<!-- /example -->
+
+![Output of Example 4](img/depth_compare-4.svg)
+
+### Example 5
+
+Features chosen by the selection in the options.
+
+<!-- example: table/reference/atlas_plot/depth_compare_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasDepthComparePlotOptions options;
+  const std::vector<std::string_view> all;
+  options.features.include_features = {"b", "c"};
+  data.plot().depth_compare(all, options).save_svg("selected.svg");
+  std::cout << "saved selected.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved selected.svg
+```
+<!-- /example -->
+
+![Output of Example 5](img/depth_compare-5.svg)
+
+### Example 6
+
+At most two features with `max_features`.
+
+<!-- example: table/reference/atlas_plot/depth_compare_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasDepthComparePlotOptions options;
+  const std::vector<std::string_view> all;
+  options.max_features = 2;
+  data.plot().depth_compare(all, options).save_svg("capped.svg");
+  std::cout << "saved capped.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved capped.svg
+```
+<!-- /example -->
+
+![Output of Example 6](img/depth_compare-6.svg)
+
+### Example 7
+
+An error: a feature that is not there.
+
+<!-- example: table/reference/atlas_plot/depth_compare_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  const std::vector<std::string_view> features{"price"};
+  try {
+    data.plot().depth_compare(features).save_svg("missing.svg");
+    std::cout << "saved missing.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "depth_compare: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+depth_compare: Atlas::plot().depth_compare: unknown feature 'price'. Available features = [a, b, c]. Fix the spelling or remove 'price'.
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an atlas declared without a value cannot be drawn.
+
+<!-- example: table/reference/atlas_plot/depth_compare_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    data.plot().depth_compare().save_svg("compare.svg");
+    std::cout << "saved compare.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "compare: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+compare: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasPlotAccessor::depth`](depth.md): a single feature's center-plus-band, rather than several
-  features overlaid.
-- [`AtlasPlotAccessor::depth_facet`](depth_facet.md): the same multi-feature comparison, drawn as
-  small multiples instead of overlaid on one pane.
-- [`Atlas::plot`](../atlas/plot.md): the entry point this accessor is reached from.
+- [`frames`](frames.md): another plot
+- [`depth`](depth.md): another plot
+- [`depth_facet`](depth_facet.md): another plot
+- [`depth_rolling`](depth_rolling.md): another plot
+- [`surface`](surface.md): another plot
+- [`wireframe`](wireframe.md): another plot
+- [`cloud3`](cloud3.md): another plot
+- [`triplot`](triplot.md): another plot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="depth.html">

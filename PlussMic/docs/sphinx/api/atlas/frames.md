@@ -8,95 +8,153 @@
 ## Signature
 
 ```cpp
-const std::vector<DataFrame>& Atlas::frames() const
+const std::vector<pluss::table::DataFrame>& pluss::table::Atlas::frames() const
 ```
 
 ## What It Does
 
-Returns every frame in the stack, in depth order, as a plain `std::vector<DataFrame>` —
-the escape hatch out of `Atlas`'s own API when a task is easier to express as ordinary
-container operations (looping, `std::accumulate`, passing straight to a function that
-takes a `std::vector<DataFrame>`) than as an `Atlas` method. This is a borrowed
-reference, not a copy; it stays valid as long as the `Atlas` that produced it is alive.
+Gives all the frames of the stack, in depth order, as a vector. Use it to loop over the stack with ordinary C++.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const std::vector<DataFrame>&`
-    Every frame in the stack, in depth order. Empty for an atlas built from an empty
-    frame vector.
+A `const std::vector<DataFrame>&` that stays valid while the atlas is alive.
 
-## Examples
+## Errors
 
-Example 1. Iterate the stack directly as a `std::vector<DataFrame>`.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Loop over every frame.
+
+<!-- example: table/reference/atlas/frames_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-for (const auto& frame : atlas.frames()) {
-  std::cout << frame.ncases() << " cases\n";
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  for (const auto& frame : data.frames()) {
+    std::cout << frame.nfeatures() << " features, " << frame.ncases() << " cases\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-2 cases
-2 cases
+2 features, 3 cases
+2 features, 3 cases
 ```
+<!-- /example -->
 
-Example 2. Feed the stack into an ordinary standard-library algorithm — here, totaling
-`sales` across every frame using `std::accumulate` over `frames()`, rather than reaching
-for an `Atlas`-specific reduction method.
+### Example 2
 
+The count is the depth.
+
+<!-- example: table/reference/atlas/frames_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-double total = 0.0;
-for (const auto& frame : atlas.frames()) {
-  total += frame.features("sales").sum().to_dbl();
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.frames().size() << "\n";
+  return 0;
 }
-std::cout << total;
 ```
 
-### Output
+Output
 
 ```text
-420
+2
+```
+<!-- /example -->
+
+### Example 3
+
+An atlas with no frames gives an empty vector.
+
+<!-- example: table/reference/atlas/frames_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  std::cout << std::boolalpha << (data.frames().empty()) << "\n";
+  return 0;
+}
 ```
 
-`frames()`'s result is a real `std::vector<DataFrame>`, so anything that already works on
-that type — `std::accumulate`, range-based `for`, passing it to a helper function —
-works here without an `Atlas`-specific equivalent needing to exist.
+Output
 
-## Notes
+```text
+true
+```
+<!-- /example -->
 
-- Requires a defined `Atlas`; throws `"Atlas: undefined handle"` on a
-  default-constructed `Atlas()`.
-- Returns a reference, not a copy — copying out of it (`auto owned = atlas.frames();`) is
-  cheap regardless, since `DataFrame` itself is a lightweight handle, not a deep-copying
-  type.
-- Every frame in the returned vector shares the same `ncases()`/`nfeatures()`/schema, by
-  the strict-cube guarantee enforced at `Atlas` construction.
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/frames_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.frames().size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frames: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+frames: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::frame`](frame.md) / [`Atlas::dloc`](dloc.md): retrieve one frame by position
-  instead of the whole vector.
-- [`Atlas::depth`](depth.md): the length of this vector.
-- [`Atlas::aggregate_depth`](aggregate_depth.md): reduce this same vector to
-  one `DataFrame` via a supplied function, without leaving the `Atlas` API.
+- [`frame`](frame.md): one frame
+- [`map_frames`](map_frames.md): change every frame
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="frame.html">

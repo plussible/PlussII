@@ -8,95 +8,246 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTsResampler::count() const
+pluss::table::Atlas pluss::table::AtlasTsResampler::count() const
 ```
 
 ## What It Does
 
-Aggregates every bucket built by [`AtlasTsAccessor::resample()`](../atlas-ts/resample.md),
-in **every frame of the stack**, with the number of observations it holds — the
-same transform [`DataFrameTsResampler::count`](../dataframe-ts-resample/count.md)
-applies to a single frame's resampler, broadcast across every frame the parent
-[`resample()`](../atlas-ts/resample.md) call was bound to. A bucket with zero
-observations, within a given frame, produces `0`.
+Counts the cases in each period.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with one row per bucket
-    in each frame's regular grid, each feature replaced by its bucket's observation
-    count.
+An `Atlas` with one case per period, in every frame.
 
-## Examples
+## Errors
 
-Example 1. Daily count across two frames sharing the same gapped date range.
+Raises `pluss::Error` when the frequency text is empty or the step is not positive (when `resample` is called), when a feature has no time labels, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The count for each day.
+
+<!-- example: table/reference/atlas_ts_resampler/count_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame(
-    {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
-        "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
-auto q2 = DataFrame(
-    {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T08:00:00Z", "2024-01-01T20:00:00Z",
-        "2024-01-03T10:00:00Z", "2024-01-03T15:00:00Z"})));
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.ts().resample("D").count();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D").count().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
-           | value
+           | price
 ------------------
 2024-01-01 | 2    
-2024-01-02 | 0    
-2024-01-03 | 2    
+2024-01-02 | 2    
+2024-01-03 | 0    
+2024-01-04 | 2    
 ------------------
-[3 cs x 1 feat]
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+The count for each two days (`step` 2).
+
+<!-- example: table/reference/atlas_ts_resampler/count_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D", 2).count().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ==================
-           | value
+           | price
+------------------
+2024-01-01 | 4    
+2024-01-03 | 2    
+------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The count for each month, starting on the first.
+
+<!-- example: table/reference/atlas_ts_resampler/count_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 104.0, 108.0, 107.0}))}}, Shelf(pluss::make_timeline({"2024-01-05T00:00:00Z", "2024-01-20T00:00:00Z", "2024-02-03T00:00:00Z", "2024-03-02T00:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("MS").count().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+           | price
 ------------------
 2024-01-01 | 2    
-2024-01-02 | 0    
-2024-01-03 | 2    
+2024-02-01 | 1    
+2024-03-01 | 1    
 ------------------
 [3 cs x 1 feat]
 ```
+<!-- /example -->
 
-Both frames happen to share the same row counts here (2 observations per non-empty
-bucket) since they share the same timestamps — but each frame's count is computed
-purely from its own observations, never the other frame's.
+### Example 4
 
-## Notes
+An error: cases with no time labels cannot be put into periods.
 
-- Every bucket in each frame's own contiguous grid appears, even ones with zero
-  observations.
-- Like [`sum()`](sum.md), `count()` on an empty bucket is `0`, not `NULL`.
-- Each frame's buckets are aggregated independently, from that frame's own
-  observations only.
+<!-- example: table/reference/atlas_ts_resampler/count_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0}))}}),
+  });
+  try {
+    std::cout << data.ts().resample("D").count().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: Atlas::ts().resample: cases must be Timeline. Set the case labels of each frame to a timeline first, with frame.label().set("date")
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the step must be positive.
+
+<!-- example: table/reference/atlas_ts_resampler/count_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  try {
+    std::cout << data.ts().resample("D", 0).count().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: Atlas::ts().resample: step must be positive
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_ts_resampler/count_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.ts().resample("D").count().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: Atlas::ts: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTsResampler::count`](../dataframe-ts-resample/count.md): the
-  single-frame operation this method broadcasts across the stack.
-- [`AtlasTsResampler::sum`](sum.md), [`AtlasTsResampler::mean`](mean.md),
-  [`AtlasTsResampler::min`](min.md), [`AtlasTsResampler::max`](max.md),
-  [`AtlasTsResampler::first`](first.md), [`AtlasTsResampler::last`](last.md): the
-  other bucket aggregates.
-- [`AtlasTsAccessor::resample`](../atlas-ts/resample.md): the entry point that
-  produces this accessor.
+- [`mean`](mean.md): another way to combine
+- [`sum`](sum.md): another way to combine
+- [`min`](min.md): another way to combine
+- [`max`](max.md): another way to combine
+- [`first`](first.md): another way to combine
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="bfill.html">

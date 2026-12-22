@@ -5,122 +5,403 @@
 
 [Back to AtlasTimelineAccessor API Reference](../../atlas_timeline_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::span(const Shelf& other, const TimelineSpanOptions& options = {}) const
-Atlas AtlasTimelineAccessor::span(const Shelf& other, TimeUnit unit) const
-Atlas AtlasTimelineAccessor::span(const pluss::Timeline& other, const TimelineSpanOptions& options = {}) const
-Atlas AtlasTimelineAccessor::span(const pluss::Timeline& other, TimeUnit unit) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::span(const pluss::table::Shelf& other, const TimelineSpanOptions& options = {}) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::span(const pluss::table::Shelf& other, TimeUnit unit) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::span(const pluss::Timeline& other, const TimelineSpanOptions& options = {}) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::span(const pluss::Timeline& other, TimeUnit unit) const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with the
-elapsed distance between it and `other`, in `options.unit` (or plain `unit`) — the same
-transform [`DataFrame::tl().span()`](../dataframe-timeline/span.md) applies to a single
-frame, broadcast across the whole `Atlas` via [`map_frames()`](../atlas/map_frames.md).
-
-```{important} No Atlas overload — the same `other` is applied to every frame
-Unlike [`DataFrameTimelineAccessor::span`](../dataframe-timeline/span.md), which has a
-`const DataFrame&` overload pairing each frame against its own matching `other` frame,
-this accessor has **no `Atlas` overload**. Only a single `Shelf` or `pluss::Timeline`
-is accepted as `other`, and that *same* value is used as the right-hand side for
-**every** frame in the stack — there is no way to pair each frame against a different
-per-frame `other` in one call.
-```
+Replaces each timeline feature with the distance between it and `other`, counted in a unit, as numbers. `other` can be a shelf or a single `pluss::Timeline`; the unit is given directly or through options.
 
 ## Parameters
 
-**other** (`const Shelf&` / `const pluss::Timeline&`)
+| Parameter | Meaning |
+|---|---|
+| `other` | What to measure from: a `Shelf` of timestamps or a scalar `pluss::Timeline`. |
+| `unit` | The `TimeUnit`: `Nanos`, `Micros`, `Millis`, `Seconds`, `Days`, `Weeks`, `Months`, `Years` or `BusinessDays`. |
+| `options` | A `TimelineSpanOptions`; its fields are listed below. |
 
-The right-hand timestamp(s), applied identically to every frame in the stack — see
-the important callout above.
+### TimelineSpanOptions fields
 
-**options** (`const TimelineSpanOptions&`)
-
-`unit` (default `TimeUnit::Days`), `mode`, `anchor`, `signed_result`, and
-`calendar` — the same fields as
-[`DataFrameTimelineAccessor::span`](../dataframe-timeline/span.md)'s `options`; see
-that page for the full breakdown and worked examples of each.
-
-**unit** (`TimeUnit`, convenience overload)
-
-Shorthand for `TimelineSpanOptions{.unit = unit}` with every other option left at
-its default.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `unit` | `TimeUnit` | `Days` | The unit the distance is counted in. |
+| `mode` | `TimelineSpanMode` | `Complete` | For `Months` and `Years`: `Complete` counts whole calendar periods that have passed; `Boundary` counts the calendar labels crossed. |
+| `anchor` | `TimelineSpanAnchor` | `DayOfMonth` | For `Months` and `Years`: `DayOfMonth` needs the day of the month to be reached; `MonthEnd` treats the last days of two months as the same. |
+| `signed_result` | `bool` | `true` | True gives a negative distance when `other` is earlier; false gives the size only. |
+| `calendar` | `BusinessCalendar` | `Monday to Friday, no holidays` | Which days count for `BusinessDays`. |
+| `closed` | `TimelineSpanClosed` | `Right` | Which end of the interval counts when days are counted. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature replaced by an `Int64` Series of elapsed distances to `other`.
+An `Atlas` of numbers: each timestamp's distance from `other`.
 
-## Examples
+## Errors
 
-Example 1. Span two frames' single-row `Timeline` features against the same `other`
-value.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Shelf and `Timeline` other
+- Unit form and options form
+- Calendar units with both `mode` values
+- `signed_result`
+- A feature that is not a timeline
+- Undefined atlas
+
+### Example 1
+
+Days from a fixed date (a `Timeline`, with a unit).
+
+<!-- example: table/reference/atlas_timeline/span_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto s1 = DataFrame({{"ts", Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}))}});
-auto s2 = DataFrame({{"ts", Shelf(pluss::make_timeline({"2024-02-01T00:00:00Z"}))}});
-auto atlas = Atlas({s1, s2});
+#include <iostream>
 
-auto other = Shelf(pluss::make_timeline({"2024-02-01T00:00:00Z"}));
-auto out = atlas.tl().span(other, TimeUnit::Days);
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  const auto other = pluss::make_timeline({"2024-01-01T00:00:00Z"});
+  std::cout << data.tl().span(other, pluss::table::TimeUnit::Days).frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
-     | ts  
+     | when
 -----------
-0    | 31  
+0    | -30 
+1    | -59 
 -----------
-[1 cs x 1 feat]
-===========
-     | ts  
------------
-0    | 0   
------------
-[1 cs x 1 feat]
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Hours are not a unit here; seconds are.
+
+<!-- example: table/reference/atlas_timeline/span_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  const auto other = pluss::make_timeline({"2024-01-01T00:00:00Z"});
+  std::cout << data.tl().span(other, pluss::table::TimeUnit::Seconds).frame(0) << "\n";
+  return 0;
+}
 ```
 
-`frame(0)`'s `"2024-01-01"` is 31 days before `other` (`"2024-02-01"`); `frame(1)`'s own
-value is already exactly `other`, so its span is `0` — the same `other` value was
-measured against both frames.
+Output
 
-## Notes
+```text
+===============
+     | when    
+---------------
+0    | -2625330
+1    | -5183100
+---------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
 
-- See the important callout above before reaching for this method to compare two
-  atlases frame-by-frame — there is no such overload; `other` is one fixed value (or
-  column) applied to every frame.
-- Fixed-duration units (`Nanos`/`Micros`/`Millis`/`Seconds`/`Days`/`Weeks`) are plain
-  elapsed-time differences. Calendar units (`Months`/`Years`) count completed calendar
-  periods or crossed calendar boundaries, per `options.mode`. `BusinessDays` counts
-  business days per `options.calendar`.
-- Calendar units and `BusinessDays` require `*this` and `other` to share the same
-  timezone — mismatched timezones throw; convert with [`tz()`](tz.md) first.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- If either side is `NaT` for a row, that row's span displays as `"NULL"`.
-- Each frame is transformed independently against the same `other` — see the important
-  callout above.
+### Example 3
+
+Months, counting completed months.
+
+<!-- example: table/reference/atlas_timeline/span_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  const auto other = pluss::make_timeline({"2024-01-01T00:00:00Z"});
+  pluss::table::TimelineSpanOptions options;
+  options.unit = pluss::table::TimeUnit::Months;
+  std::cout << data.tl().span(other, options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | when
+-----------
+0    |  0  
+1    | -1  
+-----------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+Months counted as boundaries crossed (`mode` Boundary).
+
+<!-- example: table/reference/atlas_timeline/span_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  const auto other = pluss::make_timeline({"2024-01-01T00:00:00Z"});
+  pluss::table::TimelineSpanOptions options;
+  options.unit = pluss::table::TimeUnit::Months;
+  options.mode = pluss::table::TimelineSpanMode::Boundary;
+  std::cout << data.tl().span(other, options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | when
+-----------
+0    |  0  
+1    | -1  
+-----------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+`signed_result` false gives the size of the distance only.
+
+<!-- example: table/reference/atlas_timeline/span_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  const auto other = pluss::make_timeline({"2030-01-01T00:00:00Z"});
+  pluss::table::TimelineSpanOptions options;
+  options.signed_result = false;
+  std::cout << data.tl().span(other, options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | when
+-----------
+0    | 2161
+1    | 2132
+-----------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 6
+
+The other side as a shelf of timestamps.
+
+<!-- example: table/reference/atlas_timeline/span_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  const auto other = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"}));
+  std::cout << data.tl().span(other, pluss::table::TimeUnit::Days).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | when
+-----------
+0    | -30 
+1    | -58 
+-----------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 7
+
+The shelf with options.
+
+<!-- example: table/reference/atlas_timeline/span_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  const auto other = Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"}));
+  pluss::table::TimelineSpanOptions options;
+  options.unit = pluss::table::TimeUnit::Weeks;
+  std::cout << data.tl().span(other, options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===========
+     | when
+-----------
+0    | -4  
+1    | -8  
+-----------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 8
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/span_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().span(pluss::make_timeline({"2024-01-01T00:00:00Z"}), pluss::table::TimeUnit::Days).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "span: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+span: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 9
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/span_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().span(pluss::make_timeline({"2024-01-01T00:00:00Z"}), pluss::table::TimeUnit::Days).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "span: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+span: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::span`](../dataframe-timeline/span.md): the single-frame
-  operation this method broadcasts across the stack — including the `DataFrame`
-  overload this accessor lacks, and the full set of `mode`/`anchor`/`signed_result`/
-  `calendar` worked examples.
-- [`AtlasTimelineAccessor::epoch`](epoch.md): a fixed-unit distance from the Unix epoch
-  to a single timeline, rather than between two timelines.
-- [`AtlasTimelineAccessor::shift`](shift.md): move a timeline by a fixed amount,
-  rather than measuring the distance to another one.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="shift.html">

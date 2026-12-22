@@ -8,87 +8,208 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::month_start() const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::month_start() const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with a
-boolean `Series` flagging whether the row falls on the first day of its month — the same
-transform [`DataFrame::tl().month_start()`](../dataframe-timeline/month_start.md)
-applies to a single frame, broadcast across the whole `Atlas` via
-[`map_frames()`](../atlas/map_frames.md).
+Flags the timestamps that fall on the first day of their month.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature replaced by a `Bool` Series: `true` when the day-of-month is `1`, `false`
-    otherwise.
+An `Atlas` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Flag month-start rows across a `Timeline` feature stacked across two frames.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: table/reference/atlas_timeline/month_start_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().month_start();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_start().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ============
-     | ts   
+     | when 
 ------------
 0    | false
 1    | false
 ------------
 [2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A timestamp on the first of a month is flagged.
+
+<!-- example: table/reference/atlas_timeline/month_start_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-03-01T00:00:00Z", "2024-03-02T00:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_start().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ============
-     | ts   
+     | when 
 ------------
-0    | false
-1    | true 
+0    | true 
+1    | false
 ------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Only `frame(1)`'s `"2023-03-01"` falls on the first of its month.
+### Example 3
 
-## Notes
+A missing timestamp gives a missing result.
 
-- Only checks day-of-month `== 1` — the time-of-day portion (if any) doesn't affect the
-  result.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row displays as `"NULL"` in the output, same as on a single frame — see
-  [`AtlasTimelineAccessor::isnat`](isnat.md).
-- Each frame is transformed independently — see
-  [`AtlasTimelineAccessor::year`](year.md) for a worked example of this per-frame
-  independence.
+<!-- example: table/reference/atlas_timeline/month_start_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_start().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | when 
+------------
+0    | false
+1    | NULL 
+------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/month_start_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().month_start().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "month_start: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+month_start: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/month_start_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().month_start().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "month_start: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+month_start: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::month_start`](../dataframe-timeline/month_start.md): the
-  single-frame operation this method broadcasts across the stack.
-- [`AtlasTimelineAccessor::month_end`](month_end.md): the mirror-image check for the
-  last day of the month.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="month_name.html">

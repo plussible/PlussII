@@ -5,278 +5,353 @@
 
 [Back to AtlasPlotAccessor API Reference](../../atlas_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-DataFramePlotAccessor AtlasPlotAccessor::frames(std::int64_t frame_index = 0) const
-
-pluss::pl::Studio AtlasPlotAccessor::frames(pluss::RangeView<std::int64_t> frame_indices,
-                                            std::string_view y_feature) const
-
-pluss::pl::Studio AtlasPlotAccessor::frames(pluss::RangeView<std::int64_t> frame_indices,
-                                            std::string_view y_feature,
-                                            const AtlasFramesPlotOptions& options) const
-
-pluss::pl::Studio AtlasPlotAccessor::frames(pluss::RangeView<std::int64_t> frame_indices,
-                                            std::string_view x_feature,
-                                            std::string_view y_feature) const
-
-pluss::pl::Studio AtlasPlotAccessor::frames(pluss::RangeView<std::int64_t> frame_indices,
-                                            std::string_view x_feature,
-                                            std::string_view y_feature,
-                                            const AtlasFramesPlotOptions& options) const
+DataFramePlotAccessor pluss::table::AtlasPlotAccessor::frames(std::int64_t frame_index = 0) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::frames(pluss::msharp::RangeView::Int frame_indices, std::string_view y_feature) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::frames(pluss::msharp::RangeView::Int frame_indices, std::string_view y_feature, const AtlasFramesPlotOptions& options) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::frames(pluss::msharp::RangeView::Int frame_indices, std::string_view x_feature, std::string_view y_feature) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::frames(pluss::msharp::RangeView::Int frame_indices, std::string_view x_feature, std::string_view y_feature, const AtlasFramesPlotOptions& options) const
 ```
 
 ## What It Does
 
-Two genuinely different things share the name `frames()`:
-
-- The **single-index overload** (`frames(frame_index)`) is an entry point, not a chart builder —
-  it returns a [`DataFramePlotAccessor`](../../dataframe_plot_api_reference) bound to one
-  frame of the stack, so you can call any of *that* accessor's own plotting methods
-  (`.line(...)`, `.scatter(...)`, `.hist(...)`, etc.) on a single frame as if it were a standalone
-  `DataFrame`.
-- The **multi-index overloads** (`frames(indices, y_feature)` or `frames(indices, x_feature, y_feature)`; x comes first) build an actual
-  `pluss::pl::Studio` chart directly, overlaying (or faceting) the same feature across several
-  frames at once, so you can compare how `y_feature` behaves frame-to-frame.
-
-```{important} Returns a Studio, not printable output
-Like every method on `AtlasPlotAccessor`, the multi-index overloads build and return a
-`pluss::pl::Studio` — call `.show()`/`.to_svg()`/`.save_svg(path)`/etc. to view or persist it;
-`std::cout << chart` does not compile. The single-index overload returns a
-`DataFramePlotAccessor` instead — chain one of its own methods to get a `Studio`.
-```
+Draws frames of the stack. With a single index it returns the [`DataFramePlotAccessor`](../../dataframe_plot_api_reference) of that one frame, so every plot of a frame is available on it. With several indices it draws one feature (or one feature against another) of those frames together, overlaid or faceted.
 
 ## Parameters
 
-**frame_index** (`std::int64_t`, single-index overload, defaults to `0`)
+| Parameter | Meaning |
+|---|---|
+| `frame_index` | The frame to draw, for the single-index form (default 0). |
+| `frame_indices` | The frames to draw together. |
+| `x_feature` | The feature for the horizontal axis; without it the case labels are used. |
+| `y_feature` | The feature for the vertical axis. |
+| `options` | An `AtlasFramesPlotOptions`; its fields are listed below. |
 
-The depth position to select. Negative values count from the end (`-1` is the last frame).
-Out of range throws.
+### AtlasFramesPlotOptions fields
 
-**frame_indices** (`pluss::RangeView<std::int64_t>`, multi-index overloads)
-
-One or more depth positions to overlay/facet. Negative values count from the end. Duplicates
-(after resolving negatives) are silently collapsed to one occurrence, in first-seen order.
-Must select at least one frame.
-
-**x_feature** (`std::string_view`, optional, comes first)
-
-The feature to plot on the x-axis. When only one name is given it is the y feature and the
-x-axis is each frame's own case axis (row index or row label).
-
-**y_feature** (`std::string_view`, multi-index overloads)
-
-The numeric feature to plot on the y-axis, read from every selected frame.
-
-**options** (`const AtlasFramesPlotOptions&`)
-
-`mode` (`AtlasFrameSelectionMode`, default `Overlay`): `Overlay` draws every selected frame as
-its own line on one pane; `Facet` draws each in its own small-multiple pane. `rows`/`cols`
-(facet grid shape, `0` auto-sizes), `grid_gap_x`/`grid_gap_y`, `show_grid`, `line_width`.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `mode` | `AtlasFrameSelectionMode` | `Overlay` | `Overlay` draws the frames on one pane; `Facet` gives each its own pane. |
+| `show_grid` | `bool` | `true` | Whether grid lines are drawn. |
+| `rows` | `std::int64_t` | `0` | Rows of panes for `Facet`; 0 chooses. |
+| `cols` | `std::int64_t` | `0` | Columns of panes for `Facet`; 0 chooses. |
+| `grid_gap_x` | `double` | `16.0` | Horizontal gap between panes. |
+| `grid_gap_y` | `double` | `16.0` | Vertical gap between panes. |
+| `line_width` | `float` | `1.5` | Width of the lines. |
 
 ## Returns
 
-`DataFramePlotAccessor` (single-index overload)
-    An accessor bound to one frame — chain any `DataFramePlotAccessor` method to get a `Studio`.
+A `DataFramePlotAccessor` for the single-index form; a `pluss::pl::Studio` for the forms with several indices.
 
-`pluss::pl::Studio` (multi-index overloads)
-    A figure overlaying (or faceting) `y_feature` across the selected frames.
+## Errors
 
-## Examples
+Raises `pluss::Error` when a feature named is not in the atlas (the message names the closest feature and lists the features there are), when the atlas has no frames, and when the atlas was declared without a value. A frame index outside the stack raises too.
 
-Example 1. The single-index entry point: select frame `0` and chain a line plot on one of its
-own features.
+## Practical Examples
 
+### Example 1
+
+One frame, as a frame plot.
+
+<!-- example: table/reference/atlas_plot/frames_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().frames(1).line().save_svg("frame.svg");
+  std::cout << "saved frame.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().frames(0).line("temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved frame.svg
+```
+<!-- /example -->
 
 ![Output of Example 1](img/frames-1.svg)
 
-The plotted line is frame `0`'s own `temp_c` values against its own case labels — this is exactly
-`atlas.registry(...)`-style single-frame access wired straight into `DataFramePlotAccessor`, not a
-depth-aware chart.
+### Example 2
 
-Example 2. Multi-index overlay: compare `temp_c` across three frames (`0`, `2`, `4`), x-axis
-defaulting to the case axis.
+The default is the first frame.
 
+<!-- example: table/reference/atlas_plot/frames_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().frames().line().save_svg("first.svg");
+  std::cout << "saved first.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().frames({0, 2, 4}, "temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved first.svg
+```
+<!-- /example -->
 
 ![Output of Example 2](img/frames-2.svg)
 
-Each selected frame becomes its own labeled line (`"day1"`, `"day3"`, `"day5"`, from
-`depth_labels()`), all sharing the same case-axis x-values.
+### Example 3
 
-Example 3. Multi-index overlay with an explicit `x_feature` — plot `temp_c` against `humidity`
-instead of the case axis.
+Several frames, one feature against the case labels.
 
+<!-- example: table/reference/atlas_plot/frames_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().frames({0, 2}, "a").save_svg("overlay.svg");
+  std::cout << "saved overlay.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().frames({0, 2, 4}, "humidity", "temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved overlay.svg
+```
+<!-- /example -->
 
 ![Output of Example 3](img/frames-3.svg)
 
-Example 4. Multi-index with explicit `options`: `Facet` mode gives each selected frame its own
-small-multiple pane instead of overlaying them.
+### Example 4
 
+Several frames, one feature against another.
+
+<!-- example: table/reference/atlas_plot/frames_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-        {"humidity", Shelf(pluss::make_series({55.0 - base, 60.0 - base, 65.0 - base, 70.0 - base, 75.0 - base}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().frames({0, 1, 2}, "a", "b").save_svg("xy.svg");
+  std::cout << "saved xy.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-AtlasFramesPlotOptions options;
-options.mode = AtlasFrameSelectionMode::Facet;
-options.rows = 1;
-options.cols = 3;
-auto chart = atlas.plot().frames({0, 2, 4}, "temp_c", options);
-chart.show();
 ```
+
+Output
+
+```text
+saved xy.svg
+```
+<!-- /example -->
 
 ![Output of Example 4](img/frames-4.svg)
 
-Example 5. A negative `frame_index` on the single-index overload counts from the end — `-1` is
-frame `4`, the last one.
+### Example 5
 
+Facets, one pane for each frame (`mode` Facet).
+
+<!-- example: table/reference/atlas_plot/frames_5.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasFramesPlotOptions options;
+  options.mode = pluss::table::AtlasFrameSelectionMode::Facet;
+  data.plot().frames({0, 1, 2}, "a", options).save_svg("facets.svg");
+  std::cout << "saved facets.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().frames(-1).line("temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved facets.svg
+```
+<!-- /example -->
 
 ![Output of Example 5](img/frames-5.svg)
 
-Example 6. An out-of-range `frame_index` throws.
+### Example 6
 
+Options with an x and a y feature.
+
+<!-- example: table/reference/atlas_plot/frames_6.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-for (int i = 0; i < 5; ++i) {
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0, 19.0, 20.0, 21.0, 22.0}))},
-    }));
-}
-auto atlas = Atlas(frames);
+#include <iostream>
+#include <pluss/pl.h>
 
-try {
-  auto accessor = atlas.plot().frames(99);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasFramesPlotOptions options;
+  options.show_grid = false;
+  options.line_width = 3.0F;
+  data.plot().frames({0, 1}, "a", "b", options).save_svg("styled.svg");
+  std::cout << "saved styled.svg\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Atlas::plot().frames: frame index out of bounds
+saved styled.svg
 ```
+<!-- /example -->
 
-Example 7. Duplicate indices in the multi-index overloads collapse to one occurrence each,
-in first-seen order — `{0, 0, 2, 2, 4}` behaves identically to `{0, 2, 4}`.
+![Output of Example 6](img/frames-6.svg)
 
+### Example 7
+
+An error: a feature that is not there.
+
+<!-- example: table/reference/atlas_plot/frames_7.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  try {
+    data.plot().frames({0, 1}, "price").save_svg("missing.svg");
+    std::cout << "saved missing.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frames: " << e.message() << "\n";
+  }
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().frames({0, 0, 2, 2, 4}, "temp_c");
-chart.show();
 ```
 
-![Output of Example 7](img/frames-7.svg)
+Output
 
-## Notes
+```text
+frames: Atlas::plot().frames: missing y feature 'price' in one or more frames
+```
+<!-- /example -->
 
-- Both `frame_index` (single overload) and every value in `frame_indices` (multi overloads)
-  support negative indexing counting from the end of the depth stack.
-- The multi-index overloads require `y_feature` (and `x_feature`, if given) to exist in **every**
-  selected frame — a missing feature in any one of them throws.
-- A call that names only `y_feature` uses each frame's own case axis — its row index, or its
-  row labels if the frame was built with `Note`/`Timeline`/`TimeIndex`-kind case labels.
-- Requires the atlas to have at least one frame — an empty atlas throws
-  `"Atlas::plot().frames: atlas has no frames"`.
+### Example 8
+
+An error: an atlas declared without a value cannot be drawn.
+
+<!-- example: table/reference/atlas_plot/frames_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    data.plot().frames({0}, "a").save_svg("frames.svg");
+    std::cout << "saved frames.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "frames: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+frames: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFramePlotAccessor` API Reference](../../dataframe_plot_api_reference): every
-  method available on the accessor returned by the single-index overload.
-- [`AtlasPlotAccessor::depth_compare`](depth_compare.md): compares *features* across depth rather
-  than *frames* against each other.
-- [`Atlas::plot`](../atlas/plot.md): the entry point this accessor is reached from.
+- [`depth`](depth.md): another plot
+- [`depth_compare`](depth_compare.md): another plot
+- [`depth_facet`](depth_facet.md): another plot
+- [`depth_rolling`](depth_rolling.md): another plot
+- [`surface`](surface.md): another plot
+- [`wireframe`](wireframe.md): another plot
+- [`cloud3`](cloud3.md): another plot
+- [`triplot`](triplot.md): another plot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="depth_rolling.html">

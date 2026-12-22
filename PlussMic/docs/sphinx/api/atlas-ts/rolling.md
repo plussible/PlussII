@@ -5,174 +5,506 @@
 
 [Back to AtlasTsAccessor API Reference](../../atlas_ts_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Atlas AtlasTsAccessor::rolling(std::int64_t window, WindowStatistic statistic = WindowStatistic::Mean, const WindowOptions& options = {}) const
-Atlas AtlasTsAccessor::rolling(std::string_view duration, WindowStatistic statistic = WindowStatistic::Mean, const StatisticOptions& options = {}, WindowClosure closure = WindowClosure::Right) const
+pluss::table::Atlas pluss::table::AtlasTsAccessor::rolling(std::int64_t window, WindowStatistic statistic = WindowStatistic::Mean, const WindowOptions& options = {}) const
+pluss::table::Atlas pluss::table::AtlasTsAccessor::rolling(std::string_view duration, WindowStatistic statistic = WindowStatistic::Mean, const StatisticOptions& options = {}, WindowClosure closure = WindowClosure::Right) const
 ```
 
 ## What It Does
 
-Computes a trailing rolling window statistic over every bound feature, in **every
-frame of the stack** — the same transform
-[`DataFrameTsAccessor::rolling`](../dataframe-ts/rolling.md) applies to a single
-frame, broadcast across the whole `Atlas` via [`Atlas::map_frames()`](../atlas/map_frames.md).
-
-```{important} No structured-specs overload
-Unlike [`DataFrameTsAccessor::rolling`](../dataframe-ts/rolling.md), which has a
-third overload accepting `pluss::RangeView<DataFrame::WindowSpec>` for computing
-several named rolling columns at once, `AtlasTsAccessor::rolling` only has the two
-overloads shown above — a fixed row-count window, or a calendar-duration window.
-```
-
-- **Fixed row count** (`rolling(window, statistic, options)`): each row's window is
-  the `window` rows ending at (and including) that row, within that frame. The first
-  `window - 1` rows use a growing partial window rather than becoming `NULL`, unless
-  `options.min_count` is raised to `window`.
-- **Calendar duration** (`rolling(duration, statistic, options, closure)`): the same
-  trailing-window idea, but each row's window spans a fixed span of time. Requires
-  that frame's case labels to already be `Timeline`/`TimeIndex`.
+Computes a statistic over a trailing window that ends at each case, in every frame. The window is a count of cases, or (with a duration text) a span of time. Until a full window is available the window is whatever has arrived, and a result is missing when fewer than `min_count` present values are in the window.
 
 ## Parameters
 
-**window** (`std::int64_t`, fixed-window overload)
+| Parameter | Meaning |
+|---|---|
+| `window` | The window size in cases (positive), or the window span as duration text such as `"2D"`. |
+| `statistic` | A `pluss::table::WindowStatistic`: `Sum`, `Mean` (default), `Minimum`, `Maximum`, `Var`, `Std`, `Sem`, `Skew` or `Kurtosis`. |
+| `options` | A `WindowOptions` (count form) or `StatisticOptions` (duration form); fields below. |
+| `closure` | For the duration form: which ends of the span count, `Right` (default), `Left`, `Both` or `Neither`. |
 
-The trailing window size, in rows. Must be positive.
+### WindowOptions fields
 
-**statistic** (`WindowStatistic`, default `Mean`)
-
-The statistic computed over each window: `Sum`, `Mean`, `Minimum`, `Maximum`,
-`Var`, `Std`, `Sem`, `Skew`, or `Kurtosis`.
-
-**options** (`const WindowOptions&`, fixed-window overload)
-
-`min_count` (default `1`), `ddof` (default `1`), `centered` (default `false`),
-`closure` (default `Right`) — see
-[`DataFrameTsAccessor::rolling`](../dataframe-ts/rolling.md) for the full field
-breakdown.
-
-**duration** (`std::string_view`, calendar-duration overload)
-
-A duration string (for example `"2D"`) defining each row's time-based window
-width, within that frame's own time axis.
-
-**closure** (`WindowClosure`, calendar-duration overload, default `Right`)
-
-Which end of the time window is inclusive.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `min_count` | `std::int64_t` | `1` | Fewest present values a window needs to give a result; below it the result is missing. |
+| `ddof` | `std::int64_t` | `1` | Divisor offset for `Var`, `Std` and `Sem`: 1 divides by n-1, 0 by n. |
+| `centered` | `bool` | `false` | True centres the window on the case instead of ending it there (count form only). |
+| `closure` | `WindowClosure` | `Right` | `Right`, `Left`, `Both`, `Neither`: which ends of the window are included (count form only). |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's bound
-    feature replaced by its rolling statistic.
+An `Atlas` of the same shape holding the window statistic.
 
-## Examples
+## Errors
 
-Example 1. A fixed-size trailing rolling mean, stacked across two frames.
+Raises `pluss::Error` when the window is not positive, when a frame has no numeric feature (a feature that is not numeric is left out of the result), and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A rolling mean over two cases, the default statistic.
+
+<!-- example: table/reference/atlas_ts/rolling_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"load", Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))}});
-auto q2 = DataFrame({{"load", Shelf(pluss::make_series({12.0, 18.0, 14.0, 28.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.ts().rolling(2);
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().rolling(2).frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-===========
-     | load
------------
-0    | 10  
-1    | 15  
-2    | 17.5
-3    | 22.5
------------
-[4 cs x 1 feat]
-===========
-     | load
------------
-0    | 12  
-1    | 15  
-2    | 16  
-3    | 21  
------------
+============
+     | price
+------------
+0    | 100  
+1    | 105  
+2    | 104.5
+3    | 109.5
+------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-With the default `min_count = 1`, row `0` in each frame doesn't wait for a full
-2-row window — its output is just itself.
+### Example 2
 
-Example 2. The calendar-duration overload, using each frame's own daily `Timeline`
-case labels.
+A rolling sum.
 
+<!-- example: table/reference/atlas_ts/rolling_2.cpp -->
 ```cpp
-auto d1 = DataFrame(
-    {{"value", Shelf(pluss::make_series({10.0, 20.0, 30.0, 5.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z",
-        "2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z"})));
-auto d2 = DataFrame(
-    {{"value", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z",
-        "2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z"})));
-auto dur_atlas = Atlas({d1, d2});
+#include <pluss/pluss.h>
 
-auto dur_out = dur_atlas.ts().rolling("2D");
-std::cout << dur_out.frame(0) << "\n" << dur_out.frame(1);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().rolling(2, pluss::table::WindowStatistic::Sum).frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+============
+     | price
+------------
+0    | 100  
+1    | 210  
+2    | 209  
+3    | 219  
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+A rolling maximum over three cases.
+
+<!-- example: table/reference/atlas_ts/rolling_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().rolling(3, pluss::table::WindowStatistic::Maximum).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | 100  
+1    | 110  
+2    | 110  
+3    | 120  
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A rolling standard deviation: `ddof` in the options.
+
+<!-- example: table/reference/atlas_ts/rolling_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  pluss::table::WindowOptions options;
+  options.ddof = 0;
+  std::cout << data.ts().rolling(3, pluss::table::WindowStatistic::Std, options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 ==================
-           | value
+     | price      
 ------------------
-2024-01-01 | 10   
-2024-01-02 | 15   
-2024-01-03 | 25   
-2024-01-04 | 17.5 
+0    | 0          
+1    | 5          
+2    | 4.966554809
+3    | 8.576453554
 ------------------
 [4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+`min_count` makes a result missing until enough values are in the window.
+
+<!-- example: table/reference/atlas_ts/rolling_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  pluss::table::WindowOptions options;
+  options.min_count = 2;
+  std::cout << data.ts().rolling(3, pluss::table::WindowStatistic::Mean, options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ==================
-           | value
+     | price      
+------------------
+0    | NULL       
+1    | 105        
+2    | 103        
+3    | 109.6666667
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 6
+
+`centered` puts the window around the case.
+
+<!-- example: table/reference/atlas_ts/rolling_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  pluss::table::WindowOptions options;
+  options.centered = true;
+  std::cout << data.ts().rolling(3, pluss::table::WindowStatistic::Mean, options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+     | price      
+------------------
+0    | 105        
+1    | 103        
+2    | 109.6666667
+3    | 109.5      
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 7
+
+`closure` says which ends of the window count.
+
+<!-- example: table/reference/atlas_ts/rolling_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  pluss::table::WindowOptions options;
+  options.closure = pluss::table::WindowClosure::Left;
+  std::cout << data.ts().rolling(2, pluss::table::WindowStatistic::Sum, options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | NULL 
+1    | 100  
+2    | 210  
+3    | 209  
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 8
+
+A window of a time span, as duration text.
+
+<!-- example: table/reference/atlas_ts/rolling_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z", "2024-01-05T00:00:00Z"}))),
+  });
+  std::cout << data.ts().rolling("2D", pluss::table::WindowStatistic::Sum).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+           | price
 ------------------
 2024-01-01 | 1    
-2024-01-02 | 1.5  
-2024-01-03 | 2.5  
-2024-01-04 | 3.5  
+2024-01-02 | 3    
+2024-01-03 | 5    
+2024-01-05 | 4    
 ------------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-Each frame's `"2D"` window looks back two calendar days along that frame's own time
-axis, independently of the other frame's dates.
+### Example 9
 
-## Notes
+An error: a window that is not positive.
 
-- See the important callout above: unlike the single-frame accessor, there is no
-  structured-specs overload here.
-- The fixed-window overload's default options mean the first `window - 1` rows use
-  a growing partial window — set `min_count = window` to require a full window
-  everywhere instead.
-- The calendar-duration overload requires that frame's case labels to already be
-  `Timeline`/`TimeIndex` (or `Atlas::ts()` was built with an explicit axis).
-- Each frame's rolling computation is independent — no window ever spans across
-  frames.
+<!-- example: table/reference/atlas_ts/rolling_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  try {
+    std::cout << data.ts().rolling(0).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rolling: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rolling: Atlas::ts().rolling: window must be > 0
+```
+<!-- /example -->
+
+### Example 10
+
+A feature that is not numeric is left out of the result.
+
+<!-- example: table/reference/atlas_ts/rolling_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0}))}, {"city", Shelf(pluss::make_note({"a", "b"}))}}),
+  });
+  std::cout << data.ts().rolling(2).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | 100  
+1    | 105  
+------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 11
+
+An error: no feature is numeric.
+
+<!-- example: table/reference/atlas_ts/rolling_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"a", "b"}))}}),
+  });
+  try {
+    std::cout << data.ts().rolling(2).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rolling: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rolling: Atlas::ts: no features supplied; current frame contains no numeric Series feature to bind. Select time-series value feature(s) first, e.g. atlas.features({"price"}).ts()
+```
+<!-- /example -->
+
+### Example 12
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_ts/rolling_12.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.ts().rolling(2).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "rolling: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+rolling: Atlas::ts: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTsAccessor::rolling`](../dataframe-ts/rolling.md): the single-frame
-  operation this method broadcasts across the stack, including the structured-specs
-  overload this accessor lacks.
-- [`AtlasTsAccessor::expanding`](expanding.md): the same engine with the window
-  growing from the start of each frame's series instead of a fixed size.
+- [`returns`](returns.md): a neighbour
+- [`log_returns`](log_returns.md): a neighbour
+- [`diff`](diff.md): a neighbour
+- [`lag`](lag.md): a neighbour
+- [`lead`](lead.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="returns.html">

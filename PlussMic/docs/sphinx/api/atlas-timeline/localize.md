@@ -8,126 +8,296 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::localize(const TimelineLocalizeOptions& options = {}) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::localize(const TimelineLocalizeOptions& options = {}) const
 ```
 
 ## What It Does
 
-Reinterprets every `Timeline` feature's *current* clock reading, in
-**every frame of the stack**, as a naive local wall-clock time in `options.tz`, and
-converts it to the true UTC instant that local reading corresponds to — the same
-transform [`DataFrame::tl().localize()`](../dataframe-timeline/localize.md) applies to
-a single frame, broadcast across the whole `Atlas` via
-[`map_frames()`](../atlas/map_frames.md). **This changes the underlying instant**
-(unlike [`tz()`](tz.md), which only relabels display).
+Reads the clock of each timestamp as local time in a zone and turns it into the true instant. Unlike [`tz`](tz.md), this changes the instant.
 
 ## Parameters
 
-**options** (`const TimelineLocalizeOptions&`)
+| Parameter | Meaning |
+|---|---|
+| `options` | A `TimelineLocalizeOptions`; its fields are listed below. |
 
-`tz` (default `"UTC"`; must be an IANA zone name — see
-[`tz()`](tz.md) — and cannot be empty), `fold` (`0` or `1`; disambiguates the
-daylight-saving fall-back overlap), and `nonexistent` (only `"shift_forward"` is a
-recognized handling mode for a spring-forward-gap reading; anything else, including
-the default `"raise"`, throws). See
-[`DataFrameTimelineAccessor::localize`](../dataframe-timeline/localize.md) for the
-full field breakdown and DST edge-case examples.
+### TimelineLocalizeOptions fields
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `tz` | `std::string` | `"UTC"` | The zone whose local clock the readings are taken in; one of the four recognised names. |
+| `fold` | `int` | `0` | 0 or 1: which reading of a repeated hour (clocks going back) is meant. |
+| `nonexistent` | `std::string` | `"raise"` | `"raise"` refuses a reading that does not exist (clocks going forward); `"shift_forward"` moves it past the gap. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature's underlying instant recomputed as if its prior reading were local time in
-    `options.tz`.
+An `Atlas` of timelines at the instants the local readings stand for.
 
-## Examples
+## Errors
 
-Example 1. Localize a `Timeline` feature stacked across two frames to
-`"America/New_York"`, confirming via `epoch()` that the underlying instant actually
-moves.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Read the clock as New York time.
+
+<!-- example: table/reference/atlas_timeline/localize_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-TimelineLocalizeOptions options;
-options.tz = "America/New_York";
-auto localized = atlas.tl().localize(options);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-std::cout << localized.frame(0) << "\n" << localized.frame(1) << "\n";
-std::cout << "epoch before:\n" << atlas.tl().epoch(TimeUnit::Seconds).frame(0);
-std::cout << "epoch after:\n" << localized.tl().epoch(TimeUnit::Seconds).frame(0);
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  pluss::table::TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  std::cout << data.tl().localize(options).frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
-     | ts                 
+     | when               
 --------------------------
 0    | 2024-01-31 09:15:30
 1    | 2024-02-29 23:45:00
 --------------------------
 [2 cs x 1 feat]
-==========================
-     | ts                 
---------------------------
-0    | 2024-07-06 14:00:00
-1    | 2023-03-01 00:00:00
---------------------------
-[2 cs x 1 feat]
-epoch before:
-=================
-     | ts        
------------------
-0    | 1706692530
-1    | 1709250300
------------------
-[2 cs x 1 feat]epoch after:
-=================
-     | ts        
------------------
-0    | 1706710530
-1    | 1709268300
------------------
-[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+The default zone is UTC, so nothing moves.
+
+<!-- example: table/reference/atlas_timeline/localize_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().localize().frame(0) << "\n";
+  return 0;
+}
 ```
 
-The displayed wall-clock text is identical before and after localizing — both frames
-still read the same `09:15:30`/`23:45:00`/etc. — because the result is displayed under
-the new `"America/New_York"` label, which reintroduces the same offset that was just
-subtracted. The `epoch(Seconds)` values on `frame(0)` prove the underlying instant
-actually moved: `18,000` seconds later for January (Eastern Standard Time, `-5:00`).
+Output
 
-## Notes
+```text
+==========================
+     | when               
+--------------------------
+0    | 2024-01-31 09:15:30
+1    | 2024-02-29 23:45:00
+--------------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
 
-- **`localize()` changes the underlying instant; [`tz()`](tz.md) never does.** Reach for
-  `localize()` only when the current ticks are naive local readings that have never been
-  anchored to a real instant; reach for `tz()` when the ticks are already correct and a
-  different display timezone is all that's needed.
-- `options.tz` accepts the same names as `tz()`, and cannot be empty.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row stays `NaT` regardless of `options`.
-- Each frame is transformed independently — see
-  [`AtlasTimelineAccessor::year`](year.md) for a worked example of this per-frame
-  independence.
+### Example 3
+
+`fold` picks the second of two readings of a repeated hour (the clocks went back).
+
+<!-- example: table/reference/atlas_timeline/localize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-11-03T01:30:00Z"}))}}),
+  });
+  pluss::table::TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  options.fold = 1;
+  std::cout << data.tl().localize(options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | when               
+--------------------------
+0    | 2024-11-03 01:30:00
+--------------------------
+[1 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+`nonexistent` set to shift_forward moves a reading that fell in the gap when the clocks went forward.
+
+<!-- example: table/reference/atlas_timeline/localize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-03-10T02:30:00Z"}))}}),
+  });
+  pluss::table::TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  options.nonexistent = "shift_forward";
+  std::cout << data.tl().localize(options).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | when               
+--------------------------
+0    | 2024-03-10 03:00:00
+--------------------------
+[1 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: that reading does not exist and the default `raise` refuses it.
+
+<!-- example: table/reference/atlas_timeline/localize_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-03-10T02:30:00Z"}))}}),
+  });
+  pluss::table::TimelineLocalizeOptions options;
+  options.tz = "America/New_York";
+  try {
+    std::cout << data.tl().localize(options).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "localize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+localize: Atlas::tl().localize: nonexistent local time (DST spring-forward gap)
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/localize_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().localize().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "localize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+localize: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/localize_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().localize().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "localize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+localize: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::localize`](../dataframe-timeline/localize.md): the
-  single-frame operation this method broadcasts across the stack, with the full set of
-  `fold`/`nonexistent` DST edge-case examples.
-- [`AtlasTimelineAccessor::tz`](tz.md): relabels display timezone without changing the
-  instant — the operation most callers actually want.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="leap.html">

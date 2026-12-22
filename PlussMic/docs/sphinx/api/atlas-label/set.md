@@ -8,70 +8,241 @@
 ## Signature
 
 ```cpp
-Atlas AtlasLabelAccessor::set(const Shelf& labels) const
+pluss::table::Atlas pluss::table::AtlasLabelAccessor::set(const pluss::table::Shelf& labels) const
 ```
 
 ## What It Does
 
-Returns a copy of the bound atlas with its depth-axis labels replaced by `labels` —
-the depth-axis counterpart to
-[`DataFrame::labels().set()`](../dataframe-label/set.md), which replaces the case-axis
-labels of a single frame instead.
+Attaches depth labels, one for each frame, and returns the labelled atlas. Existing labels are replaced. The labels can be text, numbers or timeline values.
 
 ## Parameters
 
-**labels** (`const Shelf&`)
-
-The new depth labels. Its length must equal `depth()`.
+| Parameter | Meaning |
+|---|---|
+| `labels` | A `Shelf` with one value for each frame. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, identical in frame content, with `labels` as its depth-axis labels.
+An `Atlas` with the labels set; the frames are shared, not copied.
 
-## Examples
+## Errors
 
-Example 1. Set depth labels on an atlas that was constructed without any.
+Raises `pluss::Error` when the count of labels differs from the depth, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Text labels.
+
+<!-- example: table/reference/atlas_label/set_1.cpp -->
 ```cpp
-auto q1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto atlas = pluss::table::Atlas({q1, q2});
+#include <pluss/pluss.h>
 
-std::cout << "has before: " << atlas.label().has() << "\n";
+#include <iostream>
 
-auto labeled = atlas.label().set(pluss::table::Shelf(pluss::make_note({"jan", "feb"})));
-std::cout << labeled.label().values();
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.label().set(Shelf(pluss::make_note({"mon", "tue"}))).label().values() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-has before: 0
-0  jan
-1  feb
+0  mon
+1  tue
 ptype: Note
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- The original atlas is left unchanged — `set()` returns a new `Atlas`, like every other
-  method on this accessor.
-- Passing a `labels` `Shelf` whose length doesn't equal `depth()` throws (mirroring
-  [`Atlas::relabel_depth`](../atlas/relabel_depth.md), which this accessor delegates to
-  internally).
+Number labels.
+
+<!-- example: table/reference/atlas_label/set_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.label().set(Shelf(pluss::make_series({2024.0, 2025.0}))).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2024
+1  2025
+ptype: Series
+```
+<!-- /example -->
+
+### Example 3
+
+Timeline labels.
+
+<!-- example: table/reference/atlas_label/set_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.label().set(Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z"}))).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2024-01-01
+1  2024-02-01
+ptype: Timeline
+```
+<!-- /example -->
+
+### Example 4
+
+Labels replace the ones already there.
+
+<!-- example: table/reference/atlas_label/set_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().set(Shelf(pluss::make_note({"a", "b", "c"}))).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  a
+1  b
+2  c
+ptype: Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: one label for each frame is needed.
+
+<!-- example: table/reference/atlas_label/set_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.label().set(Shelf(pluss::make_note({"mon"}))).label().values() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "set: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+set: Atlas: axis0 labels length must equal depth
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_label/set_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::Shelf;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.label().set(Shelf(pluss::make_note({"mon"}))).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "set: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+set: Atlas::label: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasLabelAccessor::reset`](reset.md): the inverse — clear the depth labels back to
-  the default integer sequence.
-- [`AtlasLabelAccessor::range`](range.md): reset the labels to `0, 1, 2, ...` explicitly.
-- [`Atlas::relabel_depth`](../atlas/relabel_depth.md): the underlying `Atlas` method this
-  accessor wraps.
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="reset.html">

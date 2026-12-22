@@ -57,8 +57,12 @@ Atlas Atlas::features(pluss::msharp::RangeView::Of<std::string_view> features) c
   PLUSS_CHECK(features.size() > 0, "Atlas::features: expected at least one feature");
   std::vector<DataFrame> frames;
   frames.reserve(static_cast<std::size_t>(depth()));
-  for (const auto& frame : impl_ref_().frames_) {
-    frames.push_back(frame.features(features));
+  try {
+    for (const auto& frame : impl_ref_().frames_) {
+      frames.push_back(frame.features(features));
+    }
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Atlas");
   }
   return Atlas(std::move(frames), axis0_labels());
 }
@@ -130,15 +134,27 @@ Shelf AtlasLabelAccessor::find(const Shelf& targets) const {
 }
 
 Shelf AtlasLabelAccessor::pos(double value) const {
-  return label_index_().label().pos(value);
+  try {
+    return label_index_().label().pos(value);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Atlas");
+  }
 }
 
 Shelf AtlasLabelAccessor::pos(std::string_view value) const {
-  return label_index_().label().pos(value);
+  try {
+    return label_index_().label().pos(value);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Atlas");
+  }
 }
 
 Shelf AtlasLabelAccessor::slice(std::string_view start, std::string_view stop) const {
-  return label_index_().label().slice(start, stop);
+  try {
+    return label_index_().label().slice(start, stop);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Atlas");
+  }
 }
 
 DataFrame Atlas::squeeze() const {
@@ -698,8 +714,12 @@ Atlas Atlas::map_frames(const std::function<DataFrame(const DataFrame&)>& fn) co
 
   std::vector<DataFrame> out_frames;
   out_frames.reserve(src.frames_.size());
-  for (const auto& f : src.frames_) {
-    out_frames.push_back(fn(f));
+  try {
+    for (const auto& f : src.frames_) {
+      out_frames.push_back(fn(f));
+    }
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Atlas");
   }
   return Atlas(std::move(out_frames), src.axis0_labels_);
 }

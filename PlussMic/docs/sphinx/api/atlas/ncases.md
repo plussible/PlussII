@@ -8,86 +8,156 @@
 ## Signature
 
 ```cpp
-std::int64_t Atlas::ncases() const
+std::int64_t pluss::table::Atlas::ncases() const
 ```
 
 ## What It Does
 
-Returns the row count shared by every frame in the stack. Because an `Atlas` is a strict
-cube, this is not "the row count of the first frame" as a convenience shortcut — every
-frame is validated at construction time to have the exact same `ncases()`, so this single
-number describes the whole stack, not just one slice of it.
+Counts the cases every frame holds. Every frame of an atlas has the same number of cases, so there is always a single answer.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The number of cases (rows) in every frame of the stack. `0` for an atlas built from
-    an empty frame vector.
+An `int64_t`: the common number of cases, 0 for an atlas with no frames.
 
-## Examples
+## Errors
 
-Example 1. Every quarter in the stack has the same two cases.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A two-date atlas.
+
+<!-- example: table/reference/atlas/ncases_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-std::cout << atlas.ncases();
-```
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-### Output
-
-```text
-2
-```
-
-Example 2. Stacking frames with mismatched row counts throws immediately, at
-construction — `ncases()` is never ambiguous about which frame it's describing.
-
-```cpp
-using namespace pluss::table;
-
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2_wrong_shape = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0, 80.0}))}});
-
-try {
-  auto atlas = Atlas({q1, q2_wrong_shape});
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.ncases() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Atlas: all frames must have identical row count (strict cube)
+3
+```
+<!-- /example -->
+
+### Example 2
+
+The count does not change when frames are dropped.
+
+<!-- example: table/reference/atlas/ncases_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.head(1).ncases() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined `Atlas`; throws `"Atlas: undefined handle"` on a
-  default-constructed `Atlas()`.
-- Every frame in the stack shares this exact row count by construction — there is no
-  concept of frames with different row counts coexisting in one `Atlas`.
+```text
+3
+```
+<!-- /example -->
+
+### Example 3
+
+An atlas with no frames.
+
+<!-- example: table/reference/atlas/ncases_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  std::cout << data.ncases() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/ncases_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.ncases() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ncases: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ncases: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::depth`](depth.md): the stack's own axis — how many frames share this row
-  count.
-- [`Atlas::nfeatures`](nfeatures.md): the other shared dimension, the column count.
-- [`Atlas::column_names`](column_names.md): the names behind `nfeatures()`'s count.
+- [`depth`](depth.md): a related count
+- [`nfeatures`](nfeatures.md): a related count
+- [`column_names`](column_names.md): a related count
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="map_frames.html">
+  <a class="prev-link" href="mean_depth.html">
     <span class="label">Previous</span>
-    <span class="title">map_frames</span>
+    <span class="title">mean_depth</span>
   </a>
   <a class="next-link" href="nfeatures.html">
     <span class="label">Next</span>

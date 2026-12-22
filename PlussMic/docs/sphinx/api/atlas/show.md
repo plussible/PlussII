@@ -5,62 +5,59 @@
 
 [Back to Atlas API Reference](../../atlas_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Atlas::show(const display::DisplayOptions& options = {}) const
-void Atlas::show(std::ostream& os, const display::DisplayOptions& options = {}) const
+void pluss::table::Atlas::show(const display::DisplayOptions& options = {}) const
+void pluss::table::Atlas::show(std::ostream& os, const display::DisplayOptions& options = {}) const
 ```
 
 ## What It Does
 
-The `std::ostream&` overload writes the atlas's summary — the same rendering
-[`to_string()`](to_string.md) returns as a string, plus a trailing newline `to_string()`
-omits. The no-argument overload opens the PlussView window: one frame at a time as a table
-of its own, with a **Level** menu (First, Previous, Next, Last, Go to…) to move between
-frames and the same sorting, filter, Visit, number-format and theme menus a `DataFrame`
-window has. Inside a PlussII notebook it hands the atlas to the notebook as the same
-summary instead of opening a window.
-
-```{important} The no-argument overload is confirmed to hang outside an interactive terminal
-`Atlas::show()` (no `std::ostream&` argument) has been directly verified to hang
-indefinitely when run non-interactively. The `std::ostream&`
-overload does **not** exhibit this hang — it prints immediately and returns, verified
-directly. Until the no-argument overload is fixed, always call `show(std::cout, options)`
-explicitly rather than `show(options)`/`show()`.
-```
+Shows the atlas. With an output stream it writes the facts about the atlas to that stream. With none it opens the viewer, one frame at a time, or an inline grid in a notebook, and writes the same text to standard output only when no window is available.
 
 ## Parameters
 
-**os** (`std::ostream&`, two-argument overload)
-
-The destination stream to write to (e.g. `std::cout`, an `std::ostringstream`). Prefer
-this overload — see the important callout above.
-
-**options** (`const display::DisplayOptions&`, optional)
-
-Rendering options shared with the rest of the display layer.
+| Parameter | Meaning |
+|---|---|
+| `os` | The output stream to write the text to; without it the viewer is used. |
+| `options` | A `pluss::table::display::DisplayOptions`; its fields are described on [`to_string`](to_string.md). |
 
 ## Returns
 
-`void`
-    Writes as a side effect; produces no return value.
+Nothing (`void`).
 
-## Examples
+## Errors
 
-Example 1. Write explicitly to `std::cout` via the `std::ostream&` overload — the safe
-form, per the important callout above.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Write the text to standard output.
+
+<!-- example: table/reference/atlas/show_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0}, pluss::table::Shelf(pluss::make_note({"jan"})));
+#include <pluss/pluss.h>
 
-atlas.show(std::cout);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  data.show(std::cout);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
@@ -68,50 +65,125 @@ Atlas
 ------------------------------------------------------------------------------------------------------------------------
 fact          | value
 ------------------------------------------------------------------------------------------------------------------------
-depth         | 1 frames
-cases         | 2 each
-features      | 1 each
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
 feature names | the same in every frame
-ptypes        | Series × 1
-depth labels  | Note: jan to jan
+ptypes        | Series × 4
+depth labels  | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Capture into an `std::ostringstream`; confirm it's one byte longer than
-[`to_string()`](to_string.md) (the trailing newline).
+### Example 2
 
+A stream and options together.
+
+<!-- example: table/reference/atlas/show_2.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0});
+#include <pluss/pluss.h>
 
-std::ostringstream oss;
-atlas.show(oss);
+#include <iostream>
 
-std::cout << "longer than to_string() by: "
-          << (oss.str().size() - atlas.to_string().size()) << " byte(s)";
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  pluss::table::display::DisplayOptions options;
+  data.show(std::cout, options);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-longer than to_string() by: 1 byte(s)
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Write to any output stream, here a string buffer.
+
+<!-- example: table/reference/atlas/show_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <sstream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::ostringstream text;
+  data.show(text);
+  std::cout << text.str().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above before ever calling the no-argument overload — use
-  `show(std::cout, options)` instead.
-- One byte longer than [`to_string()`](to_string.md): the trailing newline this method
-  appends.
+```text
+684
+```
+<!-- /example -->
+
+### Example 4
+
+An atlas declared without a value shows as undefined.
+
+<!-- example: table/reference/atlas/show_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  data.show(std::cout);
+  std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+table::Atlas <undefined>
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::to_string`](to_string.md): the same rendering, returned as a string (minus the
-  trailing newline) instead of written to a stream.
-- [`Archive::show`](../archive/show.md): the depth-stacked-catalog analog of this method
-  (single `std::ostream&` overload only, no no-argument hang).
+- [`to_string`](to_string.md): the text as a string
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="scribbelize.html">

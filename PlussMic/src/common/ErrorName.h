@@ -35,7 +35,7 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
   std::string renamed = replace_word(message, "Shelf", owner);
   if (owner != "Stream") renamed = replace_word(std::move(renamed), "Stream", owner);
   // A catalog or registry hands its rows to a DataFrame; the caller used the catalog's own method.
-  if (owner == "Catalog" || owner == "Registry" || owner == "Archive" || owner == "Axel")
+  if (owner == "Catalog" || owner == "Registry" || owner == "Archive" || owner == "Axel" || owner == "Atlas")
     renamed = replace_word(std::move(renamed), "DataFrame", owner);
   // An archive hands each of its catalogs the work; the caller used the archive's own method.
   if (owner == "Archive") {
@@ -77,6 +77,30 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
     swap_axel("TimelineAccessor::", "Axel::tl().");
     if (renamed.rfind("Timeline: ", 0) == 0) renamed.replace(0, 10, "Axel::tl(): ");
   }
+  // An atlas hands each of its frames the work; the caller used the atlas's own method.
+  if (owner == "Atlas") {
+    const auto swap_atlas = [&](std::string_view from, std::string_view to) {
+      for (std::size_t at = renamed.find(from); at != std::string::npos; at = renamed.find(from, at + to.size())) renamed.replace(at, from.size(), to);
+    };
+    for (const auto* accessor : {"DataFrameTimelineAccessor", "DataFrameTsAccessor", "DataFrameLabelAccessor", "DataFramePlotAccessor"})
+      renamed = replace_word(std::move(renamed), accessor, std::string("Atlas") + (accessor + 9));
+    swap_atlas("tz_localize:", "Atlas::tl().localize:");
+    swap_atlas("Atlas::moving:", "Atlas::ts().rolling:");
+    swap_atlas("subsp::stats::ts::fill_gaps:", "Atlas::ts().fill_gaps:");
+    swap_atlas("DataFrame::", "Atlas::");
+    swap_atlas("DataFrame:", "Atlas:");
+    swap_atlas("Shelf::", "Atlas::");
+    swap_atlas("AtlasTsAccessor::", "Atlas::ts().");
+    swap_atlas("Atlas::decay:", "Atlas::ts().ewm:");
+    swap_atlas("df.features(", "atlas.features(");
+    swap_atlas("Use df.labels().set(\"date\") first", "Set the case labels of each frame to a timeline first, with frame.label().set(\"date\")");
+    swap_atlas("Timeline::", "Atlas::tl().");
+    swap_atlas("TimeSeriesAccessor::", "Atlas::ts().");
+    swap_atlas("TimelineAccessor::", "Atlas::tl().");
+    if (renamed.rfind("Timeline: ", 0) == 0) renamed.replace(0, 10, "Atlas::tl(): ");
+  }
+  // A time-zone name that is not known is reported by the time-zone database with no owner at the front.
+  if (renamed.rfind("Unknown timezone", 0) == 0) renamed = std::string(owner) + "::tl().tz: " + renamed;
   if (renamed == message) throw;
   PLUSS_FAIL(renamed);
 }

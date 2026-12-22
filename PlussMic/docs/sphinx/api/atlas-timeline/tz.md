@@ -8,97 +8,281 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::tz(std::string_view name) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::tz(std::string_view name) const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature's *display* timezone in **every frame of
-the stack** with `name` — the same transform
-[`DataFrame::tl().tz()`](../dataframe-timeline/tz.md) applies to a single frame,
-broadcast across the whole `Atlas` via [`map_frames()`](../atlas/map_frames.md).
-**The underlying instant is unchanged** — only the timezone used to compute local
-calendar fields (year/month/day/hour, and how they print) shifts.
+Shows each timestamp in another time zone. The instant does not change, only the clock reading and the label. Any name of the IANA time-zone database is accepted, with the offsets and rules of every year.
 
 ## Parameters
 
-**name** (`std::string_view`)
-
-The target timezone. Any IANA zone name, such as `"Europe/Paris"` or `"Asia/Kolkata"`, and `"UTC"` (also the empty string); names match without regard to letter case, and an unknown name throws.
+| Parameter | Meaning |
+|---|---|
+| `name` | The zone name. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature's display timezone switched to `name`.
+An `Atlas` of timelines shown in that zone.
 
-## Examples
+## Errors
 
-Example 1. Relabel a UTC `Timeline` feature stacked across two frames to
-`"America/New_York"`.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+New York.
+
+<!-- example: table/reference/atlas_timeline/tz_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().tz("America/New_York");
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().tz("America/New_York").frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
-     | ts                 
+     | when               
 --------------------------
 0    | 2024-01-31 04:15:30
 1    | 2024-02-29 18:45:00
 --------------------------
 [2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+London.
+
+<!-- example: table/reference/atlas_timeline/tz_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().tz("Europe/London").frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ==========================
-     | ts                 
+     | when               
 --------------------------
-0    | 2024-07-06 10:00:00
-1    | 2023-02-28 19:00:00
+0    | 2024-01-31 09:15:30
+1    | 2024-02-29 23:45:00
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Every row is the *same instant* as before — only its displayed local wall time changes,
-in each frame independently: `-5:00` in January (Eastern Standard Time) and `-4:00` in
-July (Eastern Daylight Time).
+### Example 3
 
-## Notes
+Back to UTC by name.
 
-- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
-- **`tz()` never changes the underlying instant** — it only relabels which timezone is
-  used to interpret it for display and field extraction. Use
-  [`localize()`](localize.md) if the data is naive local wall-clock text that needs to
-  be *anchored* to a real instant for the first time.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row stays `NaT` regardless of `name`.
-- Each frame is transformed independently — see
-  [`AtlasTimelineAccessor::year`](year.md) for a worked example of this per-frame
-  independence.
+<!-- example: table/reference/atlas_timeline/tz_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().tz("America/New_York").tl().tz("UTC").frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==========================
+     | when               
+--------------------------
+0    | 2024-01-31 09:15:30
+1    | 2024-02-29 23:45:00
+--------------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a zone that is not known.
+
+<!-- example: table/reference/atlas_timeline/tz_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().tz("Mars/Olympus").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Atlas::tl().tz: Unknown timezone: Mars/Olympus (use an IANA name such as Europe/Paris or America/Edmonton)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an empty name.
+
+<!-- example: table/reference/atlas_timeline/tz_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().tz("").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Atlas::tl().tz: timezone cannot be empty
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/tz_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().tz("UTC").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/tz_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().tz("UTC").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::tz`](../dataframe-timeline/tz.md): the single-frame
-  operation this method broadcasts across the stack, with the full set of timezone
-  examples.
-- [`AtlasTimelineAccessor::utc`](utc.md): shorthand for `tz("UTC")`.
-- [`AtlasTimelineAccessor::localize`](localize.md): reinterprets naive ticks as local
-  time in a timezone, shifting the underlying instant — fundamentally different from
-  this method.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="time.html">

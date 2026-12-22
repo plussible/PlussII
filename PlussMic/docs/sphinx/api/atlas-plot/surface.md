@@ -5,109 +5,225 @@
 
 [Back to AtlasPlotAccessor API Reference](../../atlas_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio AtlasPlotAccessor::surface(std::string_view feature) const
-pluss::pl::Studio AtlasPlotAccessor::surface(std::string_view feature, const Surface3DPlotOptions& options) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::surface(std::string_view feature) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::surface(std::string_view feature, const Surface3DPlotOptions& options) const
 ```
 
 ## What It Does
 
-Builds a 3D surface (case × depth × `feature`) — `feature`'s value at every case, in every
-selected frame, forms a continuous filled sheet over a case-position/depth-position grid.
-
-```{important} Returns a Studio, not printable output
-Like every method on `AtlasPlotAccessor`, this builds and returns a `pluss::pl::Studio` —
-call `.show()`/`.to_svg()`/`.save_svg(path)`/etc. to view or persist it; `std::cout << chart` does
-not compile.
-```
+Draws one feature as a 3D surface: its value at every case, in every frame, forms a filled sheet over case position and depth.
 
 ## Parameters
 
-**feature** (`std::string_view`)
-
-The numeric feature forming the surface's z-axis. Must exist in every selected frame.
-
-**options** (`const Surface3DPlotOptions&`)
-
-`scene` (`Plot3DSceneOptions`): `preset` (`ScenePreset3D`: `Survey`/`Presentation`/`Studio`/
-`Topology`), `theme`, `camera_preset`/`camera`, `lighting`, `grid_style` — all optional,
-layered on top of the default scene. `trace` (`Plot3DTraceOptions`): `preset`
-(`TracePreset3D`), `shade` (`ShadeMode`: `Faceted`/`Flat`/`Smooth`), `lighting`, `material`,
-`line_width`, `transparent` — all optional.
+| Parameter | Meaning |
+|---|---|
+| `feature` | The feature to draw. |
+| `options` | A `Surface3DPlotOptions` with `scene` (camera and axes) and `trace` (colour, shading, line width) settings. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one 3D pane holding a single filled surface trace.
+A `pluss::pl::Studio`: call `save_pdf`, `save_svg` or `show` on it; it cannot be printed with `<<`.
 
-## Examples
+## Errors
 
-Example 1. Plot `temp_c` as a surface across every frame's cases and the depth stack, using
-default scene/trace settings.
+Raises `pluss::Error` when a feature named is not in the atlas (the message names the closest feature and lists the features there are), when the atlas has no frames, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A feature as a surface.
+
+<!-- example: table/reference/atlas_plot/surface_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().surface("a").save_svg("surface.svg");
+  std::cout << "saved surface.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().surface("temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved surface.svg
+```
+<!-- /example -->
 
 ![Output of Example 1](img/surface-1.svg)
 
-The x-axis is each frame's case labels (`"Accra"`...`"Ho"`), the y-axis is the depth labels
-(`"day1"`...`"day5"`), and the z-axis/surface height is `temp_c`.
+### Example 2
 
-Example 2. Same surface, with an explicit `Studio`-preset scene and smooth shading.
+The depth labels, when set, name the depth axis.
 
+<!-- example: table/reference/atlas_plot/surface_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-std::vector<std::string> cities = {"Accra", "Tema", "Kumasi", "Takoradi", "Ho"};
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-    }, Shelf(pluss::make_note(cities))));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  data.plot().surface("b").save_svg("labelled.svg");
+  std::cout << "saved labelled.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-Surface3DPlotOptions options;
-options.scene.preset = pluss::pl::flash::ScenePreset3D::Studio;
-options.trace.shade = pluss::pl::ShadeMode::Smooth;
-auto chart = atlas.plot().surface("temp_c", options);
-chart.show();
 ```
+
+Output
+
+```text
+saved labelled.svg
+```
+<!-- /example -->
 
 ![Output of Example 2](img/surface-2.svg)
 
-## Notes
+### Example 3
 
-- `feature` must exist and be numeric in every frame selected by `options().depth_axis` (shared
-  across `surface()`/`wireframe()`/`cloud3()`) — a missing feature in any of them throws.
-- `Studio`-, `Presentation`-, `Topology`-preset scenes change camera angle and lighting defaults
-  without needing to hand-tune `camera`/`lighting` fields individually.
-- Every selected frame must share the same case count — a mismatched frame throws.
+With options: a slimmer trace line.
+
+<!-- example: table/reference/atlas_plot/surface_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::Surface3DPlotOptions options;
+  options.trace.line_width = 0.5F;
+  data.plot().surface("a", options).save_svg("styled.svg");
+  std::cout << "saved styled.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved styled.svg
+```
+<!-- /example -->
+
+![Output of Example 3](img/surface-3.svg)
+
+### Example 4
+
+An error: a feature that is not there.
+
+<!-- example: table/reference/atlas_plot/surface_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  try {
+    data.plot().surface("price").save_svg("missing.svg");
+    std::cout << "saved missing.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "surface: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+surface: Atlas::plot().surface: missing feature 'price' in one or more frames
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be drawn.
+
+<!-- example: table/reference/atlas_plot/surface_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    data.plot().surface("a").save_svg("surface.svg");
+    std::cout << "saved surface.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "surface: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+surface: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasPlotAccessor::wireframe`](wireframe.md): the same case×depth×feature grid, drawn as an
-  open mesh instead of a filled sheet.
-- [`AtlasPlotAccessor::cloud3`](cloud3.md): a genuinely 3-feature scatter, rather than one
-  feature over a case/depth grid.
-- [`Atlas::plot`](../atlas/plot.md): the entry point this accessor is reached from.
+- [`frames`](frames.md): another plot
+- [`depth`](depth.md): another plot
+- [`depth_compare`](depth_compare.md): another plot
+- [`depth_facet`](depth_facet.md): another plot
+- [`depth_rolling`](depth_rolling.md): another plot
+- [`wireframe`](wireframe.md): another plot
+- [`cloud3`](cloud3.md): another plot
+- [`triplot`](triplot.md): another plot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="frames.html">

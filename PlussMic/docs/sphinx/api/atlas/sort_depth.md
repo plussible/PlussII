@@ -8,79 +8,254 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::sort_depth(bool ascending = true, bool nulls_last = true) const
+pluss::table::Atlas pluss::table::Atlas::sort_depth(bool ascending = true, bool nulls_last = true) const
 ```
 
 ## What It Does
 
-Returns a new atlas with its frames reordered by depth label — sorting the label axis
-reorders the underlying frames along with it, not just the labels in isolation. The `Atlas`
-analog of [`Archive::label`](../archive/label.md)`.sort()`.
+Orders the frames by their depth labels, taking each frame with its label. Without labels, the frames are ordered by their position.
 
 ## Parameters
 
-**ascending** (`bool`, defaults to `true`)
-
-Sort direction for the depth labels.
-
-**nulls_last** (`bool`, defaults to `true`)
-
-Whether `NULL` depth labels sort to the end (`true`) or the start (`false`).
+| Parameter | Meaning |
+|---|---|
+| `ascending` | True (default) orders smallest first; false orders largest first. |
+| `nulls_last` | True (default) puts missing labels last; false puts them first. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth, with frames reordered by depth label.
+An `Atlas` with the frames in label order.
 
-## Examples
+## Errors
 
-Example 1. Sort ascending: the frame originally at depth-index 1 (labeled `"a"`) moves to
-depth-index 0.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Ascending, the default.
+
+<!-- example: table/reference/atlas/sort_depth_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({100.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({200.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1}, pluss::table::Shelf(pluss::make_note({"b", "a"})));
+#include <pluss/pluss.h>
 
-auto sorted = atlas.sort_depth();
-std::cout << "sorted labels:\n" << sorted.label().values();
-std::cout << "dloc(0):\n" << sorted.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0}))}}),
+  },
+      Shelf(pluss::make_note({"wed", "mon", "tue"})));
+  std::cout << data.sort_depth().label().values() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-sorted labels:
-0  a
-1  b
+0  mon
+1  tue
+2  wed
 ptype: Note
-dloc(0):
+```
+<!-- /example -->
+
+### Example 2
+
+Descending.
+
+<!-- example: table/reference/atlas/sort_depth_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0}))}}),
+  },
+      Shelf(pluss::make_note({"wed", "mon", "tue"})));
+  std::cout << data.sort_depth(false).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  wed
+1  tue
+2  mon
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+The frames move with their labels.
+
+<!-- example: table/reference/atlas/sort_depth_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0}))}}),
+  },
+      Shelf(pluss::make_note({"b", "a"})));
+  std::cout << data.sort_depth().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ===========
-     | id  
+     | a   
 -----------
-0    | 200 
+0    | 2   
 -----------
 [1 cs x 1 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 4
 
-- Reorders the underlying frames together with the label stream — this is a full
-  depth-axis sort, not a label-only sort.
-- Requires depth labels to be set; behavior on an unlabeled atlas mirrors
-  [`Archive::label`](../archive/label.md)'s own requirement.
+Missing labels go last by default; `nulls_last` false puts them first.
+
+<!-- example: table/reference/atlas/sort_depth_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({1.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({3.0}))}}),
+  },
+      Shelf(pluss::make_series({2.0, 1.0, 3.0}), pluss::make_series({true, false, true})));
+  std::cout << data.sort_depth().label().values() << "\n";
+  std::cout << data.sort_depth(true, false).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2
+1  3
+2  NULL
+ptype: Series
+
+0  NULL
+1  2
+2  3
+ptype: Series
+```
+<!-- /example -->
+
+### Example 5
+
+With no labels, descending reverses the frames.
+
+<!-- example: table/reference/atlas/sort_depth_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.sort_depth(false).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | score  visits
+--------------------
+0    | 2      40    
+1    | 7      50    
+2    | 1      60    
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/sort_depth_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.sort_depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "sort_depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+sort_depth: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::relabel_depth`](relabel_depth.md): replace the depth labels entirely, instead of
-  reordering by the existing ones.
-- [`Atlas::align_depth`](align_depth.md): reorder/filter to an explicit target label order.
-- [`Archive::label`](../archive/label.md)`.sort()`: the depth-stacked-catalog analog of
-  this method.
+- [`relabel_depth`](relabel_depth.md): replace the depth labels
+- [`align_depth`](align_depth.md): reorder by label
+- [`label`](label.md): the accessor for the labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="slice_frames.html">

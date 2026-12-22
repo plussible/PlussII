@@ -8,93 +8,202 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::relabel_depth(const Shelf& labels) const
+pluss::table::Atlas pluss::table::Atlas::relabel_depth(const pluss::table::Shelf& labels) const
 ```
 
 ## What It Does
 
-Returns a new atlas with `labels` replacing the depth-label axis entirely — `labels` must
-be the same length as the atlas's own depth, or the call throws before any copy is made.
-Unlike [`sort_depth()`](sort_depth.md), this doesn't reorder frames; it only replaces the
-label values attached to each existing depth position.
+Replaces the depth labels with new ones, one for each frame. The frames are untouched.
 
 ## Parameters
 
-**labels** (`const Shelf&`)
-
-The new depth-label axis. Must have the same length as the atlas's
-[`depth()`](depth.md).
+| Parameter | Meaning |
+|---|---|
+| `labels` | A `Shelf` with one value for each frame. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and frame order, with `labels` as its new depth-label axis.
+An `Atlas` with the new labels.
 
-## Examples
+## Errors
 
-Example 1. Attach fresh depth labels to a previously unlabeled atlas.
+Raises `pluss::Error` when the count of labels differs from the depth, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Give an unlabelled atlas text labels.
+
+<!-- example: table/reference/atlas/relabel_depth_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1});
+#include <pluss/pluss.h>
 
-auto out = atlas.relabel_depth(pluss::table::Shelf(pluss::make_note({"jan", "feb"})));
-std::cout << "has label: " << out.label().has() << "\n";
-std::cout << out.label().values();
-```
+#include <iostream>
 
-### Output
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-```text
-has label: 1
-0  jan
-1  feb
-ptype: Note
-```
-
-Example 2. A length mismatch throws immediately, before the receiver is touched.
-
-```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1});
-
-try {
-  atlas.relabel_depth(pluss::table::Shelf(pluss::make_note({"only_one"})));
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.relabel_depth(Shelf(pluss::make_note({"mon", "tue"}))).label().values() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Atlas: axis0 labels length must equal depth
+0  mon
+1  tue
+ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+Replace labels that are already there.
+
+<!-- example: table/reference/atlas/relabel_depth_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.relabel_depth(Shelf(pluss::make_note({"a", "b", "c"}))).label().values() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires an exact length match with the atlas's depth — a mismatch throws
-  `"Atlas: axis0 labels length must equal depth"`.
-- Replaces labels only; frame order and content are unaffected. Use
-  [`sort_depth()`](sort_depth.md)/[`align_depth()`](align_depth.md) to also reorder frames.
+```text
+0  a
+1  b
+2  c
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+Number labels.
+
+<!-- example: table/reference/atlas/relabel_depth_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.relabel_depth(Shelf(pluss::make_series({2024.0, 2025.0}))).label().values() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  2024
+1  2025
+ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: one label for each frame is needed.
+
+<!-- example: table/reference/atlas/relabel_depth_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.relabel_depth(Shelf(pluss::make_note({"mon"}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "relabel_depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+relabel_depth: Atlas: axis0 labels length must equal depth
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/relabel_depth_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::Shelf;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.relabel_depth(Shelf(pluss::make_note({"mon"}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "relabel_depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+relabel_depth: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::sort_depth`](sort_depth.md): reorder frames by the existing labels, instead of
-  replacing them.
-- [`Atlas::align_depth`](align_depth.md): reorder/filter to an explicit target label order.
-- [`Atlas::label`](label.md): the fuller accessor for inspecting, setting, and manipulating
-  depth labels.
+- [`align_depth`](align_depth.md): reorder by label
+- [`sort_depth`](sort_depth.md): order by label
+- [`label`](label.md): the accessor for the labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="plot.html">

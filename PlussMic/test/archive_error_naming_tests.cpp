@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <pluss/pluss.h>
+#include <sstream>
 
 #include <string>
 #include <vector>
@@ -176,4 +177,39 @@ TEST_CASE("registry and axel fillinvalid leave text tracks as they are", "[axel]
   CHECK(message_of([&] { (void)mixed.fillinvalid(pluss::mic::FillValue(0.0)); }).empty());
   const Axel stack({mixed, mixed});
   CHECK(message_of([&] { (void)stack.fillinvalid(pluss::mic::FillValue(0.0)); }).empty());
+}
+
+TEST_CASE("axel concat_depth never drops labels silently", "[axel][concat]") {
+  const auto labelled = Axel({Registry({{"a", Slot(pluss::make_series({1.0}))}})}, Slot(pluss::make_note({"mon"})));
+  const auto plain = Axel({Registry({{"a", Slot(pluss::make_series({2.0}))}})});
+  const auto text = message_of([&] { (void)labelled.concat_depth(plain); });
+  names_axel_only(text);
+  CHECK(text.find("depth labels") != std::string::npos);
+  CHECK(!message_of([&] { (void)plain.concat_depth(labelled); }).empty());
+  CHECK(labelled.concat_depth(labelled).depth() == 2);
+  CHECK(labelled.concat_depth(Axel(std::vector<Registry>{})).labels().has_value());
+}
+
+TEST_CASE("atlas errors from the frames it works on name the atlas", "[atlas][errors]") {
+  using pluss::table::Atlas;
+  using pluss::table::DataFrame;
+  using pluss::table::Shelf;
+  const auto data = Atlas({DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0}))}})});
+  const auto text = message_of([&] { (void)data.tl().year(); });
+  CHECK(text.find("Atlas") != std::string::npos);
+  for (const char* inner : {"DataFrame", "Shelf", "Archive", "Axel", "Catalog", "Registry"}) CHECK(text.find(inner) == std::string::npos);
+  const auto zone = Atlas({DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z"}))}})});
+  const auto unknown = message_of([&] { (void)zone.tl().tz("Mars/Olympus"); });
+  CHECK(unknown.rfind("Atlas::tl().tz: ", 0) == 0);
+  CHECK(unknown.find("Unknown timezone") != std::string::npos);
+  const auto archive_zone = Archive({Catalog({{"when", Stream(pluss::make_timeline({"2024-01-31T09:15:30Z"}))}})});
+  CHECK(message_of([&] { (void)archive_zone.tl().tz("Mars/Olympus"); }).rfind("Archive::tl().tz: ", 0) == 0);
+}
+
+TEST_CASE("an undefined atlas prints as undefined", "[atlas][display]") {
+  const pluss::table::Atlas data;
+  CHECK(data.to_string() == "table::Atlas <undefined>");
+  std::ostringstream out;
+  out << data;
+  CHECK(out.str().find("<undefined>") != std::string::npos);
 }

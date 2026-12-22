@@ -5,160 +5,266 @@
 
 [Back to Atlas API Reference](../../atlas_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-DataFrame Atlas::loc(std::string_view label) const
-DataFrame Atlas::loc(std::int64_t label) const
-DataFrame Atlas::loc(const pluss::Timeline& label) const
+pluss::table::DataFrame pluss::table::Atlas::loc(std::string_view label) const
+pluss::table::DataFrame pluss::table::Atlas::loc(std::int64_t label) const
+pluss::table::DataFrame pluss::table::Atlas::loc(const pluss::Timeline& label) const
 ```
 
 ## What It Does
 
-Fetches the frame whose **depth label** matches `label` — the label-based counterpart to
-[`dloc()`](dloc.md)/[`frame()`](frame.md)'s positional access, and the `Atlas` analog of
-[`Archive::loc`](../archive/loc.md). The overload is chosen by `label`'s C++ type, and must
-match the depth labels' own payload kind: `std::string_view` for `Note`-kind depth labels,
-`std::int64_t` for numeric (`Series`) depth labels, `pluss::Timeline` for `Timeline`-kind
-depth labels.
-
-`loc(std::int64_t)` requires the depth labels to actually be `Series`-kind (numeric); it
-throws immediately — `"Atlas::loc(int64): axis0 labels must be numeric Series"` — if they
-are `Note`, `Timeline`, or `TimeIndex` instead, rather than attempting to coerce them. This
-matches the corrected behavior of [`Archive::loc(std::int64_t)`](../archive/loc.md) — it
-fails loudly on a kind mismatch instead of guessing.
+Returns the frame that carries a depth label. The label can be text, a whole number or a timeline value, one overload for each; the atlas's depth labels (see [`label`](label.md)) must be of the kind that is searched.
 
 ## Parameters
 
-**label** (`std::string_view` / `std::int64_t` / `const pluss::Timeline&`)
-
-The depth label to search for. Its C++ type must match the depth labels' own payload
-kind; `loc(std::int64_t)` throws immediately if the depth labels aren't `Series`-kind.
+| Parameter | Meaning |
+|---|---|
+| `label` | The depth label to find. Text (`std::string_view`), a whole number (`std::int64_t`) or a scalar `pluss::Timeline`. |
 
 ## Returns
 
-`DataFrame`
-    The frame whose depth label equals `label`.
+A `DataFrame`: the first frame whose label matches.
 
-## Examples
+## Errors
 
-Example 1. `loc(std::string_view)` on a `Note`-kind (text) depth-labeled atlas.
+Raises `pluss::Error` when the atlas has no depth labels, when the label is not found, when a whole number is searched in labels that are not numbers, when a timeline label is not a single value, and when the atlas was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Text label
+- Whole number label
+- Timeline label
+- Label not found
+- No depth labels
+- Undefined atlas
+
+### Example 1
+
+Look a frame up by text.
+
+<!-- example: table/reference/atlas/loc_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1}, pluss::table::Shelf(pluss::make_note({"train", "test"})));
+#include <pluss/pluss.h>
 
-std::cout << atlas.loc("test");
-```
+#include <iostream>
 
-### Output
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-```text
-===========
-     | id  
------------
-0    | 2   
------------
-[1 cs x 1 feat]
-```
-
-Example 2. `loc(std::int64_t)` on a genuinely numeric-labeled atlas works correctly.
-
-```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1}, pluss::table::Shelf(pluss::make_series({100.0, 200.0})));
-
-std::cout << atlas.loc(std::int64_t(200));
-```
-
-### Output
-
-```text
-===========
-     | id  
------------
-0    | 2   
------------
-[1 cs x 1 feat]
-```
-
-Example 3. Calling `loc(std::int64_t)` on a `Note`-labeled (text) atlas throws immediately.
-
-```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1}, pluss::table::Shelf(pluss::make_note({"train", "test"})));
-
-try {
-  atlas.loc(std::int64_t(0));
-} catch (const pluss::Error& e) {
-  std::cout << "threw: " << e.message();
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.loc("tue") << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-threw: Atlas::loc(int64): axis0 labels must be numeric Series
+====================
+     | score  visits
+--------------------
+0    | 2      40    
+1    | 7      50    
+2    | 1      60    
+--------------------
+[3 cs x 2 feat]
 ```
+<!-- /example -->
 
-Example 4. `loc(const pluss::Timeline&)` on a `Timeline`-kind depth-labeled atlas.
+### Example 2
 
+Look a frame up by a whole number label.
+
+<!-- example: table/reference/atlas/loc_2.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0}))},
-});
-auto f1 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0, f1},
-    pluss::table::Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z"})));
+#include <pluss/pluss.h>
 
-auto key = pluss::make_timeline({"2024-02-01T00:00:00Z"});
-std::cout << atlas.loc(key);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0}))}}),
+  },
+      Shelf(pluss::make_series(std::vector<std::int64_t>{2024, 2025})));
+  std::cout << data.loc(std::int64_t{2025}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-===========
-     | id  
------------
-0    | 2   
------------
-[1 cs x 1 feat]
+============
+     | score
+------------
+0    | 2    
+1    | 7    
+------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+Look a frame up by a point in time.
+
+<!-- example: table/reference/atlas/loc_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0}))}}),
+  },
+      Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z"})));
+  std::cout << data.loc(pluss::make_timeline({"2024-02-01T00:00:00Z"})) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `loc(std::int64_t)` throws `"Atlas::loc(int64): axis0 labels must be numeric Series"` if
-  the depth labels aren't `Series`-kind — check with
-  [`axis0_labels()`](axis0_labels.md)/[`label().values()`](label.md)'s `kind()` first if
-  you're unsure.
-- A genuinely unmatched label (correct kind, but no such value) throws
-  `"Atlas::loc(<type>): label not found"`.
+```text
+============
+     | score
+------------
+0    | 2    
+1    | 7    
+------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+An error: that label is not in the atlas.
+
+<!-- example: table/reference/atlas/loc_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  try {
+    std::cout << data.loc("sun") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loc: Atlas::loc(string): label not found
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the atlas has no depth labels.
+
+<!-- example: table/reference/atlas/loc_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.loc("tue") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loc: Atlas::loc(string): axis0 labels are not set
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/loc_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.loc("tue") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loc: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::dloc`](dloc.md) / [`Atlas::frame`](frame.md): positional access by depth-index
-  instead of label.
-- [`Atlas::label`](label.md): inspect, set, or check the kind of the depth labels this
-  method searches.
-- [`Archive::loc`](../archive/loc.md): the depth-stacked-catalog analog of this method.
+- [`dloc`](dloc.md): read by position
+- [`frame`](frame.md): read by position
+- [`label`](label.md): set and read the depth labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="label.html">

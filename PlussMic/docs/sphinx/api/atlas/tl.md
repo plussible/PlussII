@@ -8,76 +8,196 @@
 ## Signature
 
 ```cpp
-AtlasTimelineAccessor Atlas::tl() const
+pluss::table::AtlasTimelineAccessor pluss::table::Atlas::tl() const
 ```
 
 ## What It Does
 
-The entry point into the calendar/timestamp-operations accessor, applied across every
-frame in the atlas — extracting year, month, day, weekday, timezone conversion,
-flooring/ceiling to a unit, and more, one method per operation. `tl()` binds the current
-atlas and hands back an `AtlasTimelineAccessor`, documented in full on its own pages (see
-[`AtlasTimelineAccessor` API Reference](../../atlas_timeline_accessor_api_reference)).
-
-```{important} tl() itself never validates — the per-feature check happens lazily, per frame
-Unlike [`DataFrame::tl()`](../dataframe/tl.md) (which throws immediately if any feature on
-the frame isn't `Timeline`/`TimeIndex`-kind), `Atlas::tl()` never throws — it just binds.
-The validation happens later, independently per frame, the first time you actually call a
-method on the returned accessor (e.g. `.year()`). If any frame in the atlas has a
-non-timeline feature at that point, that frame's own `DataFrame::tl()` throws the same
-message [`DataFrame::tl`](../dataframe/tl.md) documents (pointing at
-`df.features({"date"}).tl()` as the fix) — but only when an accessor method is actually
-invoked, not at `tl()`'s own call site.
-```
+Returns the accessor for the time features of timeline features: the year, month, weekday, rounding, shifting and so on, each applied to every frame. See [`AtlasTimelineAccessor`](../../atlas_timeline_accessor_api_reference).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`AtlasTimelineAccessor`
-    A binder for the current atlas — call one of its methods to actually perform a
-    calendar/timestamp operation across every frame.
+An `AtlasTimelineAccessor` bound to the features of the first frame.
 
-## Examples
+## Errors
 
-Example 1. `tl()` binds without validating; the check happens when a method is called.
+Raises `pluss::Error` when the atlas was declared without a value. The methods of the accessor raise when a feature is not a timeline.
 
+## Practical Examples
+
+### Example 1
+
+The year of each timestamp.
+
+<!-- example: table/reference/atlas/tl_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"ts", pluss::table::Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z"}))},
-});
-auto atlas = pluss::table::Atlas({f0});
+#include <pluss/pluss.h>
 
-auto out = atlas.tl().year();
-std::cout << out.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-06-15T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().year().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ===========
-     | ts  
+     | when
 -----------
 0    | 2024
+1    | 2024
 -----------
-[1 cs x 1 feat]
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+The month of each timestamp.
+
+<!-- example: table/reference/atlas/tl_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-06-15T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month().frame(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `tl()` alone does no validation — see the important callout above. Narrow to timeline
-  feature(s) first with [`features()`](features.md) if the atlas has other feature kinds
-  present.
-- The full accessor surface is documented separately — see
-  [`AtlasTimelineAccessor` API Reference](../../atlas_timeline_accessor_api_reference).
+```text
+===========
+     | when
+-----------
+0    | 1   
+1    | 2   
+-----------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+An atlas with no frames gives an accessor with no features.
+
+<!-- example: table/reference/atlas/tl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  std::cout << data.tl().year().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the features must be timelines.
+
+<!-- example: table/reference/atlas/tl_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.tl().year().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/tl_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().year().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrame::tl`](../dataframe/tl.md): the single-frame delegate, whose eager validation
-  this method's lazy, per-frame validation ultimately relies on.
-- [`Atlas::features`](features.md): narrow to timeline feature(s) before calling `tl()`.
+- [`ts`](ts.md): time-series operations
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tail.html">

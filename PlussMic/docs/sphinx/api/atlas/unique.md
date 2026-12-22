@@ -8,117 +8,153 @@
 ## Signature
 
 ```cpp
-bool Atlas::unique() const noexcept
+bool pluss::table::Atlas::unique() const noexcept
 ```
 
 ## What It Does
 
-Reports whether **this `Atlas` handle is the sole owner** of its underlying frame stack —
-a reference-count check on the internal `intrusive_ptr`, not a check on the contained
-frames' values.
-
-```{important} unique() is about ownership, not distinct values or frames
-`unique()` has nothing to do with whether the stacked frames are distinct from one
-another — an `Atlas` built from the same `DataFrame` repeated three times still reports
-`unique(): true` if no other `Atlas` handle shares its payload. Conversely, an `Atlas`
-whose frames are all different reports `unique(): false` the moment a copy of the handle
-exists anywhere.
-```
-
-`Atlas`'s copy constructor is a cheap handle copy (shared ownership, like
-`std::shared_ptr`), not a deep copy of every contained `DataFrame` — `unique()` tells you
-whether such a sharing copy currently exists. It goes back to `true` once every other
-sharing handle goes out of scope.
+Tells whether this handle is the only one that refers to the atlas's data. An atlas is cheap to copy because copies share the data; after a copy, neither handle is unique.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if no other `Atlas` handle currently shares this atlas's payload; `false` if
-    at least one copy exists elsewhere.
+A `bool`: true when no other `Atlas` shares the data, false for an undefined atlas.
 
-## Examples
+## Errors
 
-Example 1. A freshly constructed atlas is its own sole owner.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+A freshly built atlas is unique.
+
+<!-- example: table/reference/atlas/unique_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-std::cout << atlas.unique();
-```
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-### Output
-
-```text
-1
-```
-
-Example 2. Copying the atlas drops `unique()` to `false` on *both* handles, for as long
-as both are alive.
-
-```cpp
-using namespace pluss::table;
-
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto atlas1 = Atlas({q1});
-std::cout << "atlas1.unique() before copy: " << atlas1.unique() << "\n";
-
-auto atlas2 = atlas1;
-std::cout << "atlas1.unique() with atlas2 alive: " << atlas1.unique() << "\n";
-std::cout << "atlas2.unique(): " << atlas2.unique() << "\n";
-```
-
-### Output
-
-```text
-atlas1.unique() before copy: 1
-atlas1.unique() with atlas2 alive: 0
-atlas2.unique(): 0
-```
-
-Example 3. Once the sharing copy goes out of scope, `unique()` returns to `true`.
-
-```cpp
-using namespace pluss::table;
-
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto atlas1 = Atlas({q1});
-{
-  auto atlas2 = atlas1;
-  std::cout << "while atlas2 alive: " << atlas1.unique() << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  return 0;
 }
-std::cout << "after atlas2 destroyed: " << atlas1.unique();
 ```
 
-### Output
+Output
 
 ```text
-while atlas2 alive: 0
-after atlas2 destroyed: 1
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A copy shares the data, so neither handle is unique.
+
+<!-- example: table/reference/atlas/unique_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto copy = data;
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  std::cout << std::boolalpha << (copy.unique()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Ownership-sharing check, not a value-distinctness check — see the important callout
-  above.
-- Moving an atlas (`std::move`) does **not** create a second owner — the moved-from
-  handle is left empty, so the moved-to handle still reports `unique(): true`.
-- Methods that derive a new atlas (e.g. [`head()`](head.md), [`features()`](features.md))
-  allocate a fresh payload, so the result is its own sole owner, independent of the
-  receiver's `unique()` status.
-- `noexcept`; safe to call at any time, including on an undefined `Atlas`.
+```text
+false
+false
+```
+<!-- /example -->
+
+### Example 3
+
+An undefined atlas is not unique.
+
+<!-- example: table/reference/atlas/unique_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+A new atlas made from a call is unique again.
+
+<!-- example: table/reference/atlas/unique_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto changed = data.dropnull();
+  std::cout << std::boolalpha << (changed.unique()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::defined`](defined.md): a different ownership-adjacent check — whether the
-  handle has a payload at all, regardless of sharing.
+- [`defined`](defined.md): whether a value is present
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ts.html">

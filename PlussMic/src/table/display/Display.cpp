@@ -4041,7 +4041,9 @@ std::string info_html(const DataFrame& frame, const DisplayOptions& options) {
 
 static StackFacts atlas_facts_(const Atlas& atlas);
 
-std::string render(const Atlas& atlas, const DisplayOptions& options) { return render_stack_facts(atlas_facts_(atlas), options); }
+std::string render(const Atlas& atlas, const DisplayOptions& options) {
+  return atlas.defined() ? render_stack_facts(atlas_facts_(atlas), options) : "table::Atlas <undefined>";
+}
 
 // ---------------------------------------------------------------------------
 // The table as a notebook shows it: a plain HTML table, not PlussView's page. A notebook has no terminal to wrap
@@ -4395,6 +4397,10 @@ static ModelPage atlas_page_(const Atlas& atlas) {
 }
 
 void show(const Atlas& atlas, const DisplayOptions& options) {
+  if (!atlas.defined()) {
+    std::cout << render(atlas, options) << std::endl;
+    return;
+  }
   if (show_in_notebook_(render_notebook_html(atlas))) {
     return;
   }

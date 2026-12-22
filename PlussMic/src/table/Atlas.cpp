@@ -1,4 +1,5 @@
 #include "table/Atlas.h"
+#include "common/ErrorName.h"
 
 #include <algorithm>
 #include <array>

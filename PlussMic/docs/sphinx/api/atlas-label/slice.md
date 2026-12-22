@@ -8,73 +8,250 @@
 ## Signature
 
 ```cpp
-Shelf AtlasLabelAccessor::slice(std::string_view start, std::string_view stop) const
+pluss::table::Shelf pluss::table::AtlasLabelAccessor::slice(std::string_view start, std::string_view stop) const
 ```
 
 ## What It Does
 
-Returns the atlas's depth labels lying between `start` and `stop`, inclusive of both
-ends — a label-based (rather than positional) slice, matching the label-inclusive
-convention used across the rest of PlussMic's `.loc`-style APIs.
+Gives the labels from `start` to `stop`, both included, taken in the order the labels have. It is a range of labels, where [`Atlas::slice_frames`](../atlas/slice_frames.md) is a range of positions.
 
 ## Parameters
 
-**start** (`std::string_view`)
-
-The first depth label to include.
-
-**stop** (`std::string_view`)
-
-The last depth label to include (inclusive, unlike a positional slice's exclusive
-stop).
+| Parameter | Meaning |
+|---|---|
+| `start` | The first label of the range. |
+| `stop` | The last label of the range (included). |
 
 ## Returns
 
-`Shelf`
-    The depth labels from `start` through `stop`, inclusive, named `"slice"`.
+A `Shelf` of the labels in the range, named `slice`.
 
-## Examples
+## Errors
 
-Example 1. Slice a text-labeled atlas's depth labels between two bounds.
+Raises `pluss::Error` when a label is not found, when the start comes after the stop, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+From one label to another.
+
+<!-- example: table/reference/atlas_label/slice_1.cpp -->
 ```cpp
-auto q1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto q3 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({95.0, 130.0}))},
-});
-auto atlas = pluss::table::Atlas({q1, q2, q3}, pluss::table::Shelf(pluss::make_note({"jan", "feb", "mar"})));
+#include <pluss/pluss.h>
 
-std::cout << atlas.label().slice("feb", "mar");
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().slice("mon", "tue") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  feb
-1  mar
+0  mon
+1  tue
 Name: slice, ptype: Note
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Inclusive of both `start` and `stop`, unlike a positional slice
-  (e.g. [`Atlas::slice_frames`](../atlas/slice_frames.md)), whose `stop` is exclusive.
-- Only a `std::string_view` overload exists — there is no `double`-based slice for
-  numeric depth labels, unlike [`pos()`](pos.md)'s three overloads.
-- Returns the label values, not the frames themselves; combine with
-  [`align()`](align.md) if you need the atlas subset to those depth positions.
+A single label, when start and stop agree.
+
+<!-- example: table/reference/atlas_label/slice_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().slice("wed", "wed") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  wed
+Name: slice, ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+The whole range.
+
+<!-- example: table/reference/atlas_label/slice_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().slice("mon", "wed") << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  mon
+1  tue
+2  wed
+Name: slice, ptype: Note
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the start comes after the stop.
+
+<!-- example: table/reference/atlas_label/slice_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  try {
+    std::cout << data.label().slice("wed", "mon") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: Atlas::label().slice: start label occurs after stop label
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a label that is not there.
+
+<!-- example: table/reference/atlas_label/slice_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  try {
+    std::cout << data.label().slice("mon", "sun") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: Atlas::label().slice: stop label not found
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_label/slice_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.label().slice("mon", "tue") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: Atlas::label: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::slice_frames`](../atlas/slice_frames.md): the positional (exclusive-stop)
-  equivalent, operating on frame index rather than depth label.
-- [`AtlasLabelAccessor::align`](align.md): subset the bound atlas's frames to a specific
-  label set, such as the result of this slice.
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="set.html">

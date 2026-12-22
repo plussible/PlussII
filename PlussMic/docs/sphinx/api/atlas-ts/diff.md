@@ -8,89 +8,253 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTsAccessor::diff(std::int64_t periods = 1) const
+pluss::table::Atlas pluss::table::AtlasTsAccessor::diff(std::int64_t periods = 1) const
 ```
 
 ## What It Does
 
-Computes the absolute period-over-period change of every bound feature in **every
-frame of the stack**: `out[i] = x[i] - base[i]`, where `base` is `x` shifted by
-`periods` within that same frame — the same transform
-[`DataFrameTsAccessor::diff`](../dataframe-ts/diff.md) applies to a single frame,
-broadcast across the whole `Atlas` via [`Atlas::map_frames()`](../atlas/map_frames.md).
-A cell is `NULL` wherever `x[i]` or `base[i]` is missing. `periods = 0` produces all
-zeros rather than throwing.
+Gives the change from the case `periods` positions earlier: `x[i] - x[i - periods]`. The first `periods` cases of each frame are missing.
 
 ## Parameters
 
-**periods** (`std::int64_t`, default `1`)
-
-The shift distance used to build the comparison base, within each frame
-independently.
+| Parameter | Meaning |
+|---|---|
+| `periods` | How many positions to look back (default 1). Must be positive. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's bound
-    feature replaced by its period-over-period absolute difference.
+An `Atlas` of the same shape holding the differences.
 
-## Examples
+## Errors
 
-Example 1. Compute the one-period difference of a numeric feature stacked across two
-frames.
+Raises `pluss::Error` when a frame has no numeric feature (a feature that is not numeric is left out of the result), and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The one-step change, the default.
+
+<!-- example: table/reference/atlas_ts/diff_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"load", Shelf(pluss::make_series({10.0, 20.0, 15.0, 30.0}))}});
-auto q2 = DataFrame({{"load", Shelf(pluss::make_series({12.0, 18.0, 14.0, 28.0}))}});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.ts().diff();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().diff().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-===========
-     | load
------------
-0    | NULL
-1    |  10 
-2    | -5  
-3    |  15 
------------
-[4 cs x 1 feat]
-===========
-     | load
------------
-0    | NULL
-1    |  6  
-2    | -4  
-3    |  14 
------------
+============
+     | price
+------------
+0    | NULL 
+1    |  10  
+2    | -11  
+3    |  21  
+------------
 [4 cs x 1 feat]
 ```
+<!-- /example -->
 
-## Notes
+### Example 2
 
-- Unlike [`shift()`](../dataframe/shift.md)-based approaches you might build by hand,
-  `diff()` handles `periods = 0` explicitly by returning all zeros rather than a
-  frame of `NULL`.
-- Each frame's difference is computed independently — no frame's computation crosses
-  into another's data.
-- `Atlas::ts()` auto-binds the numeric `Series` features on each frame, same as
-  [`DataFrame::ts()`](../dataframe/ts.md) does for a single frame.
+A change over three steps.
+
+<!-- example: table/reference/atlas_ts/diff_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().diff(3).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | NULL 
+1    | NULL 
+2    | NULL 
+3    | 20   
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+A missing value makes the changes that use it missing.
+
+<!-- example: table/reference/atlas_ts/diff_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0, 99.0, 120.0}), pluss::make_series({true, false, true, true}))}}),
+      DataFrame({{"price", Shelf(pluss::make_series({50.0, 55.0, 60.0, 54.0}))}}),
+  });
+  std::cout << data.ts().diff().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | NULL 
+1    | NULL 
+2    | NULL 
+3    | 21   
+------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+A feature that is not numeric is left out of the result.
+
+<!-- example: table/reference/atlas_ts/diff_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({100.0, 110.0}))}, {"city", Shelf(pluss::make_note({"a", "b"}))}}),
+  });
+  std::cout << data.ts().diff(1).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+============
+     | price
+------------
+0    | NULL 
+1    | 10   
+------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: no feature is numeric.
+
+<!-- example: table/reference/atlas_ts/diff_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"a", "b"}))}}),
+  });
+  try {
+    std::cout << data.ts().diff(1).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "diff: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+diff: Atlas::ts: no features supplied; current frame contains no numeric Series feature to bind. Select time-series value feature(s) first, e.g. atlas.features({"price"}).ts()
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_ts/diff_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.ts().diff(1).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "diff: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+diff: Atlas::ts: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTsAccessor::diff`](../dataframe-ts/diff.md): the single-frame operation
-  this method broadcasts across the stack.
-- [`AtlasTsAccessor::returns`](returns.md), [`AtlasTsAccessor::log_returns`](log_returns.md):
-  the fractional and logarithmic counterparts to this absolute difference.
-- [`AtlasTsAccessor::lag`](lag.md), [`AtlasTsAccessor::lead`](lead.md): the underlying
-  shift this method's comparison base is built from.
+- [`returns`](returns.md): a neighbour
+- [`log_returns`](log_returns.md): a neighbour
+- [`lag`](lag.md): a neighbour
+- [`lead`](lead.md): a neighbour
+- [`rolling`](rolling.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="asfreq.html">

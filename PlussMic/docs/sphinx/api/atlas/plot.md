@@ -5,67 +5,172 @@
 
 [Back to Atlas API Reference](../../atlas_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-AtlasPlotAccessor Atlas::plot() const
-AtlasPlotAccessor Atlas::plot(const AtlasPlotOptions& options) const
+pluss::table::AtlasPlotAccessor pluss::table::Atlas::plot() const
+pluss::table::AtlasPlotAccessor pluss::table::Atlas::plot(const AtlasPlotOptions& options) const
 ```
 
 ## What It Does
 
-The entry point into the atlas-level plotting accessor — depth-stack-aware charts
-(per-frame line/scatter/etc. via `frames()`, 3D surface/wireframe/point-cloud views across
-depth via `surface()`/`wireframe()`/`cloud3()`, and depth-axis-specific chart types),
-returning `pluss::pl::Studio` figures (or a `DataFramePlotAccessor` for a single selected
-frame via `frames(index)`), the same figure/export mechanics documented on
-[`DataFramePlotAccessor`](../dataframe/plot.md). Every method on the returned
-`AtlasPlotAccessor` has its own page, with real rendered charts, under
-[`AtlasPlotAccessor` API Reference](../../atlas_plot_accessor_api_reference).
+Returns the accessor that draws the atlas: frames, surfaces, depth comparisons, facets and the other plots listed on [`AtlasPlotAccessor`](../../atlas_plot_accessor_api_reference). The second form sets the options of every plot at once.
 
 ## Parameters
 
-**options** (`const AtlasPlotOptions&`, optional)
-
-A scribble of per-chart-type options (`figure`, `frames`, `depth_axis`, `surface`,
-`wireframe`, `cloud3`, `depth`, `depth_compare`, `depth_facet`, `depth_rolling`,
-`triplot`) — each field configures the corresponding method on the returned accessor.
+| Parameter | Meaning |
+|---|---|
+| `options` | An `AtlasPlotOptions` with the settings of every plot; its fields are on [`AtlasPlotAccessor`](../../atlas_plot_accessor_api_reference). |
 
 ## Returns
 
-`AtlasPlotAccessor`
-    A binder for the current atlas — call one of its methods to build a specific chart.
+An `AtlasPlotAccessor`.
 
-## Examples
+## Errors
 
-Example 1. `plot()` binds without rendering; `frames(index)` narrows to a single frame's
-own `DataFramePlotAccessor` for the familiar 2D chart methods.
+Raises `pluss::Error` when the plots are drawn from an atlas with no frames.
 
+## Practical Examples
+
+### Example 1
+
+A depth plot of one feature.
+
+<!-- example: table/reference/atlas/plot_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0});
+#include <pluss/pluss.h>
 
-auto frame_plot = atlas.plot().frames(0);
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto figure = data.plot().depth("score");
+  figure.save_pdf("depth.pdf");
+  std::cout << "saved depth.pdf\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `plot()` alone does no work — it only binds the atlas; call one of the returned
-  accessor's methods to actually build a chart.
-- Every method except [`triplot()`](../atlas-plot/triplot.md) respects
-  `options.depth_axis`, selecting and ordering which frames participate —
-  `triplot()` always pools every frame's rows together instead.
+```text
+saved depth.pdf
+```
+<!-- /example -->
+
+### Example 2
+
+All the options at once.
+
+<!-- example: table/reference/atlas/plot_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  pluss::table::AtlasPlotOptions options;
+  options.depth_compare.statistic = pluss::table::AtlasDepthStatistic::Max;
+  const auto figure = data.plot(options).depth_compare();
+  figure.save_pdf("max.pdf");
+  std::cout << "saved max.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved max.pdf
+```
+<!-- /example -->
+
+### Example 3
+
+Surfaces over depth and cases.
+
+<!-- example: table/reference/atlas/plot_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto figure = data.plot().surface("score");
+  figure.save_pdf("surface.pdf");
+  std::cout << "saved surface.pdf\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved surface.pdf
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas with no frames has nothing to draw.
+
+<!-- example: table/reference/atlas/plot_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  try {
+    data.plot().depth("score");
+  } catch (const pluss::Error& e) {
+    std::cout << "plot: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+plot: Atlas::plot().depth: atlas has no frames
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasPlotAccessor` API Reference](../../atlas_plot_accessor_api_reference): every
-  chart method on the accessor this call returns, each with a real rendered example.
-- [`DataFrame::plot`](../dataframe/plot.md): the single-frame delegate `frames(index)`
-  narrows down to, and the canonical documentation for `Studio`'s view/save mechanics.
-- [`Atlas::features`](features.md): narrow to specific features before plotting, if a chart
-  method doesn't take a feature selector of its own.
+- [`ts`](ts.md): time-series operations
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="notnull.html">

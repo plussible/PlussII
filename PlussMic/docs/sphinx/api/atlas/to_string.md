@@ -8,43 +8,54 @@
 ## Signature
 
 ```cpp
-std::string Atlas::to_string(const display::DisplayOptions& options = {}) const
+std::string pluss::table::Atlas::to_string(const display::DisplayOptions& options = {}) const
 ```
 
 ## What It Does
 
-Renders the atlas's summary as a `std::string`: a short list of facts that stays the same
-length however many frames the atlas stacks or however many columns they have — how deep it
-is, the range of cases and features per frame, whether the feature names are the same in
-every frame, a tally of the column kinds, and the depth labels. Same rendering `operator<<`
-and [`show(std::ostream&)`](show.md) write to a stream, minus the trailing newline those two
-append.
+Gives the atlas as text: a table of facts about it, namely the depth, the cases and features of each frame, the feature names, the types and the depth labels. `operator<<` writes the same text followed by a line break.
 
 ## Parameters
 
-**options** (`const display::DisplayOptions&`, optional)
-
-Rendering options shared with the rest of the display layer.
+| Parameter | Meaning |
+|---|---|
+| `options` | A `pluss::table::display::DisplayOptions`. It sets the look of the viewer window; the text of the facts is the same whatever it holds. |
 
 ## Returns
 
-`std::string`
-    The rendered atlas summary, without a trailing newline.
+A `std::string`.
 
-## Examples
+## Errors
 
-Example 1. Render an atlas to a string.
+None: an atlas declared without a value gives the text of an undefined atlas.
 
+## Practical Examples
+
+### Example 1
+
+The text of a two-date atlas.
+
+<!-- example: table/reference/atlas/to_string_1.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0}, pluss::table::Shelf(pluss::make_note({"jan"})));
+#include <pluss/pluss.h>
 
-std::cout << atlas.to_string();
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
@@ -52,54 +63,193 @@ Atlas
 ------------------------------------------------------------------------------------------------------------------------
 fact          | value
 ------------------------------------------------------------------------------------------------------------------------
-depth         | 1 frames
-cases         | 2 each
-features      | 1 each
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
 feature names | the same in every frame
-ptypes        | Series × 1
-depth labels  | Note: jan to jan
+ptypes        | Series × 4
+depth labels  | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `to_string()` is one byte shorter than the equivalent
-[`show(std::ostream&)`](show.md) capture — the missing trailing newline, same pattern as
-[`Archive::to_string`](../archive/to_string.md).
+### Example 2
 
+`operator<<` writes the same text followed by a line break.
+
+<!-- example: table/reference/atlas/to_string_2.cpp -->
 ```cpp
-auto f0 = pluss::table::DataFrame({
-    {"id", pluss::table::Shelf(pluss::make_series({1.0, 2.0}))},
-});
-auto atlas = pluss::table::Atlas({f0}, pluss::table::Shelf(pluss::make_note({"jan"})));
+#include <pluss/pluss.h>
 
-auto str = atlas.to_string();
-std::ostringstream oss;
-atlas.show(oss);
+#include <iostream>
+#include <sstream>
 
-std::cout << "to_string length: " << str.size() << "\n";
-std::cout << "show length: " << oss.str().size();
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::ostringstream text;
+  text << data;
+  std::cout << std::boolalpha << (text.str() == data.to_string() + "\n") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-to_string length: 683
-show length: 684
+true
+```
+<!-- /example -->
+
+### Example 3
+
+A labelled atlas.
+
+<!-- example: table/reference/atlas/to_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- This is a summary, not the frames: it never lists feature names or cases. To see a frame's
-  own table, print `atlas.frame(i)`; to browse them all, open the window with
-  [`show()`](show.md), which shows one frame at a time.
-- One byte shorter than [`show(std::ostream&)`](show.md)/`operator<<`'s output — see
-  Example 2.
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 3 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 6
+depth labels  | Note: mon to wed
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An atlas with no frames.
+
+<!-- example: table/reference/atlas/to_string_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 0 frames
+cases         | none
+features      | none
+feature names | none
+ptypes        | none
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+Options given explicitly: the default options give the same text.
+
+<!-- example: table/reference/atlas/to_string_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  pluss::table::display::DisplayOptions options;
+  std::cout << std::boolalpha << (data.to_string(options) == data.to_string()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 6
+
+An atlas declared without a value gives the text of an undefined atlas.
+
+<!-- example: table/reference/atlas/to_string_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+table::Atlas <undefined>
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::show`](show.md): the same rendering, written to a stream instead of returned as
-  a string — see that page for an important callout about the no-argument overload.
-- [`Archive::to_string`](../archive/to_string.md): the depth-stacked-catalog analog of this
-  method.
+- [`show`](show.md): write to a stream or open the viewer
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tl.html">

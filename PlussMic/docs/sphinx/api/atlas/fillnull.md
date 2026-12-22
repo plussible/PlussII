@@ -5,375 +5,351 @@
 
 [Back to Atlas API Reference](../../atlas_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Atlas Atlas::fillnull(double value) const
-
-Atlas Atlas::fillnull(std::string_view value) const
-
-Atlas Atlas::fillnull(const char* value) const
-
-Atlas Atlas::fillnull(const pluss::Timeline& value) const
-
-Atlas Atlas::fillnull(const pluss::Duration& value) const
+pluss::table::Atlas pluss::table::Atlas::fillnull(double value) const
+template <std::integral T> pluss::table::Atlas pluss::table::Atlas::fillnull(T value) const
+pluss::table::Atlas pluss::table::Atlas::fillnull(const pluss::mic::FillValue& value) const
+pluss::table::Atlas pluss::table::Atlas::fillnull(std::string_view value) const
+pluss::table::Atlas pluss::table::Atlas::fillnull(const char* value) const
+pluss::table::Atlas pluss::table::Atlas::fillnull(const pluss::Timeline& value) const
+pluss::table::Atlas pluss::table::Atlas::fillnull(const pluss::Duration& value) const
 ```
 
 ## What It Does
 
-Replaces every missing (`NULL`) cell and leaves everything else alone. The value you pass decides which features are filled: a number fills numeric features, a string fills text features, a `Timeline` fills timestamp features and a `Duration` fills duration features.
-
-A `NaN` or an infinity is a value, not a missing cell, so `fillnull` does not touch it; use `fillnan`, `fillposinf`, `fillneginf` or `fillinf` for those.
-
-`Atlas` applies the [`DataFrame`](../dataframe/fillnull.md) method to every frame in the stack and returns a new `Atlas` with the same depth.
+Replaces every missing value with a value, in each feature that can hold it: a number goes into numeric features, text into text features, a timeline value into time features and a duration into duration features. NaN and infinity are values, not missing cells, and are left alone.
 
 ## Parameters
 
-**value** (`double` / `std::string_view` / `const char*` / `const pluss::Timeline&` / `const pluss::Duration&`)
-
-    The replacement. Its C++ type selects which features are filled. A `Timeline` or `Duration` value must be a single value.
+| Parameter | Meaning |
+|---|---|
+| `value` | What goes into a missing shelf: a number (`double` or any integer), `std::string_view` or a string literal, `pluss::Timeline`, `pluss::Duration`, or a `pluss::mic::FillValue` holding one of them. A feature of another type is left as it is. |
 
 ## Returns
 
-`Atlas`
-    A stack of the same depth; every frame is filled.
+An `Atlas` of the same depth and features with the gaps filled.
 
-## Examples
+## Errors
 
-Example 1. Fill every missing number with `0.0`.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- `double`
+- integer
+- `FillValue`
+- `std::string_view`
+- string literal
+- `pluss::Timeline`
+- `pluss::Duration`
+- undefined atlas
+
+### Example 1
+
+A number (`double`) fills the numeric features.
+
+<!-- example: table/reference/atlas/fillnull_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillnull(0.0);
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 9.0, 9.0, 4.0, 2.0}), pluss::make_series({true, false, false, true, true}))}}),
+  });
+  std::cout << data.fillnull(0.5).frame(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-=================
-     | a     b
------------------
-0    |  1    10
-1    |  NaN  NaN
-2    |  inf  NaN
-3    | -inf  40
-4    |  0    50
-5    |  5    60
------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+============
+     | score
+------------
+0    | 0.5  
+1    | 9    
+2    | 4    
+3    | 0.5  
+4    | 5    
+------------
+[5 cs x 1 feat]
 ```
+<!-- /example -->
 
-Only the `NULL` at position 4 of `a` becomes `0`. The `NaN` and the infinities are values, not missing cells, so `fillnull` leaves them alone. The second frame has no value other than ordinary numbers, so nothing changes.
+### Example 2
 
-Example 2. `fillnull` never fills a NaN: the NaN positions are still NaN afterwards.
+A whole number fills them too.
 
+<!-- example: table/reference/atlas/fillnull_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillnull(0.0);
-auto nans = out.isnan();
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 9.0, 9.0, 4.0, 2.0}), pluss::make_series({true, false, false, true, true}))}}),
+  });
+  std::cout << data.fillnull(0).frame(0) << "\n";
+  return 0;
 }
-std::cout << "isnan\n";
-for (std::int64_t i = 0; i < nans.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << nans.frame(i) << "\n";
-}
-
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-=================
-     | a     b
------------------
-0    |  1    10
-1    |  NaN  NaN
-2    |  inf  NaN
-3    | -inf  40
-4    |  0    50
-5    |  5    60
------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
-isnan
-frame[0]
-===================
-     | a      b
--------------------
-0    | false  false
-1    | true   true
-2    | false  true
-3    | false  false
-4    | false  false
-5    | false  false
--------------------
-[6 cs x 2 feat]
-frame[1]
-===================
-     | a      b
--------------------
-0    | false  false
-1    | false  false
-2    | false  false
-3    | false  false
-4    | false  false
-5    | false  false
--------------------
-[6 cs x 2 feat]
+============
+     | score
+------------
+0    | 0    
+1    | 9    
+2    | 4    
+3    | 0    
+4    | 5    
+------------
+[5 cs x 1 feat]
 ```
+<!-- /example -->
 
-After `fillnull(0.0)` the `isnan` check still finds the same `NaN` cells. Filling `NaN` is the job of `fillnan`.
+### Example 3
 
-Example 3. Give each kind its own value by chaining the fills.
+A `pluss::mic::FillValue` holding a number.
 
+<!-- example: table/reference/atlas/fillnull_3.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 9.0, 9.0, 4.0, 2.0}), pluss::make_series({true, false, false, true, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::mic::FillValue(-1.0)).frame(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-=================
-     | a     b
------------------
-0    |  1     10
-1    | -1    -1
-2    |  100  -1
-3    | -100   40
-4    |  0     50
-5    |  5     60
------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+============
+     | score
+------------
+0    | -1   
+1    |  9   
+2    |  4   
+3    | -1   
+4    |  5   
+------------
+[5 cs x 1 feat]
 ```
+<!-- /example -->
 
-`NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100: every cell ends up an ordinary number with a value chosen for what it was.
+### Example 4
 
-Example 4. Fill missing text with a string (`std::string_view` / `const char*`).
+Text (`std::string_view`) fills the text features and leaves the numbers as they are.
 
+<!-- example: table/reference/atlas/fillnull_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto frame = DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Tema"}), pluss::make_series(std::vector<bool>{true, false, true}))}});
-auto x = Atlas(std::vector<DataFrame>{frame, frame});
+#include <iostream>
 
-auto out = x.fillnull("Unknown");
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Shelf(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(std::string_view("unknown")).frame(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-==============
-     | city
---------------
-0    | Accra
-1    | Unknown
-2    | Tema
---------------
-[3 cs x 1 feat]
-frame[1]
-==============
-     | city
---------------
-0    | Accra
-1    | Unknown
-2    | Tema
---------------
-[3 cs x 1 feat]
-```
-
-The empty entry at position 1 is marked missing, and the string fills it. A string only ever fills text features; numeric features are not touched by it.
-
-Example 5. Fill missing timestamps with a `Timeline` value.
-
-```cpp
-using namespace pluss::table;
-
-auto frame = DataFrame({{"opened", Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z", "2024-03-01T00:00:00Z"}), pluss::make_series(std::vector<bool>{true, false, true}))}});
-auto x = Atlas(std::vector<DataFrame>{frame, frame});
-
-auto out = x.fillnull(pluss::make_timeline({"2000-01-01T00:00:00Z"}));
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
-}
-```
-
-### Output
-
-```text
-frame[0]
-=================
-     | opened
------------------
-0    | 2024-01-01
-1    | 2000-01-01
-2    | 2024-03-01
------------------
-[3 cs x 1 feat]
-frame[1]
-=================
-     | opened
------------------
-0    | 2024-01-01
-1    | 2000-01-01
-2    | 2024-03-01
------------------
-[3 cs x 1 feat]
-```
-
-Position 1 is marked missing and takes the scalar `Timeline` value. A `Timeline` only fills timestamp features.
-
-Example 6. Fill missing durations with a `Duration` value.
-
-```cpp
-using namespace pluss::table;
-
-auto frame = DataFrame({{"elapsed", Shelf(pluss::duration::nanos({1'000'000'000LL, 2'000'000'000LL, 3'000'000'000LL}), pluss::make_series(std::vector<bool>{true, false, true}))}});
-auto x = Atlas(std::vector<DataFrame>{frame, frame});
-
-auto out = x.fillnull(pluss::duration::nanos(9));
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
-}
-```
-
-### Output
-
-```text
-frame[0]
 =====================
-     | elapsed
+     | city     score
 ---------------------
-0    | PT1S
-1    | PT0.000000009S
-2    | PT3S
+0    | Accra    3    
+1    | unknown  NULL 
+2    | Ho       4    
 ---------------------
-[3 cs x 1 feat]
-frame[1]
-=====================
-     | elapsed
----------------------
-0    | PT1S
-1    | PT0.000000009S
-2    | PT3S
----------------------
-[3 cs x 1 feat]
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+A string literal reads as text.
+
+<!-- example: table/reference/atlas/fillnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Shelf(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull("unknown").frame(0) << "\n";
+  return 0;
+}
 ```
 
-Position 1 is marked missing and takes the scalar `Duration` value. A `Duration` only fills duration features.
+Output
 
-## Notes
+```text
+=====================
+     | city     score
+---------------------
+0    | Accra    3    
+1    | unknown  NULL 
+2    | Ho       4    
+---------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
 
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the first frame is built from the six-row data and the second frame from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 6
+
+A `pluss::Timeline` fills the time features.
+
+<!-- example: table/reference/atlas/fillnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z", "2025-03-01T00:00:00Z"}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::make_timeline({"2000-01-01T00:00:00Z"})).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | when      
+-----------------
+0    | 2025-01-01
+1    | 2000-01-01
+2    | 2025-03-01
+-----------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 7
+
+A `pluss::Duration` fills the duration features.
+
+<!-- example: table/reference/atlas/fillnull_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"took", Shelf(pluss::duration::seconds(std::vector<std::int64_t>{30, 0, 90}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::duration::seconds(std::vector<std::int64_t>{60})).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==============
+     | took   
+--------------
+0    | PT30S  
+1    | PT1M   
+2    | PT1M30S
+--------------
+[3 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/fillnull_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.fillnull(0.0).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::isnull`](isnull.md)
-- [`Atlas::dropnull`](dropnull.md)
-- [`Atlas::fillnan`](fillnan.md)
-- [`Atlas::fillinf`](fillinf.md)
-- [`Atlas::fillinvalid`](fillinvalid.md)
-- [`DataFrame::fillnull`](../dataframe/fillnull.md): the one-dimensional rule this type delegates to.
+- [`dropnull`](dropnull.md): remove the cases with gaps
+- [`isnull`](isnull.md): mark the gaps
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillneginf.html">

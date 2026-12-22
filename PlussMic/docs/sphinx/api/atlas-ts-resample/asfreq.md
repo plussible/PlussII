@@ -8,105 +8,220 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTsResampler::asfreq(std::optional<double> fill_value = std::nullopt) const
+pluss::table::Atlas pluss::table::AtlasTsResampler::asfreq(std::optional<double> fill_value = std::nullopt) const
 ```
 
 ## What It Does
 
-Reindexes each frame's original (unaggregated) rows onto that frame's own regular
-grid produced by [`AtlasTsAccessor::resample()`](../atlas-ts/resample.md), using
-exact tick matching — a grid tick keeps its source value only if that frame has a
-source observation landing on that exact tick; otherwise it's `NULL` — the same
-transform [`DataFrameTsResampler::asfreq`](../dataframe-ts-resample/asfreq.md)
-applies to a single frame's resampler, broadcast across every frame the parent
-[`resample()`](../atlas-ts/resample.md) call was bound to. This is unlike
-[`mean()`](mean.md)/[`sum()`](sum.md)/etc., which aggregate every observation
-*within* each bucket.
-
-If `fill_value` is supplied, every grid tick (in every frame) that did **not** get
-an exact match is replaced by that single constant instead of `NULL`.
+Puts the cases on a regular calendar and leaves a period without a case empty, or fills it with one value. Records are not combined: the value of each period is the case that falls on it.
 
 ## Parameters
 
-**fill_value** (`std::optional<double>`, default `std::nullopt`)
-
-A constant substituted for every non-exact-match grid tick, in every frame.
-Leave as `std::nullopt` to keep those ticks `NULL`.
+| Parameter | Meaning |
+|---|---|
+| `fill_value` | What goes into a period with no case; without it the period is missing. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with one row per tick
-    in each frame's regular grid, only exact matches (or the supplied `fill_value`)
-    populated.
+An `Atlas` on the regular calendar, in every frame.
 
-## Examples
+## Errors
 
-Example 1. Reindex two frames' 3-point series onto their own daily grids.
+Raises `pluss::Error` when the frequency text is empty or the step is not positive (when `resample` is called), when a feature has no time labels, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Daily periods, where a day without cases is filled.
+
+<!-- example: table/reference/atlas_ts_resampler/asfreq_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame(
-    {{"value", Shelf(pluss::make_series({100.0, 102.0, 110.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-auto q2 = DataFrame(
-    {{"value", Shelf(pluss::make_series({200.0, 204.0, 220.0}))}},
-    Shelf(pluss::make_timeline({
-        "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-05T00:00:00Z"})));
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.ts().resample("D").asfreq();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D").asfreq().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==================
-           | value
+           | price
 ------------------
-2024-01-01 | 100  
-2024-01-02 | 102  
+2024-01-01 | 1    
+2024-01-02 | 3    
 2024-01-03 | NULL 
-2024-01-04 | NULL 
-2024-01-05 | 110  
+2024-01-04 | 5    
 ------------------
-[5 cs x 1 feat]
-==================
-           | value
-------------------
-2024-01-01 | 200  
-2024-01-02 | 204  
-2024-01-03 | NULL 
-2024-01-04 | NULL 
-2024-01-05 | 220  
-------------------
-[5 cs x 1 feat]
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Two-day periods.
+
+<!-- example: table/reference/atlas_ts_resampler/asfreq_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D", 2).asfreq().frame(0) << "\n";
+  return 0;
+}
 ```
 
-Each frame's `2024-01-03`/`2024-01-04` ticks have no source observation, within
-that frame, landing exactly on them — so they're `NULL`, independently in both
-frames.
+Output
 
-## Notes
+```text
+==================
+           | price
+------------------
+2024-01-01 | 1    
+2024-01-03 | NULL 
+------------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
 
-- `asfreq()` is a thin wrapper over `align_to` with exact tick matching — see
-  [`DataFrameTsResampler::asfreq`](../dataframe-ts-resample/asfreq.md) for the full
-  tick-matching contract.
-- Unlike [`ffill()`](ffill.md)/[`bfill()`](bfill.md)/[`nearest()`](nearest.md),
-  `asfreq()` never borrows a neighboring observation's value.
-- Each frame is reindexed independently, from that frame's own observations only.
+### Example 3
+
+Each frame is resampled on its own.
+
+<!-- example: table/reference/atlas_ts_resampler/asfreq_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D").asfreq().frame(1) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+           | price
+------------------
+2024-01-01 | 10   
+2024-01-02 | 30   
+2024-01-03 | NULL 
+2024-01-04 | 50   
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 4
+
+Fill the empty periods with a value.
+
+<!-- example: table/reference/atlas_ts_resampler/asfreq_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"price", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+      DataFrame({{"price", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))}}, Shelf(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-01-01T12:00:00Z", "2024-01-02T00:00:00Z", "2024-01-02T12:00:00Z", "2024-01-04T00:00:00Z", "2024-01-04T12:00:00Z"}))),
+  });
+  std::cout << data.ts().resample("D").asfreq(0.0).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+==================
+           | price
+------------------
+2024-01-01 | 1    
+2024-01-02 | 3    
+2024-01-03 | 0    
+2024-01-04 | 5    
+------------------
+[4 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_ts_resampler/asfreq_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.ts().resample("D").asfreq().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "asfreq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+asfreq: Atlas::ts: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTsResampler::asfreq`](../dataframe-ts-resample/asfreq.md): the
-  single-frame operation this method broadcasts across the stack.
-- [`AtlasTsResampler::ffill`](ffill.md), [`AtlasTsResampler::bfill`](bfill.md),
-  [`AtlasTsResampler::nearest`](nearest.md): the other reindex modes.
-- [`AtlasTsAccessor::resample`](../atlas-ts/resample.md): the entry point that
-  produces this accessor.
+- [`mean`](mean.md): another way to combine
+- [`sum`](sum.md): another way to combine
+- [`min`](min.md): another way to combine
+- [`max`](max.md): another way to combine
+- [`first`](first.md): another way to combine
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="bfill.html">

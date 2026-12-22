@@ -8,226 +8,204 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::dropinvalid() const
+pluss::table::Atlas pluss::table::Atlas::dropinvalid() const
 ```
 
 ## What It Does
 
-Removes every row that is `NULL`, `NaN` or an infinity and returns the rest, in their original order. Nothing is repaired or replaced: the offending rows are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropinvalid()` does to each kind of cell:
-
-| A cell holding | After `dropinvalid()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | removed |
-| `+inf` | removed |
-| `-inf` | removed |
-| `NULL` (missing) | removed |
-
-`Atlas` applies the one-dimensional rule through [`DataFrame`](../dataframe/dropinvalid.md), but a drop has to keep the stack a strict cube (every frame the same height). So the decision is made across the whole stack: a row is removed from **every** frame when **any** frame holds the targeted kind anywhere in that row.
+Removes, from every frame, the cases where any feature holds a missing value, a NaN or an infinity.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A stack of the same depth. A row is removed from **every** frame when **any** frame holds the targeted kind anywhere in that row, so the frames keep the same number of rows and stay aligned row by row (an `Atlas` is a strict cube).
+An `Atlas` of the same depth; each frame is shortened on its own.
 
-## Examples
+## Errors
 
-Example 1. Remove the rows that hold a NULL, a NaN or an infinity.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove the cases that hold a missing value, a NaN or an infinity, in each date separately.
+
+<!-- example: table/reference/atlas/dropinvalid_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.dropinvalid();
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Shelf(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.dropinvalid().frame(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-=================
-     | a     b
------------------
-0    | 1     10
-5    | 5     60
------------------
-[2 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-5    | 6     60
------------------
-[2 cs x 2 feat]
-```
-
-A row goes when **any** of its features holds the targeted kind: rows 1, 2, 3, 4 are removed and rows 0, 5 remain, in their original order. The second frame has no flagged cell of its own, but it loses the same rows: an `Atlas` is a strict cube, so every frame must keep the same number of rows and the drop is decided across the whole stack.
-
-Example 2. One call instead of three: the result is the same as chaining the three single-kind drops.
-
-```cpp
-using namespace pluss::table;
-
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
-
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
-
-auto chained = x.dropnull().dropnan().dropinf();
-auto at_once = x.dropinvalid();
-std::cout << "dropnull().dropnan().dropinf()\n";
-for (std::int64_t i = 0; i < chained.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << chained.frame(i) << "\n";
-}
-std::cout << "dropinvalid\n";
-for (std::int64_t i = 0; i < at_once.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << at_once.frame(i) << "\n";
-}
-
-```
-
-### Output
-
-```text
-dropnull().dropnan().dropinf()
-frame[0]
-=================
-     | a     b
------------------
-0    | 1     10
------------------
+====================
+     | score  visits
+--------------------
+3    | 3      40    
+--------------------
 [1 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
------------------
-[1 cs x 2 feat]
-dropinvalid
-frame[0]
-=================
-     | a     b
------------------
-0    | 1     10
-5    | 5     60
------------------
-[2 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-5    | 6     60
------------------
-[2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`dropinvalid()` is the catch-all. Chaining the three single-kind drops removes the same cells, but it makes three passes over the data and has to be written out each time; the printed results above are identical.
+### Example 2
 
-Example 3. Data with nothing to remove comes back unchanged.
+A date with nothing to remove is returned as it was.
 
+<!-- example: table/reference/atlas/dropinvalid_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto frame = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+#include <iostream>
 
-auto out = x.dropinvalid();
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.dropinvalid().frame(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+====================
+     | score  visits
+--------------------
+0    | 3      10    
+1    | 1      20    
+2    | 4      30    
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The depth does not change, even when a date loses every case.
+
+<!-- example: table/reference/atlas/dropinvalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropinvalid().depth() << "\n";
+  return 0;
+}
 ```
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+Output
 
-## Notes
+```text
+1
+```
+<!-- /example -->
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- An `Atlas` requires every frame to have the same number of rows, so a drop cannot shorten one frame on its own. Row `r` goes from all frames when any frame has a flagged cell in row `r`; the frames stay aligned.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 4
+
+A feature that is text never causes a drop.
+
+<!-- example: table/reference/atlas/dropinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.dropinvalid().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+===================
+     | city   score
+-------------------
+0    | Accra  1    
+1    | Tema   2    
+-------------------
+[2 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/dropinvalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.dropinvalid().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::invalid`](invalid.md)
-- [`Atlas::fillinvalid`](fillinvalid.md)
-- [`Atlas::dropnull`](dropnull.md)
-- [`Atlas::dropnan`](dropnan.md)
-- [`Atlas::dropinf`](dropinf.md)
-- [`DataFrame::dropinvalid`](../dataframe/dropinvalid.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropinf.html">

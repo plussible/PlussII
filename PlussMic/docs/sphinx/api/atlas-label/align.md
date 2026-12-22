@@ -8,108 +8,245 @@
 ## Signature
 
 ```cpp
-Atlas AtlasLabelAccessor::align(const Shelf& labels) const
+pluss::table::Atlas pluss::table::AtlasLabelAccessor::align(const pluss::table::Shelf& labels) const
 ```
 
 ## What It Does
 
-Returns a copy of the bound atlas whose frames are reordered (and subset) to match
-`labels` exactly — the accessor form of
-[`Atlas::align_depth`](../atlas/align_depth.md), which it delegates to internally.
-Frames whose depth label doesn't appear in `labels` are dropped from the result.
-
-```{important} Throws on a target label with no match — does not fill with NULL
-Unlike [`Shelf::align`](../shelf/align.md) or
-[`ShelfLabelAccessor::align`](../shelf-label/align.md), which fill unmatched target
-positions with NULL, `AtlasLabelAccessor::align` (via
-[`Atlas::align_depth`](../atlas/align_depth.md)) **throws** if `labels` contains a value
-that isn't one of the atlas's current depth labels. There is no depth-axis equivalent of
-"a row of nulls" — every depth position must correspond to a real frame.
-```
+Reorders (and narrows or widens) the atlas so that frame `i` of the result is the frame that carries `labels[i]` now. Every label is matched by value against the labels the atlas has, so the result follows the order you give. A label listed twice repeats its frame.
 
 ## Parameters
 
-**labels** (`const Shelf&`)
-
-The target depth-label order. Every value in `labels` must already exist among the
-atlas's current depth labels.
+| Parameter | Meaning |
+|---|---|
+| `labels` | The labels, in the order wanted; text-like. |
 
 ## Returns
 
-`Atlas`
-    A new atlas containing exactly the frames named in `labels`, in that order.
+An `Atlas` with `labels` as its labels.
 
-## Examples
+## Errors
 
-Example 1. Reorder and subset a 3-frame atlas down to 2, in a new order.
+Raises `pluss::Error` when the atlas has no labels, when the labels are undefined, when a label is not found, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Put the days in a chosen order.
+
+<!-- example: table/reference/atlas_label/align_1.cpp -->
 ```cpp
-auto q1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto q3 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({95.0, 130.0}))},
-});
-auto atlas = pluss::table::Atlas({q1, q2, q3}, pluss::table::Shelf(pluss::make_note({"jan", "feb", "mar"})));
+#include <pluss/pluss.h>
 
-auto aligned = atlas.label().align(pluss::table::Shelf(pluss::make_note({"mar", "jan"})));
-std::cout << aligned.label().values() << "\n";
-std::cout << "depth: " << aligned.depth();
-```
+#include <iostream>
 
-### Output
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-```text
-0  mar
-1  jan
-ptype: Note
-
-depth: 2
-```
-
-Example 2. A target label absent from the current depth labels throws immediately.
-
-```cpp
-auto q1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto atlas = pluss::table::Atlas({q1, q2}, pluss::table::Shelf(pluss::make_note({"jan", "feb"})));
-
-try {
-    auto aligned = atlas.label().align(pluss::table::Shelf(pluss::make_note({"jan", "dec"})));
-} catch (const pluss::Error& e) {
-    std::cout << "threw: " << e.message();
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().align(Shelf(pluss::make_note({"wed", "mon", "tue"}))).label().values() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-threw: Atlas::align_depth: label not found 'dec'
+0  wed
+1  mon
+2  tue
+ptype: Note
+```
+<!-- /example -->
+
+### Example 2
+
+Keep only some days.
+
+<!-- example: table/reference/atlas_label/align_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().align(Shelf(pluss::make_note({"tue"}))).depth() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Read the important callout above before relying on this for a partial/outer alignment
-  — it subsets down to exactly `labels`, and throws rather than padding with NULL for
-  anything `labels` names that doesn't already exist.
-- Directly delegates to [`Atlas::align_depth`](../atlas/align_depth.md); see that page
-  for the exact throw wording.
+```text
+1
+```
+<!-- /example -->
+
+### Example 3
+
+A label listed twice repeats its frame.
+
+<!-- example: table/reference/atlas_label/align_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().align(Shelf(pluss::make_note({"mon", "mon"}))).depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a label the atlas does not have.
+
+<!-- example: table/reference/atlas_label/align_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  try {
+    std::cout << data.label().align(Shelf(pluss::make_note({"sun"}))).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "align: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+align: Atlas::align_depth: label not found 'sun'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the atlas has no labels.
+
+<!-- example: table/reference/atlas_label/align_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.label().align(Shelf(pluss::make_note({"mon"}))).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "align: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+align: Atlas::align_depth: current atlas has no depth labels
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_label/align_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::Shelf;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.label().align(Shelf(pluss::make_note({"mon"}))).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "align: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+align: Atlas::label: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::align_depth`](../atlas/align_depth.md): the underlying `Atlas` method this
-  accessor wraps.
-- [`AtlasLabelAccessor::sort`](sort.md): reorder frames into sorted order instead of a
-  specific target order.
-- [`AtlasLabelAccessor::find`](find.md): look up label positions without reordering or
-  throwing on a miss.
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="diff.html">

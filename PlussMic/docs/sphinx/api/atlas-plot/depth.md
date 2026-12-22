@@ -5,123 +5,316 @@
 
 [Back to AtlasPlotAccessor API Reference](../../atlas_plot_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-pluss::pl::Studio AtlasPlotAccessor::depth(std::string_view feature) const
-pluss::pl::Studio AtlasPlotAccessor::depth(std::string_view feature, const AtlasDepthPlotOptions& options) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::depth(std::string_view feature) const
+pluss::pl::Studio pluss::table::AtlasPlotAccessor::depth(std::string_view feature, const AtlasDepthPlotOptions& options) const
 ```
 
 ## What It Does
 
-Reduces `feature` to a single scalar per frame (statistic `options.center`, default
-`Mean`) and plots that scalar against depth position — one point per frame in the
-stack, connected into a line, with the x-axis being each frame's depth (its position,
-or `depth_labels()`'s value if set). Optionally also computes `options.lower`/`upper`
-statistics (default `Min`/`Max`) per frame and draws them as a shaded band around the
-center line.
-
-```{important} Returns a Studio, not printable output
-Like every method on `AtlasPlotAccessor`, this builds and returns a `pluss::pl::Studio` —
-call `.show()`/`.to_svg()`/`.save_svg(path)`/etc. to view or persist it; `std::cout << chart` does
-not compile.
-```
+Reduces one feature to a single number for each frame and draws those numbers against depth: one point for each frame, joined into a line, with a band between a lower and an upper statistic around it.
 
 ## Parameters
 
-**feature** (`std::string_view`)
+| Parameter | Meaning |
+|---|---|
+| `feature` | The feature to reduce. |
+| `options` | An `AtlasDepthPlotOptions`; its fields are listed below. |
 
-The numeric feature to reduce and plot, one value per frame.
+### AtlasDepthPlotOptions fields
 
-**options** (`const AtlasDepthPlotOptions&`)
-
-`center` (`AtlasDepthStatistic`, default `Mean`) is the line's own statistic;
-`lower`/`upper` (`std::optional<AtlasDepthStatistic>`, default `Min`/`Max`) are
-the band edges — set either to `std::nullopt` to omit that band edge entirely;
-`show_grid` (default `true`); `center_trace_width`/`band_trace_width` control
-line thickness. `AtlasDepthStatistic` has four values: `Mean`, `Median`, `Min`,
-`Max`.
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `center` | `AtlasDepthStatistic` | `Mean` | The statistic drawn as the line: `Mean`, `Median`, `Min` or `Max`. |
+| `lower` | `std::optional<AtlasDepthStatistic>` | `Min` | The lower edge of the band; empty draws no band. |
+| `upper` | `std::optional<AtlasDepthStatistic>` | `Max` | The upper edge of the band; empty draws no band. |
+| `show_grid` | `bool` | `true` | Whether grid lines are drawn. |
+| `center_trace_width` | `float` | `1.5` | Width of the centre line. |
+| `band_trace_width` | `float` | `1.0` | Width of the band edges. |
 
 ## Returns
 
-`pluss::pl::Studio`
-    A figure with one 2D pane: a center line (one point per frame) plus an optional
-    shaded min/max band.
+A `pluss::pl::Studio`: call `save_pdf`, `save_svg` or `show` on it; it cannot be printed with `<<`.
 
-## Examples
+## Errors
 
-Example 1. Plot a feature's per-frame mean, with its default min/max band, across a
-5-frame atlas.
+Raises `pluss::Error` when a feature named is not in the atlas (the message names the closest feature and lists the features there are), when the atlas has no frames, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The mean of a feature at each depth, with a min-to-max band.
+
+<!-- example: table/reference/atlas_plot/depth_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-    }));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  data.plot().depth("a").save_svg("depth.svg");
+  std::cout << "saved depth.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-auto chart = atlas.plot().depth("temp_c");
-chart.show();
 ```
+
+Output
+
+```text
+saved depth.svg
+```
+<!-- /example -->
 
 ![Output of Example 1](img/depth-1.svg)
 
-Each frame's `temp_c` values are `{18, 19, 20, 21, 22}` shifted up by that frame's
-index, so the center line (mean) is a straight `20, 21, 22, 23, 24` across the five
-"dayN" depth positions, with the shaded band spanning each frame's own min (`18`
-through `22`) to max (`22` through `26`).
+### Example 2
 
-Example 2. Setting `lower`/`upper` to `std::nullopt` and `center` to `Median` draws only the
-median line, with no band.
+The depth labels name the points.
 
+<!-- example: table/reference/atlas_plot/depth_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-std::vector<DataFrame> frames;
-for (int i = 0; i < 5; ++i) {
-    double base = static_cast<double>(i);
-    frames.push_back(DataFrame({
-        {"temp_c", Shelf(pluss::make_series({18.0 + base, 19.0 + base, 20.0 + base, 21.0 + base, 22.0 + base}))},
-    }));
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  data.plot().depth("a").save_svg("labelled.svg");
+  std::cout << "saved labelled.svg\n";
+  return 0;
 }
-auto atlas = Atlas(frames, Shelf(pluss::make_note({"day1", "day2", "day3", "day4", "day5"})));
-
-AtlasDepthPlotOptions options;
-options.center = AtlasDepthStatistic::Median;
-options.lower = std::nullopt;
-options.upper = std::nullopt;
-auto chart = atlas.plot().depth("temp_c", options);
-chart.show();
 ```
+
+Output
+
+```text
+saved labelled.svg
+```
+<!-- /example -->
 
 ![Output of Example 2](img/depth-2.svg)
 
-With five values per frame (an odd count), the median equals the mean here, so the line traces
-the same `20, 21, 22, 23, 24` path as Example 1 — but with no shaded band, since both edges were
-explicitly omitted.
+### Example 3
 
-## Notes
+The median as the centre line.
 
-- `feature` is reduced independently within each selected frame — the band and
-  center line never mix values across frames.
-- Set `options.lower`/`options.upper` to `std::nullopt` to draw just the center line,
-  with no band — see Example 2.
-- `options.depth_axis` (shared with [`surface()`](surface.md)/[`cloud3()`](cloud3.md)/
-  etc.) controls which frames are included and in what order.
+<!-- example: table/reference/atlas_plot/depth_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasDepthPlotOptions options;
+  options.center = pluss::table::AtlasDepthStatistic::Median;
+  data.plot().depth("a", options).save_svg("median.svg");
+  std::cout << "saved median.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved median.svg
+```
+<!-- /example -->
+
+![Output of Example 3](img/depth-3.svg)
+
+### Example 4
+
+No band: leave `lower` and `upper` empty.
+
+<!-- example: table/reference/atlas_plot/depth_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasDepthPlotOptions options;
+  options.lower = std::nullopt;
+  options.upper = std::nullopt;
+  data.plot().depth("a", options).save_svg("noband.svg");
+  std::cout << "saved noband.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved noband.svg
+```
+<!-- /example -->
+
+![Output of Example 4](img/depth-4.svg)
+
+### Example 5
+
+Other statistics for the band, and style.
+
+<!-- example: table/reference/atlas_plot/depth_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  pluss::table::AtlasDepthPlotOptions options;
+  options.lower = pluss::table::AtlasDepthStatistic::Median;
+  options.upper = pluss::table::AtlasDepthStatistic::Max;
+  options.show_grid = false;
+  options.center_trace_width = 3.0F;
+  data.plot().depth("a", options).save_svg("styled.svg");
+  std::cout << "saved styled.svg\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+saved styled.svg
+```
+<!-- /example -->
+
+![Output of Example 5](img/depth-5.svg)
+
+### Example 6
+
+An error: a feature that is not there.
+
+<!-- example: table/reference/atlas_plot/depth_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"a", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}, {"b", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"c", Shelf(pluss::make_series({1.0, 4.0, 9.0, 16.0, 25.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({2.0, 7.0, 1.0, 8.0, 2.0}))}, {"b", Shelf(pluss::make_series({5.0, 5.0, 6.0, 1.0, 4.0}))}, {"c", Shelf(pluss::make_series({2.0, 3.0, 5.0, 7.0, 11.0}))}}),
+      DataFrame({{"a", Shelf(pluss::make_series({6.0, 2.0, 8.0, 3.0, 1.0}))}, {"b", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0}))}, {"c", Shelf(pluss::make_series({3.0, 1.0, 4.0, 1.0, 5.0}))}}),
+  });
+  try {
+    data.plot().depth("price").save_svg("missing.svg");
+    std::cout << "saved missing.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+depth: Atlas::plot().depth: missing feature 'price'
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an atlas declared without a value cannot be drawn.
+
+<!-- example: table/reference/atlas_plot/depth_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <pluss/pl.h>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    data.plot().depth("a").save_svg("depth.svg");
+    std::cout << "saved depth.svg\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+depth: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasPlotAccessor::depth_compare`](depth_compare.md): the same per-frame
-  reduction, overlaid for several features on one chart instead of a single
-  feature's band.
-- [`AtlasPlotAccessor::depth_rolling`](depth_rolling.md): the same reduced series,
-  smoothed with a rolling average across depth.
-- [`Atlas::plot`](../atlas/plot.md): how to enter this accessor.
+- [`frames`](frames.md): another plot
+- [`depth_compare`](depth_compare.md): another plot
+- [`depth_facet`](depth_facet.md): another plot
+- [`depth_rolling`](depth_rolling.md): another plot
+- [`surface`](surface.md): another plot
+- [`wireframe`](wireframe.md): another plot
+- [`cloud3`](cloud3.md): another plot
+- [`triplot`](triplot.md): another plot
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="cloud3.html">

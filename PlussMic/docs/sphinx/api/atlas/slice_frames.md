@@ -8,108 +8,209 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::slice_frames(std::int64_t start, std::int64_t stop) const
+pluss::table::Atlas pluss::table::Atlas::slice_frames(std::int64_t start, std::int64_t stop) const
 ```
 
 ## What It Does
 
-Returns a new atlas containing the contiguous half-open depth range `[start, stop)` — the
-`Atlas` analog of [`Archive::slice_depth`](../archive/slice_depth.md). Supports
-negative indices for both `start` and `stop`, and clamps out-of-range bounds
-rather than throwing.
+Keeps the frames from `start` up to but not including `stop`. Negative bounds count from the end, bounds beyond the stack are held to its edge, and a stop before the start gives an atlas with no frames. The depth labels of the kept frames come with them.
 
 ## Parameters
 
-**start** (`std::int64_t`)
-
-Inclusive starting depth-index. Negative values count from the end.
-
-**stop** (`std::int64_t`)
-
-Exclusive ending depth-index. Negative values count from the end.
+| Parameter | Meaning |
+|---|---|
+| `start` | The first frame kept; negative counts from the end. |
+| `stop` | Where to stop, not included; negative counts from the end. |
 
 ## Returns
 
-`Atlas`
-    A new atlas containing frames `[start, stop)`.
+An `Atlas` with the frames kept.
 
-## Examples
+## Errors
 
-Example 1. Slice a middle range of frames.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The middle frame.
+
+<!-- example: table/reference/atlas/slice_frames_1.cpp -->
 ```cpp
-std::vector<pluss::table::DataFrame> frames;
-for (int i = 0; i < 5; ++i) {
-  frames.push_back(pluss::table::DataFrame({
-      {"id", pluss::table::Shelf(pluss::make_series({double(i)}))},
-  }));
-}
-auto atlas = pluss::table::Atlas(frames);
+#include <pluss/pluss.h>
 
-auto out = atlas.slice_frames(1, 4);
-std::cout << "depth: " << out.depth() << "\n";
-std::cout << out.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice_frames(1, 2) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth: 3
-===========
-     | id  
------------
-0    | 1   
------------
-[1 cs x 1 feat]
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 1 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 2
+depth labels  | Note: tue to tue
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Negative `start`/`stop` count from the end, same convention as
-[`dloc()`](dloc.md)'s negative indexing.
+### Example 2
 
+Negative bounds count from the end.
+
+<!-- example: table/reference/atlas/slice_frames_2.cpp -->
 ```cpp
-std::vector<pluss::table::DataFrame> frames;
-for (int i = 0; i < 5; ++i) {
-  frames.push_back(pluss::table::DataFrame({
-      {"id", pluss::table::Shelf(pluss::make_series({double(i)}))},
-  }));
-}
-auto atlas = pluss::table::Atlas(frames);
+#include <pluss/pluss.h>
 
-auto out = atlas.slice_frames(-3, -1);
-std::cout << "depth: " << out.depth() << "\n";
-std::cout << out.dloc(0);
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice_frames(-2, -1).label().values() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth: 2
-===========
-     | id  
------------
-0    | 2   
------------
-[1 cs x 1 feat]
+0  tue
+ptype: Note
+```
+<!-- /example -->
+
+### Example 3
+
+Bounds beyond the stack are held to its edge.
+
+<!-- example: table/reference/atlas/slice_frames_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice_frames(1, 99).depth() << "\n";
+  return 0;
+}
 ```
 
-`slice_frames(-3, -1)` on a 5-frame atlas is equivalent to `slice_frames(2, 4)` — depths
-`2` and `3`.
+Output
 
-## Notes
+```text
+2
+```
+<!-- /example -->
 
-- `stop` is exclusive.
-- Both `start` and `stop` support negative indexing, and both clamp into range rather than
-  throwing on an out-of-bounds value.
-- Returns a new `Atlas`; the receiver is unmodified.
+### Example 4
+
+A stop before the start gives an atlas with no frames.
+
+<!-- example: table/reference/atlas/slice_frames_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice_frames(2, 1).depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/slice_frames_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.slice_frames(0, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "slice_frames: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice_frames: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::head`](head.md) / [`Atlas::tail`](tail.md): fixed-count selections from either
-  end, instead of an arbitrary range.
-- [`Atlas::dloc`](dloc.md): the single-frame equivalent with the same negative-indexing
-  convention.
-- [`Archive::slice_depth`](../archive/slice_depth.md): the depth-stacked-catalog analog of
-  this method.
+- [`head`](head.md): the first frames
+- [`tail`](tail.md): the last frames
+- [`dloc`](dloc.md): one frame by position
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="show.html">

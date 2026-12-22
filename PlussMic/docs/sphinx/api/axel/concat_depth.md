@@ -13,7 +13,7 @@ pluss::scribble::Axel pluss::scribble::Axel::concat_depth(const pluss::scribble:
 
 ## What It Does
 
-Joins two axels end to end: the registries of the second follow those of the first. Labels are joined too; when only one of the axels is labelled, the result has none.
+Joins two axels end to end: the registries of the second follow those of the first. Labels are joined too; both axels carry labels or neither does. An axel with no registries takes the labels of the other.
 
 ## Parameters
 
@@ -27,7 +27,7 @@ An `Axel` of the depth of both together.
 
 ## Errors
 
-Raises `pluss::Error` when an axel was declared without a value.
+Raises `pluss::Error` when only one of the axels has depth labels (label both, or remove them with `label().reset()`), and when an axel was declared without a value.
 
 ## Practical Examples
 
@@ -137,7 +137,7 @@ Output
 
 ### Example 4
 
-Only one of the axels is labelled: the result has no labels.
+An error: only one of the axels is labelled, so the labels cannot be joined.
 
 <!-- example: scribble/reference/axel/concat_depth_4.cpp -->
 ```cpp
@@ -157,7 +157,11 @@ int main() {
   },
       Slot(pluss::make_note({"mon", "tue", "wed"})));
   const auto plain = Axel({Registry({{"score", Slot(pluss::make_series({1.0}))}})});
-  std::cout << std::boolalpha << (data.concat_depth(plain).label().has()) << "\n";
+  try {
+    std::cout << data.concat_depth(plain).depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "concat_depth: " << e.message() << "\n";
+  }
   return 0;
 }
 ```
@@ -165,7 +169,7 @@ int main() {
 Output
 
 ```text
-false
+concat_depth: Axel::concat_depth: only one of the axels has depth labels; label both (label().set or label().range()) or remove them from the one that has them (label().reset())
 ```
 <!-- /example -->
 

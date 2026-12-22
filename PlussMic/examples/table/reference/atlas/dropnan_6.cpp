@@ -1,0 +1,15 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropnan({}, true).frame(0) << "\n";
+  return 0;
+}

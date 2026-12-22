@@ -8,142 +8,203 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::isnat() const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::isnat() const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with a
-boolean `Series` flagging whether the row is `NaT` (missing timestamp) — the same
-transform [`DataFrame::tl().isnat()`](../dataframe-timeline/isnat.md) applies to a single
-frame, broadcast across the whole `Atlas` via
-[`map_frames()`](../atlas/map_frames.md).
-
-```{important} isnat()'s own output is never masked to NULL — same as the single-frame method
-Like [`DataFrameTimelineAccessor::isnat`](../dataframe-timeline/isnat.md), this is one of
-the few `.tl()` methods whose result is never itself displayed as `"NULL"`: the whole
-point of the method is to answer "is this row missing," so the `NaT` row reports `true`,
-not `NULL`. Nearly every other calendar-field method on this accessor shows `"NULL"` for
-a `NaT` row instead.
-```
+Flags the timestamps that are missing ("not a time"): true where one is missing, false where it is present.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature replaced by a `Bool` Series: `true` where the row is `NaT`, `false`
-    otherwise.
+An `Atlas` of true and false in every feature.
 
-## Examples
+## Errors
 
-Example 1. Flag `NaT` rows across a two-frame stack where only one frame has any.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: table/reference/atlas_timeline/isnat_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto valid_tl = pluss::make_timeline({
-    "2024-01-31T09:15:30Z",
-    "2024-02-29T23:45:00Z",
-    "2024-06-15T12:00:00Z",
-});
-auto ticks = DataFrame({{"ts", Shelf(valid_tl)}})
-                 .tl().epoch().features("ts").as_series().host<std::int64_t>();
-ticks[2] = pluss::codeh::Timeline::kNaT;
-std::vector<std::int64_t> sizes{(std::int64_t)ticks.size()};
-auto tl_with_nat = pluss::timeline::from_epoch(
-    ticks,
-    sizes);
+#include <iostream>
 
-auto q1 = DataFrame({{"ts", Shelf(tl_with_nat)}});
-auto q2 = DataFrame({{"ts", Shelf(pluss::make_timeline({
-    "2024-07-06T14:00:00Z",
-    "2023-03-01T00:00:00Z",
-    "2023-12-31T23:59:59Z",
-}))}});
-auto atlas = Atlas({q1, q2});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-std::cout << atlas.frame(0) << "\n" << atlas.frame(1) << "\n\n";
-
-auto out = atlas.tl().isnat();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().isnat().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output (before)
-
-```text
-=============================
-     | ts                    
------------------------------
-0    | 2024-01-31 09:15:30.0~
-1    | 2024-02-29 23:45:00.0~
-2    | NaT                   
------------------------------
-[3 cs x 1 feat]
-==========================
-     | ts                 
---------------------------
-0    | 2024-07-06 14:00:00
-1    | 2023-03-01 00:00:00
-2    | 2023-12-31 23:59:59
---------------------------
-[3 cs x 1 feat]
-```
-
-### Output (after)
+Output
 
 ```text
 ============
-     | ts   
+     | when 
 ------------
 0    | false
 1    | false
-2    | true 
 ------------
-[3 cs x 1 feat]
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: table/reference/atlas_timeline/isnat_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().isnat().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ============
-     | ts   
+     | when 
 ------------
 0    | false
-1    | false
-2    | false
+1    | NULL 
 ------------
-[3 cs x 1 feat]
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+The depth and the features are kept.
+
+<!-- example: table/reference/atlas_timeline/isnat_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().isnat().depth() << "\n";
+  return 0;
+}
 ```
 
-`frame(0)`'s row `2` — the only genuinely `NaT` row across the stack — flags `true`;
-every other row in either frame, including all of `frame(1)`, flags `false`.
+Output
 
-```{important} make_timeline({..., "", ...}) currently throws instead of producing NaT
-The commonly-shown pattern of dropping an empty string into `make_timeline({...})` to
-build a `NaT` row currently throws `"moment: failed to parse datetime"` instead (a
-confirmed library issue). The example above works around it by building a real
-`Timeline` first, then splicing `pluss::codeh::Timeline::kNaT` into its raw epoch
-nanoseconds via `pluss::from_epoch_nanos` — a genuine `NaT` value, not a masked-null row.
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/isnat_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().isnat().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnat: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callouts above: `isnat()` never masks its own output to `NULL`, and
-  (for now) real `NaT` values must be built via the epoch-nanoseconds splice shown above
-  rather than an empty-string literal.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- Each frame is transformed independently — a `NaT` row in one frame has no effect on any
-  other frame's result.
+```text
+isnat: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/isnat_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().isnat().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnat: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnat: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::isnat`](../dataframe-timeline/isnat.md): the single-frame
-  operation this method broadcasts across the stack.
-- [`AtlasTimelineAccessor::valid`](valid.md): the logical inverse, with the same
-  never-`NULL` behavior.
-- [`Atlas::map_frames`](../atlas/map_frames.md): the general per-frame transform this
-  accessor is built on.
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
+- [`hour`](hour.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="hour.html">

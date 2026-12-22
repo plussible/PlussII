@@ -8,69 +8,169 @@
 ## Signature
 
 ```cpp
-Atlas AtlasLabelAccessor::reset() const
+pluss::table::Atlas pluss::table::AtlasLabelAccessor::reset() const
 ```
 
 ## What It Does
 
-Returns a copy of the bound atlas with its depth-axis labels cleared back to the default
-integer sequence `0, 1, 2, ..., depth() - 1` — the depth-axis counterpart to
-[`DataFrame::labels().reset()`](../dataframe-label/reset.md).
+Removes the depth labels. The frames are unchanged and the atlas reads as unlabelled again.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, identical in frame content, with its depth labels cleared to
-    `0, 1, 2, ...`.
+An `Atlas` without labels.
 
-## Examples
+## Errors
 
-Example 1. Reset a labeled atlas's depth labels back to the default sequence.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Labels removed.
+
+<!-- example: table/reference/atlas_label/reset_1.cpp -->
 ```cpp
-auto q1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto atlas = pluss::table::Atlas({q1, q2}, pluss::table::Shelf(pluss::make_note({"jan", "feb"})));
+#include <pluss/pluss.h>
 
-auto reset_atlas = atlas.label().reset();
-std::cout << "has after reset: " << reset_atlas.label().has() << "\n";
-std::cout << reset_atlas.label().values();
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << std::boolalpha << (data.label().reset().label().has()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-has after reset: 0
-0  0
-1  1
-ptype: Series
+false
+```
+<!-- /example -->
+
+### Example 2
+
+An atlas that had none is unchanged.
+
+<!-- example: table/reference/atlas_label/reset_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.label().reset().label().has()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- After `reset()`, [`has()`](has.md) reports `false` again — `reset()` clears the
-  explicit-labels flag, not just the values, even though
-  [`values()`](values.md) always returns something regardless.
-- The original atlas is left unchanged — `reset()` returns a new `Atlas`.
-- Functionally identical to [`range()`](range.md); prefer whichever name reads more
-  clearly at the call site.
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+Lookup by label no longer works.
+
+<!-- example: table/reference/atlas_label/reset_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  try {
+    std::cout << data.label().reset().loc("mon") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "reset: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+reset: Atlas::loc(string): axis0 labels are not set
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_label/reset_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.label().reset().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "reset: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+reset: Atlas::label: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasLabelAccessor::has`](has.md): check whether depth labels are set — flips to
-  `false` after `reset()`.
-- [`AtlasLabelAccessor::range`](range.md): the same operation, named after its result
-  rather than the act of clearing.
-- [`AtlasLabelAccessor::set`](set.md): set the depth labels to something other than the
-  default sequence.
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`find`](find.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="range.html">

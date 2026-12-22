@@ -8,257 +8,217 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::fillposinf(double value) const
+pluss::table::Atlas pluss::table::Atlas::fillposinf(const pluss::mic::FillValue& value) const
 ```
 
 ## What It Does
 
-Returns the same structure with every +inf cell replaced by `value`. The shape does not change: nothing is removed, only replaced.
-
-Here is what `fillposinf(value)` does to each kind of cell:
-
-| A cell holding | After `fillposinf(value)` |
-|---|---|
-| An ordinary number (`1`, `5`) | unchanged |
-| `NaN` | unchanged |
-| `+inf` | `value` |
-| `-inf` | unchanged |
-| `NULL` (missing) | `NULL` (unchanged) |
-
-A missing cell is never filled by this method, because a missing cell holds no +inf to replace; use `fillnull` for that.
-
-`Atlas` applies the [`DataFrame`](../dataframe/fillposinf.md) method to every frame in the stack and returns a new `Atlas` with the same depth.
+Replaces positive infinity with one number, in every numeric feature of every frame.
 
 ## Parameters
 
-**value** (`double`)
-
-    The number written into every matching cell.
+| Parameter | Meaning |
+|---|---|
+| `value` | The replacement, a `pluss::mic::FillValue` holding a number. |
 
 ## Returns
 
-`Atlas`
-    A stack of the same depth; every frame is filled.
+An `Atlas` of the same depth and features with the values replaced.
 
-## Examples
+## Errors
 
-Example 1. Replace every +inf with `1000.0`.
+Raises `pluss::Error` when the replacement is not a number, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Replace positive infinity with a number.
+
+<!-- example: table/reference/atlas/fillposinf_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillposinf(1000.0);
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Shelf(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.fillposinf(pluss::mic::FillValue(0.0)).frame(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-==================
-     | a      b
-------------------
-0    |  1     10
-1    |  NaN   NaN
-2    |  1000  NaN
-3    | -inf   40
-4    | NULL   50
-5    |  5     60
-------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+====================
+     | score  visits
+--------------------
+0    | -inf   10    
+1    |  NaN   20    
+2    |  0     30    
+3    |  3     40    
+4    | NULL   50    
+--------------------
+[5 cs x 2 feat]
 ```
+<!-- /example -->
 
-Every matching cell now holds `1000.0`: feature `a` is [1, NaN, 1000, -inf, NULL, 5] and feature `b` is [10, NaN, NaN, 40, 50, 60]. The `NULL` position is not touched: it is still `NULL`. The second frame has no value other than ordinary numbers, so nothing changes.
+### Example 2
 
-Example 2. A fill never invents a value for a missing cell.
+The replacement can be negative or fractional.
 
+<!-- example: table/reference/atlas/fillposinf_2.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillposinf(1000.0);
-auto still_null = out.isnull();
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Shelf(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.fillposinf(pluss::mic::FillValue(-1.5)).frame(0) << "\n";
+  return 0;
 }
-std::cout << "isnull\n";
-for (std::int64_t i = 0; i < still_null.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << still_null.frame(i) << "\n";
-}
-
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-==================
-     | a      b
-------------------
-0    |  1     10
-1    |  NaN   NaN
-2    |  1000  NaN
-3    | -inf   40
-4    | NULL   50
-5    |  5     60
-------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
-isnull
-frame[0]
+====================
+     | score  visits
+--------------------
+0    | -inf   10    
+1    |  NaN   20    
+2    | -1.5   30    
+3    |  3     40    
+4    | NULL   50    
+--------------------
+[5 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+A feature that is text is left as it is.
+
+<!-- example: table/reference/atlas/fillposinf_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.fillposinf(pluss::mic::FillValue(0.0)).frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ===================
-     | a      b
+     | city   score
 -------------------
-0    | false  false
-1    | false  false
-2    | false  false
-3    | false  false
-4    | true   false
-5    | false  false
+0    | Accra  1    
+1    | Tema   2    
 -------------------
-[6 cs x 2 feat]
-frame[1]
-===================
-     | a      b
--------------------
-0    | false  false
-1    | false  false
-2    | false  false
-3    | false  false
-4    | false  false
-5    | false  false
--------------------
-[6 cs x 2 feat]
+[2 cs x 2 feat]
 ```
+<!-- /example -->
 
-`fillposinf` only touches +inf cells. The `isnull` check on the result still reports the `NULL` at position 4 (`true` there and `false` elsewhere); filling `NULL` is the job of `fillnull`.
+### Example 4
 
-Example 3. Give each kind its own value by chaining the fills.
+An error: the replacement must be a number.
 
+<!-- example: table/reference/atlas/fillposinf_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.fillnull(0.0).fillnan(-1.0).fillposinf(100.0).fillneginf(-100.0);
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Shelf(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  try {
+    std::cout << data.fillposinf(pluss::mic::FillValue("n/a")).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillposinf: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-=================
-     | a     b
------------------
-0    |  1     10
-1    | -1    -1
-2    |  100  -1
-3    | -100   40
-4    |  0     50
-5    |  5     60
------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | 1     10
-1    | 2     20
-2    | 3     30
-3    | 4     40
-4    | 5     50
-5    | 6     60
------------------
-[6 cs x 2 feat]
+fillposinf: Atlas::fillposinf: this fill needs a number, not text
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/fillposinf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.fillposinf(pluss::mic::FillValue(0.0)).frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillposinf: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
-`fillposinf` is one link of this chain. Chained, `NULL` becomes 0, `NaN` becomes -1, `+inf` becomes 100 and `-inf` becomes -100, so every cell ends up an ordinary number with a value chosen for what it was.
+Output
 
-## Notes
-
-- `NULL` is **not** `NaN`: this method does not look at the validity mask. `dropnull` / `fillnull` handle missing cells; `dropinvalid` / `fillinvalid` handle all three kinds at once.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the first frame is built from the six-row data and the second frame from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+```text
+fillposinf: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::isposinf`](isposinf.md)
-- [`Atlas::dropposinf`](dropposinf.md)
-- [`Atlas::fillneginf`](fillneginf.md)
-- [`Atlas::fillinf`](fillinf.md)
-- [`DataFrame::fillposinf`](../dataframe/fillposinf.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillnull.html">

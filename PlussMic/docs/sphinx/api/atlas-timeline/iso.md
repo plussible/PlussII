@@ -8,88 +8,203 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::iso() const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::iso() const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with a
-fixed ISO-8601-with-offset text representation, as a `Note` `Series` — the same
-transform [`DataFrame::tl().iso()`](../dataframe-timeline/iso.md) applies to a single
-frame, broadcast across the whole `Atlas` via [`map_frames()`](../atlas/map_frames.md).
-Equivalent to [`fmt("%Y-%m-%dT%H:%M:%S.%f%z")`](fmt.md).
+Writes each timestamp as ISO 8601 text with its offset. It is the same as `fmt` with the ISO pattern.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature replaced by a `Note` Series holding each row as
-    `"YYYY-MM-DDTHH:MM:SS.fffffffff+HH:MM"`.
+An `Atlas` of text.
 
-## Examples
+## Errors
 
-Example 1. Render a `Timeline` feature as ISO-8601 text, stacked across two frames.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: table/reference/atlas_timeline/iso_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().iso();
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().iso().frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 =============================
-     | ts                    
+     | when                  
 -----------------------------
 0    | 2024-01-31T09:15:30.0~
 1    | 2024-02-29T23:45:00.0~
 -----------------------------
 [2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: table/reference/atlas_timeline/iso_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().iso().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 =============================
-     | ts                    
+     | when                  
 -----------------------------
-0    | 2024-07-06T14:00:00.0~
-1    | 2023-03-01T00:00:00.0~
+0    | 2024-01-31T09:15:30.0~
+1    | NULL                  
 -----------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-Each cell's full value is 35 characters long (e.g. `"2024-01-31T09:15:30.000000000+00:00"`),
-but the box render clips any cell wider than 22 characters with a trailing `~`.
+### Example 3
 
-## Notes
+The depth and the features are kept.
 
-- Always includes the full 9-digit nanosecond fraction and a signed `%z` offset — use
-  [`fmt()`](fmt.md) with your own pattern for a more compact string.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row displays as `"NULL"` in the output, same as on a single frame — see
-  [`AtlasTimelineAccessor::isnat`](isnat.md).
-- Each frame is transformed independently — see
-  [`AtlasTimelineAccessor::year`](year.md) for a worked example of this per-frame
-  independence.
+<!-- example: table/reference/atlas_timeline/iso_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().iso().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/iso_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().iso().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "iso: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+iso: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/iso_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().iso().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "iso: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+iso: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::iso`](../dataframe-timeline/iso.md): the single-frame
-  operation this method broadcasts across the stack.
-- [`AtlasTimelineAccessor::fmt`](fmt.md): the general form this method is a fixed
-  pattern of.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="isnat.html">

@@ -8,86 +8,151 @@
 ## Signature
 
 ```cpp
-std::int64_t Atlas::depth() const
+std::int64_t pluss::table::Atlas::depth() const
 ```
 
 ## What It Does
 
-Returns the number of frames stacked in the atlas — the third axis of the cube, beyond a
-single frame's own cases (rows) and features (columns). An `Atlas` is a strict cube:
-every one of its `depth()` frames shares the same `ncases()`, the same `nfeatures()`, and
-the same column names, kinds, and dtypes (enforced at construction time — mismatched
-frames throw immediately rather than being silently stored). `depth()` is that third
-dimension's size, the same way [`ncases()`](ncases.md) and [`nfeatures()`](nfeatures.md)
-report the other two.
+Counts the frames in the stack: how many dates, frames or observations the atlas holds.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::int64_t`
-    The number of frames in the stack. `0` for an atlas built from an empty frame
-    vector.
+An `int64_t`: the number of frames, 0 for an atlas with none.
 
-## Examples
+## Errors
 
-Example 1. Three quarters stacked into one atlas.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A two-date atlas.
+
+<!-- example: table/reference/atlas/depth_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({{"sales", Shelf(pluss::make_series({100.0, 120.0}))}});
-auto q2 = DataFrame({{"sales", Shelf(pluss::make_series({110.0, 90.0}))}});
-auto q3 = DataFrame({{"sales", Shelf(pluss::make_series({130.0, 140.0}))}});
-auto atlas = Atlas({q1, q2, q3});
+#include <iostream>
 
-std::cout << atlas.depth();
-```
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-### Output
-
-```text
-3
-```
-
-Example 2. `depth()` throws on an undefined atlas — unlike `empty()`, which treats an
-undefined atlas as trivially empty instead.
-
-```cpp
-using namespace pluss::table;
-
-Atlas undefined_atlas;
-try {
-  auto d = undefined_atlas.depth();
-} catch (const pluss::Error& e) {
-  std::cout << e.message();
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.depth() << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Atlas: undefined handle
+2
+```
+<!-- /example -->
+
+### Example 2
+
+Keeping one frame shortens the stack.
+
+<!-- example: table/reference/atlas/depth_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.head(1).depth() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires a defined `Atlas` ([`defined()`](defined.md)); throws `"Atlas: undefined
-  handle"` on a default-constructed `Atlas()`.
-- Every frame in the stack has identical `ncases()`/`nfeatures()`/column schema by
-  construction — `depth()` is purely the count of how many such frames are stacked, not a
-  measurement of any single frame's size.
+```text
+1
+```
+<!-- /example -->
+
+### Example 3
+
+An atlas with no frames.
+
+<!-- example: table/reference/atlas/depth_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+
+int main() {
+  const auto data = Atlas(std::vector<DataFrame>{});
+  std::cout << data.depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas/depth_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.depth() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "depth: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+depth: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::ncases`](ncases.md) / [`Atlas::nfeatures`](nfeatures.md): the other two axes
-  of the cube — every frame's shared row count and column count.
-- [`Atlas::frame`](frame.md) / [`Atlas::dloc`](dloc.md): retrieve one frame by its
-  position along this axis.
-- [`Atlas::empty`](empty.md): a `depth() == 0` check that's also safe on an undefined
-  `Atlas`.
+- [`nfeatures`](nfeatures.md): a related count
+- [`ncases`](ncases.md): a related count
+- [`column_names`](column_names.md): a related count
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="defined.html">

@@ -8,97 +8,176 @@
 ## Signature
 
 ```cpp
-Shelf AtlasLabelAccessor::find(const Shelf& targets) const
+pluss::table::Shelf pluss::table::AtlasLabelAccessor::find(const pluss::table::Shelf& targets) const
 ```
 
 ## What It Does
 
-Looks up the position of each value in `targets` within the atlas's current depth
-labels, returning one integer position per target, in the same order as `targets`.
-
-```{important} A target with no match returns -1 — it does not throw
-Unlike [`align()`](align.md), which throws on an unmatched target label,
-`find()` reports a missing label as position `-1` in the result rather than raising.
-Check for `-1` in the returned `Shelf` if you need to detect misses.
-```
+Looks up where each target label sits among the atlas's labels. The result has one position for each target; a target that is not a label gives -1.
 
 ## Parameters
 
-**targets** (`const Shelf&`)
-
-The depth-label values to look up.
+| Parameter | Meaning |
+|---|---|
+| `targets` | The labels to look up, a `Shelf`. |
 
 ## Returns
 
-`Shelf`
-    One integer position per value in `targets`, named `"find"`, indexed by the target
-    values themselves. A target with no match yields `-1`.
+A `Shelf` of positions, named `find`, one for each target.
 
-## Examples
+## Errors
 
-Example 1. Look up the positions of two known depth labels.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Find the position of several labels.
+
+<!-- example: table/reference/atlas_label/find_1.cpp -->
 ```cpp
-auto q1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto q3 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({95.0, 130.0}))},
-});
-auto atlas = pluss::table::Atlas({q1, q2, q3}, pluss::table::Shelf(pluss::make_note({"jan", "feb", "mar"})));
+#include <pluss/pluss.h>
 
-std::cout << atlas.label().find(pluss::table::Shelf(pluss::make_note({"mar", "jan"})));
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().find(Shelf(pluss::make_note({"wed", "mon"}))) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-mar  2
-jan  0
+wed  2
+mon  0
 Name: find, ptype: Series
 ```
+<!-- /example -->
 
-Example 2. A target that isn't one of the atlas's depth labels resolves to `-1`, no
-throw.
+### Example 2
 
+A label that is not there gives -1.
+
+<!-- example: table/reference/atlas_label/find_2.cpp -->
 ```cpp
-auto q1 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({100.0, 120.0}))},
-});
-auto q2 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({110.0, 90.0}))},
-});
-auto q3 = pluss::table::DataFrame({
-    {"sales", pluss::table::Shelf(pluss::make_series({95.0, 130.0}))},
-});
-auto atlas = pluss::table::Atlas({q1, q2, q3}, pluss::table::Shelf(pluss::make_note({"jan", "feb", "mar"})));
+#include <pluss/pluss.h>
 
-std::cout << atlas.label().find(pluss::table::Shelf(pluss::make_note({"nope"})));
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Shelf(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Shelf(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.label().find(Shelf(pluss::make_note({"sun", "tue"}))) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-nope  -1
+sun  -1
+tue  1
 Name: find, ptype: Series
 ```
+<!-- /example -->
 
-## Notes
+### Example 3
 
-- See the important callout above: unmatched targets yield `-1`, they do not throw
-  (a real difference from [`align()`](align.md)).
-- The result's index is the target values themselves, not `0, 1, 2, ...` — see both
-  examples.
+Number labels.
+
+<!-- example: table/reference/atlas_label/find_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({5.0, 5.0}))}}),
+  },
+      Shelf(pluss::make_series({10.0, 20.0, 30.0})));
+  std::cout << data.label().find(Shelf(pluss::make_series({30.0, 10.0}))) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+30  2
+10  0
+Name: find, ptype: Series
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_label/find_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::Shelf;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.label().find(Shelf(pluss::make_note({"a"}))) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "find: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+find: Atlas::label: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AtlasLabelAccessor::pos`](pos.md): look up a single label's position directly,
-  without wrapping it in a `Shelf` first.
-- [`AtlasLabelAccessor::align`](align.md): reorder/subset the bound atlas's frames to a
-  target label order — throws on a miss instead of returning `-1`.
+- [`has`](has.md): a neighbour
+- [`values`](values.md): a neighbour
+- [`set`](set.md): a neighbour
+- [`range`](range.md): a neighbour
+- [`reset`](reset.md): a neighbour
+- [`sort`](sort.md): a neighbour
+- [`align`](align.md): a neighbour
+- [`pos`](pos.md): a neighbour
+- [`slice`](slice.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="diff.html">

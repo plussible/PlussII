@@ -8,289 +8,218 @@
 ## Signature
 
 ```cpp
-Atlas Atlas::notinf() const
+pluss::table::Atlas pluss::table::Atlas::notinf() const
 ```
 
 ## What It Does
 
-Returns a Bool result of the same shape as the input that is `true` wherever a cell does **not** hold an infinity. The answer is about the **value** in the cell: a missing cell has no value, so it is never a `NaN` and never infinite.
-
-Three different things can sit in a numeric cell, and PlussMic keeps them apart on purpose:
-
-| A cell can be | It means | Ask about it with |
-|---|---|---|
-| `NULL` | no value was recorded (the validity mask says so) | `isnull`, `notnull`, `dropnull`, `fillnull` |
-| `NaN` | a value that is not a number: `0/0`, `x % 0`, `sqrt(-1)` | `isnan`, `notnan`, `dropnan`, `fillnan` |
-| `+inf` / `-inf` | a value that is unbounded: `5/0`, `log(0)`, overflow | `isinf`, `notinf`, `isposinf`, `isneginf`, `dropinf`, `dropposinf`, `dropneginf`, `fillinf`, `fillposinf`, `fillneginf` |
-| any of the three | not an ordinary number | `invalid`, `dropinvalid`, `fillinvalid` |
-
-`notinf()` answers one precise question. Here is what it says for each kind of cell:
-
-| A cell holding | `notinf()` |
-|---|---|
-| An ordinary number (`1`, `5`) | `true` |
-| `NaN` | `true` |
-| `+inf` | `false` |
-| `-inf` | `false` |
-| `NULL` (missing) | `true` |
-
-`Atlas` applies the [`DataFrame`](../dataframe/notinf.md) method to every frame in the stack and returns a new `Atlas` with the same depth.
+Marks the values that are not infinite: the opposite of [`isinf`](isinf.md).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Atlas`
-    A stack of the same depth; every frame replaced by its Bool frame.
+An `Atlas` of the same depth and features holding true and false for every case.
 
-## Examples
+## Errors
 
-Example 1. Mark every row that does **not** hold an infinity, in data that holds all four kinds of cell.
+Raises `pluss::Error` when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Mark the values that are not infinite in two dates.
+
+<!-- example: table/reference/atlas/notinf_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto out = x.notinf();
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Shelf(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.notinf().frame(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
+====================
+     | score  visits
+--------------------
+0    | false  true  
+1    | true   true  
+2    | false  true  
+3    | true   true  
+4    | true   true  
+--------------------
+[5 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+Nothing to find: every flag is false (or true for the `not` forms).
+
+<!-- example: table/reference/atlas/notinf_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Shelf(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.notinf().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+====================
+     | score  visits
+--------------------
+0    | true   true  
+1    | true   true  
+2    | true   true  
+--------------------
+[3 cs x 2 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+A feature that is text is read too: it holds no NaN or infinity, so each flag says so.
+
+<!-- example: table/reference/atlas/notinf_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"city", Shelf(pluss::make_note({"Accra", "Tema"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.notinf().frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ==================
-     | a      b
+     | city  score
 ------------------
-0    | true   true
-1    | true   true
-2    | false  true
-3    | false  true
-4    | true   true
-5    | true   true
+0    | true  true 
+1    | true  true 
 ------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | true  true
-1    | true  true
-2    | true  true
-3    | true  true
-4    | true  true
-5    | true  true
------------------
-[6 cs x 2 feat]
+[2 cs x 2 feat]
 ```
+<!-- /example -->
 
-Position 0 and 5 are ordinary numbers, position 1 is a `NaN`, positions 2 and 3 are `+inf` and `-inf`, and position 4 is `NULL`. For feature `a` the answers are [true, true, false, false, true, true]; feature `b` has `NaN` at positions 1 and 2 only, so its answers are [true, true, true, true, true, true]. The second frame has no value other than ordinary numbers, so every answer is `true`.
+### Example 4
 
-Example 2. Ask the three questions on the same data, side by side.
+Look at the flags of the second date.
 
+<!-- example: table/reference/atlas/notinf_4.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-const double nan = std::numeric_limits<double>::quiet_NaN();
-const double inf = std::numeric_limits<double>::infinity();
+#include <iostream>
 
-auto values = pluss::make_series({1.0, nan, inf, -inf, 0.0, 5.0});
-auto present = pluss::make_series(std::vector<bool>{true, true, true, true, false, true});
-auto frame = DataFrame({
-    {"a", Shelf(values, present)},
-    {"b", Shelf(pluss::make_series({10.0, nan, nan, 40.0, 50.0, 60.0}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series({1.0, 2.0, 3.0, 4.0, 5.0, 6.0}))},
-    {"b", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0, 60.0}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
 
-auto missing = x.isnull();
-auto asked = x.notinf();
-auto either = x.invalid();
-std::cout << "isnull\n";
-for (std::int64_t i = 0; i < missing.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << missing.frame(i) << "\n";
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"score", Shelf(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Shelf(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      DataFrame({{"score", Shelf(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Shelf(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.notinf().frame(1) << "\n";
+  return 0;
 }
-std::cout << "notinf\n";
-for (std::int64_t i = 0; i < asked.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << asked.frame(i) << "\n";
-}
-std::cout << "invalid\n";
-for (std::int64_t i = 0; i < either.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << either.frame(i) << "\n";
-}
-
 ```
 
-### Output
+Output
 
 ```text
-isnull
-frame[0]
-===================
-     | a      b
--------------------
-0    | false  false
-1    | false  false
-2    | false  false
-3    | false  false
-4    | true   false
-5    | false  false
--------------------
-[6 cs x 2 feat]
-frame[1]
-===================
-     | a      b
--------------------
-0    | false  false
-1    | false  false
-2    | false  false
-3    | false  false
-4    | false  false
-5    | false  false
--------------------
-[6 cs x 2 feat]
-notinf
-frame[0]
-==================
-     | a      b
-------------------
-0    | true   true
-1    | true   true
-2    | false  true
-3    | false  true
-4    | true   true
-5    | true   true
-------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | true  true
-1    | true  true
-2    | true  true
-3    | true  true
-4    | true  true
-5    | true  true
------------------
-[6 cs x 2 feat]
-invalid
-frame[0]
-===================
-     | a      b
--------------------
-0    | false  false
-1    | true   true
-2    | true   true
-3    | true   false
-4    | true   false
-5    | false  false
--------------------
-[6 cs x 2 feat]
-frame[1]
-===================
-     | a      b
--------------------
-0    | false  false
-1    | false  false
-2    | false  false
-3    | false  false
-4    | false  false
-5    | false  false
--------------------
-[6 cs x 2 feat]
+====================
+     | score  visits
+--------------------
+0    | true   true  
+1    | true   true  
+2    | true   true  
+3    | true   true  
+4    | true   true  
+--------------------
+[5 cs x 2 feat]
 ```
+<!-- /example -->
 
-`isnull` is `true` only for the `NULL` position. `notinf` answers the question about an infinity and is never `true` for `NULL`. `invalid` is `true` for all three kinds of not-an-ordinary-number at once: `NULL`, `NaN` and the infinities. The three are different questions; none of them is a synonym for another.
+### Example 5
 
-Example 3. Data that cannot hold NaN or infinity: integers give the same answer everywhere.
+An error: an atlas declared without a value cannot be used.
 
+<!-- example: table/reference/atlas/notinf_5.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto frame = DataFrame({
-    {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
-auto other = DataFrame({
-    {"a", Shelf(pluss::make_series(std::vector<std::int64_t>{1, 2, 3, 4, 5, 6}))},
-    {"b", Shelf(pluss::make_series(std::vector<std::int64_t>{10, 20, 30, 40, 50, 60}))},
-});
-auto x = Atlas(std::vector<DataFrame>{frame, other});
+#include <iostream>
 
-auto out = x.notinf();
-for (std::int64_t i = 0; i < out.depth(); ++i) {
-    std::cout << "frame[" << i << "]\n" << out.frame(i) << "\n";
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.notinf().frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "notinf: " << e.message() << "\n";
+  }
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-frame[0]
-=================
-     | a     b
------------------
-0    | true  true
-1    | true  true
-2    | true  true
-3    | true  true
-4    | true  true
-5    | true  true
------------------
-[6 cs x 2 feat]
-frame[1]
-=================
-     | a     b
------------------
-0    | true  true
-1    | true  true
-2    | true  true
-3    | true  true
-4    | true  true
-5    | true  true
------------------
-[6 cs x 2 feat]
+notinf: Atlas: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
 ```
-
-An integer row is never a `NaN` and never infinite, so `notinf` is `true` for all of them. There is no error and no conversion to a floating type: the question simply has the answer "no".
-
-## Notes
-
-- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the first frame is built from the six-row data and the second frame from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+<!-- /example -->
 
 ## See Also
 
-- [`Atlas::isinf`](isinf.md)
-- [`Atlas::notnan`](notnan.md)
-- [`Atlas::notnull`](notnull.md)
-- [`DataFrame::notinf`](../dataframe/notinf.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="nfeatures.html">

@@ -8,91 +8,246 @@
 ## Signature
 
 ```cpp
-Atlas AtlasTimelineAccessor::round(std::string_view unit) const
+pluss::table::Atlas pluss::table::AtlasTimelineAccessor::round(std::string_view unit) const
 ```
 
 ## What It Does
 
-Replaces every `Timeline` feature in **every frame of the stack** with each
-row rounded to the *nearest* `unit` boundary, in local wall time — the same transform
-[`DataFrame::tl().round()`](../dataframe-timeline/round.md) applies to a single frame,
-broadcast across the whole `Atlas` via [`map_frames()`](../atlas/map_frames.md).
+Rounds each timestamp to the nearest unit boundary. The features stay timelines.
 
 ## Parameters
 
-**unit** (`std::string_view`)
-
-One of `"S"`/`"s"`/`"sec"`/`"second"`, `"min"`/`"m"`/`"minute"`, `"H"`/`"h"`/`"hour"`,
-or `"D"`/`"d"`/`"day"`. Cannot be empty. An unsupported unit throws.
+| Parameter | Meaning |
+|---|---|
+| `unit` | The size of the boundary, as text: `"S"` (second), `"min"`, `"H"` (hour) or `"D"` (day); the long names `"hour"` and `"day"` are read too. |
 
 ## Returns
 
-`Atlas`
-    A new atlas, same depth and depth labels as the source, with each frame's time
-    feature rounded to the nearest `unit`.
+An `Atlas` of timelines on unit boundaries.
 
-## Examples
+## Errors
 
-Example 1. Round a `Timeline` feature to the nearest hour, stacked across two frames.
+Raises `pluss::Error` when a feature of the atlas is not a timeline, and when the atlas was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+To the hour.
+
+<!-- example: table/reference/atlas_timeline/round_1.cpp -->
 ```cpp
-using namespace pluss::table;
+#include <pluss/pluss.h>
 
-auto q1 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))},
-});
-auto q2 = DataFrame({
-    {"ts", Shelf(pluss::make_timeline({"2024-07-06T14:00:00Z", "2023-03-01T00:00:00Z"}))},
-});
-auto atlas = Atlas({q1, q2});
+#include <iostream>
 
-auto out = atlas.tl().round("H");
-std::cout << out.frame(0) << "\n" << out.frame(1);
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().round("hour").frame(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ==========================
-     | ts                 
+     | when               
 --------------------------
 0    | 2024-01-31 09:00:00
 1    | 2024-03-01 00:00:00
 --------------------------
 [2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 2
+
+To the day.
+
+<!-- example: table/reference/atlas_timeline/round_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().round("day").frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+=================
+     | when      
+-----------------
+0    | 2024-01-31
+1    | 2024-03-01
+-----------------
+[2 cs x 1 feat]
+```
+<!-- /example -->
+
+### Example 3
+
+To the minute.
+
+<!-- example: table/reference/atlas_timeline/round_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().round("min").frame(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
 ==========================
-     | ts                 
+     | when               
 --------------------------
-0    | 2024-07-06 14:00:00
-1    | 2023-03-01 00:00:00
+0    | 2024-01-31 09:16:00
+1    | 2024-02-29 23:45:00
 --------------------------
 [2 cs x 1 feat]
 ```
+<!-- /example -->
 
-`09:15:30` is closer to `09:00:00` than `10:00:00`, so it rounds down; `23:45:00` is
-closer to the next day's `00:00:00` than back to `23:00:00`, so it rounds up and rolls
-into `2024-03-01`.
+### Example 4
 
-## Notes
+An error: a unit that is not known.
 
-- Rounding happens in **local wall time** (per each frame's `Timeline`'s current
-  timezone), then maps back.
-- A value exactly halfway between two boundaries resolves **up**, never down — see
-  [`DataFrameTimelineAccessor::round`](../dataframe-timeline/round.md) for a worked
-  tie-break example.
-- `unit` cannot be empty, and only accepts the fixed clock units listed above — an
-  unrecognized unit throws `"Timeline: unsupported unit (expected S/min/H/D)"`.
-- `Atlas::tl()` requires **every** feature on each stacked frame to already be
-  `Timeline`-kind, checked lazily per frame the first time a method like this
-  one is actually called — see [`Atlas::tl`](../atlas/tl.md).
-- A `NaT` row stays `NaT` (displays as `"NULL"`) regardless of `unit`.
+<!-- example: table/reference/atlas_timeline/round_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().round("fortnight").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "round: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+round: Atlas::tl(): unsupported unit (expected S/min/H/D)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a feature that is not a timeline.
+
+<!-- example: table/reference/atlas_timeline/round_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+using pluss::table::DataFrame;
+using pluss::table::Shelf;
+
+int main() {
+  const auto data = Atlas({
+      DataFrame({{"when", Shelf(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Shelf(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().round("day").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "round: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+round: Atlas::tl: no features supplied; current frame contains non-Timeline feature 'score'. Select timeline feature(s) first, e.g. atlas.features({"date"}).tl()
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an atlas declared without a value cannot be used.
+
+<!-- example: table/reference/atlas_timeline/round_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::table::Atlas;
+
+int main() {
+  const Atlas data;
+  try {
+    std::cout << data.tl().round("day").frame(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "round: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+round: Atlas::tl: atlas is undefined. It has no value: it was declared without one, or its value was moved to another variable. Give it a value before passing it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`DataFrameTimelineAccessor::round`](../dataframe-timeline/round.md): the
-  single-frame operation this method broadcasts across the stack.
-- [`AtlasTimelineAccessor::floor`](floor.md), [`AtlasTimelineAccessor::ceil`](ceil.md):
-  always down, or always up, instead of nearest.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="quarter.html">
