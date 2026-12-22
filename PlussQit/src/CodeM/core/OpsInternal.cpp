@@ -1020,19 +1020,55 @@ static Series minimum_rhs_backward_(const Series& out_sens, const Series& lhs, c
 
 namespace autodiff_binary = generated::autodiff_binary;
 
+// maybe_link_binary_op_ for the primitive rules of the generated table that do not read the operation's output (every
+// one but pow): the operands and the rule are held once, by the one propagate closure, instead of a saved output and two
+// rule closures that each copy both operands. The gradients are those of maybe_link_binary_op_ with the same rules.
+static void maybe_link_binary_rule_(
+    const Series& out,
+    const Series& a,
+    const Series& b,
+    const char* op,
+    autodiff_binary::Rule rule,
+    bool lhs_rule_reads_a = true,
+    bool lhs_rule_reads_b = true,
+    bool rhs_rule_reads_a = true,
+    bool rhs_rule_reads_b = true) {
+  if (!series_tape::recording_enabled()) return;
+  const bool ta = series_tape::tracks_slope(a);
+  const bool tb = series_tape::tracks_slope(b);
+  if (!ta && !tb) return;
+
+  auto link = std::make_shared<series_tape::SourceLink>();
+  link->op_name = op;
+  link->parents = {a, b};
+  link->higher_order_support = series_tape::HigherOrderSupport::Traceable;
+  link->parent_data_guarded = {
+      (ta && lhs_rule_reads_a) || (tb && rhs_rule_reads_a),
+      (ta && lhs_rule_reads_b) || (tb && rhs_rule_reads_b),
+  };
+  link->propagate = [a, b, ta, tb, op, rule](const Series& out_sens) {
+    const Series unused_output = pluss::series::undefined();
+    if (ta) {
+      const Series ga = reduce_broadcasted_sensitivity_to_like_(
+          autodiff_binary::apply_lhs(rule, out_sens, a, b, unused_output), a, op);
+      series_tape::accumulate_sensitivity(a, ga);
+    }
+    if (tb) {
+      const Series gb = reduce_broadcasted_sensitivity_to_like_(
+          autodiff_binary::apply_rhs(rule, out_sens, a, b, unused_output), b, op);
+      series_tape::accumulate_sensitivity(b, gb);
+    }
+  };
+  series_tape::bind_source_link(out, std::move(link));
+}
+
 Series add(const Series& a, const Series& b) {
   const auto out_dt = promoted_binary_dtype_(native::cpu::BinaryOpId::Add, a.scalar_type(), b.scalar_type());
   auto aa = (a.scalar_type() == out_dt) ? a : a.to(out_dt);
   auto bb = (b.scalar_type() == out_dt) ? b : b.to(out_dt);
   auto out = binary_op_(native::cpu::BinaryOpId::Add, aa, bb);
-  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
-      out, a, b, "add",
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_lhs(autodiff_binary::Rule::Add, g, a, b, out);
-      },
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_rhs(autodiff_binary::Rule::Add, g, a, b, out);
-      },
+  if (binary_link_wanted_(a, b)) maybe_link_binary_rule_(
+      out, a, b, "add", autodiff_binary::Rule::Add,
       /*lhs_reads_a=*/false, /*lhs_reads_b=*/false,
       /*rhs_reads_a=*/false, /*rhs_reads_b=*/false);
   return out;
@@ -1043,14 +1079,8 @@ Series sub(const Series& a, const Series& b) {
   auto aa = (a.scalar_type() == out_dt) ? a : a.to(out_dt);
   auto bb = (b.scalar_type() == out_dt) ? b : b.to(out_dt);
   auto out = binary_op_(native::cpu::BinaryOpId::Sub, aa, bb);
-  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
-      out, a, b, "sub",
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_lhs(autodiff_binary::Rule::Sub, g, a, b, out);
-      },
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_rhs(autodiff_binary::Rule::Sub, g, a, b, out);
-      },
+  if (binary_link_wanted_(a, b)) maybe_link_binary_rule_(
+      out, a, b, "sub", autodiff_binary::Rule::Sub,
       /*lhs_reads_a=*/false, /*lhs_reads_b=*/false,
       /*rhs_reads_a=*/false, /*rhs_reads_b=*/false);
   return out;
@@ -1230,14 +1260,8 @@ Series mul(const Series& a, const Series& b) {
   auto aa = (a.scalar_type() == out_dt) ? a : a.to(out_dt);
   auto bb = (b.scalar_type() == out_dt) ? b : b.to(out_dt);
   auto out = binary_op_(native::cpu::BinaryOpId::Mul, aa, bb);
-  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
-      out, a, b, "mul",
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_lhs(autodiff_binary::Rule::Mul, g, a, b, out);
-      },
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_rhs(autodiff_binary::Rule::Mul, g, a, b, out);
-      },
+  if (binary_link_wanted_(a, b)) maybe_link_binary_rule_(
+      out, a, b, "mul", autodiff_binary::Rule::Mul,
       // d/da reads b; d/db reads a.
       /*lhs_reads_a=*/false, /*lhs_reads_b=*/true,
       /*rhs_reads_a=*/true, /*rhs_reads_b=*/false);
@@ -1253,14 +1277,8 @@ Series div(const Series& a, const Series& b) {
   auto aa = (a.scalar_type() == out_dt) ? a : a.to(out_dt);
   auto bb = (b.scalar_type() == out_dt) ? b : b.to(out_dt);
   auto out = binary_op_(native::cpu::BinaryOpId::Div, aa, bb);
-  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
-      out, a, b, "div",
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_lhs(autodiff_binary::Rule::Div, g, a, b, out);
-      },
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_rhs(autodiff_binary::Rule::Div, g, a, b, out);
-      },
+  if (binary_link_wanted_(a, b)) maybe_link_binary_rule_(
+      out, a, b, "div", autodiff_binary::Rule::Div,
       // d/da reads b; d/db reads a and b.
       /*lhs_reads_a=*/false, /*lhs_reads_b=*/true,
       /*rhs_reads_a=*/true, /*rhs_reads_b=*/true);
@@ -5104,14 +5122,8 @@ Series maximum(const Series& a, const Series& b) {
     require_backend_dispatch_supported_(a.platform(), "maximum");
     native::cpu::maximum(aa, bb, out);
   }
-  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
-      out, a, b, "maximum",
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_lhs(autodiff_binary::Rule::Maximum, g, a, b, out);
-      },
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_rhs(autodiff_binary::Rule::Maximum, g, a, b, out);
-      });
+  if (binary_link_wanted_(a, b)) maybe_link_binary_rule_(
+      out, a, b, "maximum", autodiff_binary::Rule::Maximum);
   return out;
 }
 
@@ -5149,14 +5161,8 @@ Series minimum(const Series& a, const Series& b) {
     require_backend_dispatch_supported_(a.platform(), "minimum");
     native::cpu::minimum(aa, bb, out);
   }
-  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
-      out, a, b, "minimum",
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_lhs(autodiff_binary::Rule::Minimum, g, a, b, out);
-      },
-      [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
-        return autodiff_binary::apply_rhs(autodiff_binary::Rule::Minimum, g, a, b, out);
-      });
+  if (binary_link_wanted_(a, b)) maybe_link_binary_rule_(
+      out, a, b, "minimum", autodiff_binary::Rule::Minimum);
   return out;
 }
 
