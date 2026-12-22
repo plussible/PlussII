@@ -7516,9 +7516,16 @@ inline WorkingSetState working_set_step(const ConstrainedProblem& problem,
   const auto state_layout = state.params.layout();
   const Series state_flat64 = flatten_values(state.params).to(ScalarType::Float64);
 
+  bool soc_pending = false;
+  Series soc_flat;
+  std::int64_t soc_used = 0;
+  double soc_last_violation = 0.0;
   for (std::int64_t ls_iter = 0; ls_iter < options.max_line_search_iterations; ++ls_iter) {
     if (step_size * step_inf_norm <= std::max(1e-12, options.step_tolerance)) break;
-    const Series trial_flat = state_flat64.add(step_direction.mul(step_size));
+    const bool is_soc_trial = soc_pending;
+    if (!is_soc_trial) soc_used = 0;  // each step length gets its own short chain of corrections
+    const Series trial_flat = is_soc_trial ? soc_flat : state_flat64.add(step_direction.mul(step_size));
+    soc_pending = false;
     auto trial = unflatten_values(state_layout, trial_flat);
     if (options.project_bounds) trial = detail::project_bounds_(trial, problem.bounds);
 
@@ -7677,6 +7684,44 @@ inline WorkingSetState working_set_step(const ConstrainedProblem& problem,
           }
         }
         return next;
+      }
+      // Maratos effect: a step that is good for the objective but raises the violation of a curved constraint is
+      // retried once with a second-order correction, the smallest move that restores the active constraints
+      // at the rejected trial point.
+      // Plain backtracking is tried first; the correction is for a step that keeps being cut because the
+      // constraint curves away from its linearisation.
+      if ((is_soc_trial || ls_iter >= 3) && soc_used < std::max<std::int64_t>(3, options.max_second_order_corrections) && !constraint_system.equalities.empty() &&
+          trial_eval.max_constraint_violation > state.evaluation.max_constraint_violation &&
+          (!is_soc_trial || trial_eval.max_constraint_violation < 0.5 * soc_last_violation)) {
+        soc_last_violation = trial_eval.max_constraint_violation;
+        const auto trial_system = detail::assemble_constraint_system_(problem, trial, trial_eval);
+        // The first correction uses the Jacobian at the current point; later ones re-linearise at the corrected
+        // point, which turns the chain into a Newton restoration with quadratic convergence.
+        // The rows are the constraints the working set itself treats as active (so the scaling of the problem is
+        // respected), with the Jacobian of the current point or, in a chain, of the corrected point.
+        std::vector<detail::FlatConstraintRow> soc_rows;
+        for (const auto& row : active_constraints) {
+          const auto& source_rows = row.equality ? trial_system.equalities : trial_system.inequalities;
+          const auto* chosen = &row;
+          const detail::FlatConstraintRow* at_trial = nullptr;
+          for (const auto& trial_row : source_rows) {
+            if (trial_row.source == row.source && trial_row.index == row.index) { at_trial = &trial_row; break; }
+          }
+          if (at_trial == nullptr) continue;
+          if (!row.equality && !(at_trial->residual > 0.0)) continue;  // an inequality is corrected only when violated
+          if (is_soc_trial) chosen = at_trial;
+          soc_rows.push_back(*chosen);
+        }
+        bool soc_ok = false;
+        const Series delta = detail::solve_second_order_correction_(
+            soc_rows, trial_system, flatten_values(trial).numel(), state_flat64.platform(), options.regularization,
+            options.linear_system_solver, options.pivot_threshold, soc_ok);
+        if (soc_ok && detail::series_inf_norm_(delta) > 0.0) {
+          soc_flat = flatten_values(trial).to(ScalarType::Float64).add(delta);
+          soc_pending = true;
+          ++soc_used;
+          continue;
+        }
       }
     }
     step_size *= options.backtracking;
@@ -8206,6 +8251,33 @@ inline InternalProtocolState internal_protocol_step(const ConstrainedProblem& pr
   next.complementarity_residual = complementarity;
   next.barrier_gradient_norm = barrier_grad_norm;
 
+
+  // The violated rows (equalities and positive nonlinear inequalities) weighted by a reference scale taken at the
+  // start: the point is stationary for the violation when the gradient of their squared violation vanishes
+  // relative to the residual itself.
+  const auto violation_is_stationary_ = [&]() {
+    const std::size_t m_ineq_rows = system.inequalities.size();
+    const bool have_scales = state.stationarity_row_scale.size() == system.equalities.size() + m_ineq_rows;
+    Series violation_gradient = detail::zeros_series_(n, platform);
+    double residual_l1 = 0.0;
+    auto accumulate = [&](const detail::FlatConstraintRow& row, double scale, double residual) {
+      violation_gradient = violation_gradient.add(row.jacobian.to(ScalarType::Float64).to(platform).mul(scale * scale * residual));
+      residual_l1 += scale * std::abs(residual);
+    };
+    for (std::size_t i = 0; i < system.equalities.size(); ++i) {
+      const double scale = have_scales ? state.stationarity_row_scale[i] : 1.0;
+      accumulate(system.equalities[i], scale, system.equalities[i].residual);
+    }
+    for (std::size_t i = 0; i < m_ineq_rows; ++i) {
+      const auto& row = system.inequalities[i];
+      if (row.source != detail::ConstraintSource::NonlinearInequality || !(row.residual > 0.0)) continue;
+      const double scale = have_scales ? state.stationarity_row_scale[system.equalities.size() + i] : 1.0;
+      accumulate(row, scale, row.residual);
+    }
+    return residual_l1 > 0.0 && detail::series_inf_norm_(violation_gradient) <=
+           std::min(options.optimality_tolerance * std::max(1.0, residual_l1) * 1e-2, 1e-4 * residual_l1);
+  };
+
   if (barrier_grad_norm <= options.optimality_tolerance &&
       complementarity <= std::max(options.optimality_tolerance, state.barrier_parameter)) {
     if (state.evaluation.max_constraint_violation <= options.constraint_tolerance &&
@@ -8236,8 +8308,11 @@ inline InternalProtocolState internal_protocol_step(const ConstrainedProblem& pr
       return next;
     }
     // Declaring the violation stationary needs the gradient small in absolute terms: the relative measure
-    // used for convergence is too forgiving for a point that is still infeasible.
-    if (barrier_grad_abs <= options.optimality_tolerance) {
+    // used for convergence is too forgiving for a point that is still infeasible. A point whose Lagrangian is
+    // stationary but whose violated constraints can still be reduced is not stationary: the Newton step below
+    // removes the remaining violation.
+    if (barrier_grad_abs <= options.optimality_tolerance &&
+        (state.evaluation.max_constraint_violation <= options.constraint_tolerance || violation_is_stationary_())) {
       next.converged = true;
       next.message = "constraint violation locally stationary";
       return next;
@@ -8249,28 +8324,7 @@ inline InternalProtocolState internal_protocol_step(const ConstrainedProblem& pr
   // violated rows are the equalities and the nonlinear inequalities that are positive; each row is weighted by a
   // reference scale taken at the start so the test does not depend on the units a constraint is written in.
   if (state.evaluation.max_constraint_violation > options.constraint_tolerance) {
-    const std::size_t m_ineq_rows = system.inequalities.size();
-    const bool have_scales = state.stationarity_row_scale.size() == system.equalities.size() + m_ineq_rows;
-    Series violation_gradient = detail::zeros_series_(n, platform);
-    double residual_l1 = 0.0;
-    auto accumulate = [&](const detail::FlatConstraintRow& row, double scale, double residual) {
-      violation_gradient = violation_gradient.add(row.jacobian.to(ScalarType::Float64).to(platform).mul(scale * scale * residual));
-      residual_l1 += scale * std::abs(residual);
-    };
-    for (std::size_t i = 0; i < system.equalities.size(); ++i) {
-      const double scale = have_scales ? state.stationarity_row_scale[i] : 1.0;
-      accumulate(system.equalities[i], scale, system.equalities[i].residual);
-    }
-    for (std::size_t i = 0; i < m_ineq_rows; ++i) {
-      const auto& row = system.inequalities[i];
-      if (row.source != detail::ConstraintSource::NonlinearInequality || !(row.residual > 0.0)) continue;
-      const double scale = have_scales ? state.stationarity_row_scale[system.equalities.size() + i] : 1.0;
-      accumulate(row, scale, row.residual);
-    }
-    // The gradient must vanish relative to the residual itself: a small residual with a proportionally small
-    // gradient is just a nearly feasible point that still has a descent direction.
-    if (residual_l1 > 0.0 && detail::series_inf_norm_(violation_gradient) <=
-        std::min(options.optimality_tolerance * std::max(1.0, residual_l1) * 1e-2, 1e-4 * residual_l1)) {
+    if (violation_is_stationary_()) {
       next.converged = true;
       next.message = "constraint violation locally stationary";
       return next;
@@ -8527,12 +8581,18 @@ inline InternalProtocolState internal_protocol_step(const ConstrainedProblem& pr
   const auto state_layout = state.params.layout();
   const Series state_flat64 = flatten_values(state.params).to(ScalarType::Float64);
 
+  bool soc_pending = false;
+  Series soc_flat;
+  std::int64_t soc_used = 0;
+  double soc_last_violation = 0.0;
   for (std::int64_t ls_iter = 0; ls_iter < options.max_line_search_iterations; ++ls_iter) {
     if (step_size * detail::series_inf_norm_(step_direction) <=
         std::max(1e-12, options.step_tolerance)) break;
+    const bool is_soc_trial = soc_pending;
+    soc_pending = false;
     auto trial = unflatten_values(
         state_layout,
-        state_flat64.add(step_direction.mul(step_size)));
+        is_soc_trial ? soc_flat : state_flat64.add(step_direction.mul(step_size)));
     if (options.project_bounds) trial = detail::project_bounds_(trial, problem.bounds);
 
     auto trial_eval = evaluate_problem(problem, trial);
@@ -8751,6 +8811,24 @@ inline InternalProtocolState internal_protocol_step(const ConstrainedProblem& pr
           }
         }
         return next;
+      }
+      // Maratos effect: a step that lowers the barrier objective but raises the violation of a curved constraint is
+      // retried with a second-order correction (the smallest move restoring the active constraints at the trial
+      // point) before the step is cut.
+      if (options.enable_soc_correction && soc_used < std::max<std::int64_t>(3, options.soc_correction_attempts) &&
+          trial_eval.max_constraint_violation > std::max(options.constraint_tolerance, state.evaluation.max_constraint_violation) &&
+          (!is_soc_trial || trial_eval.max_constraint_violation < 0.5 * soc_last_violation)) {
+        soc_last_violation = trial_eval.max_constraint_violation;
+        const auto soc_rows = detail::second_order_correction_rows_(system, trial_system, options.constraint_tolerance);
+        bool soc_ok = false;
+        const Series delta = detail::solve_second_order_correction_(
+            soc_rows, trial_system, n, platform, 1e-10, options.linear_system_solver, options.pivot_threshold, soc_ok);
+        if (soc_ok && detail::series_inf_norm_(delta) > 0.0) {
+          soc_flat = flatten_values(trial).to(ScalarType::Float64).add(delta);
+          soc_pending = true;
+          ++soc_used;
+          continue;
+        }
       }
     } else if (options.enable_nonfinite_recovery &&
                detail::is_nonfinite_eval_status_(trial_eval.status)) {

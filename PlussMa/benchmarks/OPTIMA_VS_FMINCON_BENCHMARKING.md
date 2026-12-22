@@ -34,8 +34,8 @@ Settings. Both sides: optimality tolerance `1e-6`, constraint tolerance `1e-8`; 
 
 Gradients. Two protocols, each run on both sides:
 
-- **Gradient not supplied.** `fmincon` approximates the gradient by its default forward finite differences. `optima` differentiates the objective itself: the `hs_*` and plain `garch11_<n>` rows use its reverse-mode tape over the `Series` recursion, and the `_fwd` rows use the forward-mode scalars (`optim::Fwd`), which avoid the tape for a long scalar recurrence. `optima` has no numerical-differentiation mode. Two cases cannot be differentiated by the engine: the particle-filter likelihood (the resampling steps are discontinuous in the parameters) and the plain `sv_qml_<T>` rows. For these the benchmark program itself computes forward differences with MATLAB's step (`sqrt(eps) * max(|x|, 1)`) and hands them to `optima` through its supplied-gradient hook, so only the optimiser differs; these rows are marked in Table 2 by the case names `sv_pf_*` and `sv_qml_<T>` (without `_fwd`).
-- **Gradient supplied.** `fmincon` is handed the exact gradient of the objective and the exact gradients of the constraints, written out by hand (`SpecifyObjectiveGradient` and `SpecifyConstraintGradient`); this is done for the `hs_*` and `garch11_<n>` problems. The `optima` runs are the same runs as in the first protocol, because automatic differentiation already gives it the exact gradient. The stochastic-volatility problems have no exact gradient and are not in this protocol.
+- **Gradient not supplied.** The objective is written as a plain function and nothing else is given. `fmincon` approximates the gradient by its default forward finite differences. `optima` differentiates the function itself: the `hs_*`, the plain `garch11_<n>`, the plain `sv_qml_<T>` and the `sv_pf_<T>` rows use its reverse-mode tape over the `Series` recursion, and the `_fwd` rows use the forward-mode scalars (`optim::Fwd`), which avoid the tape for a long scalar recurrence. `optima` has no numerical-differentiation mode. The particle-filter objective is written the way a user would write it, as ordinary vector operations with the resampling done from the weights; the tape differentiates through the weights and the gather of the resampled particles and treats the resampling indices as constants. The gradient is therefore the usual pathwise one, which ignores the jumps the resampling puts into the likelihood.
+- **Gradient supplied.** `fmincon` is handed the exact gradient of the objective and the exact gradients of the constraints, written out by hand (`SpecifyObjectiveGradient` and `SpecifyConstraintGradient`); this is done for the `hs_*` and `garch11_<n>` problems. The `optima` runs are the same runs as in the first protocol, because automatic differentiation already gives it the exact gradient. The stochastic-volatility problems are not in this protocol: the particle-filter likelihood has no gradient a user would write by hand, and the quasi-likelihood is the same function as in the first protocol.
 
 ## How to read the tables
 
@@ -45,13 +45,13 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 
 | Column | Meaning and how it is obtained |
 |---|---|
-| case | The problem. `_fwd` marks the same problem solved with the forward-mode objective instead of the reverse-mode tape (exact gradient); `sv_pf` is the particle-filter likelihood, `sv_qml` the Kalman one. |
+| case | The problem. `_fwd` marks the same problem solved with the forward-mode objective instead of the reverse-mode tape (the same exact gradient); `sv_pf` is the particle-filter likelihood, `sv_qml` the Kalman one. |
 | objective | The objective value at the returned point, printed to 10 significant digits. Lower is better (all problems are minimisations). |
 | converged | `yes` when the solver reports success: `optima` exit flag Converged (this includes the step-tolerance exit "local minimum possible"), `fmincon` exit flag greater than 0 (which also includes "local minimum possible"). It is the solver's own claim, not a check; compare the objective. |
 | difference | `optima` objective minus `fmincon` objective on the same row. Negative means `optima` found the lower value; the sign is only meaningful beyond about 1e-6 relative. |
 | largest constraint violation | Largest constraint violation at the returned point (0 means feasible). |
 | ms | Wall-clock milliseconds for one solve: the median of 3 timed repeats on the `optima` side for the Hock-Schittkowski rows and a single solve elsewhere; one `fmincon` call timed with `tic`/`toc`. The machine was shared, so ratios under about 3 are ties. |
-| iterations / evaluations | Iterations, then objective evaluations. An evaluation is one call of the objective. For `optima` and for `fmincon` with a supplied gradient a call returns the value and the gradient together and counts once; for `fmincon` without a supplied gradient the extra calls of its finite-difference gradient are counted as well, so those counts are larger by about the number of parameters. On the `sv_pf_*` and plain `sv_qml_*` rows the finite-difference calls inside the `optima` gradient are not counted. |
+| iterations / evaluations | Iterations, then objective evaluations. An evaluation is one call of the objective. For `optima` and for `fmincon` with a supplied gradient a call returns the value and the gradient together and counts once; for `fmincon` without a supplied gradient the extra calls of its finite-difference gradient are counted as well, so those counts are larger by about the number of parameters.  |
 
 ## Accuracy results
 
@@ -62,13 +62,13 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 | case | optima algorithm | optima objective | optima converged | fmincon algorithm | fmincon objective | fmincon converged | difference (optima - fmincon) |
 |---|---|---:|---|---|---:|---|---:|
 | hs_6 | SequentialQP | 8.701361582e-12 | yes | sqp | 5.315869109e-17 | yes | 8.7e-12 |
-| hs_6 | InternalProtocol | 7.005028801e-21 | yes | interior-point | 1.088915623e-17 | yes | -1.1e-17 |
+| hs_6 | InternalProtocol | 7.044725099e-27 | yes | interior-point | 1.088915623e-17 | yes | -1.1e-17 |
 | hs_12 | SequentialQP | -30 | yes | sqp | -30 | yes | 0 |
-| hs_12 | InternalProtocol | -29.99999968 | yes | interior-point | -29.999998 | yes | -1.7e-06 |
+| hs_12 | InternalProtocol | -29.99999972 | yes | interior-point | -29.999998 | yes | -1.7e-06 |
 | hs_21 | SequentialQP | -99.96 | yes | sqp | -99.96 | yes | 0 |
 | hs_21 | InternalProtocol | -99.95999968 | yes | interior-point | -99.95999998 | yes | 3e-07 |
 | hs_26 | SequentialQP | 3.829499338e-13 | yes | sqp | 8.484545625e-11 | yes | -8.4e-11 |
-| hs_26 | InternalProtocol | 1.247770069e-09 | no | interior-point | 1.541084036e-10 | yes | 1.1e-09 |
+| hs_26 | InternalProtocol | 2.253049122e-07 | yes | interior-point | 1.541084036e-10 | yes | 2.3e-07 |
 | hs_35 | SequentialQP | 0.1111111114 | yes | sqp | 0.1111111111 | yes | 3e-10 |
 | hs_35 | InternalProtocol | 0.111111427 | yes | interior-point | 0.1111115111 | yes | -8.4e-08 |
 | hs_71 | SequentialQP | 17.01401729 | yes | sqp | 17.01401729 | yes | 0 |
@@ -81,25 +81,25 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 | garch11_800 | InternalProtocol | 342.3006685 | yes | interior-point | 342.3006678 | yes | 7e-07 |
 | sv_qml_300 | SequentialQP | 691.3439006 | yes | sqp | 692.0725312 | yes | -0.73 |
 | sv_qml_300 | InternalProtocol | 691.3439006 | yes | interior-point | 691.3439006 | yes | 0 |
-| sv_pf_300 | SequentialQP | 221.8938877 | yes | sqp | 230.7848375 | yes | -8.9 |
-| sv_pf_300 | InternalProtocol | 221.9478483 | no | interior-point | 221.9567932 | yes | -0.0089 |
+| sv_pf_300 | SequentialQP | 222.4017844 | yes | sqp | 230.7848375 | yes | -8.4 |
+| sv_pf_300 | InternalProtocol | 221.7043012 | no | interior-point | 221.9567932 | yes | -0.25 |
 | sv_qml_1000 | SequentialQP | 2315.876293 | yes | sqp | 2315.876293 | yes | 0 |
 | sv_qml_1000 | InternalProtocol | 2315.876293 | yes | interior-point | 2315.876293 | yes | 0 |
-| sv_pf_1000 | SequentialQP | 973.7331194 | yes | sqp | 991.6104932 | yes | -18 |
-| sv_pf_1000 | InternalProtocol | 977.1691517 | no | interior-point | 974.0625492 | yes | 3.1 |
+| sv_pf_1000 | SequentialQP | 973.2144192 | yes | sqp | 991.6104932 | yes | -18 |
+| sv_pf_1000 | InternalProtocol | 972.8900482 | no | interior-point | 974.0625492 | yes | -1.2 |
 
 **Table 3. Accuracy, gradient supplied: `fmincon` handed the exact gradient and constraint gradients; the `optima` columns are the runs of Table 2 (their gradient is exact in both protocols).**
 
 | case | optima algorithm | optima objective | optima converged | fmincon algorithm | fmincon objective | fmincon converged | difference (optima - fmincon) |
 |---|---|---:|---|---|---:|---|---:|
 | hs_6 | SequentialQP | 8.701361582e-12 | yes | sqp | 2.546567516e-20 | yes | 8.7e-12 |
-| hs_6 | InternalProtocol | 7.005028801e-21 | yes | interior-point | 1.722669586e-17 | yes | -1.7e-17 |
+| hs_6 | InternalProtocol | 7.044725099e-27 | yes | interior-point | 1.722669586e-17 | yes | -1.7e-17 |
 | hs_12 | SequentialQP | -30 | yes | sqp | -30 | yes | 0 |
-| hs_12 | InternalProtocol | -29.99999968 | yes | interior-point | -29.999998 | yes | -1.7e-06 |
+| hs_12 | InternalProtocol | -29.99999972 | yes | interior-point | -29.999998 | yes | -1.7e-06 |
 | hs_21 | SequentialQP | -99.96 | yes | sqp | -99.96 | yes | 0 |
 | hs_21 | InternalProtocol | -99.95999968 | yes | interior-point | -99.95999998 | yes | 3e-07 |
 | hs_26 | SequentialQP | 3.829499338e-13 | yes | sqp | 1.971101933e-12 | yes | -1.6e-12 |
-| hs_26 | InternalProtocol | 1.247770069e-09 | no | interior-point | 1.673070752e-10 | yes | 1.1e-09 |
+| hs_26 | InternalProtocol | 2.253049122e-07 | yes | interior-point | 1.673070752e-10 | yes | 2.3e-07 |
 | hs_35 | SequentialQP | 0.1111111114 | yes | sqp | 0.1111111111 | yes | 3e-10 |
 | hs_35 | InternalProtocol | 0.111111427 | yes | interior-point | 0.1111115111 | yes | -8.4e-08 |
 | hs_71 | SequentialQP | 17.01401729 | yes | sqp | 17.01401729 | yes | 0 |
@@ -115,13 +115,13 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 
 | case | optima algorithm | objective | converged | largest constraint violation |
 |---|---|---:|---|---:|
-| hs_6 | WorkingSet | 2.737808313e-12 | yes | 1.3e-08 |
+| hs_6 | WorkingSet | 9.269641885e-15 | yes | 1.8e-11 |
 | hs_6 | MeritMethod | 6.825729942e-18 | yes | 1e-08 |
 | hs_12 | WorkingSet | -30.00000008 | yes | 1.5e-07 |
 | hs_12 | MeritMethod | -29.99999996 | yes | 0 |
 | hs_21 | WorkingSet | -99.96 | yes | 0 |
 | hs_21 | MeritMethod | -99.96 | yes | 0 |
-| hs_26 | WorkingSet | 1.207171972e-11 | yes | 8.2e-07 |
+| hs_26 | WorkingSet | 2.549967808e-10 | yes | 2.5e-09 |
 | hs_26 | MeritMethod | 6.937745052e-15 | yes | 9.8e-09 |
 | hs_35 | WorkingSet | 0.1111111111 | yes | 0 |
 | hs_35 | MeritMethod | 0.111111035 | yes | 3.4e-07 |
@@ -143,14 +143,14 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 | sv_qml_300_fwd | MeritMethod | 691.3439006 | yes | 0 |
 | sv_qml_300 | WorkingSet | 691.3439006 | yes | 0 |
 | sv_qml_300 | MeritMethod | 691.3439006 | yes | 0 |
-| sv_pf_300 | WorkingSet | 221.6794515 | yes | 0 |
-| sv_pf_300 | MeritMethod | 226.3708021 | no | 0 |
+| sv_pf_300 | WorkingSet | 221.9256426 | yes | 0 |
+| sv_pf_300 | MeritMethod | 222.8626456 | no | 0 |
 | sv_qml_1000_fwd | WorkingSet | 2315.876293 | yes | 0 |
 | sv_qml_1000_fwd | MeritMethod | 2315.876293 | yes | 0 |
 | sv_qml_1000 | WorkingSet | 2315.876293 | yes | 0 |
 | sv_qml_1000 | MeritMethod | 2315.876293 | yes | 0 |
-| sv_pf_1000 | WorkingSet | 1016.174812 | yes | 0 |
-| sv_pf_1000 | MeritMethod | 1062.91213 | no | 0 |
+| sv_pf_1000 | WorkingSet | 972.8639956 | yes | 0 |
+| sv_pf_1000 | MeritMethod | 973.2219618 | no | 0 |
 
 ## Performance results
 
@@ -158,96 +158,96 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 
 | case | optima algorithm | optima ms | optima iterations / evaluations | fmincon algorithm | fmincon ms | fmincon iterations / evaluations |
 |---|---|---:|---:|---|---:|---:|
-| hs_6 | SequentialQP | 3.17 | 9 / 15 | sqp | 54.3 | 9 / 56 |
-| hs_6 | InternalProtocol | 18.8 | 22 / 88 | interior-point | 258 | 8 / 34 |
-| hs_12 | SequentialQP | 8.19 | 8 / 12 | sqp | 27.4 | 8 / 29 |
-| hs_12 | InternalProtocol | 10.4 | 10 / 17 | interior-point | 199 | 8 / 30 |
-| hs_21 | SequentialQP | 1.62 | 2 / 4 | sqp | 34.1 | 2 / 10 |
-| hs_21 | InternalProtocol | 8.01 | 10 / 14 | interior-point | 229 | 11 / 39 |
-| hs_26 | SequentialQP | 10.5 | 27 / 33 | sqp | 10.4 | 26 / 124 |
-| hs_26 | InternalProtocol | 983 | 613 / 1580 | interior-point | 291 | 20 / 137 |
-| hs_35 | SequentialQP | 3.87 | 6 / 7 | sqp | 9.16 | 7 / 32 |
-| hs_35 | InternalProtocol | 21.9 | 7 / 10 | interior-point | 107 | 11 / 48 |
-| hs_71 | SequentialQP | 12.7 | 5 / 6 | sqp | 225 | 5 / 30 |
-| hs_71 | InternalProtocol | 41.3 | 9 / 13 | interior-point | 248 | 8 / 46 |
-| garch11_40 | SequentialQP | 115 | 7 / 10 | sqp | 13.3 | 6 / 46 |
-| garch11_40 | InternalProtocol | 182 | 13 / 16 | interior-point | 1.1e+03 | 66 / 290 |
-| garch11_200 | SequentialQP | 1.32e+03 | 18 / 29 | sqp | 13.3 | 27 / 164 |
-| garch11_200 | InternalProtocol | 1.8e+03 | 21 / 29 | interior-point | 83.2 | 43 / 237 |
-| garch11_800 | SequentialQP | 3.52e+03 | 28 / 37 | sqp | 7.12 | 19 / 136 |
-| garch11_800 | InternalProtocol | 3.48e+03 | 27 / 37 | interior-point | 247 | 28 / 138 |
-| sv_qml_300 | SequentialQP | 4.76 | 15 / 18 | sqp | 37.4 | 23 / 116 |
-| sv_qml_300 | InternalProtocol | 8.35 | 12 / 17 | interior-point | 360 | 18 / 98 |
-| sv_pf_300 | SequentialQP | 564 | 17 / 85 | sqp | 1.41e+04 | 16 / 190 |
-| sv_pf_300 | InternalProtocol | 2.07e+03 | 19 / 343 | interior-point | 9.9e+03 | 19 / 193 |
-| sv_qml_1000 | SequentialQP | 6.88 | 17 / 21 | sqp | 80.7 | 21 / 111 |
-| sv_qml_1000 | InternalProtocol | 12.9 | 19 / 23 | interior-point | 842 | 21 / 114 |
-| sv_pf_1000 | SequentialQP | 4.2e+03 | 16 / 172 | sqp | 5.24e+04 | 15 / 208 |
-| sv_pf_1000 | InternalProtocol | 1.3e+04 | 25 / 509 | interior-point | 5.06e+04 | 15 / 161 |
+| hs_6 | SequentialQP | 2.94 | 9 / 15 | sqp | 54.3 | 9 / 56 |
+| hs_6 | InternalProtocol | 11.4 | 12 / 58 | interior-point | 258 | 8 / 34 |
+| hs_12 | SequentialQP | 3.46 | 8 / 12 | sqp | 27.4 | 8 / 29 |
+| hs_12 | InternalProtocol | 5.43 | 7 / 13 | interior-point | 199 | 8 / 30 |
+| hs_21 | SequentialQP | 1.55 | 2 / 4 | sqp | 34.1 | 2 / 10 |
+| hs_21 | InternalProtocol | 7.38 | 10 / 14 | interior-point | 229 | 11 / 39 |
+| hs_26 | SequentialQP | 10 | 27 / 33 | sqp | 10.4 | 26 / 124 |
+| hs_26 | InternalProtocol | 11.5 | 12 / 35 | interior-point | 291 | 20 / 137 |
+| hs_35 | SequentialQP | 3.63 | 6 / 7 | sqp | 9.16 | 7 / 32 |
+| hs_35 | InternalProtocol | 6.88 | 7 / 10 | interior-point | 107 | 11 / 48 |
+| hs_71 | SequentialQP | 4.43 | 5 / 6 | sqp | 225 | 5 / 30 |
+| hs_71 | InternalProtocol | 12.3 | 9 / 13 | interior-point | 248 | 8 / 46 |
+| garch11_40 | SequentialQP | 42.8 | 7 / 10 | sqp | 13.3 | 6 / 46 |
+| garch11_40 | InternalProtocol | 65.9 | 13 / 16 | interior-point | 1.1e+03 | 66 / 290 |
+| garch11_200 | SequentialQP | 555 | 18 / 29 | sqp | 13.3 | 27 / 164 |
+| garch11_200 | InternalProtocol | 565 | 21 / 29 | interior-point | 83.2 | 43 / 237 |
+| garch11_800 | SequentialQP | 3.23e+03 | 28 / 37 | sqp | 7.12 | 19 / 136 |
+| garch11_800 | InternalProtocol | 3.23e+03 | 27 / 37 | interior-point | 247 | 28 / 138 |
+| sv_qml_300 | SequentialQP | 1.16e+03 | 15 / 18 | sqp | 37.4 | 23 / 116 |
+| sv_qml_300 | InternalProtocol | 1.11e+03 | 12 / 17 | interior-point | 360 | 18 / 98 |
+| sv_pf_300 | SequentialQP | 3.7e+03 | 17 / 75 | sqp | 1.41e+04 | 16 / 190 |
+| sv_pf_300 | InternalProtocol | 9.82e+03 | 17 / 212 | interior-point | 9.9e+03 | 19 / 193 |
+| sv_qml_1000 | SequentialQP | 8.43e+03 | 17 / 21 | sqp | 80.7 | 21 / 111 |
+| sv_qml_1000 | InternalProtocol | 9.33e+03 | 19 / 23 | interior-point | 842 | 21 / 114 |
+| sv_pf_1000 | SequentialQP | 2.33e+04 | 8 / 81 | sqp | 5.24e+04 | 15 / 208 |
+| sv_pf_1000 | InternalProtocol | 5.62e+04 | 19 / 202 | interior-point | 5.06e+04 | 15 / 161 |
 
 **Table 6. Performance, gradient supplied: time and counts of the matched pairs of Table 3.**
 
 | case | optima algorithm | optima ms | optima iterations / evaluations | fmincon algorithm | fmincon ms | fmincon iterations / evaluations |
 |---|---|---:|---:|---|---:|---:|
-| hs_6 | SequentialQP | 3.17 | 9 / 15 | sqp | 40 | 9 / 45 |
-| hs_6 | InternalProtocol | 18.8 | 22 / 88 | interior-point | 312 | 8 / 16 |
-| hs_12 | SequentialQP | 8.19 | 8 / 12 | sqp | 166 | 8 / 19 |
-| hs_12 | InternalProtocol | 10.4 | 10 / 17 | interior-point | 439 | 8 / 12 |
-| hs_21 | SequentialQP | 1.62 | 2 / 4 | sqp | 58.3 | 2 / 6 |
-| hs_21 | InternalProtocol | 8.01 | 10 / 14 | interior-point | 555 | 11 / 15 |
-| hs_26 | SequentialQP | 10.5 | 27 / 33 | sqp | 41.3 | 28 / 73 |
-| hs_26 | InternalProtocol | 983 | 613 / 1580 | interior-point | 298 | 20 / 74 |
-| hs_35 | SequentialQP | 3.87 | 6 / 7 | sqp | 4.21 | 7 / 15 |
-| hs_35 | InternalProtocol | 21.9 | 7 / 10 | interior-point | 188 | 11 / 12 |
-| hs_71 | SequentialQP | 12.7 | 5 / 6 | sqp | 15.4 | 5 / 11 |
-| hs_71 | InternalProtocol | 41.3 | 9 / 13 | interior-point | 30.2 | 8 / 10 |
-| garch11_40 | SequentialQP | 115 | 7 / 10 | sqp | 3.94 | 6 / 31 |
-| garch11_40 | InternalProtocol | 182 | 13 / 16 | interior-point | 63.6 | 49 / 66 |
-| garch11_200 | SequentialQP | 1.32e+03 | 18 / 29 | sqp | 22.8 | 27 / 110 |
-| garch11_200 | InternalProtocol | 1.8e+03 | 21 / 29 | interior-point | 120 | 26 / 41 |
-| garch11_800 | SequentialQP | 3.52e+03 | 28 / 37 | sqp | 15.4 | 19 / 95 |
-| garch11_800 | InternalProtocol | 3.48e+03 | 27 / 37 | interior-point | 47.9 | 31 / 62 |
+| hs_6 | SequentialQP | 2.94 | 9 / 15 | sqp | 40 | 9 / 45 |
+| hs_6 | InternalProtocol | 11.4 | 12 / 58 | interior-point | 312 | 8 / 16 |
+| hs_12 | SequentialQP | 3.46 | 8 / 12 | sqp | 166 | 8 / 19 |
+| hs_12 | InternalProtocol | 5.43 | 7 / 13 | interior-point | 439 | 8 / 12 |
+| hs_21 | SequentialQP | 1.55 | 2 / 4 | sqp | 58.3 | 2 / 6 |
+| hs_21 | InternalProtocol | 7.38 | 10 / 14 | interior-point | 555 | 11 / 15 |
+| hs_26 | SequentialQP | 10 | 27 / 33 | sqp | 41.3 | 28 / 73 |
+| hs_26 | InternalProtocol | 11.5 | 12 / 35 | interior-point | 298 | 20 / 74 |
+| hs_35 | SequentialQP | 3.63 | 6 / 7 | sqp | 4.21 | 7 / 15 |
+| hs_35 | InternalProtocol | 6.88 | 7 / 10 | interior-point | 188 | 11 / 12 |
+| hs_71 | SequentialQP | 4.43 | 5 / 6 | sqp | 15.4 | 5 / 11 |
+| hs_71 | InternalProtocol | 12.3 | 9 / 13 | interior-point | 30.2 | 8 / 10 |
+| garch11_40 | SequentialQP | 42.8 | 7 / 10 | sqp | 3.94 | 6 / 31 |
+| garch11_40 | InternalProtocol | 65.9 | 13 / 16 | interior-point | 63.6 | 49 / 66 |
+| garch11_200 | SequentialQP | 555 | 18 / 29 | sqp | 22.8 | 27 / 110 |
+| garch11_200 | InternalProtocol | 565 | 21 / 29 | interior-point | 120 | 26 / 41 |
+| garch11_800 | SequentialQP | 3.23e+03 | 28 / 37 | sqp | 15.4 | 19 / 95 |
+| garch11_800 | InternalProtocol | 3.23e+03 | 27 / 37 | interior-point | 47.9 | 31 / 62 |
 
 **Table 7. Performance: time and counts of the algorithms of Table 4.**
 
 | case | optima algorithm | ms | iterations / evaluations |
 |---|---|---:|---:|
-| hs_6 | WorkingSet | 339 | 37 / 1097 |
-| hs_6 | MeritMethod | 57.6 | 69 / 88 |
-| hs_12 | WorkingSet | 29.8 | 13 / 55 |
-| hs_12 | MeritMethod | 28.8 | 22 / 39 |
-| hs_21 | WorkingSet | 2.85 | 1 / 3 |
-| hs_21 | MeritMethod | 1.26 | 2 / 3 |
-| hs_26 | WorkingSet | 123 | 33 / 182 |
-| hs_26 | MeritMethod | 120 | 113 / 133 |
-| hs_35 | WorkingSet | 18.6 | 5 / 7 |
-| hs_35 | MeritMethod | 22.8 | 16 / 13 |
-| hs_71 | WorkingSet | 16.3 | 4 / 6 |
-| hs_71 | MeritMethod | 51.5 | 50 / 79 |
-| garch11_40 | WorkingSet | 97.5 | 7 / 9 |
-| garch11_40 | MeritMethod | 153 | 17 / 16 |
-| garch11_40_fwd | WorkingSet | 15.5 | 7 / 9 |
-| garch11_40_fwd | MeritMethod | 8.95 | 17 / 16 |
-| garch11_200 | WorkingSet | 2.18e+04 | 80 / 337 |
-| garch11_200 | MeritMethod | 794 | 31 / 40 |
-| garch11_200_fwd | WorkingSet | 143 | 80 / 337 |
-| garch11_200_fwd | MeritMethod | 12.8 | 31 / 40 |
-| garch11_800 | WorkingSet | 7.41e+03 | 22 / 38 |
-| garch11_800 | MeritMethod | 6.83e+03 | 37 / 79 |
-| garch11_800_fwd | WorkingSet | 27.6 | 22 / 38 |
-| garch11_800_fwd | MeritMethod | 13.1 | 30 / 37 |
-| sv_qml_300_fwd | WorkingSet | 13.9 | 14 / 18 |
-| sv_qml_300_fwd | MeritMethod | 7.32 | 23 / 20 |
-| sv_qml_300 | WorkingSet | 14.3 | 14 / 18 |
-| sv_qml_300 | MeritMethod | 51 | 47 / 245 |
-| sv_pf_300 | WorkingSet | 3.24e+03 | 27 / 225 |
-| sv_pf_300 | MeritMethod | 338 | 7 / 61 |
-| sv_qml_1000_fwd | WorkingSet | 21.1 | 21 / 29 |
-| sv_qml_1000_fwd | MeritMethod | 9.34 | 26 / 28 |
-| sv_qml_1000 | WorkingSet | 21.1 | 21 / 29 |
-| sv_qml_1000 | MeritMethod | 54 | 51 / 227 |
-| sv_pf_1000 | WorkingSet | 2.75e+03 | 2 / 42 |
-| sv_pf_1000 | MeritMethod | 4.79e+03 | 23 / 211 |
+| hs_6 | WorkingSet | 69.5 | 34 / 276 |
+| hs_6 | MeritMethod | 23.3 | 69 / 88 |
+| hs_12 | WorkingSet | 19.7 | 13 / 55 |
+| hs_12 | MeritMethod | 11.7 | 22 / 39 |
+| hs_21 | WorkingSet | 2.57 | 1 / 3 |
+| hs_21 | MeritMethod | 1.16 | 2 / 3 |
+| hs_26 | WorkingSet | 97.1 | 50 / 244 |
+| hs_26 | MeritMethod | 48.9 | 113 / 133 |
+| hs_35 | WorkingSet | 9.26 | 5 / 7 |
+| hs_35 | MeritMethod | 7.24 | 16 / 13 |
+| hs_71 | WorkingSet | 5.26 | 4 / 6 |
+| hs_71 | MeritMethod | 47.9 | 50 / 79 |
+| garch11_40 | WorkingSet | 74.2 | 7 / 9 |
+| garch11_40 | MeritMethod | 54.8 | 17 / 16 |
+| garch11_40_fwd | WorkingSet | 8.61 | 7 / 9 |
+| garch11_40_fwd | MeritMethod | 5.72 | 17 / 16 |
+| garch11_200 | WorkingSet | 1.07e+04 | 80 / 337 |
+| garch11_200 | MeritMethod | 690 | 31 / 40 |
+| garch11_200_fwd | WorkingSet | 141 | 80 / 337 |
+| garch11_200_fwd | MeritMethod | 13 | 31 / 40 |
+| garch11_800 | WorkingSet | 6.33e+03 | 22 / 38 |
+| garch11_800 | MeritMethod | 6.4e+03 | 37 / 79 |
+| garch11_800_fwd | WorkingSet | 26.5 | 22 / 38 |
+| garch11_800_fwd | MeritMethod | 12.5 | 30 / 37 |
+| sv_qml_300_fwd | WorkingSet | 13.3 | 14 / 18 |
+| sv_qml_300_fwd | MeritMethod | 7.05 | 23 / 20 |
+| sv_qml_300 | WorkingSet | 2.11e+03 | 14 / 18 |
+| sv_qml_300 | MeritMethod | 1.24e+03 | 23 / 20 |
+| sv_pf_300 | WorkingSet | 1.15e+04 | 13 / 159 |
+| sv_pf_300 | MeritMethod | 7.97e+03 | 18 / 127 |
+| sv_qml_1000_fwd | WorkingSet | 27.5 | 21 / 29 |
+| sv_qml_1000_fwd | MeritMethod | 9.41 | 26 / 28 |
+| sv_qml_1000 | WorkingSet | 1.87e+04 | 21 / 29 |
+| sv_qml_1000 | MeritMethod | 2.47e+04 | 27 / 70 |
+| sv_pf_1000 | WorkingSet | 4.19e+05 | 80 / 1283 |
+| sv_pf_1000 | MeritMethod | 3.8e+04 | 24 / 165 |
 
 ## Random quadratic programs (120)
 
@@ -268,22 +268,21 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 ## What the numbers say
 
 **Accuracy (Tables 2, 3, 4 and 8).**
-- Hock-Schittkowski, GARCH and the smooth stochastic-volatility likelihood: every `optima` algorithm that reports convergence reaches the same objective as `fmincon` to 1e-6 relative or better, with and without a supplied gradient, except where noted: `InternalProtocol` stops `3.3e-5` above the others on `garch11_40` (relative `2.4e-6`, the barrier floor of `1e-8`) and `hs_26`, where it reports not converged (below). `MeritMethod` now reaches the same solution on `hs_71` (`17.014`; before the merit-method fixes below it stopped at a different local solution, `27.146`) and converges on `garch11_800` with the tape gradient (`342.30`).
-- `sv_qml_300`: after the trust-box fix `SequentialQP` reaches `691.3439` like `InternalProtocol`, `WorkingSet` and `fmincon interior-point`; `fmincon sqp` stops at the local minimum `692.0725`.
-- `sv_pf_*` (like for like): `SequentialQP` against `fmincon sqp` reaches `221.89` against `230.78` (T = 300) and `973.7` against `991.6` (T = 1000), lower on both. `InternalProtocol` against `fmincon interior-point` is level at T = 300 (`221.95` and `221.96`) and `3.1` higher at T = 1000 (`977.2` and `974.1`); it reports not converged on both. `WorkingSet` stops at `1016` at T = 1000 after 2 iterations, a false convergence (below).
-- Supplying the gradient to `fmincon` does not change which solutions it finds (Table 3 against Table 2: same objectives to the printed precision on the GARCH rows and to 1e-6 relative on the Hock-Schittkowski rows).
+- Hock-Schittkowski, GARCH and the smooth stochastic-volatility likelihood: every `optima` algorithm that reports convergence reaches the same objective as `fmincon` to 1e-6 relative or better, with and without a supplied gradient, with two small exceptions. `InternalProtocol` stops `3.2e-5` above the others on `garch11_40` (relative `2.4e-6`, the barrier floor), and on `hs_26` it stops at `2.3e-7` where `fmincon interior-point` reaches `1.5e-10`: the objective is quartic in two of the variables, so a gradient norm of `1e-5`, the gate of this algorithm, is reached while the objective is still `2e-7`; the other three algorithms reach `2.5e-10` or lower.
+- `sv_qml_300`: `SequentialQP` reaches `691.3439` like `InternalProtocol`, `WorkingSet` and `fmincon interior-point`; `fmincon sqp` stops at the local minimum `692.0725`.
+- `sv_pf_*` (the same particle filter and the same random numbers on both sides, gradient not supplied): `SequentialQP` against `fmincon sqp` reaches `222.4` against `230.8` (T = 300) and `973.2` against `991.6` (T = 1000), lower on both. `InternalProtocol` against `fmincon interior-point` reaches `221.7` against `222.0` and `972.9` against `974.1`, lower on both, but reports not converged on both (its message is that the line search could not produce an acceptable step after recovery). `WorkingSet` reaches `221.9` and `972.9`, converged. `MeritMethod` reaches `222.9` and `973.2` and reports not converged.
+- Supplying the gradient to `fmincon` does not change which solutions it finds (Table 3 against Table 2: the same objectives to the printed precision on the GARCH rows and to 1e-6 relative on the Hock-Schittkowski rows).
 
 **Cost, with the load caveat (Tables 5, 6 and 7).**
-- *Gradient not supplied (Table 5).* Here `fmincon` pays `n` extra evaluations per gradient and `optima` does not: on GARCH `optima` makes 10 to 37 calls where `fmincon` makes 46 to 290 evaluations. With the forward-mode objective (`_fwd`) `optima SequentialQP` takes `3.6`, `8.0` and `10.7 ms` (n = 40, 200, 800) against `13`, `13` and `7 ms` for `fmincon sqp`: level; `optima InternalProtocol` takes `22`, `16` and `19 ms` against `1099`, `83` and `247 ms` for `fmincon interior-point`. With the tape (plain `garch11_<n>` rows) `optima` takes about `0.1`, `1.3` and `3.5 s` under this machine's load: the recursion costs several microseconds per recorded operation, so a long scalar recurrence belongs in the forward-mode scalars.
-- *Gradient supplied (Table 6).* Both solvers now make one call per iteration, and the comparison is of the algorithms. On GARCH `fmincon sqp` makes `31`, `110` and `95` calls against `10`, `29` and `37` for `optima SequentialQP`; `fmincon interior-point` makes `66`, `41` and `62` against `16`, `29` and `37` for `optima InternalProtocol`. `optima` needs fewer calls on all three sizes. On the Hock-Schittkowski problems the counts are alike, and `fmincon interior-point` converges on `hs_26` in 20 iterations where `optima InternalProtocol` takes 613.
-- Smooth stochastic-volatility likelihood (`sv_qml`): `optima SequentialQP` and `InternalProtocol` take `5` to `8 ms` with the forward-mode objective, against `37` and `360 ms` for `fmincon` with finite differences (T = 300).
-- Evaluation counts of the finite-difference rows are not equal in kind (see Table 1): `optima` counts one call for a value-and-gradient pair.
+- *Gradient not supplied (Table 5).* `fmincon` pays `n` extra evaluations per gradient and `optima` does not: on GARCH `optima` makes 10 to 37 calls where `fmincon` makes 46 to 290 evaluations. With the forward-mode objective (`_fwd`) `optima SequentialQP` takes `3`, `8` and `11 ms` (n = 40, 200, 800) against `13`, `13` and `7 ms` for `fmincon sqp`: level. With the tape (the plain `garch11_<n>` rows) `optima` takes about `0.04`, `0.55` and `3.2 s`: the recursion costs several microseconds per recorded operation, so a long scalar recurrence belongs in the forward-mode scalars. On the stochastic-volatility problems the tape costs `1.2 s` (T = 300) and `8.4 s` (T = 1000) for the quasi-likelihood and `3.7 s` and `23 s` for the particle filter with `SequentialQP`, against `0.04` and `0.08 s` for the quasi-likelihood and `14 s` and `52 s` for the particle filter with `fmincon sqp`: on the particle filter `optima` is faster because its gradient costs one pass and `fmincon`'s costs four, while on the cheap quasi-likelihood the tape is the slower of the two.
+- *Gradient supplied (Table 6).* Both solvers now make one call per iteration, and the comparison is of the algorithms. On GARCH `fmincon sqp` makes `31`, `110` and `95` calls against `10`, `29` and `37` for `optima SequentialQP`; `fmincon interior-point` makes `66`, `41` and `62` against `16`, `29` and `37` for `optima InternalProtocol`. `optima` needs fewer calls on all three sizes. On the Hock-Schittkowski problems `optima SequentialQP` needs fewer calls than `fmincon sqp` with its supplied gradient on `hs_6` (`15` against `45`) and on `hs_26` (`33` against `73`); `optima InternalProtocol` needs fewer on `hs_26` (`35` against `74`) and more on `hs_6` (`58` against `16`).
+- Evaluation counts of the two sides are not equal in kind (see Table 1): `optima` counts one call for a value-and-gradient pair.
 
 **Weak spots that remain (Tables 4 and 7).**
-- `optima WorkingSet` on `hs_6`: 37 iterations but 1097 evaluations. On this curved equality constraint the linearised working-set step is rejected by the line search until the step length is about `0.004`, and each such iteration then spends about 90 evaluations in the restoration search; the iterations that make progress are the sequential-QP safeguard steps. It converges to `2.7e-12`, expensively. The remedy is a second-order correction of the working-set step, which is not implemented.
-- `optima InternalProtocol` on `hs_26` (a problem with a singular solution): 613 iterations at step length `0.0156`, finishing at `1.2e-9` and reported as not converged; `fmincon interior-point` needs 20 iterations and `SequentialQP` 27. The cause is the same: the full step raises the constraint violation by an amount that grows with the square of the step (the Maratos effect), so the merit test cuts it to one sixty-fourth every iteration. A second-order correction is the remedy and is not implemented.
-- `optima WorkingSet` on `sv_pf_1000` reports converged at `1016` after 2 iterations (`fmincon sqp` `991.6`): the finite-difference gradient of the particle-filter likelihood is contaminated by the resampling jumps, the step shrinks below the step tolerance, and the solver takes that for a minimum. `SequentialQP` and `InternalProtocol` do not do this on the same problem.
-- `optima MeritMethod` on `sv_pf_*`: not converged at `226.4` (T = 300) and `1062.9` (T = 1000); it is a plain penalty method with a quasi-Newton step and the jump-contaminated gradient defeats its line search. It is not the default algorithm.
+- `optima WorkingSet` on `garch11_200`: 80 iterations and 337 evaluations where the other three algorithms need 18 to 31 iterations. The objective it reaches is the same; the cause of the extra iterations was not investigated.
+- `optima WorkingSet` on the tape-differentiated particle filter, `sv_pf_1000`: 80 iterations and 1283 evaluations (`419 s`), against 81 evaluations for `SequentialQP`. The cause was not investigated. The objective reached, `972.9`, is the lowest of the four algorithms.
+- `optima InternalProtocol` and `MeritMethod` report "not converged" on the particle-filter likelihood; they reach objectives at or below `fmincon`'s, but their line searches stop without an acceptable step on a likelihood with resampling jumps.
+- `optima InternalProtocol` on `hs_26`: converged flag set at `2.3e-7` (see above), looser than `fmincon`.
 
 ## Fixes made in this change
 
@@ -294,6 +293,10 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 
 4. `MeritMethod` (penalty method). Three changes. (a) After a failed line search the quasi-Newton model is reset to the identity, and the next step was then tried at length 1 in the direction of the gradient, which has the scale of the gradient and not of a step; the budget of 20 halvings was spent getting down from it, and the run stopped early with "line search failed". A reset model now starts with a short step, as the first iteration does. (b) The first update of an identity model is rescaled to the curvature seen along the step (`y'y / s'y`), so that a badly scaled objective is not left a thousand updates away from its Hessian: a bounded Rosenbrock scaled by `1e6` used to exhaust 1000 iterations at `31254` and now converges in 44 (`optima_robustness_catch2`). (c) A line search that fails at a feasible point whose penalised gradient is already small (below `max(1e-3, 1e-6 (1 + |f|))`) is the attainable accuracy and is reported as converged instead of "NoProgress". Effect: `hs_71` and `garch11_800` (tape) now reach the best objective, and the NGARCH fits (see the NGARCH report) go from 2 of 15 starts reported converged to 10 of 15.
 
+5. Second-order correction in the line searches of `InternalProtocol` and `WorkingSet`. A full step along the linearised constraints leaves a curved constraint by an amount that grows with the square of the step (the Maratos effect); the merit test then rejected the step and the search cut it, to one sixty-fourth on `hs_26` (`InternalProtocol`: 613 iterations, 1580 evaluations, not converged) and until the feasibility test passed on `hs_6` (`WorkingSet`: 1097 evaluations, each failed iteration followed by a restoration of about 90). A rejected trial point now gets a correction, the smallest move that restores the active constraints at that point: in `InternalProtocol` straight away (one correction, up to three while the violation halves), in `WorkingSet`, for problems with equality constraints and after three plain cuts of the step, with the correction chain re-linearised at each corrected point so it converges quadratically (inequalities are corrected only when violated). Re-measured: `InternalProtocol` `hs_26` 12 iterations and 35 evaluations, converged; `hs_6` 12 and 58 (was 22 and 88). `WorkingSet` `hs_6` 34 iterations and 276 evaluations (was 37 and 1097), `hs_26` 244 evaluations (was 182). A regression test covers both.
+6. `InternalProtocol` declared "constraint violation locally stationary" at a point whose Lagrangian gradient was small but whose violated constraints could still be reduced (violation `9e-5` on `hs_6` after the correction steps). The test now also requires that the gradient of the violation itself vanishes.
+7. The stochastic-volatility objectives are written as plain functions and differentiated by `optima` (the quasi-likelihood as a `Series` recursion, the particle filter as vector operations with the resampling indices read from the weights); the earlier rows that were handed finite differences by the benchmark program were removed.
+
 ## Not found to be defects
 
 - `sv_qml_300` `fmincon sqp` at `692.07` is a genuine local solution (stationarity below `1e-4` relative); the objective is non-convex, so a different start finds a different minimum.
@@ -302,10 +305,7 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 ## Not done
 
 - The structured, pathology and working-set baselines of the older reports were not re-run against MATLAB here.
-- The stochastic-volatility problems were not run with a supplied gradient for `fmincon` (no exact gradient exists for the particle filter; the Kalman likelihood's gradient was not derived by hand).
-- `optima` was not run with a numerically differenced gradient of its own: it has no such mode.
+- The stochastic-volatility problems were not run with a supplied gradient for `fmincon`: no exact gradient exists for the particle filter, and the Kalman likelihood's gradient was not derived by hand.
+- `optima` has no numerical-differentiation mode, so there is no finite-difference row for it.
 - The NGARCH fits on a real returns file are in [NGARCH_OPTIMA_VS_FMINCON_BENCHMARKING.md](NGARCH_OPTIMA_VS_FMINCON_BENCHMARKING.md).
-- `sv_pf_*` is a noisy objective; the comparison is of the objective reached, not of the gradient.
-- The `WorkingSet`, `InternalProtocol` and `MeritMethod` weak spots above were not changed; `WorkingSet` on `sv_pf_1000` needs a guard against jump-contaminated gradients.
-- Septima, its comparison against `fmincon` for many-parameter problems and against the `Minimax` optimizer of PlussAI, and the DFO solvers against MATLAB's `patternsearch`, `particleswarm`, `ga` and `fminsearch`.
-- The NGARCH fits on the real returns file (`prepare_returns.cpp` is written but not built).
+- `sv_pf_*` is a noisy objective; the comparison is of the objective reached.

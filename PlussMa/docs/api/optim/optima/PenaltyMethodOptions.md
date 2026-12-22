@@ -107,7 +107,7 @@ int main() {
 Output
 
 ```text
-penalty 1.000000 : iterations = 28 , violation = 0.000000
+penalty 1.000000 : iterations = 23 , violation = 0.000000
 penalty 100.000000 : iterations = 12 , violation = 0.000000
 ```
 
@@ -176,7 +176,7 @@ int main() {
 Output
 
 ```text
-exit = Converged , iterations = 24 , evaluations = 25
+exit = Converged , iterations = 23 , evaluations = 22
 x = [0.447214, 0.894427]
 ```
 

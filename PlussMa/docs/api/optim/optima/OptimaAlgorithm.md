@@ -142,8 +142,8 @@ Output
 
 ```text
 MeritMethod : evaluations = 19
-SequentialQP : evaluations = 8
-WorkingSet : evaluations = 17
+SequentialQP : evaluations = 10
+WorkingSet : evaluations = 60
 InternalProtocol : evaluations = 13
 ```
 

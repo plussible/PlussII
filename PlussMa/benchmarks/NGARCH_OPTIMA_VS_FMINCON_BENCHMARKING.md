@@ -95,40 +95,40 @@ Accuracy (what each solver reached) and performance (what it cost) are in separa
 | model | solver | median ms per fit | median iterations | median objective evaluations |
 |---|---|---:|---:|---:|
 | ngarch | MATLAB fmincon interior-point (finite differences) | 211 | 62 | 471 |
-| ngarch | Optima SequentialQP (AD) | 30 | 42 | 49 |
-| ngarch | Optima InternalProtocol (AD) | 43 | 43 | 51 |
-| ngarch | Optima WorkingSet (AD) | 57 | 50 | 63 |
-| ngarch | Optima MeritMethod (AD) | 55 | 51 | 127 |
+| ngarch | Optima SequentialQP (AD) | 33 | 42 | 49 |
+| ngarch | Optima InternalProtocol (AD) | 40 | 43 | 51 |
+| ngarch | Optima WorkingSet (AD) | 52 | 50 | 63 |
+| ngarch | Optima MeritMethod (AD) | 52 | 51 | 127 |
 | cngarch | MATLAB fmincon interior-point (finite differences) | 327 | 113 | 1150 |
-| cngarch | Optima SequentialQP (AD) | 60 | 64 | 77 |
-| cngarch | Optima InternalProtocol (AD) | 134 | 104 | 122 |
-| cngarch | Optima WorkingSet (AD) | 91 | 60 | 97 |
-| cngarch | Optima MeritMethod (AD) | 135 | 105 | 204 |
+| cngarch | Optima SequentialQP (AD) | 56 | 64 | 77 |
+| cngarch | Optima InternalProtocol (AD) | 126 | 104 | 122 |
+| cngarch | Optima WorkingSet (AD) | 86 | 60 | 97 |
+| cngarch | Optima MeritMethod (AD) | 128 | 105 | 204 |
 | tvp | MATLAB fmincon interior-point (finite differences) | 720 | 108 | 1652 |
-| tvp | Optima SequentialQP (AD) | 210 | 15 | 253 |
-| tvp | Optima InternalProtocol (AD) | 792 | 262 | 662 |
-| tvp | Optima WorkingSet (AD) | 3069 | 170 | 930 |
-| tvp | Optima MeritMethod (AD) | 1001 | 538 | 971 |
+| tvp | Optima SequentialQP (AD) | 198 | 15 | 253 |
+| tvp | Optima InternalProtocol (AD) | 772 | 262 | 662 |
+| tvp | Optima WorkingSet (AD) | 2949 | 170 | 930 |
+| tvp | Optima MeritMethod (AD) | 936 | 538 | 971 |
 
 **Table 6. Performance, gradient supplied: time, iterations and evaluations per fit (medians over five starts).**
 
 | model | solver | median ms per fit | median iterations | median objective evaluations |
 |---|---|---:|---:|---:|
 | ngarch | MATLAB fmincon interior-point (exact gradient supplied) | 1134 | 46 | 90 |
-| ngarch | Optima SequentialQP (AD) | 30 | 42 | 49 |
-| ngarch | Optima InternalProtocol (AD) | 43 | 43 | 51 |
-| ngarch | Optima WorkingSet (AD) | 57 | 50 | 63 |
-| ngarch | Optima MeritMethod (AD) | 55 | 51 | 127 |
+| ngarch | Optima SequentialQP (AD) | 33 | 42 | 49 |
+| ngarch | Optima InternalProtocol (AD) | 40 | 43 | 51 |
+| ngarch | Optima WorkingSet (AD) | 52 | 50 | 63 |
+| ngarch | Optima MeritMethod (AD) | 52 | 51 | 127 |
 | cngarch | MATLAB fmincon interior-point (exact gradient supplied) | 1758 | 102 | 165 |
-| cngarch | Optima SequentialQP (AD) | 60 | 64 | 77 |
-| cngarch | Optima InternalProtocol (AD) | 134 | 104 | 122 |
-| cngarch | Optima WorkingSet (AD) | 91 | 60 | 97 |
-| cngarch | Optima MeritMethod (AD) | 135 | 105 | 204 |
+| cngarch | Optima SequentialQP (AD) | 56 | 64 | 77 |
+| cngarch | Optima InternalProtocol (AD) | 126 | 104 | 122 |
+| cngarch | Optima WorkingSet (AD) | 86 | 60 | 97 |
+| cngarch | Optima MeritMethod (AD) | 128 | 105 | 204 |
 | tvp | MATLAB fmincon interior-point (exact gradient supplied) | 5435 | 227 | 406 |
-| tvp | Optima SequentialQP (AD) | 210 | 15 | 253 |
-| tvp | Optima InternalProtocol (AD) | 792 | 262 | 662 |
-| tvp | Optima WorkingSet (AD) | 3069 | 170 | 930 |
-| tvp | Optima MeritMethod (AD) | 1001 | 538 | 971 |
+| tvp | Optima SequentialQP (AD) | 198 | 15 | 253 |
+| tvp | Optima InternalProtocol (AD) | 772 | 262 | 662 |
+| tvp | Optima WorkingSet (AD) | 2949 | 170 | 930 |
+| tvp | Optima MeritMethod (AD) | 936 | 538 | 971 |
 
 ## What the numbers say
 

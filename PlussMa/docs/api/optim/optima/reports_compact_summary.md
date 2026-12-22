@@ -57,7 +57,7 @@ int main() {
 Output
 
 ```text
-algorithm=sqp exit=1 iterations=4 evaluations=8 objective=1.52786 violation=0 first_order=2.53047e-08 backend_parameter=1.36967 complementarity=0 stall=none message=optimality and feasibility tolerances satisfied
+algorithm=sqp exit=1 iterations=7 evaluations=10 objective=1.52786 violation=0 first_order=2.21773e-06 backend_parameter=1.36967 complementarity=0 stall=none message=optimality and feasibility tolerances satisfied
 ```
 
 ### Example 2
@@ -93,10 +93,10 @@ int main() {
 Output
 
 ```text
-algorithm=merit-method exit=1 iterations=17 evaluations=19 objective=1.52786 violation=7.59227e-07 first_order=2.88189e-08 backend_parameter=10 complementarity=0 stall=none message=first-order and constraint tolerances satisfied
-algorithm=sqp exit=1 iterations=4 evaluations=8 objective=1.52786 violation=0 first_order=2.53047e-08 backend_parameter=1.36967 complementarity=0 stall=none message=optimality and feasibility tolerances satisfied
-algorithm=working-set exit=1 iterations=8 evaluations=17 objective=1.52786 violation=0 first_order=5.52785e-09 backend_parameter=5 complementarity=0 stall=none message=working set satisfies optimality and feasibility tolerances
-algorithm=internal-protocol exit=1 iterations=7 evaluations=13 objective=1.52786 violation=0 first_order=5.75624e-08 backend_parameter=1e-08 complementarity=3.10253e-07 stall=none message=barrier optimality and feasibility tolerances satisfied
+algorithm=merit-method exit=1 iterations=17 evaluations=19 objective=1.52786 violation=7.59227e-07 first_order=6.33119e-09 backend_parameter=10 complementarity=0 stall=none message=first-order and constraint tolerances satisfied
+algorithm=sqp exit=1 iterations=7 evaluations=10 objective=1.52786 violation=0 first_order=2.21773e-06 backend_parameter=1.36967 complementarity=0 stall=none message=optimality and feasibility tolerances satisfied
+algorithm=working-set exit=1 iterations=13 evaluations=60 objective=1.52786 violation=1.03872e-07 first_order=4.65969e-06 backend_parameter=1.36907 complementarity=0 stall=none message=working set continuation: predicted objective improvement below tolerance at a feasible point
+algorithm=internal-protocol exit=1 iterations=7 evaluations=13 objective=1.52786 violation=0 first_order=5.73448e-08 backend_parameter=1e-08 complementarity=3.09715e-07 stall=none message=barrier optimality and feasibility tolerances satisfied
 ```
 
 ### Example 3
@@ -131,7 +131,7 @@ int main() {
 Output
 
 ```text
-algorithm=sqp exit=0 iterations=1 evaluations=5 objective=1.25 violation=0.25 first_order=4.22769e-09 backend_parameter=5 complementarity=0 stall=iteration-limit message=maximum iterations reached best feasible point retained separately from the returned iterate. diagnostic=iteration-limit measure=4.228e-09 reference=2.500e-01.
+algorithm=sqp exit=0 iterations=1 evaluations=4 objective=2.5 violation=0 first_order=3 backend_parameter=5 complementarity=0 stall=iteration-limit message=maximum iterations reached diagnostic=iteration-limit measure=3.000e+00 reference=5.000e-01.
 ```
 
 ## See Also

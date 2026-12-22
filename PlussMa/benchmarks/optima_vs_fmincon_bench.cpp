@@ -73,53 +73,6 @@ void dump_sv(const std::string &dir, std::int64_t T, std::int64_t N, std::uint64
   write_f64(dir + "/sv_u_" + tag + ".f64", u);
 }
 
-// Quasi-likelihood: y = log(r^2) = h + log(chi2_1), mean -1.27036, variance pi^2 / 2; Kalman filter on h.
-double sv_qml_nll(const std::vector<double> &p, const std::vector<double> &r) {
-  const double mu = p[0], phi = p[1], sigma = p[2];
-  const double m = -1.2703628454614782, R = kPi * kPi / 2.0;
-  double a = mu, P = sigma * sigma / (1.0 - phi * phi), nll = 0.0;
-  for (double rt : r) {
-    const double y = std::log(rt * rt + 1e-12);
-    const double F = P + R, v = y - (a + m);
-    nll += 0.5 * (std::log(2.0 * kPi * F) + v * v / F);
-    const double K = P / F;
-    const double af = a + K * v, Pf = P * (1.0 - K);
-    a = mu + phi * (af - mu);
-    P = phi * phi * Pf + sigma * sigma;
-  }
-  return nll;
-}
-
-// Bootstrap particle filter with systematic resampling at every step; negative log-likelihood.
-double sv_pf_nll(const std::vector<double> &p, const SvData &d) {
-  const double mu = p[0], phi = p[1], sigma = p[2];
-  const std::int64_t T = d.T, N = d.N;
-  std::vector<double> h(N), w(N), hn(N);
-  const double s0 = sigma / std::sqrt(1.0 - phi * phi);
-  // the first N draws of the file's first row initialise the particles; the same draws drive the first transition too
-  for (std::int64_t i = 0; i < N; ++i) h[i] = mu + s0 * d.eps[i];
-  double ll = 0.0;
-  for (std::int64_t t = 0; t < T; ++t) {
-    double sumw = 0.0;
-    for (std::int64_t i = 0; i < N; ++i) {
-      h[i] = mu + phi * (h[i] - mu) + sigma * d.eps[t * N + i];
-      w[i] = std::exp(-0.5 * h[i] - 0.5 * d.r[t] * d.r[t] * std::exp(-h[i])) / std::sqrt(2.0 * kPi);
-      sumw += w[i];
-    }
-    ll += std::log(std::max(sumw / static_cast<double>(N), 1e-300));
-    // systematic resampling with one uniform per step
-    double cum = w[0] / sumw, pos = d.u[t] / static_cast<double>(N);
-    std::int64_t j = 0;
-    for (std::int64_t i = 0; i < N; ++i) {
-      const double target = pos + static_cast<double>(i) / static_cast<double>(N);
-      while (target > cum && j < N - 1) { ++j; cum += w[j] / sumw; }
-      hn[i] = h[j];
-    }
-    h.swap(hn);
-  }
-  return -ll;
-}
-
 // ---- reporting -------------------------------------------------------------------------------------------------------
 const char *alg_name(optim::OptimaAlgorithm a) {
   switch (a) {
@@ -136,9 +89,11 @@ void emit(const std::string &lib, const std::string &cs, double ms, double obj, 
   std::fflush(stdout);
 }
 
+static std::string g_filter;
 void solve_all(const std::string &cs, const optim::ConstrainedProblem &p, const Pack &x0, int reps, std::int64_t max_it) {
   for (auto alg : {optim::OptimaAlgorithm::SequentialQP, optim::OptimaAlgorithm::InternalProtocol, optim::OptimaAlgorithm::WorkingSet,
                    optim::OptimaAlgorithm::MeritMethod}) {
+    if (!g_filter.empty() && cs.find(g_filter) == std::string::npos) return;
     optim::OptimaOptions o;
     o.algorithm = alg;
     o.sequential_qp.max_iterations = max_it;
@@ -168,29 +123,12 @@ void solve_all(const std::string &cs, const optim::ConstrainedProblem &p, const 
   }
 }
 
-// forward-difference gradient, MATLAB's default step
-optim::ConstrainedProblem fd_problem(std::function<double(const std::vector<double> &)> f, const std::vector<std::string> &names) {
-  optim::ConstrainedProblem p;
-  p.objective.analytic = [f, names](const Pack &pack) {
-    std::vector<double> x;
-    for (const auto &n : names) x.push_back(pack.at(n).host<double>()[0]);
-    const double f0 = f(x);
-    std::vector<std::pair<std::string, double>> grad;
-    for (std::size_t i = 0; i < x.size(); ++i) {
-      const double step = std::sqrt(2.220446049250313e-16) * std::max(std::abs(x[i]), 1.0);
-      auto y = x;
-      y[i] += step;
-      grad.push_back({names[i], (f(y) - f0) / step});
-    }
-    return std::pair{sc(f0), pk(grad)};
-  };
-  return p;
-}
 } // namespace
 
 int main(int argc, char **argv) {
   if (argc < 3) { std::cerr << "usage: optima_vs_fmincon_bench dump|run <dir>\n"; return 2; }
   const std::string mode = argv[1], dir = argv[2];
+  if (argc > 3) g_filter = argv[3];
   if (mode == "dump") {
     dump_sv(dir, 300, 500, 20261221ULL);
     dump_sv(dir, 1000, 500, 20261222ULL);
@@ -291,7 +229,7 @@ int main(int argc, char **argv) {
     d.eps = read_f64(dir + "/sv_eps_" + tag + ".f64");
     d.u = read_f64(dir + "/sv_u_" + tag + ".f64");
     {
-      auto p = fd_problem([&d](const std::vector<double> &x) { return sv_qml_nll(x, d.r); }, {"mu", "phi", "sigma"});
+      optim::ConstrainedProblem p;
       using F = optim::Fwd<3>;
       const auto rr = d.r;
       p.objective.analytic = optim::fwd_objective<3>([rr](const std::array<F, 3> &q) {
@@ -312,11 +250,66 @@ int main(int argc, char **argv) {
       p.bounds.upper = pk({{"mu", 10}, {"phi", 0.995}, {"sigma", 2.0}});
       solve_all("sv_qml_" + tag + "_fwd", p, pk({{"mu", 0.0}, {"phi", 0.5}, {"sigma", 0.5}}), 3, 200);
     }
-    for (const bool pf : {false, true}) {
-      auto p = fd_problem([&d, pf](const std::vector<double> &x) { return pf ? sv_pf_nll(x, d) : sv_qml_nll(x, d.r); }, {"mu", "phi", "sigma"});
+    {
+      // the quasi-likelihood written as a plain Series recursion: optima differentiates it with its tape
+      auto p = optim::ConstrainedProblem{};
+      const auto rr = d.r;
+      p.objective.autodiff = [rr](const Pack &q) {
+        const auto mu = q.at("mu"), phi = q.at("phi"), sigma = q.at("sigma");
+        const double m = -1.2703628454614782, R = kPi * kPi / 2.0;
+        Series a = mu, P = (sigma * sigma) / (1.0 - phi * phi), nll = sc(0.0).reshape({1});
+        for (double rt : rr) {
+          const double y = std::log(rt * rt + 1e-12);
+          const Series F = P + R, v = (a + m) * (-1.0) + y;
+          nll = nll + 0.5 * ((F * (2.0 * kPi)).log() + v * v / F);
+          const Series K = P / F, af = a + K * v, Pf = P * (1.0 - K);
+          a = mu + phi * (af - mu);
+          P = phi * phi * Pf + sigma * sigma;
+        }
+        return nll.sum();
+      };
       p.bounds.lower = pk({{"mu", -10}, {"phi", -0.99}, {"sigma", 0.01}});
       p.bounds.upper = pk({{"mu", 10}, {"phi", 0.995}, {"sigma", 2.0}});
-      solve_all(std::string(pf ? "sv_pf_" : "sv_qml_") + tag, p, pk({{"mu", 0.0}, {"phi", 0.5}, {"sigma", 0.5}}), pf ? 1 : 3, 200);
+      solve_all("sv_qml_" + tag, p, pk({{"mu", 0.0}, {"phi", 0.5}, {"sigma", 0.5}}), 1, 200);
+    }
+    {
+      // the particle filter written as plain Series operations (the resampling indices are read from the weights);
+      // optima differentiates it with its tape, with no gradient supplied
+      auto p = optim::ConstrainedProblem{};
+      std::vector<Series> eps_rows;
+      for (std::int64_t t = 0; t < T; ++t)
+        eps_rows.push_back(vec(std::vector<double>(d.eps.begin() + t * d.N, d.eps.begin() + (t + 1) * d.N)));
+      const Series eps0 = vec(std::vector<double>(d.eps.begin(), d.eps.begin() + d.N));
+      const auto rr = d.r, uu = d.u;
+      const std::int64_t N = d.N;
+      p.objective.autodiff = [=](const Pack &q) {
+        const auto mu = q.at("mu"), phi = q.at("phi"), sigma = q.at("sigma");
+        Series h = mu + sigma / (1.0 - phi * phi).sqrt() * eps0;
+        Series ll = sc(0.0);
+        for (std::int64_t t = 0; t < T; ++t) {
+          h = mu + phi * (h - mu) + sigma * eps_rows[static_cast<std::size_t>(t)];
+          const Series w = (h * (-0.5) - (h * (-1.0)).exp() * (0.5 * rr[static_cast<std::size_t>(t)] * rr[static_cast<std::size_t>(t)])).exp() * (1.0 / std::sqrt(2.0 * kPi));
+          const Series sumw = w.sum();
+          ll = ll + (sumw / static_cast<double>(N)).clamp(1e-300, 1e300).log();
+          const auto wh = w.host<double>();
+          double tot = 0.0;
+          for (double x : wh) tot += x;
+          std::vector<std::int64_t> idx(static_cast<std::size_t>(N));
+          double cum = wh[0] / tot;
+          const double pos = uu[static_cast<std::size_t>(t)] / static_cast<double>(N);
+          std::int64_t j = 0;
+          for (std::int64_t i = 0; i < N; ++i) {
+            const double target = pos + static_cast<double>(i) / static_cast<double>(N);
+            while (target > cum && j < N - 1) { ++j; cum += wh[static_cast<std::size_t>(j)] / tot; }
+            idx[static_cast<std::size_t>(i)] = j;
+          }
+          h = h.index_select(0, pluss::make_series(idx, {N}).to(pluss::ScalarType::Int64));
+        }
+        return (ll * (-1.0)).reshape({1}).sum();
+      };
+      p.bounds.lower = pk({{"mu", -10}, {"phi", -0.99}, {"sigma", 0.01}});
+      p.bounds.upper = pk({{"mu", 10}, {"phi", 0.995}, {"sigma", 2.0}});
+      solve_all("sv_pf_" + tag, p, pk({{"mu", 0.0}, {"phi", 0.5}, {"sigma", 0.5}}), 1, 200);
     }
   }
   return 0;

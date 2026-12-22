@@ -87,6 +87,40 @@ TEST_CASE("Merit method converges on a bounded Rosenbrock scaled by a million", 
   }
 }
 
+TEST_CASE("Curved equality constraints do not force tiny steps (second-order correction)", "[optima][soc][regression]") {
+  // A step along the linearised constraint leaves a curved constraint by an amount that grows with the square of the
+  // step. A second-order correction brings the trial point back, so the full step can be accepted instead of being cut
+  // until it is useless (the Maratos effect). hs_26 and hs_6 are the standard cases.
+  {
+    ConstrainedProblem problem;  // hs_26: minimise (x1-x2)^2 + (x2-x3)^4 on x1 (1 + x2^2) + x3^4 = 3
+    problem.objective.autodiff = [](const ParameterPack<Series>& p) -> Series {
+      return (p.at("x1") - p.at("x2")).square() + (p.at("x2") - p.at("x3")).pow(4.0);
+    };
+    problem.nonlinear.equality = [](const ParameterPack<Series>& p) -> Series {
+      return p.at("x1") * (1.0 + p.at("x2").square()) + p.at("x3").pow(4.0) - 3.0;
+    };
+    OptimaOptions options;
+    options.algorithm = OptimaAlgorithm::InternalProtocol;
+    const auto result = optima(problem, ParameterPack<Series>({{"x1", scalar(-2.6)}, {"x2", scalar(2.0)}, {"x3", scalar(2.0)}}), options);
+    CHECK(result.exit_flag == OptimaExitFlag::Converged);
+    CHECK(result.evaluation.max_constraint_violation <= 1e-6);
+    CHECK(result.evaluation.value.item<double>() < 1e-5);
+    CHECK(result.iteration < 100);
+  }
+  {
+    ConstrainedProblem problem;  // hs_6: minimise (1-x1)^2 on 10 (x2 - x1^2) = 0
+    problem.objective.autodiff = [](const ParameterPack<Series>& p) -> Series { return (1.0 - p.at("x1")).square(); };
+    problem.nonlinear.equality = [](const ParameterPack<Series>& p) -> Series { return 10.0 * (p.at("x2") - p.at("x1").square()); };
+    OptimaOptions options;
+    options.algorithm = OptimaAlgorithm::WorkingSet;
+    const auto result = optima(problem, ParameterPack<Series>({{"x1", scalar(-1.2)}, {"x2", scalar(1.0)}}), options);
+    CHECK(result.exit_flag == OptimaExitFlag::Converged);
+    CHECK(result.evaluation.max_constraint_violation <= 1e-6);
+    CHECK(result.evaluation.value.item<double>() < 1e-8);
+    CHECK(result.function_evaluations < 600);
+  }
+}
+
 TEST_CASE("Optima working set remains robust on structured active-constraint families", "[optima][working_set][stress]") {
   constexpr std::int64_t n = 24;
   const Series target =
