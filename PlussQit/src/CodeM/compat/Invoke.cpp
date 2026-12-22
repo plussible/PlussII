@@ -4921,6 +4921,7 @@ static Series restore_sorted_value_dtype_(Series values_cpu, const Series& self,
 }
 
 static Series sort_values_only_impl_(const Series& self, std::int64_t dim, bool descending, bool stable) {
+  if (self.platform() == Platform::CUDA && (self.scalar_type() == ScalarType::Float16 || self.scalar_type() == ScalarType::BFloat16)) return sort_values_only_impl_(self.to(ScalarType::Float32), dim, descending, stable).to(self.scalar_type());  // half types are ordered in Float32
   dim = wrap_dim(dim, self.dim(), "sort");
   if (self.platform() == Platform::MPS && (self.numel() == 0 || self.dim() == 0)) {  // nothing to order
     return self.clone();
@@ -5021,6 +5022,7 @@ static std::pair<Series, Series> cuda_select_along_(const Series& self, std::int
 }
 
 static Series topk_values_only_impl_(const Series& self, std::int64_t k, std::int64_t dim, bool largest, bool sorted) {
+  if (self.platform() == Platform::CUDA && (self.scalar_type() == ScalarType::Float16 || self.scalar_type() == ScalarType::BFloat16)) return topk_values_only_impl_(self.to(ScalarType::Float32), k, dim, largest, sorted).to(self.scalar_type());
   if (self.platform() == Platform::CUDA) {  // the same checks the CPU makes, before any kernel is chosen
     PLUSS_CHECK(k >= 0, "topk: k must be >= 0");
     PLUSS_CHECK(self.size(wrap_dim(dim, self.dim(), "topk")) >= k, "topk: k must be <= size(dim)");
@@ -5101,6 +5103,7 @@ static Series bind_kthvalue_backward_(
 }
 
 static Series kthvalue_values_only(const Series& self, std::int64_t k, std::int64_t dim, bool keepdim) {
+  if (self.platform() == Platform::CUDA && (self.scalar_type() == ScalarType::Float16 || self.scalar_type() == ScalarType::BFloat16)) return kthvalue_values_only(self.to(ScalarType::Float32), k, dim, keepdim).to(self.scalar_type());
   PLUSS_CHECK(k >= 1, "kthvalue: k must be >= 1");
   dim = wrap_dim(dim, self.dim(), "kthvalue");
   PLUSS_CHECK(k <= self.sizes()[(std::size_t)dim], "kthvalue: k must be <= size(dim)");
@@ -5169,6 +5172,7 @@ static Series kthvalue_values_only(const Series& self, std::int64_t k, std::int6
 }
 
 static Series argsort_values_only(const Series& self, std::int64_t dim, bool descending, bool stable) {
+  if (self.platform() == Platform::CUDA && (self.scalar_type() == ScalarType::Float16 || self.scalar_type() == ScalarType::BFloat16)) return argsort_values_only(self.to(ScalarType::Float32), dim, descending, stable);
   dim = wrap_dim(dim, self.dim(), "argsort");
   if (self.platform() == Platform::MPS && (self.numel() == 0 || self.dim() == 0)) {  // nothing to order
     return pluss::codem::factory::zeros(self.sizes(), ScalarType::Int64).to(self.platform());
@@ -5246,6 +5250,10 @@ static Series bind_selection_permutation_backward_(Series out,
 
 std::pair<Series, Series> sort_pair(
     const Series& self, std::int64_t dim, bool descending, bool stable) {
+  if (self.platform() == Platform::CUDA && (self.scalar_type() == ScalarType::Float16 || self.scalar_type() == ScalarType::BFloat16)) {
+    auto wide = sort_pair(self.to(ScalarType::Float32), dim, descending, stable);
+    return {wide.first.to(self.scalar_type()), wide.second};
+  }
   const std::int64_t d = wrap_dim(dim, self.dim(), "sort_pair");
   std::pair<Series, Series> result{
       pluss::series::undefined(), pluss::series::undefined()};
@@ -5289,6 +5297,10 @@ std::pair<Series, Series> topk_pair(
     std::int64_t dim,
     bool largest,
     bool sorted) {
+  if (self.platform() == Platform::CUDA && (self.scalar_type() == ScalarType::Float16 || self.scalar_type() == ScalarType::BFloat16)) {
+    auto wide = topk_pair(self.to(ScalarType::Float32), k, dim, largest, sorted);
+    return {wide.first.to(self.scalar_type()), wide.second};
+  }
   const std::int64_t d = wrap_dim(dim, self.dim(), "topk_pair");
   PLUSS_CHECK(k >= 0, "topk_pair: k must be >= 0");
   PLUSS_CHECK(k <= self.size(d), "topk: k must be <= size(dim)");

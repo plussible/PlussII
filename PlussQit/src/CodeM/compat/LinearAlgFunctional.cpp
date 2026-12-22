@@ -2292,6 +2292,9 @@ Series det(const Series& a) {
     bind_det_backward_(out, a, out);
     return out;
   }
+  if (a.platform() == Platform::CUDA && (a.scalar_type() == ScalarType::Float16 || a.scalar_type() == ScalarType::BFloat16)) {
+    return det(a.to(ScalarType::Float32)).to(a.scalar_type());  // half types are factored in Float32
+  }
   if (a.platform() == Platform::CUDA) {
     Series out = cuda_linalg_(
         "det", pluss::codem::native::cuda::solvers::take(a),

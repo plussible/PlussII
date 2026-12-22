@@ -614,3 +614,61 @@ TEST_CASE("CUDA top-k, kthvalue, take, flip and unsorted unique match the CPU", 
   REQUIRE(m.to(pluss::pCUDA).flip(1).to(pluss::pCPU).flatten(0, -1).items<float>() == m.flip(1).flatten(0, -1).items<float>());
   REQUIRE(m.to(pluss::pCUDA).flip(0).to(pluss::pCPU).flatten(0, -1).items<float>() == m.flip(0).flatten(0, -1).items<float>());
 }
+
+TEST_CASE("CUDA half-precision casts, sort family and det match the CPU", "[cuda][half]") {
+  using pluss::Series;
+  if (!pluss::cuda::is_ready()) {
+    SUCCEED("CUDA runtime unavailable on this host");
+    return;
+  }
+  const std::vector<float> values{0.0f, -0.0f, 1.0f, -2.5f, 65504.0f, 1e-7f, 3.14159f, 1e5f, -1e-3f, 0.333333f, 1.0f / 3.0f, 12345.678f};
+  const Series wide = pluss::make_series(values, {3, 4});
+  for (const auto dtype : {pluss::ScalarType::Float16, pluss::ScalarType::BFloat16}) {
+    const Series cpu = wide.to(dtype);
+    const Series gpu = wide.to(pluss::pCUDA).to(dtype);  // Float32 -> half on the device
+    REQUIRE(gpu.scalar_type() == dtype);
+    REQUIRE(gpu.to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).items<float>() ==
+            cpu.to(pluss::ScalarType::Float32).flatten(0, -1).items<float>());
+    // half -> Float32, Float64 and Int32 on the device
+    REQUIRE(cpu.to(pluss::pCUDA).to(pluss::ScalarType::Float32).to(pluss::pCPU).flatten(0, -1).items<float>() ==
+            cpu.to(pluss::ScalarType::Float32).flatten(0, -1).items<float>());
+    REQUIRE(cpu.to(pluss::pCUDA).to(pluss::ScalarType::Float64).to(pluss::pCPU).flatten(0, -1).items<double>() ==
+            cpu.to(pluss::ScalarType::Float64).flatten(0, -1).items<double>());
+    // between the two half types
+    const auto other = dtype == pluss::ScalarType::Float16 ? pluss::ScalarType::BFloat16 : pluss::ScalarType::Float16;
+    REQUIRE(cpu.to(pluss::pCUDA).to(other).to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).items<float>() ==
+            cpu.to(other).to(pluss::ScalarType::Float32).flatten(0, -1).items<float>());
+
+    const Series ref = cpu.to(pluss::ScalarType::Float32);
+    const Series dev = cpu.to(pluss::pCUDA);
+    {
+      const auto got_sorted = dev.sort(1, false, false).to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).items<float>();
+      const auto want_sorted = ref.sort(1, false, false).flatten(0, -1).items<float>();
+      std::string seen;
+      for (std::size_t i = 0; i < got_sorted.size(); ++i) seen += std::to_string(got_sorted[i]) + "/" + std::to_string(want_sorted[i]) + " ";
+      INFO("device/cpu: " << seen);
+    }
+    REQUIRE(dev.sort(1, false, false).to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).items<float>() ==
+            ref.sort(1, false, false).flatten(0, -1).items<float>());
+    REQUIRE(dev.argsort(1, false, false).to(pluss::pCPU).flatten(0, -1).items<std::int64_t>() ==
+            ref.argsort(1, false, false).flatten(0, -1).items<std::int64_t>());
+    REQUIRE(dev.topk(2, 1, true, true).to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).items<float>() ==
+            ref.topk(2, 1, true, true).flatten(0, -1).items<float>());
+    REQUIRE(dev.kthvalue(2, 1, false).to(pluss::pCPU).to(pluss::ScalarType::Float32).flatten(0, -1).items<float>() ==
+            ref.kthvalue(2, 1, false).flatten(0, -1).items<float>());
+
+    const Series sq = pluss::make_series(std::vector<double>{5.0, 1.0, 0.0, 2.0}, {2, 2}).to(dtype);
+    const double want = pluss::subsp::linearalg::det(sq.to(pluss::ScalarType::Float32)).item<float>();
+    const double got = pluss::subsp::linearalg::det(sq.to(pluss::pCUDA)).to(pluss::pCPU).to(pluss::ScalarType::Float32).item<float>();
+    REQUIRE(std::fabs(got - want) <= 1e-2);
+  }
+}
+
+TEST_CASE("Float16 conversion keeps subnormal values", "[half][convert]") {
+  using pluss::Series;
+  const Series wide = pluss::make_series(std::vector<float>{1e-7f, 3e-5f, 6e-5f, 6.1035156e-5f, -1e-7f, 5.9604645e-8f, 2e-8f}, {7});
+  const auto back = wide.to(pluss::ScalarType::Float16).to(pluss::ScalarType::Float32).items<float>();
+  const std::vector<float> want{1.1920929e-7f, 2.9981136e-5f, 6.0021877e-5f, 6.1035156e-5f, -1.1920929e-7f, 5.9604645e-8f, 0.0f};
+  REQUIRE(back.size() == want.size());
+  for (std::size_t i = 0; i < want.size(); ++i) REQUIRE(back[i] == want[i]);
+}

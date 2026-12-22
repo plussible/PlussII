@@ -431,6 +431,96 @@ void clamp_(const Series& a, double low, double high, Series& out) {
   });
 }
 
+
+// Half-precision elements are 16-bit patterns; arithmetic happens in Float32, so a cast to or from a half type is
+// a conversion between the pattern and a float. Float16 rounds to nearest even, BFloat16 keeps the top 16 bits.
+__host__ __device__ inline float bits_as_float_(std::uint32_t u) {
+  union { std::uint32_t u; float f; } v;
+  v.u = u;
+  return v.f;
+}
+__host__ __device__ inline std::uint32_t float_as_bits_(float f) {
+  union { std::uint32_t u; float f; } v;
+  v.f = f;
+  return v.u;
+}
+__host__ __device__ inline float half_to_float_(std::uint16_t h) {
+  const std::uint32_t sign = static_cast<std::uint32_t>(h & 0x8000u) << 16;
+  const std::uint32_t exp = (h >> 10) & 0x1Fu;
+  const std::uint32_t mant = h & 0x03FFu;
+  if (exp == 0) {
+    if (mant == 0) return bits_as_float_(sign);
+    std::uint32_t m = mant;
+    std::int32_t e = -1;
+    do { ++e; m <<= 1; } while ((m & 0x0400u) == 0);
+    m &= 0x03FFu;
+    return bits_as_float_(sign | (static_cast<std::uint32_t>(127 - 15 - e) << 23) | (m << 13));
+  }
+  if (exp == 31) return bits_as_float_(sign | 0x7F800000u | (mant << 13));
+  return bits_as_float_(sign | ((exp + 112u) << 23) | (mant << 13));
+}
+__host__ __device__ inline std::uint16_t float_to_half_(float f) {
+  const std::uint32_t x = float_as_bits_(f);
+  const std::uint32_t sign = (x >> 16) & 0x8000u;
+  const std::uint32_t mant = x & 0x007FFFFFu;
+  const std::int32_t exp = static_cast<std::int32_t>((x >> 23) & 0xFFu);
+  if (exp == 255) return static_cast<std::uint16_t>(mant == 0 ? (sign | 0x7C00u) : (sign | 0x7E00u));
+  std::int32_t half_exp = exp - 127 + 15;
+  if (half_exp >= 31) return static_cast<std::uint16_t>(sign | 0x7C00u);
+  if (half_exp <= 0) {
+    if (half_exp < -10) return static_cast<std::uint16_t>(sign);
+    const std::uint32_t m = mant | 0x00800000u;
+    const std::int32_t shift = 14 - half_exp;
+    const std::uint32_t round_bit = 1u << (shift - 1);
+    const bool sticky = (m & (round_bit - 1)) != 0;
+    std::uint32_t mm = m >> shift;
+    if ((m & round_bit) != 0 && (sticky || (mm & 1u))) mm += 1u;
+    return static_cast<std::uint16_t>(sign | (mm & 0x03FFu));
+  }
+  std::uint32_t half_mant = mant >> 13;
+  const std::uint32_t round_bit = (mant >> 12) & 1u;
+  if (round_bit && ((mant & 0x1FFFu) != 0 || (half_mant & 1u))) {
+    half_mant += 1u;
+    if (half_mant == 0x0400u) {
+      half_mant = 0;
+      half_exp += 1;
+      if (half_exp >= 31) return static_cast<std::uint16_t>(sign | 0x7C00u);
+    }
+  }
+  return static_cast<std::uint16_t>(sign | (static_cast<std::uint32_t>(half_exp) << 10) | (half_mant & 0x03FFu));
+}
+__host__ __device__ inline float brain_to_float_(std::uint16_t b) { return bits_as_float_(static_cast<std::uint32_t>(b) << 16); }
+__host__ __device__ inline std::uint16_t float_to_brain_(float f) {
+  std::uint32_t u = float_as_bits_(f);
+  if ((u & 0x7FFFFFFFu) > 0x7F800000u) return static_cast<std::uint16_t>((u >> 16) | 0x0040u);  // keep a NaN a NaN
+  u += 0x7FFFu + ((u >> 16) & 1u);
+  return static_cast<std::uint16_t>(u >> 16);
+}
+
+// Float32 -> half pattern (`to_half`), or half pattern -> Float32, over a possibly strided input.
+void half_to_f32_(const Series& in, Series& out, bool brain) {
+  const auto step = device::walk<1>(out.sizes(), {&in});
+  const std::uint16_t* from = device::data<const std::uint16_t>(in);
+  float* to = device::data<float>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    to[i] = brain ? brain_to_float_(from[at[0]]) : half_to_float_(from[at[0]]);
+  });
+}
+void f32_to_half_(const Series& in, Series& out, bool brain) {
+  const auto step = device::walk<1>(out.sizes(), {&in});
+  const float* from = device::data<const float>(in);
+  std::uint16_t* to = device::data<std::uint16_t>(out);
+  device::each(out.numel(), [=] __device__ (std::int64_t i) {
+    std::int64_t at[1];
+    step.at(i, at);
+    to[i] = brain ? float_to_brain_(from[at[0]]) : float_to_half_(from[at[0]]);
+  });
+}
+
+bool is_half_(ScalarType t) { return t == ScalarType::Float16 || t == ScalarType::BFloat16; }
+
 template <typename From, typename To>
 void cast_(const Series& in, Series& out) {
   const auto step = device::walk<1>(out.sizes(), {&in});
@@ -585,6 +675,29 @@ bool run_math(MathOp op, const Series& a, const Series& b, Series& out) noexcept
 
 bool run_cast(const Series& in, Series& out) noexcept {
   if (!on_device_(in) || !on_device_(out) || !out.is_contiguous()) return false;
+  if (is_half_(in.scalar_type()) || is_half_(out.scalar_type())) {
+    // Through Float32 on the device: half -> Float32 -> target, or source -> Float32 -> half.
+    if (in.scalar_type() == out.scalar_type()) return run_copy(in, out);
+    try {
+      Series wide = in;
+      if (is_half_(in.scalar_type())) {
+        if (out.scalar_type() == ScalarType::Float32) {
+          half_to_f32_(in, out, in.scalar_type() == ScalarType::BFloat16);
+          return true;
+        }
+        wide = pluss::codem::factory::empty(in.sizes(), ScalarType::Float32, Platform::CUDA);
+        half_to_f32_(in, wide, in.scalar_type() == ScalarType::BFloat16);
+        if (!is_half_(out.scalar_type())) return run_cast(wide, out);
+      } else if (in.scalar_type() != ScalarType::Float32) {
+        wide = pluss::codem::factory::empty(in.sizes(), ScalarType::Float32, Platform::CUDA);
+        if (!run_cast(in, wide)) return false;
+      }
+      f32_to_half_(wide, out, out.scalar_type() == ScalarType::BFloat16);
+      return true;
+    } catch (...) {
+      return false;
+    }
+  }
   bool done = false;
   device::with_type(in.scalar_type(), [&](auto from) {
     done = device::with_type(out.scalar_type(), [&](auto to) { cast_<decltype(from), decltype(to)>(in, out); }) ||

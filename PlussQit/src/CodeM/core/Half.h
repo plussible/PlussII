@@ -62,7 +62,7 @@ inline Float16 float_to_float16(float f) noexcept {
     }
     // subnormal: mantissa with hidden leading 1
     std::uint32_t m = mant | 0x00800000u;
-    const std::int32_t shift = 1 - half_exp;
+    const std::int32_t shift = 14 - half_exp;  // 13 bits of mantissa narrowing plus the denormal shift
     // RNE on shift
     const std::uint32_t round_bit = 1u << (shift - 1);
     const std::uint32_t sticky = (m & (round_bit - 1)) != 0;
