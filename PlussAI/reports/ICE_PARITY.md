@@ -24,7 +24,7 @@ Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision
 
 ## Accuracy
 
-Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. Table 1 counts the comparisons of each kind and Table 2 lists what the audit found and fixed. Training is in Table 3, resuming in Table 4, the image models in Table 5, the U-Net in Table 6, and the transformer blocks, TextJudge, forecaster and agent in Table 7, Table 8, Table 9 and Table 11, and standardization, early stopping and save/load in Table 10. The whole temporal fusion transformer is judged on its results in Table 21 and Table 22. With Ice on a GPU, on Metal: the Outline cases in Table 12 and the transformer in Table 23 and Table 24; the image, text, forecaster and agent models in Table 14, Table 15, Table 16, Table 17; on CUDA: the Outline cases in Table 13 and the transformer in Table 25 and Table 26; the image, text, forecaster and agent models in Table 18, Table 19, Table 20.
+Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better. Table 1 counts the comparisons of each kind and Table 2 lists what the audit found and fixed. Training is in Table 3, resuming in Table 4, the image models in Table 5, the U-Net in Table 6, and the transformer blocks, TextJudge, forecaster and agent in Table 7, Table 8, Table 9 and Table 11, and standardization, early stopping and save/load in Table 10. The whole temporal fusion transformer is judged on its results in Table 22 and Table 23. With Ice on a GPU, on Metal: the Outline cases in Table 12 and the transformer in Table 24 and Table 25; the image, text, forecaster and agent models in Table 14, Table 15, Table 16, Table 17; on CUDA: the Outline cases in Table 13 and the transformer in Table 26 and Table 27; the image, text, forecaster and agent models in Table 18, Table 19, Table 20, Table 21.
 
 ### Summary
 
@@ -323,9 +323,28 @@ Action-value agent: the cases of Table 11, trained on the GPU, tolerance 5e-4 in
 
 Every row runs Ice on the CUDA GPU (NVIDIA RTX PRO 6000 Blackwell) (the run is rejected unless the result lives there) and compares with the same reference as the CPU tables.
 
+Image models (ResNet, ViT, U-Net): float32 on the GPU against the float64 torchvision / Pytorch-UNet reference on the CPU; the tolerance is 1e-3 of the largest value of the output, because float32 keeps its digits relative to the size of the activations, which random weights make large. CUDA runs float32 convolutions in TF32 by default, as torch does; with that default the six ResNets differ by 5e-4 to 1.7e-3 (the ViTs and U-Nets stay within 1e-6), so this table is run with TF32 off (`PLUSS_CUDA_ALLOW_TF32=0`).
+
+**Table 18. Accuracy: Image models (ResNet, ViT, U-Net) on the CUDA GPU (NVIDIA RTX PRO 6000 Blackwell), largest difference**
+
+| case | largest difference | verdict |
+|---|---|---|
+| ResNet-18 classes=10 channels=3 input=64x64 | 1.6e-06 | agrees |
+| ResNet-18 classes=7 channels=1 input=48x48 | 1.8e-06 | agrees |
+| ResNet-34 classes=10 channels=3 input=64x64 | 3.6e-06 | agrees |
+| ResNet-34 classes=7 channels=1 input=48x48 | 2.6e-06 | agrees |
+| ResNet-50 classes=10 channels=3 input=64x64 | 2.3e-06 | agrees |
+| ResNet-50 classes=7 channels=1 input=48x48 | 2.2e-06 | agrees |
+| ViT layers=2 width=16 heads=2 patch=8 image=32 | 2.7e-07 | agrees |
+| ViT layers=3 width=24 heads=4 patch=4 image=16 | 2.9e-07 | agrees |
+| ViT layers=1 width=8 heads=1 patch=16 image=32 | 1.5e-06 | agrees |
+| UNet classes=2 channels=3 width=8 depth=2 input=32x32 | 9.4e-08 | agrees |
+| UNet classes=5 channels=1 width=4 depth=3 input=32x32 | 6.6e-08 | agrees |
+| UNet classes=3 channels=3 width=6 depth=1 input=24x24 | 4.2e-08 | agrees |
+
 TextJudge: the cases of Table 8, trained on the GPU, against the same torch loop on the CPU, tolerance 2e-4 instead of 2e-5.
 
-**Table 18. Accuracy: TextJudge on the CUDA GPU (NVIDIA RTX PRO 6000 Blackwell), largest difference**
+**Table 19. Accuracy: TextJudge on the CUDA GPU (NVIDIA RTX PRO 6000 Blackwell), largest difference**
 
 | case | largest difference | verdict |
 |---|---|---|
@@ -337,7 +356,7 @@ TextJudge: the cases of Table 8, trained on the GPU, against the same torch loop
 
 Autoregressive forecaster: the cases of Table 9, trained and forecasting on the GPU, tolerance 5e-4 instead of 5e-5.
 
-**Table 19. Accuracy: Autoregressive forecaster on the CUDA GPU (NVIDIA RTX PRO 6000 Blackwell), largest difference**
+**Table 20. Accuracy: Autoregressive forecaster on the CUDA GPU (NVIDIA RTX PRO 6000 Blackwell), largest difference**
 
 | case | largest difference | verdict |
 |---|---|---|
@@ -349,7 +368,7 @@ Autoregressive forecaster: the cases of Table 9, trained and forecasting on the 
 
 Action-value agent: the cases of Table 11, trained on the GPU, tolerance 5e-4 instead of 5e-5.
 
-**Table 20. Accuracy: Action-value agent on the CUDA GPU (NVIDIA RTX PRO 6000 Blackwell), largest difference**
+**Table 21. Accuracy: Action-value agent on the CUDA GPU (NVIDIA RTX PRO 6000 Blackwell), largest difference**
 
 | case | largest difference | verdict |
 |---|---|---|
@@ -366,7 +385,7 @@ Action-value agent: the cases of Table 11, trained on the GPU, tolerance 5e-4 in
 
 Ice's model is built from the published design with its own variable-selection and attention blocks, so it is not compared weight by weight. A forecasting task is made whose true conditional quantiles are known exactly, and the results that a forecaster is for are measured on windows it has not seen. Every window has a static level, an encoder that shows the level with noise at each of 12 past steps, and a decoder that gives, for each of 6 future steps, its position and a regime flag; the target is the level plus half the position plus noise whose size is 0.1 or 0.5 by regime, so the true quantiles follow from the inputs. 3000 training windows, 600 for validation, 1500 for the test; both models get the same windows, hidden size 16, 2 attention heads, no dropout, batch 64, Adam at 1e-3, gradient clipping at 1 and 30 epochs, on the CPU; the numbers are the mean of 3 seeds. The program is [`tft_results.py`](../Ice/parity/tft_results.py).
 
-**Table 21. Accuracy: temporal fusion transformer, pinball loss on unseen windows (lower is better)**
+**Table 22. Accuracy: temporal fusion transformer, pinball loss on unseen windows (lower is better)**
 
 | model | loss at 0.1 | loss at 0.5 | loss at 0.9 | mean | above the true quantiles |
 |---|---|---|---|---|---|
@@ -377,7 +396,7 @@ Ice's model is built from the published design with its own variable-selection a
 
 The loss of the true quantiles is the lowest any forecaster can reach on this task; the last column is how far above it a model is.
 
-**Table 22. Accuracy: temporal fusion transformer, calibration and behaviour of the quantiles**
+**Table 23. Accuracy: temporal fusion transformer, calibration and behaviour of the quantiles**
 
 | model | share below the 0.1 quantile (ideal 0.10) | below the 0.5 quantile (0.50) | below the 0.9 quantile (0.90) | forecasts with crossing quantiles | median error against the true mean | width of the 0.1 to 0.9 band against the true width | correlation of band width with the noise |
 |---|---|---|---|---|---|---|---|
@@ -386,13 +405,13 @@ The loss of the true quantiles is the lowest any forecaster can reach on this ta
 | pytorch-forecasting `TemporalFusionTransformer` | 0.098 | 0.509 | 0.908 | 0.000 | 0.026 | 1.02 | 1.00 |
 | No inputs (quantiles of the training targets) | 0.099 | 0.500 | 0.899 | 0.000 | 0.511 | 2.35 | -0.00 |
 
-Table 21 says how close each model is to the best possible loss and Table 22 whether its quantiles can be trusted. The attention weights Ice returns sum to one over the positions attended to (largest deviation 3.6e-07).
+Table 22 says how close each model is to the best possible loss and Table 23 whether its quantiles can be trusted. The attention weights Ice returns sum to one over the positions attended to (largest deviation 3.6e-07).
 
 ### Temporal fusion transformer, whole model, judged on its results (Ice on Metal)
 
-The same task, windows and settings as Table 21, with Ice training and forecasting on the Metal GPU (pytorch-forecasting and the true quantiles are unchanged); mean of 3 seeds.
+The same task, windows and settings as Table 22, with Ice training and forecasting on the Metal GPU (pytorch-forecasting and the true quantiles are unchanged); mean of 3 seeds.
 
-**Table 23. Accuracy: temporal fusion transformer (Ice on Metal), pinball loss on unseen windows (lower is better)**
+**Table 24. Accuracy: temporal fusion transformer (Ice on Metal), pinball loss on unseen windows (lower is better)**
 
 | model | loss at 0.1 | loss at 0.5 | loss at 0.9 | mean | above the true quantiles |
 |---|---|---|---|---|---|
@@ -403,7 +422,7 @@ The same task, windows and settings as Table 21, with Ice training and forecasti
 
 The loss of the true quantiles is the lowest any forecaster can reach on this task; the last column is how far above it a model is.
 
-**Table 24. Accuracy: temporal fusion transformer (Ice on Metal), calibration and behaviour of the quantiles**
+**Table 25. Accuracy: temporal fusion transformer (Ice on Metal), calibration and behaviour of the quantiles**
 
 | model | share below the 0.1 quantile (ideal 0.10) | below the 0.5 quantile (0.50) | below the 0.9 quantile (0.90) | forecasts with crossing quantiles | median error against the true mean | width of the 0.1 to 0.9 band against the true width | correlation of band width with the noise |
 |---|---|---|---|---|---|---|---|
@@ -412,13 +431,13 @@ The loss of the true quantiles is the lowest any forecaster can reach on this ta
 | pytorch-forecasting `TemporalFusionTransformer` | 0.098 | 0.509 | 0.908 | 0.000 | 0.026 | 1.02 | 1.00 |
 | No inputs (quantiles of the training targets) | 0.099 | 0.500 | 0.899 | 0.000 | 0.511 | 2.35 | -0.00 |
 
-Table 23 says how close each model is to the best possible loss and Table 24 whether its quantiles can be trusted. The attention weights Ice returns sum to one over the positions attended to (largest deviation 2.4e-07).
+Table 24 says how close each model is to the best possible loss and Table 25 whether its quantiles can be trusted. The attention weights Ice returns sum to one over the positions attended to (largest deviation 2.4e-07).
 
 ### Temporal fusion transformer, whole model, judged on its results (Ice on CUDA)
 
-The same task, windows and settings as Table 21, with Ice training and forecasting on the CUDA, NVIDIA RTX PRO 6000 Blackwell GPU (pytorch-forecasting and the true quantiles are unchanged); mean of 3 seeds.
+The same task, windows and settings as Table 22, with Ice training and forecasting on the CUDA, NVIDIA RTX PRO 6000 Blackwell GPU (pytorch-forecasting and the true quantiles are unchanged); mean of 3 seeds.
 
-**Table 25. Accuracy: temporal fusion transformer (Ice on CUDA), pinball loss on unseen windows (lower is better)**
+**Table 26. Accuracy: temporal fusion transformer (Ice on CUDA), pinball loss on unseen windows (lower is better)**
 
 | model | loss at 0.1 | loss at 0.5 | loss at 0.9 | mean | above the true quantiles |
 |---|---|---|---|---|---|
@@ -429,7 +448,7 @@ The same task, windows and settings as Table 21, with Ice training and forecasti
 
 The loss of the true quantiles is the lowest any forecaster can reach on this task; the last column is how far above it a model is.
 
-**Table 26. Accuracy: temporal fusion transformer (Ice on CUDA), calibration and behaviour of the quantiles**
+**Table 27. Accuracy: temporal fusion transformer (Ice on CUDA), calibration and behaviour of the quantiles**
 
 | model | share below the 0.1 quantile (ideal 0.10) | below the 0.5 quantile (0.50) | below the 0.9 quantile (0.90) | forecasts with crossing quantiles | median error against the true mean | width of the 0.1 to 0.9 band against the true width | correlation of band width with the noise |
 |---|---|---|---|---|---|---|---|
@@ -438,13 +457,13 @@ The loss of the true quantiles is the lowest any forecaster can reach on this ta
 | pytorch-forecasting `TemporalFusionTransformer` | 0.098 | 0.509 | 0.908 | 0.000 | 0.026 | 1.02 | 1.00 |
 | No inputs (quantiles of the training targets) | 0.099 | 0.500 | 0.899 | 0.000 | 0.511 | 2.35 | -0.00 |
 
-Table 25 says how close each model is to the best possible loss and Table 26 whether its quantiles can be trusted. The attention weights Ice returns sum to one over the positions attended to (largest deviation 2.4e-07).
+Table 26 says how close each model is to the best possible loss and Table 27 whether its quantiles can be trusted. The attention weights Ice returns sum to one over the positions attended to (largest deviation 2.4e-07).
 
 ## Performance
 
-Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 27). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
+Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run (Table 28). Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
 
-**Table 27. Performance: training time of a two-layer network, in seconds**
+**Table 28. Performance: training time of a two-layer network, in seconds**
 
 | rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |
 |---|---|---|---|---|---|---|---|---|---|
@@ -456,10 +475,9 @@ A ratio above 1 means Ice took less time.
 
 ## Not covered yet
 
-**Table 28. Coverage: what is not yet checked**
+**Table 29. Coverage: what is not yet checked**
 
 | what | how it will be checked |
 |---|---|
-| Image models on CUDA | not run yet |
 | `ice::models::TemporalFusionTransformer`, weight for weight | its variable-selection and attention blocks are different designs from pytorch-forecasting's, so only the gating blocks and the loss are compared by value; the whole model is judged on its results |
 | Callbacks other than early stopping, and `save`/`load` of the models other than `Outline` | covered by the existing Ice tests but not yet by a differential test; the `Outline` round trip is in the standardization and early-stopping part |

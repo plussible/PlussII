@@ -237,6 +237,8 @@ def main():
             rows_g = json.loads(Path(path).read_text())
             if key == "images":
                 rows_g = [m for m in rows_g]
+            if key == "images" and device == "cuda":
+                text += ". CUDA runs float32 convolutions in TF32 by default, as torch does; with that default the six ResNets differ by 5e-4 to 1.7e-3 (the ViTs and U-Nets stay within 1e-6), so this table is run with TF32 off (`PLUSS_CUDA_ALLOW_TF32=0`)"
             out.append(f"{title}: {text}.\n")
             out.append(f"@@TABLE[{key}_{device}] Accuracy: {title} on {gpu}, largest difference\n")
             out.append("| case | largest difference | verdict |")
