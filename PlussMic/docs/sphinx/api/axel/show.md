@@ -5,50 +5,58 @@
 
 [Back to Axel API Reference](../../axel_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-void Axel::show(std::ostream& os) const
-void Axel::show() const
+void pluss::scribble::Axel::show(std::ostream& os) const
+void pluss::scribble::Axel::show() const
 ```
 
 ## What It Does
 
-The `std::ostream&` overload writes the axel's summary: a short list of facts that stays the
-same length however many registries it stacks or however many fields they have — how deep it
-is, the range of fields per registry and of states per field, whether the field names are the
-same in every registry, a tally of what the slots hold, and the depth labels. It is the same
-text `operator<<` writes. [`to_string()`](to_string.md) is different: it is a JSON dump.
-
-The no-argument overload opens the axel in the PlussView window: one registry at a time, as
-the ragged grid a [`Registry`](../registry/show.md) opens, with a **Level** menu (First,
-Previous, Next, Last, Go to…) to move between registries. Inside a PlussII notebook it hands the
-axel to the notebook as the same summary instead of opening a window.
+Shows the axel. With an output stream it writes the text to that stream. With none it opens the viewer, one registry at a time as a ragged grid, or an inline grid in a notebook, and writes the text to standard output only when no window is available.
 
 ## Parameters
 
-**os** (`std::ostream&`, stream overload)
-
-The stream to write the summary to.
+| Parameter | Meaning |
+|---|---|
+| `os` | The output stream to write the text to; without it the viewer is used. |
 
 ## Returns
 
-`void`
+Nothing (`void`).
 
-## Examples
+## Errors
 
-Example 1. Print an axel's summary.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Write the text to standard output.
+
+<!-- example: scribble/reference/axel/show_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(3)})}}),
-});
+#include <pluss/pluss.h>
 
-axel.show(std::cout);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  data.show(std::cout);
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 ========================================================================================================================
@@ -57,51 +65,117 @@ Axel
 fact             | value
 ------------------------------------------------------------------------------------------------------------------------
 depth            | 2 registries
-fields           | 1 each
-states per field | 1 to 2 (3 in all)
+fields           | 2 each
+states per field | 3 each
 field names      | the same in every registry
-ptypes           | Series × 2
+ptypes           | Series × 4
 depth labels     | none
 ========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. `show(os)` writes the same text as `operator<<`.
+### Example 2
 
+With no stream the viewer opens.
+
+<!-- example: scribble/reference/axel/show_2.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-});
+#include <pluss/pluss.h>
 
-std::ostringstream via_show;
-axel.show(via_show);
+#include <iostream>
 
-std::ostringstream via_operator;
-via_operator << axel;
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-std::cout << std::boolalpha << (via_show.str() == via_operator.str());
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  data.show();
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true
+
+```
+<!-- /example -->
+
+### Example 3
+
+Write to any output stream, here a string buffer.
+
+<!-- example: scribble/reference/axel/show_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <sstream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  std::ostringstream text;
+  data.show(text);
+  std::cout << text.str().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- The summary never lists field names or states, so it is as short for an axel of hundreds of
-  registries as for one of two. To see a registry, take it with `axel.registry(i)`, or open the
-  window with `show()`.
+```text
+705
+```
+<!-- /example -->
+
+### Example 4
+
+An axel declared without a value shows as undefined.
+
+<!-- example: scribble/reference/axel/show_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  data.show(std::cout);
+  std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+scribble::Axel <undefined>
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::to_string`](to_string.md): a JSON dump of the axel.
-- [`Archive::show`](../archive/show.md): the same method for a stack of catalogs.
+- [`to_string`](to_string.md): the text as a string
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="rename.html">
+  <a class="prev-link" href="shape.html">
     <span class="label">Previous</span>
-    <span class="title">rename</span>
+    <span class="title">shape</span>
   </a>
   <a class="next-link" href="size.html">
     <span class="label">Next</span>

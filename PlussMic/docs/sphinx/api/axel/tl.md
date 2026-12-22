@@ -8,71 +8,198 @@
 ## Signature
 
 ```cpp
-AxelTimelineAccessor Axel::tl() const
+pluss::scribble::AxelTimelineAccessor pluss::scribble::Axel::tl() const
 ```
 
 ## What It Does
 
-Returns an [`AxelTimelineAccessor`](../../axel_timeline_accessor_api_reference)
-bound to this `Axel`, for applying `Timeline`-kind operations (calendar
-fields, formatting, timezone handling) across every field of every
-registry frame in the depth stack.
-
-```{important} Scope with `tracks()` first
-Like [`cast()`](cast.md) and [`nt()`](nt.md), `tl()` itself takes no
-field names — it applies to every field of every frame. Chain
-`axel.tracks({"..."}).tl()` to scope the effect to one field.
-```
+Returns the accessor for the time features of timeline tracks: the year, month, weekday, rounding, shifting and so on, each applied to every registry. See [`AxelTimelineAccessor`](../../axel_timeline_accessor_api_reference).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`AxelTimelineAccessor`
-    An accessor exposing the full `Timeline` method set (calendar
-    fields like `year()`/`month()`/`weekday()`, formatting like
-    `fmt()`/`iso()`, and conversion like `tz()`/`shift()`/`index()`) —
-    see the
-    [`AxelTimelineAccessor` reference](../../axel_timeline_accessor_api_reference).
+An `AxelTimelineAccessor` bound to the tracks of the first registry.
 
-## Examples
+## Errors
 
-Example 1. Extract the year from the `"ts"` field of every frame.
+Raises `pluss::Error` when the axel was declared without a value. The methods of the accessor raise when a track is not a timeline.
 
+## Practical Examples
+
+### Example 1
+
+The year of each timestamp.
+
+<!-- example: scribble/reference/axel/tl_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
-auto r1 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2023-07-04T00:00:00Z")})}});
-auto axel = pluss::scribble::Axel({r0, r1});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().year();
-std::cout << std::get<pluss::Series>(out.registry(0).tracks("ts").at(0)).host<std::int64_t>()[0] << " "
-          << std::get<pluss::Series>(out.registry(1).tracks("ts").at(0)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-06-15T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().year().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2024 2023
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [2024, 2024]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The month of each timestamp.
+
+<!-- example: scribble/reference/axel/tl_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-06-15T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every field the accessor touches must be `Timeline`-kind in every
-  frame it's applied to — a non-`Timeline` field throws whatever the
-  underlying `Registry::tl()` call throws for that frame.
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [1, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An axel with no registries gives an accessor with no tracks.
+
+<!-- example: scribble/reference/axel/tl_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Axel(std::vector<Registry>{});
+  std::cout << data.tl().year().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: the tracks must be timelines.
+
+<!-- example: scribble/reference/axel/tl_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.tl().year().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/tl_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().year().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tl: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tl: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor` API Reference](../../axel_timeline_accessor_api_reference):
-  every method available on the returned accessor.
-- [`Axel::tracks`](tracks.md): narrow to a specific field before
-  applying timeline operations.
-- [`Axel::nt`](nt.md): the equivalent entry point for `Note`-kind
-  fields.
+- [`cast`](cast.md): read text as time
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tail.html">

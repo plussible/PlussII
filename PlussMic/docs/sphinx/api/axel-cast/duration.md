@@ -1,3 +1,5 @@
+<!-- pluss-hand-authored -->
+
 # AxelCastAccessor::duration
 
 [Back to AxelCastAccessor API Reference](../../axel_cast_accessor_api_reference)
@@ -5,46 +7,209 @@
 ## Signature
 
 ```cpp
-Axel AxelCastAccessor::duration()
+pluss::scribble::Axel pluss::scribble::AxelCastAccessor::duration() const
 ```
 
 ## What It Does
 
-Uses the public contract shown above to inspect, transform, summarize, or combine the current object without changing the rest of its alignment model unexpectedly.
+Reads the values of every track as lengths of time. Numbers and text are both read as whole nanoseconds, so no unit is guessed; the options say what to do with a value that cannot be read.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    Value produced by this call.
+An `Axel` of duration tracks.
 
-## Examples
+## Errors
 
-Example 1. Call the simplest overload.
+Raises `pluss::Error` when a value cannot be read and `invalid` is `Raise`, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Whole numbers as nanoseconds.
+
+<!-- example: scribble/reference/axel_cast/duration_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-});
-auto r1 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-});
-auto axel = pluss::scribble::Axel({r0, r1});
-auto cast = axel.tracks({"ids"}).cast();
+#include <pluss/pluss.h>
 
-auto out = cast.duration();
-std::cout << out;
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"ns", Slot(pluss::make_series(std::vector<std::int64_t>{1000000000, 5}))}}),
+  });
+  std::cout << data.cast().duration().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+ns    | Duration | 2      | [PT1S, PT0.000000005S]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Text holding whole nanoseconds.
+
+<!-- example: scribble/reference/axel_cast/duration_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"ns", Slot(pluss::make_note({"1000000000", "-5"}))}}),
+  });
+  std::cout << data.cast().duration().registry(0) << "\n";
+  return 0;
+}
 ```
 
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+ns    | Duration | 2      | [PT1S, -PT0.000000005S]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Unreadable text becomes missing with `invalid = Null`.
+
+<!-- example: scribble/reference/axel_cast/duration_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"ns", Slot(pluss::make_note({"1500", "pear"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Null;
+  std::cout << data.cast(options).duration().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+ns    | Duration | 2      | [PT0.0000015S, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: unreadable text with the default `Raise`.
+
+<!-- example: scribble/reference/axel_cast/duration_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"ns", Slot(pluss::make_note({"pear"}))}}),
+  });
+  try {
+    std::cout << data.cast().duration().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "duration: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+duration: Axel::cast(Duration): could not parse exact signed nanoseconds from 'pear'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_cast/duration_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.cast().duration().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "duration: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+duration: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="note.html">

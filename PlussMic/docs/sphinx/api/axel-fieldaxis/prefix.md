@@ -8,66 +8,166 @@
 ## Signature
 
 ```cpp
-Axel AxelFieldAxisAccessor::prefix(std::string_view token) const
+pluss::scribble::Axel pluss::scribble::AxelFieldAxisAccessor::prefix(std::string_view token) const
 ```
 
 ## What It Does
 
-Returns a new axel where every registry frame is narrowed to only the
-fields whose **name starts with** `token`. Applies
-[`RegistryFieldAxisAccessor::prefix`](../registry-fieldaxis/prefix.md)
-to every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Keeps the tracks whose name starts with the text, in every registry.
 
 ## Parameters
 
-**token** (`std::string_view`)
-
-The prefix each surviving field name must start with.
+| Parameter | Meaning |
+|---|---|
+| `prefix` | The text a track name must start with. |
 
 ## Returns
 
-`Axel`
-    A new axel with every frame narrowed to fields whose name starts
-    with `token`.
+An `Axel` with the matching tracks.
 
-## Examples
+## Errors
 
-Example 1. Select every field name starting with `user`, in every
-frame.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Tracks that start with a word.
+
+<!-- example: scribble/reference/axel_fieldaxis/prefix_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"user_id", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
-auto axel = pluss::scribble::Axel({r0, r0});
+#include <pluss/pluss.h>
 
-auto out = axel.fieldaxis().prefix("user");
-for (const auto& key : out.registry(0).tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score_a", Slot(pluss::make_series({1.0, 2.0}))}, {"score_b", Slot(pluss::make_series({3.0, 4.0}))}, {"Visits", Slot(pluss::make_series({5.0, 6.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.fieldaxis().prefix("score").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-user_id
+========================================================================================================================
+scribble::Registry  tracks=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track   | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score_a | Series | 2      | [1, 2]
+score_b | Series | 2      | [3, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The comparison is case-sensitive.
+
+<!-- example: scribble/reference/axel_fieldaxis/prefix_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score_a", Slot(pluss::make_series({1.0, 2.0}))}, {"score_b", Slot(pluss::make_series({3.0, 4.0}))}, {"Visits", Slot(pluss::make_series({5.0, 6.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.fieldaxis().prefix("visits").registry(0).nfields() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Anchored at the start of the name — this is not a substring search
-  like [`like()`](like.md); the match must begin at position `0`.
-- Applied independently per frame — different frames can end up with
-  different resulting field sets if their schemas differ.
+```text
+0
+```
+<!-- /example -->
+
+### Example 3
+
+A prefix that fits no track keeps none.
+
+<!-- example: scribble/reference/axel_fieldaxis/prefix_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score_a", Slot(pluss::make_series({1.0, 2.0}))}, {"score_b", Slot(pluss::make_series({3.0, 4.0}))}, {"Visits", Slot(pluss::make_series({5.0, 6.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.fieldaxis().prefix("zzz").registry(0).nfields() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_fieldaxis/prefix_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.fieldaxis().prefix("a").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "prefix: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+prefix: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelFieldAxisAccessor::suffix`](suffix.md): the mirror-image,
-  end-anchored search.
-- [`AxelFieldAxisAccessor::like`](like.md): the unanchored substring
-  search.
-- [`RegistryFieldAxisAccessor::prefix`](../registry-fieldaxis/prefix.md):
-  the single-frame operation this method broadcasts.
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="nulls.html">

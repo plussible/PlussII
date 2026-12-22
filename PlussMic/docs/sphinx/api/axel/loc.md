@@ -1,92 +1,272 @@
+<!-- pluss-hand-authored -->
+
 # Axel::loc
 
 [Back to Axel API Reference](../../axel_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Registry Axel::loc(const pluss::Timeline& label)
-
-Registry Axel::loc(std::int64_t label)
-
-Registry Axel::loc(std::string_view label)
+pluss::scribble::Registry pluss::scribble::Axel::loc(std::string_view label) const
+pluss::scribble::Registry pluss::scribble::Axel::loc(std::int64_t label) const
+pluss::scribble::Registry pluss::scribble::Axel::loc(const pluss::Timeline& label) const
 ```
 
 ## What It Does
 
-Fetches one value, member, or slice from the current object without changing the source object.
+Returns the registry that carries a depth label. The label can be text, a whole number or a timeline value, one overload for each; the axel's depth labels (see [`label`](label.md)) must be of the kind that is searched.
 
 ## Parameters
 
-**label**
-
-Label or labels used by this overload.
+| Parameter | Meaning |
+|---|---|
+| `label` | The depth label to find. Text (`std::string_view`), a whole number (`std::int64_t`) or a scalar `pluss::Timeline`. |
 
 ## Returns
 
-`Registry`
-    Value produced by this call.
+A `Registry`: the first registry whose label matches.
 
-## Examples
+## Errors
 
-Example 1. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+Raises `pluss::Error` when the axel has no depth labels, when the label is not found, when a whole number is searched in labels that are not numbers, when a timeline label is not a single value, and when the axel was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Text label
+- Whole number label
+- Timeline label
+- Label not found
+- No depth labels
+- Undefined axel
+
+### Example 1
+
+Look a registry up by text.
+
+<!-- example: scribble/reference/axel/loc_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-});
-auto r1 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-});
-auto axel = pluss::scribble::Axel({r0, r1});
+#include <pluss/pluss.h>
 
-auto out = axel.loc();
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.loc("tue") << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [2, 7, 1]
+visits | Series | 3      | [40, 50, 60]
+========================================================================================================================
 ```
-Example 2. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 2
+
+Look a registry up by a whole number label.
+
+<!-- example: scribble/reference/axel/loc_2.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-});
-auto r1 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-});
-auto axel = pluss::scribble::Axel({r0, r1});
+#include <pluss/pluss.h>
 
-auto out = axel.loc();
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0}))}}),
+  },
+      Slot(pluss::make_series(std::vector<std::int64_t>{2024, 2025})));
+  std::cout << data.loc(std::int64_t{2025}) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 2      | [2, 7]
+========================================================================================================================
 ```
-Example 3. Use the overload whose parameter combination matches the data you already have and the amount of control you want over the result.
+<!-- /example -->
 
+### Example 3
+
+Look a registry up by a point in time.
+
+<!-- example: scribble/reference/axel/loc_3.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-});
-auto r1 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-});
-auto axel = pluss::scribble::Axel({r0, r1});
+#include <pluss/pluss.h>
 
-auto out = axel.loc();
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0}))}}),
+  },
+      Slot(pluss::make_timeline({"2024-01-01T00:00:00Z", "2024-02-01T00:00:00Z"})));
+  std::cout << data.loc(pluss::make_timeline({"2024-02-01T00:00:00Z"})) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-The call completes and returns the contract described under Output.
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 2      | [2, 7]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: that label is not in the axel.
+
+<!-- example: scribble/reference/axel/loc_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  try {
+    std::cout << data.loc("sun") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
 ```
 
+Output
+
+```text
+loc: Axel::loc(string): label not found
+```
+<!-- /example -->
+
+### Example 5
+
+An error: the axel has no depth labels.
+
+<!-- example: scribble/reference/axel/loc_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.loc("tue") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loc: Axel::loc(string): depth labels are not set
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/loc_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.loc("tue") << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "loc: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+loc: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
+
+## See Also
+
+- [`dloc`](dloc.md): read by position
+- [`registry`](registry.md): read by position
+- [`label`](label.md): set and read the depth labels
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="load.html">

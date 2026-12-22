@@ -8,117 +8,270 @@
 ## Signature
 
 ```cpp
-Axel Axel::tracks(std::span<const std::string_view> keys) const
-Axel Axel::tracks(std::initializer_list<std::string_view> keys) const
-template <class NameRange>
-Axel Axel::tracks(const NameRange& keys) const
+pluss::scribble::Axel pluss::scribble::Axel::tracks(std::span<const std::string_view> keys) const
+pluss::scribble::Axel pluss::scribble::Axel::tracks(std::initializer_list<std::string_view> keys) const
+template <typename NameRange> pluss::scribble::Axel pluss::scribble::Axel::tracks(const NameRange& keys) const
 ```
 
 ## What It Does
 
-Narrows every registry frame in the depth stack down to only the named
-field(s), returning a new `Axel`. Internally, this calls
-[`map()`](map.md) with `Registry::tracks(keys)` applied to each frame —
-the same narrowing `Registry::tracks()` performs, just broadcast across
-every depth index at once.
-
-This is the idiom used to scope every accessor entry point
-([`cast()`](cast.md), [`nt()`](nt.md), [`tl()`](tl.md)) to a specific
-field before calling one of its methods — see those pages' examples,
-which all start with `axel.tracks({"..."}).accessor().method()`.
+Keeps only the named tracks in every registry, in the order given. A name cannot be empty or repeated. The tracks can be a braced list, a span of names or any range of names.
 
 ## Parameters
 
-**keys** (`std::span<const std::string_view>`, `std::initializer_list<std::string_view>`, or any range of string-view-like names)
-
-One or more field names to keep in every frame. Cannot be empty.
-Field names must be non-empty and unique within the call — duplicate
-or blank names throw.
+| Parameter | Meaning |
+|---|---|
+| `tracks` | The track names to keep: `std::initializer_list<std::string_view>`, `std::span<const std::string_view>` or any range of strings. Each must exist in every registry. |
 
 ## Returns
 
-`Axel`
-    A new axel with every frame narrowed to `keys`, same depth as the
-    original.
+An `Axel` whose registries hold just those tracks.
 
-## Examples
+## Errors
 
-Example 1. Narrow a two-field, two-frame `Axel` down to just `"ids"`.
+Raises `pluss::Error` when a name is empty, appears twice, or is not a track of a registry, and when the axel was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Braced list
+- Vector of names (the range overload)
+- Span of names
+- Unknown track
+- Duplicate track
+- Undefined axel
+
+### Example 1
+
+A braced list of track names.
+
+<!-- example: scribble/reference/axel/tracks_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
-auto r1 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Kumasi"), pluss::make_note("Takoradi")})},
-});
-auto axel = pluss::scribble::Axel({r0, r1});
+#include <pluss/pluss.h>
 
-auto narrowed = axel.tracks({"ids"});
-std::cout << narrowed.registry(0).nfields();
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-1
-```
-
-Example 2. Calling `tracks()` with no names throws.
-
-```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-});
-try {
-  std::vector<std::string_view> empty_keys;
-  axel.tracks(std::span<const std::string_view>(empty_keys));
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tracks({"visits"}).registry(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Axel::tracks: at least one field is required
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+visits | Series | 3      | [10, 20, 30]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A vector of names, in the order wanted.
+
+<!-- example: scribble/reference/axel/tracks_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const std::vector<std::string_view> wanted{"visits", "score"};
+  std::cout << data.tracks(wanted).registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `keys` cannot be empty (`"Axel::tracks: at least one field is
-  required"`), each name must be non-empty (`"Axel: field cannot be
-  empty"`), and names cannot repeat within one call
-  (`"Axel: duplicate field 'x'"`).
-- Because this delegates to `Registry::tracks(keys)` per frame, a field
-  missing from any individual frame throws whatever
-  `Registry::tracks()` throws for that frame — every frame does not
-  need an identical schema for other `Axel` methods, but `tracks()`
-  requires the selected names to exist in *every* frame it's applied
-  to.
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+visits | Series | 3      | [10, 20, 30]
+score  | Series | 3      | [3, 1, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A span of names.
+
+<!-- example: scribble/reference/axel/tracks_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const std::vector<std::string_view> wanted{"score"};
+  std::cout << data.tracks(std::span<const std::string_view>(wanted)).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 3      | [3, 1, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not there.
+
+<!-- example: scribble/reference/axel/tracks_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.tracks({"price"}).registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tracks: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tracks: Axel::tracks: unknown track 'price'
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track named twice.
+
+<!-- example: scribble/reference/axel/tracks_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.tracks({"score", "score"}).registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tracks: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tracks: Axel: duplicate field 'score'. Each name may appear only once: rename one of them, or drop the extra one.
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/tracks_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tracks({"score"}).registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tracks: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tracks: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::fieldaxis`](fieldaxis.md): select fields by pattern or `Slot`
-  kind instead of by exact name.
-- [`Axel::cast`](cast.md), [`Axel::nt`](nt.md), [`Axel::tl`](tl.md):
-  the three accessor entry points typically chained after `tracks()` to
-  scope their effect to one field.
-- [`Axel::drop`](drop.md): the complementary operation, removing named
-  fields instead of keeping only them.
+- [`drop`](drop.md): keep everything but some tracks
+- [`has`](has.md): whether a track is present
+- [`rename`](rename.md): change track names
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="fieldaxis.html">
+  <a class="prev-link" href="to_string.html">
     <span class="label">Previous</span>
-    <span class="title">fieldaxis</span>
+    <span class="title">to_string</span>
   </a>
-  <a class="next-link" href="fillinf.html">
+  <a class="next-link" href="unique.html">
     <span class="label">Next</span>
-    <span class="title">fillinf</span>
+    <span class="title">unique</span>
   </a>
 </div>

@@ -8,101 +8,205 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::isnat() const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::isnat() const
 ```
 
 ## What It Does
 
-Flags whether each bound field's timestamp is `NaT` (missing/"Not a
-Time"), in every registry frame, replacing each `Timeline` field with a
-`Bool` `Series` field. Applies
-[`RegistryTimelineAccessor::isnat`](../registry-timeline/isnat.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-```{important} AxelTimelineAccessor requires every bound field, in every frame, to be Timeline-kind
-Every method on this accessor — not just `isnat()` — routes through
-`Registry::tl()` per frame, which itself routes through `Slot::tl()`
-per field. If any bound field in any frame isn't `Timeline`-kind
-(`Series`, `Note`, `Mixed`, `Null`, or `Empty`), the call
-throws `"Slot::tl: slot kind must be Timeline"`. Since
-[`Axel::tl()`](../axel/tl.md) binds *every* field of *every* frame by
-default, project down to just the timestamp fields first with
-[`tracks(keys)`](../axel/tracks.md) before calling `.tl()`.
-```
-
-`isnat()`'s own result is never itself `NaT` — it always answers `true`
-or `false`, even for the row it's flagging.
+Flags the timestamps that are missing ("not a time"): true where one is missing, false where it is present.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Bool` `Series` field: `true` where the value is `NaT`, `false`
-    otherwise.
+An `Axel` of true and false in every track.
 
-## Examples
+## Errors
 
-Example 1. Flag a `NaT` timestamp alongside a valid one. An empty
-string passed to `pluss::make_timeline` produces `NaT` rather than
-throwing.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: scribble/reference/axel_timeline/isnat_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline(""), pluss::make_timeline("2024-01-01T00:00:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().isnat();
-auto ts = out.registry(0).tracks("ts");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-true false
-```
-
-Example 2. A non-`Timeline` field bound to `.tl()` throws — see the
-important callout above.
-
-```cpp
-auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1)})}});
-auto axel = pluss::scribble::Axel({r0});
-
-try {
-  auto out = axel.tracks({"id"}).tl().isnat();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().isnat().registry(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Slot::tl: slot kind must be Timeline
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: scribble/reference/axel_timeline/isnat_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().isnat().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — this precondition applies to every
-  method on `AxelTimelineAccessor`, not only `isnat()`.
-- Unlike almost every other method on this accessor, `isnat()`'s output
-  is never itself masked — it directly answers the missingness
-  question.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [false, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The depth and the tracks are kept.
+
+<!-- example: scribble/reference/axel_timeline/isnat_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().isnat().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/isnat_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().isnat().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnat: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnat: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/isnat_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().isnat().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnat: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnat: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::valid`](valid.md): the logical inverse.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
-- [`Axel::tracks`](../axel/tracks.md): project down to timestamp-only
-  fields before calling `.tl()`, per the important callout above.
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
+- [`hour`](hour.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="hour.html">

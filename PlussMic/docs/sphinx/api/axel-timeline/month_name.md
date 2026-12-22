@@ -8,65 +8,205 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::month_name() const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::month_name() const
 ```
 
 ## What It Does
 
-Renders each bound field's timestamp as its full English month name, in
-every registry frame, replacing each `Timeline` field with a `Note`
-(text) `Series` field. Applies
-[`RegistryTimelineAccessor::month_name`](../registry-timeline/month_name.md)
-to every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Writes the month of each timestamp as its English name.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Note` field holding each row's full month name
-    (`"January"`-`"December"`); every unbound field unchanged.
+An `Axel` of text (the names).
 
-## Examples
+## Errors
 
-Example 1. Render the month name for a January and a February
-timestamp.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: scribble/reference/axel_timeline/month_name_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().month_name();
-auto ts = out.registry(0).tracks("ts");
-std::cout << std::get<pluss::Note>(ts.at(0)).at(0) << " | "
-          << std::get<pluss::Note>(ts.at(1)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_name().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-January | February
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Note  | 2      | [January, February]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: scribble/reference/axel_timeline/month_name_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_name().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Always the full English name (`"January"`, not `"Jan"`); use
-  [`fmt("%b")`](fmt.md) for the abbreviated three-letter form.
-- Changes each bound field's kind from `Timeline` to `Note`.
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Note  | 2      | [January, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The depth and the tracks are kept.
+
+<!-- example: scribble/reference/axel_timeline/month_name_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_name().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/month_name_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().month_name().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "month_name: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+month_name: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/month_name_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().month_name().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "month_name: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+month_name: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::month`](month.md): the same information as a
-  `1`-`12` number instead of a name.
-- [`AxelTimelineAccessor::weekday_name`](weekday_name.md): the
-  equivalent for weekdays.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="month_end.html">

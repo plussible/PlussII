@@ -8,73 +8,226 @@
 ## Signature
 
 ```cpp
-Axel Axel::invalid() const
+pluss::scribble::Axel pluss::scribble::Axel::invalid() const
 ```
 
 ## What It Does
 
-Returns a new axel where every field's values, in every registry frame,
-are replaced by a boolean flag for whether each value is invalid — a
-broader check than [`isnull()`](isnull.md) that also catches
-domain-specific not-a-value markers (like floating-point `NaN`) that
-aren't the sentinel null representation. Applies
-[`Registry::invalid()`](../registry/invalid.md) to every frame via
-[`map()`](map.md), which in turn applies
-[`Slot::invalid()`](../slot/invalid.md) to every field.
+Marks every value that cannot be used as a number: missing, NaN or infinite.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every field's values replaced by boolean
-    invalid-flags.
+An `Axel` of the same depth and tracks holding true and false for every state.
 
-## Examples
+## Errors
 
-Example 1. A `NaN` value is flagged `invalid()` even though it's not
-the sentinel null value `isnull()` looks for.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Mark the values that cannot be used as numbers in two dates.
+
+<!-- example: scribble/reference/axel/invalid_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1.0), pluss::make_series(std::nan(""))})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.invalid();
-auto vals = out.registry(0).tracks("id");
-std::cout << std::boolalpha << std::get<pluss::Series>(vals.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(vals.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Slot(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.invalid().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-false true
+========================================================================================================================
+scribble::Registry  tracks=2
+states=5
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 5      | [true, true, true, ..., true]
+visits | Series | 5      | [false, false, false, ..., false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Nothing to find: every flag is false (or true for the `not` forms).
+
+<!-- example: scribble/reference/axel/invalid_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.invalid().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `invalid` is the union of the three kinds: `true` for `NULL` ([`isnull`](isnull.md)), `NaN` ([`isnan`](isnan.md)) and both infinities ([`isinf`](isinf.md)). Its partners are [`dropinvalid`](dropinvalid.md) and [`fillinvalid`](fillinvalid.md). See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- `invalid()` is a strictly broader check than `isnull()` — every null
-  value is also invalid, but not every invalid value (e.g. `NaN`) is a
-  null. Full per-kind semantics are documented on
-  [`Slot::invalid`](../slot/invalid.md).
-- Never mutates the receiver — always returns a new `Axel`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [false, false, false]
+visits | Series | 3      | [false, false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A track that is text is read too: it holds no NaN or infinity, so each flag says so.
+
+<!-- example: scribble/reference/axel/invalid_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.invalid().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 2      | [false, false]
+score | Series | 2      | [false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Look at the flags of one track in the second date.
+
+<!-- example: scribble/reference/axel/invalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Slot(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.invalid().registry(1).tracks({"score"}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=5
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 5      | [false, true, true, ..., false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/invalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.invalid().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "invalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+invalid: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::isnull`](isnull.md): the narrower, sentinel-null-only check.
-- [`Axel::dropnull`](dropnull.md): removes nulls, not general invalid
-  values.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
+- [`dropnan`](dropnan.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="head.html">
     <span class="label">Previous</span>
     <span class="title">head</span>
   </a>
-  <a class="next-link" href="isinf.html">
+  <a class="next-link" href="isabsent.html">
     <span class="label">Next</span>
-    <span class="title">isinf</span>
+    <span class="title">isabsent</span>
   </a>
 </div>

@@ -116,6 +116,13 @@ public:
 
   bool has(std::string_view field) const;
   Axel isnull() const;
+  Axel isnull(const pluss::kindle::TabelizePolicy& policy) const;
+  Axel notnull(const pluss::kindle::TabelizePolicy& policy) const;
+  Axel isabsent() const;
+  Axel isabsent(const pluss::kindle::TabelizePolicy& policy) const;
+  Axel fillabsent(const pluss::mic::FillValue& value) const;
+  Axel fillabsent(const pluss::mic::FillValue& value, const pluss::kindle::TabelizePolicy& policy) const;
+  Axel count_kinds() const;
   Axel notnull() const;
   Axel invalid() const;
   // NaN and infinity are values, not missing cells (see table/NonFinite.h): isnull / dropnull / fillnull never touch them and
@@ -126,11 +133,31 @@ public:
   Axel isposinf() const;
   Axel isneginf() const;
   Axel notinf() const;
-  Axel dropnan() const;
-  Axel dropinvalid() const;
-  Axel dropinf() const;
-  Axel dropposinf() const;
-  Axel dropneginf() const;
+  Axel dropnan(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Axel dropnan(const NameRange& fields, bool all = false) const {
+    return pluss::detail::with_name_span(fields, [&](auto names) { return dropnan(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Axel dropinvalid(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Axel dropinvalid(const NameRange& fields, bool all = false) const {
+    return pluss::detail::with_name_span(fields, [&](auto names) { return dropinvalid(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Axel dropinf(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Axel dropinf(const NameRange& fields, bool all = false) const {
+    return pluss::detail::with_name_span(fields, [&](auto names) { return dropinf(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Axel dropposinf(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Axel dropposinf(const NameRange& fields, bool all = false) const {
+    return pluss::detail::with_name_span(fields, [&](auto names) { return dropposinf(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Axel dropneginf(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Axel dropneginf(const NameRange& fields, bool all = false) const {
+    return pluss::detail::with_name_span(fields, [&](auto names) { return dropneginf(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
   Axel fillnan(const pluss::mic::FillValue& value) const;
   Axel fillinvalid(const pluss::mic::FillValue& value) const;
   Axel fillinf(const pluss::mic::FillValue& value) const;
@@ -146,7 +173,12 @@ public:
   }
   Axel fillnull(const pluss::Timeline& value) const;
   Axel fillnull(const pluss::Duration& value) const;
-  Axel dropnull() const;
+  Axel dropnull(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Axel dropnull(const NameRange& fields, bool all = false) const {
+    return pluss::detail::with_name_span(fields, [&](auto names) { return dropnull(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Axel dropnull(const pluss::table::DataFrame::DropOptions& options) const;
   Axel ffill() const;
   Axel bfill() const;
   Axel distinct(pluss::kindle::DistinctOptions options = {}) const;
@@ -169,8 +201,16 @@ public:
 private:
   explicit Axel(pluss::msharp::intrusive_ptr<detail::AxelImpl> impl);
   const detail::AxelImpl& impl_ref_() const;
+  // Runs a registry operation over every registry; an error the registry raises is raised again in the axel's name.
+  Axel delegate_(const std::function<Registry(const Registry&)>& fn) const;
 
   pluss::msharp::intrusive_ptr<detail::AxelImpl> impl_{nullptr};
+
+  friend class AxelLabelAccessor;
+  friend class AxelFieldAxisAccessor;
+  friend class AxelCastAccessor;
+  friend class AxelNoteAccessor;
+  friend class AxelTimelineAccessor;
 };
 
 class AxelLabelAccessor {

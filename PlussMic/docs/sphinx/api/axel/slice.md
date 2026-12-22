@@ -8,127 +8,216 @@
 ## Signature
 
 ```cpp
-Axel Axel::slice(std::int64_t start, std::int64_t stop) const
+pluss::scribble::Axel pluss::scribble::Axel::slice(std::int64_t start, std::int64_t stop) const
 ```
 
 ## What It Does
 
-Selects a contiguous range of registry frames `[start, stop)` along the
-depth axis, with negative-index support and clamping — the
-range is never out of bounds, it's silently narrowed instead.
+Keeps the registries from `start` up to but not including `stop`. A negative bound counts from the end, a bound outside the stack is held to its edge, and a `stop` before `start` gives an empty axel. The depth labels follow.
 
 ## Parameters
 
-**start** (`std::int64_t`)
-
-The first frame index to include. Negative values count from the
-end (`-1` is the last frame). Clamped into `[0, depth()]` after
-resolving negatives.
-
-**stop** (`std::int64_t`)
-
-One past the last frame index to include. Same negative-index and
-clamping rules as `start`. If the resolved `stop` ends up before the
-resolved `start`, the result is an empty (zero-depth) `Axel`, not a
-throw.
+| Parameter | Meaning |
+|---|---|
+| `start` | First depth index kept; negative values count from the end. |
+| `stop` | Depth index at which to stop (not kept); negative values count from the end. |
 
 ## Returns
 
-`Axel`
-    A new axel holding frames `[start, stop)`. If [`labels()`](labels.md)
-    is engaged, the label `Slot` is sliced alongside the frames via
-    `Slot::slice(s, e)`.
+An `Axel` of the registries in the range.
 
-## Examples
+## Errors
 
-Example 1. Slice out the middle frames with positive indices.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The middle registry.
+
+<!-- example: scribble/reference/axel/slice_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(0)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(2)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(3)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(4)})}}),
-});
-auto out = axel.slice(1, 3);
-std::cout << "depth=" << out.depth() << " first_id="
-          << std::get<pluss::Series>(out.registry(0).tracks("ids").at(0)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice(1, 2) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth=2 first_id=1
+========================================================================================================================
+Axel
+------------------------------------------------------------------------------------------------------------------------
+fact             | value
+------------------------------------------------------------------------------------------------------------------------
+depth            | 1 registries
+fields           | 2 each
+states per field | 3 each
+field names      | the same in every registry
+ptypes           | Series × 2
+depth labels     | tue to tue
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Negative indices count from the end, same as slicing a string.
+### Example 2
 
+Negative bounds count from the end.
+
+<!-- example: scribble/reference/axel/slice_2.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(0)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(2)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(3)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(4)})}}),
-});
-auto out = axel.slice(-2, 5);
-std::cout << "depth=" << out.depth() << " first_id="
-          << std::get<pluss::Series>(out.registry(0).tracks("ids").at(0)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice(-2, -1).label().values() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth=2 first_id=3
+0  tue
+ptype: Note
 ```
+<!-- /example -->
 
-`-2` resolves to `depth() - 2 = 3`, so this keeps frames `3` and `4`.
+### Example 3
 
-Example 3. Labels are sliced in lockstep with the frames they describe.
+Bounds beyond the stack are held to its edge.
 
+<!-- example: scribble/reference/axel/slice_3.cpp -->
 ```cpp
-auto labeled = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(0)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(2)})}}),
-}, pluss::scribble::Slot({pluss::make_note("l0"), pluss::make_note("l1"), pluss::make_note("l2")}));
+#include <pluss/pluss.h>
 
-auto out = labeled.slice(1, 3);
-std::cout << std::get<pluss::Note>(out.labels()->at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice(1, 99).depth() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-l1
+2
+```
+<!-- /example -->
+
+### Example 4
+
+A stop before the start gives an empty axel.
+
+<!-- example: scribble/reference/axel/slice_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.slice(2, 1).depth() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Unlike [`registry(i)`](registry.md), `slice()` supports negative indices for both `start` and `stop`.
-- Both indices are clamped, so no combination of `start`/`stop` throws —
-  a `stop` before an effective `start` simply yields a zero-depth
-  result.
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"`.
+```text
+0
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/slice_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.slice(0, 1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "slice: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+slice: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::head`](head.md), [`Axel::tail`](tail.md): convenience
-  wrappers around `slice()` for the two most common ranges.
-- [`Axel::registry`](registry.md): fetch a single frame by index
-  instead of a range (with strict, non-negative bounds checking).
-- [`Axel::labels`](labels.md): the label slot that stays aligned with
-  the sliced frames.
+- [`head`](head.md): from the start
+- [`tail`](tail.md): from the end
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="size.html">
     <span class="label">Previous</span>
     <span class="title">size</span>
   </a>
-  <a class="next-link" href="tabelize.html">
+  <a class="next-link" href="sort_depth.html">
     <span class="label">Next</span>
-    <span class="title">tabelize</span>
+    <span class="title">sort_depth</span>
   </a>
 </div>

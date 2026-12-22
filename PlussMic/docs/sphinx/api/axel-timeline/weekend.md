@@ -8,69 +8,205 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::weekend() const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::weekend() const
 ```
 
 ## What It Does
 
-Flags whether each bound field's timestamp falls on a Saturday or
-Sunday, in every registry frame, replacing each `Timeline` field with a
-`Bool` `Series` field. Applies
-[`RegistryTimelineAccessor::weekend`](../registry-timeline/weekend.md)
-to every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Flags the timestamps that fall on a Saturday or a Sunday.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Bool` `Series` field: `true` where the row falls on a weekend,
-    `false` otherwise.
+An `Axel` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Flag a Saturday and a Wednesday.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: scribble/reference/axel_timeline/weekend_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-07-06T14:00:00Z"), pluss::make_timeline("2023-03-01T00:00:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().weekend();
-auto ts = out.registry(0).tracks("ts");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().weekend().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: scribble/reference/axel_timeline/weekend_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().weekend().registry(0) << "\n";
+  return 0;
+}
 ```
 
-`"2024-07-06"` is a Saturday; `"2023-03-01"` is a Wednesday.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [false, NULL]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Saturday and Sunday only — there's no configurable weekend definition
-  on this method.
-- Reads local calendar fields relative to whatever timezone the field's
-  `Timeline` currently carries (`"UTC"` unless changed via
-  [`tz()`](tz.md)/[`localize()`](localize.md)).
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+### Example 3
+
+The depth and the tracks are kept.
+
+<!-- example: scribble/reference/axel_timeline/weekend_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().weekend().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/weekend_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().weekend().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "weekend: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+weekend: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/weekend_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().weekend().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "weekend: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+weekend: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::weekday`](weekday.md): the underlying weekday
-  number this method is derived from.
-- [`AxelTimelineAccessor::weekday_name`](weekday_name.md): the weekday
-  spelled out as a full English name.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="weekday_name.html">

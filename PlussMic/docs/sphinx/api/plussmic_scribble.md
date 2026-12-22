@@ -19,6 +19,7 @@ The `scribble` model is the heterogeneous record surface.
 ../registry_cast_accessor_api_reference
 ../registry_note_accessor_api_reference
 ../registry_timeline_accessor_api_reference
+../axel_label_accessor_api_reference
 ../axel_fieldaxis_accessor_api_reference
 ../axel_cast_accessor_api_reference
 ../axel_note_accessor_api_reference

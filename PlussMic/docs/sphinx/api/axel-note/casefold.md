@@ -8,77 +8,211 @@
 ## Signature
 
 ```cpp
-Axel AxelNoteAccessor::casefold() const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::casefold() const
 ```
 
 ## What It Does
 
-Applies aggressive, locale-independent case folding to every bound
-field's text, in every registry frame, and returns a new axel with
-those fields replaced. Applies
-[`RegistryNoteAccessor::casefold`](../registry-note/casefold.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-```{important} casefold() is not just lower() with a different name
-`casefold()` and [`lower()`](lower.md) look similar and often produce
-identical output for plain ASCII text, but they're not the same
-transform. Case folding is designed for *case-insensitive comparison*,
-not display — it can normalize characters that `lower()` leaves alone
-(for example, the German `ß` folds toward `ss` under full Unicode case
-folding, where lowercasing leaves it as `ß`). If you're about to
-compare two text fields for equality regardless of case, prefer
-`casefold()` on both sides over `lower()`.
-```
+Writes every text in the folded form used to compare text without regard to case.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field case-folded, in every frame;
-    every unbound field unchanged.
+An `Axel` of the same depth with the text tracks replaced by the result.
 
-## Examples
+## Errors
 
-Example 1. Case-fold a projected `city` field.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A few cities.
+
+<!-- example: scribble/reference/axel_note/casefold_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra City"), pluss::make_note("TEMA town")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"city"}).nt().casefold();
-auto city = out.registry(0).tracks("city");
-std::cout << std::get<pluss::Note>(city.at(0)).at(0) << " | "
-          << std::get<pluss::Note>(city.at(1)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"  Accra ", "tema", "KUMASI"}))}}),
+      Registry({{"city", Slot(pluss::make_note({"ho", " Tamale"}))}}),
+  });
+  std::cout << data.nt().casefold().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-accra city | tema town
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [  accra , tema, kumasi]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Text that is already in that form is unchanged.
+
+<!-- example: scribble/reference/axel_note/casefold_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().casefold().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above for how this differs from
-  [`lower()`](lower.md).
-- Requires every bound field, in every frame, to be `Note`-kind —
-  calling it (or any other method on this accessor) with a non-`Note`
-  field bound throws `"Slot::nt: slot kind must be Note"`.
-- Bound via [`Axel::nt()`](../axel/nt.md) — remember that entry point
-  binds *every* field of every frame unless you project first with
-  [`tracks(keys)`](../axel/tracks.md).
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [accra, tema, ho]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A missing text stays missing.
+
+<!-- example: scribble/reference/axel_note/casefold_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema"}), pluss::make_series({true, false}))}}),
+  });
+  std::cout << data.nt().casefold().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 2      | [accra, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/casefold_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().casefold().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "casefold: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+casefold: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/casefold_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().casefold().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "casefold: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+casefold: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::lower`](lower.md): the plain, non-comparison-oriented
-  lowercasing transform.
-- [`AxelNoteAccessor::upper`](upper.md) / [`titlecase()`](titlecase.md):
-  the other case transforms on this accessor.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="chars.html">

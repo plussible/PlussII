@@ -8,72 +8,156 @@
 ## Signature
 
 ```cpp
-bool Axel::has(std::string_view field) const
+bool pluss::scribble::Axel::has(std::string_view field) const
 ```
 
 ## What It Does
 
-Checks whether `field` exists in **any** registry frame across the
-depth stack.
-
-```{important} "any", not "every"
-`has()` returns `true` as soon as *one* frame contains `field` — it
-does not mean every frame does. `Axel` does not require every frame to
-share an identical schema, so a `true` result here doesn't guarantee
-[`tracks({field})`](tracks.md) will succeed on the whole `Axel` (that
-call requires the field to exist in every frame it's applied to and
-throws otherwise).
-```
+Tells whether every registry holds a track. A track that is in some registries only is not "had" by the axel.
 
 ## Parameters
 
-**field** (`std::string_view`)
-
-The field name to look for.
+| Parameter | Meaning |
+|---|---|
+| `track` | The track name to look for. |
 
 ## Returns
 
-`bool`
-    `true` if at least one frame has a field named `field`; `false` if
-    no frame does.
+A `bool`: true when the track is present in all the registries.
 
-## Examples
+## Errors
 
-Example 1. Two frames with disjoint schemas — `has()` is `true` for a
-field that only exists in one of them.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A track in both registries.
+
+<!-- example: scribble/reference/axel/has_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}});
-auto r1 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra")})}});
-auto axel = pluss::scribble::Axel({r0, r1});
+#include <pluss/pluss.h>
 
-std::cout << std::boolalpha << axel.has("ids") << " " << axel.has("city") << " " << axel.has("zzz");
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.has("score")) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true true false
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A track that is missing.
+
+<!-- example: scribble/reference/axel/has_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.has("price")) << "\n";
+  return 0;
+}
 ```
 
-`"ids"` only exists in frame `0` and `"city"` only in frame `1`, but
-both report `true` — `has()` only needs a single matching frame.
+Output
 
-## Notes
+```text
+false
+```
+<!-- /example -->
 
-- See the important callout above — don't treat a `true` result as
-  "every frame has this field."
-- Never throws, regardless of the answer — same contract as
-  `Registry::has()`.
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"`.
+### Example 3
+
+A track in one registry only.
+
+<!-- example: scribble/reference/axel/has_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_series({1.0, 2.0}))}}),
+      Registry({{"a", Slot(pluss::make_series({1.0, 2.0}))}, {"b", Slot(pluss::make_series({3.0, 4.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.has("b")) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/has_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << std::boolalpha << (data.has("score")) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::tracks`](tracks.md): the operation that actually requires a
-  field to exist in every frame it touches.
-- [`Registry::has`](../registry/has.md): the single-frame equivalent
-  this method loops over internally.
+- [`tracks`](tracks.md): keep named tracks
+- [`drop`](drop.md): remove tracks
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="freq.html">

@@ -8,71 +8,231 @@
 ## Signature
 
 ```cpp
-Axel Axel::freq(pluss::kindle::FreqOptions options = {}) const
+pluss::scribble::Axel pluss::scribble::Axel::freq(pluss::kindle::FreqOptions options = {}) const
 ```
 
 ## What It Does
 
-Returns a new axel where each field's values, in every frame, are
-replaced by their **frequency counts** — how many times each distinct
-value occurs, sorted by descending frequency — applying
-[`Registry::freq(options)`](../registry/freq.md) to every frame via
-[`map()`](map.md).
+Counts how often each value of each track occurs, most common first, in every registry on its own.
 
 ## Parameters
 
-**options** (`pluss::kindle::FreqOptions`, optional)
+| Parameter | Meaning |
+|---|---|
+| `options` | A `FreqOptions`; its fields are listed below. |
 
-`{std::int64_t top = 0, bool dropnull = true}` — `top` limits the
-result to the `top` most frequent values (`0` means no limit);
-`dropnull` controls whether nulls are excluded before counting.
+### FreqOptions fields
+
+| Field | Type | Default | Effect and when to change it |
+|---|---|---|---|
+| `top` | `std::int64_t` | `0` | Keep only this many of the most common values per track; 0 keeps all. |
+| `dropnull` | `bool` | `true` | True leaves missing values out of the count; false counts them as a value. |
 
 ## Returns
 
-`Axel`
-    A new axel where each field's `Slot`, in every frame, holds one
-    count per distinct value, most frequent first.
+An `Axel` of the same depth holding the values and their counts.
 
-## Examples
+## Errors
 
-Example 1. A field with one repeated value: the repeated value's count
-(`2`) sorts before the singleton's count (`1`).
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Count every value.
+
+<!-- example: scribble/reference/axel/freq_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(1), pluss::make_series(2)})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.freq();
-auto counts = out.registry(0).tracks("id");
-std::cout << "[" << std::get<pluss::Series>(counts.at(0)).host<std::int64_t>()[0] << ", "
-          << std::get<pluss::Series>(counts.at(1)).host<std::int64_t>()[0] << "]";
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Ho"}))}, {"score", Slot(pluss::make_series({1.0, 2.0, 1.0, 1.0, 3.0}))}}),
+      Registry({{"city", Slot(pluss::make_note({"Wa", "Wa", "Ho"}))}, {"score", Slot(pluss::make_series({5.0, 5.0, 6.0}))}}),
+  });
+  std::cout << data.freq().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-[2, 1]
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [2, 2, 1]
+score | Series | 3      | [3, 1, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Keep only the most common value of each track with `top`.
+
+<!-- example: scribble/reference/axel/freq_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Ho"}))}, {"score", Slot(pluss::make_series({1.0, 2.0, 1.0, 1.0, 3.0}))}}),
+      Registry({{"city", Slot(pluss::make_note({"Wa", "Wa", "Ho"}))}, {"score", Slot(pluss::make_series({5.0, 5.0, 6.0}))}}),
+  });
+  pluss::kindle::FreqOptions options;
+  options.top = 1;
+  std::cout << data.freq(options).registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns the frequency **counts**, not the distinct values themselves —
-  pair with [`distinct()`](distinct.md) if you need both, in the same
-  descending-frequency order.
-- Per-field, independent — a previously-aligned axel can come out
-  ragged, same as [`distinct()`](distinct.md).
-- Never mutates the receiver — always returns a new `Axel`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 1      | [2]
+score | Series | 1      | [3]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Missing values are left out of the count by default.
+
+<!-- example: scribble/reference/axel/freq_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, 1.0, 9.0, 9.0}), pluss::make_series({true, true, true, false, false}))}}),
+  });
+  std::cout << data.freq().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 2      | [2, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+With `dropnull` false they are counted as a value.
+
+<!-- example: scribble/reference/axel/freq_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, 1.0, 9.0, 9.0}), pluss::make_series({true, true, true, false, false}))}}),
+  });
+  pluss::kindle::FreqOptions options;
+  options.dropnull = false;
+  std::cout << data.freq(options).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 3      | [2, 2, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/freq_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.freq().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "freq: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+freq: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::distinct`](distinct.md): the distinct values these counts
-  correspond to.
-- [`Axel::ndistinct`](ndistinct.md): the total distinct-value count.
+- [`distinct`](distinct.md): the distinct values
+- [`ndistinct`](ndistinct.md): how many there are
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="fillposinf.html">
+  <a class="prev-link" href="flow.html">
     <span class="label">Previous</span>
-    <span class="title">fillposinf</span>
+    <span class="title">flow</span>
   </a>
   <a class="next-link" href="has.html">
     <span class="label">Next</span>

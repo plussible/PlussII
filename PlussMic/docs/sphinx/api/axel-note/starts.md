@@ -8,69 +8,212 @@
 ## Signature
 
 ```cpp
-Axel AxelNoteAccessor::starts(std::string_view prefix) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::starts(std::string_view prefix) const
 ```
 
 ## What It Does
 
-Checks whether each bound field's text starts with `prefix`, in every
-registry frame, replacing each `Note` field with a `Bool` `Series`
-field. Applies
-[`RegistryNoteAccessor::starts`](../registry-note/starts.md) to every
-frame via [`Axel::map_registries`](../axel/map_registries.md).
+Tells, for every text, whether it begins with the prefix.
 
 ## Parameters
 
-**prefix** (`std::string_view`)
-
-The literal text to check for at the start of each value. Always a
-literal comparison — there is no regex or case-insensitive mode,
-unlike [`has()`](has.md).
+| Parameter | Meaning |
+|---|---|
+| `prefix` | The text each value must begin with. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Bool` `Series` field; every unbound field unchanged.
+An `Axel` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Check which city names start with `"Ac"`.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Cities that begin with T.
+
+<!-- example: scribble/reference/axel_note/starts_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"city"}).nt().starts("Ac");
-auto city = out.registry(0).tracks("city");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(city.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().starts("T").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [false, true, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The comparison is case-sensitive.
+
+<!-- example: scribble/reference/axel_note/starts_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().starts("t").registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Always a literal, case-sensitive comparison — there's no
-  `TextOptions` overload here, unlike [`has()`](has.md) or
-  [`count()`](count.md).
-- Changes each bound field's kind from `Note` to `Series` (`Bool`).
-- Requires every bound field, in every frame, to be `Note`-kind — a
-  non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [false, false, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+An empty prefix matches every text.
+
+<!-- example: scribble/reference/axel_note/starts_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().starts("").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [true, true, true]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/starts_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().starts("T").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "starts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+starts: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/starts_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().starts("T").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "starts: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+starts: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::ends`](ends.md): the mirror check at the end of
-  the text instead of the beginning.
-- [`AxelNoteAccessor::has`](has.md): a general substring/pattern search
-  anywhere in the text, with case-insensitive and regex options.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="rstrip.html">

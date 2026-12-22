@@ -8,63 +8,205 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::iso() const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::iso() const
 ```
 
 ## What It Does
 
-Renders each bound field's timestamp as a fixed ISO-8601-with-offset
-text representation, in every registry frame, replacing each
-`Timeline` field with a `Note` (text) `Series` field. Equivalent to
-[`fmt("%Y-%m-%dT%H:%M:%S.%f%z")`](fmt.md). Applies
-[`RegistryTimelineAccessor::iso`](../registry-timeline/iso.md) to every
-frame via [`Axel::map_registries`](../axel/map_registries.md).
+Writes each timestamp as ISO 8601 text with its offset. It is the same as `fmt` with the ISO pattern.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Note` field holding each row as
-    `"YYYY-MM-DDTHH:MM:SS.fffffffff+HH:MM"`; every unbound field
-    unchanged.
+An `Axel` of text.
 
-## Examples
+## Errors
 
-Example 1. Render a timestamp as ISO-8601 text.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: scribble/reference/axel_timeline/iso_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().iso();
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("ts").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().iso().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2024-01-31T09:15:30.000000000+00:00
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Note  | 2      | [2024-01-31T09:15:30.000000000+00:00, 2024-~
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A missing timestamp gives a missing result.
+
+<!-- example: scribble/reference/axel_timeline/iso_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().iso().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Always includes the full 9-digit nanosecond fraction and a signed
-  `%z` offset — use [`fmt()`](fmt.md) with your own pattern for a more
-  compact string.
-- Changes each bound field's kind from `Timeline` to `Note`.
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Note  | 2      | [2024-01-31T09:15:30.000000000+00:00, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The depth and the tracks are kept.
+
+<!-- example: scribble/reference/axel_timeline/iso_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().iso().depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/iso_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().iso().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "iso: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+iso: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/iso_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().iso().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "iso: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+iso: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::fmt`](fmt.md): the general form this method
-  is a fixed pattern of.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="isnat.html">

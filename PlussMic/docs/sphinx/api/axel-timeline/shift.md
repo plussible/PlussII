@@ -8,101 +8,250 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::shift(std::int64_t periods, std::string_view freq) const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::shift(std::int64_t periods, std::string_view freq) const
 ```
 
 ## What It Does
 
-Shifts each bound field's timestamp forward (or backward, if `periods`
-is negative) by `periods * freq`, in every registry frame, replacing
-each `Timeline` field's values in place. Month/year shifts are
-calendar-aware: a day-of-month that doesn't exist in the target month
-is clamped down to that month's last valid day. Applies
-[`RegistryTimelineAccessor::shift`](../registry-timeline/shift.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Moves each timestamp forward by `periods` of a frequency, or back when `periods` is negative. Month and year steps follow the calendar.
 
 ## Parameters
 
-**periods** (`std::int64_t`)
-
-How many `freq` units to shift by. Positive moves forward in time,
-negative moves backward.
-
-**freq** (`std::string_view`)
-
-One of `"y"`/`"yr"`/`"year"`/`"years"`/`"annual"`,
-`"mo"`/`"mth"`/`"month"`/`"months"`, `"d"`/`"day"`/`"days"`,
-`"h"`/`"hr"`/`"hour"`/`"hours"`, `"t"`/`"min"`/`"minute"`/`"minutes"`, or
-`"s"`/`"sec"`/`"second"`/`"seconds"` (case-insensitive). Cannot be empty.
+| Parameter | Meaning |
+|---|---|
+| `periods` | How many steps; negative moves back. |
+| `freq` | The step size as text such as `"hour"`, `"day"`, `"month"`, `"year"`. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field's timestamps, in every frame,
-    shifted by `periods * freq`; every unbound field unchanged.
+An `Axel` of shifted timelines.
 
-## Examples
+## Errors
 
-Example 1. Shift two timestamps forward one calendar month, showing
-day-of-month clamping on the January value.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A day later.
+
+<!-- example: scribble/reference/axel_timeline/shift_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().shift(1, "months");
-auto fmted = out.tracks({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S");
-std::cout << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(0)).at(0) << " | "
-          << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(1)).at(0);
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-2024-02-29 09:15:30 | 2024-03-29 23:45:00
-```
-
-January 31st shifted one month forward lands on February 29th (2024 is
-a leap year) — day `31` is clamped down to February's last valid day
-rather than overflowing into March.
-
-Example 2. An unrecognized frequency throws.
-
-```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
-auto axel = pluss::scribble::Axel({r0});
-
-try {
-  auto out = axel.tracks({"ts"}).tl().shift(1, "bogus");
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().shift(1, "day").registry(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Timeline::shift: unsupported frequency
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-02-01 09:15:30, 2024-03-01 23:45:00]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Two months earlier.
+
+<!-- example: scribble/reference/axel_timeline/shift_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().shift(-2, "month").registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `freq` accepts calendar units (`years`/`months`, day-of-month-clamping)
-  and fixed units (`days`/`hours`/`minutes`/`seconds`, exact
-  elapsed-time arithmetic with no clamping) — there's no `"week"`
-  frequency.
-- `freq` cannot be empty, and an unrecognized string throws, per
-  Example 2.
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2023-11-30 09:15:30, 2023-12-29 23:45:00]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A year later: 29 February clamps to the end of the month.
+
+<!-- example: scribble/reference/axel_timeline/shift_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().shift(1, "year").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2025-01-31 09:15:30, 2025-02-28 23:45:00]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frequency that is not known.
+
+<!-- example: scribble/reference/axel_timeline/shift_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().shift(1, "fortnight").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shift: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shift: Axel::tl().shift: unsupported frequency
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/shift_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().shift(1, "day").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shift: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shift: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/shift_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().shift(1, "day").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "shift: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+shift: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::period`](period.md): group timestamps into
-  fixed periods rather than shifting each one.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="second.html">

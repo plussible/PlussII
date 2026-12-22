@@ -8,99 +8,218 @@
 ## Signature
 
 ```cpp
-Axel AxelCastAccessor::series() const
+pluss::scribble::Axel pluss::scribble::AxelCastAccessor::series() const
 ```
 
 ## What It Does
 
-Casts every bound field's values, in every registry frame, to
-`Series`-kind and returns a new axel with those fields replaced.
-Applies [`RegistryCastAccessor::series`](../registry-cast/series.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-```{important} Unparseable text becomes null, not a throw
-Casting a `Note` value that can't be parsed as numeric (e.g. `"Accra"`)
-doesn't throw — it silently becomes a null value (`std::monostate`) in
-the resulting field. Check [`Axel::isnull`](../axel/isnull.md) after
-casting if you need to detect values that failed to convert.
-```
+Reads the values of every track as numbers. Text is parsed; numbers stay numbers.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, cast to
-    `Series`-kind; every unbound field unchanged.
+An `Axel` of numeric tracks.
 
-## Examples
+## Errors
 
-Example 1. Cast a `Note` field of numeric-looking text to `Series`.
+Raises `pluss::Error` when the axel was declared without a value. Text that is not a number becomes missing.
 
+## Practical Examples
+
+### Example 1
+
+Text as numbers.
+
+<!-- example: scribble/reference/axel_cast/series_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_note("1"), pluss::make_note("2")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"id"}).cast().series();
-auto ids = out.registry(0).tracks("id");
-std::cout << std::get<pluss::Series>(ids.at(0)).host<std::int64_t>()[0] << " "
-          << std::get<pluss::Series>(ids.at(1)).host<std::int64_t>()[0];
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-1 2
-```
-
-Example 2. Unparseable text becomes null rather than throwing — see the
-important callout above.
-
-```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})}});
-auto axel = pluss::scribble::Axel({r0});
-
-auto out = axel.tracks({"city"}).cast().series();
-std::cout << out.registry(0).tracks("city").to_json();
-```
-
-### Output
-
-```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 2,
-  "values": [
-    null,
-    null
-  ]
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_note({"1", "2.5"}))}}),
+      Registry({{"a", Slot(pluss::make_note({"4", "8"}))}}),
+  });
+  std::cout << data.cast().series().registry(0) << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- Bound via [`Axel::cast()`](../axel/cast.md) — remember that entry
-  point binds *every* field of every frame it's called on, so scope it
-  with [`tracks(keys)`](../axel/tracks.md) first if you only want to
-  cast some fields.
-- See the important callout above for the silent-null behavior on
-  unparseable text.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 2      | [1, 2.5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Unreadable text becomes missing; it never raises.
+
+<!-- example: scribble/reference/axel_cast/series_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_note({"1", "pear"}))}}),
+  });
+  std::cout << data.cast().series().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 2      | [1, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+`invalid` has no effect on numbers: `Raise` still gives a missing value.
+
+<!-- example: scribble/reference/axel_cast/series_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_note({"1", "pear"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Raise;
+  std::cout << data.cast(options).series().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 2      | [1, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+A number type with `series_dtype`.
+
+<!-- example: scribble/reference/axel_cast/series_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_note({"1", "2.5"}))}}),
+      Registry({{"a", Slot(pluss::make_note({"4", "8"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.series_dtype = pluss::codem::ScalarType::Float32;
+  std::cout << data.cast(options).series().registry(0).dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  Series<float32>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_cast/series_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.cast().series().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+series: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelCastAccessor::note`](note.md): the inverse direction, casting
-  numeric fields to text.
-- [`Axel::cast`](../axel/cast.md): the entry point this accessor is
-  reached from.
-- [`RegistryCastAccessor::series`](../registry-cast/series.md): the
-  single-frame operation this method broadcasts.
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="note.html">
     <span class="label">Previous</span>
     <span class="title">note</span>
+  </a>
+  <a class="next-link" href="timeline.html">
+    <span class="label">Next</span>
+    <span class="title">timeline</span>
   </a>
 </div>

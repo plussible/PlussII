@@ -8,67 +8,160 @@
 ## Signature
 
 ```cpp
-bool Axel::empty() const
+bool pluss::scribble::Axel::empty() const
 ```
 
 ## What It Does
 
-Reports whether this `Axel` has zero depth (no registry frames at all).
-Equivalent to `depth() == 0`.
+Tells whether the axel holds no registries. An axel whose registries have no tracks is not empty: it still has depth.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the axel has no registry frames; `false` otherwise.
+A `bool`: true when [`depth`](depth.md) is 0.
 
-## Examples
+## Errors
 
-Example 1. A three-frame `Axel` is not empty; one built from an empty
-registry vector is.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A two-date axel is not empty.
+
+<!-- example: scribble/reference/axel/empty_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-});
-auto empty_axel = pluss::scribble::Axel(std::vector<pluss::scribble::Registry>{});
-std::cout << std::boolalpha << axel.empty() << " " << empty_axel.empty();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.empty()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-false true
+false
+```
+<!-- /example -->
+
+### Example 2
+
+An axel built from no registries is empty.
+
+<!-- example: scribble/reference/axel/empty_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Axel(std::vector<Registry>{});
+  std::cout << std::boolalpha << (data.empty()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `empty()` is about depth (registry-frame count), not about whether
-  any individual registry inside has rows or fields — a one-frame
-  `Axel` wrapping a registry with zero rows is still *not* `empty()`.
-- An `Axel` with zero depth is still `defined()` (see
-  [`defined()`](defined.md)'s Example 1) — `empty()` and `defined()`
-  answer different questions.
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"` (via the underlying `depth()` call).
+```text
+true
+```
+<!-- /example -->
+
+### Example 3
+
+The first two dates are not empty, the last zero dates are.
+
+<!-- example: scribble/reference/axel/empty_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.head(2).empty()) << "\n";
+  std::cout << std::boolalpha << (data.tail(0).empty()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+true
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/empty_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << std::boolalpha << (data.empty()) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "empty: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+empty: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::depth`](depth.md) / [`size()`](size.md): the underlying count
-  `empty()` compares against zero.
-- [`Axel::defined`](defined.md): whether the handle is bound to storage
-  at all, independent of depth.
+- [`depth`](depth.md): the count behind it
+- [`defined`](defined.md): whether a value is present
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropposinf.html">
     <span class="label">Previous</span>
     <span class="title">dropposinf</span>
   </a>
-  <a class="next-link" href="fieldaxis.html">
+  <a class="next-link" href="ffill.html">
     <span class="label">Next</span>
-    <span class="title">fieldaxis</span>
+    <span class="title">ffill</span>
   </a>
 </div>

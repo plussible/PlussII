@@ -17,6 +17,7 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 `Axel` exposes:
 
 - `tracks(keys)` -> `Axel` projection
+- `label()` -> [`label`](axel_label_accessor_api_reference.md)
 - `fieldaxis()` -> [`fieldaxis`](axel_fieldaxis_accessor_api_reference.md)
 - `cast()`, `nt()`, `tl()` -> nested accessors over the current axel
 
@@ -24,6 +25,7 @@ The sidebar lists methods alphabetically. You can also use the search box to jum
 :hidden:
 :maxdepth: 1
 
+axel_label_accessor_api_reference
 axel_fieldaxis_accessor_api_reference
 axel_cast_accessor_api_reference
 axel_note_accessor_api_reference
@@ -63,6 +65,9 @@ api/axel/isinf
 api/axel/isnan
 api/axel/isneginf
 api/axel/isnull
+api/axel/isabsent
+api/axel/fillabsent
+api/axel/count_kinds
 api/axel/isposinf
 api/axel/kindelize
 api/axel/label

@@ -8,45 +8,51 @@
 ## Signature
 
 ```cpp
-std::string Axel::to_json() const
+std::string pluss::scribble::Axel::to_json() const
 ```
 
 ## What It Does
 
-Renders a full, unabridged JSON-formatted dump of this `Axel` — every
-registry frame's complete [`Registry::to_json()`](../registry/to_json.md)
-output, embedded verbatim, with no truncation and no value elision.
-
-```{important} `to_json()` is the full dump; `to_string()` is a bounded summary
-See the important callout on [`to_string()`](to_string.md) — the two
-methods diverge sharply for `Axel`. `to_json()` never truncates
-regardless of depth, and it includes every field's actual values (via
-each frame's own `Registry::to_json()`), not just shapes.
-```
+Gives the axel as JSON text: its depth, labels and the tracks of each registry. The text shows the shape; to keep the values exactly use [`save`](save.md).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    A pretty-printed JSON-formatted string with every frame's full
-    content.
+A `std::string` holding the JSON.
 
-## Examples
+## Errors
 
-Example 1. A small, unlabeled, two-frame `Axel` — every value is
-present in the output.
+None: an axel declared without a value gives the JSON of an undefined axel.
 
+## Practical Examples
+
+### Example 1
+
+A small axel.
+
+<!-- example: scribble/reference/axel/to_json_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})}}),
-});
-std::cout << axel.to_json();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0}))}}),
+  });
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 {
@@ -60,13 +66,13 @@ std::cout << axel.to_json();
   "defined": true,
   "nfields": 1,
   "fields": {
-    "ids": {
+    "score": {
   "_type": "Slot",
   "defined": true,
   "size": 2,
   "values": [
-    "Series[int64]",
-    "Series[int64]"
+    "Series[float64]",
+    "Series[float64]"
   ]
 }
   }
@@ -74,43 +80,126 @@ std::cout << axel.to_json();
   ]
 }
 ```
+<!-- /example -->
 
-Each frame's `Registry::to_json()` output is embedded exactly as that
-method would produce it on its own — note the embedded block's own
-indentation doesn't nest further under `"registries"`, since it's
-spliced in verbatim rather than re-indented.
+### Example 2
 
-Example 2. An undefined `Axel`.
+With labels.
 
+<!-- example: scribble/reference/axel/to_json_2.cpp -->
 ```cpp
-pluss::scribble::Axel undef;
-std::cout << undef.to_json();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0}))}}),
+  },
+      Slot(pluss::make_note({"mon"})));
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+{
+  "_type": "Axel",
+  "defined": true,
+  "depth": 1,
+  "labels": true,
+  "registries": [
+{
+  "_type": "Registry",
+  "defined": true,
+  "nfields": 1,
+  "fields": {
+    "score": {
+  "_type": "Slot",
+  "defined": true,
+  "size": 2,
+  "values": [
+    "Series[float64]",
+    "Series[float64]"
+  ]
+}
+  }
+}
+  ]
+}
+```
+<!-- /example -->
+
+### Example 3
+
+An axel with no registries.
+
+<!-- example: scribble/reference/axel/to_json_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Axel(std::vector<Registry>{});
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{
+  "_type": "Axel",
+  "defined": true,
+  "depth": 0,
+  "labels": false,
+  "registries": [
+  ]
+}
+```
+<!-- /example -->
+
+### Example 4
+
+An axel declared without a value gives the JSON of an undefined axel.
+
+<!-- example: scribble/reference/axel/to_json_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  std::cout << data.to_json() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 { "_type": "Axel", "defined": false }
 ```
-
-## Notes
-
-- See the important callout above — unlike `to_string()`, `to_json()`
-  never truncates, no matter how many frames the `Axel` has.
-- Each embedded registry block is exactly what
-  [`Registry::to_json()`](../registry/to_json.md) would produce called
-  directly on that frame — spliced in without adjusting its
-  indentation to the surrounding structure.
-- This is genuinely different output from [`to_string()`](to_string.md) —
-  an important asymmetry to remember, since `Slot`'s equivalent trio of
-  methods are all identical to each other.
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::to_string`](to_string.md): the bounded, value-eliding summary
-  form.
-- [`Registry::to_json`](../registry/to_json.md): the per-frame method
-  embedded here.
+- [`save`](save.md): keep the values
+- [`to_string`](to_string.md): a text summary
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tl.html">

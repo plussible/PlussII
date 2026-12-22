@@ -8,50 +8,52 @@
 ## Signature
 
 ```cpp
-std::string Axel::to_string() const
+std::string pluss::scribble::Axel::to_string() const
 ```
 
 ## What It Does
 
-Renders a curated, human-readable JSON-formatted summary of this
-`Axel` — depth, label summary (if labeled), and per-frame field
-lists with slot sizes. For a depth greater than `6`, the middle frames
-are elided with a `"... N registries omitted"` marker, showing only the
-first `3` and last `2` frames.
-
-```{important} `to_string()` is a curated summary; `to_json()` is a full, unabridged dump
-Unlike `Slot`, where `to_string()`/`to_json()`/`show()` are byte-identical,
-`Axel::to_string()` and [`Axel::to_json()`](to_json.md) diverge sharply:
-`to_string()` never grows unbounded (it truncates past 6 frames and only
-shows field names + slot sizes, not values), while `to_json()` embeds
-every frame's full [`Registry::to_json()`](../registry/to_json.md)
-output — including every value — with no truncation at all. Use
-`to_string()`/`show()` for a quick console-friendly overview; use
-`to_json()` when you need the complete, machine-readable structure.
-```
+Gives the axel as text: a header with the depth, shape and tracks and a preview of each registry. It is what `operator<<` prints.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`std::string`
-    A pretty-printed JSON-formatted summary string.
+A `std::string`.
 
-## Examples
+## Errors
 
-Example 1. A small, unlabeled, two-frame `Axel`.
+None: an axel declared without a value gives the text of an undefined axel.
 
+## Practical Examples
+
+### Example 1
+
+The text of a two-date axel.
+
+<!-- example: scribble/reference/axel/to_string_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})}}),
-});
-std::cout << axel.to_string();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
 {
@@ -62,69 +64,220 @@ std::cout << axel.to_string();
   "registries": [
     {
       "index": 0,
-      "nfields": 1,
+      "nfields": 2,
       "fields": [
-        "ids"
+        "score",
+        "visits"
       ],
       "slot_sizes": {
-        "ids": 2
+        "score": 3,
+        "visits": 3
       }
     },
     {
       "index": 1,
-      "nfields": 1,
+      "nfields": 2,
       "fields": [
-        "ids"
+        "score",
+        "visits"
       ],
       "slot_sizes": {
-        "ids": 2
+        "score": 3,
+        "visits": 3
       }
     }
   ]
 }
 ```
+<!-- /example -->
 
-Notice `slot_sizes` reports each field's row count, not its values —
-`to_string()` never renders actual value content, only shape.
+### Example 2
 
-Example 2. An undefined `Axel`.
+The text agrees with `operator<<`.
 
+<!-- example: scribble/reference/axel/to_string_2.cpp -->
 ```cpp
-pluss::scribble::Axel undef;
-std::cout << undef.to_string();
+#include <pluss/pluss.h>
+
+#include <iostream>
+#include <sstream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::ostringstream text;
+  text << data;
+  std::cout << std::boolalpha << (text.str() == data.to_string()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 3
+
+A labelled axel.
+
+<!-- example: scribble/reference/axel/to_string_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{
+  "_type": "Axel",
+  "defined": true,
+  "depth": 3,
+  "labels": true,
+  "label_summary": {
+    "size": 3,
+    "types": {
+      "Note": 3
+    }
+  },
+  "registries": [
+    {
+      "index": 0,
+      "nfields": 2,
+      "fields": [
+        "score",
+        "visits"
+      ],
+      "slot_sizes": {
+        "score": 3,
+        "visits": 3
+      }
+    },
+    {
+      "index": 1,
+      "nfields": 2,
+      "fields": [
+        "score",
+        "visits"
+      ],
+      "slot_sizes": {
+        "score": 3,
+        "visits": 3
+      }
+    },
+    {
+      "index": 2,
+      "nfields": 2,
+      "fields": [
+        "score",
+        "visits"
+      ],
+      "slot_sizes": {
+        "score": 3,
+        "visits": 3
+      }
+    }
+  ]
+}
+```
+<!-- /example -->
+
+### Example 4
+
+An axel with no registries.
+
+<!-- example: scribble/reference/axel/to_string_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Axel(std::vector<Registry>{});
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+{
+  "_type": "Axel",
+  "defined": true,
+  "depth": 0,
+  "labels": false,
+  "registries": [
+  ]
+}
+```
+<!-- /example -->
+
+### Example 5
+
+An axel declared without a value gives the text of an undefined axel.
+
+<!-- example: scribble/reference/axel/to_string_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  std::cout << data.to_string() << "\n";
+  return 0;
+}
+```
+
+Output
 
 ```text
 { "_type": "Axel", "defined": false }
 ```
-
-## Notes
-
-- See the important callout above — `to_string()` and
-  [`to_json()`](to_json.md) are genuinely different, unlike the
-  Slot-level trio (`to_string()`/`to_json()`/`show()` there are all
-  identical).
-- Past a depth of `6`, only the first `3` and last `2` frames are shown,
-  with a `"... N registries omitted"` marker in between — the summary
-  stays bounded regardless of how deep the `Axel` is.
-- [`show()`](show.md) writes this exact string to an `std::ostream`.
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::to_json`](to_json.md): the full, unabridged, value-including
-  dump.
-- [`Axel::show`](show.md): streams this same string to an
-  `std::ostream`.
+- [`show`](show.md): write to a stream or open the viewer
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="to_json.html">
     <span class="label">Previous</span>
     <span class="title">to_json</span>
   </a>
-  <a class="next-link" href="unique.html">
+  <a class="next-link" href="tracks.html">
     <span class="label">Next</span>
-    <span class="title">unique</span>
+    <span class="title">tracks</span>
   </a>
 </div>

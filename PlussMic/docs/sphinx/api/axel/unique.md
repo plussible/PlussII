@@ -8,73 +8,161 @@
 ## Signature
 
 ```cpp
-bool Axel::unique() const noexcept
+bool pluss::scribble::Axel::unique() const noexcept
 ```
 
 ## What It Does
 
-Reports whether this handle is the sole owner of its underlying
-storage — `true` only when the handle is defined *and* no other `Axel`
-handle currently shares the same reference-counted storage.
-
-```{important} This is a copy-on-write reference-count check, not a value-equality check
-`unique()` says nothing about whether the *content* of this `Axel` is
-distinct from any other `Axel`'s content — two independently-built
-`Axel`s holding identical registries are each still `unique()`. It only
-answers "does exactly one handle currently point at this storage?"
-```
+Tells whether this handle is the only one that refers to the axel's data. An axel is cheap to copy because copies share the data; after a copy, neither handle is unique.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if `defined()` and the storage's reference count is exactly
-    `1`; `false` otherwise (including for an undefined handle).
+A `bool`: true when no other `Axel` shares the data, false for an undefined axel.
 
-## Examples
+## Errors
 
-Example 1. A freshly-built `Axel` with no other handle sharing its
-storage is unique; copying it drops that to `false` on both handles
-until the copy goes out of scope.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+A freshly built axel is unique.
+
+<!-- example: scribble/reference/axel/unique_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-});
-std::cout << "before copy: " << std::boolalpha << axel.unique() << "\n";
-auto copy = axel;
-std::cout << "after copy: " << axel.unique() << " " << copy.unique();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-before copy: true
-after copy: false false
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A copy shares the data, so neither handle is unique.
+
+<!-- example: scribble/reference/axel/unique_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto copy = data;
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  std::cout << std::boolalpha << (copy.unique()) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- An undefined handle (`Axel()`) is never `unique()` — it returns
-  `false`, not a throw, since `unique()` (like `defined()`) is
-  `noexcept`.
-- `Axel`'s registries and rows are immutable from the outside; nothing
-  in the public API lets a caller mutate through one handle and have it
-  observed via another — `unique()` exists to inspect this
-  reference-counting detail, not to gate a mutation decision the way it
-  might in a hand-rolled copy-on-write container.
+```text
+false
+false
+```
+<!-- /example -->
+
+### Example 3
+
+An undefined axel is not unique.
+
+<!-- example: scribble/reference/axel/unique_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  std::cout << std::boolalpha << (data.unique()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+false
+```
+<!-- /example -->
+
+### Example 4
+
+A new axel made from a call is unique again.
+
+<!-- example: scribble/reference/axel/unique_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto changed = data.dropnull();
+  std::cout << std::boolalpha << (changed.unique()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::defined`](defined.md): whether the handle is bound to storage
-  at all — `unique()` implies `defined()`, not the reverse.
+- [`defined`](defined.md): whether a value is present
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="to_string.html">
+  <a class="prev-link" href="tracks.html">
     <span class="label">Previous</span>
-    <span class="title">to_string</span>
+    <span class="title">tracks</span>
+  </a>
+  <a class="next-link" href="var_depth.html">
+    <span class="label">Next</span>
+    <span class="title">var_depth</span>
   </a>
 </div>

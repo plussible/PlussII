@@ -8,66 +8,215 @@
 ## Signature
 
 ```cpp
-Axel AxelCastAccessor::timeline() const
+pluss::scribble::Axel pluss::scribble::AxelCastAccessor::timeline() const
 ```
 
 ## What It Does
 
-Casts every bound field's values, in every registry frame, to
-`Timeline`-kind and returns a new axel with those fields replaced.
-Applies [`RegistryCastAccessor::timeline`](../registry-cast/timeline.md)
-to every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Reads the values of every track as points in time. Text is parsed as dates; the `format` option names the pattern.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, cast to
-    `Timeline`-kind; every unbound field unchanged.
+An `Axel` of timeline tracks.
 
-## Examples
+## Errors
 
-Example 1. Cast an ISO-8601 `Note` field to `Timeline`.
+Raises `pluss::Error` when a value cannot be read and `invalid` is `Raise`, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+ISO text as times.
+
+<!-- example: scribble/reference/axel_cast/timeline_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_note("2024-01-31T09:15:30Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).cast().timeline();
-std::cout << out.registry(0).tracks("ts").to_json();
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 1,
-  "values": [
-    "Timeline[numel=1]"
-  ]
+int main() {
+  const auto data = Axel({
+      Registry({{"d", Slot(pluss::make_note({"2024-01-31T09:15:30Z", "2024-02-29T00:00:00Z"}))}}),
+  });
+  std::cout << data.cast().timeline().registry(0) << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- Bound via [`Axel::cast()`](../axel/cast.md) — remember that entry
-  point binds *every* field of every frame it's called on, so scope it
-  with [`tracks(keys)`](../axel/tracks.md) first if you only want to
-  cast some fields.
-- Whatever `Slot::cast()` throws for unparseable source text propagates
-  the same way here.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+d     | Timeline | 2      | [2024-01-31 09:15:30, 2024-02-29]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Unreadable text becomes missing with `invalid = Null`.
+
+<!-- example: scribble/reference/axel_cast/timeline_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"d", Slot(pluss::make_note({"2024-01-31T09:15:30Z", "soon"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Null;
+  std::cout << data.cast(options).timeline().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+d     | Timeline | 2      | [2024-01-31 09:15:30, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A `format` for text that is not ISO.
+
+<!-- example: scribble/reference/axel_cast/timeline_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"d", Slot(pluss::make_note({"31/01/2024"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.format = "%d/%m/%Y";
+  std::cout << data.cast(options).timeline().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+d     | Timeline | 1      | [2024-01-31]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: unreadable text with the default `Raise`.
+
+<!-- example: scribble/reference/axel_cast/timeline_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"d", Slot(pluss::make_note({"soon"}))}}),
+  });
+  try {
+    std::cout << data.cast().timeline().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "timeline: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+timeline: Axel::cast(Timeline): moment: failed to parse datetime
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_cast/timeline_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.cast().timeline().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "timeline: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+timeline: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::cast`](../axel/cast.md): the entry point this accessor is
-  reached from.
-- [`RegistryCastAccessor::timeline`](../registry-cast/timeline.md): the
-  single-frame operation this method broadcasts.
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="series.html">
+    <span class="label">Previous</span>
+    <span class="title">series</span>
+  </a>
 </div>

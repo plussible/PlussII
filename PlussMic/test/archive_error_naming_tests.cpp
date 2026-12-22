@@ -123,3 +123,57 @@ TEST_CASE("archive astype reads text as numbers like DataFrame, unreadable text 
   CHECK(converted.catalog(0).keys({"code"}).nentries() == 2);
   CHECK(converted.invalid().catalog(0).keys({"code"}).nentries() == 2);
 }
+
+// ---- Axel: the same checks as Archive, with registries and slots.
+namespace {
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+void names_axel_only(const std::string& text) {
+  INFO(text);
+  CHECK(!text.empty());
+  CHECK(text.find("Axel") != std::string::npos);
+  for (const char* inner : {"Registry", "DataFrame", "Shelf", "Atlas", "Slot", "Catalog", "Archive"}) CHECK(text.find(inner) == std::string::npos);
+}
+}  // namespace
+
+TEST_CASE("axel errors from the registries it works on name the axel", "[axel][errors]") {
+  const auto data = Axel({Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}}), Registry({{"score", Slot(pluss::make_series({2.0, 7.0}))}})});
+  names_axel_only(message_of([&] { (void)data.tracks({"price"}); }));
+  names_axel_only(message_of([&] { (void)data.drop({"price"}); }));
+  names_axel_only(message_of([&] { (void)data.tl().year(); }));
+  names_axel_only(message_of([&] { (void)data.dropnull({"price"}); }));
+}
+
+TEST_CASE("axel null methods take fields and all, and tabelize pads only when asked", "[axel][null]") {
+  const auto data = Axel({Registry({{"a", Slot(pluss::make_series({1.0, 2.0, 3.0}))}}), Registry({{"a", Slot(pluss::make_series({4.0, 5.0}))}})});
+  const auto text = message_of([&] { (void)data.tabelize(); });
+  names_axel_only(text);
+  CHECK(text.find("Outer") != std::string::npos);
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  CHECK(data.tabelize(policy).ncases() == 3);
+  policy.align = pluss::kindle::Align::Inner;
+  CHECK(data.tabelize(policy).ncases() == 2);
+  const auto masked = Axel({Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}), pluss::make_series({true, true, false}))}})});
+  CHECK(masked.dropnull().registry(0).maxstate() == 1);
+  CHECK(masked.dropnull({"score"}).registry(0).maxstate() == 2);
+  CHECK(masked.dropnull({}, true).registry(0).maxstate() == 3);
+  CHECK(masked.count_kinds().depth() == 1);
+  CHECK(data.isabsent().depth() == 2);
+  pluss::kindle::TabelizePolicy strict;
+  strict.align = pluss::kindle::Align::Strict;
+  const auto uneven = Axel({Registry({{"a", Slot(pluss::make_series({1.0, 2.0, 3.0}))}, {"b", Slot(pluss::make_series({4.0, 5.0}))}})});
+  names_axel_only(message_of([&] { (void)uneven.isabsent(strict); }));
+  CHECK(data.fillabsent(pluss::mic::FillValue(0.0)).depth() == 2);
+}
+
+TEST_CASE("registry and axel fillinvalid leave text tracks as they are", "[axel][fill]") {
+  using pluss::scribble::Axel;
+  using pluss::scribble::Registry;
+  using pluss::scribble::Slot;
+  const Registry mixed({{"city", Slot(pluss::make_note({"Accra"}))}, {"score", Slot(pluss::make_series({1.5}))}});
+  CHECK(message_of([&] { (void)mixed.fillinvalid(pluss::mic::FillValue(0.0)); }).empty());
+  const Axel stack({mixed, mixed});
+  CHECK(message_of([&] { (void)stack.fillinvalid(pluss::mic::FillValue(0.0)); }).empty());
+}

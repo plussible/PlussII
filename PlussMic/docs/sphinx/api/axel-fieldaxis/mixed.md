@@ -8,61 +8,165 @@
 ## Signature
 
 ```cpp
-Axel AxelFieldAxisAccessor::mixed() const
+pluss::scribble::Axel pluss::scribble::AxelFieldAxisAccessor::mixed() const
 ```
 
 ## What It Does
 
-Named shorthand for [`kind(SlotKind::Mixed)`](kind.md) — returns a new
-axel where every registry frame is narrowed to only its heterogeneous
-(`Mixed`-kind) fields — fields whose values span more than one value
-kind.
+Keeps the tracks that hold more than one kind of value, in every registry. These are the tracks that stop an axel from becoming an archive with [`kindelize`](../axel/kindelize.md).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every frame narrowed to its `Mixed`-kind fields.
+An `Axel` with the mixed tracks.
 
-## Examples
+## Errors
 
-Example 1. Keep only the field mixing `Series` and `Note` values in
-every frame.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Find the mixed track.
+
+<!-- example: scribble/reference/axel_fieldaxis/mixed_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"mixed", pluss::scribble::Slot({pluss::make_series(1), pluss::make_note("x")})},
-    {"id", pluss::scribble::Slot({pluss::make_series(1)})},
-});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.fieldaxis().mixed();
-for (const auto& key : out.registry(0).tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"id", Slot(pluss::make_series({1.0, 2.0}))}, {"mixed", Slot::mix({1.0, "x"})}}),
+  });
+  const auto out = data.fieldaxis().mixed();
+  for (const auto& name : out.registry(0).tracks()) std::cout << name << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-mixed
+mixed 
+```
+<!-- /example -->
+
+### Example 2
+
+Uniform tracks are not mixed.
+
+<!-- example: scribble/reference/axel_fieldaxis/mixed_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto out = data.fieldaxis().mixed();
+  std::cout << out.registry(0).nfields() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Equivalent to `kind(SlotKind::Mixed)` — see [`kind()`](kind.md) for
-  the general form and [`Slot::kind`](../slot/kind.md) for exactly when
-  a slot is classified `Mixed`.
-- Applied independently per frame — different frames can end up with
-  different resulting field sets if their schemas differ.
+```text
+0
+```
+<!-- /example -->
+
+### Example 3
+
+A track of numbers and missing values is not mixed.
+
+<!-- example: scribble/reference/axel_fieldaxis/mixed_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_series({1.0, 2.0}), pluss::make_series({true, false}))}}),
+  });
+  const auto out = data.fieldaxis().mixed();
+  std::cout << out.registry(0).nfields() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_fieldaxis/mixed_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.fieldaxis().mixed().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "mixed: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+mixed: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelFieldAxisAccessor::kind`](kind.md): the general form this
-  method is a fixed shorthand for.
-- [`AxelFieldAxisAccessor::nulls`](nulls.md) / [`empty`](empty.md): the
-  shorthands for the remaining kind categories.
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`kind`](kind.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
+- [`nulls`](nulls.md): a neighbour
+- [`empty`](empty.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="match.html">

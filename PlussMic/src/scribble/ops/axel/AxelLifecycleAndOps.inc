@@ -74,7 +74,7 @@ AxelLabelAccessor Axel::label() const { return AxelLabelAccessor(*this); }
 Axel Axel::tracks(std::span<const std::string_view> keys_sel) const {
   const auto names = normalize_names(keys_sel);
   PLUSS_CHECK(!names.empty(), "Axel::tracks: at least one field is required");
-  return map_registries([&](const Registry& reg) { return reg.tracks(names); });
+  return delegate_([&](const Registry& reg) { return reg.tracks(names); });
 }
 
 Axel Axel::tracks(std::initializer_list<std::string_view> keys_sel) const {
@@ -249,6 +249,44 @@ Axel AxelLabelAccessor::sort(bool ascending, bool nulls_last) const {
 }
 Axel AxelLabelAccessor::align(const Slot& new_labels) const { return axel_.align_depth(new_labels); }
 
+Axel Axel::delegate_(const std::function<Registry(const Registry&)>& fn) const try {
+  return map_registries(fn);
+} catch (const pluss::Error& e) {
+  pluss::mic::rethrow_as(e, "Axel");
+}
+
+Axel Axel::dropnull(const pluss::table::DataFrame::DropOptions& options) const {
+  return delegate_([&](const Registry& reg) { return reg.dropnull(options); });
+}
+
+Axel Axel::isnull(const pluss::kindle::TabelizePolicy& policy) const {
+  return delegate_([&](const Registry& reg) { return reg.isnull(policy); });
+}
+
+Axel Axel::notnull(const pluss::kindle::TabelizePolicy& policy) const {
+  return delegate_([&](const Registry& reg) { return reg.notnull(policy); });
+}
+
+Axel Axel::isabsent(const pluss::kindle::TabelizePolicy& policy) const {
+  return delegate_([&](const Registry& reg) { return reg.isabsent(policy); });
+}
+
+Axel Axel::isabsent() const {
+  return delegate_([](const Registry& reg) { return reg.isabsent(); });
+}
+
+Axel Axel::fillabsent(const pluss::mic::FillValue& value) const {
+  return delegate_([&](const Registry& reg) { return reg.fillabsent(value); });
+}
+
+Axel Axel::fillabsent(const pluss::mic::FillValue& value, const pluss::kindle::TabelizePolicy& policy) const {
+  return delegate_([&](const Registry& reg) { return reg.fillabsent(value, policy); });
+}
+
+Axel Axel::count_kinds() const {
+  return delegate_([](const Registry& reg) { return reg.count_kinds(); });
+}
+
 Axel Axel::map_registries(const std::function<Registry(const Registry&)>& fn) const {
   PLUSS_CHECK(defined(), "Axel: undefined handle");
   PLUSS_CHECK(static_cast<bool>(fn), "Axel::map_registries: fn is empty");
@@ -265,7 +303,7 @@ Axel Axel::map_registries(const std::function<Registry(const Registry&)>& fn) co
 
 Axel Axel::map(const std::function<SlotValue(const SlotValue&)>& fn) const {
   PLUSS_CHECK(static_cast<bool>(fn), "Axel::map: callback is empty");
-  return map_registries([&](const Registry& registry) {
+  return delegate_([&](const Registry& registry) {
     return registry.map([&](const Slot& slot) { return slot.map(fn); });
   });
 }
@@ -392,26 +430,50 @@ Registry reduce_axel_depth_(const Axel& axel, const AxelDepthReduceOptions& opti
 } // namespace
 
 Registry Axel::sum_depth(const AxelDepthReduceOptions& options) const {
-  return reduce_axel_depth_(*this, options, AxelDepthOp::Sum);
+  try {
+    return reduce_axel_depth_(*this, options, AxelDepthOp::Sum);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Axel");
+  }
 }
 Registry Axel::mean_depth(const AxelDepthReduceOptions& options) const {
-  return reduce_axel_depth_(*this, options, AxelDepthOp::Mean);
+  try {
+    return reduce_axel_depth_(*this, options, AxelDepthOp::Mean);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Axel");
+  }
 }
 Registry Axel::min_depth(const AxelDepthReduceOptions& options) const {
-  return reduce_axel_depth_(*this, options, AxelDepthOp::Min);
+  try {
+    return reduce_axel_depth_(*this, options, AxelDepthOp::Min);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Axel");
+  }
 }
 Registry Axel::max_depth(const AxelDepthReduceOptions& options) const {
-  return reduce_axel_depth_(*this, options, AxelDepthOp::Max);
+  try {
+    return reduce_axel_depth_(*this, options, AxelDepthOp::Max);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Axel");
+  }
 }
 Registry Axel::var_depth(const AxelDepthReduceOptions& options) const {
-  return reduce_axel_depth_(*this, options, AxelDepthOp::Var);
+  try {
+    return reduce_axel_depth_(*this, options, AxelDepthOp::Var);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Axel");
+  }
 }
 Registry Axel::std_depth(const AxelDepthReduceOptions& options) const {
-  return reduce_axel_depth_(*this, options, AxelDepthOp::Std);
+  try {
+    return reduce_axel_depth_(*this, options, AxelDepthOp::Std);
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Axel");
+  }
 }
 
 Axel Axel::drop(std::span<const std::string_view> fields) const {
-  return map_registries([&](const Registry& reg) { return reg.drop(fields); });
+  return delegate_([&](const Registry& reg) { return reg.drop(fields); });
 }
 
 Axel Axel::drop(std::initializer_list<std::string_view> fields) const {
@@ -419,11 +481,11 @@ Axel Axel::drop(std::initializer_list<std::string_view> fields) const {
 }
 
 Axel Axel::rename(std::initializer_list<std::pair<std::string_view, std::string_view>> mapping) const {
-  return map_registries([&](const Registry& reg) { return reg.rename(mapping); });
+  return delegate_([&](const Registry& reg) { return reg.rename(mapping); });
 }
 
 Axel Axel::rename(std::string_view from, std::string_view to) const {
-  return map_registries([&](const Registry& reg) { return reg.rename(from, to); });
+  return delegate_([&](const Registry& reg) { return reg.rename(from, to); });
 }
 
 bool Axel::has(std::string_view field) const {
@@ -435,124 +497,124 @@ bool Axel::has(std::string_view field) const {
 }
 
 Axel Axel::isnull() const {
-  return map_registries([](const Registry& reg) { return reg.isnull(); });
+  return delegate_([](const Registry& reg) { return reg.isnull(); });
 }
 
 Axel Axel::notnull() const {
-  return map_registries([](const Registry& reg) { return reg.notnull(); });
+  return delegate_([](const Registry& reg) { return reg.notnull(); });
 }
 
 Axel Axel::invalid() const {
-  return map_registries([](const Registry& reg) { return reg.invalid(); });
+  return delegate_([](const Registry& reg) { return reg.invalid(); });
 }
 
 Axel Axel::fillnull(double value) const {
-  return map_registries([&](const Registry& reg) { return reg.fillnull(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillnull(value); });
 }
 
 Axel Axel::fillnull(std::string_view value) const {
-  return map_registries([&](const Registry& reg) { return reg.fillnull(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillnull(value); });
 }
 
 Axel Axel::fillnull(const pluss::Timeline& value) const {
-  return map_registries([&](const Registry& reg) { return reg.fillnull(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillnull(value); });
 }
 
 Axel Axel::fillnull(const pluss::Duration& value) const {
-  return map_registries([&](const Registry& reg) { return reg.fillnull(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillnull(value); });
 }
 
-Axel Axel::dropnull() const {
-  return map_registries([](const Registry& reg) { return reg.dropnull(); });
+Axel Axel::dropnull(pluss::msharp::RangeView::Of<std::string_view> fields, bool all) const {
+  return delegate_([&](const Registry& reg) { return reg.dropnull(fields, all); });
 }
 
 Axel Axel::ffill() const {
-  return map_registries([](const Registry& reg) { return reg.ffill(); });
+  return delegate_([](const Registry& reg) { return reg.ffill(); });
 }
 
 Axel Axel::bfill() const {
-  return map_registries([](const Registry& reg) { return reg.bfill(); });
+  return delegate_([](const Registry& reg) { return reg.bfill(); });
 }
 
 Axel Axel::isnan() const {
-  return map_registries([](const Registry& reg) { return reg.isnan(); });
+  return delegate_([](const Registry& reg) { return reg.isnan(); });
 }
 
 Axel Axel::notnan() const {
-  return map_registries([](const Registry& reg) { return reg.notnan(); });
+  return delegate_([](const Registry& reg) { return reg.notnan(); });
 }
 
 Axel Axel::isinf() const {
-  return map_registries([](const Registry& reg) { return reg.isinf(); });
+  return delegate_([](const Registry& reg) { return reg.isinf(); });
 }
 
 Axel Axel::isposinf() const {
-  return map_registries([](const Registry& reg) { return reg.isposinf(); });
+  return delegate_([](const Registry& reg) { return reg.isposinf(); });
 }
 
 Axel Axel::isneginf() const {
-  return map_registries([](const Registry& reg) { return reg.isneginf(); });
+  return delegate_([](const Registry& reg) { return reg.isneginf(); });
 }
 
 Axel Axel::notinf() const {
-  return map_registries([](const Registry& reg) { return reg.notinf(); });
+  return delegate_([](const Registry& reg) { return reg.notinf(); });
 }
 
-Axel Axel::dropnan() const {
-  return map_registries([](const Registry& reg) { return reg.dropnan(); });
+Axel Axel::dropnan(pluss::msharp::RangeView::Of<std::string_view> fields, bool all) const {
+  return delegate_([&](const Registry& reg) { return reg.dropnan(fields, all); });
 }
 
-Axel Axel::dropinvalid() const {
-  return map_registries([](const Registry& reg) { return reg.dropinvalid(); });
+Axel Axel::dropinvalid(pluss::msharp::RangeView::Of<std::string_view> fields, bool all) const {
+  return delegate_([&](const Registry& reg) { return reg.dropinvalid(fields, all); });
 }
 
-Axel Axel::dropinf() const {
-  return map_registries([](const Registry& reg) { return reg.dropinf(); });
+Axel Axel::dropinf(pluss::msharp::RangeView::Of<std::string_view> fields, bool all) const {
+  return delegate_([&](const Registry& reg) { return reg.dropinf(fields, all); });
 }
 
-Axel Axel::dropposinf() const {
-  return map_registries([](const Registry& reg) { return reg.dropposinf(); });
+Axel Axel::dropposinf(pluss::msharp::RangeView::Of<std::string_view> fields, bool all) const {
+  return delegate_([&](const Registry& reg) { return reg.dropposinf(fields, all); });
 }
 
-Axel Axel::dropneginf() const {
-  return map_registries([](const Registry& reg) { return reg.dropneginf(); });
+Axel Axel::dropneginf(pluss::msharp::RangeView::Of<std::string_view> fields, bool all) const {
+  return delegate_([&](const Registry& reg) { return reg.dropneginf(fields, all); });
 }
 
 Axel Axel::fillnan(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Axel::fillnan");
-  return map_registries([&](const Registry& reg) { return reg.fillnan(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillnan(value); });
 }
 
 Axel Axel::fillinvalid(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Axel::fillinvalid");
-  return map_registries([&](const Registry& reg) { return reg.fillinvalid(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillinvalid(value); });
 }
 
 Axel Axel::fillinf(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Axel::fillinf");
-  return map_registries([&](const Registry& reg) { return reg.fillinf(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillinf(value); });
 }
 
 Axel Axel::fillposinf(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Axel::fillposinf");
-  return map_registries([&](const Registry& reg) { return reg.fillposinf(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillposinf(value); });
 }
 
 Axel Axel::fillneginf(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Axel::fillneginf");
-  return map_registries([&](const Registry& reg) { return reg.fillneginf(value); });
+  return delegate_([&](const Registry& reg) { return reg.fillneginf(value); });
 }
 
 Axel Axel::distinct(pluss::kindle::DistinctOptions options) const {
-  return map_registries([&](const Registry& reg) { return reg.distinct(options); });
+  return delegate_([&](const Registry& reg) { return reg.distinct(options); });
 }
 
 Axel Axel::freq(pluss::kindle::FreqOptions options) const {
-  return map_registries([&](const Registry& reg) { return reg.freq(options); });
+  return delegate_([&](const Registry& reg) { return reg.freq(options); });
 }
 
 Axel Axel::ndistinct(pluss::kindle::DistinctOptions options) const {
-  return map_registries([&](const Registry& reg) { return reg.ndistinct(options); });
+  return delegate_([&](const Registry& reg) { return reg.ndistinct(options); });
 }
 
 Axel Axel::concat_depth(const Axel& other) const {
@@ -577,8 +639,10 @@ pluss::kindle::Archive Axel::kindelize() const {
   const auto& source = registries();
   std::vector<pluss::kindle::Catalog> out;
   out.reserve(source.size());
-  for (const auto& registry : source) {
-    out.push_back(registry.kindelize());
+  try {
+    for (const auto& registry : source) out.push_back(registry.kindelize());
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Axel");
   }
   std::optional<pluss::kindle::Stream> depth_labels = std::nullopt;
   if (labels().has_value()) depth_labels = labels()->kindelize();
@@ -586,19 +650,61 @@ pluss::kindle::Archive Axel::kindelize() const {
 }
 
 pluss::table::Atlas Axel::tabelize() const {
-  return tabelize(pluss::kindle::TabelizePolicy{});
+  return tabelize(pluss::kindle::TabelizePolicy{.align = pluss::kindle::Align::Strict});
 }
 
 pluss::table::Atlas Axel::tabelize(const pluss::kindle::TabelizePolicy& policy) const {
   PLUSS_CHECK(defined(), "Axel::tabelize: axel undefined");
+  using pluss::kindle::Align;
+  // Registries of different lengths: padding is opt-in. Strict refuses and says how to pad; Outer pads every registry to the
+  // longest and Inner cuts every registry to the shortest, by giving each registry one helper track of that length that the
+  // registry's own alignment and fill then act on, and dropping it again afterwards.
+  std::optional<std::int64_t> common_states;
+  if (!empty()) {
+    std::int64_t lo = std::numeric_limits<std::int64_t>::max(), hi = 0;
+    for (const auto& reg : registries()) {
+      if (reg.empty()) continue;
+      lo = std::min(lo, reg.minstate());
+      hi = std::max(hi, reg.maxstate());
+    }
+    bool differ = false;
+    bool ragged_inside = false;
+    for (const auto& reg : registries()) {
+      if (reg.empty()) continue;
+      if (reg.minstate() != reg.maxstate()) ragged_inside = true;
+      if (reg.minstate() != lo || reg.maxstate() != hi) differ = true;
+    }
+    if (differ && hi != lo) {
+      if (policy.align == Align::Strict || policy.align == Align::Left || policy.align == Align::Right) {
+        if (!ragged_inside) {
+          PLUSS_FAIL("Axel::tabelize: the registries have different state counts (" + std::to_string(lo) + " to " + std::to_string(hi) +
+                     "); padding is opt-in. Pass a TabelizePolicy with align Outer to pad every registry to the longest (and a fill), or Inner to cut every registry to the shortest.");
+        }
+      } else if (policy.align == Align::Outer) {
+        common_states = hi;
+      } else if (policy.align == Align::Inner) {
+        common_states = lo;
+      }
+    }
+  }
+  constexpr const char* pad_track = "__axel_states__";
   std::vector<pluss::table::DataFrame> frames;
   frames.reserve(static_cast<std::size_t>(depth()));
-  for (const auto& current : registries()) {
-    frames.push_back(current.tabelize(policy));
+  try {
+    for (const auto& current : registries()) {
+      if (common_states && !current.empty()) {
+        auto padded = current.assign(pad_track, Slot(pluss::series::zeros({*common_states}, pluss::codem::ScalarType::Float64)));
+        frames.push_back(padded.tabelize(policy).drop(std::vector<std::string_view>{pad_track}));
+      } else {
+        frames.push_back(current.tabelize(policy));
+      }
+    }
+    std::optional<pluss::table::Shelf> depth_labels;
+    if (labels().has_value()) depth_labels = labels()->tabelize();
+    return pluss::table::Atlas(std::move(frames), std::move(depth_labels));
+  } catch (const pluss::Error& e) {
+    pluss::mic::rethrow_as(e, "Axel");
   }
-  std::optional<pluss::table::Shelf> depth_labels;
-  if (labels().has_value()) depth_labels = labels()->tabelize();
-  return pluss::table::Atlas(std::move(frames), std::move(depth_labels));
 }
 
 // An Axel of this one registry (Catalog::unsqueeze gives an Archive of this one catalog).

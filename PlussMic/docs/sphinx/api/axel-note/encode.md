@@ -8,81 +8,246 @@
 ## Signature
 
 ```cpp
-Axel AxelNoteAccessor::encode(std::string_view encoding = "base64") const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::encode(std::string_view encoding = "base64") const
 ```
 
 ## What It Does
 
-Encodes each bound field's text bytes using the named encoding, in
-every registry frame, replacing each field's `Note` values with their
-encoded text form. Applies
-[`RegistryNoteAccessor::encode`](../registry-note/encode.md) to every
-frame via [`Axel::map_registries`](../axel/map_registries.md).
+Writes every text in an encoding such as base64.
 
 ## Parameters
 
-**encoding** (`std::string_view`, defaults to `"base64"`)
-
-The name of the encoding scheme to apply. `"base64"` and `"hex"`
-are the two schemes exercised in the examples below.
+| Parameter | Meaning |
+|---|---|
+| `encoding` | The encoding; default `"base64"`. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field's text, in every frame, replaced
-    by its encoded form; every unbound field unchanged.
+An `Axel` of the same depth with the text tracks replaced by the result.
 
-## Examples
+## Errors
 
-Example 1. Default call: base64-encode a text field.
+Raises `pluss::Error` when the encoding is not known, when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Base64, the default.
+
+<!-- example: scribble/reference/axel_note/encode_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("hi")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"txt"}).nt().encode();
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("txt").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().encode().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-aGk=
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [QWNjcmE=, VGVtYQ==, SG8=]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Passing `"hex"` explicitly selects hexadecimal encoding
-instead.
+### Example 2
 
+Named.
+
+<!-- example: scribble/reference/axel_note/encode_2.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("hi")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"txt"}).nt().encode("hex");
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("txt").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().encode("base64").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-6869
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [QWNjcmE=, VGVtYQ==, SG8=]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The empty text.
+
+<!-- example: scribble/reference/axel_note/encode_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"w", Slot(pluss::make_note({"", "a"}))}}),
+  });
+  std::cout << data.nt().encode().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- The default encoding is `"base64"` — pass `"hex"` (or any other
-  supported scheme) explicitly to change it.
-- Requires every bound field, in every frame, to be `Note`-kind — a
-  non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
-- Bound via [`Axel::nt()`](../axel/nt.md), which binds every field of
-  every frame unless you project first with
-  [`tracks(keys)`](../axel/tracks.md).
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Note  | 2      | [, YQ==]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an encoding that is not known.
+
+<!-- example: scribble/reference/axel_note/encode_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  try {
+    std::cout << data.nt().encode("rot13").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "encode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+encode: Axel::encode: encoding must be base64, hex, or url
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/encode_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().encode().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "encode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+encode: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/encode_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().encode().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "encode: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+encode: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::normalize`](normalize.md): the other byte/text-level
-  transform on this accessor.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="count.html">

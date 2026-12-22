@@ -53,10 +53,29 @@ inline std::string replace_word(std::string text, std::string_view word, std::st
     swap("tz_localize:", "Archive::tl().localize:");
     swap("Archive::moving:", "Archive::ts().rolling:");
     swap("subsp::stats::ts::fill_gaps:", "Archive::ts().fill_gaps:");
+    swap("stream lengths differ; use inner/outer/left/right", "the keys have different record counts; pass a TabelizePolicy with align Inner, Outer, Left or Right");
     swap("Timeline::", "Archive::tl().");
     swap("TimeSeriesAccessor::", "Archive::ts().");
     swap("TimelineAccessor::", "Archive::tl().");
     if (renamed.rfind("Timeline: ", 0) == 0) renamed.replace(0, 10, "Archive::tl(): ");
+  }
+  // An axel hands each of its registries the work; the caller used the axel's own method.
+  if (owner == "Axel") {
+    for (const auto* accessor : {"RegistryTimelineAccessor", "RegistryCastAccessor", "RegistryFieldAxisAccessor", "RegistryNoteAccessor"})
+      renamed = replace_word(std::move(renamed), accessor, std::string("Axel") + (accessor + 8));
+    renamed = replace_word(std::move(renamed), "Registry", owner);
+    renamed = replace_word(std::move(renamed), "Slot", owner);
+    renamed = replace_word(std::move(renamed), "Catalog", owner);
+    renamed = replace_word(std::move(renamed), "Atlas", owner);
+    const auto swap_axel = [&](std::string_view from, std::string_view to) {
+      for (std::size_t at = renamed.find(from); at != std::string::npos; at = renamed.find(from, at + to.size())) renamed.replace(at, from.size(), to);
+    };
+    swap_axel("DataFrameTimelineAccessor::", "Axel::tl().");
+    swap_axel("tz_localize:", "Axel::tl().localize:");
+    swap_axel("stream lengths differ; use inner/outer/left/right", "the tracks have different state counts; pass a TabelizePolicy with align Inner, Outer, Left or Right");
+    swap_axel("Timeline::", "Axel::tl().");
+    swap_axel("TimelineAccessor::", "Axel::tl().");
+    if (renamed.rfind("Timeline: ", 0) == 0) renamed.replace(0, 10, "Axel::tl(): ");
   }
   if (renamed == message) throw;
   PLUSS_FAIL(renamed);

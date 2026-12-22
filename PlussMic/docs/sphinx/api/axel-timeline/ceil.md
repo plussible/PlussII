@@ -8,71 +8,249 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::ceil(std::string_view unit) const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::ceil(std::string_view unit) const
 ```
 
 ## What It Does
 
-Rounds each bound field's timestamp *up* to the nearest `unit`
-boundary, in every registry frame, replacing each `Timeline` field's
-values in place. Applies
-[`RegistryTimelineAccessor::ceil`](../registry-timeline/ceil.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Rounds each timestamp up to the next unit boundary (a timestamp already on a boundary stays). The tracks stay timelines.
 
 ## Parameters
 
-**unit** (`std::string_view`)
-
-One of `"S"`/`"s"`/`"sec"`/`"second"`, `"min"`/`"m"`/`"minute"`,
-`"H"`/`"h"`/`"hour"`, or `"D"`/`"d"`/`"day"`. Cannot be empty. An
-unsupported unit throws.
+| Parameter | Meaning |
+|---|---|
+| `unit` | The size of the boundary, as text: `"S"` (second), `"min"`, `"H"` (hour) or `"D"` (day); the long names `"hour"` and `"day"` are read too. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field's timestamps, in every frame,
-    ceiled to `unit`; every unbound field unchanged.
+An `Axel` of timelines on unit boundaries.
 
-## Examples
+## Errors
 
-Example 1. Ceil two timestamps to the nearest hour.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+To the hour.
+
+<!-- example: scribble/reference/axel_timeline/ceil_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().ceil("H");
-auto fmted = out.tracks({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S");
-std::cout << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(0)).at(0) << " | "
-          << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(1)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().ceil("hour").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2024-01-31 10:00:00 | 2024-03-01 00:00:00
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-01-31 10:00:00, 2024-03-01]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+To the day.
+
+<!-- example: scribble/reference/axel_timeline/ceil_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().ceil("day").registry(0) << "\n";
+  return 0;
+}
 ```
 
-Both values advance to the start of their *next* hour — `09:15:30` to
-`10:00:00`, and `23:45:00` rolling over the day boundary into
-`2024-03-01 00:00:00`.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-02-01, 2024-03-01]
+========================================================================================================================
+```
+<!-- /example -->
 
-- A value already exactly on a `unit` boundary is left unchanged, not
-  advanced to the next boundary.
-- `unit` cannot be empty, and only accepts the fixed clock units listed
-  above — an unrecognized unit throws
-  `"Timeline: unsupported unit (expected S/min/H/D)"`.
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+### Example 3
+
+To the minute.
+
+<!-- example: scribble/reference/axel_timeline/ceil_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().ceil("min").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-01-31 09:16:00, 2024-02-29 23:45:00]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a unit that is not known.
+
+<!-- example: scribble/reference/axel_timeline/ceil_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().ceil("fortnight").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ceil: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ceil: Axel::tl(): unsupported unit (expected S/min/H/D)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/ceil_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().ceil("day").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ceil: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ceil: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/ceil_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().ceil("day").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ceil: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ceil: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::floor`](floor.md) / [`round()`](round.md):
-  round down, or to the nearest boundary, instead of always up.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="next-link" href="date.html">

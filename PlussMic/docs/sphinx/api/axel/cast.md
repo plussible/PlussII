@@ -8,74 +8,331 @@
 ## Signature
 
 ```cpp
-AxelCastAccessor Axel::cast() const
-AxelCastAccessor Axel::cast(const pluss::table::ShelfCastOptions& options) const
+pluss::scribble::AxelCastAccessor pluss::scribble::Axel::cast() const
+pluss::scribble::AxelCastAccessor pluss::scribble::Axel::cast(const pluss::table::ShelfCastOptions& options) const
 ```
 
 ## What It Does
 
-Returns an [`AxelCastAccessor`](../../axel_cast_accessor_api_reference)
-bound to this `Axel`, for reinterpreting every field's `Slot` values as
-a specific target kind (`Series`, `Note`, `Timeline`, or `TimeIndex`)
-across the whole depth stack.
-
-```{important} Scope with `tracks()` first, not with `cast()`'s own parameters
-`cast()` itself takes no field names — it always acts on *every* field
-of every frame. To cast only one field, chain
-`axel.tracks({"..."}).cast()` instead, exactly like
-[`Axel::nt`](nt.md) and [`Axel::tl`](tl.md).
-```
+Returns the accessor that reads the values of every registry as another kind: numbers, text, timeline or duration. The accessor is told the target by a method (`series()`, `note()`, `timeline()`, `duration()`). With `ShelfCastOptions` it also says how a number is read and what to do with a value that cannot be read.
 
 ## Parameters
 
-**options** (`const pluss::table::ShelfCastOptions&`, optional)
-
-Cast behavior options (e.g. parse formats) forwarded to each
-frame's underlying `Registry::cast(options)` call. Omit for
-defaults.
+| Parameter | Meaning |
+|---|---|
+| `options` | A `pluss::table::ShelfCastOptions`: `series_dtype` (the number type to read into), `format` (the text pattern for time) and `invalid` (`Raise`, the default, or `Null` to make an unreadable date or duration missing; text that is not a number is always made missing). |
 
 ## Returns
 
-`AxelCastAccessor`
-    An accessor exposing `series()`, `note()`, `timeline()`, and
-    `timeindex()` — see the
-    [`AxelCastAccessor` reference](../../axel_cast_accessor_api_reference).
+An `AxelCastAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Cast the `"ids"` field of every frame to `Note` (text).
+Raises `pluss::Error` when the axel was declared without a value. The accessor methods raise when a date or a duration cannot be read and `invalid` is `Raise`.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- Without options
+- With options
+- Each of the four targets
+- `ParseInvalid::Null`
+- Unreadable text
+- Undefined axel
+
+### Example 1
+
+Read text as numbers.
+
+<!-- example: scribble/reference/axel/cast_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})}});
-auto r1 = pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})}});
-auto axel = pluss::scribble::Axel({r0, r1});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ids"}).cast().note();
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("ids").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_note({"1", "2.5"}))}}),
+      Registry({{"a", Slot(pluss::make_note({"4", "8"}))}}),
+  });
+  std::cout << data.cast().series().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 2      | [1, 2.5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Read numbers as text.
+
+<!-- example: scribble/reference/axel/cast_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"v", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.cast().note().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- `cast()` with no field scope applies to every field of every frame —
-  scope it first with [`tracks()`](tracks.md) to affect only specific
-  fields, the same idiom used for [`nt()`](nt.md) and [`tl()`](tl.md).
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+v     | Note  | 2      | [1, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Unreadable text becomes missing; it never raises.
+
+<!-- example: scribble/reference/axel/cast_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_note({"1", "pear"}))}}),
+  });
+  std::cout << data.cast().series().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Series | 2      | [1, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Options: the number type.
+
+<!-- example: scribble/reference/axel/cast_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_note({"1", "pear"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.series_dtype = pluss::codem::ScalarType::Float32;
+  std::cout << data.cast(options).series().registry(0).dtypes() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0  Series<float32>
+ptype: Note
+```
+<!-- /example -->
+
+### Example 5
+
+Whole numbers read as nanosecond durations.
+
+<!-- example: scribble/reference/axel/cast_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"ns", Slot(pluss::make_series(std::vector<std::int64_t>{1000000000, 5000000000}))}}),
+  });
+  std::cout << data.cast().duration().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+ns    | Duration | 2      | [PT1S, PT5S]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+Options: an unreadable date becomes missing.
+
+<!-- example: scribble/reference/axel/cast_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"d", Slot(pluss::make_note({"soon", "2024-03-01T00:00:00Z"}))}}),
+  });
+  pluss::table::ShelfCastOptions options;
+  options.invalid = pluss::table::ParseInvalid::Null;
+  std::cout << data.cast(options).timeline().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+d     | Timeline | 2      | [NULL, 2024-03-01]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+An error: text that is not a date, with the default `Raise`.
+
+<!-- example: scribble/reference/axel/cast_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"d", Slot(pluss::make_note({"soon"}))}}),
+  });
+  try {
+    std::cout << data.cast().timeline().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: Axel::cast(Timeline): moment: failed to parse datetime
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/cast_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.cast().note().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "cast: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+cast: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelCastAccessor` API Reference](../../axel_cast_accessor_api_reference):
-  every method available on the returned accessor.
-- [`Axel::tracks`](tracks.md): narrow to a specific field before
-  casting it.
-
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="bfill.html">
+    <span class="label">Previous</span>
+    <span class="title">bfill</span>
+  </a>
   <a class="next-link" href="concat_depth.html">
     <span class="label">Next</span>
     <span class="title">concat_depth</span>

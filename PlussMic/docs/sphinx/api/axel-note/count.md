@@ -5,107 +5,263 @@
 
 [Back to AxelNoteAccessor API Reference](../../axel_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Axel AxelNoteAccessor::count(std::string_view pattern) const
-
-Axel AxelNoteAccessor::count(std::string_view pattern,
-                             const pluss::table::TextOptions& options) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::count(std::string_view pattern) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::count(std::string_view pattern, const pluss::table::TextOptions& options) const
 ```
 
 ## What It Does
 
-Counts non-overlapping occurrences of `pattern` in each bound field's
-text, in every registry frame, replacing each `Note` field with an
-`Int64` `Series` field of counts. Applies
-[`RegistryNoteAccessor::count`](../registry-note/count.md) to every
-frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-```{danger} The single-argument overload defaults to REGEX mode, not literal
-`count(pattern)` with no `options` is **not** a literal-text search — it
-internally behaves as though called with `{.regex = true}`. Any regex
-metacharacter in `pattern` (`.`, `*`, `+`, `?`, `(`, `)`, `|`, `[`, `]`,
-and so on) is interpreted as a pattern instruction, not a literal
-character. `count(".")` on `"a.b.c"` counts *every character* (5), not
-the two literal dots — see Example 1. This is the opposite default from
-[`has()`](has.md)'s single-argument overload, which is literal by
-default. Pass `TextOptions{.regex = false}` explicitly whenever the
-search text might contain characters regex would interpret specially.
-```
+Counts how many times the pattern occurs in every text. The result tracks are numbers.
 
 ## Parameters
 
-**pattern** (`std::string_view`)
-
-The text to count — a regular expression under the single-argument
-overload (see the danger callout above), or literal/regex text
-under the two-argument overload depending on `options.regex`.
-
-**options** (`pluss::table::TextOptions`, two-argument overload only)
-
-`options.regex` (default `false`): treat `pattern` as regex instead
-of literal text. `options.case_sensitive` (default `true`): ignore
-case when `false`. `options.limit` (default `-1`, unlimited): stop
-counting once this many matches have been found per value.
+| Parameter | Meaning |
+|---|---|
+| `pattern` | The text (or pattern) to count. |
+| `options` | A `TextOptions`; `regex` and `case_sensitive` apply. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by an
-    `Int64` `Series` field of per-value match counts; every unbound
-    field unchanged.
+An `Axel` with the counts.
 
-## Examples
+## Errors
 
-Example 1. The headline gotcha: `count(".")` under the single-argument
-overload counts every character, since `.` is the regex wildcard; the
-explicit `{.regex = false}` form counts actual literal dots.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- without options
+- with options
+
+### Example 1
+
+Occurrences of a letter.
+
+<!-- example: scribble/reference/axel_note/count_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("banana"), pluss::make_note("a.b.c")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto regexCount = axel.tracks({"txt"}).nt().count(".");
-auto txt1 = regexCount.registry(0).tracks("txt");
-std::cout << "regex: " << std::get<pluss::Series>(txt1.at(0)).host<std::int64_t>()[0]
-          << " " << std::get<pluss::Series>(txt1.at(1)).host<std::int64_t>()[0] << "\n";
+#include <iostream>
 
-pluss::table::TextOptions literal;
-literal.regex = false;
-auto literalCount = axel.tracks({"txt"}).nt().count(".", literal);
-auto txt2 = literalCount.registry(0).tracks("txt");
-std::cout << "literal: " << std::get<pluss::Series>(txt2.at(0)).host<std::int64_t>()[0]
-          << " " << std::get<pluss::Series>(txt2.at(1)).host<std::int64_t>()[0];
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"w", Slot(pluss::make_note({"banana", "apple"}))}}),
+  });
+  std::cout << data.nt().count("a").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-regex: 6 5
-literal: 0 2
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Series | 2      | [3, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Case-sensitive by default.
+
+<!-- example: scribble/reference/axel_note/count_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"w", Slot(pluss::make_note({"Banana", "apple"}))}}),
+  });
+  std::cout << data.nt().count("a").registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- The single-argument overload defaults to `{.regex = true}` — see the
-  danger callout above. This is the opposite of [`has()`](has.md)'s
-  single-argument default.
-- Matches are always non-overlapping: after a match, scanning resumes
-  immediately past it.
-- Changes each bound field's kind from `Note` to `Series` (`Int64`).
-- Requires every bound field, in every frame, to be `Note`-kind — a
-  non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Series | 2      | [3, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+With options: ignore case.
+
+<!-- example: scribble/reference/axel_note/count_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"w", Slot(pluss::make_note({"Banana", "apple"}))}}),
+  });
+  pluss::table::TextOptions options;
+  options.case_sensitive = false;
+  std::cout << data.nt().count("a", options).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Series | 2      | [3, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+With options: a regular expression.
+
+<!-- example: scribble/reference/axel_note/count_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"w", Slot(pluss::make_note({"a1b22", "c3"}))}}),
+  });
+  pluss::table::TextOptions options;
+  options.regex = true;
+  std::cout << data.nt().count("[0-9]+", options).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Series | 2      | [2, 1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/count_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().count("a").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/count_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().count("a").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "count: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+count: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::has`](has.md): a related pattern-search method
-  whose single-argument default is literal — the mirror image of this
-  gotcha.
-- [`AxelNoteAccessor::matches`](matches.md) / [`fullmatch()`](fullmatch.md):
-  boolean pattern tests, rather than a count.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="chars.html">

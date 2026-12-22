@@ -8,61 +8,211 @@
 ## Signature
 
 ```cpp
-Axel AxelNoteAccessor::upper() const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::upper() const
 ```
 
 ## What It Does
 
-Uppercases every bound field's text, in every registry frame, and
-returns a new axel with those fields replaced. Applies
-[`RegistryNoteAccessor::upper`](../registry-note/upper.md) to every
-frame via [`Axel::map_registries`](../axel/map_registries.md).
+Writes every text in upper case.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field uppercased, in every frame; every
-    unbound field unchanged.
+An `Axel` of the same depth with the text tracks replaced by the result.
 
-## Examples
+## Errors
 
-Example 1. Uppercase a single, projected field.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+A few cities.
+
+<!-- example: scribble/reference/axel_note/upper_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"city"}).nt().upper();
-auto city = out.registry(0).tracks("city");
-std::cout << std::get<pluss::Note>(city.at(0)).at(0) << " "
-          << std::get<pluss::Note>(city.at(1)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"  Accra ", "tema", "KUMASI"}))}}),
+      Registry({{"city", Slot(pluss::make_note({"ho", " Tamale"}))}}),
+  });
+  std::cout << data.nt().upper().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-ACCRA TEMA
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [  ACCRA , TEMA, KUMASI]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Text that is already in that form is unchanged.
+
+<!-- example: scribble/reference/axel_note/upper_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().upper().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Requires every bound field, in every frame, to be `Note`-kind — a
-  non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
-- Bound via [`Axel::nt()`](../axel/nt.md), which binds every field of
-  every frame unless you project first with
-  [`tracks(keys)`](../axel/tracks.md).
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [ACCRA, TEMA, HO]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A missing text stays missing.
+
+<!-- example: scribble/reference/axel_note/upper_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema"}), pluss::make_series({true, false}))}}),
+  });
+  std::cout << data.nt().upper().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 2      | [ACCRA, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/upper_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().upper().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "upper: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+upper: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/upper_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().upper().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "upper: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+upper: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::lower`](lower.md): the inverse transform.
-- [`AxelNoteAccessor::titlecase`](titlecase.md): capitalizes only the
-  first letter of each word instead of uppercasing everything.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`casefold`](casefold.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="titlecase.html">

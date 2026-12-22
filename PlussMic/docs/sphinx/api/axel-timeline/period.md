@@ -8,69 +8,249 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::period(std::string_view freq) const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::period(std::string_view freq) const
 ```
 
 ## What It Does
 
-Replaces each bound field's timestamp with the *start* of the
-`freq`-sized period it falls within, in every registry frame, replacing
-each `Timeline` field's values in place. For the fixed clock units,
-this is equivalent to [`floor(freq)`](floor.md); for the calendar units
-it accepts, it snaps to the start of that calendar period (e.g. the
-first of the month). Applies
-[`RegistryTimelineAccessor::period`](../registry-timeline/period.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Replaces each timestamp with the start of the period of a given size that contains it.
 
 ## Parameters
 
-**freq** (`std::string_view`)
-
-One of `"S"`/`"s"`/`"sec"`/`"second"`, `"min"`/`"m"`/`"minute"`,
-`"H"`/`"h"`/`"hour"`, or `"D"`/`"d"`/`"day"`. Cannot be empty. An
-unsupported frequency throws.
+| Parameter | Meaning |
+|---|---|
+| `freq` | The period size as text. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field's timestamps, in every frame,
-    replaced by their period start; every unbound field unchanged.
+An `Axel` of timelines at period starts.
 
-## Examples
+## Errors
 
-Example 1. Snap a mid-day timestamp to its containing day's start.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The start of the day.
+
+<!-- example: scribble/reference/axel_timeline/period_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().period("D");
-auto fmted = out.tracks({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S");
-std::cout << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().period("day").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2024-01-31 00:00:00
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-01-31, 2024-02-29]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+The start of the month.
+
+<!-- example: scribble/reference/axel_timeline/period_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().period("month").registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- For the fixed units this method accepts, `period(freq)` behaves the
-  same as [`floor(freq)`](floor.md) — see that page for the
-  unrecognized-unit throw text.
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-01-01, 2024-02-01]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The start of the year.
+
+<!-- example: scribble/reference/axel_timeline/period_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().period("year").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-01-01, 2024-01-01]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a frequency that is not known.
+
+<!-- example: scribble/reference/axel_timeline/period_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().period("fortnight").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "period: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+period: Axel::tl().period_start: unsupported unit; expected year, month, day, hour, minute, or second
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/period_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().period("day").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "period: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+period: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/period_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().period("day").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "period: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+period: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::floor`](floor.md): the underlying rounding
-  behavior this method shares for fixed units.
-- [`AxelTimelineAccessor::shift`](shift.md): move each timestamp by a
-  fixed offset instead of snapping to a period boundary.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="month_start.html">

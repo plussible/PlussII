@@ -8,114 +8,290 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::epoch(pluss::table::TimeUnit unit = pluss::table::TimeUnit::Nanos) const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::epoch(pluss::table::TimeUnit unit = pluss::table::TimeUnit::Nanos) const
 ```
 
 ## What It Does
 
-Extracts each bound field's timestamp as a Unix epoch value in `unit`,
-in every registry frame, replacing each `Timeline` field with an
-`Int64` `Series` field. Applies
-[`RegistryTimelineAccessor::epoch`](../registry-timeline/epoch.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-```{important} The default unit is Nanos, not Seconds
-A bare `epoch()` call reports nanoseconds since the Unix epoch, not
-seconds — easy to assume otherwise, since seconds is the more familiar
-epoch unit in casual use. Pass `TimeUnit::Seconds` explicitly for the
-more commonly expected scale.
-```
+Gives each timestamp as a count of units since 1970-01-01 00:00:00 UTC. The default unit is nanoseconds.
 
 ## Parameters
 
-**unit** (`pluss::table::TimeUnit`, defaults to `pluss::table::TimeUnit::Nanos`)
-
-One of the fixed-duration units: `Nanos`, `Micros`, `Millis`,
-`Seconds`, or `Days`. Passing a span-only unit (`Weeks`, `Months`,
-`Years`, `BusinessDays`) throws.
+| Parameter | Meaning |
+|---|---|
+| `unit` | The `pluss::table::TimeUnit` to count in: `Nanos` (default), `Micros`, `Millis`, `Seconds`, `Days`, `Weeks`. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by an
-    `Int64` `Series` field of epoch counts in `unit`; every unbound
-    field unchanged.
+An `Axel` of 64-bit whole numbers.
 
-## Examples
+## Errors
 
-Example 1. Default call reports nanoseconds — see the important
-callout above.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Nanoseconds, the default.
+
+<!-- example: scribble/reference/axel_timeline/epoch_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().epoch();
-std::cout << std::get<pluss::Series>(out.registry(0).tracks("ts").at(0)).host<std::int64_t>()[0];
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-1706692530000000000
-```
-
-Example 2. Pass `TimeUnit::Seconds` explicitly for the more commonly
-expected scale.
-
-```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
-
-auto out = axel.tracks({"ts"}).tl().epoch(pluss::table::TimeUnit::Seconds);
-auto ts = out.registry(0).tracks("ts");
-std::cout << std::get<pluss::Series>(ts.at(0)).host<std::int64_t>()[0] << " "
-          << std::get<pluss::Series>(ts.at(1)).host<std::int64_t>()[0];
-```
-
-### Output
-
-```text
-1706692530 1709250300
-```
-
-Example 3. A span-only unit throws.
-
-```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
-auto axel = pluss::scribble::Axel({r0});
-
-try {
-  auto out = axel.tracks({"ts"}).tl().epoch(pluss::table::TimeUnit::Weeks);
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch().registry(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Shelf::tl().epoch: unit is span-only; use Shelf::tl().span
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [1706692530000000000, 1709250300000000000]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Seconds.
+
+<!-- example: scribble/reference/axel_timeline/epoch_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch(pluss::table::TimeUnit::Seconds).registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — the default unit is `Nanos`.
-- Only fixed-duration units are accepted; passing `Weeks`, `Months`,
-  `Years`, or `BusinessDays` throws. The throw message references
-  `Shelf::tl().span`, a suggestion that comes from the shared
-  underlying engine — `Axel`'s `tl()` accessor has no `span()` method
-  of its own.
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [1706692530, 1709250300]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Milliseconds.
+
+<!-- example: scribble/reference/axel_timeline/epoch_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch(pluss::table::TimeUnit::Millis).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [1706692530000, 1709250300000]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Days.
+
+<!-- example: scribble/reference/axel_timeline/epoch_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch(pluss::table::TimeUnit::Days).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [19753, 19782]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A missing timestamp gives a missing result.
+
+<!-- example: scribble/reference/axel_timeline/epoch_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().epoch(pluss::table::TimeUnit::Seconds).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [1706692530, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/epoch_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().epoch().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "epoch: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+epoch: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/epoch_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().epoch().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "epoch: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+epoch: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::fmt`](fmt.md) / [`iso()`](iso.md): render as
-  text instead of a raw epoch count.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="day.html">

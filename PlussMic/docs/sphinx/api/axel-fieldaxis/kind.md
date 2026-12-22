@@ -8,75 +8,199 @@
 ## Signature
 
 ```cpp
-Axel AxelFieldAxisAccessor::kind(SlotKind kind) const
+pluss::scribble::Axel pluss::scribble::AxelFieldAxisAccessor::kind(pluss::scribble::SlotKind kind) const
 ```
 
 ## What It Does
 
-Returns a new axel where every registry frame is narrowed to only the
-fields whose `Slot::kind()` equals `kind`. This is the general form
-behind the seven named shorthand methods
-([`series()`](series.md), [`note()`](note.md), [`timeline()`](timeline.md),
-[`mixed()`](mixed.md), [`nulls()`](nulls.md),
-[`empty()`](empty.md)) — each is a one-line wrapper calling `kind()`
-with a fixed `SlotKind` value. Applies
-[`RegistryFieldAxisAccessor::kind`](../registry-fieldaxis/kind.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Keeps the tracks whose kind is the one given, in every registry. It is the general form behind the named shorthands [`series`](series.md), [`note`](note.md), [`timeline`](timeline.md), [`duration`](duration.md), [`mixed`](mixed.md), [`nulls`](nulls.md) and [`empty`](empty.md).
 
 ## Parameters
 
-**kind** (`SlotKind`)
-
-The kind to filter fields by — one of `SlotKind::Empty`,
-`SlotKind::Null`, `SlotKind::Series`, `SlotKind::Note`,
-`SlotKind::Timeline`, `SlotKind::TimeIndex`, `SlotKind::Mixed`.
+| Parameter | Meaning |
+|---|---|
+| `kind` | A `pluss::scribble::SlotKind`: `Empty`, `Null`, `Series`, `Note`, `Timeline`, `TimeIndex` or `Mixed`. |
 
 ## Returns
 
-`Axel`
-    A new axel with every frame narrowed to fields whose kind matches.
+An `Axel` with the tracks of that kind.
 
-## Examples
+## Errors
 
-Example 1. Select every `Series`-kind field directly via `kind()`,
-equivalent to calling [`series()`](series.md).
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Numbers.
+
+<!-- example: scribble/reference/axel_fieldaxis/kind_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"user_id", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
-auto axel = pluss::scribble::Axel({r0, r0});
+#include <pluss/pluss.h>
 
-auto out = axel.fieldaxis().kind(pluss::scribble::SlotKind::Series);
-for (const auto& key : out.registry(0).tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"id", Slot(pluss::make_series({1.0, 2.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  const auto out = data.fieldaxis().kind(pluss::scribble::SlotKind::Series);
+  for (const auto& name : out.registry(0).tracks()) std::cout << name << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id user_id
+id 
+```
+<!-- /example -->
+
+### Example 2
+
+Text.
+
+<!-- example: scribble/reference/axel_fieldaxis/kind_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"id", Slot(pluss::make_series({1.0, 2.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  const auto out = data.fieldaxis().kind(pluss::scribble::SlotKind::Note);
+  for (const auto& name : out.registry(0).tracks()) std::cout << name << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Prefer the named shorthand ([`series()`](series.md), [`note()`](note.md),
-  etc.) at call sites — they read more clearly than `kind(SlotKind::...)`.
-- A field's kind reflects its `Slot`'s own `kind()` — see
-  [`Slot::kind`](../slot/kind.md) for exactly how a slot's kind is
-  determined from its values.
-- Applied independently per frame — different frames can end up with
-  different resulting field sets if their schemas differ.
+```text
+city 
+```
+<!-- /example -->
+
+### Example 3
+
+A track that holds more than one kind.
+
+<!-- example: scribble/reference/axel_fieldaxis/kind_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"id", Slot(pluss::make_series({1.0, 2.0}))}, {"mixed", Slot::mix({1.0, "x"})}}),
+  });
+  const auto out = data.fieldaxis().kind(pluss::scribble::SlotKind::Mixed);
+  for (const auto& name : out.registry(0).tracks()) std::cout << name << " ";
+  std::cout << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+mixed 
+```
+<!-- /example -->
+
+### Example 4
+
+A kind no track has: none stay.
+
+<!-- example: scribble/reference/axel_fieldaxis/kind_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"id", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  const auto out = data.fieldaxis().kind(pluss::scribble::SlotKind::Timeline);
+  std::cout << out.registry(0).nfields() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_fieldaxis/kind_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.fieldaxis().kind(pluss::scribble::SlotKind::Series).registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "kind: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+kind: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelFieldAxisAccessor::series`](series.md) / [`note`](note.md) /
-  [`timeline`](timeline.md) / /
-  [`mixed`](mixed.md) / [`nulls`](nulls.md) / [`empty`](empty.md): the
-  seven named shorthands for this method.
-- [`RegistryFieldAxisAccessor::kind`](../registry-fieldaxis/kind.md):
-  the single-frame operation this method broadcasts.
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
+- [`mixed`](mixed.md): a neighbour
+- [`nulls`](nulls.md): a neighbour
+- [`empty`](empty.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="empty.html">

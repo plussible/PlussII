@@ -521,7 +521,11 @@ Registry Registry::fillnan(const pluss::mic::FillValue& fill_value) const {
 
 Registry Registry::fillinvalid(const pluss::mic::FillValue& fill_value) const {
   const double value = fill_value.number("Registry::fillinvalid");
-  return detail::RegistryAccess::values(*this, [&](const Slot& s) { return s.fillinvalid(value); }, "Registry::fillinvalid");
+  // As Catalog::fillinvalid does: a track of another kind (text, time) is left as it is.
+  return detail::RegistryAccess::values(*this, [&](const Slot& s) {
+    const auto kind = s.kind();
+    return (kind == SlotKind::Note || kind == SlotKind::Timeline || kind == SlotKind::Duration) ? s : s.fillinvalid(value);
+  }, "Registry::fillinvalid");
 }
 
 Registry Registry::fillinf(const pluss::mic::FillValue& fill_value) const {

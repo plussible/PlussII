@@ -8,80 +8,183 @@
 ## Signature
 
 ```cpp
-AxelFieldAxisAccessor Axel::fieldaxis() const
+pluss::scribble::AxelFieldAxisAccessor pluss::scribble::Axel::fieldaxis() const
 ```
 
 ## What It Does
 
-Returns an [`AxelFieldAxisAccessor`](../../axel_fieldaxis_accessor_api_reference)
-bound to this `Axel`, for selecting fields by name pattern or `Slot`
-kind — broadcast across every registry frame in the depth stack — rather
-than by exact name (which is what [`tracks()`](tracks.md) does).
+Returns the accessor that acts on the track names rather than on the values: it selects tracks by a pattern, and converts the track names to another kind. See [`AxelFieldAxisAccessor`](../../axel_fieldaxis_accessor_api_reference).
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`AxelFieldAxisAccessor`
-    An accessor exposing `like()`, `match()`, `prefix()`, `suffix()`,
-    `kind()`, and the kind-shorthand methods (`series()`, `note()`,
-    `timeline()`, `timeindex()`, `mixed()`, `nulls()`, `empty()`) — see
-    the [`AxelFieldAxisAccessor` reference](../../axel_fieldaxis_accessor_api_reference)
-    for the full method list.
+An `AxelFieldAxisAccessor`.
 
-## Examples
+## Errors
 
-Example 1. Keep only `Series`-kind fields in every frame.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Keep the tracks whose name contains a word.
+
+<!-- example: scribble/reference/axel/fieldaxis_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
-auto r1 = pluss::scribble::Registry({
-    {"ids", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Kumasi"), pluss::make_note("Takoradi")})},
-});
-auto axel = pluss::scribble::Axel({r0, r1});
+#include <pluss/pluss.h>
 
-auto out = axel.fieldaxis().series();
-std::cout << out.registry(0).nfields();
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.fieldaxis().like("sc").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 3      | [3, 1, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Keep the tracks that start with a prefix.
+
+<!-- example: scribble/reference/axel/fieldaxis_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.fieldaxis().prefix("vis").registry(0) << "\n";
+  return 0;
+}
 ```
 
-Only `"ids"` (`Series`-kind) survives in each frame; `"city"`
-(`Note`-kind) is dropped from every frame.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+visits | Series | 3      | [10, 20, 30]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Every call on the returned accessor is applied independently to each
-  frame — a field kept in one frame because it matches the pattern or
-  kind there is not forced to exist in every other frame; frames can end
-  up with different resulting field sets if their schemas differ.
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"`.
+### Example 3
+
+Keep the tracks that end with a suffix.
+
+<!-- example: scribble/reference/axel/fieldaxis_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.fieldaxis().suffix("ore").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 3      | [3, 1, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/fieldaxis_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.fieldaxis().like("sc").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fieldaxis: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fieldaxis: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelFieldAxisAccessor` API Reference](../../axel_fieldaxis_accessor_api_reference):
-  every method available on the returned accessor.
-- [`Axel::tracks`](tracks.md): select by exact field name instead of
-  pattern or kind.
+- [`tracks`](tracks.md): keep named tracks
+- [`drop`](drop.md): remove tracks
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="empty.html">
+  <a class="prev-link" href="ffill.html">
     <span class="label">Previous</span>
-    <span class="title">empty</span>
+    <span class="title">ffill</span>
   </a>
-  <a class="next-link" href="fields.html">
+  <a class="next-link" href="fillabsent.html">
     <span class="label">Next</span>
-    <span class="title">fields</span>
+    <span class="title">fillabsent</span>
   </a>
 </div>

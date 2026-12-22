@@ -8,75 +8,211 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::month_end() const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::month_end() const
 ```
 
 ## What It Does
 
-Flags whether each bound field's timestamp falls on the last day of its
-calendar month, in every registry frame, replacing each `Timeline`
-field with a `Bool` `Series` field. Applies
-[`RegistryTimelineAccessor::month_end`](../registry-timeline/month_end.md)
-to every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Flags the timestamps that fall on the last day of their month.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Bool` `Series` field: `true` where the row's day-of-month is that
-    month's last valid day, `false` otherwise.
+An `Axel` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Both sample timestamps are the last day of their respective
-month.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: scribble/reference/axel_timeline/month_end_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().month_end();
-auto ts = out.registry(0).tracks("ts");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_end().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true true
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [true, true]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A leap February ends on the 29th.
+
+<!-- example: scribble/reference/axel_timeline/month_end_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-02-29T00:00:00Z", "2023-02-28T00:00:00Z", "2023-02-27T00:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_end().registry(0) << "\n";
+  return 0;
+}
 ```
 
-`"2024-01-31"` is January's last day; `"2024-02-29"` is February's last
-day in this leap year — see [`leap()`](leap.md), since the correct
-"last day" for February depends on whether the year is a leap year.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 3      | [true, true, false]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Correctly accounts for each month's actual length, including
-  leap-year February — see the important callout on
-  [`leap()`](leap.md).
-- Only checks the date component; the time-of-day portion doesn't
-  affect the result.
-- Reads local calendar fields relative to whatever timezone the field's
-  `Timeline` currently carries (`"UTC"` unless changed via
-  [`tz()`](tz.md)/[`localize()`](localize.md)).
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+### Example 3
+
+A missing timestamp gives a missing result.
+
+<!-- example: scribble/reference/axel_timeline/month_end_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().month_end().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [true, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/month_end_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().month_end().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "month_end: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+month_end: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/month_end_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().month_end().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "month_end: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+month_end: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::month_start`](month_start.md): the mirror
-  check at the beginning of the month.
-- [`AxelTimelineAccessor::leap`](leap.md): where leap-year status
-  actually changes February's last valid day.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="month.html">

@@ -8,103 +8,265 @@
 ## Signature
 
 ```cpp
-Axel AxelNoteAccessor::normalize(pluss::table::UnicodeForm form = pluss::table::UnicodeForm::NFC) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::normalize(pluss::table::UnicodeForm form = pluss::table::UnicodeForm::NFC) const
 ```
 
 ## What It Does
 
-Applies Unicode normalization to every bound field's text, in every
-registry frame, returning a new axel with those fields replaced.
-Applies
-[`RegistryNoteAccessor::normalize`](../registry-note/normalize.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-### `UnicodeForm` values
-
-| Value | Numeric value | Description |
-|---|---|---|
-| `NFC` | `0` | — |
-| `NFD` | `1` | — |
-| `NFKC` | `2` | — |
-| `NFKD` | `3` | — |
-
-Normalization matters when the same visual character can be represented
-by different underlying byte sequences (for example, a precomposed
-accented letter versus the base letter plus a combining accent mark) —
-two values that look identical on screen can compare as unequal or hash
-differently until they're normalized to the same form.
+Rewrites every text in a Unicode normal form, so that texts that look the same compare equal.
 
 ## Parameters
 
-**form** (`pluss::table::UnicodeForm`, defaults to `pluss::table::UnicodeForm::NFC`)
-
-Which of the four standard Unicode normalization forms to apply:
-`NFC` (canonical composition, the default), `NFD` (canonical
-decomposition), `NFKC` (compatibility composition), or `NFKD`
-(compatibility decomposition).
+| Parameter | Meaning |
+|---|---|
+| `form` | `NFC` (default), `NFD`, `NFKC` or `NFKD`. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field's text normalized, in every
-    frame; every unbound field unchanged.
+An `Axel` of the same depth with the text tracks replaced by the result.
 
-## Examples
+## Errors
 
-Example 1. Default call normalizes to `NFC`.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- `NFC`
+- `NFD`
+- `NFKC`
+
+### Example 1
+
+The default form, NFC.
+
+<!-- example: scribble/reference/axel_note/normalize_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("cafe")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"txt"}).nt().normalize();
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("txt").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"w", Slot(pluss::make_note({"cafe\u0301"}))}}),
+  });
+  std::cout << data.nt().length().registry(0) << "\n";
+  std::cout << data.nt().normalize().nt().length().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-cafe
+========================================================================================================================
+scribble::Registry  tracks=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Series | 1      | [5]
+========================================================================================================================
+
+========================================================================================================================
+scribble::Registry  tracks=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Series | 1      | [4]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Passing a form explicitly.
+### Example 2
 
+NFD splits accented letters.
+
+<!-- example: scribble/reference/axel_note/normalize_2.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"txt", pluss::scribble::Slot({pluss::make_note("cafe")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"txt"}).nt().normalize(pluss::table::UnicodeForm::NFD);
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("txt").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"w", Slot(pluss::make_note({"caf\u00e9"}))}}),
+  });
+  std::cout << data.nt().normalize(pluss::table::UnicodeForm::NFD).nt().length().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-cafe
+========================================================================================================================
+scribble::Registry  tracks=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Series | 1      | [5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+NFKC also folds compatibility characters.
+
+<!-- example: scribble/reference/axel_note/normalize_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"w", Slot(pluss::make_note({"\ufb01x"}))}}),
+  });
+  std::cout << data.nt().normalize(pluss::table::UnicodeForm::NFKC).registry(0) << "\n";
+  return 0;
+}
 ```
 
-Plain ASCII text like `"cafe"` has no composed/decomposed distinction
-to make, so every form round-trips it unchanged — the visible
-difference shows up on text containing combining marks or compatibility
-characters.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+w     | Note  | 1      | [fix]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Defaults to `NFC`, the most common form for storage and comparison.
-- Requires every bound field, in every frame, to be `Note`-kind — a
-  non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
-- Bound via [`Axel::nt()`](../axel/nt.md), which binds every field of
-  every frame unless you project first with
-  [`tracks(keys)`](../axel/tracks.md).
+### Example 4
+
+Plain text is unchanged.
+
+<!-- example: scribble/reference/axel_note/normalize_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().normalize().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [Accra, Tema, Ho]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/normalize_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().normalize().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "normalize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+normalize: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/normalize_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().normalize().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "normalize: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+normalize: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::casefold`](casefold.md): another transform aimed
-  at making text comparable, applied to case rather than composition.
-- [`AxelNoteAccessor::encode`](encode.md): the other byte/text-level
-  transform on this accessor.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="matches.html">

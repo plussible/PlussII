@@ -8,70 +8,150 @@
 ## Signature
 
 ```cpp
-bool Axel::defined() const noexcept
+bool pluss::scribble::Axel::defined() const noexcept
 ```
 
 ## What It Does
 
-Reports whether the `Axel` handle is bound to actual storage. A
-default-constructed `Axel` (`Axel()`) is undefined; every other
-constructor — including one built from an empty vector of registries —
-produces a defined handle. Almost every other `Axel` method requires
-`defined()` to be `true` and throws `"Axel: undefined handle"`
-otherwise.
+Tells whether the axel holds a value. A default-constructed `Axel` holds none, and every other call on it raises. `defined()` is the one question that is safe to ask of it.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`bool`
-    `true` if the handle is bound to storage, `false` for a
-    default-constructed handle.
+A `bool`: true when the axel holds a value (even one with no registries).
 
-## Examples
+## Errors
 
-Example 1. A default-constructed `Axel` is undefined; one built from a
-registry vector — even an empty one — is defined.
+Does not raise.
 
+## Practical Examples
+
+### Example 1
+
+An axel built from registries is defined.
+
+<!-- example: scribble/reference/axel/defined_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})}}),
-});
-pluss::scribble::Axel undef;
-auto empty_axel = pluss::scribble::Axel(std::vector<pluss::scribble::Registry>{});
-std::cout << std::boolalpha << axel.defined() << " " << undef.defined() << " " << empty_axel.defined();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false true
+true
+```
+<!-- /example -->
+
+### Example 2
+
+A default-constructed axel is not.
+
+<!-- example: scribble/reference/axel/defined_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
 ```
 
-An `Axel` built from zero registries is still `defined()` — `empty()`
-is the check for zero depth, not `defined()`. See [`empty()`](empty.md).
+Output
 
-## Notes
+```text
+false
+```
+<!-- /example -->
 
-- `defined()` is `noexcept` and never throws, unlike almost every other
-  `Axel` method — it's the one safe check to run on a handle you're not
-  sure about.
-- Copying or moving an `Axel` copies/moves the underlying handle
-  reference (via an intrusive pointer), so a copy of a defined `Axel` is
-  also defined.
+### Example 3
+
+An axel with no registries is still defined.
+
+<!-- example: scribble/reference/axel/defined_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Axel(std::vector<Registry>{});
+  std::cout << std::boolalpha << (data.defined()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 4
+
+Guarding a call that would raise.
+
+<!-- example: scribble/reference/axel/defined_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  if (data.defined()) {
+    std::cout << data.depth() << "\n";
+  } else {
+    std::cout << "no value\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+no value
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::unique`](unique.md): whether this handle is the sole owner of
-  its storage — a separate, stronger question than `defined()`.
-- [`Axel::empty`](empty.md): whether a *defined* handle has zero depth.
+- [`empty`](empty.md): whether there are no registries
+- [`unique`](unique.md): whether the handle is the only one
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="concat_depth.html">
+  <a class="prev-link" href="count_kinds.html">
     <span class="label">Previous</span>
-    <span class="title">concat_depth</span>
+    <span class="title">count_kinds</span>
   </a>
   <a class="next-link" href="depth.html">
     <span class="label">Next</span>

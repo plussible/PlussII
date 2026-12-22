@@ -5,114 +5,301 @@
 
 [Back to AxelNoteAccessor API Reference](../../axel_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Axel AxelNoteAccessor::replace(std::string_view from, std::string_view to) const
-
-Axel AxelNoteAccessor::replace(std::string_view from,
-                               std::string_view to,
-                               const pluss::table::TextOptions& options) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::replace(std::string_view from, std::string_view to) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::replace(std::string_view from, std::string_view to, const pluss::table::TextOptions& options) const
 ```
 
 ## What It Does
 
-Replaces occurrences of a substring or regex pattern within each bound
-field's text, in every registry frame, returning a new axel with those
-fields replaced. `replace(from, to)` and `replace(from, to, {})` are
-byte-identical — the two-argument overload is a fast path to the same
-underlying primitive with a default-constructed `TextOptions`. Applies
-[`RegistryNoteAccessor::replace`](../registry-note/replace.md) to every
-frame via [`Axel::map_registries`](../axel/map_registries.md).
+Replaces every occurrence of one text with another in every text.
 
 ## Parameters
 
-**from** (`std::string_view`)
-
-The literal text (or, with `options.regex = true`, the regular
-expression) to search for.
-
-**to** (`std::string_view`)
-
-The replacement text. With `options.regex = true`, may contain
-`$1`, `$2`, ... backreferences to capture groups in `from`.
-
-**options** (`pluss::table::TextOptions`, three-argument overload only)
-
-`options.regex` (default `false`): treat `from` as a regex instead
-of literal text. `options.case_sensitive` (default `true`): when
-`false`, matching ignores case, but `to` is still inserted exactly
-as given. `options.limit` (default `-1`, unlimited): caps
-replacements per value; matches never overlap.
+| Parameter | Meaning |
+|---|---|
+| `from` | The text (or pattern) to replace. |
+| `to` | What goes in its place. |
+| `options` | A `TextOptions`; `regex` and `case_sensitive` apply. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field's text, in every frame, replaced;
-    every unbound field unchanged.
+An `Axel` of the same depth with the text tracks replaced by the result.
 
-## Examples
+## Errors
 
-Example 1. Default: literal, case-sensitive, unlimited substring
-replacement.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- without options
+- with options
+
+### Example 1
+
+A plain replacement.
+
+<!-- example: scribble/reference/axel_note/replace_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("banana")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"city"}).nt().replace("a", "o");
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("city").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().replace("a", "A").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-bonono
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [AccrA, TemA, Ho]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Every `"a"` is replaced, since matches never overlap and `replace()`
-keeps scanning past each replacement.
+### Example 2
 
-Example 2. `case_sensitive = false` matches regardless of case, but
-`to` is still inserted exactly as written.
+Case-sensitive by default.
 
+<!-- example: scribble/reference/axel_note/replace_2.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("BANANA")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-pluss::table::TextOptions opts;
-opts.case_sensitive = false;
-auto out = axel.tracks({"city"}).nt().replace("A", "o", opts);
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("city").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().replace("t", "T").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-BoNoNo
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [Accra, Tema, Ho]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+With options: ignore case.
+
+<!-- example: scribble/reference/axel_note/replace_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  pluss::table::TextOptions options;
+  options.case_sensitive = false;
+  std::cout << data.nt().replace("t", "_", options).registry(0) << "\n";
+  return 0;
+}
 ```
 
-Only the matched `"A"`/`"a"` characters are replaced with the lowercase
-`"o"` given in `to` — the surrounding letters keep their original case.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [Accra, _ema, Ho]
+========================================================================================================================
+```
+<!-- /example -->
 
-- `replace(from, to)` and `replace(from, to, {})` are byte-identical.
-- Matches never overlap: once a match is replaced, scanning resumes
-  right after it.
-- With `options.regex = true`, `to` may reference capture groups from
-  `from` via `$1`, `$2`, and so on.
-- Requires every bound field, in every frame, to be `Note`-kind — a
-  non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
+### Example 4
+
+With options: a regular expression.
+
+<!-- example: scribble/reference/axel_note/replace_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  pluss::table::TextOptions options;
+  options.regex = true;
+  std::cout << data.nt().replace("[aeiou]", "*", options).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [Accr*, T*m*, H*]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+The empty text as the replacement removes the match.
+
+<!-- example: scribble/reference/axel_note/replace_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().replace("a", "").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [Accr, Tem, Ho]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/replace_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().replace("a", "b").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+replace: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/replace_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().replace("a", "b").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "replace: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+replace: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::has`](has.md): test for a substring/pattern
-  without changing the text.
-- [`AxelNoteAccessor::count`](count.md): count matches instead of
-  replacing them.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="pad.html">

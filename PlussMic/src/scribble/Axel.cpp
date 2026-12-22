@@ -1,4 +1,5 @@
 #include "scribble/Axel.h"
+#include "common/ErrorName.h"
 #include "scribble/RegistryAccess.h"
 #include "scribble/RegistryGrid.h"
 #include "scribble/SlotDisplay.h"

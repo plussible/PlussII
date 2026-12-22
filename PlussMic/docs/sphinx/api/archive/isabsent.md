@@ -233,7 +233,7 @@ int main() {
 Output
 
 ```text
-isabsent: Archive::tabelize(strict): stream lengths differ; use inner/outer/left/right
+isabsent: Archive::tabelize(strict): the keys have different record counts; pass a TabelizePolicy with align Inner, Outer, Left or Right
 ```
 <!-- /example -->
 

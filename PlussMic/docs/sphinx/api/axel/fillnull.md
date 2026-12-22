@@ -5,102 +5,349 @@
 
 [Back to Axel API Reference](../../axel_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Axel Axel::fillnull(double value) const
-Axel Axel::fillnull(std::string_view value) const
-Axel Axel::fillnull(const char* value) const
-Axel Axel::fillnull(const pluss::Timeline& value) const
+pluss::scribble::Axel pluss::scribble::Axel::fillnull(double value) const
+template <std::integral T> pluss::scribble::Axel pluss::scribble::Axel::fillnull(T value) const
+pluss::scribble::Axel pluss::scribble::Axel::fillnull(const pluss::mic::FillValue& value) const
+pluss::scribble::Axel pluss::scribble::Axel::fillnull(std::string_view value) const
+pluss::scribble::Axel pluss::scribble::Axel::fillnull(const char* value) const
+pluss::scribble::Axel pluss::scribble::Axel::fillnull(const pluss::Timeline& value) const
+pluss::scribble::Axel pluss::scribble::Axel::fillnull(const pluss::Duration& value) const
 ```
 
 ## What It Does
 
-Returns a new axel with null values replaced by `value`, applying
-[`Registry::fillnull(value)`](../registry/fillnull.md) to **every**
-frame via [`map()`](map.md) — one overload per fill-value kind
-(`double` for numeric fields, `std::string_view`/`const char*` for text
-fields, `Timeline` for datetime fields).
-
-```{note} No Duration overload here
-Unlike `Registry::fillnull`, `Axel::fillnull` does not have a `pluss::Duration`
-overload. Fill a `Duration` field by narrowing with [`tracks()`](tracks.md)
-first and calling [`Slot::fillnull`](../slot/fillnull.md) on it directly.
-```
-
-```{important} Every field in every frame is filled, and every field's kind must match
-Because `fillnull()` applies unconditionally to every field of every
-frame via nested `map()` calls, calling `fillnull(double value)` on an
-axel where **any** frame has a non-numeric field throws — even if that
-field has zero null values. The same
-[gotcha documented on `Registry::fillnull`](../registry/fillnull.md)
-applies here, just across every frame instead of one registry. There is
-no way to scope `fillnull()` to specific fields at the `Axel` level —
-for a mixed-kind axel, narrow with [`tracks()`](tracks.md) first.
-```
+Replaces every missing value with a value, in each track that can hold it: a number goes into numeric tracks, text into text tracks, a timeline value into time tracks and a duration into duration tracks. NaN and infinity are values, not missing cells, and are left alone.
 
 ## Parameters
 
-**value** (`double` / `std::string_view` / `const char*` / `const pluss::Timeline&`)
-
-The replacement for null values, in the kind matching the overload
-selected.
+| Parameter | Meaning |
+|---|---|
+| `value` | What goes into a missing slot: a number (`double` or any integer), `std::string_view` or a string literal, `pluss::Timeline`, `pluss::Duration`, or a `pluss::mic::FillValue` holding one of them. A track of another type is left as it is. |
 
 ## Returns
 
-`Axel`
-    A new axel with every field's null values, in every frame, replaced
-    by `value`.
+An `Axel` of the same depth and tracks with the gaps filled.
 
-## Examples
+## Errors
 
-Example 1. On an axel where every field is numeric, `fillnull(double)`
-succeeds and fills the null.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- `double`
+- integer
+- `FillValue`
+- `std::string_view`
+- string literal
+- `pluss::Timeline`
+- `pluss::Duration`
+- undefined axel
+
+### Example 1
+
+A number (`double`) fills the numeric tracks.
+
+<!-- example: scribble/reference/axel/fillnull_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1), pluss::scribble::Slot::Value{std::monostate{}}, pluss::make_series(3)})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.fillnull(99.0);
-std::cout << out.registry(0).tracks("id").to_json();
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-{
-  "_type": "Slot",
-  "defined": true,
-  "size": 3,
-  "values": [
-    "Series[int64]",
-    "Series[float64]",
-    "Series[int64]"
-  ]
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      Registry({{"score", Slot(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))}}),
+  });
+  std::cout << data.fillnull(0.5).registry(0) << "\n";
+  return 0;
 }
 ```
 
-## Notes
+Output
 
-- `fillnull` fills missing cells only; a `NaN` or an infinity is a value and is left as it is. Use [`fillnan`](fillnan.md), [`fillinf`](fillinf.md) / [`fillposinf`](fillposinf.md) / [`fillneginf`](fillneginf.md) or [`fillinvalid`](fillinvalid.md) for those, and chain them to give each kind its own value. See [Missing, NaN and infinity](../../guide/missing_nan_and_inf.md).
-- See the important callout above — this is the same surprising
-  behavior documented for `Registry::fillnull()`, extended across every
-  frame: a throw can come from a field with no nulls at all, just
-  because its *kind* doesn't match the overload chosen.
-- Filling a null in an integer `Series` field with a `double` promotes
-  that value's numeric entry to `Series[float64]` — see Example 1.
-- Never mutates the receiver — always returns a new `Axel`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=5
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 5      | [0.5, 9, 4, ..., 5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A whole number fills them too.
+
+<!-- example: scribble/reference/axel/fillnull_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      Registry({{"score", Slot(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))}}),
+  });
+  std::cout << data.fillnull(0).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=5
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 5      | [0, 9, 4, ..., 5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+A `pluss::mic::FillValue` holding a number.
+
+<!-- example: scribble/reference/axel/fillnull_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 9.0, 4.0, 9.0, 5.0}), pluss::make_series({false, true, true, false, true}))}}),
+      Registry({{"score", Slot(pluss::make_series({1.0, 9.0, 9.0, 4.0}), pluss::make_series({true, false, false, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::mic::FillValue(-1.0)).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=5
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 5      | [-1, 9, 4, ..., 5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+Text (`std::string_view`) fills the text tracks and leaves the numbers as they are.
+
+<!-- example: scribble/reference/axel/fillnull_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Slot(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(std::string_view("unknown")).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 3      | [Accra, unknown, Ho]
+score | Series | 3      | [3, NULL, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+A string literal reads as text.
+
+<!-- example: scribble/reference/axel/fillnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "", "Ho"}), pluss::make_series({true, false, true}))}, {"score", Slot(pluss::make_series({3.0, 9.0, 4.0}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull("unknown").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 3      | [Accra, unknown, Ho]
+score | Series | 3      | [3, NULL, 4]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+A `pluss::Timeline` fills the time tracks.
+
+<!-- example: scribble/reference/axel/fillnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z", "2025-03-01T00:00:00Z"}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::make_timeline({"2000-01-01T00:00:00Z"})).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 3      | [2025-01-01, 2000-01-01, 2025-03-01]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+A `pluss::Duration` fills the duration tracks.
+
+<!-- example: scribble/reference/axel/fillnull_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"took", Slot(pluss::duration::seconds(std::vector<std::int64_t>{30, 0, 90}), pluss::make_series({true, false, true}))}}),
+  });
+  std::cout << data.fillnull(pluss::duration::seconds(std::vector<std::int64_t>{60})).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+took  | Duration | 3      | [PT30S, PT1M, PT1M30S]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/fillnull_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.fillnull(0.0).registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fillnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fillnull: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::dropnull`](dropnull.md): removes null values instead of
-  filling them, and never throws over kind mismatches.
-- [`Axel::isnull`](isnull.md): identify which values are null before
-  deciding how to fill them.
-- [`Axel::tracks`](tracks.md): scope a fill to a single field on a
-  mixed-kind axel.
-- [`Registry::fillnull`](../registry/fillnull.md): the single-frame
-  operation this method broadcasts across the depth stack.
+- [`ffill`](ffill.md): copy the value before
+- [`bfill`](bfill.md): copy the value after
+- [`dropnull`](dropnull.md): remove the states with gaps
+- [`isnull`](isnull.md): mark the gaps
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fillneginf.html">

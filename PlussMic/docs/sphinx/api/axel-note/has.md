@@ -8,156 +8,260 @@
 ## Signature
 
 ```cpp
-Axel AxelNoteAccessor::has(std::string_view needle,
-                           const pluss::table::TextOptions& options = {}) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::has(std::string_view needle, const pluss::table::TextOptions& options = {}) const
 ```
 
 ## What It Does
 
-Checks each bound field's text for the presence of `needle` anywhere
-within it, in every registry frame, replacing each `Note` field with a
-`Bool` `Series` field. It's the general substring/pattern search on
-this accessor — where [`starts()`](starts.md) and [`ends()`](ends.md)
-only check the two ends, `has()` looks everywhere, and can be switched
-between a literal search and a regex search via `options`. Applies
-[`RegistryNoteAccessor::has`](../registry-note/has.md) to every frame
-via [`Axel::map_registries`](../axel/map_registries.md).
-
-`TextOptions` has four fields, though only two matter to `has()`:
-
-### `TextOptions` fields
-
-| Field | Type | Default |
-|---|---|---|
-| `regex` | `bool` | `false` |
-| `case_sensitive` | `bool` | `true` |
-| `limit` | `std::int64_t` | `-1` |
-| `prefix` | `std::string` | `"part"` |
-
-The default (`{}`) makes a bare `has(needle)` call a **literal,
-case-sensitive substring search** — `needle` is matched
-character-for-character, not compiled as a pattern.
-
-```{warning} Different from count()'s single-argument default
-`has(needle)` with no `options` searches *literally*. This is easy to
-confuse with [`count()`](count.md), whose single-argument overload
-defaults to regex mode instead — so `has(pattern)` and `count(pattern)`
-treat the exact same string differently unless you pass `options`
-explicitly. If a pattern with regex metacharacters doesn't seem to be
-matching under `has()`, this default is the first thing to check — pass
-`{.regex = true}` explicitly to search by pattern instead of literal
-text.
-```
+Tells, for every text, whether it contains the text given, or matches it as a regular expression.
 
 ## Parameters
 
-**needle** (`std::string_view`)
-
-The text to search for — a literal substring by default, or a
-regular expression pattern when `options.regex` is `true`.
-
-**options** (`pluss::table::TextOptions`, defaults to `{}`)
-
-`options.regex` (default `false`): treat `needle` as a regex
-pattern instead of literal text. `options.case_sensitive` (default
-`true`): when `false`, the search ignores case.
+| Parameter | Meaning |
+|---|---|
+| `needle` | The text (or pattern) to look for. |
+| `options` | A `TextOptions`: `regex` (read the needle as a pattern; default false), `case_sensitive` (default true), `limit` and `prefix`, which this method does not use. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Bool` `Series` field; every unbound field unchanged.
+An `Axel` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Default call: literal, case-sensitive substring search.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+Every overload and option below appears in at least one example:
+
+- a plain needle
+- `case_sensitive` false
+- `regex` true
+
+### Example 1
+
+A word inside the texts.
+
+<!-- example: scribble/reference/axel_note/has_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("accra north")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"city"}).nt().has("Ac");
-auto city = out.registry(0).tracks("city");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(city.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().has("em").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [false, true, false]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Row 1's lowercase `"accra north"` doesn't contain the literal,
-capitalized `"Ac"`.
+### Example 2
 
-Example 2. The `case_sensitive` toggle finds it regardless of case.
+Case-sensitive by default.
 
+<!-- example: scribble/reference/axel_note/has_2.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("accra north")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-pluss::table::TextOptions opts;
-opts.case_sensitive = false;
-auto out = axel.tracks({"city"}).nt().has("AC", opts);
-auto city = out.registry(0).tracks("city");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(city.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(city.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().has("tema").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true true
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [false, false, false]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 3. Regex mode: search by pattern instead of literal text — the
-danger callout on [`count()`](count.md) still applies there, but
-`has()` needs `options.regex` set explicitly to opt in.
+### Example 3
 
+`case_sensitive` false ignores case.
+
+<!-- example: scribble/reference/axel_note/has_3.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"code", pluss::scribble::Slot({pluss::make_note("AB-123"), pluss::make_note("no digits")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-pluss::table::TextOptions opts;
-opts.regex = true;
-auto out = axel.tracks({"code"}).nt().has(R"(\d+)", opts);
-auto code = out.registry(0).tracks("code");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(code.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(code.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  pluss::table::TextOptions options;
+  options.case_sensitive = false;
+  std::cout << data.nt().has("tema", options).registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [false, true, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+`regex` true reads the needle as a regular expression.
+
+<!-- example: scribble/reference/axel_note/has_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  pluss::table::TextOptions options;
+  options.regex = true;
+  std::cout << data.nt().has("^[AT]", options).registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Default `TextOptions{}` means literal, case-sensitive — unlike
-  [`count()`](count.md), whose single-argument overload defaults to
-  regex mode. See the warning above.
-- `regex = true` uses *contains* semantics — for a whole-value match
-  use [`fullmatch()`](fullmatch.md), and for the same unanchored search
-  by way of a boolean, [`matches()`](matches.md).
-- Changes each bound field's kind from `Note` to `Series` (`Bool`).
-- Requires every bound field, in every frame, to be `Note`-kind — a
-  non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [true, true, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 5
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/has_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().has("a").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 6
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/has_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().has("a").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "has: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+has: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::starts`](starts.md) / [`ends()`](ends.md):
-  narrower, options-free checks anchored to one end of the value.
-- [`AxelNoteAccessor::matches`](matches.md) / [`fullmatch()`](fullmatch.md):
-  regex-only checks.
-- [`AxelNoteAccessor::count`](count.md): a related pattern-search method
-  whose single-argument default is the opposite of `has()`'s.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="fullmatch.html">

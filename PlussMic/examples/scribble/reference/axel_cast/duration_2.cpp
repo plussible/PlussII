@@ -1,0 +1,15 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"ns", Slot(pluss::make_note({"1000000000", "-5"}))}}),
+  });
+  std::cout << data.cast().duration().registry(0) << "\n";
+  return 0;
+}

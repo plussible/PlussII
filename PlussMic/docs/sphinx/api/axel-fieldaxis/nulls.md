@@ -8,58 +8,165 @@
 ## Signature
 
 ```cpp
-Axel AxelFieldAxisAccessor::nulls() const
+pluss::scribble::Axel pluss::scribble::AxelFieldAxisAccessor::nulls() const
 ```
 
 ## What It Does
 
-Named shorthand for [`kind(SlotKind::Null)`](kind.md) — returns a new
-axel where every registry frame is narrowed to only its `Null`-kind
-fields — fields whose every value is the null sentinel.
+Keeps the tracks whose every value is missing, in every registry. A track with some missing values and some present ones is not kept.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every frame narrowed to its `Null`-kind fields.
+An `Axel` with the all-missing tracks.
 
-## Examples
+## Errors
 
-Example 1. Keep only the all-null field in every frame.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Find the all-missing track.
+
+<!-- example: scribble/reference/axel_fieldaxis/nulls_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"nullfield", pluss::scribble::Slot({pluss::scribble::Slot::Value{std::monostate{}}})},
-    {"id", pluss::scribble::Slot({pluss::make_series(1)})},
-});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.fieldaxis().nulls();
-for (const auto& key : out.registry(0).tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"id", Slot(pluss::make_series({1.0, 2.0}))}, {"all_null", Slot::mix({pluss::series::null, pluss::series::null})}}),
+  });
+  const auto out = data.fieldaxis().nulls();
+  for (const auto& name : out.registry(0).tracks()) std::cout << name << " ";
+  std::cout << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-nullfield
+all_null 
+```
+<!-- /example -->
+
+### Example 2
+
+Some missing values are not enough.
+
+<!-- example: scribble/reference/axel_fieldaxis/nulls_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_series({1.0, 2.0}), pluss::make_series({true, false}))}}),
+  });
+  const auto out = data.fieldaxis().nulls();
+  std::cout << out.registry(0).nfields() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Equivalent to `kind(SlotKind::Null)` — see [`kind()`](kind.md) for
-  the general form.
-- Applied independently per frame — different frames can end up with
-  different resulting field sets if their schemas differ.
+```text
+0
+```
+<!-- /example -->
+
+### Example 3
+
+No missing values: none stay.
+
+<!-- example: scribble/reference/axel_fieldaxis/nulls_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  const auto out = data.fieldaxis().nulls();
+  std::cout << out.registry(0).nfields() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_fieldaxis/nulls_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.fieldaxis().nulls().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "nulls: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+nulls: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelFieldAxisAccessor::kind`](kind.md): the general form this
-  method is a fixed shorthand for.
-- [`AxelFieldAxisAccessor::empty`](empty.md): the shorthand for
-  zero-value fields, a related but distinct category.
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`kind`](kind.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
+- [`mixed`](mixed.md): a neighbour
+- [`empty`](empty.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="note.html">

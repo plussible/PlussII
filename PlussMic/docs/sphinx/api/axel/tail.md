@@ -8,105 +8,215 @@
 ## Signature
 
 ```cpp
-Axel Axel::tail(std::int64_t n = 5) const
+pluss::scribble::Axel pluss::scribble::Axel::tail(std::int64_t n = 5) const
 ```
 
 ## What It Does
 
-Returns the last `n` registry frames (depth-wise), clamped to
-`[0, depth()]`. Equivalent to `slice(depth() - n, depth())` after
-clamping.
+Keeps the last `n` registries. The depth labels, when there are some, are cut to match. Asking for more than there are keeps them all.
 
 ## Parameters
 
-**n** (`std::int64_t`, default `5`)
-
-The number of trailing frames to keep. Values greater than
-`depth()` are clamped down to `depth()`; negative values are
-clamped up to `0`.
+| Parameter | Meaning |
+|---|---|
+| `n` | How many registries to keep, counted from the end (default 5). Values below 0 act as 0 and values above the depth act as the depth. |
 
 ## Returns
 
-`Axel`
-    A new axel holding the last (clamped) `n` frames. If
-    [`labels()`](labels.md) is engaged, the label `Slot` is sliced
-    alongside the frames.
+An `Axel` of at most `n` registries.
 
-## Examples
+## Errors
 
-Example 1. Keep the last two frames of a five-frame `Axel`.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The default is five, which keeps a small stack whole.
+
+<!-- example: scribble/reference/axel/tail_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(0)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(2)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(3)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(4)})}}),
-});
-auto out = axel.tail(2);
-std::cout << "depth=" << out.depth() << " first_id="
-          << std::get<pluss::Series>(out.registry(0).tracks("ids").at(0)).host<std::int64_t>()[0];
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth=2 first_id=3
+========================================================================================================================
+Axel
+------------------------------------------------------------------------------------------------------------------------
+fact             | value
+------------------------------------------------------------------------------------------------------------------------
+depth            | 2 registries
+fields           | 2 each
+states per field | 3 each
+field names      | the same in every registry
+ptypes           | Series × 4
+depth labels     | none
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. Call `tail()` with no argument on a axel of seven registries; `n` defaults to 5.
+### Example 2
 
+Keep the last registry.
+
+<!-- example: scribble/reference/axel/tail_2.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(0)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(2)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(3)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(4)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(5)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(6)})}}),
-});
+#include <pluss/pluss.h>
 
-auto out = axel.tail();
-std::cout << "depth " << out.depth() << "\n";
-for (std::int64_t i = 0; i < out.depth(); ++i) std::cout << out.registry(i).tracks("ids") << "\n";
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail(1) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-depth 5
-0  2
-ptype: Series
+========================================================================================================================
+Axel
+------------------------------------------------------------------------------------------------------------------------
+fact             | value
+------------------------------------------------------------------------------------------------------------------------
+depth            | 1 registries
+fields           | 2 each
+states per field | 3 each
+field names      | the same in every registry
+ptypes           | Series × 2
+depth labels     | none
+========================================================================================================================
+```
+<!-- /example -->
 
-0  3
-ptype: Series
+### Example 3
 
-0  4
-ptype: Series
+The labels follow.
 
-0  5
-ptype: Series
+<!-- example: scribble/reference/axel/tail_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
 
-0  6
-ptype: Series
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({5.0, 5.0, 9.0}))}, {"visits", Slot(pluss::make_series({70.0, 80.0, 90.0}))}}),
+  },
+      Slot(pluss::make_note({"mon", "tue", "wed"})));
+  std::cout << data.tail(2).label().values() << "\n";
+  return 0;
+}
 ```
 
-With no argument the axel keeps its last five registries, so the depth is 5 and the ids run 2 to 6.
+Output
 
-## Notes
+```text
+0  tue
+1  wed
+ptype: Note
+```
+<!-- /example -->
 
-- `n` is silently clamped, never throws for an out-of-range value.
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"` (via the underlying `slice()` call).
+### Example 4
+
+A count of zero or less keeps nothing.
+
+<!-- example: scribble/reference/axel/tail_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.tail(0).depth() << "\n";
+  std::cout << data.tail(-3).depth() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+0
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/tail_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tail(1) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tail: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tail: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::head`](head.md): the same clamped-count idiom, from the
-  start.
-- [`Axel::slice`](slice.md): the general-purpose range selector
-  `tail()` delegates to.
+- [`head`](head.md): the first registries
+- [`slice`](slice.md): any range of registries
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="tabelize.html">

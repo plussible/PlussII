@@ -8,250 +8,218 @@
 ## Signature
 
 ```cpp
-Axel Axel::isneginf() const
+pluss::scribble::Axel pluss::scribble::Axel::isneginf() const
 ```
 
 ## What It Does
 
-Returns a Bool result of the same shape as the input that is `true` wherever a cell holds `-inf`. The answer is about the **value** in the cell: a missing cell has no value, so it is never a `NaN` and never infinite.
-
-Three different things can sit in a numeric cell, and PlussMic keeps them apart on purpose:
-
-| A cell can be | It means | Ask about it with |
-|---|---|---|
-| `NULL` | no value was recorded (the validity mask says so) | `isnull`, `notnull`, `dropnull`, `fillnull` |
-| `NaN` | a value that is not a number: `0/0`, `x % 0`, `sqrt(-1)` | `isnan`, `notnan`, `dropnan`, `fillnan` |
-| `+inf` / `-inf` | a value that is unbounded: `5/0`, `log(0)`, overflow | `isinf`, `notinf`, `isposinf`, `isneginf`, `dropinf`, `dropposinf`, `dropneginf`, `fillinf`, `fillposinf`, `fillneginf` |
-| any of the three | not an ordinary number | `invalid`, `dropinvalid`, `fillinvalid` |
-
-`isneginf()` answers one precise question. Here is what it says for each kind of cell:
-
-| A cell holding | `isneginf()` |
-|---|---|
-| An ordinary number (`1`, `5`) | `false` |
-| `NaN` | `false` |
-| `+inf` | `false` |
-| `-inf` | `true` |
-| `NULL` (missing) | `false` |
-
-`Axel` applies the [`Registry`](../registry/isneginf.md) method to every registry in the stack and returns a new `Axel` with the same depth.
+Marks negative infinity only.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A stack of the same depth; every registry replaced by its Bool registry.
+An `Axel` of the same depth and tracks holding true and false for every state.
 
-## Examples
+## Errors
 
-Example 1. Mark every cell that holds `-inf`, in data that holds all four kinds of cell.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Mark negative infinity in two dates.
+
+<!-- example: scribble/reference/axel/isneginf_1.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto first_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto first_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto first = Registry({{"a", first_a}, {"b", first_b}});
-auto second_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({2.0}), pluss::make_series({3.0}),
-    pluss::make_series({4.0}), pluss::make_series({5.0}), pluss::make_series({6.0})});
-auto second_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({20.0}), pluss::make_series({30.0}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto second = Registry({{"a", second_a}, {"b", second_b}});
-auto x = Axel(std::vector<Registry>{first, second});
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto out = x.isneginf();
-std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Slot(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.isneginf().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  false
-1  false
-2  false
-3  true
-4  false
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+scribble::Registry  tracks=2
+states=5
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 5      | [true, false, false, ..., false]
+visits | Series | 5      | [false, false, false, ..., false]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Position 0 and 5 are ordinary numbers, position 1 is a `NaN`, positions 2 and 3 are `+inf` and `-inf`, and position 4 is `NULL`. For field `a` the answers are [false, false, false, true, false, false]; field `b` has `NaN` at positions 1 and 2 only, so its answers are [false, false, false, false, false, false]. The second registry has no value other than ordinary numbers, so every answer is `false`.
+### Example 2
 
-Example 2. Ask the three questions on the same data, side by side.
+Nothing to find: every flag is false (or true for the `not` forms).
 
+<!-- example: scribble/reference/axel/isneginf_2.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto first_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto first_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto first = Registry({{"a", first_a}, {"b", first_b}});
-auto second_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({2.0}), pluss::make_series({3.0}),
-    pluss::make_series({4.0}), pluss::make_series({5.0}), pluss::make_series({6.0})});
-auto second_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({20.0}), pluss::make_series({30.0}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto second = Registry({{"a", second_a}, {"b", second_b}});
-auto x = Axel(std::vector<Registry>{first, second});
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto missing = x.isnull();
-auto asked = x.isneginf();
-auto either = x.invalid();
-std::cout << "isnull\n";
-std::cout << missing.registry(0).tracks("a") << "\n" << missing.registry(1).tracks("a") << "\n";
-std::cout << "isneginf\n";
-std::cout << asked.registry(0).tracks("a") << "\n" << asked.registry(1).tracks("a") << "\n";
-std::cout << "invalid\n";
-std::cout << either.registry(0).tracks("a") << "\n" << either.registry(1).tracks("a") << "\n";
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.isneginf().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-isnull
-0  false
-1  false
-2  false
-3  false
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
-
-isneginf
-0  false
-1  false
-2  false
-3  true
-4  false
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
-
-invalid
-0  false
-1  true
-2  true
-3  true
-4  true
-5  false
-ptype: Series
-
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [false, false, false]
+visits | Series | 3      | [false, false, false]
+========================================================================================================================
 ```
+<!-- /example -->
 
-`isnull` is `true` only for the `NULL` position. `isneginf` answers the question about `-inf` and is never `true` for `NULL`. `invalid` is `true` for all three kinds of not-an-ordinary-number at once: `NULL`, `NaN` and the infinities. The three are different questions; none of them is a synonym for another.
+### Example 3
 
-Example 3. Data that cannot hold NaN or infinity: integers give the same answer everywhere.
+A track that is text is read too: it holds no NaN or infinity, so each flag says so.
 
+<!-- example: scribble/reference/axel/isneginf_3.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-auto first_a = Slot({
-    pluss::make_series(std::vector<std::int64_t>{1}), pluss::make_series(std::vector<std::int64_t>{2}), pluss::make_series(std::vector<std::int64_t>{3}),
-    pluss::make_series(std::vector<std::int64_t>{4}), pluss::make_series(std::vector<std::int64_t>{5}), pluss::make_series(std::vector<std::int64_t>{6})});
-auto first_b = Slot({
-    pluss::make_series(std::vector<std::int64_t>{10}), pluss::make_series(std::vector<std::int64_t>{20}), pluss::make_series(std::vector<std::int64_t>{30}),
-    pluss::make_series(std::vector<std::int64_t>{40}), pluss::make_series(std::vector<std::int64_t>{50}), pluss::make_series(std::vector<std::int64_t>{60})});
-auto first = Registry({{"a", first_a}, {"b", first_b}});
-auto second_a = Slot({
-    pluss::make_series(std::vector<std::int64_t>{1}), pluss::make_series(std::vector<std::int64_t>{2}), pluss::make_series(std::vector<std::int64_t>{3}),
-    pluss::make_series(std::vector<std::int64_t>{4}), pluss::make_series(std::vector<std::int64_t>{5}), pluss::make_series(std::vector<std::int64_t>{6})});
-auto second_b = Slot({
-    pluss::make_series(std::vector<std::int64_t>{10}), pluss::make_series(std::vector<std::int64_t>{20}), pluss::make_series(std::vector<std::int64_t>{30}),
-    pluss::make_series(std::vector<std::int64_t>{40}), pluss::make_series(std::vector<std::int64_t>{50}), pluss::make_series(std::vector<std::int64_t>{60})});
-auto second = Registry({{"a", second_a}, {"b", second_b}});
-auto x = Axel(std::vector<Registry>{first, second});
+#include <iostream>
 
-auto out = x.isneginf();
-std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.isneginf().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+========================================================================================================================
+scribble::Registry  tracks=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 2      | [false, false]
+score | Series | 2      | [false, false]
+========================================================================================================================
+```
+<!-- /example -->
 
-0  false
-1  false
-2  false
-3  false
-4  false
-5  false
-ptype: Series
+### Example 4
+
+Look at the flags of one track in the second date.
+
+<!-- example: scribble/reference/axel/isneginf_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Slot(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.isneginf().registry(1).tracks({"score"}) << "\n";
+  return 0;
+}
 ```
 
-An integer cell is never a `NaN` and never infinite, so `isneginf` is `false` for all of them. There is no error and no conversion to a floating type: the question simply has the answer "no".
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=5
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 5      | [false, false, false, ..., false]
+========================================================================================================================
+```
+<!-- /example -->
 
-- `NULL` is **not** `NaN`. A missing cell has no value, so `isnan`/`isinf`/`isposinf`/`isneginf` are `false` for it and the `not...` forms are `true`. Ask `isnull` for missing cells and `invalid` for "missing or not an ordinary number".
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the first registry is built from the six-row data and the second registry from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/isneginf_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.isneginf().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isneginf: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isneginf: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::isposinf`](isposinf.md)
-- [`Axel::isinf`](isinf.md)
-- [`Axel::dropneginf`](dropneginf.md)
-- [`Axel::fillneginf`](fillneginf.md)
-- [`Registry::isneginf`](../registry/isneginf.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="isnan.html">

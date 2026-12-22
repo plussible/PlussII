@@ -8,59 +8,172 @@
 ## Signature
 
 ```cpp
-Axel AxelFieldAxisAccessor::series() const
+pluss::scribble::Axel pluss::scribble::AxelFieldAxisAccessor::series() const
 ```
 
 ## What It Does
 
-Named shorthand for [`kind(SlotKind::Series)`](kind.md) — returns a new
-axel where every registry frame is narrowed to only its `Series`-kind
-(numeric) fields.
+Keeps the tracks that hold numbers, in every registry.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every frame narrowed to its `Series`-kind fields.
+An `Axel` with the numeric tracks only.
 
-## Examples
+## Errors
 
-Example 1. Keep only the numeric field in every frame.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Drop the text track.
+
+<!-- example: scribble/reference/axel_fieldaxis/series_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
-auto axel = pluss::scribble::Axel({r0, r0});
+#include <pluss/pluss.h>
 
-auto out = axel.fieldaxis().series();
-for (const auto& key : out.registry(0).tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score_a", Slot(pluss::make_series({1.0, 2.0}))}, {"score_b", Slot(pluss::make_series({3.0, 4.0}))}, {"Visits", Slot(pluss::make_series({5.0, 6.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.fieldaxis().series().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id
+========================================================================================================================
+scribble::Registry  tracks=3
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track   | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score_a | Series | 2      | [1, 2]
+score_b | Series | 2      | [3, 4]
+Visits  | Series | 2      | [5, 6]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+All tracks numeric: nothing is dropped.
+
+<!-- example: scribble/reference/axel_fieldaxis/series_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.fieldaxis().series().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Equivalent to `kind(SlotKind::Series)` — see [`kind()`](kind.md) for
-  the general form.
-- Applied independently per frame — different frames can end up with
-  different resulting field sets if their schemas differ.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 2      | [1, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Only text tracks: none stay.
+
+<!-- example: scribble/reference/axel_fieldaxis/series_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra"}))}}),
+  });
+  std::cout << data.fieldaxis().series().registry(0).nfields() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_fieldaxis/series_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.fieldaxis().series().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "series: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+series: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelFieldAxisAccessor::kind`](kind.md): the general form this
-  method is a fixed shorthand for.
-- [`AxelFieldAxisAccessor::note`](note.md) /
-  [`timeline`](timeline.md) / : the
-  shorthands for the other value kinds.
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`suffix`](suffix.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="prefix.html">

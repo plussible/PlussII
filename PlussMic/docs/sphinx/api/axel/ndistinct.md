@@ -8,67 +8,186 @@
 ## Signature
 
 ```cpp
-Axel Axel::ndistinct(pluss::kindle::DistinctOptions options = {}) const
+pluss::scribble::Axel pluss::scribble::Axel::ndistinct(pluss::kindle::DistinctOptions options = {}) const
 ```
 
 ## What It Does
 
-Returns a new axel where each field, in every frame, is replaced by a
-single value — the count of distinct values that field held — applying
-[`Registry::ndistinct(options)`](../registry/ndistinct.md) to every
-frame via [`map()`](map.md).
+Counts the distinct values of each track, in every registry on its own. The result has one state per track.
 
 ## Parameters
 
-**options** (`pluss::kindle::DistinctOptions`, optional)
-
-`{bool dropnull = true}` — whether null values are excluded before
-counting distinct values. Defaults to excluding them.
+| Parameter | Meaning |
+|---|---|
+| `options` | A `DistinctOptions`: `dropnull` (default true) leaves missing values out of the count; false counts them as one more value. |
 
 ## Returns
 
-`Axel`
-    A new axel where each field holds a single distinct-value count, in
-    every frame.
+An `Axel` of the same depth holding the counts.
 
-## Examples
+## Errors
 
-Example 1. A field with values `[1, 1, 2]` has 2 distinct values.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Count the distinct values per track and date.
+
+<!-- example: scribble/reference/axel/ndistinct_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(1), pluss::make_series(2)})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.ndistinct();
-std::cout << std::get<pluss::Series>(out.registry(0).tracks("id").at(0)).host<std::int64_t>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Accra", "Tema", "Ho"}))}, {"score", Slot(pluss::make_series({1.0, 2.0, 1.0, 1.0, 3.0}))}}),
+      Registry({{"city", Slot(pluss::make_note({"Wa", "Wa", "Ho"}))}, {"score", Slot(pluss::make_series({5.0, 5.0, 6.0}))}}),
+  });
+  std::cout << data.ndistinct().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2
+========================================================================================================================
+scribble::Registry  tracks=2
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 1      | [3]
+score | Series | 1      | [3]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Missing values are not counted by default.
+
+<!-- example: scribble/reference/axel/ndistinct_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, 1.0, 9.0, 9.0}), pluss::make_series({true, true, true, false, false}))}}),
+  });
+  std::cout << data.ndistinct().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Every field, in every frame, collapses to a single-value result —
-  this reshapes each field's length to `1`, not just its content.
-- Never mutates the receiver — always returns a new `Axel`.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 1      | [2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+With `dropnull` false the missing value counts as one more.
+
+<!-- example: scribble/reference/axel/ndistinct_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, 1.0, 9.0, 9.0}), pluss::make_series({true, true, true, false, false}))}}),
+  });
+  pluss::kindle::DistinctOptions options;
+  options.dropnull = false;
+  std::cout << data.ndistinct(options).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Series | 1      | [3]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/ndistinct_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.ndistinct().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "ndistinct: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+ndistinct: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::distinct`](distinct.md): the distinct values themselves,
-  rather than just their count.
-- [`Axel::freq`](freq.md): per-value frequency counts, a related
-  summary.
+- [`distinct`](distinct.md): the values themselves
+- [`freq`](freq.md): how often each occurs
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="map.html">
+  <a class="prev-link" href="minstates.html">
     <span class="label">Previous</span>
-    <span class="title">map</span>
+    <span class="title">minstates</span>
   </a>
-  <a class="next-link" href="notinf.html">
+  <a class="next-link" href="nfields.html">
     <span class="label">Next</span>
-    <span class="title">notinf</span>
+    <span class="title">nfields</span>
   </a>
 </div>

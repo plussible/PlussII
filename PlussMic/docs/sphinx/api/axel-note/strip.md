@@ -5,126 +5,217 @@
 
 [Back to AxelNoteAccessor API Reference](../../axel_note_accessor_api_reference)
 
-## Signatures
+## Signature
 
 ```cpp
-Axel AxelNoteAccessor::strip() const
-
-Axel AxelNoteAccessor::strip(std::string_view chars) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::strip() const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::strip(std::string_view chars) const
 ```
 
 ## What It Does
 
-Trims characters from **both** edges of each bound field's text, in
-every registry frame, returning a new axel with those fields replaced.
-The no-argument overload trims whitespace; the `chars`-argument
-overload trims any of the given characters, in any order, from either
-end. Applies
-[`RegistryNoteAccessor::strip`](../registry-note/strip.md) to every
-frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-```{important} AxelNoteAccessor requires every bound field, in every frame, to be Note-kind
-Every method on this accessor — not just `strip()` — routes through
-`Registry::nt()` per frame, which itself routes through `Slot::nt()`
-per field. If any bound field in any frame isn't `Note`-kind (`Series`,
-`Timeline`, `TimeIndex`, `Mixed`, `Null`, or `Empty`), the call throws
-`"Slot::nt: slot kind must be Note"`. Since [`Axel::nt()`](../axel/nt.md)
-binds *every* field of *every* frame by default, this is the most
-common way to trip the throw — project down to just the text fields
-first with [`tracks(keys)`](../axel/tracks.md) before calling `.nt()`.
-```
+Removes leading and trailing white space, or the characters given, from every text in every text track.
 
 ## Parameters
 
-**chars** (`std::string_view`, one-argument overload only)
-
-The set of characters to strip from both edges. Every leading or
-trailing character that appears anywhere in `chars` is removed,
-stopping at the first character on each side that doesn't.
+| Parameter | Meaning |
+|---|---|
+| `chars` | The characters to remove; without it, white space. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field's text trimmed on both edges, in
-    every frame; every unbound field unchanged.
+An `Axel` of the same depth with the text tracks replaced by the result.
 
-## Examples
+## Errors
 
-Example 1. No-argument overload trims leading and trailing whitespace.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+White space is removed by default.
+
+<!-- example: scribble/reference/axel_note/strip_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"city", pluss::scribble::Slot({pluss::make_note("  Accra  "), pluss::make_note("  Tema  ")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"city"}).nt().strip();
-auto city = out.registry(0).tracks("city");
-std::cout << "'" << std::get<pluss::Note>(city.at(0)).at(0) << "' '"
-          << std::get<pluss::Note>(city.at(1)).at(0) << "'";
-```
+#include <iostream>
 
-### Output
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-```text
-'Accra' 'Tema'
-```
-
-Example 2. `chars`-argument overload trims a specific character set
-from both edges.
-
-```cpp
-auto r0 = pluss::scribble::Registry({{"code", pluss::scribble::Slot({pluss::make_note("xxAccraxx")})}});
-auto axel = pluss::scribble::Axel({r0});
-
-auto out = axel.tracks({"code"}).nt().strip("x");
-std::cout << std::get<pluss::Note>(out.registry(0).tracks("code").at(0)).at(0);
-```
-
-### Output
-
-```text
-Accra
-```
-
-Example 3. Calling any method on this accessor with a non-`Note` field
-bound throws — see the important callout above.
-
-```cpp
-auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1)})}});
-auto axel = pluss::scribble::Axel({r0});
-
-try {
-  auto out = axel.tracks({"id"}).nt().strip();
-} catch (const pluss::Error& e) {
-  std::string msg(e.message());
-  std::cout << msg.substr(0, msg.find('\n'));
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"  Accra ", "tema", "KUMASI"}))}}),
+      Registry({{"city", Slot(pluss::make_note({"ho", " Tamale"}))}}),
+  });
+  std::cout << data.nt().strip().registry(0) << "\n";
+  return 0;
 }
 ```
 
-### Output
+Output
 
 ```text
-Slot::nt: slot kind must be Note
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [Accra, tema, KUMASI]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Named characters instead of white space.
+
+<!-- example: scribble/reference/axel_note/strip_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"code", Slot(pluss::make_note({"--a--", "-b-"}))}}),
+  });
+  std::cout << data.nt().strip("-").registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — this precondition applies to every
-  method on `AxelNoteAccessor`, not only `strip()`.
-- The `chars`-argument overload treats `chars` as a *set* of characters,
-  not a literal prefix/suffix — order within `chars` doesn't matter.
-- For a one-sided trim, see [`lstrip()`](lstrip.md) and
-  [`rstrip()`](rstrip.md).
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+code  | Note  | 2      | [a, b]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Texts with nothing to remove are returned as they were.
+
+<!-- example: scribble/reference/axel_note/strip_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().strip().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 3      | [Accra, Tema, Ho]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/strip_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().strip().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "strip: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+strip: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/strip_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().strip().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "strip: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+strip: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::lstrip`](lstrip.md) / [`rstrip()`](rstrip.md): the
-  one-sided variants.
-- [`AxelNoteAccessor::pad`](pad.md): the inverse operation, adding
-  characters instead of removing them.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
-- [`Axel::tracks`](../axel/tracks.md): project down to text-only fields
-  before calling `.nt()`, per the important callout above.
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
+- [`casefold`](casefold.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="starts.html">

@@ -8,83 +8,284 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::tz(std::string_view name) const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::tz(std::string_view name) const
 ```
 
 ## What It Does
 
-Relabels each bound field's timestamp *display* timezone to `name`, in
-every registry frame, without changing the underlying instant — the
-same operation as
-[`Shelf::tl().tz()`](../shelf-timeline/tz.md)/
-[`DataFrame::tl().tz()`](../dataframe-timeline/tz.md) at the table
-layer. Applies
-[`RegistryTimelineAccessor::tz`](../registry-timeline/tz.md) to every
-frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-The relabeling survives being read back through any further `.tl()`
-call (`fmt()`, `hour()`, another `tz()`, anything) — see Example 1.
+Shows each timestamp in another time zone. The instant does not change, only the clock reading and the label. Any name of the IANA time-zone database is accepted, with the offsets and rules of every year.
 
 ## Parameters
 
-**name** (`std::string_view`)
-
-The target timezone. Any IANA zone name, such as `"Europe/Paris"` or `"Asia/Kolkata"`, and `"UTC"` (also the empty string); names match without regard to letter case, and an unknown name throws.
+| Parameter | Meaning |
+|---|---|
+| `name` | The zone name. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field's timestamps, in every frame,
-    relabeled to `name`. Reading the result back through any further
-    `.tl()` call reflects the new display timezone.
+An `Axel` of timelines shown in that zone.
 
-## Examples
+## Errors
 
-Example 1. `tz()` relabels the display timezone, and the relabeling is
-still in effect on the very next `.tl()` read.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+New York.
+
+<!-- example: scribble/reference/axel_timeline/tz_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto shifted = axel.tracks({"ts"}).tl().tz("America/New_York");
-auto fmted = shifted.tracks({"ts"}).tl().fmt("%Y-%m-%d %H:%M:%S");
-std::cout << std::get<pluss::Note>(fmted.registry(0).tracks("ts").at(0)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().tz("America/New_York").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-2024-01-31 04:15:30
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-01-31 04:15:30, 2024-02-29 18:45:00]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+London.
+
+<!-- example: scribble/reference/axel_timeline/tz_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().tz("Europe/London").registry(0) << "\n";
+  return 0;
+}
 ```
 
-`04:15:30` is the `"America/New_York"`-relative reading of the same
-instant (a `-5:00` offset in January) — matching what
-[`Shelf::tl().tz()`](../shelf-timeline/tz.md) produces on the same
-input.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-01-31 09:15:30, 2024-02-29 23:45:00]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Every IANA zone name is accepted (for example `"Europe/Paris"`, `"Asia/Kolkata"`, `"Australia/Lord_Howe"`), with the offsets and daylight-saving rules the database holds for each year, past and future. Any other name throws.
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
-- Internally, each `Registry` frame stores each row's `Timeline` value
-  independently (one scalar `Timeline` per row, not one shared column).
-  `tz()` relabels every value, and that relabeling round-trips
-  correctly through the `kindle::Stream` boundary every further
-  `.tl()` call goes through. If every value does not already share the
-  same display timezone going into a `.tl()` call, the call throws
-  rather than picking one arbitrarily — combine to a common zone with
-  `tz()`/`localize()` first if needed.
+### Example 3
+
+Back to UTC by name.
+
+<!-- example: scribble/reference/axel_timeline/tz_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().tz("America/New_York").tl().tz("UTC").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype    | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Timeline | 2      | [2024-01-31 09:15:30, 2024-02-29 23:45:00]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a zone that is not known.
+
+<!-- example: scribble/reference/axel_timeline/tz_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().tz("Mars/Olympus").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Unknown timezone: Mars/Olympus (currently supported: UTC, America/Edmonton, America/New_York, Europe/London)
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an empty name.
+
+<!-- example: scribble/reference/axel_timeline/tz_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  try {
+    std::cout << data.tl().tz("").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Axel::tl().tz: timezone cannot be empty
+```
+<!-- /example -->
+
+### Example 6
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/tz_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().tz("UTC").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/tz_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().tz("UTC").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "tz: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+tz: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::utc`](utc.md): shorthand for `tz("UTC")`.
-- [`AxelTimelineAccessor::localize`](localize.md): changes the
-  underlying instant (which *does* persist) rather than just the
-  display label.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="time.html">

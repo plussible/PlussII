@@ -8,210 +8,324 @@
 ## Signature
 
 ```cpp
-Axel Axel::dropinvalid() const
+pluss::scribble::Axel pluss::scribble::Axel::dropinvalid(pluss::msharp::RangeView::Of<std::string_view> fields = {}, bool all = false) const
+template <typename NameRange> pluss::scribble::Axel pluss::scribble::Axel::dropinvalid(const NameRange& fields, bool all = false) const
 ```
 
 ## What It Does
 
-Removes every cell that is `NULL`, `NaN` or an infinity and returns the rest, in their original order. Nothing is repaired or replaced: the offending cells are simply taken out.
-
-The cells of the other kinds are left exactly as they were. Here is what `dropinvalid()` does to each kind of cell:
-
-| A cell holding | After `dropinvalid()` |
-|---|---|
-| An ordinary number (`1`, `5`) | kept |
-| `NaN` | removed |
-| `+inf` | removed |
-| `-inf` | removed |
-| `NULL` (missing) | removed |
-
-`Axel` applies the [`Registry`](../registry/dropinvalid.md) method to every registry in the stack and returns a new `Axel` with the same depth.
+Removes, from every registry, the states where any track holds a missing value, a NaN or an infinity.
 
 ## Parameters
 
-`None`
+| Parameter | Meaning |
+|---|---|
+| `tracks` | The tracks to look at, a braced list, a vector or any range of names; empty (default) means every track. |
+| `all` | False (default) removes a state when any track looked at holds the value; true removes it only when all of them do. |
 
 ## Returns
 
-`Axel`
-    A stack of the same depth; each registry is filtered on its own.
+An `Axel` of the same depth; each registry is shortened on its own.
 
-## Examples
+## Errors
 
-Example 1. Remove the cells that hold a NULL, a NaN or an infinity.
+Raises `pluss::Error` when a named track is not in a registry, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Remove the states that hold a missing value, a NaN or an infinity, in each date separately.
+
+<!-- example: scribble/reference/axel/dropinvalid_1.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto first_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto first_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto first = Registry({{"a", first_a}, {"b", first_b}});
-auto second_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({2.0}), pluss::make_series({3.0}),
-    pluss::make_series({4.0}), pluss::make_series({5.0}), pluss::make_series({6.0})});
-auto second_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({20.0}), pluss::make_series({30.0}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto second = Registry({{"a", second_a}, {"b", second_b}});
-auto x = Axel(std::vector<Registry>{first, second});
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto out = x.dropinvalid();
-std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 3.0, 5.0}), pluss::make_series({true, true, true, true, false}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0, 40.0, 50.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0, std::numeric_limits<double>::quiet_NaN(), 4.0, 5.0}), pluss::make_series({true, false, true, true, true}))}, {"visits", Slot(pluss::make_series({60.0, 70.0, 80.0, 90.0, 100.0}))}}),
+  });
+  std::cout << data.dropinvalid().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+scribble::Registry  tracks=2
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 1      | [3]
+visits | Series | 1      | [40]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Each field is processed on its own: field `a` keeps positions 0, 5 and field `b` keeps positions 0, 3, 4, 5, so the two fields end up with different lengths. A registry's fields are independent lists, not columns of one table. The second registry has no value other than ordinary numbers, so nothing is removed.
+### Example 2
 
-Example 2. One call instead of three: the result is the same as chaining the three single-kind drops.
+A date with nothing to remove is returned as it was.
 
+<!-- example: scribble/reference/axel/dropinvalid_2.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-const double nan = pluss::series::scalar_nan;
-const double inf = pluss::series::scalar_inf;
+#include <iostream>
 
-auto first_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({nan}), pluss::make_series({inf}),
-    pluss::make_series({-inf}), std::monostate{}, pluss::make_series({5.0})});
-auto first_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({nan}), pluss::make_series({nan}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto first = Registry({{"a", first_a}, {"b", first_b}});
-auto second_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({2.0}), pluss::make_series({3.0}),
-    pluss::make_series({4.0}), pluss::make_series({5.0}), pluss::make_series({6.0})});
-auto second_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({20.0}), pluss::make_series({30.0}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto second = Registry({{"a", second_a}, {"b", second_b}});
-auto x = Axel(std::vector<Registry>{first, second});
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
 
-auto chained = x.dropnull().dropnan().dropinf();
-auto at_once = x.dropinvalid();
-std::cout << "dropnull().dropnan().dropinf()\n";
-std::cout << chained.registry(0).tracks("a") << "\n" << chained.registry(1).tracks("a") << "\n";
-std::cout << "dropinvalid\n";
-std::cout << at_once.registry(0).tracks("a") << "\n" << at_once.registry(1).tracks("a") << "\n";
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.dropinvalid().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-dropnull().dropnan().dropinf()
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
-
-dropinvalid
-0  1
-1  5
-ptype: Series
-
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [3, 1, 4]
+visits | Series | 3      | [10, 20, 30]
+========================================================================================================================
 ```
+<!-- /example -->
 
-`dropinvalid()` is the catch-all. Chaining the three single-kind drops removes the same cells, but it makes three passes over the data and has to be written out each time; the printed results above are identical.
+### Example 3
 
-Example 3. Data with nothing to remove comes back unchanged.
+The depth does not change, even when a date loses every state.
 
+<!-- example: scribble/reference/axel/dropinvalid_3.cpp -->
 ```cpp
-using namespace pluss::scribble;
+#include <pluss/pluss.h>
 
-auto first_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({2.0}), pluss::make_series({3.0}),
-    pluss::make_series({4.0}), pluss::make_series({5.0}), pluss::make_series({6.0})});
-auto first_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({20.0}), pluss::make_series({30.0}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto first = Registry({{"a", first_a}, {"b", first_b}});
-auto second_a = Slot({
-    pluss::make_series({1.0}), pluss::make_series({2.0}), pluss::make_series({3.0}),
-    pluss::make_series({4.0}), pluss::make_series({5.0}), pluss::make_series({6.0})});
-auto second_b = Slot({
-    pluss::make_series({10.0}), pluss::make_series({20.0}), pluss::make_series({30.0}),
-    pluss::make_series({40.0}), pluss::make_series({50.0}), pluss::make_series({60.0})});
-auto second = Registry({{"a", second_a}, {"b", second_b}});
-auto x = Axel(std::vector<Registry>{first, second});
+#include <iostream>
 
-auto out = x.dropinvalid();
-std::cout << out.registry(0).tracks("a") << "\n" << out.registry(1).tracks("a") << "\n";
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropinvalid().depth() << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+1
+```
+<!-- /example -->
 
-0  1
-1  2
-2  3
-3  4
-4  5
-5  6
-ptype: Series
+### Example 4
+
+A track that is text never causes a drop.
+
+<!-- example: scribble/reference/axel/dropinvalid_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.dropinvalid().registry(0) << "\n";
+  return 0;
+}
 ```
 
-Every value is an ordinary number, so there is nothing to drop and every row is still there.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note   | 2      | [Accra, Tema]
+score | Series | 2      | [1, 2]
+========================================================================================================================
+```
+<!-- /example -->
 
-- This is the catch-all for the three kinds: it also handles `NULL`. To treat the kinds differently, use the single-kind methods (`dropnull`, `dropnan`, `dropinf`, `fillnull`, `fillnan`, `fillinf`) one after another.
-- Data whose type cannot hold `NaN` or an infinity (integers, booleans, text, timestamps, durations) is never affected: it has none to find, so it is reported as having none, kept whole, and left unchanged.
-- Statistics skip `NULL` cells and **do not** skip `NaN`: a `NaN` makes `sum()`, `mean()`, `min()`, `max()`, `median()` and `std()` of its column `NaN`, and `count()` counts it as a value. An infinity propagates the way arithmetic says it should (`sum` of a column holding `+inf` is `+inf`). Use `dropnan()` (or `dropinvalid()`) first when a statistic should ignore them.
-- Each member of the stack is processed independently, so one member's answer never depends on another's. In the examples the first registry is built from the six-row data and the second registry from clean data, which is why the second printed result differs.
-- A `Timeline`'s "not a time" (`NaT`) is a separate thing from `NaN`: it is asked about with `isnat`, never with this method.
-- Printing keeps the kinds apart: `head()`, `tail()` and `std::cout` show `NULL`, `NaN`, `inf` and `-inf`, and a PlussView window shows `NULL` on a red background and `NAN`, `INF` and `-INF` on a neutral one.
+### Example 5
+
+`tracks` names the tracks to look at: only `score` is tested.
+
+<!-- example: scribble/reference/axel/dropinvalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropinvalid({"score"}).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 2      | [3, 4]
+visits | Series | 2      | [10, NaN]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+`all` true removes a state only when every track looked at holds the value.
+
+<!-- example: scribble/reference/axel/dropinvalid_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropinvalid({}, true).registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track  | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score  | Series | 3      | [3, NaN, 4]
+visits | Series | 3      | [10, 20, NaN]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a track that is not there.
+
+<!-- example: scribble/reference/axel/dropinvalid_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  try {
+    std::cout << data.dropinvalid({"price"}).registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Axel::dropinvalid: unknown track 'price'
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/dropinvalid_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.dropinvalid().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::invalid`](invalid.md)
-- [`Axel::fillinvalid`](fillinvalid.md)
-- [`Axel::dropnull`](dropnull.md)
-- [`Axel::dropnan`](dropnan.md)
-- [`Axel::dropinf`](dropinf.md)
-- [`Registry::dropinvalid`](../registry/dropinvalid.md): the one-dimensional rule this type delegates to.
+- [`isnull`](isnull.md): a neighbour
+- [`isnan`](isnan.md): a neighbour
+- [`isinf`](isinf.md): a neighbour
+- [`invalid`](invalid.md): a neighbour
+- [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="dropinf.html">

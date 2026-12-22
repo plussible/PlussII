@@ -8,62 +8,181 @@
 ## Signature
 
 ```cpp
-Axel AxelCastAccessor::note() const
+pluss::scribble::Axel pluss::scribble::AxelCastAccessor::note() const
 ```
 
 ## What It Does
 
-Casts every bound field's values, in every registry frame, to
-`Note`-kind (text) and returns a new axel with those fields replaced.
-Applies [`RegistryCastAccessor::note`](../registry-cast/note.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Reads the values of every track as text.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, cast to
-    `Note`-kind; every unbound field unchanged.
+An `Axel` of text tracks.
 
-## Examples
+## Errors
 
-Example 1. Cast a `Series` field of integers to text.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Numbers as text.
+
+<!-- example: scribble/reference/axel_cast/note_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"id"}).cast().note();
-auto ids = out.registry(0).tracks("id");
-std::cout << std::get<pluss::Note>(ids.at(0)).at(0) << " " << std::get<pluss::Note>(ids.at(1)).at(0);
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  std::cout << data.cast().note().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-1 2
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score | Note  | 2      | [1, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Text stays text.
+
+<!-- example: scribble/reference/axel_cast/note_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"a", Slot(pluss::make_note({"1", "2.5"}))}}),
+      Registry({{"a", Slot(pluss::make_note({"4", "8"}))}}),
+  });
+  std::cout << data.cast().note().registry(0) << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Bound via [`Axel::cast()`](../axel/cast.md) — remember that entry
-  point binds *every* field of every frame it's called on, so scope it
-  with [`tracks(keys)`](../axel/tracks.md) first if you only want to
-  cast some fields.
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+a     | Note  | 2      | [1, 2.5]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+Times as text.
+
+<!-- example: scribble/reference/axel_cast/note_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z"}))}, {"score", Slot(pluss::make_series({1.0}))}}),
+  });
+  std::cout << data.cast().note().registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=2
+states=1
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Note  | 1      | [2024-01-31T09:15:30.000000000+00:00]
+score | Note  | 1      | [1]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_cast/note_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.cast().note().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "note: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+note: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelCastAccessor::series`](series.md): the inverse direction,
-  casting text fields to numeric.
-- [`Axel::cast`](../axel/cast.md): the entry point this accessor is
-  reached from.
-- [`RegistryCastAccessor::note`](../registry-cast/note.md): the
-  single-frame operation this method broadcasts.
+- [`series`](series.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
+  <a class="prev-link" href="duration.html">
+    <span class="label">Previous</span>
+    <span class="title">duration</span>
+  </a>
   <a class="next-link" href="series.html">
     <span class="label">Next</span>
     <span class="title">series</span>

@@ -1,0 +1,15 @@
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"word", Slot(pluss::make_note({"café", "Ho"}))}}),
+  });
+  std::cout << data.nt().length().registry(0) << "\n";
+  return 0;
+}

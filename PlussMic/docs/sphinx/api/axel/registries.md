@@ -8,57 +8,153 @@
 ## Signature
 
 ```cpp
-const std::vector<Registry>& Axel::registries() const
+const std::vector<pluss::scribble::Registry>& pluss::scribble::Axel::registries() const
 ```
 
 ## What It Does
 
-Returns a const reference to the full vector of `Registry` frames
-backing this `Axel`, in depth order.
+Gives all the registries of the stack, in depth order, as a vector. Use it to loop over the stack with ordinary C++.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`const std::vector<Registry>&`
-    Every registry frame, index `0` through `depth() - 1`.
+A `const std::vector<Registry>&` that stays valid while the axel is alive.
 
-## Examples
+## Errors
 
-Example 1. Read the frame count and the first frame's field list
-straight off the returned vector.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Loop over every registry.
+
+<!-- example: scribble/reference/axel/registries_1.cpp -->
 ```cpp
-auto axel = pluss::scribble::Axel({
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(1)})}}),
-    pluss::scribble::Registry({{"ids", pluss::scribble::Slot({pluss::make_series(2)})}}),
-});
-const auto& regs = axel.registries();
-std::cout << "count=" << regs.size() << " nfields0=" << regs[0].nfields();
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  for (const auto& registry : data.registries()) {
+    std::cout << registry.nfields() << " tracks, " << registry.nstate() << " states\n";
+  }
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-count=2 nfields0=1
+2 tracks, 3 states
+2 tracks, 3 states
+```
+<!-- /example -->
+
+### Example 2
+
+The count is the depth.
+
+<!-- example: scribble/reference/axel/registries_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  std::cout << data.registries().size() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- Returns a reference into the `Axel`'s own storage — no copy of the
-  vector or its registries happens until you copy an individual
-  `Registry` out of it (registries are themselves cheap, reference-counted
-  handles, same as `Axel` and `Slot`).
-- Requires `defined()` — an undefined handle throws
-  `"Axel: undefined handle"`.
+```text
+2
+```
+<!-- /example -->
+
+### Example 3
+
+An axel with no registries gives an empty vector.
+
+<!-- example: scribble/reference/axel/registries_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+
+int main() {
+  const auto data = Axel(std::vector<Registry>{});
+  std::cout << std::boolalpha << (data.registries().empty()) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+true
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel/registries_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.registries().size() << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "registries: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+registries: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`Axel::registry`](registry.md): fetch one frame by index, with
-  bounds checking and a clear out-of-range throw.
-- [`Axel::depth`](depth.md): the vector's size.
+- [`registry`](registry.md): one registry
+- [`map_registries`](map_registries.md): change every registry
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="nt.html">

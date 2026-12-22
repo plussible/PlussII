@@ -8,72 +8,180 @@
 ## Signature
 
 ```cpp
-Axel AxelFieldAxisAccessor::suffix(std::string_view token) const
+pluss::scribble::Axel pluss::scribble::AxelFieldAxisAccessor::suffix(std::string_view token) const
 ```
 
 ## What It Does
 
-Returns a new axel where every registry frame is narrowed to only the
-fields whose **name ends with** `token`. Applies
-[`RegistryFieldAxisAccessor::suffix`](../registry-fieldaxis/suffix.md)
-to every frame via [`Axel::map_registries`](../axel/map_registries.md).
+Keeps the tracks whose name ends with the text, in every registry.
 
 ## Parameters
 
-**token** (`std::string_view`)
-
-The suffix each surviving field name must end with.
+| Parameter | Meaning |
+|---|---|
+| `suffix` | The text a track name must end with. |
 
 ## Returns
 
-`Axel`
-    A new axel with every frame narrowed to fields whose name ends with
-    `token`.
+An `Axel` with the matching tracks.
 
-## Examples
+## Errors
 
-Example 1. Select every field name ending with `id`, in every frame.
+Raises `pluss::Error` when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Tracks that end with a word.
+
+<!-- example: scribble/reference/axel_fieldaxis/suffix_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({
-    {"id", pluss::scribble::Slot({pluss::make_series(1), pluss::make_series(2)})},
-    {"user_id", pluss::scribble::Slot({pluss::make_series(3), pluss::make_series(4)})},
-    {"city", pluss::scribble::Slot({pluss::make_note("Accra"), pluss::make_note("Tema")})},
-});
-auto axel = pluss::scribble::Axel({r0, r0});
+#include <pluss/pluss.h>
 
-auto out = axel.fieldaxis().suffix("id");
-for (const auto& key : out.registry(0).tracks()) std::cout << key << " ";
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score_a", Slot(pluss::make_series({1.0, 2.0}))}, {"score_b", Slot(pluss::make_series({3.0, 4.0}))}, {"Visits", Slot(pluss::make_series({5.0, 6.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.fieldaxis().suffix("_a").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-id user_id
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track   | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+score_a | Series | 2      | [1, 2]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+Tracks that end with a letter.
+
+<!-- example: scribble/reference/axel_fieldaxis/suffix_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score_a", Slot(pluss::make_series({1.0, 2.0}))}, {"score_b", Slot(pluss::make_series({3.0, 4.0}))}, {"Visits", Slot(pluss::make_series({5.0, 6.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.fieldaxis().suffix("y").registry(0) << "\n";
+  return 0;
+}
 ```
 
-`"id"` matches both `"id"` itself and `"user_id"`, since both end with
-`"id"`.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Note  | 2      | [Accra, Tema]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Anchored at the end of the name — this is not a substring search like
-  [`like()`](like.md); the match must reach exactly to the name's end.
-- Applied independently per frame — different frames can end up with
-  different resulting field sets if their schemas differ.
+### Example 3
+
+A suffix that fits no track keeps none.
+
+<!-- example: scribble/reference/axel_fieldaxis/suffix_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score_a", Slot(pluss::make_series({1.0, 2.0}))}, {"score_b", Slot(pluss::make_series({3.0, 4.0}))}, {"Visits", Slot(pluss::make_series({5.0, 6.0}))}, {"city", Slot(pluss::make_note({"Accra", "Tema"}))}}),
+  });
+  std::cout << data.fieldaxis().suffix("zzz").registry(0).nfields() << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+0
+```
+<!-- /example -->
+
+### Example 4
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_fieldaxis/suffix_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.fieldaxis().suffix("a").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "suffix: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+suffix: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelFieldAxisAccessor::prefix`](prefix.md): the mirror-image,
-  start-anchored search.
-- [`AxelFieldAxisAccessor::like`](like.md): the unanchored substring
-  search.
-- [`RegistryFieldAxisAccessor::suffix`](../registry-fieldaxis/suffix.md):
-  the single-frame operation this method broadcasts.
+- [`like`](like.md): a neighbour
+- [`match`](match.md): a neighbour
+- [`prefix`](prefix.md): a neighbour
+- [`series`](series.md): a neighbour
+- [`note`](note.md): a neighbour
+- [`timeline`](timeline.md): a neighbour
+- [`duration`](duration.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="series.html">
     <span class="label">Previous</span>
     <span class="title">series</span>
+  </a>
+  <a class="next-link" href="timeline.html">
+    <span class="label">Next</span>
+    <span class="title">timeline</span>
   </a>
 </div>

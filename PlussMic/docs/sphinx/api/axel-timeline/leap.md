@@ -8,95 +8,205 @@
 ## Signature
 
 ```cpp
-Axel AxelTimelineAccessor::leap() const
+pluss::scribble::Axel pluss::scribble::AxelTimelineAccessor::leap() const
 ```
 
 ## What It Does
 
-Flags whether each bound field's timestamp's calendar year is a leap
-year, in every registry frame, replacing each `Timeline` field with a
-`Bool` `Series` field. Applies
-[`RegistryTimelineAccessor::leap`](../registry-timeline/leap.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-```{important} Reflects the row's YEAR, not whether the date is February 29th
-`leap()` answers "is this row's *year* a leap year," not "is this row
-February 29th." Any row dated anywhere in 2024 flags `true`, since 2024
-as a whole is a leap year — see Example 1, where a January date and a
-February-29th date both flag `true` for the same reason.
-```
+Flags the timestamps whose calendar year is a leap year.
 
 ## Parameters
 
-`None`
+None.
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Bool` `Series` field: `true` when the row's calendar year is a
-    leap year, `false` otherwise.
+An `Axel` of true and false.
 
-## Examples
+## Errors
 
-Example 1. Two timestamps from the same leap year both flag `true`,
-even though only one falls on February 29th.
+Raises `pluss::Error` when a track of the axel is not a timeline, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+Apply it to two dates.
+
+<!-- example: scribble/reference/axel_timeline/leap_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-01-31T09:15:30Z"), pluss::make_timeline("2024-02-29T23:45:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().leap();
-auto ts = out.registry(0).tracks("ts");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().leap().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true true
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [true, true]
+========================================================================================================================
 ```
+<!-- /example -->
 
-Example 2. A 2024 timestamp flags `true`; a 2023 timestamp flags
-`false`, since 2023 isn't a leap year.
+### Example 2
 
+A missing timestamp gives a missing result.
+
+<!-- example: scribble/reference/axel_timeline/leap_2.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"ts", pluss::scribble::Slot({pluss::make_timeline("2024-07-06T14:00:00Z"), pluss::make_timeline("2023-03-01T00:00:00Z")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"ts"}).tl().leap();
-auto ts = out.registry(0).tracks("ts");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(ts.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(ts.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}), pluss::make_series({true, false}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().leap().registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false
+========================================================================================================================
+scribble::Registry  tracks=1
+states=2
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+when  | Series | 2      | [true, NULL]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 3
+
+The depth and the tracks are kept.
+
+<!-- example: scribble/reference/axel_timeline/leap_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}}),
+      Registry({{"when", Slot(pluss::make_timeline({"2025-03-01T00:00:00Z", "2025-12-31T12:00:00Z"}))}}),
+  });
+  std::cout << data.tl().leap().depth() << "\n";
+  return 0;
+}
 ```
 
-## Notes
+Output
 
-- See the important callout above — reflects the row's year, not its
-  exact date.
-- Reads local calendar fields relative to whatever timezone the field's
-  `Timeline` currently carries (`"UTC"` unless changed via
-  [`tz()`](tz.md)/[`localize()`](localize.md)).
-- Requires every bound field, in every frame, to be `Timeline`-kind — a
-  non-`Timeline` field throws `"Slot::tl: slot kind must be Timeline"`.
+```text
+2
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not a timeline.
+
+<!-- example: scribble/reference/axel_timeline/leap_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"when", Slot(pluss::make_timeline({"2024-01-31T09:15:30Z", "2024-02-29T23:45:00Z"}))}, {"score", Slot(pluss::make_series({1.0, 2.0}))}}),
+  });
+  try {
+    std::cout << data.tl().leap().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "leap: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+leap: Axel::tl: slot kind must be Timeline
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_timeline/leap_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.tl().leap().registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "leap: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+leap: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelTimelineAccessor::month_end`](month_end.md): where leap-year
-  status actually changes February's last valid day.
-- [`AxelTimelineAccessor::yearday`](yearday.md): where leap years shift
-  every day-of-year number from March onward.
-- [`Axel::tl`](../axel/tl.md): the entry point this accessor is reached
-  from.
+- [`isnat`](isnat.md): a neighbour
+- [`valid`](valid.md): a neighbour
+- [`year`](year.md): a neighbour
+- [`month`](month.md): a neighbour
+- [`day`](day.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="iso.html">

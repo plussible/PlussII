@@ -8,82 +8,212 @@
 ## Signature
 
 ```cpp
-Axel AxelNoteAccessor::fullmatch(std::string_view pattern) const
+pluss::scribble::Axel pluss::scribble::AxelNoteAccessor::fullmatch(std::string_view pattern) const
 ```
 
 ## What It Does
 
-Tests whether each bound field's *entire* text matches `pattern` as a
-regular expression, in every registry frame, replacing each `Note`
-field with a `Bool` `Series` field. Applies
-[`RegistryNoteAccessor::fullmatch`](../registry-note/fullmatch.md) to
-every frame via [`Axel::map_registries`](../axel/map_registries.md).
-
-Unlike [`matches()`](matches.md), there's no `full` toggle here —
-`fullmatch()` always anchors the pattern to both ends of the text
-(`std::regex_match` semantics), so a partial match anywhere in the
-middle is not enough.
+Tells, for every text, whether a regular expression matches the whole text. It is the same as `matches` with `full` true.
 
 ## Parameters
 
-**pattern** (`std::string_view`)
-
-A regular expression the entire value must match, start to end.
+| Parameter | Meaning |
+|---|---|
+| `pattern` | A regular expression. |
 
 ## Returns
 
-`Axel`
-    A new axel with every bound field, in every frame, replaced by a
-    `Bool` `Series` field; every unbound field unchanged.
+An `Axel` of true and false.
 
-## Examples
+## Errors
 
-Example 1. A code pattern that matches one value fully and not the
-other.
+Raises `pluss::Error` when a track is not text, and when the axel was declared without a value.
 
+## Practical Examples
+
+### Example 1
+
+The whole text matches.
+
+<!-- example: scribble/reference/axel_note/fullmatch_1.cpp -->
 ```cpp
-auto r0 = pluss::scribble::Registry({{"code", pluss::scribble::Slot({pluss::make_note("AB-123"), pluss::make_note("99XY")})}});
-auto axel = pluss::scribble::Axel({r0});
+#include <pluss/pluss.h>
 
-auto out = axel.tracks({"code"}).nt().fullmatch("[A-Z]{2}-[0-9]{3}");
-auto code = out.registry(0).tracks("code");
-std::cout << std::boolalpha
-          << std::get<pluss::Series>(code.at(0)).host<bool>()[0] << " "
-          << std::get<pluss::Series>(code.at(1)).host<bool>()[0];
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().fullmatch("T.*").registry(0) << "\n";
+  return 0;
+}
 ```
 
-### Output
+Output
 
 ```text
-true false
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [false, true, false]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 2
+
+A part is not enough.
+
+<!-- example: scribble/reference/axel_note/fullmatch_2.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().fullmatch("em").registry(0) << "\n";
+  return 0;
+}
 ```
 
-`"AB-123"` matches the pattern across its entire length; `"99XY"`
-doesn't match the shape at all, so it's `false` — not partially `true`,
-since `fullmatch()` requires the whole string.
+Output
 
-## Notes
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [false, false, false]
+========================================================================================================================
+```
+<!-- /example -->
 
-- Always anchored to both ends of the value — contrast
-  [`matches(pattern)`](matches.md) (unanchored, "contains" semantics by
-  default) and [`matches(pattern, true)`](matches.md) (which reaches
-  the same full-match behavior via its `full` parameter).
-- There's no `TextOptions` overload here — no `case_sensitive` or
-  `limit` control; use inline regex flags (e.g. `(?i)`) in `pattern` if
-  case-insensitivity is needed.
-- Changes each bound field's kind from `Note` to `Series` (`Bool`).
-- Requires every bound field, in every frame, to be `Note`-kind — a
-  non-`Note` field throws `"Slot::nt: slot kind must be Note"`.
+### Example 3
+
+Alternatives.
+
+<!-- example: scribble/reference/axel_note/fullmatch_3.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"city", Slot(pluss::make_note({"Accra", "Tema", "Ho"}))}}),
+  });
+  std::cout << data.nt().fullmatch("Ho|Tema").registry(0) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+scribble::Registry  tracks=1
+states=3
+------------------------------------------------------------------------------------------------------------------------
+track | ptype  | states | preview
+------------------------------------------------------------------------------------------------------------------------
+city  | Series | 3      | [false, true, true]
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 4
+
+An error: a track that is not text.
+
+<!-- example: scribble/reference/axel_note/fullmatch_4.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+using pluss::scribble::Registry;
+using pluss::scribble::Slot;
+
+int main() {
+  const auto data = Axel({
+      Registry({{"score", Slot(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Slot(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Registry({{"score", Slot(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Slot(pluss::make_series({40.0, 50.0, 60.0}))}}),
+  });
+  try {
+    std::cout << data.nt().fullmatch("a").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fullmatch: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fullmatch: Axel::nt: slot kind must be Note
+```
+<!-- /example -->
+
+### Example 5
+
+An error: an axel declared without a value cannot be used.
+
+<!-- example: scribble/reference/axel_note/fullmatch_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::scribble::Axel;
+
+int main() {
+  const Axel data;
+  try {
+    std::cout << data.nt().fullmatch("a").registry(0) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "fullmatch: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+fullmatch: Axel: undefined handle. It has no value: it was declared without one, or its value was moved to another variable. Give it a value (from a constructor or a function that returns one) before using it.
+```
+<!-- /example -->
 
 ## See Also
 
-- [`AxelNoteAccessor::matches`](matches.md): the more flexible sibling,
-  toggling between "contains" and "full match" via its `full`
-  parameter.
-- [`AxelNoteAccessor::has`](has.md): substring/pattern presence, not a
-  whole-value shape check.
-- [`Axel::nt`](../axel/nt.md): the entry point this accessor is reached
-  from.
+- [`strip`](strip.md): a neighbour
+- [`lstrip`](lstrip.md): a neighbour
+- [`rstrip`](rstrip.md): a neighbour
+- [`lower`](lower.md): a neighbour
+- [`upper`](upper.md): a neighbour
 
 <div class="pluss-inline-prev-next">
   <a class="prev-link" href="ends.html">
