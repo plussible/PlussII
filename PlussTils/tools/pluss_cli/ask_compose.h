@@ -219,6 +219,124 @@ inline std::optional<std::pair<std::string, std::string>> linear_system(const st
   return std::make_pair(rows, rhs);
 }
 
+// The slot grammar: a request is the data it names (lists, numbers) plus words, and a rule lists the words that make up its
+// operation. A rule matches when every word of the request is accounted for by the rule's phrases, by its choices (such as
+// ascending or descending), or by the small set of words that only frame a request. The order of the words does not matter,
+// and one word the rule does not know declines the request, so a rule never answers a question it has not fully read.
+struct BagHit { std::vector<std::string> numbers, files, columns; std::map<std::string, std::string> chosen; };
+
+inline std::optional<BagHit> bag_match(const Json& bag, const std::string& text, std::size_t lists, std::size_t matrices, bool points) {
+  static const std::string num = R"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)";
+  static const std::regex number("^" + num + "$");
+  const auto wanted = [&](const char* field) -> std::size_t { const Json* f = bag.get(field); return f ? static_cast<std::size_t>(std::strtoul(f->scalar.c_str(), nullptr, 10)) : 0; };
+  if (wanted("lists") != lists || wanted("matrices") != matrices || (wanted("points") != 0) != points) return std::nullopt;
+  const bool integers = bag.get("integers") && bag.get("integers")->scalar == "true";
+  // tokens: words, the placeholders #l #m #p, numbers
+  std::vector<std::string> tokens, original;
+  {
+    std::string word;
+    const auto flush = [&] {
+      while (!word.empty() && (word.back() == '.' || word.back() == '-' || word.back() == '+' || word.back() == '\'')) word.pop_back();
+      std::string low;
+      for (unsigned char ch : word) low += static_cast<char>(std::tolower(ch));
+      if (!word.empty() && word != "-" && word != "+" && low != "the" && low != "a" && low != "an") { tokens.push_back(low); original.push_back(word); }
+      word.clear();
+    };
+    for (std::size_t i = 0; i < text.size(); ++i) {
+      const unsigned char c = static_cast<unsigned char>(text[i]);
+      if (c == '#' && i + 1 < text.size()) { flush(); tokens.push_back(text.substr(i, 2)); ++i; }
+      else if (std::isalnum(c) || c == '_' || c == '.' || c == '/' || c == '\'' || ((c == '-' || c == '+') && (word.empty() || !std::isalpha(static_cast<unsigned char>(word.back()))))) word += static_cast<char>(c);
+      else flush();
+    }
+    flush();
+  }
+  static const std::set<std::string> framing = {"the", "a", "an", "of", "in", "on", "to", "for", "from", "is", "are", "was", "were", "be", "what", "what's", "whats", "which", "that", "this", "these", "those", "it", "its", "me", "my", "please", "can", "could", "would", "you", "i", "give", "show", "tell", "compute", "calculate", "find", "get", "print", "return", "write", "make", "create", "program", "code", "script", "do", "does", "and", "then", "with", "using", "by", "as", "list", "array", "vector", "series", "values", "value", "numbers", "number", "elements", "element", "entries", "entry", "items", "item", "each", "every", "all", "data", "given"};
+  std::vector<bool> covered(tokens.size(), false);
+  std::vector<std::string> numbers;
+  for (std::size_t i = 0; i < tokens.size(); ++i) {
+    if (tokens[i][0] == '#' || std::regex_match(tokens[i], number)) covered[i] = true;
+    if (tokens[i][0] != '#' && std::regex_match(tokens[i], number)) {
+      std::string got = tokens[i];
+      if (integers) { if (got.find_first_of(".eE") != std::string::npos || got[0] == '-' || got[0] == '+') return std::nullopt; }
+      else if (got.find('.') == std::string::npos && got.find_first_of("eE") == std::string::npos) got += ".0";
+      numbers.push_back(got);
+    }
+  }
+  if (numbers.size() != wanted("numbers")) return std::nullopt;
+  std::vector<std::string> files;
+  for (std::size_t i = 0; i < tokens.size(); ++i)
+    if (tokens[i].size() > 4 && tokens[i].compare(tokens[i].size() - 4, 4, ".csv") == 0) { files.push_back(original[i]); covered[i] = true; }
+  if (files.size() != wanted("files")) return std::nullopt;
+  const auto phrase_at = [&](const std::string& phrase, std::size_t start) {
+    std::stringstream words(phrase);
+    std::string w;
+    std::size_t at = start;
+    while (words >> w) { if (w == "the" || w == "a" || w == "an") continue; if (at >= tokens.size() || tokens[at] != w) return std::size_t{0}; ++at; }
+    return at - start;
+  };
+  const auto find_phrase = [&](const std::string& phrase) {  // marks every place the phrase stands and says whether it stands anywhere
+    bool any = false;
+    for (std::size_t i = 0; i < tokens.size(); ++i)
+      if (const auto n = phrase_at(phrase, i)) { any = true; for (std::size_t k = 0; k < n; ++k) covered[i + k] = true; }
+    return any;
+  };
+  if (const Json* required = bag.get("required"))
+    for (const Json& group : required->array) {
+      bool met = false;
+      for (const Json& phrase : group.array) met |= find_phrase(phrase.text());
+      if (!met) return std::nullopt;
+    }
+  BagHit hit;
+  hit.numbers = numbers;
+  if (const Json* choices = bag.get("choices"))
+    for (const auto& [name, spec] : choices->object) {
+      std::string picked;
+      if (const Json* values = spec.get("values"))
+        for (const auto& [code, phrases] : values->object) {
+          bool here = false;
+          for (const Json& phrase : phrases.array) here |= find_phrase(phrase.text());
+          if (here) { if (!picked.empty() && picked != code) return std::nullopt; picked = code; }
+        }
+      if (picked.empty()) picked = value(spec, "default");
+      if (picked.empty()) return std::nullopt;
+      hit.chosen[name] = picked;
+    }
+  if (const Json* accepted = bag.get("accepted"))
+    for (const Json& phrase : accepted->array) find_phrase(phrase.text());
+  hit.files = files;
+  std::vector<std::size_t> key_at;  // the word after "per", "by", "for each": the column the rows are grouped by
+  if (const Json* markers = bag.get("key_after"))
+    for (const Json& marker : markers->array) {
+      std::stringstream words(marker.text());
+      std::string w;
+      std::vector<std::string> parts;
+      while (words >> w) parts.push_back(w);
+      for (std::size_t i = 0; i + parts.size() < tokens.size(); ++i) {
+        bool here = true;
+        for (std::size_t k = 0; k < parts.size() && here; ++k) here = tokens[i + k] == parts[k];
+        if (!here) continue;
+        for (std::size_t k = 0; k < parts.size(); ++k) covered[i + k] = true;
+        key_at.push_back(i + parts.size());
+      }
+    }
+  std::vector<std::string> leftover;
+  std::string key;
+  for (std::size_t i = 0; i < tokens.size(); ++i) {
+    if (covered[i] && std::find(key_at.begin(), key_at.end(), i) == key_at.end()) continue;
+    if (!framing.count(tokens[i]) || std::find(key_at.begin(), key_at.end(), i) != key_at.end()) {
+      if (tokens[i][0] == '#') continue;
+      if (std::find(key_at.begin(), key_at.end(), i) != key_at.end()) { if (!key.empty()) return std::nullopt; key = original[i]; }
+      else leftover.push_back(original[i]);
+    }
+  }
+  if (bag.get("key_required") && bag.get("key_required")->scalar == "true" && key.empty()) return std::nullopt;
+  if (!key.empty()) leftover.push_back(key);
+  if (leftover.size() != wanted("columns")) return std::nullopt;
+  for (const auto& name : leftover) if (!std::isalpha(static_cast<unsigned char>(name[0])) && name[0] != '_') return std::nullopt;
+  hit.columns = leftover;
+  return hit;
+}
+
 // Whole-sentence Series requests (sort, differences, dot product, solve a linear system, ...): series_patterns.json holds, for
 // each, the words it is recognised by and the lines it writes. A request that does not match one of them completely is left to
 // the chain composer.
@@ -305,40 +423,50 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
       R"((?:(?:please |can you |could you )?(?:(?:write|make|create) (?:me )?(?:a )?(?:program|code|script)(?: that| to)? )?)"
       R"((?:(?:compute|calculate|find|show|print|give|get|return|do)(?:s|es)?(?: me)? )?(?:the )?)?)";
   for (const Json& rule : rules->array) {
-    const std::string match = value(rule, "match");
-    std::vector<char> kinds;
-    std::string expression;
-    for (std::size_t i = 0; i < match.size(); ++i) {
-      if (match[i] == '#' && i + 1 < match.size() && std::string("nies").find(match[i + 1]) != std::string::npos) {
-        const char kind = match[++i];
-        kinds.push_back(kind);
-        expression += kind == 'n' ? "(" + num + ")" : kind == 'i' ? R"(([0-9]+))" : kind == 's' ? R"((.+))" : R"(([a-z0-9_+\-*/^(). ]+?))";
-      } else expression += match[i];
-    }
-    std::smatch found;
-    try {
-      if (!std::regex_match(text, found, std::regex(lead + "(?:" + expression + ")(?: please)?"))) continue;
-    } catch (const std::regex_error&) { continue; }
-    const auto count = [&](const char* word) { std::size_t n = 0; for (std::size_t at = 0; (at = match.find(word, at)) != std::string::npos; at += 2) ++n; return n; };
-    if (!rule.get("lists") || rule.get("lists")->scalar != std::to_string(lists.size()) || matrices.size() != count("#m") || (!xs.empty()) != (count("#p") != 0)) continue;
+    const Json* bag = rule.get("bag");
     std::vector<std::string> numbers, formulas;
     std::string right_hand;
+    std::map<std::string, std::string> chosen;
     bool good = true;
-    const std::string variable = value(rule, "variable").empty() ? "x" : value(rule, "variable");
-    for (std::size_t k = 0; k < kinds.size() && good; ++k) {
-      if (!found[k + 1].matched) continue;  // the other side of an alternative
-      std::string got = found[k + 1].str();
-      if (kinds[k] == 's') {
-        const auto system = linear_system(got);
-        if (!system) good = false; else { matrices.push_back(system->first); right_hand = system->second; }
-      } else if (kinds[k] == 'e') {
-        while (!got.empty() && got.back() == ' ') got.pop_back();
-        const auto code = FormulaText(got, variable).code();
-        if (!code) good = false; else formulas.push_back(*code);
-      } else {
-        if (kinds[k] == 'n' && got.find('.') == std::string::npos && got.find_first_of("eE") == std::string::npos) got += ".0";
-        numbers.push_back(got);
+    if (bag) {
+      const auto hit = bag_match(*bag, text, lists.size(), matrices.size(), !xs.empty());
+      if (!hit) continue;
+      numbers = hit->numbers;
+      chosen = hit->chosen;
+    } else {
+      const std::string match = value(rule, "match");
+      std::vector<char> kinds;
+      std::string expression;
+      for (std::size_t i = 0; i < match.size(); ++i) {
+        if (match[i] == '#' && i + 1 < match.size() && std::string("nies").find(match[i + 1]) != std::string::npos) {
+          const char kind = match[++i];
+          kinds.push_back(kind);
+          expression += kind == 'n' ? "(" + num + ")" : kind == 'i' ? R"(([0-9]+))" : kind == 's' ? R"((.+))" : R"(([a-z0-9_+\-*/^(). ]+?))";
+        } else expression += match[i];
       }
+      std::smatch found;
+      try {
+        if (!std::regex_match(text, found, std::regex(lead + "(?:" + expression + ")(?: please)?"))) continue;
+      } catch (const std::regex_error&) { continue; }
+      const auto count = [&](const char* word) { std::size_t n = 0; for (std::size_t at = 0; (at = match.find(word, at)) != std::string::npos; at += 2) ++n; return n; };
+      if (!rule.get("lists") || rule.get("lists")->scalar != std::to_string(lists.size()) || matrices.size() != count("#m") || (!xs.empty()) != (count("#p") != 0)) continue;
+      const std::string variable = value(rule, "variable").empty() ? "x" : value(rule, "variable");
+      for (std::size_t k = 0; k < kinds.size() && good; ++k) {
+        if (!found[k + 1].matched) continue;  // the other side of an alternative
+        std::string got = found[k + 1].str();
+        if (kinds[k] == 's') {
+          const auto system = linear_system(got);
+          if (!system) good = false; else { matrices.push_back(system->first); right_hand = system->second; }
+        } else if (kinds[k] == 'e') {
+          while (!got.empty() && got.back() == ' ') got.pop_back();
+          const auto code = FormulaText(got, variable).code();
+          if (!code) good = false; else formulas.push_back(*code);
+        } else {
+          if (kinds[k] == 'n' && got.find('.') == std::string::npos && got.find_first_of("eE") == std::string::npos) got += ".0";
+          numbers.push_back(got);
+        }
+      }
+
     }
     if (!good) continue;
     const Json* uses = rule.get("uses");
@@ -362,6 +490,7 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
       for (std::size_t i = 0; i < numbers.size(); ++i) swap_in(text_line, "{n" + std::to_string(i + 1) + "}", numbers[i]);
       for (std::size_t i = 0; i < formulas.size(); ++i) swap_in(text_line, "{e" + std::to_string(i + 1) + "}", formulas[i]);
       for (std::size_t i = 0; i < matrices.size(); ++i) swap_in(text_line, "{m" + std::to_string(i + 1) + "}", matrices[i]);
+      for (const auto& [name, code_text] : chosen) swap_in(text_line, "{" + name + "}", code_text);
       swap_in(text_line, "{px}", xs); swap_in(text_line, "{py}", ys); swap_in(text_line, "{b1}", right_hand);
       code << "  " << text_line << "\n";
     }
@@ -552,6 +681,20 @@ inline std::optional<Program> compose_series(const fs::path& prefix, const Searc
   for (unsigned char ch : question) lowered += static_cast<char>(std::tolower(ch));
   static const std::regex position(R"(\b(?:where (?:is|are)|which (?:index|position|element|entry)|what (?:index|position)|at which|position of|index of|indices of|indexes of)\b)");
   if (std::regex_search(lowered, position) && program->code.find("arg") == std::string::npos) return std::nullopt;
+  // A yes-or-no question is not answered with a result, and a number the request gives outside its lists has to be in the program.
+  static const std::regex yes_no(R"(^\s*(?:is|are|does|do|did|has|have)\b)");
+  if (std::regex_search(lowered, yes_no)) return std::nullopt;
+  std::string outside;
+  for (std::size_t at = 0, depth = 0; at < lowered.size(); ++at) {
+    if (lowered[at] == '[') ++depth;
+    else if (lowered[at] == ']' && depth) --depth;
+    else if (!depth) outside += lowered[at];
+  }
+  static const std::regex digits(R"((^|[^a-z0-9_.])([0-9]+(?:\.[0-9]+)?)(?![a-z0-9_]))");
+  for (auto it = std::sregex_iterator(outside.begin(), outside.end(), digits); it != std::sregex_iterator(); ++it) {
+    const std::string written = (*it)[2].str();
+    if (program->code.find(written) == std::string::npos && program->code.find(written + ".0") == std::string::npos) return std::nullopt;
+  }
   return program;
 }
 
@@ -569,29 +712,42 @@ inline std::optional<Program> compose_dataframe_pattern(const fs::path& prefix, 
       R"((?:(?:please |can you |could you )?(?:(?:write|make|create) (?:me )?(?:a )?(?:program|code|script)(?: that| to)? )?)"
       R"((?:(?:compute|calculate|find|show|print|give|get|return|do)(?:s|es)?(?: me)? )?)?)";
   for (const Json& rule : rules->array) {
-    // the captured groups follow the order the tokens appear in the pattern
-    const std::string match = value(rule, "match");
-    std::vector<char> kinds;
-    std::string expression;
-    for (std::size_t i = 0; i < match.size(); ++i) {
-      if (match[i] == '#' && i + 1 < match.size() && std::string("fcni").find(match[i + 1]) != std::string::npos) {
-        const char kind = match[++i];
-        kinds.push_back(kind);
-        expression += kind == 'f' ? R"(([A-Za-z0-9_./-]+\.csv))" : kind == 'c' ? R"(([A-Za-z_]\w*))"
-                      : kind == 'n' ? R"(([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)))" : R"(([0-9]+))";
-      } else expression += match[i];
-    }
-    std::smatch found;
-    try {
-      if (!std::regex_match(question, found, std::regex(lead + "(?:" + expression + ")(?: please)?", std::regex::icase))) continue;
-    } catch (const std::regex_error&) { continue; }
     std::map<std::string, std::string> fill;
-    std::map<char, int> seen;
-    for (std::size_t k = 0; k < kinds.size(); ++k) {
-      const std::string name = std::string(1, kinds[k] == 'i' ? 'n' : kinds[k]) + std::to_string(++seen[kinds[k] == 'i' ? 'n' : kinds[k]]);
-      const std::string got = found[k + 1].matched ? found[k + 1].str() : std::string{};
-      fill[name] = got.empty() ? std::string{} : (kinds[k] == 'n' || kinds[k] == 'i') ? got : cpp_quote(got);
-      if (kinds[k] == 'c') fill["C" + name.substr(1)] = got;  // {C1}: the name as written, for text that is already inside quotes
+    if (const Json* bag = rule.get("bag")) {
+      const auto hit = bag_match(*bag, question, 0, 0, false);
+      if (!hit) continue;
+      for (std::size_t n = 0; n < hit->files.size(); ++n) fill["f" + std::to_string(n + 1)] = cpp_quote(hit->files[n]);
+      for (std::size_t n = 0; n < hit->columns.size(); ++n) {
+        fill["c" + std::to_string(n + 1)] = cpp_quote(hit->columns[n]);
+        fill["C" + std::to_string(n + 1)] = hit->columns[n];
+      }
+      for (std::size_t n = 0; n < hit->numbers.size(); ++n) fill["n" + std::to_string(n + 1)] = hit->numbers[n];
+      for (const auto& [name, code_text] : hit->chosen) fill[name] = code_text;
+    } else {
+      // the captured groups follow the order the tokens appear in the pattern
+      const std::string match = value(rule, "match");
+      std::vector<char> kinds;
+      std::string expression;
+      for (std::size_t i = 0; i < match.size(); ++i) {
+        if (match[i] == '#' && i + 1 < match.size() && std::string("fcni").find(match[i + 1]) != std::string::npos) {
+          const char kind = match[++i];
+          kinds.push_back(kind);
+          expression += kind == 'f' ? R"(([A-Za-z0-9_./-]+\.csv))" : kind == 'c' ? R"(([A-Za-z_]\w*))"
+                        : kind == 'n' ? R"(([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)))" : R"(([0-9]+))";
+        } else expression += match[i];
+      }
+      std::smatch found;
+      try {
+        if (!std::regex_match(question, found, std::regex(lead + "(?:" + expression + ")(?: please)?", std::regex::icase))) continue;
+      } catch (const std::regex_error&) { continue; }
+      std::map<char, int> seen;
+      for (std::size_t k = 0; k < kinds.size(); ++k) {
+        const std::string name = std::string(1, kinds[k] == 'i' ? 'n' : kinds[k]) + std::to_string(++seen[kinds[k] == 'i' ? 'n' : kinds[k]]);
+        const std::string got = found[k + 1].matched ? found[k + 1].str() : std::string{};
+        fill[name] = got.empty() ? std::string{} : (kinds[k] == 'n' || kinds[k] == 'i') ? got : cpp_quote(got);
+        if (kinds[k] == 'c') fill["C" + name.substr(1)] = got;  // {C1}: the name as written, for text that is already inside quotes
+      }
+
     }
     if (const Json* defaults = rule.get("defaults"))
       for (const auto& [name, text] : defaults->object) if (fill[name].empty()) fill[name] = cpp_quote(text.text());

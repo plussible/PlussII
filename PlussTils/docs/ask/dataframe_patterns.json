@@ -1205,6 +1205,1984 @@
      "signature": "DataFrameView DataFrame::head(std::int64_t n = 5, bool render = false)"
     }
    ]
+  },
+  {
+   "rule": "bag_load",
+   "bag": {
+    "files": 1,
+    "required": [
+     [
+      "load",
+      "read",
+      "open",
+      "show",
+      "print",
+      "display",
+      "list"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data"
+    ]
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    }
+   ]
+  },
+  {
+   "rule": "bag_head_n",
+   "bag": {
+    "files": 1,
+    "numbers": 1,
+    "integers": true,
+    "required": [
+     [
+      "first",
+      "top",
+      "head",
+      "leading",
+      "initial"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data"
+    ]
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.head({n1}) << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/head",
+     "signature": "DataFrameView DataFrame::head(std::int64_t n = 5, bool render = false)"
+    }
+   ]
+  },
+  {
+   "rule": "bag_head",
+   "bag": {
+    "files": 1,
+    "required": [
+     [
+      "first",
+      "top",
+      "head",
+      "leading",
+      "initial"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data"
+    ]
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.head() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/head",
+     "signature": "DataFrameView DataFrame::head(std::int64_t n = 5, bool render = false)"
+    }
+   ]
+  },
+  {
+   "rule": "bag_column_stat",
+   "bag": {
+    "files": 1,
+    "columns": 1,
+    "required": [
+     [
+      "mean",
+      "average",
+      "avg",
+      "arithmetic mean",
+      "sum",
+      "total",
+      "add up",
+      "max",
+      "maximum",
+      "largest",
+      "biggest",
+      "highest",
+      "peak",
+      "top",
+      "min",
+      "minimum",
+      "smallest",
+      "lowest",
+      "least",
+      "median",
+      "middle value",
+      "standard deviation",
+      "std",
+      "stdev",
+      "spread",
+      "variance",
+      "var"
+     ]
+    ],
+    "choices": {
+     "op": {
+      "values": {
+       "mean": [
+        "mean",
+        "average",
+        "avg",
+        "arithmetic mean"
+       ],
+       "sum": [
+        "sum",
+        "total",
+        "add up"
+       ],
+       "max": [
+        "max",
+        "maximum",
+        "largest",
+        "biggest",
+        "highest",
+        "peak",
+        "top"
+       ],
+       "min": [
+        "min",
+        "minimum",
+        "smallest",
+        "lowest",
+        "least"
+       ],
+       "median": [
+        "median",
+        "middle value"
+       ],
+       "std": [
+        "standard deviation",
+        "std",
+        "stdev",
+        "spread"
+       ],
+       "var": [
+        "variance",
+        "var"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "of",
+     "for",
+     "the",
+     "value",
+     "values"
+    ]
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "std::cout << data.features({c1}).{op}() << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "Shelf DataFrame::features(std::string_view name) const"
+    },
+    {
+     "slug": "mic/api/shelf/mean",
+     "signature": "ShelfValue Shelf::mean() const"
+    },
+    {
+     "slug": "mic/api/shelf/sum",
+     "signature": "ShelfValue Shelf::sum() const"
+    },
+    {
+     "slug": "mic/api/shelf/max",
+     "signature": "ShelfValue Shelf::max() const"
+    },
+    {
+     "slug": "mic/api/shelf/min",
+     "signature": "ShelfValue Shelf::min() const"
+    },
+    {
+     "slug": "mic/api/shelf/median",
+     "signature": "ShelfValue Shelf::median() const"
+    },
+    {
+     "slug": "mic/api/shelf/std",
+     "signature": "ShelfValue Shelf::std(bool unbiased = true) const"
+    },
+    {
+     "slug": "mic/api/shelf/var",
+     "signature": "ShelfValue Shelf::var(bool unbiased = true) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_group_stat",
+   "bag": {
+    "files": 1,
+    "columns": 2,
+    "key_after": [
+     "per",
+     "by",
+     "for each",
+     "for every",
+     "grouped by",
+     "group by",
+     "each",
+     "every",
+     "across"
+    ],
+    "required": [
+     [
+      "sum",
+      "total",
+      "add up",
+      "mean",
+      "average",
+      "avg",
+      "max",
+      "maximum",
+      "largest",
+      "highest",
+      "min",
+      "minimum",
+      "smallest",
+      "lowest"
+     ]
+    ],
+    "choices": {
+     "op": {
+      "values": {
+       "sum": [
+        "sum",
+        "total",
+        "add up"
+       ],
+       "mean": [
+        "mean",
+        "average",
+        "avg"
+       ],
+       "max": [
+        "max",
+        "maximum",
+        "largest",
+        "highest"
+       ],
+       "min": [
+        "min",
+        "minimum",
+        "smallest",
+        "lowest"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "of",
+     "for",
+     "the",
+     "group",
+     "grouped"
+    ],
+    "key_required": true
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto grouped = data.group().by({{c2}}).{op}({c1});",
+    "std::cout << grouped << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/group",
+     "signature": "DataFrameGroupBuilder DataFrame::group() const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/by",
+     "signature": "DataFrameGrouped DataFrameGroupBuilder::by(std::initializer_list<std::string_view> keys) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/sum",
+     "signature": "DataFrame DataFrameGrouped::sum(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/mean",
+     "signature": "DataFrame DataFrameGrouped::mean(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/max",
+     "signature": "DataFrame DataFrameGrouped::max(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/min",
+     "signature": "DataFrame DataFrameGrouped::min(std::string_view feature) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_group_count",
+   "bag": {
+    "files": 1,
+    "columns": 1,
+    "key_after": [
+     "per",
+     "by",
+     "for each",
+     "for every",
+     "grouped by",
+     "group by",
+     "each",
+     "every",
+     "across"
+    ],
+    "required": [
+     [
+      "count",
+      "number of",
+      "how many",
+      "count of",
+      "counts"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "orders",
+     "records",
+     "entries",
+     "items",
+     "there",
+     "are",
+     "group",
+     "grouped"
+    ],
+    "key_required": true
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto grouped = data.group().by({{c1}}).count();",
+    "std::cout << grouped << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/group",
+     "signature": "DataFrameGroupBuilder DataFrame::group() const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/by",
+     "signature": "DataFrameGrouped DataFrameGroupBuilder::by(std::initializer_list<std::string_view> keys) const"
+    },
+    {
+     "slug": "mic/api/dataframe-group/count",
+     "signature": "DataFrame DataFrameGrouped::count() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_filter",
+   "bag": {
+    "columns": 1,
+    "numbers": 1,
+    "required": [
+     [
+      "keep",
+      "select",
+      "filter",
+      "where",
+      "with",
+      "only"
+     ]
+    ],
+    "choices": {
+     "cmp": {
+      "values": {
+       ">": [
+        "greater than",
+        "more than",
+        "above",
+        "over",
+        "exceeds",
+        "exceed",
+        "exceeding",
+        "higher than",
+        "larger than",
+        "bigger than"
+       ],
+       "<": [
+        "less than",
+        "fewer than",
+        "below",
+        "under",
+        "lower than",
+        "smaller than"
+       ],
+       ">=": [
+        "at least",
+        "greater than or equal to",
+        "no less than"
+       ],
+       "<=": [
+        "at most",
+        "no more than",
+        "less than or equal to",
+        "no greater than"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "where",
+     "keep",
+     "select",
+     "filter",
+     "with",
+     "only",
+     "is",
+     "are",
+     "that",
+     "have",
+     "has",
+     "records",
+     "entries",
+     "lines"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto kept = data.query(\"{C1} {cmp} {n1}\");",
+    "std::cout << kept << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/query",
+     "signature": "DataFrame DataFrame::query(std::string_view expression)"
+    }
+   ]
+  },
+  {
+   "rule": "bag_filter_save1",
+   "bag": {
+    "columns": 1,
+    "numbers": 1,
+    "required": [
+     [
+      "keep",
+      "select",
+      "filter",
+      "where",
+      "with",
+      "only"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "choices": {
+     "cmp": {
+      "values": {
+       ">": [
+        "greater than",
+        "more than",
+        "above",
+        "over",
+        "exceeds",
+        "exceed",
+        "exceeding",
+        "higher than",
+        "larger than",
+        "bigger than"
+       ],
+       "<": [
+        "less than",
+        "fewer than",
+        "below",
+        "under",
+        "lower than",
+        "smaller than"
+       ],
+       ">=": [
+        "at least",
+        "greater than or equal to",
+        "no less than"
+       ],
+       "<=": [
+        "at most",
+        "no more than",
+        "less than or equal to",
+        "no greater than"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "where",
+     "keep",
+     "select",
+     "filter",
+     "with",
+     "only",
+     "is",
+     "are",
+     "that",
+     "have",
+     "has",
+     "records",
+     "entries",
+     "lines",
+     "and",
+     "as",
+     "to",
+     "it",
+     "them",
+     "the",
+     "result",
+     "results",
+     "into"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto kept = data.query(\"{C1} {cmp} {n1}\");",
+    "kept.save_csv({f2});",
+    "std::cout << kept << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/query",
+     "signature": "DataFrame DataFrame::query(std::string_view expression)"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "filtered.csv"
+   }
+  },
+  {
+   "rule": "bag_filter_save2",
+   "bag": {
+    "columns": 1,
+    "numbers": 1,
+    "required": [
+     [
+      "keep",
+      "select",
+      "filter",
+      "where",
+      "with",
+      "only"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "choices": {
+     "cmp": {
+      "values": {
+       ">": [
+        "greater than",
+        "more than",
+        "above",
+        "over",
+        "exceeds",
+        "exceed",
+        "exceeding",
+        "higher than",
+        "larger than",
+        "bigger than"
+       ],
+       "<": [
+        "less than",
+        "fewer than",
+        "below",
+        "under",
+        "lower than",
+        "smaller than"
+       ],
+       ">=": [
+        "at least",
+        "greater than or equal to",
+        "no less than"
+       ],
+       "<=": [
+        "at most",
+        "no more than",
+        "less than or equal to",
+        "no greater than"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "where",
+     "keep",
+     "select",
+     "filter",
+     "with",
+     "only",
+     "is",
+     "are",
+     "that",
+     "have",
+     "has",
+     "records",
+     "entries",
+     "lines",
+     "and",
+     "as",
+     "to",
+     "it",
+     "them",
+     "the",
+     "result",
+     "results",
+     "into"
+    ],
+    "files": 2
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto kept = data.query(\"{C1} {cmp} {n1}\");",
+    "kept.save_csv({f2});",
+    "std::cout << kept << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/query",
+     "signature": "DataFrame DataFrame::query(std::string_view expression)"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_sort",
+   "bag": {
+    "columns": 1,
+    "required": [
+     [
+      "sort",
+      "sorted",
+      "order",
+      "ordered",
+      "arrange",
+      "arranged"
+     ]
+    ],
+    "choices": {
+     "dir": {
+      "default": "true",
+      "values": {
+       "true": [
+        "ascending",
+        "increasing",
+        "low to high",
+        "smallest first",
+        "from smallest to largest"
+       ],
+       "false": [
+        "descending",
+        "decreasing",
+        "high to low",
+        "largest first",
+        "from largest to smallest"
+       ]
+      }
+     }
+    },
+    "key_after": [
+     "by",
+     "on",
+     "according to"
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "order",
+     "by",
+     "on"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto sorted = data.sort({dir}).by({c1}).yield();",
+    "std::cout << sorted << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/sort",
+     "signature": "DataFrameSortBuilder DataFrame::sort(bool ascending = true, bool nulls_last = true) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/by",
+     "signature": "DataFrameSortBuilder DataFrameSortBuilder::by(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/yield",
+     "signature": "DataFrame DataFrameSortBuilder::yield() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_sort_save1",
+   "bag": {
+    "columns": 1,
+    "required": [
+     [
+      "sort",
+      "sorted",
+      "order",
+      "ordered",
+      "arrange",
+      "arranged"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "choices": {
+     "dir": {
+      "default": "true",
+      "values": {
+       "true": [
+        "ascending",
+        "increasing",
+        "low to high",
+        "smallest first",
+        "from smallest to largest"
+       ],
+       "false": [
+        "descending",
+        "decreasing",
+        "high to low",
+        "largest first",
+        "from largest to smallest"
+       ]
+      }
+     }
+    },
+    "key_after": [
+     "by",
+     "on",
+     "according to"
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "order",
+     "by",
+     "on",
+     "and",
+     "as",
+     "to",
+     "it",
+     "them",
+     "the",
+     "result",
+     "results",
+     "into"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto sorted = data.sort({dir}).by({c1}).yield();",
+    "sorted.save_csv({f2});",
+    "std::cout << sorted << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/sort",
+     "signature": "DataFrameSortBuilder DataFrame::sort(bool ascending = true, bool nulls_last = true) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/by",
+     "signature": "DataFrameSortBuilder DataFrameSortBuilder::by(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/yield",
+     "signature": "DataFrame DataFrameSortBuilder::yield() const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "sorted.csv"
+   }
+  },
+  {
+   "rule": "bag_sort_save2",
+   "bag": {
+    "columns": 1,
+    "required": [
+     [
+      "sort",
+      "sorted",
+      "order",
+      "ordered",
+      "arrange",
+      "arranged"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "choices": {
+     "dir": {
+      "default": "true",
+      "values": {
+       "true": [
+        "ascending",
+        "increasing",
+        "low to high",
+        "smallest first",
+        "from smallest to largest"
+       ],
+       "false": [
+        "descending",
+        "decreasing",
+        "high to low",
+        "largest first",
+        "from largest to smallest"
+       ]
+      }
+     }
+    },
+    "key_after": [
+     "by",
+     "on",
+     "according to"
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "order",
+     "by",
+     "on",
+     "and",
+     "as",
+     "to",
+     "it",
+     "them",
+     "the",
+     "result",
+     "results",
+     "into"
+    ],
+    "files": 2
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto sorted = data.sort({dir}).by({c1}).yield();",
+    "sorted.save_csv({f2});",
+    "std::cout << sorted << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/sort",
+     "signature": "DataFrameSortBuilder DataFrame::sort(bool ascending = true, bool nulls_last = true) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/by",
+     "signature": "DataFrameSortBuilder DataFrameSortBuilder::by(std::string_view feature) const"
+    },
+    {
+     "slug": "mic/api/dataframe-sort/yield",
+     "signature": "DataFrame DataFrameSortBuilder::yield() const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_dropnull",
+   "bag": {
+    "required": [
+     [
+      "drop",
+      "delete",
+      "remove",
+      "discard",
+      "exclude",
+      "skip"
+     ],
+     [
+      "missing values",
+      "missing data",
+      "missing",
+      "blanks",
+      "blank",
+      "nulls",
+      "null",
+      "empty",
+      "incomplete",
+      "nan"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "with",
+     "that",
+     "have",
+     "having",
+     "any",
+     "containing",
+     "all",
+     "values",
+     "entries",
+     "cells"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto cleaned = data.dropnull();",
+    "std::cout << cleaned << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/dropnull",
+     "signature": "DataFrame DataFrame::dropnull(pluss::RangeView<std::string_view> features = {}, bool all = false) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_dropnull_save1",
+   "bag": {
+    "required": [
+     [
+      "drop",
+      "delete",
+      "remove",
+      "discard",
+      "exclude",
+      "skip"
+     ],
+     [
+      "missing values",
+      "missing data",
+      "missing",
+      "blanks",
+      "blank",
+      "nulls",
+      "null",
+      "empty",
+      "incomplete",
+      "nan"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "with",
+     "that",
+     "have",
+     "having",
+     "any",
+     "containing",
+     "all",
+     "values",
+     "entries",
+     "cells",
+     "and",
+     "as",
+     "to",
+     "it",
+     "them",
+     "the",
+     "result",
+     "results",
+     "into"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto cleaned = data.dropnull();",
+    "cleaned.save_csv({f2});",
+    "std::cout << cleaned << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/dropnull",
+     "signature": "DataFrame DataFrame::dropnull(pluss::RangeView<std::string_view> features = {}, bool all = false) const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "cleaned.csv"
+   }
+  },
+  {
+   "rule": "bag_dropnull_save2",
+   "bag": {
+    "required": [
+     [
+      "drop",
+      "delete",
+      "remove",
+      "discard",
+      "exclude",
+      "skip"
+     ],
+     [
+      "missing values",
+      "missing data",
+      "missing",
+      "blanks",
+      "blank",
+      "nulls",
+      "null",
+      "empty",
+      "incomplete",
+      "nan"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "with",
+     "that",
+     "have",
+     "having",
+     "any",
+     "containing",
+     "all",
+     "values",
+     "entries",
+     "cells",
+     "and",
+     "as",
+     "to",
+     "it",
+     "them",
+     "the",
+     "result",
+     "results",
+     "into"
+    ],
+    "files": 2
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto cleaned = data.dropnull();",
+    "cleaned.save_csv({f2});",
+    "std::cout << cleaned << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/dropnull",
+     "signature": "DataFrame DataFrame::dropnull(pluss::RangeView<std::string_view> features = {}, bool all = false) const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_dedup",
+   "bag": {
+    "required": [
+     [
+      "drop",
+      "delete",
+      "remove",
+      "discard",
+      "exclude",
+      "deduplicate",
+      "dedupe",
+      "unique"
+     ],
+     [
+      "duplicate",
+      "duplicates",
+      "duplicated",
+      "repeated",
+      "unique",
+      "deduplicate",
+      "dedupe"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "records",
+     "entries",
+     "lines"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto unique = data.drop_duplicates();",
+    "std::cout << unique << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/drop_duplicates",
+     "signature": "DataFrame DataFrame::drop_duplicates(bool keep_first = true, bool keep_last = false) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_dedup_save1",
+   "bag": {
+    "required": [
+     [
+      "drop",
+      "delete",
+      "remove",
+      "discard",
+      "exclude",
+      "deduplicate",
+      "dedupe",
+      "unique"
+     ],
+     [
+      "duplicate",
+      "duplicates",
+      "duplicated",
+      "repeated",
+      "unique",
+      "deduplicate",
+      "dedupe"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "records",
+     "entries",
+     "lines",
+     "and",
+     "as",
+     "to",
+     "it",
+     "them",
+     "the",
+     "result",
+     "results",
+     "into"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto unique = data.drop_duplicates();",
+    "unique.save_csv({f2});",
+    "std::cout << unique << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/drop_duplicates",
+     "signature": "DataFrame DataFrame::drop_duplicates(bool keep_first = true, bool keep_last = false) const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "unique.csv"
+   }
+  },
+  {
+   "rule": "bag_dedup_save2",
+   "bag": {
+    "required": [
+     [
+      "drop",
+      "delete",
+      "remove",
+      "discard",
+      "exclude",
+      "deduplicate",
+      "dedupe",
+      "unique"
+     ],
+     [
+      "duplicate",
+      "duplicates",
+      "duplicated",
+      "repeated",
+      "unique",
+      "deduplicate",
+      "dedupe"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "records",
+     "entries",
+     "lines",
+     "and",
+     "as",
+     "to",
+     "it",
+     "them",
+     "the",
+     "result",
+     "results",
+     "into"
+    ],
+    "files": 2
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto unique = data.drop_duplicates();",
+    "unique.save_csv({f2});",
+    "std::cout << unique << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/drop_duplicates",
+     "signature": "DataFrame DataFrame::drop_duplicates(bool keep_first = true, bool keep_last = false) const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_rename",
+   "bag": {
+    "columns": 2,
+    "required": [
+     [
+      "rename",
+      "call",
+      "change",
+      "name"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "to",
+     "the",
+     "as",
+     "into",
+     "of"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto renamed = data.rename({c1}, {c2});",
+    "std::cout << renamed << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/rename",
+     "signature": "DataFrame DataFrame::rename(std::string_view old_name, std::string new_name) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_rename_save1",
+   "bag": {
+    "columns": 2,
+    "required": [
+     [
+      "rename",
+      "call",
+      "change",
+      "name"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "to",
+     "the",
+     "as",
+     "into",
+     "of",
+     "and",
+     "it",
+     "them",
+     "result",
+     "results"
+    ],
+    "files": 1
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto renamed = data.rename({c1}, {c2});",
+    "renamed.save_csv({f2});",
+    "std::cout << renamed << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/rename",
+     "signature": "DataFrame DataFrame::rename(std::string_view old_name, std::string new_name) const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ],
+   "defaults": {
+    "f2": "renamed.csv"
+   }
+  },
+  {
+   "rule": "bag_rename_save2",
+   "bag": {
+    "columns": 2,
+    "required": [
+     [
+      "rename",
+      "call",
+      "change",
+      "name"
+     ],
+     [
+      "save",
+      "write",
+      "store",
+      "export",
+      "save to",
+      "save as",
+      "write to",
+      "write them to",
+      "save it",
+      "save them"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "to",
+     "the",
+     "as",
+     "into",
+     "of",
+     "and",
+     "it",
+     "them",
+     "result",
+     "results"
+    ],
+    "files": 2
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto renamed = data.rename({c1}, {c2});",
+    "renamed.save_csv({f2});",
+    "std::cout << renamed << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/rename",
+     "signature": "DataFrame DataFrame::rename(std::string_view old_name, std::string new_name) const"
+    },
+    {
+     "slug": "mic/api/dataframe/save_csv",
+     "signature": "void DataFrame::save_csv(std::string_view filepath) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_rolling",
+   "bag": {
+    "files": 1,
+    "columns": 1,
+    "numbers": 1,
+    "integers": true,
+    "required": [
+     [
+      "rolling mean",
+      "moving average",
+      "rolling average",
+      "running mean",
+      "moving mean",
+      "rolling"
+     ]
+    ],
+    "accepted": [
+     "from",
+     "in",
+     "using",
+     "load",
+     "read",
+     "open",
+     "file",
+     "csv",
+     "table",
+     "dataframe",
+     "rows",
+     "row",
+     "column",
+     "columns",
+     "feature",
+     "please",
+     "data",
+     "of",
+     "window",
+     "period",
+     "periods",
+     "day",
+     "days",
+     "step",
+     "steps",
+     "over",
+     "size"
+    ]
+   },
+   "lines": [
+    "auto data = DataFrame::load_csv({f1});",
+    "auto rolled = data.features({{c1}}).ts().rolling({n1});",
+    "std::cout << rolled << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "mic/api/dataframe/load_csv",
+     "signature": "static DataFrame load_csv(std::string_view filepath)"
+    },
+    {
+     "slug": "mic/api/dataframe/features",
+     "signature": "DataFrame DataFrame::features(std::initializer_list<std::string_view> names) const"
+    },
+    {
+     "slug": "mic/api/dataframe/ts",
+     "signature": "DataFrameTsAccessor DataFrame::ts() const"
+    },
+    {
+     "slug": "mic/api/dataframe-ts/rolling",
+     "signature": "DataFrame DataFrameTsAccessor::rolling(std::int64_t window, WindowStatistic statistic = WindowStatistic::Mean, const WindowOptions& options = {}) const"
+    }
+   ]
   }
  ]
 }

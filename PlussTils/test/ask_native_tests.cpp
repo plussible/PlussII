@@ -239,6 +239,19 @@ int main() {
     okay &= require(series("which index holds the smallest value in [2, 9, 4]", "input.argmin()"), "which index holds the smallest");
     okay &= require(!pluss_cli::ask::compose_series(root, wholes, "where is the mean of [2, 9, 4]"), "a question about a position is not answered with a value");
     okay &= require(series("European call with strike 110, spot 100, rate 0.03, volatility 0.25, maturity 1", "Call, 110"), "keywords in any order");
+    // the slot grammar: other words, other order
+    okay &= require(series("the highest entry in [3, 17, 5]", ".max()"), "grammar: highest entry");
+    okay &= require(series("[5, 2, 8] reordered from the largest to the smallest", "sort(0, true)") || series("sort [5, 2, 8] with the largest first", "sort(0, true)"), "grammar: sort direction in any place");
+    okay &= require(series("what position has the lowest value in [4, 1, 7]", ".argmin()"), "grammar: position of the lowest");
+    okay &= require(series("how many items of [4, 1, 7, 9] are over 3.5", ".gt(3.5)"), "grammar: count over a number");
+    okay &= require(series("remove the average from [10, 20, 60]", ".sub("), "grammar: remove the average");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "product of [2, 3] and 4"), "a stray number the program does not use declines");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "is [1, 2, 3] sorted"), "a yes-or-no question declines");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "the mean of [1, 2, 3] and then plot it"), "a word the grammar does not know declines");
+    okay &= require(frame("sales.csv: average revenue per city", ".mean(\"revenue\")"), "grammar: csv group, file first");
+    okay &= require(frame("total units for every city in sales.csv", ".sum(\"units\")"), "grammar: csv group, other words");
+    okay &= require(!pluss_cli::ask::compose_dataframe(root, wholes, "read sales.csv and compute the mean of units and revenue"), "two columns and no group marker declines");
+    okay &= require(frame("sales.csv sorted by units from largest to smallest", "sort(false)"), "grammar: csv sort direction");
     okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
     okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
     okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");

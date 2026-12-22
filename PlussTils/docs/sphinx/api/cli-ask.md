@@ -106,6 +106,8 @@ and each call is checked against the bundled API reference before it is used.
 
 Before a request is matched, its opening question frame ("what is", "give me", "write a program that") is dropped and other words for the same thing are replaced ("average" for mean, "biggest" for largest, "order by" for sort, "per" for group by, "write them to" for save to, and a percentage such as `5%` is the fraction 0.05). Those lists are in `PlussTils/docs/ask/ask_vocabulary.json`.
 
+A request that names an operation on a list or a CSV file is also read as the data it names plus words, in any order: "the highest entry in [3, 17, 5]", "[5, 2, 8] sorted with the largest first" and "total units for every city in sales.csv" all work. Every word has to belong to the operation, to its choices (such as ascending or descending) or to the few words that only frame a request; one word that no operation accounts for, a second number the program would not use, or a yes-or-no question makes `pluss ask` decline instead of answering something else.
+
 | Kind | Request | Calls it writes |
 |---|---|---|
 | `Series` | `sort [5, 3, 9, 1] in ascending order`, also `descending` | `sort` |

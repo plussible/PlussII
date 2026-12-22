@@ -1043,6 +1043,1396 @@
      "signature": "Series Series::mul(const Series& rhs) const"
     }
    ]
+  },
+  {
+   "rule": "bag_sum",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "sum",
+      "sums",
+      "total",
+      "sum total",
+      "add up",
+      "adds up",
+      "adding up",
+      "add together",
+      "adding together",
+      "summation"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.sum();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sum",
+     "signature": "Series Series::sum() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_mean",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "mean",
+      "average",
+      "avg",
+      "arithmetic mean"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.mean();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mean",
+     "signature": "Series Series::mean() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_median",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "median",
+      "middle value",
+      "middle number",
+      "middle"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.median();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/median",
+     "signature": "Series Series::median() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_max",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "max",
+      "maximum",
+      "largest",
+      "biggest",
+      "greatest",
+      "highest",
+      "peak",
+      "top"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.max();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/max",
+     "signature": "Series Series::max() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_min",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "min",
+      "minimum",
+      "smallest",
+      "lowest",
+      "least",
+      "bottom"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.min();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/min",
+     "signature": "Series Series::min() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_prod",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "product",
+      "prod",
+      "multiply together",
+      "multiplied together",
+      "multiply all",
+      "multiply"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.prod();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/prod",
+     "signature": "Series Series::prod() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_std",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "standard deviation",
+      "std",
+      "stdev",
+      "spread"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.std();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/std",
+     "signature": "Series Series::std() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_var",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "variance",
+      "var",
+      "sample variance"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.var();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/var",
+     "signature": "Series Series::var() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_argmax",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "argmax"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.argmax();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/argmax",
+     "signature": "Series Series::argmax() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_argmin",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "argmin"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.argmin();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/argmin",
+     "signature": "Series Series::argmin() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_position",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "index",
+      "position",
+      "indices",
+      "indexes",
+      "location",
+      "where",
+      "which index",
+      "which position",
+      "what index",
+      "what position"
+     ]
+    ],
+    "choices": {
+     "ext": {
+      "values": {
+       "argmax": [
+        "largest",
+        "biggest",
+        "greatest",
+        "highest",
+        "maximum",
+        "max",
+        "peak",
+        "top"
+       ],
+       "argmin": [
+        "smallest",
+        "lowest",
+        "least",
+        "minimum",
+        "min",
+        "bottom"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "holds",
+     "has",
+     "contains",
+     "is",
+     "at",
+     "of",
+     "located"
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.{ext}();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/argmax",
+     "signature": "Series Series::argmax() const"
+    },
+    {
+     "slug": "qit/api/series/argmin",
+     "signature": "Series Series::argmin() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_abs",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "absolute value",
+      "absolute values",
+      "abs",
+      "absolute",
+      "magnitude of",
+      "magnitudes of"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.abs();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/abs",
+     "signature": "Series Series::abs() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_square",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "square",
+      "squared",
+      "squares",
+      "square each"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.square();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/square",
+     "signature": "Series Series::square() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_sqrt",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "square root",
+      "square roots",
+      "sqrt",
+      "root"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.sqrt();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sqrt",
+     "signature": "Series Series::sqrt() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_exp",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "exponential",
+      "exp",
+      "e raised to",
+      "e to the power of",
+      "natural exponential"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.exp();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/exp",
+     "signature": "Series Series::exp() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_log",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "natural logarithm",
+      "logarithm",
+      "log",
+      "logs",
+      "ln",
+      "natural log"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.log();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/log",
+     "signature": "Series Series::log() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_sin",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "sine",
+      "sin"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.sin();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sin",
+     "signature": "Series Series::sin() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_cos",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "cosine",
+      "cos"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.cos();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/cos",
+     "signature": "Series Series::cos() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_tanh",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "hyperbolic tangent",
+      "tanh"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.tanh();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/tanh",
+     "signature": "Series Series::tanh() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_relu",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "rectified linear",
+      "relu"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.relu();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/relu",
+     "signature": "Series Series::relu() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_cumsum",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "cumulative sum",
+      "cumulative total",
+      "running sum",
+      "running total",
+      "running totals",
+      "progressive total",
+      "accumulated total",
+      "cumsum",
+      "partial sums"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.cumsum(0);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/cumsum",
+     "signature": "Series Series::cumsum(std::int64_t dim) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_cumprod",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "cumulative product",
+      "running product",
+      "cumprod",
+      "progressive product"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.cumprod(0);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/cumprod",
+     "signature": "Series Series::cumprod(std::int64_t dim) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_round",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "round",
+      "rounded",
+      "rounding"
+     ]
+    ],
+    "accepted": [
+     "nearest",
+     "integer",
+     "whole"
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.round();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/round",
+     "signature": "Series Series::round() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_flip",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "reverse",
+      "reversed",
+      "flip",
+      "invert the order",
+      "backwards",
+      "reverse order",
+      "reverse the order"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.flip(0);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/flip",
+     "signature": "Series Series::flip(std::int64_t dim) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_diff",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "differences",
+      "difference",
+      "diff",
+      "successive differences",
+      "consecutive differences",
+      "gaps",
+      "steps",
+      "changes"
+     ]
+    ],
+    "accepted": [
+     "between",
+     "adjacent",
+     "consecutive",
+     "successive",
+     "neighbouring",
+     "neighboring"
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.diff(1);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/diff",
+     "signature": "Series Series::diff(std::int64_t n) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_sort",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "sort",
+      "sorted",
+      "order",
+      "ordered",
+      "arrange",
+      "arranged",
+      "rank"
+     ]
+    ],
+    "choices": {
+     "direction": {
+      "default": "false",
+      "values": {
+       "false": [
+        "ascending",
+        "increasing",
+        "low to high",
+        "smallest first",
+        "from smallest to largest",
+        "from lowest to highest",
+        "from small to large",
+        "smallest to largest"
+       ],
+       "true": [
+        "descending",
+        "decreasing",
+        "high to low",
+        "largest first",
+        "biggest first",
+        "from largest to smallest",
+        "from highest to lowest",
+        "from large to small",
+        "largest to smallest"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "put",
+     "in",
+     "order",
+     "into",
+     "by",
+     "value",
+     "values",
+     "increasing",
+     "size"
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.sort(0, {direction});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sort",
+     "signature": "Series Series::sort(std::int64_t dim, bool descending) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_center",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "center",
+      "centre",
+      "centered",
+      "centred",
+      "demean",
+      "subtract the mean",
+      "remove the mean",
+      "subtract the average",
+      "remove the average"
+     ]
+    ],
+    "accepted": [
+     "around",
+     "about",
+     "zero",
+     "mean",
+     "from"
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.sub({list1}.mean());",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sub",
+     "signature": "Series Series::sub(const Series& rhs) const"
+    },
+    {
+     "slug": "qit/api/series/mean",
+     "signature": "Series Series::mean() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_rms",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "root mean square",
+      "rms",
+      "quadratic mean"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.square().mean().sqrt();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/square",
+     "signature": "Series Series::square() const"
+    },
+    {
+     "slug": "qit/api/series/mean",
+     "signature": "Series Series::mean() const"
+    },
+    {
+     "slug": "qit/api/series/sqrt",
+     "signature": "Series Series::sqrt() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_mean_square",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "mean square"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.square().mean();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/square",
+     "signature": "Series Series::square() const"
+    },
+    {
+     "slug": "qit/api/series/mean",
+     "signature": "Series Series::mean() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_range",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "range"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.max().sub({list1}.min());",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/max",
+     "signature": "Series Series::max() const"
+    },
+    {
+     "slug": "qit/api/series/min",
+     "signature": "Series Series::min() const"
+    },
+    {
+     "slug": "qit/api/series/sub",
+     "signature": "Series Series::sub(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_triple",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "triple"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.mul(pluss::make_series({3.0}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_double",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "double"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.mul(pluss::make_series({2.0}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_twice",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "twice"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.mul(pluss::make_series({2.0}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_halve",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "halve"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.mul(pluss::make_series({0.5}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_half",
+   "lists": 1,
+   "bag": {
+    "required": [
+     [
+      "half"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.mul(pluss::make_series({0.5}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_arith",
+   "lists": 1,
+   "bag": {
+    "numbers": 1,
+    "required": [
+     [
+      "multiply",
+      "multiplied",
+      "times",
+      "scale",
+      "scaled",
+      "divide",
+      "divided",
+      "add",
+      "plus",
+      "increase",
+      "increased",
+      "subtract",
+      "minus",
+      "decrease",
+      "decreased",
+      "take away"
+     ]
+    ],
+    "choices": {
+     "op": {
+      "values": {
+       "mul": [
+        "multiply",
+        "multiplied",
+        "times",
+        "scale",
+        "scaled"
+       ],
+       "div": [
+        "divide",
+        "divided"
+       ],
+       "add": [
+        "add",
+        "plus",
+        "increase",
+        "increased"
+       ],
+       "sub": [
+        "subtract",
+        "minus",
+        "decrease",
+        "decreased",
+        "take away"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "by",
+     "to",
+     "from",
+     "with"
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.{op}(pluss::make_series({{n1}}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
+    },
+    {
+     "slug": "qit/api/series/div",
+     "signature": "Series Series::div(const Series& rhs) const"
+    },
+    {
+     "slug": "qit/api/series/add",
+     "signature": "Series Series::add(const Series& rhs) const"
+    },
+    {
+     "slug": "qit/api/series/sub",
+     "signature": "Series Series::sub(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_count",
+   "lists": 1,
+   "bag": {
+    "numbers": 1,
+    "required": [
+     [
+      "how many",
+      "count",
+      "number of",
+      "count of",
+      "the count"
+     ]
+    ],
+    "choices": {
+     "cmp": {
+      "values": {
+       "gt": [
+        "greater than",
+        "larger than",
+        "bigger than",
+        "more than",
+        "above",
+        "over",
+        "exceed",
+        "exceeds",
+        "exceeding",
+        "higher than",
+        "greater"
+       ],
+       "lt": [
+        "less than",
+        "smaller than",
+        "fewer than",
+        "below",
+        "under",
+        "lower than",
+        "beneath",
+        "less"
+       ]
+      }
+     }
+    },
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.{cmp}({n1}).sum();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/gt",
+     "signature": "Series Series::gt(double rhs) const"
+    },
+    {
+     "slug": "qit/api/series/lt",
+     "signature": "Series Series::lt(double rhs) const"
+    },
+    {
+     "slug": "qit/api/series/sum",
+     "signature": "Series Series::sum() const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_select",
+   "lists": 1,
+   "bag": {
+    "numbers": 1,
+    "required": [
+     [
+      "greater than",
+      "larger than",
+      "bigger than",
+      "more than",
+      "above",
+      "over",
+      "exceed",
+      "exceeds",
+      "less than",
+      "smaller than",
+      "fewer than",
+      "below",
+      "under",
+      "lower than"
+     ]
+    ],
+    "choices": {
+     "cmp": {
+      "values": {
+       "gt": [
+        "greater than",
+        "larger than",
+        "bigger than",
+        "more than",
+        "above",
+        "over",
+        "exceed",
+        "exceeds",
+        "exceeding",
+        "higher than"
+       ],
+       "lt": [
+        "less than",
+        "smaller than",
+        "fewer than",
+        "below",
+        "under",
+        "lower than",
+        "beneath"
+       ]
+      }
+     }
+    },
+    "accepted": [
+     "that",
+     "which",
+     "only",
+     "keep",
+     "select",
+     "those",
+     "are",
+     "greater",
+     "less"
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.masked_select({list1}.{cmp}({n1}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/masked_select",
+     "signature": "Series Series::masked_select(const Series& mask) const"
+    },
+    {
+     "slug": "qit/api/series/gt",
+     "signature": "Series Series::gt(double rhs) const"
+    },
+    {
+     "slug": "qit/api/series/lt",
+     "signature": "Series Series::lt(double rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_first",
+   "lists": 1,
+   "bag": {
+    "numbers": 1,
+    "integers": true,
+    "required": [
+     [
+      "first",
+      "leading",
+      "initial",
+      "head"
+     ]
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.slice(0, 0, {n1});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/slice",
+     "signature": "Series Series::slice(std::int64_t dim,"
+    }
+   ]
+  },
+  {
+   "rule": "bag_rolling",
+   "lists": 1,
+   "bag": {
+    "numbers": 1,
+    "integers": true,
+    "required": [
+     [
+      "rolling mean",
+      "moving average",
+      "running mean",
+      "rolling average",
+      "moving mean"
+     ]
+    ],
+    "accepted": [
+     "window",
+     "period",
+     "periods",
+     "size",
+     "width",
+     "of",
+     "with"
+    ],
+    "lists": 1
+   },
+   "lines": [
+    "const auto result = {list1}.stat.movmean({n1});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-stat/movmean",
+     "signature": "Series Series::StatAccessor::movmean(std::int64_t window) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_dot",
+   "lists": 2,
+   "bag": {
+    "lists": 2,
+    "required": [
+     [
+      "dot product",
+      "inner product",
+      "scalar product",
+      "dot"
+     ]
+    ],
+    "accepted": [
+     "of",
+     "between",
+     "vectors"
+    ]
+   },
+   "lines": [
+    "const auto result = {list1}.inner({list2});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/inner",
+     "signature": "Series Series::inner(const Series& other) const"
+    }
+   ]
+  },
+  {
+   "rule": "bag_corr",
+   "lists": 2,
+   "bag": {
+    "lists": 2,
+    "required": [
+     [
+      "correlation",
+      "correlate",
+      "corr",
+      "correlation coefficient"
+     ]
+    ],
+    "accepted": [
+     "between"
+    ]
+   },
+   "lines": [
+    "const auto result = {list1}.pile({{list2}}).corrcoef();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/corrcoef",
+     "signature": "Series Series::corrcoef() const"
+    },
+    {
+     "slug": "qit/api/series/pile",
+     "signature": "Series Series::pile(pluss::RangeView<Series> others,"
+    }
+   ]
+  },
+  {
+   "rule": "bag_stack",
+   "lists": 2,
+   "bag": {
+    "lists": 2,
+    "required": [
+     [
+      "stack",
+      "pile",
+      "stacked"
+     ]
+    ],
+    "accepted": [
+     "together",
+     "on",
+     "top",
+     "of"
+    ]
+   },
+   "lines": [
+    "const auto result = {list1}.pile({{list2}});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/pile",
+     "signature": "Series Series::pile(pluss::RangeView<Series> others,"
+    }
+   ]
   }
  ]
 }
