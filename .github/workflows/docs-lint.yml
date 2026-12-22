@@ -1,10 +1,12 @@
 name: Docs Lint
 
+# Not on every push: the reference pages are still being re-verified, so the strict build cannot pass on each
+# commit, and a failing check on every push sent a failure e-mail per push. It runs once a night, on pull requests
+# and on demand instead.
 on:
-  push:
-    branches:
-      - main
-      - master
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
   pull_request:
 
 concurrency:
