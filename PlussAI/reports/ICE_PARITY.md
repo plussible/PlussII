@@ -22,7 +22,13 @@ The test is [`ice_nodek_equivalence_test.cpp`](../test/ice_nodek_equivalence_tes
 Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision 0.21.
 
 
-## Summary
+## Accuracy
+
+Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better.
+
+### Summary
+
+**Table 1. Accuracy: agreement of every Ice comparison, by kind**
 
 | what | cases | agree |
 |---|---|---|
@@ -30,8 +36,14 @@ Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision
 | Resuming from a checkpoint against the uninterrupted run | 8 | 8 / 8 |
 | Image models against torchvision | 9 | 9 / 9 |
 | U-Net against the Pytorch-UNet layout written in torch | 3 | 3 / 3 |
+| Temporal fusion transformer blocks against pytorch-forecasting | 9 | 9 / 9 |
+| TextJudge against torch | 5 | 5 / 5 |
+| Autoregressive forecaster against a hand-written torch forecaster | 5 | 5 / 5 |
+| Action-value agent against a hand-written dueling double-Q step | 8 | 8 / 8 |
 
-## What the audit found and fixed
+### What the audit found and fixed
+
+**Table 2. Accuracy: differences found and fixed**
 
 | # | where | what differed | resolution |
 |---|---|---|---|
@@ -41,9 +53,11 @@ Measured on one machine (Apple silicon, CPU), against torch 2.13 and torchvision
 
 The optimizers and losses Ice calls are the NodeK ones; the differences found in them (SGD dampening on the first step, `amsgrad`, the leaky-ReLU gradient at 0, cross-entropy label smoothing with class weights) are in the table of [the NodeK report](NODEK_PARITY.md).
 
-## Training against the hand-written NodeK loop
+### Training against the hand-written NodeK loop
 
 Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batch is short) with a small two-layer network. The columns are the largest absolute difference over all weights, over the training loss of every epoch, and over the validation loss of every epoch.
+
+**Table 3. Accuracy: Ice training against the hand-written NodeK loop, largest absolute difference**
 
 | case | weights | training loss | validation loss | verdict |
 |---|---|---|---|---|
@@ -83,7 +97,9 @@ Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batc
 | restore best weights | 0 | 0 | 0 | agrees |
 | early stopping | 0 | 0 | 0 | agrees |
 
-## Resuming from a checkpoint
+### Resuming from a checkpoint
+
+**Table 4. Accuracy: resumed run against the uninterrupted run, largest absolute difference**
 
 | case | weights after the resumed run | verdict |
 |---|---|---|
@@ -96,7 +112,9 @@ Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batc
 | resume with validation and restore best weights | 0 | agrees |
 | resume with early stopping | 0 | agrees |
 
-## Image models against torchvision
+### Image models against torchvision
+
+**Table 5. Accuracy: image models against torchvision, largest difference**
 
 | model | output | every stage | verdict |
 |---|---|---|---|
@@ -110,9 +128,11 @@ Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batc
 | ViT layers=3 width=24 heads=4 patch=4 image=16 | 2.2e-16 | 2.0e-15 | agrees |
 | ViT layers=1 width=8 heads=1 patch=16 image=32 | 1.7e-16 | 1.2e-15 | agrees |
 
-## U-Net
+### U-Net
 
 `ice::models::UNet` has no counterpart in torch or torchvision, so the oracle is the widely used Pytorch-UNet layout written out in torch: two 3x3 convolutions (no bias) each followed by batch norm and ReLU at every level, 2x2 max-pooling down, a 2x2 stride-2 transposed convolution up, the skipped feature map concatenated in front of the upsampled one, and a 1x1 convolution at the end. The weights are copied by name, evaluation mode, float64, input 2 x channels x size x size.
+
+**Table 6. Accuracy: U-Net against the Pytorch-UNet layout in torch, largest difference**
 
 | model | output | verdict |
 |---|---|---|
@@ -120,9 +140,11 @@ Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batc
 | UNet classes=5 channels=1 width=4 depth=3 input=32x32 | 1.1e-16 | agrees |
 | UNet classes=3 channels=3 width=6 depth=1 input=24x24 | 1.1e-16 | agrees |
 
-## Temporal fusion transformer blocks against pytorch-forecasting
+### Temporal fusion transformer blocks against pytorch-forecasting
 
 The gated residual network, the gated add-and-norm block and the quantile loss, in float64. pytorch-forecasting's quantile loss is twice the pinball loss, so its value is halved before comparing.
+
+**Table 7. Accuracy: Temporal fusion transformer blocks against pytorch-forecasting, largest difference**
 
 | case | largest difference | verdict |
 |---|---|---|
@@ -137,9 +159,11 @@ The gated residual network, the gated add-and-norm block and the quantile loss, 
 | quantile loss quantiles=[0.5] (pytorch-forecasting's is twice the pinball loss) | 0 | agrees |
 
 
-## TextJudge against torch
+### TextJudge against torch
 
 A bag of word embeddings (mean of each document's rows), a linear layer, cross-entropy and Adam on the whole data set, trained for K steps from the same starting weights; float32 training, so the tolerance is 2e-5.
+
+**Table 8. Accuracy: TextJudge against torch, largest difference**
 
 | case | largest difference | verdict |
 |---|---|---|
@@ -150,9 +174,11 @@ A bag of word embeddings (mean of each document's rows), a linear layer, cross-e
 | 3 labels, width 5, 9 documents, 50 steps at 0.02 | 1.1e-06 | agrees |
 
 
-## Autoregressive forecaster against a hand-written recurrent forecaster in torch
+### Autoregressive forecaster against a hand-written recurrent forecaster in torch
 
 An LSTM over the encoder window (step features and the previous target), a linear adapter for the decoder step, a linear head giving a mean and a scale (softplus plus 1e-4), Gaussian negative log-likelihood, Adam. Compared: the free-running forecast and its loss at the starting weights, then the weights and the forecast after training with the true previous target fed back (teacher forcing). The torch LSTM has two biases; the second is frozen at zero because NodeK keeps one.
+
+**Table 9. Accuracy: Autoregressive forecaster against a hand-written recurrent forecaster in torch, largest difference**
 
 | case | largest difference | verdict |
 |---|---|---|
@@ -163,9 +189,11 @@ An LSTM over the encoder window (step features and the previous target), a linea
 | encoder 3 x 2, decoder 6 x 2, hidden 10 x 2, 3 epochs of batch 5 | 1.2e-07 | agrees |
 
 
-## Action-value agent against a hand-written dueling double-Q step
+### Action-value agent against a hand-written dueling double-Q step
 
 Dueling network, double-estimate target, target network copied every few updates, Huber or squared loss, Adam; both networks compared after training. Note that Ice holds out 10% of the rows for validation by default (`validation.split_ratio`); the comparison sets it to 0.
+
+**Table 10. Accuracy: Action-value agent against a hand-written dueling double-Q step, largest difference**
 
 | case | largest difference | verdict |
 |---|---|---|
@@ -179,7 +207,23 @@ Dueling network, double-estimate target, target network copied every few updates
 | obs 4, 3 actions, hidden 8 x 2, discount 0.99, double=1, sync 2, 6 epochs of batch 5, Huber loss | 3.0e-08 | agrees |
 
 
+## Performance
+
+Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and optimizer are used in all three, and the time is the whole training run. Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
+
+**Table 11. Performance: training time of a two-layer network, in seconds**
+
+| rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |
+|---|---|---|---|---|---|---|---|---|---|
+| 20000 | 32 | 128 | 256 | 5 | 0.272 | 0.235 | 0.674 | 0.86 | 2.47 |
+| 20000 | 32 | 128 | 32 | 3 | 0.896 | 0.797 | 0.970 | 0.89 | 1.08 |
+| 50000 | 64 | 256 | 512 | 3 | 0.649 | 0.443 | 0.972 | 0.68 | 1.50 |
+
+A ratio above 1 means Ice took less time.
+
 ## Not covered yet
+
+**Table 12. Coverage: what is not yet checked**
 
 | what | how it will be checked |
 |---|---|

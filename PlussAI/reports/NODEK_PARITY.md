@@ -10,6 +10,8 @@ Companion reports: [lymph against classic](LYMPH_REPORT.md) (the same question o
 
 ## How a case is checked
 
+**Table 1. Method: the five steps of one comparison**
+
 | step | what happens |
 |---|---|
 | 1. Inputs | A fixed-seed NumPy generator makes the inputs and, for modules that hold parameters, the parameter values. They are written to files, so all three libraries read the same numbers. |
@@ -29,13 +31,19 @@ python3 PlussAI/NodeK/parity/modules/module_parity.py <build folder>/bin/nodek_m
 python3 PlussAI/NodeK/parity/modules/report.py results.json PlussAI/reports/NODEK_PARITY.md
 ```
 
-## Summary
+## Accuracy
+
+Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow.
+
+### Summary
+
+**Table 2. Accuracy: agreement with torch and TensorFlow, by family**
 
 | family | comparisons | agree with torch | agree with TensorFlow | differ from TensorFlow by convention | torch ~ TF agree | worst difference vs torch |
 |---|---|---|---|---|---|---|
 | activation | 84 | 84 / 84 | 75 / 76 | 1 | 75 / 76 | 3.3e-07 |
 | loss | 100 | 100 / 100 | 61 / 61 | 0 | 61 / 61 | 1.7e-06 |
-| normalization | 32 | 32 / 32 | 22 / 30 | 8 | 30 / 30 | 1.7e-06 |
+| normalization | 32 | 32 / 32 | 22 / 30 | 8 | 30 / 30 | 1.9e-06 |
 | layers | 14 | 14 / 14 | 10 / 10 | 0 | 10 / 10 | 0 |
 | pooling | 50 | 50 / 50 | 28 / 28 | 0 | 16 / 16 | 1.2e-07 |
 | convolution | 40 | 40 / 40 | 32 / 32 | 0 | 28 / 28 | 2.4e-06 |
@@ -46,7 +54,9 @@ python3 PlussAI/NodeK/parity/modules/report.py results.json PlussAI/reports/NODE
 
 In all, NodeK agrees with torch in **532 of 532** comparisons. A comparison is one case in one dtype, checking the output and every gradient.
 
-## Differences found and fixed
+### Differences found and fixed
+
+**Table 3. Accuracy: differences found and fixed**
 
 | # | where | what differed | resolution |
 |---|---|---|---|
@@ -55,9 +65,11 @@ In all, NodeK agrees with torch in **532 of 532** comparisons. A comparison is o
 | 3 | `optim::SGD` with `momentum` and `dampening` | The momentum buffer was damped on a parameter's first step; torch starts the buffer from the gradient and damps from the second step. After 12 steps with dampening 0.3 the parameters were 20% apart. | The first step of each parameter starts its buffer from the gradient (the loop, batched and fused update paths all do this). Covered by the "momentum 0.9 dampening 0.3" cases and by `nn_optim_test`. |
 | 4 | `optim::Adam`, `optim::AdamW`, `optim::Minimax` with `amsgrad` | The running maximum was taken over the bias-corrected second moment; the method (and torch and Keras) takes it over the uncorrected one and corrects afterwards. The two differ whenever the correction changes between steps, from the second step on (0.6% on the test problem). | The maximum is taken over the uncorrected moment and then corrected. Covered by the "amsgrad" cases and by `nn_optim_test`. |
 
-## Activation
+### Activation
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 4. Accuracy: activation, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -86,9 +98,9 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | elu alpha=0.4 | float64 | 2.8e-17 | 5.6e-17 | 5.6e-17 | 5.6e-17 | agree | agrees |
 | elu alpha=0.4 (edge values) | float64 | 4.3e-18 | 5.6e-17 | 0 | 5.6e-17 | agree | agrees |
 | gelu (exact) | float64 | 1.3e-16 | 2.2e-16 | 5.0e-09 | 1.1e-08 | agree | agrees |
-| gelu (exact) (edge values) | float64 | 1.1e-16 | 5.6e-17 | 4.1e-09 | 3.8e-09 | agree | agrees |
-| gelu (tanh approximation) | float64 | 1.1e-16 | 2.2e-16 | 8.2e-10 | 1.2e-09 | agree | agrees |
-| gelu (tanh approximation) (edge values) | float64 | 5.6e-17 | 4.2e-17 | 3.3e-10 | 6.7e-10 | agree | agrees |
+| gelu (exact) (edge values) | float64 | 1.1e-16 | 1.7e-16 | 4.1e-09 | 3.8e-09 | agree | agrees |
+| gelu (tanh approximation) | float64 | 1.3e-16 | 3.0e-16 | 8.2e-10 | 1.2e-09 | agree | agrees |
+| gelu (tanh approximation) (edge values) | float64 | 0 | 2.8e-17 | 3.3e-10 | 6.7e-10 | agree | agrees |
 | hardshrink lambd=0.5 | float64 | 0 | 0 | 0 | 0 | agree | agrees |
 | hardshrink lambd=0.5 (edge values) | float64 | 0 | 0 | 0 | 0 | agree | agrees |
 | hardshrink lambd=1.5 | float64 | 0 | 0 | 0 | 0 | agree | agrees |
@@ -127,10 +139,10 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | elu alpha=1.0 (edge values) | float32 | 1.0e-08 | 0 | 0 | 4.8e-09 | agree | agrees |
 | elu alpha=0.4 | float32 | 3.0e-08 | 1.5e-08 | 2.2e-08 | 1.5e-08 | agree | agrees |
 | elu alpha=0.4 (edge values) | float32 | 4.0e-09 | 0 | 0 | 1.1e-09 | agree | agrees |
-| gelu (exact) | float32 | 1.2e-07 | 1.3e-07 | 1.2e-07 | 7.2e-08 | agree | agrees |
+| gelu (exact) | float32 | 1.2e-07 | 1.2e-07 | 1.2e-07 | 7.2e-08 | agree | agrees |
 | gelu (exact) (edge values) | float32 | 3.0e-08 | 7.5e-08 | 0 | 7.5e-09 | agree | agrees |
-| gelu (tanh approximation) | float32 | 1.5e-08 | 7.5e-08 | 1.1e-07 | 9.1e-08 | agree | agrees |
-| gelu (tanh approximation) (edge values) | float32 | 3.0e-08 | 7.8e-08 | (convention) 2.4e-06 | 1.1e-03 | differ | agrees |
+| gelu (tanh approximation) | float32 | 1.5e-08 | 6.0e-08 | 1.1e-07 | 9.1e-08 | agree | agrees |
+| gelu (tanh approximation) (edge values) | float32 | 0 | 0 | (convention) 2.4e-06 | 1.1e-03 | differ | agrees |
 | hardshrink lambd=0.5 | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | hardshrink lambd=0.5 (edge values) | float32 | 0 | 0 | 0 | 0 | agree | agrees |
 | hardshrink lambd=1.5 | float32 | 0 | 0 | 0 | 0 | agree | agrees |
@@ -148,9 +160,11 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 *gelu (tanh approximation) (edge values), TensorFlow:* TensorFlow's float32 gradient of the tanh approximation is only good to about 1e-3 at inputs of 35 (the torch ~ TF column shows the two references disagree by the same amount); NodeK equals torch.
 
 
-## Loss
+### Loss
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 5. Accuracy: loss, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -255,44 +269,46 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | dice binary smooth=0.001 | float32 | 0 | 3.7e-09 | n/a | n/a | n/a | agrees |
 | dice 4 classes smooth=0.001 | float32 | 6.0e-08 | 2.3e-10 | n/a | n/a | n/a | agrees |
 
-## Normalization
+### Normalization
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
 
+**Table 6. Accuracy: normalization, largest relative difference per case and dtype**
+
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
-| layer_norm [N, D] eps=1e-05 | float64 | 4.4e-16 | 6.2e-16 | 1.1e-16 | 2.2e-16 | agree | agrees |
-| layer_norm [N, D] eps=0.01 | float64 | 2.2e-16 | 6.0e-16 | 2.2e-16 | 3.9e-16 | agree | agrees |
-| layer_norm [N, T, D] eps=1e-05 | float64 | 4.4e-16 | 5.3e-16 | 4.4e-16 | 4.4e-16 | agree | agrees |
-| layer_norm [N, T, D] eps=0.01 | float64 | 4.0e-16 | 5.6e-16 | 2.2e-16 | 4.4e-16 | agree | agrees |
+| layer_norm [N, D] eps=1e-05 | float64 | 4.4e-16 | 3.3e-16 | 3.3e-16 | 4.1e-16 | agree | agrees |
+| layer_norm [N, D] eps=0.01 | float64 | 2.2e-16 | 6.0e-16 | 2.2e-16 | 3.3e-16 | agree | agrees |
+| layer_norm [N, T, D] eps=1e-05 | float64 | 2.2e-16 | 4.4e-16 | 4.4e-16 | 4.4e-16 | agree | agrees |
+| layer_norm [N, T, D] eps=0.01 | float64 | 3.1e-16 | 5.6e-16 | 4.0e-16 | 4.4e-16 | agree | agrees |
 | batch_norm training momentum=0.1 affine=True | float64 | 5.1e-16 | 1.8e-15 | (convention) 5.6e-03 | 6.0e-16 | agree | agrees |
 | batch_norm training momentum=0.1 affine=False | float64 | 4.4e-16 | 4.1e-16 | (convention) 5.6e-03 | 4.3e-16 | agree | agrees |
 | batch_norm training momentum=0.4 affine=True | float64 | 5.6e-16 | 1.1e-15 | (convention) 1.3e-02 | 6.3e-16 | agree | agrees |
 | batch_norm training momentum=0.4 affine=False | float64 | 5.6e-16 | 3.6e-16 | (convention) 1.3e-02 | 3.9e-16 | agree | agrees |
 | batch_norm evaluation | float64 | 4.8e-16 | 3.1e-15 | 4.8e-16 | 1.3e-15 | agree | agrees |
-| group_norm groups=1 | float64 | 3.6e-16 | 8.3e-16 | 5.6e-16 | 3.8e-16 | agree | agrees |
-| group_norm groups=2 | float64 | 6.7e-16 | 2.2e-15 | 5.7e-16 | 3.9e-16 | agree | agrees |
-| group_norm groups=3 | float64 | 4.9e-16 | 1.0e-15 | 3.6e-16 | 3.6e-16 | agree | agrees |
-| group_norm groups=6 | float64 | 6.7e-16 | 2.2e-15 | 5.7e-16 | 6.5e-16 | agree | agrees |
+| group_norm groups=1 | float64 | 9.0e-16 | 1.9e-15 | 7.2e-16 | 4.6e-16 | agree | agrees |
+| group_norm groups=2 | float64 | 6.7e-16 | 3.1e-15 | 5.8e-16 | 3.9e-16 | agree | agrees |
+| group_norm groups=3 | float64 | 4.9e-16 | 1.2e-15 | 3.7e-16 | 6.2e-16 | agree | agrees |
+| group_norm groups=6 | float64 | 5.4e-16 | 2.2e-15 | 5.7e-16 | 4.4e-16 | agree | agrees |
 | group_norm without affine | float64 | 5.7e-16 | 4.5e-16 | n/a | n/a | n/a | agrees |
-| instance_norm affine=False | float64 | 4.0e-16 | 4.4e-16 | 4.6e-16 | 4.2e-16 | agree | agrees |
-| instance_norm affine=True | float64 | 5.6e-16 | 1.8e-15 | 4.4e-16 | 8.9e-16 | agree | agrees |
-| layer_norm [N, D] eps=1e-05 | float32 | 2.3e-07 | 4.7e-07 | 1.2e-07 | 1.1e-07 | agree | agrees |
-| layer_norm [N, D] eps=0.01 | float32 | 1.1e-07 | 2.5e-07 | 2.4e-07 | 1.2e-07 | agree | agrees |
-| layer_norm [N, T, D] eps=1e-05 | float32 | 2.1e-07 | 6.0e-07 | 1.6e-07 | 2.1e-07 | agree | agrees |
-| layer_norm [N, T, D] eps=0.01 | float32 | 2.1e-07 | 1.1e-06 | 1.4e-07 | 6.6e-07 | agree | agrees |
+| instance_norm affine=False | float64 | 2.2e-16 | 4.2e-16 | 3.3e-16 | 4.4e-16 | agree | agrees |
+| instance_norm affine=True | float64 | 3.7e-16 | 1.8e-15 | 4.4e-16 | 1.2e-15 | agree | agrees |
+| layer_norm [N, D] eps=1e-05 | float32 | 1.1e-07 | 2.8e-07 | 1.1e-07 | 2.4e-07 | agree | agrees |
+| layer_norm [N, D] eps=0.01 | float32 | 1.8e-07 | 2.4e-07 | 7.5e-08 | 1.5e-07 | agree | agrees |
+| layer_norm [N, T, D] eps=1e-05 | float32 | 1.4e-07 | 4.2e-07 | 1.7e-07 | 1.8e-07 | agree | agrees |
+| layer_norm [N, T, D] eps=0.01 | float32 | 1.8e-07 | 5.4e-07 | 1.8e-07 | 3.6e-07 | agree | agrees |
 | batch_norm training momentum=0.1 affine=True | float32 | 2.9e-07 | 3.4e-07 | (convention) 5.6e-03 | 4.5e-07 | agree | agrees |
 | batch_norm training momentum=0.1 affine=False | float32 | 2.4e-07 | 2.5e-07 | (convention) 5.6e-03 | 3.7e-07 | agree | agrees |
 | batch_norm training momentum=0.4 affine=True | float32 | 2.9e-07 | 8.9e-07 | (convention) 1.3e-02 | 4.3e-07 | agree | agrees |
 | batch_norm training momentum=0.4 affine=False | float32 | 2.4e-07 | 2.3e-07 | (convention) 1.3e-02 | 3.7e-07 | agree | agrees |
 | batch_norm evaluation | float32 | 2.4e-07 | 1.7e-06 | 3.1e-07 | 9.6e-07 | agree | agrees |
-| group_norm groups=1 | float32 | 3.0e-07 | 2.9e-07 | 3.6e-07 | 3.5e-07 | agree | agrees |
-| group_norm groups=2 | float32 | 3.1e-07 | 5.8e-07 | 3.1e-07 | 2.0e-07 | agree | agrees |
-| group_norm groups=3 | float32 | 3.0e-07 | 1.1e-06 | 3.0e-07 | 2.4e-07 | agree | agrees |
-| group_norm groups=6 | float32 | 3.6e-07 | 1.7e-06 | 3.4e-07 | 3.6e-07 | agree | agrees |
-| group_norm without affine | float32 | 2.0e-07 | 1.8e-07 | n/a | n/a | n/a | agrees |
-| instance_norm affine=False | float32 | 2.3e-07 | 1.8e-07 | 1.9e-07 | 2.4e-07 | agree | agrees |
-| instance_norm affine=True | float32 | 3.4e-07 | 4.8e-07 | 2.4e-07 | 7.2e-07 | agree | agrees |
+| group_norm groups=1 | float32 | 2.2e-07 | 5.0e-07 | 2.4e-07 | 2.4e-07 | agree | agrees |
+| group_norm groups=2 | float32 | 2.0e-07 | 5.9e-07 | 2.4e-07 | 1.9e-07 | agree | agrees |
+| group_norm groups=3 | float32 | 1.9e-07 | 1.1e-06 | 1.9e-07 | 1.8e-07 | agree | agrees |
+| group_norm groups=6 | float32 | 2.9e-07 | 1.9e-06 | 2.4e-07 | 2.4e-07 | agree | agrees |
+| group_norm without affine | float32 | 1.8e-07 | 1.7e-07 | n/a | n/a | n/a | agrees |
+| instance_norm affine=False | float32 | 1.2e-07 | 1.2e-07 | 1.3e-07 | 2.2e-07 | agree | agrees |
+| instance_norm affine=True | float32 | 2.4e-07 | 5.5e-07 | 2.2e-07 | 7.2e-07 | agree | agrees |
 *batch_norm training momentum=0.1 affine=True, TensorFlow:* after a training step the running variance is updated with the unbiased batch variance in torch and NodeK (divide by n - 1) and with the biased one in TensorFlow (divide by n); output and gradients agree.
 
 *batch_norm training momentum=0.1 affine=False, TensorFlow:* after a training step the running variance is updated with the unbiased batch variance in torch and NodeK (divide by n - 1) and with the biased one in TensorFlow (divide by n); output and gradients agree.
@@ -302,9 +318,11 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 *batch_norm training momentum=0.4 affine=False, TensorFlow:* after a training step the running variance is updated with the unbiased batch variance in torch and NodeK (divide by n - 1) and with the biased one in TensorFlow (divide by n); output and gradients agree.
 
 
-## Layers
+### Layers
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 7. Accuracy: layers, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -327,9 +345,11 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | dropout p=0.1 in training mode (property check) | float32 | n/a | n/a | n/a | n/a | n/a | no reference |
 | dropout p=0.5 in training mode (property check) | float32 | n/a | n/a | n/a | n/a | n/a | no reference |
 
-## Pooling
+### Pooling
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 8. Accuracy: pooling, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -396,9 +416,11 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | adaptive_avg_pool size=(9, 8) | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
 | adaptive_max_pool size=(9, 8) | float32 | 0 | 0 | n/a | n/a | n/a | agrees |
 
-## Convolution
+### Convolution
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 9. Accuracy: convolution, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -447,11 +469,13 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | conv_transpose2d out=6 k=3 stride=2 pad=0 extra=0 dilation=2 groups=1 | float32 | 0 | 2.4e-06 | n/a | n/a | n/a | agrees |
 | conv_transpose2d out=4 k=3 stride=2 pad=1 extra=1 dilation=1 groups=2 | float32 | 2.4e-07 | 2.4e-06 | n/a | n/a | n/a | agrees |
 
-## Recurrent
+### Recurrent
 
 Weights are drawn once and given to all three libraries (NodeK's `layer<i>.weight_ih` and so on map to torch's `weight_ih_l<layer>` and `_reverse`, and to the Keras layer weights, reordering GRU gates where Keras orders them differently). `output` includes the final hidden state, and for LSTM the final cell state.
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 10. Accuracy: recurrent, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -470,13 +494,13 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | gru layers=2 bidirectional=True batch_first=True | float64 | 2.2e-16 | 6.7e-16 | 2.2e-16 | 1.7e-16 | agree | agrees |
 | gru layers=1 bidirectional=False batch_first=False initial state | float64 | 2.2e-16 | 6.7e-16 | 1.9e-16 | 2.8e-16 | agree | agrees |
 | gru layers=2 bidirectional=True batch_first=False initial state | float64 | 2.2e-16 | 7.5e-16 | 3.3e-16 | 2.2e-16 | agree | agrees |
-| lstm layers=1 bidirectional=False batch_first=False | float64 | 2.2e-16 | 5.6e-16 | 2.2e-16 | 2.1e-16 | agree | agrees |
-| lstm layers=1 bidirectional=False batch_first=True | float64 | 1.1e-16 | 6.7e-16 | 2.2e-16 | 1.1e-16 | agree | agrees |
-| lstm layers=2 bidirectional=False batch_first=False | float64 | 2.2e-16 | 3.5e-16 | 2.2e-16 | 4.2e-17 | agree | agrees |
-| lstm layers=1 bidirectional=True batch_first=False | float64 | 2.2e-16 | 7.8e-16 | 2.2e-16 | 2.2e-16 | agree | agrees |
-| lstm layers=2 bidirectional=True batch_first=True | float64 | 1.1e-16 | 5.0e-16 | 2.2e-16 | 5.6e-17 | agree | agrees |
-| lstm layers=1 bidirectional=False batch_first=False initial state | float64 | 1.4e-16 | 5.6e-16 | 1.7e-16 | 1.4e-16 | agree | agrees |
-| lstm layers=2 bidirectional=True batch_first=False initial state | float64 | 2.2e-16 | 5.0e-16 | 3.3e-16 | 2.2e-16 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False | float64 | 1.1e-16 | 6.7e-16 | 1.7e-16 | 1.7e-16 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=True | float64 | 1.2e-16 | 7.8e-16 | 2.2e-16 | 1.1e-16 | agree | agrees |
+| lstm layers=2 bidirectional=False batch_first=False | float64 | 1.1e-16 | 3.9e-16 | 1.1e-16 | 4.9e-17 | agree | agrees |
+| lstm layers=1 bidirectional=True batch_first=False | float64 | 1.1e-16 | 4.7e-16 | 2.2e-16 | 2.2e-16 | agree | agrees |
+| lstm layers=2 bidirectional=True batch_first=True | float64 | 1.7e-16 | 5.0e-16 | 2.2e-16 | 4.9e-17 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False initial state | float64 | 1.3e-16 | 5.6e-16 | 1.7e-16 | 1.1e-16 | agree | agrees |
+| lstm layers=2 bidirectional=True batch_first=False initial state | float64 | 1.1e-16 | 6.7e-16 | 2.2e-16 | 2.2e-16 | agree | agrees |
 | lstm layers=1 bidirectional=False batch_first=False proj=3 | float64 | 1.1e-16 | 2.1e-16 | n/a | n/a | n/a | agrees |
 | lstm layers=2 bidirectional=True batch_first=False proj=3 | float64 | 2.2e-16 | 4.0e-16 | n/a | n/a | n/a | agrees |
 | simple layers=1 bidirectional=False batch_first=False act=tanh | float32 | 1.2e-07 | 8.3e-07 | 1.8e-07 | 3.3e-07 | agree | agrees |
@@ -494,21 +518,23 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | gru layers=2 bidirectional=True batch_first=True | float32 | 6.0e-08 | 3.4e-07 | 1.2e-07 | 1.2e-07 | agree | agrees |
 | gru layers=1 bidirectional=False batch_first=False initial state | float32 | 1.2e-07 | 3.6e-07 | 8.9e-08 | 1.8e-07 | agree | agrees |
 | gru layers=2 bidirectional=True batch_first=False initial state | float32 | 2.7e-07 | 4.7e-07 | 2.4e-07 | 3.6e-07 | agree | agrees |
-| lstm layers=1 bidirectional=False batch_first=False | float32 | 1.2e-07 | 1.2e-07 | 8.9e-08 | 7.5e-08 | agree | agrees |
-| lstm layers=1 bidirectional=False batch_first=True | float32 | 1.2e-07 | 1.8e-07 | 1.2e-07 | 7.5e-08 | agree | agrees |
-| lstm layers=2 bidirectional=False batch_first=False | float32 | 1.2e-07 | 3.0e-07 | 8.9e-08 | 3.0e-08 | agree | agrees |
-| lstm layers=1 bidirectional=True batch_first=False | float32 | 1.2e-07 | 2.4e-07 | 1.2e-07 | 8.9e-08 | agree | agrees |
-| lstm layers=2 bidirectional=True batch_first=True | float32 | 1.2e-07 | 1.8e-07 | 1.2e-07 | 5.4e-08 | agree | agrees |
-| lstm layers=1 bidirectional=False batch_first=False initial state | float32 | 9.1e-08 | 3.6e-07 | 1.2e-07 | 6.0e-08 | agree | agrees |
-| lstm layers=2 bidirectional=True batch_first=False initial state | float32 | 6.0e-08 | 2.4e-07 | 1.2e-07 | 1.2e-07 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False | float32 | 1.2e-07 | 1.3e-07 | 8.9e-08 | 7.5e-08 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=True | float32 | 8.9e-08 | 2.4e-07 | 8.9e-08 | 6.0e-08 | agree | agrees |
+| lstm layers=2 bidirectional=False batch_first=False | float32 | 1.2e-07 | 2.0e-07 | 8.9e-08 | 2.2e-08 | agree | agrees |
+| lstm layers=1 bidirectional=True batch_first=False | float32 | 1.2e-07 | 3.0e-07 | 8.9e-08 | 1.2e-07 | agree | agrees |
+| lstm layers=2 bidirectional=True batch_first=True | float32 | 1.2e-07 | 1.3e-07 | 1.2e-07 | 3.7e-08 | agree | agrees |
+| lstm layers=1 bidirectional=False batch_first=False initial state | float32 | 7.1e-08 | 1.8e-07 | 1.2e-07 | 8.9e-08 | agree | agrees |
+| lstm layers=2 bidirectional=True batch_first=False initial state | float32 | 1.2e-07 | 3.2e-07 | 1.2e-07 | 1.2e-07 | agree | agrees |
 | lstm layers=1 bidirectional=False batch_first=False proj=3 | float32 | 6.0e-08 | 1.8e-07 | n/a | n/a | n/a | agrees |
 | lstm layers=2 bidirectional=True batch_first=False proj=3 | float32 | 1.2e-07 | 2.1e-07 | n/a | n/a | n/a | agrees |
 
-## Attention
+### Attention
 
 Multi-head attention with its masks, and the linear layer, against torch's `MultiheadAttention` and Keras' `MultiHeadAttention` (the attention weights are compared as well as the output).
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 11. Accuracy: attention, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -541,11 +567,13 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | linear layer (Fusion) bias=True | float32 | 1.1e-07 | 1.9e-07 | 1.1e-07 | 2.7e-07 | agree | agrees |
 | linear layer (Fusion) bias=False | float32 | 1.2e-07 | 0 | 2.4e-07 | 3.6e-07 | agree | agrees |
 
-## Transformer
+### Transformer
 
 Encoder and decoder layers, stacks of them with and without the final norm, and the whole transformer, against torch's modules; TensorFlow has no such layers, so its reference is composed from Keras attention, normalization and dense operations.
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 12. Accuracy: transformer, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -557,13 +585,13 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | decoder_layer act=relu norm_first=True batch_first=False | float64 | 1.4e-15 | 4.3e-15 | 1.4e-15 | 2.8e-15 | agree | agrees |
 | encoder_layer act=relu norm_first=True batch_first=True | float64 | 1.3e-15 | 3.7e-15 | 1.3e-15 | 1.8e-15 | agree | agrees |
 | decoder_layer act=relu norm_first=True batch_first=True | float64 | 2.0e-15 | 5.2e-15 | 2.0e-15 | 6.3e-15 | agree | agrees |
-| encoder_layer act=gelu norm_first=False batch_first=False | float64 | 1.0e-15 | 6.3e-15 | (convention) 1.2e-08 | 4.6e-08 | differ | agrees |
-| decoder_layer act=gelu norm_first=False batch_first=False | float64 | 1.5e-15 | 1.3e-14 | 8.6e-09 | 2.0e-08 | agree | agrees |
-| encoder_layer act=gelu norm_first=False batch_first=True | float64 | 1.1e-15 | 2.8e-15 | 1.1e-08 | 1.0e-08 | agree | agrees |
+| encoder_layer act=gelu norm_first=False batch_first=False | float64 | 1.0e-15 | 5.2e-15 | (convention) 1.2e-08 | 4.6e-08 | differ | agrees |
+| decoder_layer act=gelu norm_first=False batch_first=False | float64 | 1.5e-15 | 1.1e-14 | 8.6e-09 | 2.0e-08 | agree | agrees |
+| encoder_layer act=gelu norm_first=False batch_first=True | float64 | 1.1e-15 | 2.4e-15 | 1.1e-08 | 1.0e-08 | agree | agrees |
 | decoder_layer act=gelu norm_first=False batch_first=True | float64 | 1.1e-15 | 5.3e-15 | 9.3e-09 | 2.0e-08 | agree | agrees |
-| encoder_layer act=gelu norm_first=True batch_first=False | float64 | 1.4e-15 | 9.9e-15 | 1.1e-08 | 2.2e-08 | agree | agrees |
+| encoder_layer act=gelu norm_first=True batch_first=False | float64 | 1.4e-15 | 9.4e-15 | 1.1e-08 | 2.2e-08 | agree | agrees |
 | decoder_layer act=gelu norm_first=True batch_first=False | float64 | 1.6e-15 | 1.3e-14 | 1.2e-08 | 2.2e-08 | agree | agrees |
-| encoder_layer act=gelu norm_first=True batch_first=True | float64 | 1.3e-15 | 5.7e-15 | 1.3e-08 | 2.1e-08 | agree | agrees |
+| encoder_layer act=gelu norm_first=True batch_first=True | float64 | 1.3e-15 | 7.5e-15 | 1.3e-08 | 2.1e-08 | agree | agrees |
 | decoder_layer act=gelu norm_first=True batch_first=True | float64 | 1.3e-15 | 1.1e-14 | 1.2e-08 | 2.0e-08 | agree | agrees |
 | encoder_layer with a causal mask | float64 | 5.9e-16 | 3.5e-15 | 8.9e-16 | 1.8e-15 | agree | agrees |
 | decoder_layer with a causal mask | float64 | 1.1e-15 | 5.6e-15 | 1.0e-15 | 3.2e-15 | agree | agrees |
@@ -587,14 +615,14 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 | decoder_layer act=relu norm_first=True batch_first=False | float32 | 1.5e-06 | 2.3e-06 | 8.3e-07 | 8.9e-07 | agree | agrees |
 | encoder_layer act=relu norm_first=True batch_first=True | float32 | 8.9e-07 | 2.4e-06 | 6.0e-07 | 1.8e-06 | agree | agrees |
 | decoder_layer act=relu norm_first=True batch_first=True | float32 | 1.1e-06 | 4.1e-06 | 7.0e-07 | 1.8e-06 | agree | agrees |
-| encoder_layer act=gelu norm_first=False batch_first=False | float32 | 4.8e-07 | 2.8e-06 | 4.8e-07 | 8.3e-07 | agree | agrees |
-| decoder_layer act=gelu norm_first=False batch_first=False | float32 | 7.2e-07 | 2.1e-06 | 6.6e-07 | 1.4e-06 | agree | agrees |
-| encoder_layer act=gelu norm_first=False batch_first=True | float32 | 5.5e-07 | 2.0e-06 | 3.6e-07 | 5.7e-07 | agree | agrees |
+| encoder_layer act=gelu norm_first=False batch_first=False | float32 | 4.8e-07 | 2.9e-06 | 4.8e-07 | 8.3e-07 | agree | agrees |
+| decoder_layer act=gelu norm_first=False batch_first=False | float32 | 7.2e-07 | 2.0e-06 | 6.6e-07 | 1.4e-06 | agree | agrees |
+| encoder_layer act=gelu norm_first=False batch_first=True | float32 | 5.5e-07 | 2.1e-06 | 3.6e-07 | 5.4e-07 | agree | agrees |
 | decoder_layer act=gelu norm_first=False batch_first=True | float32 | 8.3e-07 | 2.1e-06 | 6.9e-07 | 1.5e-06 | agree | agrees |
-| encoder_layer act=gelu norm_first=True batch_first=False | float32 | 6.6e-07 | 1.9e-06 | 6.6e-07 | 1.3e-06 | agree | agrees |
-| decoder_layer act=gelu norm_first=True batch_first=False | float32 | 8.3e-07 | 5.5e-06 | 9.8e-07 | 2.6e-06 | agree | agrees |
-| encoder_layer act=gelu norm_first=True batch_first=True | float32 | 7.2e-07 | 2.7e-06 | 1.0e-06 | 1.3e-06 | agree | agrees |
-| decoder_layer act=gelu norm_first=True batch_first=True | float32 | 9.2e-07 | 4.5e-06 | 7.8e-07 | 1.5e-06 | agree | agrees |
+| encoder_layer act=gelu norm_first=True batch_first=False | float32 | 6.6e-07 | 1.7e-06 | 6.6e-07 | 1.3e-06 | agree | agrees |
+| decoder_layer act=gelu norm_first=True batch_first=False | float32 | 8.3e-07 | 5.1e-06 | 9.8e-07 | 2.6e-06 | agree | agrees |
+| encoder_layer act=gelu norm_first=True batch_first=True | float32 | 7.2e-07 | 2.6e-06 | 1.0e-06 | 1.3e-06 | agree | agrees |
+| decoder_layer act=gelu norm_first=True batch_first=True | float32 | 9.2e-07 | 4.0e-06 | 7.8e-07 | 1.4e-06 | agree | agrees |
 | encoder_layer with a causal mask | float32 | 6.0e-07 | 1.4e-06 | 3.6e-07 | 6.6e-07 | agree | agrees |
 | decoder_layer with a causal mask | float32 | 8.9e-07 | 3.0e-06 | 7.5e-07 | 1.8e-06 | agree | agrees |
 | encoder_layer without biases | float32 | 6.6e-07 | 8.9e-06 | n/a | n/a | n/a | agrees |
@@ -612,11 +640,13 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 *encoder_layer act=gelu norm_first=False batch_first=False, TensorFlow:* TensorFlow's float64 erf, used by the exact GELU, is good to about 1e-8 only (the torch ~ TF column shows the two references disagree by the same amount); NodeK equals torch.
 
 
-## Optimizer
+### Optimizer
 
 Each case starts a vector and a matrix parameter from the same values and applies the same 12 gradients, handed to the optimizer directly (so the update rule is tested without automatic differentiation). The numbers are the largest difference in the parameters after any of the 12 steps. Gradient clipping in NodeK works on each parameter's gradient on its own (by value, or by the norm of that gradient), the same as Keras' `clipnorm`; the torch reference clips each parameter separately to match, because torch's own function clips by the norm of all gradients together. `Minimax` has no counterpart in either library and is covered by its own tests; its `amsgrad` option was corrected with Adam's.
 
 Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.
+
+**Table 13. Accuracy: optimizer, largest relative difference per case and dtype**
 
 | case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |
 |---|---|---|---|---|---|---|---|
@@ -722,3 +752,26 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 
 *RMSprop centered with momentum, TensorFlow:* Keras and torch place epsilon differently around the square root of the running average; the difference shows only while the averages are small; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
 
+
+## Performance
+
+Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).
+
+**Table 14. Performance: time of one forward and backward call, in milliseconds**
+
+| work | NodeK build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |
+|---|---|---|---|---|---|---|
+| linear 512 x 1024 -> 1024 | 3.42 | 2.90 | 4.16 | 25.10 | 1.43 | 8.64 |
+| conv2d 3x3, 16 -> 32 channels, 8 x 64 x 64 | 0.03 | 1.95 | 5.67 | 17.07 | 2.91 | 8.78 |
+| layer_norm 64 x 128 x 512 | 0.00 | 5.56 | 4.93 | 65.65 | 0.89 | 11.80 |
+| gelu 256 x 4096 | 0.02 | 2.25 | 1.95 | 8.30 | 0.87 | 3.69 |
+| cross_entropy 4096 x 1000 | 0.00 | 3.38 | 4.86 | 6.79 | 1.44 | 2.01 |
+| LSTM 50 steps, batch 32, 64 -> 128 | 0.42 | 16.12 | 17.42 | 107.12 | 1.08 | 6.65 |
+| multi-head attention 64 x 16 x 256, 8 heads | 0.97 | 5.82 | 8.63 | 98.08 | 1.48 | 16.86 |
+| transformer encoder layer 64 x 16 x 256, 8 heads, ff 1024 | 5.44 | 14.77 | 14.04 | 87.64 | 0.95 | 5.93 |
+| SGD momentum 0.9, 12 steps over 2 x 1M values | 0.00 | 22.95 | 36.49 | 67.28 | 1.59 | 2.93 |
+| Adam, 12 steps over 2 x 1M values | 0.00 | 62.61 | 53.15 | 150.72 | 0.85 | 2.41 |
+| AdamW, 12 steps over 2 x 1M values | 0.00 | 62.74 | 62.93 | 185.49 | 1.00 | 2.96 |
+| RMSprop, 12 steps over 2 x 1M values | 0.00 | 47.03 | 54.48 | 118.14 | 1.16 | 2.51 |
+
+A ratio above 1 means NodeK took less time. *Build* is the time NodeK spends creating the layer and loading the given weights in each call; it is measured on the same call with the inputs cut to one row and is already subtracted from the NodeK column, because torch and TensorFlow are timed on tensors they already hold.

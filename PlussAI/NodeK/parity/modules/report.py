@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Writes the NodeK parity report (Markdown) from the results module_parity.py saved with --json.
 
-    python report.py results.json ../../../reports/NODEK_PARITY.md
+    python report.py results.json ../../../reports/NODEK_PARITY.md [bench.json]
 
 Every number in the tables comes from the results file; the prose around them is in this file.
 """
@@ -38,6 +38,8 @@ Companion reports: [lymph against classic](LYMPH_REPORT.md) (the same question o
 [classic against scikit-learn](CLASSIC_VS_SKLEARN.md).
 
 ## How a case is checked
+
+@@TABLE Method: the five steps of one comparison
 
 | step | what happens |
 |---|---|
@@ -77,13 +79,35 @@ def gradient_gap(r):
     return fmt(max(values)) if values else "none"
 
 
-def build(results, findings, versions):
+def performance(bench):
+    out = ["## Performance\n"]
+    out.append("Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they "
+               "were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim "
+               "about any other machine. The full method, the Ice training timings and what was changed because of them are in "
+               "[SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).\n")
+    out.append("@@TABLE Performance: time of one forward and backward call, in milliseconds\n")
+    out.append("| work | NodeK build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |")
+    out.append("|---|---|---|---|---|---|---|")
+    for r in bench["results"]:
+        n, t, f = r["nodek_ms"], r["torch_ms"], r["tf_ms"]
+        out.append(f"| {r['item']} | {r.get('nodek_build_ms', 0):.2f} | {n:.2f} | {t:.2f} | {f:.2f} | {t / n:.2f} | {f / n:.2f} |")
+    out.append("")
+    out.append("A ratio above 1 means NodeK took less time. *Build* is the time NodeK spends creating the layer and loading the given weights in "
+               "each call; it is measured on the same call with the inputs cut to one row and is already subtracted from the NodeK column, "
+               "because torch and TensorFlow are timed on tensors they already hold.\n")
+    return "\n".join(out)
+
+
+def build(results, findings, versions, bench=None):
     out = [INTRO.format(**versions)]
     families = OrderedDict()
     for r in results:
         families.setdefault(r["family"], []).append(r)
 
-    out.append("## Summary\n")
+    out.append("## Accuracy\n")
+    out.append("Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow.\n")
+    out.append("### Summary\n")
+    out.append("@@TABLE Accuracy: agreement with torch and TensorFlow, by family\n")
     out.append("| family | comparisons | agree with torch | agree with TensorFlow | differ from TensorFlow by convention | torch ~ TF agree | worst difference vs torch |")
     out.append("|---|---|---|---|---|---|---|")
     total = [0, 0]
@@ -101,7 +125,8 @@ def build(results, findings, versions):
                "checking the output and every gradient.\n")
 
     if findings:
-        out.append("## Differences found and fixed\n")
+        out.append("### Differences found and fixed\n")
+        out.append("@@TABLE Accuracy: differences found and fixed\n")
         out.append("| # | where | what differed | resolution |")
         out.append("|---|---|---|---|")
         for i, (where, what, fix) in enumerate(findings, 1):
@@ -109,11 +134,12 @@ def build(results, findings, versions):
         out.append("")
 
     for family, rows in families.items():
-        out.append(f"## {family.capitalize()}\n")
+        out.append(f"### {family.capitalize()}\n")
         if family in FAMILY_NOTES:
             out.append(FAMILY_NOTES[family] + "\n")
         out.append("Largest relative difference, per case and dtype. The gradient columns are the larger of the input-gradient and "
                    "parameter-gradient differences; `n/a` means the library has no such function, `none` that the case has no gradient to compare.\n")
+        out.append(f"@@TABLE Accuracy: {family}, largest relative difference per case and dtype\n")
         out.append("| case | dtype | torch: output | torch: gradients | TensorFlow: output | TensorFlow: gradients | torch ~ TF | verdict |")
         out.append("|---|---|---|---|---|---|---|---|")
         by_case = OrderedDict()
@@ -133,6 +159,8 @@ def build(results, findings, versions):
         for name, text in notes.items():
             out.append(f"*{name}, TensorFlow:* {text}.\n")
         out.append("")
+    if bench is not None:
+        out.append(performance(bench))
     return "\n".join(out)
 
 
@@ -144,4 +172,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
     from findings import FINDINGS
     versions = {"torch": torch.__version__.split("+")[0], "tf": tensorflow.__version__, "numpy": numpy.__version__}
-    Path(sys.argv[2]).write_text(build(results, FINDINGS, versions))
+    bench = json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv) > 3 else None
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "parity"))
+    from tables import number_tables
+    Path(sys.argv[2]).write_text(number_tables(build(results, FINDINGS, versions, bench)))

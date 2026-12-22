@@ -74,15 +74,24 @@ def main():
     models = [m for m in models if not m["model"].startswith("UNet")]
     ok_m = sum(1 for m in models if m["ok"])
     ok_u = sum(1 for m in unets if m["ok"])
-    out.append("## Summary\n")
+    out.append("## Accuracy\n")
+    out.append("Tables in this part say whether Ice returns the same numbers as its reference. Each number is a difference, so smaller is better.\n")
+    out.append("### Summary\n")
+    out.append("@@TABLE Accuracy: agreement of every Ice comparison, by kind\n")
     out.append("| what | cases | agree |")
     out.append("|---|---|---|")
     out.append(f"| Training against the hand-written NodeK loop | {len(training)} | {ok_t} / {len(training)} |")
     out.append(f"| Resuming from a checkpoint against the uninterrupted run | {len(resume)} | {ok_r} / {len(resume)} |")
     out.append(f"| Image models against torchvision | {len(models)} | {ok_m} / {len(models)} |")
     out.append(f"| U-Net against the Pytorch-UNet layout written in torch | {len(unets)} | {ok_u} / {len(unets)} |")
+    for k, label in enumerate(["Temporal fusion transformer blocks against pytorch-forecasting", "TextJudge against torch",
+                               "Autoregressive forecaster against a hand-written torch forecaster", "Action-value agent against a hand-written dueling double-Q step"]):
+        if len(sys.argv) > 4 + k:
+            xs = json.loads(Path(sys.argv[4 + k]).read_text())
+            out.append(f"| {label} | {len(xs)} | {sum(1 for m in xs if m['ok'])} / {len(xs)} |")
     out.append("")
-    out.append("## What the audit found and fixed\n")
+    out.append("### What the audit found and fixed\n")
+    out.append("@@TABLE Accuracy: differences found and fixed\n")
     out.append("| # | where | what differed | resolution |")
     out.append("|---|---|---|---|")
     for i, (where, what, fix) in enumerate(FINDINGS, 1):
@@ -91,33 +100,37 @@ def main():
     out.append("The optimizers and losses Ice calls are the NodeK ones; the differences found in them (SGD dampening on the first step, `amsgrad`, "
                "the leaky-ReLU gradient at 0, cross-entropy label smoothing with class weights) are in the table of "
                "[the NodeK report](NODEK_PARITY.md).\n")
-    out.append("## Training against the hand-written NodeK loop\n")
+    out.append("### Training against the hand-written NodeK loop\n")
     out.append("Each row is one run of 3 to 12 epochs on 23 rows (batches of 5, so the last batch is short) with a small two-layer network. "
                "The columns are the largest absolute difference over all weights, over the training loss of every epoch, and over the "
                "validation loss of every epoch.\n")
+    out.append("@@TABLE Accuracy: Ice training against the hand-written NodeK loop, largest absolute difference\n")
     out.append("| case | weights | training loss | validation loss | verdict |")
     out.append("|---|---|---|---|---|")
     for _, name, w, t, v in training:
         good = all(float(x) <= 1e-11 for x in (w, t) + (() if v == "-" else (v,)))
         out.append(f"| {name} | {fmt(w)} | {fmt(t)} | {fmt(v)} | {'agrees' if good else '**differs**'} |")
     out.append("")
-    out.append("## Resuming from a checkpoint\n")
+    out.append("### Resuming from a checkpoint\n")
+    out.append("@@TABLE Accuracy: resumed run against the uninterrupted run, largest absolute difference\n")
     out.append("| case | weights after the resumed run | verdict |")
     out.append("|---|---|---|")
     for _, name, w, _, _ in resume:
         out.append(f"| {name} | {fmt(w)} | {'agrees' if float(w) <= 1e-11 else '**differs**'} |")
     out.append("")
-    out.append("## Image models against torchvision\n")
+    out.append("### Image models against torchvision\n")
+    out.append("@@TABLE Accuracy: image models against torchvision, largest difference\n")
     out.append("| model | output | every stage | verdict |")
     out.append("|---|---|---|---|")
     for m in models:
         out.append(f"| {m['model']} | {fmt(m['output'])} | {fmt(m['stages'])} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
     out.append("")
-    out.append("## U-Net\n")
+    out.append("### U-Net\n")
     out.append("`ice::models::UNet` has no counterpart in torch or torchvision, so the oracle is the widely used Pytorch-UNet layout written out "
                "in torch: two 3x3 convolutions (no bias) each followed by batch norm and ReLU at every level, 2x2 max-pooling down, a 2x2 "
                "stride-2 transposed convolution up, the skipped feature map concatenated in front of the upsampled one, and a 1x1 "
                "convolution at the end. The weights are copied by name, evaluation mode, float64, input 2 x channels x size x size.\n")
+    out.append("@@TABLE Accuracy: U-Net against the Pytorch-UNet layout in torch, largest difference\n")
     out.append("| model | output | verdict |")
     out.append("|---|---|---|")
     for m in unets:
@@ -132,8 +145,9 @@ def main():
     for k, (title, text) in enumerate(extra):  # argv[4:]: tft, text judge, forecaster, agent
         if len(sys.argv) > 4 + k:
             rows_x = json.loads(Path(sys.argv[4 + k]).read_text())
-            out.append(f"## {title}\n")
+            out.append(f"### {title}\n")
             out.append(text + "\n")
+            out.append(f"@@TABLE Accuracy: {title}, largest difference\n")
             out.append("| case | largest difference | verdict |")
             out.append("|---|---|---|")
             for m in rows_x:
@@ -141,13 +155,28 @@ def main():
                 out.append(f"| {m['model']} | {fmt(d)} | {'agrees' if m['ok'] else '**differs** ' + m['note']} |")
             out.append("")
             out.append("")
+    if len(sys.argv) > 8:
+        bench = json.loads(Path(sys.argv[8]).read_text())
+        out.append("## Performance\n")
+        out.append("Tables in this part say how long Ice takes to train, not whether it is right. The numbers are on one machine on the day they were "
+                   "taken (every library at its own default number of threads, TensorFlow's GPU hidden); the same model, data, batch size and "
+                   "optimizer are used in all three, and the time is the whole training run. Layer-level timings are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md).\n")
+        out.append("@@TABLE Performance: training time of a two-layer network, in seconds\n")
+        out.append("| rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |")
+        out.append("|---|---|---|---|---|---|---|---|---|---|")
+        for r in bench:
+            out.append(f"| {r['rows']} | {r['features']} | {r['width']} | {r['batch']} | {r['epochs']} | {r['ice_s']:.3f} | {r['torch_s']:.3f} | {r['keras_s']:.3f} | {r['torch_s'] / r['ice_s']:.2f} | {r['keras_s'] / r['ice_s']:.2f} |")
+        out.append("\nA ratio above 1 means Ice took less time.\n")
     out.append("## Not covered yet\n")
+    out.append("@@TABLE Coverage: what is not yet checked\n")
     out.append("| what | how it will be checked |")
     out.append("|---|---|")
     for what, how in NOT_YET:
         out.append(f"| {what} | {how} |")
     out.append("")
-    Path(sys.argv[3]).write_text("\n".join(out))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "parity"))
+    from tables import number_tables
+    Path(sys.argv[3]).write_text(number_tables("\n".join(out)))
 
 
 if __name__ == "__main__":

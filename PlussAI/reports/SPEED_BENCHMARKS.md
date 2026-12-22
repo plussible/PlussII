@@ -8,7 +8,11 @@ Each row is one call of the same work in all three libraries, from the same file
 
 Reproduce with `python PlussAI/NodeK/parity/modules/module_bench.py <nodek_module_parity_runner> --json results.json` (built with `pluss build nodek_module_parity_runner`); it needs torch and TensorFlow in the Python environment.
 
+Every table here is a performance table (how long a call takes). The accuracy tables, which say whether the numbers are right, are in [NODEK_PARITY.md](NODEK_PARITY.md) and [ICE_PARITY.md](ICE_PARITY.md).
+
 ## NodeK modules, losses and optimizers
+
+**Table 1. Performance: NodeK against torch and TensorFlow, time of one forward and backward call, in milliseconds**
 
 | work | build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |
 |---|---|---|---|---|---|---|
@@ -32,6 +36,8 @@ What the first measurement of this report found and what changed: GELU and layer
 ## Ice training
 
 One whole training call on random data: a three-layer network (features, width, width, 1) with ReLU, Adam at 1e-3, mean squared error, batches in file order, no validation, no clipping. Ice runs `Outline::learn`; torch runs a hand-written loop (zero_grad, loss, backward, step); TensorFlow runs `Sequential.fit` in Keras. Median of 5 calls after one warm-up, in seconds.
+
+**Table 2. Performance: Ice against a torch loop and Keras fit, training time of a three-layer network, in seconds**
 
 | rows | features | width | batch | epochs | Ice (s) | torch loop (s) | Keras fit (s) | torch / Ice | Keras / Ice |
 |---|---|---|---|---|---|---|---|---|---|
