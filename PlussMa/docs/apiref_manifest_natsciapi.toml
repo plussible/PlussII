@@ -1080,3 +1080,73 @@ kind = "function"
 family = "natsci/biology/biomechanics/tissue"
 page = "api/natsci/biology/biomechanics/tissue/artery_stresses.md"
 summary = "The wall stresses of a fibre-reinforced artery under circumferential and axial stretch."
+
+[[family]]
+path = "natsci/biology/biophysics/ionization"
+page = "api/natsci/biology/biophysics/ionization.md"
+title = "Ionization"
+maxdepth = 2
+children = ["ionization/charge", "ionization/buffer_capacity", "ionization/isoelectric_point", "ionization/protein_groups"]
+
+[[symbol]]
+qualname = "ion::charge"
+kind = "function"
+family = "natsci/biology/biophysics/ionization"
+page = "api/natsci/biology/biophysics/ionization/charge.md"
+summary = "The net charge of ionizable groups as a function of pH."
+
+[[symbol]]
+qualname = "ion::buffer_capacity"
+kind = "function"
+family = "natsci/biology/biophysics/ionization"
+page = "api/natsci/biology/biophysics/ionization/buffer_capacity.md"
+summary = "The Van Slyke buffer capacity of ionizable groups."
+
+[[symbol]]
+qualname = "ion::isoelectric_point"
+kind = "function"
+family = "natsci/biology/biophysics/ionization"
+page = "api/natsci/biology/biophysics/ionization/isoelectric_point.md"
+summary = "The pH at which ionizable groups carry no net charge."
+
+[[symbol]]
+qualname = "ion::protein_groups"
+kind = "function"
+family = "natsci/biology/biophysics/ionization"
+page = "api/natsci/biology/biophysics/ionization/protein_groups.md"
+summary = "The ionizable groups of protein sequences."
+
+[[family]]
+path = "natsci/biology/biophysics/linkage"
+page = "api/natsci/biology/biophysics/linkage.md"
+title = "Proton linkage"
+maxdepth = 2
+children = ["linkage/ln_partition_independent", "linkage/ln_partition_polyprotic", "linkage/log10_apparent_constant", "linkage/bound_complex"]
+
+[[symbol]]
+qualname = "lk::ln_partition_independent"
+kind = "function"
+family = "natsci/biology/biophysics/linkage"
+page = "api/natsci/biology/biophysics/linkage/ln_partition_independent.md"
+summary = "The logarithm of the proton partition function of independent sites."
+
+[[symbol]]
+qualname = "lk::ln_partition_polyprotic"
+kind = "function"
+family = "natsci/biology/biophysics/linkage"
+page = "api/natsci/biology/biophysics/linkage/ln_partition_polyprotic.md"
+summary = "The logarithm of the proton partition function from cumulative protonation constants."
+
+[[symbol]]
+qualname = "lk::log10_apparent_constant"
+kind = "function"
+family = "natsci/biology/biophysics/linkage"
+page = "api/natsci/biology/biophysics/linkage/log10_apparent_constant.md"
+summary = "The pH-dependent equilibrium constant of two states that differ in proton binding."
+
+[[symbol]]
+qualname = "lk::bound_complex"
+kind = "function"
+family = "natsci/biology/biophysics/linkage"
+page = "api/natsci/biology/biophysics/linkage/bound_complex.md"
+summary = "The concentration of a one-to-one complex when the ligand is depleted."
