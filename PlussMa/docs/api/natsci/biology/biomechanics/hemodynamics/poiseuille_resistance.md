@@ -138,3 +138,16 @@ R      = [2.5465e+08, 8.9127e+08, 5.0930e+09]
 
 - [`hemo::womersley_flow`](womersley_flow.md) gives the pulsatile flow that reduces to Poiseuille flow at low frequency.
 - [`hemo::windkessel2_impedance`](windkessel2_impedance.md) uses a resistance like this as its load.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="windkessel_capacitor_step.html">
+    <span class="label">Previous</span>
+    <span class="title">windkessel_capacitor_step</span>
+  </a>
+  <a class="next-link" href="womersley_number.html">
+    <span class="label">Next</span>
+    <span class="title">womersley_number</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

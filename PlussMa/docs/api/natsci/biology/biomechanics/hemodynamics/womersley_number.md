@@ -139,3 +139,12 @@ alpha / alpha(1) = [1.0000, 2.0000, 4.0000]
 ## See Also
 
 - [`hemo::womersley_flow`](womersley_flow.md), [`hemo::womersley_velocity`](womersley_velocity.md) and [`hemo::womersley_wall_shear`](womersley_wall_shear.md) take this number as `alpha`.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="poiseuille_resistance.html">
+    <span class="label">Previous</span>
+    <span class="title">poiseuille_resistance</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

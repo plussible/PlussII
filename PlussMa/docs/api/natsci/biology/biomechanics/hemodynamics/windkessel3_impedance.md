@@ -148,3 +148,16 @@ Im Z = [-0.461538, -0.461538, -0.461538]
 
 - [`hemo::windkessel2_impedance`](windkessel2_impedance.md) is the model without `Zc`.
 - [`hemo::windkessel_capacitor_step`](windkessel_capacitor_step.md) advances the capacitor pressure of this model.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="windkessel2_impedance.html">
+    <span class="label">Previous</span>
+    <span class="title">windkessel2_impedance</span>
+  </a>
+  <a class="next-link" href="windkessel_capacitor_step.html">
+    <span class="label">Next</span>
+    <span class="title">windkessel_capacitor_step</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

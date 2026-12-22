@@ -158,3 +158,16 @@ Pc after the step = [0.095163, 0.999955, 1.000000]  (steady value 1)
 ## See Also
 
 - [`hemo::windkessel2_impedance`](windkessel2_impedance.md) and [`hemo::windkessel3_impedance`](windkessel3_impedance.md) give the same models in the frequency domain.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="prev-link" href="windkessel3_impedance.html">
+    <span class="label">Previous</span>
+    <span class="title">windkessel3_impedance</span>
+  </a>
+  <a class="next-link" href="poiseuille_resistance.html">
+    <span class="label">Next</span>
+    <span class="title">poiseuille_resistance</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

@@ -155,3 +155,12 @@ Im Z = [-0.0659, -0.0877, -0.2157]
 
 - [`hemo::windkessel3_impedance`](windkessel3_impedance.md) adds a characteristic impedance in series.
 - [`hemo::windkessel_capacitor_step`](windkessel_capacitor_step.md) advances the same model in time.
+
+<!-- apiref:nav:start -->
+<div class="pluss-inline-prev-next">
+  <a class="next-link" href="windkessel3_impedance.html">
+    <span class="label">Next</span>
+    <span class="title">windkessel3_impedance</span>
+  </a>
+</div>
+<!-- apiref:nav:end -->

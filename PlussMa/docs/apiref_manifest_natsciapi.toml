@@ -107,3 +107,38 @@ kind = "function"
 family = "natsci/biology/biomechanics/hemodynamics"
 page = "api/natsci/biology/biomechanics/hemodynamics/womersley_number.md"
 summary = "The Womersley number: the ratio of unsteady inertia to viscous forces in oscillating tube flow."
+
+[[family]]
+path = "natsci/biology/population/growth"
+page = "api/natsci/biology/population/growth.md"
+title = "Growth laws"
+maxdepth = 2
+children = ["growth/exponential", "growth/logistic", "growth/gompertz", "growth/theta_logistic_rate"]
+
+[[symbol]]
+qualname = "growth::exponential"
+kind = "function"
+family = "natsci/biology/population/growth"
+page = "api/natsci/biology/population/growth/exponential.md"
+summary = "The closed-form solution of unlimited exponential growth, `n(t) = n0 exp(r t)`."
+
+[[symbol]]
+qualname = "growth::logistic"
+kind = "function"
+family = "natsci/biology/population/growth"
+page = "api/natsci/biology/population/growth/logistic.md"
+summary = "The closed-form solution of logistic growth to a carrying capacity."
+
+[[symbol]]
+qualname = "growth::gompertz"
+kind = "function"
+family = "natsci/biology/population/growth"
+page = "api/natsci/biology/population/growth/gompertz.md"
+summary = "The closed-form solution of Gompertz growth to a carrying capacity."
+
+[[symbol]]
+qualname = "growth::theta_logistic_rate"
+kind = "function"
+family = "natsci/biology/population/growth"
+page = "api/natsci/biology/population/growth/theta_logistic_rate.md"
+summary = "The growth rate `dn/dt` of the theta-logistic model, `r n (1 - (n/K)^theta)`."

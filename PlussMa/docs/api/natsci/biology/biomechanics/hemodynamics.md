@@ -30,11 +30,5 @@ hemodynamics/windkessel3_impedance
 hemodynamics/windkessel_capacitor_step
 hemodynamics/poiseuille_resistance
 hemodynamics/womersley_number
-hemodynamics/womersley_flow
-hemodynamics/womersley_velocity
-hemodynamics/womersley_wall_shear
-hemodynamics/bessel_j01
-hemodynamics/moens_korteweg
-hemodynamics/bramwell_hill
 ```
 <!-- apiref:toctree:end -->
