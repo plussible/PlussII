@@ -191,3 +191,45 @@ kind = "function"
 family = "natsci/biology/population/maps"
 page = "api/natsci/biology/population/maps/superstable_parameter.md"
 summary = "Find the parameter at which a map has a superstable cycle of a given period."
+
+[[family]]
+path = "natsci/biology/population/structured"
+page = "api/natsci/biology/population/structured.md"
+title = "Structured populations"
+maxdepth = 2
+children = ["structured/leslie", "structured/project", "structured/dominant", "structured/sensitivity", "structured/elasticity"]
+
+[[symbol]]
+qualname = "st::leslie"
+kind = "function"
+family = "natsci/biology/population/structured"
+page = "api/natsci/biology/population/structured/leslie.md"
+summary = "Build the Leslie projection matrix from stage fertilities and survivals."
+
+[[symbol]]
+qualname = "st::project"
+kind = "function"
+family = "natsci/biology/population/structured"
+page = "api/natsci/biology/population/structured/project.md"
+summary = "Advance a stage-structured population a number of steps, `n(t + steps) = M^steps n(t)`."
+
+[[symbol]]
+qualname = "st::dominant"
+kind = "function"
+family = "natsci/biology/population/structured"
+page = "api/natsci/biology/population/structured/dominant.md"
+summary = "The dominant eigenvalue of a projection matrix with its stable distribution and reproductive values."
+
+[[symbol]]
+qualname = "st::sensitivity"
+kind = "function"
+family = "natsci/biology/population/structured"
+page = "api/natsci/biology/population/structured/sensitivity.md"
+summary = "The sensitivity of the growth rate to each matrix entry."
+
+[[symbol]]
+qualname = "st::elasticity"
+kind = "function"
+family = "natsci/biology/population/structured"
+page = "api/natsci/biology/population/structured/elasticity.md"
+summary = "The proportional sensitivity of the growth rate to each matrix entry."
