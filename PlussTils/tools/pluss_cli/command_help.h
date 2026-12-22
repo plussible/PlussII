@@ -74,6 +74,9 @@ A FILE AGAINST A PROJECT
   plussmap.toml. It links the library called pluss when there is one, and otherwise all of them; --target, once for
   each, names others.
 
+  --project <folder> also works with build and test (and run without a file): it names the project to use when you
+  are not inside it, as in pluss test --project ../shop.
+
 WHAT IT WRITES
   Objects and programs go into a cache folder, not beside your sources; only what changed is rebuilt.
   PLUSS_CACHE_DIR moves the cache (see: pluss help environment).

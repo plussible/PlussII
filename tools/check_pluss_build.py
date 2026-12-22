@@ -552,6 +552,8 @@ write(given, "plussmap.toml", '[project]\nname = "given"\n[target.args_test]\nty
 r = run("test", "args", "--", "one case", cwd=given)
 check("pluss test passes arguments to the test", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
 check("a test file in no target is mentioned", "tests/forgotten_test.cpp is in no target" in r.stderr, r)
+r = run("test", "--project", str(given), "args", "--", "one case", cwd=TOP)
+check("pluss test --project names the project from outside it", r.returncode == 0 and "1 of 1 tests passed" in r.stdout, r)
 subprocess.run(["git", "init", "-q", str(given)], check=True)
 write(given, "tests/args_test.cpp", "int broken( {\n")
 r = run("test", "args", cwd=given)

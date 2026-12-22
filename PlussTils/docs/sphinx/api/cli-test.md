@@ -18,6 +18,7 @@ Give words to run only the tests whose names contain one of them. The options ar
 |---|---|
 | `--timeout N` | stop a test after `N` seconds, when it names no limit of its own |
 | `--test-jobs N` | run at most `N` tests at once, without limiting how many files compile at once |
+| `--project folder` | the project to test, when the command is started outside it |
 | `-- arguments` | given to every test program chosen, after its `args` |
 
 A file named like a test (`test_*.cpp`, `*_test.cpp`, `*_tests.cpp`) that lies beside a test but is in no target is

@@ -1320,6 +1320,11 @@ std::optional<fs::path> project_file_for(const std::vector<std::string>& args, b
   }
   in_a_project = in_a_project || (words_are_names && laid_out(fs::current_path()));
   for (std::size_t i = 0; i < args.size() && args[i] != "--"; ++i) {
+    if (args[i] == "--project" && i + 1 < args.size() && args[i + 1].rfind("-", 0) != 0) {  // names the project folder
+      const fs::path folder = fs::weakly_canonical(fs::absolute(args[i + 1]), ec);
+      if (const auto file = file_in(folder)) return file;
+      return laid_out(folder) ? std::optional<fs::path>(folder / "plussmap.toml") : std::nullopt;
+    }
     if (args[i] == "--target" || args[i] == "--build-dir" || args[i] == "--jobs" || args[i] == "--profile" || args[i] == "--with" ||
         args[i] == "--without" || args[i] == "--out" || args[i] == "--suffix") {  // a value is not the project folder
       ++i;
@@ -1383,7 +1388,7 @@ int command_native_project(const fs::path& prefix, const fs::path& file, const s
                              arg == "--with" || arg == "--without" || arg == "--platform" || (test && (arg == "--timeout" || arg == "--test-jobs")) ||
                              (packaging && (arg == "--out" || arg == "--suffix"));
     // --project is how pluss run file.cpp names the project whose libraries the file uses; `file` is that project's.
-    if (run && arg == "--project" && i + 1 < args.size()) { ++i; continue; }
+    if (arg == "--project" && i + 1 < args.size()) { ++i; continue; }
     if (run && is_source(arg)) { scratch.push_back(fs::absolute(arg).lexically_normal().generic_string()); continue; }
     if (takes_value && i + 1 >= args.size()) { std::cerr << "pluss " << command << ": " << arg << " needs a value\n"; return 2; }
     if (packaging && arg == "--out") request.out = fs::absolute(args[++i]);
