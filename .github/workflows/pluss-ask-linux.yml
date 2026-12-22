@@ -1,0 +1,51 @@
+name: pluss ask Linux build
+
+# Builds the ask-only `pluss_ask` program on Linux x86_64, with the documentation bundle it reads, and keeps both as a run
+# artifact. Started by hand; it publishes nothing.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Linux development files
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libx11-dev libxi-dev libfreetype-dev libsqlite3-dev
+
+      - name: Build pluss, then pluss_ask
+        run: |
+          python tools/bootstrap_pluss.py
+          ./tool/pluss build --build-dir build_ask --target pluss_ask
+
+      - name: Assemble the folder
+        run: |
+          out=pluss-ask-linux-x86_64
+          mkdir -p "$out/bin" "$out/include/pluss" "$out/share/pluss/docs" "$out/share/pluss/ask"
+          bin="$(find build_ask -type f -name pluss_ask | head -1)"
+          cp "$bin" "$out/bin/pluss_ask"
+          strip "$out/bin/pluss_ask"
+          : > "$out/include/pluss/pluss.h"
+          gen="$(dirname "$(find build_ask -name ask-index.bin | head -1)")"
+          cp "$gen/ask-index.bin" "$out/share/pluss/docs/"
+          cp PlussTils/docs/ask/*.json "$out/share/pluss/docs/"
+          cp -r PlussTils/docs/ask/algorithms "$out/share/pluss/ask/algorithms"
+          ls -lR "$out" | head -40
+
+      - name: Ask one question
+        run: |
+          out=pluss-ask-linux-x86_64
+          "$out/bin/pluss_ask" ask --json --offline "mean of the squares of [1, 4, 9]" | python -c "import json,sys; d=json.load(sys.stdin); print(d['route']); assert d['route']=='composed'"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pluss-ask-linux-x86_64
+          path: pluss-ask-linux-x86_64
