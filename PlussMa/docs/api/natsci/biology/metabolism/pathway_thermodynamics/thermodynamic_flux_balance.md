@@ -203,7 +203,7 @@ int main() {
 Output
 
 ```text
-status = 0  (1 means infeasible)
+status = 1  (1 means infeasible)
 ```
 <!-- /example -->
 
