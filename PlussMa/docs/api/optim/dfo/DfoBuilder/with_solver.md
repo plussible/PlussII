@@ -91,7 +91,7 @@ int main() {
 Output
 
 ```text
-NelderMead : minimum = 0.00000000 , evaluations = 159
+NelderMead : minimum = 0.00000000 , evaluations = 212
 PatternSearch : minimum = 0.00005153 , evaluations = 663
 OrthoMads : minimum = 0.00086324 , evaluations = 1596
 ```

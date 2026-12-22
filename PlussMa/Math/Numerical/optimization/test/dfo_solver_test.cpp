@@ -357,6 +357,43 @@ int main() {
     }
   }
 
+  // Bounded Nelder-Mead on Rosenbrock (10 variables): points leaving the box are folded back, not clamped onto a face,
+  // so the simplex keeps its shape and the restarts reach the valley floor.
+  {
+    DfoProblem rosen;
+    rosen.initial = pluss::series::full({10}, 2.0, cfg);
+    rosen.lower_bounds = pluss::series::full({10}, -5.0, cfg);
+    rosen.upper_bounds = pluss::series::full({10}, 5.0, cfg);
+    rosen.objective = [](const Series& x) {
+      const Series a = x.slice(0, 1, 10, 1).sub(x.slice(0, 0, 9, 1).square());
+      const Series b = x.slice(0, 0, 9, 1).sub(1.0);
+      return a.square().mul(100.0).add(b.square()).sum();
+    };
+    DfoOptions o;
+    o.solver = DfoSolverKind::NelderMead;
+    o.max_evaluations = 20000;
+    const DfoResult r = DFO::solve(rosen, o);
+    expect(r.minimum < 1.0, "bounded Nelder-Mead restarts did not reach the Rosenbrock valley", &failures);
+    expect(r.diagnostics.evaluations <= 20000, "Nelder-Mead restarts overran the evaluation budget", &failures);
+    for (double v : r.minimizer.to(pCPU, ScalarType::Float64).items<double>())
+      expect(v >= -5.0 && v <= 5.0, "Nelder-Mead returned a point outside the box", &failures);
+  }
+
+  // Pattern search with a budget restarts from the best point: Rastrigin in 2 variables ends at its global minimum.
+  {
+    const double pi = 3.14159265358979323846;
+    DfoProblem ras;
+    ras.initial = pluss::series::full({2}, 3.2, cfg);
+    ras.lower_bounds = pluss::series::full({2}, -5.12, cfg);
+    ras.upper_bounds = pluss::series::full({2}, 5.12, cfg);
+    ras.objective = [pi](const Series& x) { return (x.square() - (x * (2.0 * pi)).cos() * 10.0 + 10.0).sum(); };
+    DfoOptions o;
+    o.solver = DfoSolverKind::PatternSearch;
+    o.max_evaluations = 20000;
+    const DfoResult r = DFO::solve(ras, o);
+    expect(r.minimum < 1e-4, "pattern search restarts did not reach the Rastrigin global minimum", &failures);
+  }
+
   if (failures != 0) {
     std::cerr << "dfo_solver_test: " << failures << " failure(s)\n";
     return 1;

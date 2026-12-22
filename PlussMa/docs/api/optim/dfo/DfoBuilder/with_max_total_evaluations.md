@@ -116,8 +116,8 @@ int main() {
 Output
 
 ```text
-total budget 0 : evaluations = 82
-total budget 10 : evaluations = 82
+total budget 0 : evaluations = 131
+total budget 10 : evaluations = 131
 ```
 
 ## See Also

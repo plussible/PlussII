@@ -77,32 +77,32 @@ Output
 
 ```text
 sphere 5-D
-  NelderMead                 Converged                2.62e-09  evals 377
-  PatternSearch              Converged                2.36e-10  evals 804
+  NelderMead                 Converged                2.62e-09  evals 383
+  PatternSearch              Converged                1.70e-12  evals 2595
   OrthoMads                  Converged                9.51e-26  evals 2224
   DifferentialEvolution      ReachedEvaluationBudget  5.73e-23  evals 30000
   DifferentialEvolutionPrmm  ReachedEvaluationBudget  7.38e-13  evals 30000
   ParticleSwarm              Converged                7.89e-31  evals 14271
   ParticleSwarmDv            ReachedEvaluationBudget  6.45e-07  evals 30111
 rosenbrock 2-D
-  NelderMead                 Converged                8.18e-10  evals 159
-  PatternSearch              Converged                1.14e-08  evals 935
+  NelderMead                 Converged                3.06e-10  evals 212
+  PatternSearch              Converged                4.36e-09  evals 1841
   OrthoMads                  ReachedIterationBudget   1.09e-19  evals 15940
   DifferentialEvolution      Converged                4.70e-28  evals 20200
   DifferentialEvolutionPrmm  ReachedEvaluationBudget  3.98e-15  evals 30000
   ParticleSwarm              ReachedEvaluationBudget  2.09e-09  evals 30149
   ParticleSwarmDv            ReachedEvaluationBudget  1.69e-03  evals 30040
 rastrigin 4-D
-  NelderMead                 Converged                4.18e+01  evals 180
-  PatternSearch              Converged                1.39e+01  evals 688
+  NelderMead                 Converged                4.18e+01  evals 304
+  PatternSearch              Converged                2.39e-10  evals 2704
   OrthoMads                  Converged                5.97e+00  evals 772
   DifferentialEvolution      ReachedEvaluationBudget  3.02e-14  evals 30000
   DifferentialEvolutionPrmm  ReachedEvaluationBudget  4.61e-06  evals 30000
   ParticleSwarm              ReachedEvaluationBudget  3.55e-15  evals 30149
   ParticleSwarmDv            ReachedEvaluationBudget  5.92e+00  evals 30155
 sum |x-c| 4-D
-  NelderMead                 Converged                2.38e+00  evals 378
-  PatternSearch              Converged                2.09e-05  evals 663
+  NelderMead                 Converged                4.67e-05  evals 1054
+  PatternSearch              Converged                6.69e-06  evals 2289
   OrthoMads                  Converged                4.63e-13  evals 1423
   DifferentialEvolution      ReachedEvaluationBudget  4.00e-14  evals 30000
   DifferentialEvolutionPrmm  ReachedEvaluationBudget  2.40e-08  evals 30000
@@ -111,9 +111,9 @@ sum |x-c| 4-D
 ```
 What to take from the table, and what not to:
 
-- **Smooth, one minimum (sphere, Rosenbrock).** Nelder–Mead and pattern search converge with the fewest evaluations (hundreds). The population methods reach similar accuracy at ten to a hundred times the evaluations, or stop on the budget instead of converging.
-- **Many local minima (Rastrigin).** The local methods (Nelder–Mead, pattern search, OrthoMADS) converge, to a local minimum, and say `Converged`: the status describes the method's stopping test, not the global quality. The population methods keep searching; DE‑PRMM and particle swarm reach the global minimum (to about 5e‑6 and 0 respectively) at the cost of the whole budget.
-- **Non-smooth (`sum |x-c|`).** Nelder–Mead stalls at a value of about 2.4 although it reports `Converged`: its simplex collapses against the kink. The direct-search methods (pattern search, OrthoMADS) get through the kink, because they only compare values.
+- **Smooth, one minimum (sphere, Rosenbrock).** Nelder–Mead and pattern search converge with the fewest evaluations (hundreds to a few thousand; when an evaluation budget is given, pattern search spends what is left on restarts from the best point). The population methods reach similar accuracy at ten to a hundred times the evaluations, or stop on the budget instead of converging.
+- **Many local minima (Rastrigin).** Nelder–Mead and OrthoMADS converge, to a local minimum, and say `Converged`: the status describes the method's stopping test, not the global quality. Pattern search restarts from the best point with other mesh sizes and polling directions while the evaluation budget lasts, and reaches the global minimum here. The population methods keep searching; DE‑PRMM and particle swarm reach the global minimum (to about 5e‑6 and 0 respectively) at the cost of the whole budget.
+- **Non-smooth (`sum |x-c|`).** Nelder–Mead's simplex collapses against the kink and reports `Converged` early; it is restarted from the best point and ends at about 5e‑5. The direct-search methods (pattern search, OrthoMADS) get through the kink, because they only compare values.
 - **Budget statuses are not failures.** A population method that ends on `ReachedEvaluationBudget` with a value of 1e‑12 has done well; it simply has no cheap stopping test.
 
 One table on four problems is evidence, not a ranking. Different starts, dimensions and budgets change the numbers; the shapes of the results (local methods cheap and local, population methods expensive and global) are what carry over.
@@ -162,14 +162,14 @@ Output
 
 ```text
 start           minimum       evals     best so far   total evals
-(3.2  ,2.7  ) 1.79e+01      60        1.79e+01      60
-(-2.1 ,3.4  ) 1.99e+01      105       1.79e+01      165
-(1.4  ,-1.6 ) 4.97e+00      56        4.97e+00      221
-(-3.6 ,-2.4 ) 1.99e+01      61        4.97e+00      282
-(0.6  ,0.7  ) 1.99e+00      67        1.99e+00      349
-(2.2  ,-2.9 ) 1.29e+01      56        1.99e+00      405
+(3.2  ,2.7  ) 1.79e+01      112       1.79e+01      112
+(-2.1 ,3.4  ) 1.99e+01      153       1.79e+01      265
+(1.4  ,-1.6 ) 4.97e+00      101       4.97e+00      366
+(-3.6 ,-2.4 ) 1.99e+01      110       4.97e+00      476
+(0.6  ,0.7  ) 1.99e+00      110       1.99e+00      586
+(2.2  ,-2.9 ) 1.29e+01      103       1.99e+00      689
 ```
-Six restarts cost 405 evaluations in total and improved the best value from 17.9 to 1.99. None reached the global minimum 0, because none started in its basin. That is the honest limit of restarts: they help in proportion to how well the starts cover the region. A population method covers the region by construction, which is why it found the global minimum above, at far more evaluations. Pick the strategy by the evaluations you can afford.
+Six restarts cost 689 evaluations in total and improved the best value from 17.9 to 1.99. None reached the global minimum 0, because none started in its basin. That is the honest limit of restarts: they help in proportion to how well the starts cover the region. A population method covers the region by construction, which is why it found the global minimum above, at far more evaluations. Pick the strategy by the evaluations you can afford.
 
 ## How reliable is each method on a rugged function?
 
@@ -226,14 +226,14 @@ Output
 
 ```text
 method                    global found    mean evaluations      mean minimum
-NelderMead                       0 / 30            84            26.864
-PatternSearch                    1 / 30           334            18.838
+NelderMead                       0 / 30           170            26.864
+PatternSearch                   30 / 30          1832             0.000
 OrthoMads                        0 / 30           519             5.970
 DifferentialEvolution            0 / 30          6000             0.863
 ParticleSwarm                   20 / 30          6029             0.200
 ```
 
-Read the second column as a probability, and the surprise in it. Particle swarm finds the global minimum on 20 of the 30 seeds (mean final value 0.2). The three local methods almost never do (Nelder–Mead 0, OrthoMADS 0, pattern search 1 of 30): started in a local basin, they converge to a local minimum and stop, in a few hundred evaluations, which is exactly what they are built for. The differential-evolution method, which the earlier table suggests is a global method, found it on **none** of the 30 seeds within this budget, ending at a mean value of 0.86 after spending all 6000 evaluations. With its default population size it spends the budget on a few generations of a large population, and has not yet collapsed onto a basin; the parameters page of the differential-evolution chapter shows how the population size shares the budget. So a method's global reputation depends on the budget as well as on the method: compare them at the budget you have, and over several seeds, before choosing. The evaluations column is the price: the population methods spend the whole budget where the local methods stop early.
+Read the second column as a probability, and the surprise in it. Pattern search finds the global minimum on all 30 seeds and particle swarm on 20 of the 30 (mean final value 0.2). The two other local methods almost never do (Nelder–Mead 0, OrthoMADS 0 of 30): started in a local basin, they converge to a local minimum and stop, in a few hundred evaluations, which is exactly what they are built for. Pattern search owes its result to the restarts it makes with the evaluation budget that is left (about 1800 evaluations a run), and to the fact that Rastrigin's minima lie on an integer lattice that a unit mesh polls exactly. The differential-evolution method, which the earlier table suggests is a global method, found it on **none** of the 30 seeds within this budget, ending at a mean value of 0.86 after spending all 6000 evaluations. With its default population size it spends the budget on a few generations of a large population, and has not yet collapsed onto a basin; the parameters page of the differential-evolution chapter shows how the population size shares the budget. So a method's global reputation depends on the budget as well as on the method: compare them at the budget you have, and over several seeds, before choosing. The evaluations column is the price: the population methods spend the whole budget where the local methods stop early.
 
 ## Decisions and pitfalls
 

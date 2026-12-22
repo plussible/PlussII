@@ -151,7 +151,7 @@ Output
 
 ```text
 budget 60 : ReachedEvaluationBudget , evaluations = 61 , minimum = 0.669165
-budget 2000 : Converged , evaluations = 159 , minimum = 0.000000
+budget 2000 : Converged , evaluations = 212 , minimum = 0.000000
 ```
 
 ### Example 2
@@ -228,8 +228,8 @@ int main() {
 Output
 
 ```text
-tolerance 0.000100000000 : evaluations = 159 , minimum = 0.000000000818
-tolerance 0.000000000100 : evaluations = 249 , minimum = 0.000000000000
+tolerance 0.000100000000 : evaluations = 212 , minimum = 0.000000000306
+tolerance 0.000000000100 : evaluations = 380 , minimum = 0.000000000000
 ```
 
 ### Example 4

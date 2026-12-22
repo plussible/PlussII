@@ -91,7 +91,7 @@ Auto : x = [0.4472, 0.8944] , krylov iterations = 0
 Cholesky : x = [0.4472, 0.8944] , krylov iterations = 0
 PivotedDirect : x = [0.4472, 0.8944] , krylov iterations = 0
 PseudoInverse : x = [0.4472, 0.8944] , krylov iterations = 0
-ConjugateGradient : x = [0.4472, 0.8944] , krylov iterations = 110
+ConjugateGradient : x = [0.4472, 0.8944] , krylov iterations = 186
 ```
 
 ### Example 2
@@ -127,7 +127,7 @@ Output
 
 ```text
 x = [0.4472, 0.8944]
-krylov iterations = 110
+krylov iterations = 186
 ```
 
 ### Example 3

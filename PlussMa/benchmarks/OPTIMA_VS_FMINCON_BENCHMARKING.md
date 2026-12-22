@@ -42,95 +42,175 @@ Settings. Both sides: optimality tolerance `1e-6`, constraint tolerance `1e-8`; 
 
 ## How to read the tables
 
+Every table below is numbered and titled; the text refers to them by number. Accuracy tables (what each solver reached) are kept apart from performance tables (what it cost), so a fast row cannot hide a worse answer.
+
+**Table 1. Columns and how their values are obtained.**
+
 | Column | Meaning and how it is obtained |
 |---|---|
 | case | The problem. `_fwd` marks the same problem solved with the forward-mode objective instead of the reverse-mode tape; `sv_pf` is the particle-filter likelihood, `sv_qml` the Kalman one. |
+| objective | The objective value at the returned point, printed to 10 significant digits. Lower is better (all problems are minimisations). |
+| converged | `yes` when the solver reports success: `optima` exit flag Converged (this includes the step-tolerance exit "local minimum possible"), `fmincon` exit flag greater than 0 (which also includes "local minimum possible"). It is the solver's own claim, not a check; compare the objective. |
+| difference | `optima` objective minus `fmincon` objective on the same row. Negative means `optima` found the lower value; the sign is only meaningful beyond about 1e-6 relative. |
+| largest constraint violation | Largest constraint violation at the returned point (0 means feasible). |
 | ms | Wall-clock milliseconds for one solve: the median of 3 timed repeats on the `optima` side for the Hock-Schittkowski rows and a single solve elsewhere; one `fmincon` call timed with `tic`/`toc`. The machine was shared, so ratios under about 3 are ties. |
-| objective | The objective value at the returned point, printed to 10 significant digits. Lower is better (all problems are minimisations). This is the accuracy column: a fast row with a worse objective is not a win. |
-| iter/evals | Iterations, then objective evaluations. An evaluation is one call of the objective (with its gradient on the `optima` side; the extra finite-difference calls of `fmincon` and of the `sv_*` gradients are counted as evaluations on the `fmincon` side only). |
-| conv | `yes` when the solver reports success: `optima` exit flag Converged (this includes the step-tolerance exit "local minimum possible"), `fmincon` exit flag greater than 0 (which also includes "local minimum possible"). It is the solver's own claim, not a check; compare the objective. |
-| objective difference | `optima` objective minus `fmincon` objective on the same row. Negative means `optima` found the lower value; the sign is only meaningful beyond about 1e-6 relative. |
-| violation | Largest constraint violation at the returned point (0 means feasible). |
+| iterations / evaluations | Iterations, then objective evaluations. An evaluation is one call of the objective (with its gradient on the `optima` side; the extra finite-difference calls of `fmincon` and of the `sv_*` gradients are counted as evaluations on the `fmincon` side only). |
 
-## Results (milliseconds)
+## Accuracy results
 
-### Matched pairs: same family against same family
+`SequentialQP` is paired with `fmincon sqp` and `InternalProtocol` with `fmincon interior-point`, the algorithm of the same family.
 
-Each row is one problem. The left block is the `optima` algorithm, the right block is the `fmincon` algorithm it is compared with. `SequentialQP` is paired with `fmincon sqp`; `InternalProtocol` is paired with `fmincon interior-point`.
+**Table 2. Accuracy: objective reached by matched algorithm pairs.**
 
-| case | optima algorithm | ms | objective | iter/evals | conv | fmincon algorithm | ms | objective | iter/evals | conv | objective difference (optima - fmincon) |
-|---|---|---:|---:|---:|---|---|---:|---:|---:|---|---:|
-| hs_6 | SequentialQP | 3.21 | 8.701361582e-12 | 9/15 | yes | sqp | 13 | 5.315869109e-17 | 9/56 | yes | 8.7e-12 |
-| hs_6 | InternalProtocol | 17.6 | 7.005028801e-21 | 22/88 | yes | interior-point | 321 | 1.088915623e-17 | 8/34 | yes | -1.1e-17 |
-| hs_12 | SequentialQP | 3.44 | -30 | 8/12 | yes | sqp | 51.1 | -30 | 8/29 | yes | 0 |
-| hs_12 | InternalProtocol | 7.1 | -29.99999968 | 10/17 | yes | interior-point | 345 | -29.999998 | 8/30 | yes | -1.7e-06 |
-| hs_21 | SequentialQP | 1.48 | -99.96 | 2/4 | yes | sqp | 9.79 | -99.96 | 2/10 | yes | 0 |
-| hs_21 | InternalProtocol | 7.81 | -99.95999968 | 10/14 | yes | interior-point | 229 | -99.95999998 | 11/39 | yes | 3e-07 |
-| hs_26 | SequentialQP | 10.2 | 3.829499338e-13 | 27/33 | yes | sqp | 12.4 | 8.484545625e-11 | 26/124 | yes | -8.4e-11 |
-| hs_26 | InternalProtocol | 494 | 1.247770069e-09 | 613/1580 | no | interior-point | 347 | 1.541084036e-10 | 20/137 | yes | 1.1e-09 |
-| hs_35 | SequentialQP | 3.6 | 0.1111111114 | 6/7 | yes | sqp | 57.5 | 0.1111111111 | 7/32 | yes | 3e-10 |
-| hs_35 | InternalProtocol | 6.96 | 0.111111427 | 7/10 | yes | interior-point | 102 | 0.1111115111 | 11/48 | yes | -8.4e-08 |
-| hs_71 | SequentialQP | 4.36 | 17.01401729 | 5/6 | yes | sqp | 11.2 | 17.01401729 | 5/30 | yes | 0 |
-| hs_71 | InternalProtocol | 12.1 | 17.01401731 | 9/13 | yes | interior-point | 126 | 17.01402129 | 8/46 | yes | -4e-06 |
-| garch11_40 | SequentialQP | 45.8 | 13.76313729 | 7/10 | yes | sqp | 11.8 | 13.76313647 | 6/46 | yes | 8.2e-07 |
-| garch11_40 | InternalProtocol | 67.8 | 13.76316979 | 13/16 | yes | interior-point | 747 | 13.76313775 | 66/290 | yes | 3.2e-05 |
-| garch11_200 | SequentialQP | 588 | 67.82618543 | 18/29 | yes | sqp | 57.5 | 67.82618543 | 27/164 | yes | 0 |
-| garch11_200 | InternalProtocol | 595 | 67.82618556 | 21/29 | yes | interior-point | 174 | 67.82618543 | 43/237 | yes | 1.3e-07 |
-| garch11_800 | SequentialQP | 3.1e+03 | 342.3006678 | 28/37 | yes | sqp | 6.5 | 342.3006678 | 19/136 | yes | 0 |
-| garch11_800 | InternalProtocol | 3.12e+03 | 342.3006685 | 27/37 | yes | interior-point | 169 | 342.3006678 | 28/138 | yes | 7e-07 |
-| sv_qml_300 | SequentialQP | 4.71 | 691.3439006 | 15/18 | yes | sqp | 5.02 | 692.0725312 | 23/116 | yes | -0.73 |
-| sv_qml_300 | InternalProtocol | 7.8 | 691.3439006 | 12/17 | yes | interior-point | 168 | 691.3439006 | 18/98 | yes | 0 |
-| sv_pf_300 | SequentialQP | 554 | 221.8938877 | 17/85 | yes | sqp | 4.37e+03 | 230.7848375 | 16/190 | yes | -8.9 |
-| sv_pf_300 | InternalProtocol | 2.05e+03 | 221.9478483 | 19/343 | no | interior-point | 3.73e+03 | 221.9567932 | 19/193 | yes | -0.0089 |
-| sv_qml_1000 | SequentialQP | 6.79 | 2315.876293 | 17/21 | yes | sqp | 41.3 | 2315.876293 | 21/111 | yes | 0 |
-| sv_qml_1000 | InternalProtocol | 16.8 | 2315.876293 | 19/23 | yes | interior-point | 133 | 2315.876293 | 21/114 | yes | 0 |
-| sv_pf_1000 | SequentialQP | 7.06e+03 | 973.7331194 | 16/172 | yes | sqp | 4.3e+03 | 991.6104932 | 15/208 | yes | -18 |
-| sv_pf_1000 | InternalProtocol | 1.28e+04 | 977.1691517 | 25/509 | no | interior-point | 6.23e+03 | 974.0625492 | 15/161 | yes | 3.1 |
+| case | optima algorithm | optima objective | optima converged | fmincon algorithm | fmincon objective | fmincon converged | difference (optima - fmincon) |
+|---|---|---:|---|---|---:|---|---:|
+| hs_6 | SequentialQP | 8.701361582e-12 | yes | sqp | 5.315869109e-17 | yes | 8.7e-12 |
+| hs_6 | InternalProtocol | 7.005028801e-21 | yes | interior-point | 1.088915623e-17 | yes | -1.1e-17 |
+| hs_12 | SequentialQP | -30 | yes | sqp | -30 | yes | 0 |
+| hs_12 | InternalProtocol | -29.99999968 | yes | interior-point | -29.999998 | yes | -1.7e-06 |
+| hs_21 | SequentialQP | -99.96 | yes | sqp | -99.96 | yes | 0 |
+| hs_21 | InternalProtocol | -99.95999968 | yes | interior-point | -99.95999998 | yes | 3e-07 |
+| hs_26 | SequentialQP | 3.829499338e-13 | yes | sqp | 8.484545625e-11 | yes | -8.4e-11 |
+| hs_26 | InternalProtocol | 1.247770069e-09 | no | interior-point | 1.541084036e-10 | yes | 1.1e-09 |
+| hs_35 | SequentialQP | 0.1111111114 | yes | sqp | 0.1111111111 | yes | 3e-10 |
+| hs_35 | InternalProtocol | 0.111111427 | yes | interior-point | 0.1111115111 | yes | -8.4e-08 |
+| hs_71 | SequentialQP | 17.01401729 | yes | sqp | 17.01401729 | yes | 0 |
+| hs_71 | InternalProtocol | 17.01401731 | yes | interior-point | 17.01402129 | yes | -4e-06 |
+| garch11_40 | SequentialQP | 13.76313729 | yes | sqp | 13.76313647 | yes | 8.2e-07 |
+| garch11_40 | InternalProtocol | 13.76316979 | yes | interior-point | 13.76313775 | yes | 3.2e-05 |
+| garch11_200 | SequentialQP | 67.82618543 | yes | sqp | 67.82618543 | yes | 0 |
+| garch11_200 | InternalProtocol | 67.82618556 | yes | interior-point | 67.82618543 | yes | 1.3e-07 |
+| garch11_800 | SequentialQP | 342.3006678 | yes | sqp | 342.3006678 | yes | 0 |
+| garch11_800 | InternalProtocol | 342.3006685 | yes | interior-point | 342.3006678 | yes | 7e-07 |
+| sv_qml_300 | SequentialQP | 691.3439006 | yes | sqp | 692.0725312 | yes | -0.73 |
+| sv_qml_300 | InternalProtocol | 691.3439006 | yes | interior-point | 691.3439006 | yes | 0 |
+| sv_pf_300 | SequentialQP | 221.8938877 | yes | sqp | 230.7848375 | yes | -8.9 |
+| sv_pf_300 | InternalProtocol | 221.9478483 | no | interior-point | 221.9567932 | yes | -0.0089 |
+| sv_qml_1000 | SequentialQP | 2315.876293 | yes | sqp | 2315.876293 | yes | 0 |
+| sv_qml_1000 | InternalProtocol | 2315.876293 | yes | interior-point | 2315.876293 | yes | 0 |
+| sv_pf_1000 | SequentialQP | 973.7331194 | yes | sqp | 991.6104932 | yes | -18 |
+| sv_pf_1000 | InternalProtocol | 977.1691517 | no | interior-point | 974.0625492 | yes | 3.1 |
 
-### Algorithms with no direct `fmincon` counterpart
+**Table 3. Accuracy: algorithms with no direct `fmincon` counterpart.**
 
-| case | optima algorithm | ms | objective | iter/evals | conv | violation |
-|---|---|---:|---:|---:|---|---:|
-| hs_6 | WorkingSet | 214 | 2.737808313e-12 | 37/1097 | yes | 1.3e-08 |
-| hs_6 | MeritMethod | 20.6 | 1.516754715e-20 | 60/81 | yes | 1.1e-08 |
-| hs_12 | WorkingSet | 20.5 | -30.00000008 | 13/55 | yes | 1.5e-07 |
-| hs_12 | MeritMethod | 11.6 | -29.99999996 | 22/39 | yes | 0 |
-| hs_21 | WorkingSet | 2.58 | -99.96 | 1/3 | yes | 0 |
-| hs_21 | MeritMethod | 1.21 | -99.96 | 2/3 | yes | 0 |
-| hs_26 | WorkingSet | 51.8 | 1.207171972e-11 | 33/182 | yes | 8.2e-07 |
-| hs_26 | MeritMethod | 45.3 | 1.351568418e-13 | 98/129 | yes | 2.3e-08 |
-| hs_35 | WorkingSet | 9.57 | 0.1111111111 | 5/7 | yes | 0 |
-| hs_35 | MeritMethod | 10.6 | 0.1111111075 | 20/21 | yes | 1.6e-08 |
-| hs_71 | WorkingSet | 5.32 | 17.01401725 | 4/6 | yes | 8.2e-08 |
-| hs_71 | MeritMethod | 103 | 27.1464282 | 68/180 | yes | 1.3e-09 |
-| garch11_40 | WorkingSet | 79.2 | 13.76313647 | 7/9 | yes | 0 |
-| garch11_40 | MeritMethod | 59.8 | 13.76313647 | 12/17 | yes | 0 |
-| garch11_40_fwd | WorkingSet | 8.63 | 13.76313647 | 7/9 | yes | 0 |
-| garch11_40_fwd | MeritMethod | 4.94 | 13.76313647 | 12/17 | yes | 0 |
-| garch11_200 | WorkingSet | 1.01e+04 | 67.82618543 | 80/337 | yes | 0 |
-| garch11_200 | MeritMethod | 915 | 67.82618543 | 28/55 | yes | 0 |
-| garch11_200_fwd | WorkingSet | 135 | 67.82618543 | 80/337 | yes | 0 |
-| garch11_200_fwd | MeritMethod | 14.3 | 67.82618543 | 28/55 | yes | 0 |
-| garch11_800 | WorkingSet | 6.06e+03 | 342.3006706 | 22/38 | yes | 0 |
-| garch11_800 | MeritMethod | 7.01e+03 | 349.68141 | 11/90 | no | 0.015 |
-| garch11_800_fwd | WorkingSet | 25.5 | 342.3006706 | 22/38 | yes | 0 |
-| garch11_800_fwd | MeritMethod | 26.1 | 342.3006678 | 41/105 | yes | 0 |
-| sv_qml_300_fwd | WorkingSet | 12.8 | 691.3439006 | 14/18 | yes | 0 |
-| sv_qml_300_fwd | MeritMethod | 7.84 | 691.3439006 | 22/29 | yes | 0 |
-| sv_qml_300 | WorkingSet | 13.1 | 691.3439006 | 14/18 | yes | 0 |
-| sv_qml_300 | MeritMethod | 39.9 | 691.3439006 | 39/208 | no | 0 |
-| sv_pf_300 | WorkingSet | 5.57e+03 | 221.6794515 | 27/225 | yes | 0 |
-| sv_pf_300 | MeritMethod | 567 | 227.4431526 | 4/47 | no | 0 |
-| sv_qml_1000_fwd | WorkingSet | 20.3 | 2315.876293 | 21/29 | yes | 0 |
-| sv_qml_1000_fwd | MeritMethod | 24.8 | 2315.876293 | 30/49 | yes | 0 |
-| sv_qml_1000 | WorkingSet | 44.4 | 2315.876293 | 21/29 | yes | 0 |
-| sv_qml_1000 | MeritMethod | 52.2 | 2315.876293 | 29/143 | no | 0 |
-| sv_pf_1000 | WorkingSet | 2.6e+03 | 1016.174812 | 2/42 | yes | 0 |
-| sv_pf_1000 | MeritMethod | 1.67e+03 | 986.1844455 | 5/79 | no | 0 |
+| case | optima algorithm | objective | converged | largest constraint violation |
+|---|---|---:|---|---:|
+| hs_6 | WorkingSet | 2.737808313e-12 | yes | 1.3e-08 |
+| hs_6 | MeritMethod | 1.516754715e-20 | yes | 1.1e-08 |
+| hs_12 | WorkingSet | -30.00000008 | yes | 1.5e-07 |
+| hs_12 | MeritMethod | -29.99999996 | yes | 0 |
+| hs_21 | WorkingSet | -99.96 | yes | 0 |
+| hs_21 | MeritMethod | -99.96 | yes | 0 |
+| hs_26 | WorkingSet | 1.207171972e-11 | yes | 8.2e-07 |
+| hs_26 | MeritMethod | 1.351568418e-13 | yes | 2.3e-08 |
+| hs_35 | WorkingSet | 0.1111111111 | yes | 0 |
+| hs_35 | MeritMethod | 0.1111111075 | yes | 1.6e-08 |
+| hs_71 | WorkingSet | 17.01401725 | yes | 8.2e-08 |
+| hs_71 | MeritMethod | 27.1464282 | yes | 1.3e-09 |
+| garch11_40 | WorkingSet | 13.76313647 | yes | 0 |
+| garch11_40 | MeritMethod | 13.76313647 | yes | 0 |
+| garch11_40_fwd | WorkingSet | 13.76313647 | yes | 0 |
+| garch11_40_fwd | MeritMethod | 13.76313647 | yes | 0 |
+| garch11_200 | WorkingSet | 67.82618543 | yes | 0 |
+| garch11_200 | MeritMethod | 67.82618543 | yes | 0 |
+| garch11_200_fwd | WorkingSet | 67.82618543 | yes | 0 |
+| garch11_200_fwd | MeritMethod | 67.82618543 | yes | 0 |
+| garch11_800 | WorkingSet | 342.3006706 | yes | 0 |
+| garch11_800 | MeritMethod | 349.68141 | no | 0.015 |
+| garch11_800_fwd | WorkingSet | 342.3006706 | yes | 0 |
+| garch11_800_fwd | MeritMethod | 342.3006678 | yes | 0 |
+| sv_qml_300_fwd | WorkingSet | 691.3439006 | yes | 0 |
+| sv_qml_300_fwd | MeritMethod | 691.3439006 | yes | 0 |
+| sv_qml_300 | WorkingSet | 691.3439006 | yes | 0 |
+| sv_qml_300 | MeritMethod | 691.3439006 | no | 0 |
+| sv_pf_300 | WorkingSet | 221.6794515 | yes | 0 |
+| sv_pf_300 | MeritMethod | 227.4431526 | no | 0 |
+| sv_qml_1000_fwd | WorkingSet | 2315.876293 | yes | 0 |
+| sv_qml_1000_fwd | MeritMethod | 2315.876293 | yes | 0 |
+| sv_qml_1000 | WorkingSet | 2315.876293 | yes | 0 |
+| sv_qml_1000 | MeritMethod | 2315.876293 | no | 0 |
+| sv_pf_1000 | WorkingSet | 1016.174812 | yes | 0 |
+| sv_pf_1000 | MeritMethod | 986.1844455 | no | 0 |
 
-`_fwd` and the plain `garch11_<n>` rows give the same objective, iteration and evaluation counts for every algorithm except `MeritMethod` (see below): only the cost of one gradient differs.
+## Performance results
+
+**Table 4. Performance: time and counts of the matched pairs of Table 2.**
+
+| case | optima algorithm | optima ms | optima iterations / evaluations | fmincon algorithm | fmincon ms | fmincon iterations / evaluations |
+|---|---|---:|---:|---|---:|---:|
+| hs_6 | SequentialQP | 3.21 | 9 / 15 | sqp | 13 | 9 / 56 |
+| hs_6 | InternalProtocol | 17.6 | 22 / 88 | interior-point | 321 | 8 / 34 |
+| hs_12 | SequentialQP | 3.44 | 8 / 12 | sqp | 51.1 | 8 / 29 |
+| hs_12 | InternalProtocol | 7.1 | 10 / 17 | interior-point | 345 | 8 / 30 |
+| hs_21 | SequentialQP | 1.48 | 2 / 4 | sqp | 9.79 | 2 / 10 |
+| hs_21 | InternalProtocol | 7.81 | 10 / 14 | interior-point | 229 | 11 / 39 |
+| hs_26 | SequentialQP | 10.2 | 27 / 33 | sqp | 12.4 | 26 / 124 |
+| hs_26 | InternalProtocol | 494 | 613 / 1580 | interior-point | 347 | 20 / 137 |
+| hs_35 | SequentialQP | 3.6 | 6 / 7 | sqp | 57.5 | 7 / 32 |
+| hs_35 | InternalProtocol | 6.96 | 7 / 10 | interior-point | 102 | 11 / 48 |
+| hs_71 | SequentialQP | 4.36 | 5 / 6 | sqp | 11.2 | 5 / 30 |
+| hs_71 | InternalProtocol | 12.1 | 9 / 13 | interior-point | 126 | 8 / 46 |
+| garch11_40 | SequentialQP | 45.8 | 7 / 10 | sqp | 11.8 | 6 / 46 |
+| garch11_40 | InternalProtocol | 67.8 | 13 / 16 | interior-point | 747 | 66 / 290 |
+| garch11_200 | SequentialQP | 588 | 18 / 29 | sqp | 57.5 | 27 / 164 |
+| garch11_200 | InternalProtocol | 595 | 21 / 29 | interior-point | 174 | 43 / 237 |
+| garch11_800 | SequentialQP | 3.1e+03 | 28 / 37 | sqp | 6.5 | 19 / 136 |
+| garch11_800 | InternalProtocol | 3.12e+03 | 27 / 37 | interior-point | 169 | 28 / 138 |
+| sv_qml_300 | SequentialQP | 4.71 | 15 / 18 | sqp | 5.02 | 23 / 116 |
+| sv_qml_300 | InternalProtocol | 7.8 | 12 / 17 | interior-point | 168 | 18 / 98 |
+| sv_pf_300 | SequentialQP | 554 | 17 / 85 | sqp | 4.37e+03 | 16 / 190 |
+| sv_pf_300 | InternalProtocol | 2.05e+03 | 19 / 343 | interior-point | 3.73e+03 | 19 / 193 |
+| sv_qml_1000 | SequentialQP | 6.79 | 17 / 21 | sqp | 41.3 | 21 / 111 |
+| sv_qml_1000 | InternalProtocol | 16.8 | 19 / 23 | interior-point | 133 | 21 / 114 |
+| sv_pf_1000 | SequentialQP | 7.06e+03 | 16 / 172 | sqp | 4.3e+03 | 15 / 208 |
+| sv_pf_1000 | InternalProtocol | 1.28e+04 | 25 / 509 | interior-point | 6.23e+03 | 15 / 161 |
+
+**Table 5. Performance: time and counts of the algorithms of Table 3.**
+
+| case | optima algorithm | ms | iterations / evaluations |
+|---|---|---:|---:|
+| hs_6 | WorkingSet | 214 | 37 / 1097 |
+| hs_6 | MeritMethod | 20.6 | 60 / 81 |
+| hs_12 | WorkingSet | 20.5 | 13 / 55 |
+| hs_12 | MeritMethod | 11.6 | 22 / 39 |
+| hs_21 | WorkingSet | 2.58 | 1 / 3 |
+| hs_21 | MeritMethod | 1.21 | 2 / 3 |
+| hs_26 | WorkingSet | 51.8 | 33 / 182 |
+| hs_26 | MeritMethod | 45.3 | 98 / 129 |
+| hs_35 | WorkingSet | 9.57 | 5 / 7 |
+| hs_35 | MeritMethod | 10.6 | 20 / 21 |
+| hs_71 | WorkingSet | 5.32 | 4 / 6 |
+| hs_71 | MeritMethod | 103 | 68 / 180 |
+| garch11_40 | WorkingSet | 79.2 | 7 / 9 |
+| garch11_40 | MeritMethod | 59.8 | 12 / 17 |
+| garch11_40_fwd | WorkingSet | 8.63 | 7 / 9 |
+| garch11_40_fwd | MeritMethod | 4.94 | 12 / 17 |
+| garch11_200 | WorkingSet | 1.01e+04 | 80 / 337 |
+| garch11_200 | MeritMethod | 915 | 28 / 55 |
+| garch11_200_fwd | WorkingSet | 135 | 80 / 337 |
+| garch11_200_fwd | MeritMethod | 14.3 | 28 / 55 |
+| garch11_800 | WorkingSet | 6.06e+03 | 22 / 38 |
+| garch11_800 | MeritMethod | 7.01e+03 | 11 / 90 |
+| garch11_800_fwd | WorkingSet | 25.5 | 22 / 38 |
+| garch11_800_fwd | MeritMethod | 26.1 | 41 / 105 |
+| sv_qml_300_fwd | WorkingSet | 12.8 | 14 / 18 |
+| sv_qml_300_fwd | MeritMethod | 7.84 | 22 / 29 |
+| sv_qml_300 | WorkingSet | 13.1 | 14 / 18 |
+| sv_qml_300 | MeritMethod | 39.9 | 39 / 208 |
+| sv_pf_300 | WorkingSet | 5.57e+03 | 27 / 225 |
+| sv_pf_300 | MeritMethod | 567 | 4 / 47 |
+| sv_qml_1000_fwd | WorkingSet | 20.3 | 21 / 29 |
+| sv_qml_1000_fwd | MeritMethod | 24.8 | 30 / 49 |
+| sv_qml_1000 | WorkingSet | 44.4 | 21 / 29 |
+| sv_qml_1000 | MeritMethod | 52.2 | 29 / 143 |
+| sv_pf_1000 | WorkingSet | 2.6e+03 | 2 / 42 |
+| sv_pf_1000 | MeritMethod | 1.67e+03 | 5 / 79 |
+
+In Tables 2 to 5 the `_fwd` and the plain `garch11_<n>` rows give the same objective, iteration and evaluation counts for every algorithm except `MeritMethod` (see below): only the cost of one gradient differs.
 
 ## Random quadratic programs (120)
+
+**Table 6. Accuracy: random quadratic programs solved to the best objective.**
 
 | solver | matches the best objective | worse | not converged |
 |---|---:|---:|---:|
@@ -146,12 +226,12 @@ The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, 
 
 ## What the numbers say
 
-Accuracy.
+Accuracy (Tables 2, 3 and 6).
 - Hock-Schittkowski, GARCH and the smooth stochastic-volatility likelihood: every `optima` algorithm that reports convergence reaches the same objective as `fmincon` to 1e-6 relative or better, except where noted: `InternalProtocol` stops `3.3e-5` above the others on `garch11_40` (relative `2.4e-6`, the barrier floor of `1e-8`), and `MeritMethod` on `hs_71` converges to a different local solution (`27.146` against `17.014`; it is a Karush-Kuhn-Tucker point with stationarity `1.8e-7`, reached from the standard start) and does not converge on `garch11_800` with the tape gradient (below).
 - `sv_qml_300`: after the trust-box fix `SequentialQP` reaches `691.3439` like `InternalProtocol`, `WorkingSet` and `fmincon interior-point`; `fmincon sqp` still stops at the local minimum `692.0725`.
 - `sv_pf_*` (like-for-like): `SequentialQP` against `fmincon sqp` reaches `221.89` against `230.78` (T = 300) and `973.7` against `991.6` (T = 1000), lower on both. `InternalProtocol` against `fmincon interior-point` is level at T = 300 (`221.95` and `221.96`) and `3.1` higher at T = 1000 (`977.2` and `974.1`); it reports not converged on both. `WorkingSet` stops at `1016` at T = 1000 after 2 iterations: a jump in the resampled likelihood makes the finite-difference gradient `3e5`, and its step-tolerance exit then claims a possible local minimum; that exit is a false convergence there. `MeritMethod` is not converged on both.
 
-Cost, with the load caveat.
+Cost, with the load caveat (Tables 4 and 5).
 - With the exact forward-mode gradient (`_fwd` rows) `optima SequentialQP` takes `3.2 ms` (n = 40), `8.3 ms` (200) and `10.9 ms` (800) on GARCH, against `11.8`, `57.5` and `6.5 ms` for `fmincon sqp`: ahead at 40 and 200 observations, behind at 800, where `fmincon` needs 19 iterations. `optima InternalProtocol` takes `9.1`, `14.8` and `34.8 ms` against `747.5`, `174.0` and `169.4 ms` for `fmincon interior-point`.
 - With the tape gradient (plain `garch11_<n>` rows) `optima` takes `0.04`, `0.66` and `5.7 s`: the recursion costs several microseconds per recorded operation, so a long scalar recurrence belongs in the forward-mode scalars (`optim::Fwd`), which the header says.
 - Smooth stochastic-volatility likelihood: `optima SequentialQP` and `InternalProtocol` take `9 to 23 ms` against `5 to 168 ms` for `fmincon`, with 17 to 37 function evaluations against 98 to 116.

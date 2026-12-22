@@ -453,17 +453,63 @@ DfoResult run_nelder_mead(
   // Bounds are enforced by projection: the simplex moves freely and every point is clamped into the box before the
   // objective sees it, so the objective is never evaluated outside the bounds and the reported minimizer is inside.
   const bool bounded = problem.lower_bounds.defined() || problem.upper_bounds.defined();
+  // Where both bounds of a coordinate are finite the point is folded back into the box (a triangle wave) instead of
+  // clamped: a simplex that crosses a face keeps distinct vertices, where clamping would flatten it onto the face and
+  // stop the search there. One-sided and unbounded coordinates are clamped.
   const auto project = [&problem](const Series& x) {
     Series y = x;
     if (problem.lower_bounds.defined()) y = y.maximum(problem.lower_bounds.to(y.scalar_type()));
     if (problem.upper_bounds.defined()) y = y.minimum(problem.upper_bounds.to(y.scalar_type()));
+    if (problem.lower_bounds.defined() && problem.upper_bounds.defined()) {
+      const Series lo = problem.lower_bounds.to(x.scalar_type());
+      const Series hi = problem.upper_bounds.to(x.scalar_type());
+      const Series finite = lo.abs().lt(1e100).logical_and(hi.abs().lt(1e100));
+      const Series w = pluss::series::where(finite, hi.sub(lo), pluss::series::ones_like(lo, x.scalar_type()));
+      const Series two_w = w.mul(2.0);
+      const Series d = x.sub(lo);
+      const Series t = d.sub(two_w.mul(d.div(two_w).floor()));
+      const Series folded = lo.add(w).sub(t.sub(w).abs());
+      y = pluss::series::where(finite, folded, y);
+    }
     return y;
   };
   const std::function<Series(const Series&)> objective =
       bounded ? std::function<Series(const Series&)>([&raw_objective, project](const Series& x) { return raw_objective(project(x)); })
               : raw_objective;
   const NelderMeadConfig cfg = make_nelder_config(options);
-  const NelderMeadOutcome out = nelder_mead_minimizer(objective, bounded ? project(problem.initial) : problem.initial, cfg);
+  // A simplex that has collapsed (flattened against a face of the box, or squeezed along a valley) satisfies the
+  // simplex-size and value tests without being at a minimum. Restart a fresh simplex from the best point, up to as
+  // long as a restart still improves it and the evaluation budget lasts; the first outcome stands when nothing improves.
+  NelderMeadOutcome out = nelder_mead_minimizer(objective, bounded ? project(problem.initial) : problem.initial, cfg);
+  std::int64_t used_evaluations = out.diagnostics.evaluations;
+  std::int64_t used_iterations = out.diagnostics.iterations;
+  for (int restart = 0; restart < 50 && out.status == SolverStatus::Converged; ++restart) {
+    NelderMeadConfig again = cfg;
+    if (cfg.max_evaluations > 0) {
+      again.max_evaluations = cfg.max_evaluations - used_evaluations;
+      if (again.max_evaluations <= 0) break;
+    }
+    if (cfg.max_iterations > 0) {
+      again.max_iterations = cfg.max_iterations - used_iterations;
+      if (again.max_iterations <= 0) break;
+    }
+    NelderMeadOutcome next = nelder_mead_minimizer(objective, out.minimizer, again);
+    used_evaluations += next.diagnostics.evaluations;
+    used_iterations += next.diagnostics.iterations;
+    const double gain = out.minimum - next.minimum;
+    const bool improved = gain > cfg.value_tolerance * (1.0 + std::abs(out.minimum));
+    if (next.minimum < out.minimum) {
+      next.diagnostics.evaluations = used_evaluations;
+      next.diagnostics.iterations = used_iterations;
+      out = std::move(next);
+    } else {
+      out.diagnostics.evaluations = used_evaluations;
+      out.diagnostics.iterations = used_iterations;
+    }
+    if (!improved) break;
+  }
+  out.diagnostics.evaluations = used_evaluations;
+  out.diagnostics.iterations = used_iterations;
 
   DfoResult result;
   result.minimizer = bounded ? project(out.minimizer) : out.minimizer;
@@ -482,7 +528,37 @@ DfoResult run_pattern_search(
     const DfoOptions& options) {
   const auto objective = make_scalar_objective(problem, DfoSolverKind::PatternSearch);
   const PSConfig cfg = make_ps_config(problem, options);
-  const PSOutcome out = pattern_search_minimizer(objective, problem.initial, cfg);
+  PSOutcome out = pattern_search_minimizer(objective, problem.initial, cfg);
+  // A converged mesh search has only shown a local minimum of its mesh. When an evaluation budget was given and is not
+  // used up, spend the rest on restarts from the best point with a different mesh (4, 16, 1/4 and 1 times the initial
+  // size) and a fresh polling basis; stop when eight restarts in a row bring no improvement. Without a budget, or with
+  // nonlinear constraints, the first run stands.
+  std::int64_t used = out.diagnostics.evaluations;
+  std::int64_t used_iter = out.diagnostics.iterations;
+  if (cfg.max_evaluations > 0 && !problem.constraints && !problem.constraints_values) {
+    const double scales[] = {4.0, 16.0, 0.25, 1.0};
+    int failures = 0;
+    for (int r = 0; r < 200 && out.status == PSStatus::Converged && failures < 8 && used < cfg.max_evaluations; ++r) {
+      PSConfig again = cfg;
+      again.max_evaluations = cfg.max_evaluations - used;
+      again.initial_mesh_size = cfg.initial_mesh_size * scales[r % 4];
+      if (r % 2 == 1) {  // every other restart polls along the coordinate axes on an unscaled mesh
+        again.basis_family = PSBasisFamily::Canonical;
+        again.mesh_scaling = PSMeshScaling::Off;
+        again.initial_mesh_size = cfg.initial_mesh_size * scales[(r / 2) % 4];
+      }
+      again.rng_seed = cfg.rng_seed + 7919ULL * static_cast<std::uint64_t>(r + 1);
+      PSOutcome next = pattern_search_minimizer(objective, out.minimizer, again);
+      used += next.diagnostics.evaluations;
+      used_iter += next.diagnostics.iterations;
+      const bool better = next.minimum < out.minimum - cfg.value_tolerance * (1.0 + std::abs(out.minimum)) * 1e-3;
+      if (next.minimum < out.minimum) out = std::move(next);
+      failures = better ? 0 : failures + 1;
+      if (out.status != PSStatus::Converged) break;
+    }
+  }
+  out.diagnostics.evaluations = used;
+  out.diagnostics.iterations = used_iter;
 
   DfoResult result;
   result.minimizer = out.minimizer;

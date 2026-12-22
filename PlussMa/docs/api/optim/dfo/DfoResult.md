@@ -96,7 +96,7 @@ int main() {
 Output
 
 ```text
-minimizer = [3.000021, 3.000039]
+minimizer = [3.000006, 2.999975]
 minimum = 0.000000 , objective_vector = 0.000000
 status = Converged , solver = NelderMead
 ```

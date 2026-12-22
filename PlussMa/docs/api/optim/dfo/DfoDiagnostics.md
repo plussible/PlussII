@@ -113,7 +113,7 @@ int main() {
 Output
 
 ```text
-iterations = 49 , evaluations = 82 , last phase = adjust_inner
+iterations = 74 , evaluations = 131 , last phase = adjust_outer
 ```
 
 ### Example 2

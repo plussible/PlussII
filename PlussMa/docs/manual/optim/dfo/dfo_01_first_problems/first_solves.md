@@ -49,10 +49,10 @@ Output
 selected solver : NelderMead
 reason          : small unconstrained problem; simplex local search is preferred
 status          : Converged
-minimizer       : 1.0001, -2.0000, 0.5000
-minimum         : 9.30e-09
-evaluations     : 146
-iterations      : 80
+minimizer       : 1.0000, -2.0000, 0.5000
+minimum         : 2.89e-09
+evaluations     : 220
+iterations      : 122
 ```
 `Converged` means the method's own stopping test was met, not that the point is the global minimum. Here the function is a bowl, so the two coincide; the minimizer is within 1e-4 of (1, -2, 0.5).
 
@@ -95,9 +95,9 @@ int main() {
 Output
 
 ```text
-solve_dfo Converged NelderMead minimum 3.000000 evals 92
-DFO::solve Converged NelderMead minimum 3.000000 evals 92
-DfoBuilder Converged NelderMead minimum 3.000000 evals 92
+solve_dfo Converged NelderMead minimum 3.000000 evals 137
+DFO::solve Converged NelderMead minimum 3.000000 evals 137
+DfoBuilder Converged NelderMead minimum 3.000000 evals 137
 ```
 The three entry points do the same thing; choose by taste.
 

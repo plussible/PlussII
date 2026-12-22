@@ -245,7 +245,7 @@ Output
 
 ```text
 tolerance 0.01000000 : iterations = 4 , x = [-1.00651753, 1.01804791]
-tolerance 0.00000001 : iterations = 34 , x = [0.99999977, 0.99999954]
+tolerance 0.00000001 : iterations = 36 , x = [0.99999026, 0.99998011]
 ```
 
 ### Example 2
@@ -285,10 +285,10 @@ int main() {
 Output
 
 ```text
-Bfgs : iterations = 34 , exit = Converged
-Lbfgs : iterations = 41 , exit = Converged
+Bfgs : iterations = 36 , exit = Converged
+Lbfgs : iterations = 39 , exit = Converged
 Exact : iterations = 20 , exit = Converged
-Identity : iterations = 100 , exit = MaxIterations
+Identity : iterations = 1000 , exit = MaxIterations
 ```
 
 ### Example 3
@@ -322,8 +322,8 @@ int main() {
 Output
 
 ```text
-exit = MaxIterations , iterations = 2 , evaluations = 6
-x = [0.4500, 0.9000]
+exit = MaxIterations , iterations = 2 , evaluations = 5
+x = [0.5000, 1.0000]
 ```
 
 ### Example 4
@@ -358,8 +358,8 @@ int main() {
 Output
 
 ```text
-None : exit = Converged , objective = 1527863.58
-ObjectiveAndConstraints : exit = Converged , objective = 1527864.04
+None : exit = Converged , objective = 1527864.04
+ObjectiveAndConstraints : exit = Converged , objective = 1527864.02
 ```
 
 ### Example 5
@@ -394,11 +394,14 @@ int main() {
 Output
 
 ```text
-iteration 1 : violation = 0.2500
-iteration 2 : violation = 0.0125
-iteration 3 : violation = 0.0000
-iteration 4 : violation = 0.0000
-iteration 4 : violation = 0.0000
+iteration 1 : violation = 0.0000
+iteration 2 : violation = 0.2500
+iteration 3 : violation = 0.0155
+iteration 4 : violation = 0.0087
+iteration 5 : violation = 0.0016
+iteration 6 : violation = 0.0000
+iteration 7 : violation = 0.0000
+iteration 7 : violation = 0.0000
 ```
 
 ## See Also

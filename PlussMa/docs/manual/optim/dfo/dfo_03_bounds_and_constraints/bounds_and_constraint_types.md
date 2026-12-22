@@ -54,7 +54,7 @@ int main() {
 Output
 
 ```text
-NelderMead              (2.0000, 0.0000)  f 2.0000  evaluated outside box: 0
+NelderMead              (2.0000, 0.0000)  f 2.0001  evaluated outside box: 0
 PatternSearch           (2.0000, 0.0000)  f 2.0000  evaluated outside box: 0
 DifferentialEvolution   (2.0000, 0.0000)  f 2.0000  evaluated outside box: 0
 ParticleSwarm           (2.0000, 0.0000)  f 2.0000  evaluated outside box: 0

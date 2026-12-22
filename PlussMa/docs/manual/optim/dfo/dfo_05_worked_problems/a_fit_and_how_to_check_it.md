@@ -66,8 +66,8 @@ int main() {
 Output
 
 ```text
-1. Nelder-Mead            Converged                 a 1.9999  b 0.7000  c 0.5000  sse 2.5e-09  evals 253
-2. OrthoMads from (1)     Converged                 a 2.0000  b 0.7000  c 0.5000  sse 1.1e-24  evals 614
+1. Nelder-Mead            Converged                 a 2.0000  b 0.7000  c 0.5000  sse 2.6e-09  evals 338
+2. OrthoMads from (1)     Converged                 a 2.0000  b 0.7000  c 0.5000  sse 4.8e-26  evals 781
 true values               a 2.0000  b 0.7000  c 0.5000
 ```
 Both stages end `Converged`. The first is accurate to about four digits, the second to machine precision. The fit is exact because the data contain no noise; with noisy data the final sum of squares would be the noise level, and the parameters would be wrong by about as much as the data allow, whatever the solver. If the starting point were far from this basin (many local minima), replace stage one by `DifferentialEvolutionPrmm` as in Chapter 2.
