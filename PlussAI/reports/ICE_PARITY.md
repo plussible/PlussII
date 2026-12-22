@@ -39,8 +39,8 @@ Tables in this part say whether Ice returns the same numbers as its reference. E
 | Temporal fusion transformer blocks against pytorch-forecasting | 9 | 9 / 9 |
 | TextJudge against torch | 5 | 5 / 5 |
 | Autoregressive forecaster against a hand-written torch forecaster | 5 | 5 / 5 |
-| Action-value agent against a hand-written dueling double-Q step | 7 | 7 / 7 |
-| Standardization, early stopping and save/load against a torch loop | 8 | 8 / 8 |
+| Standardization, early stopping and save/load against a torch loop | 7 | 7 / 7 |
+| Action-value agent against a hand-written dueling double-Q step | 8 | 8 / 8 |
 
 ### What the audit found and fixed
 

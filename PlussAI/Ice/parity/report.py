@@ -85,7 +85,7 @@ def main():
     out.append(f"| Image models against torchvision | {len(models)} | {ok_m} / {len(models)} |")
     out.append(f"| U-Net against the Pytorch-UNet layout written in torch | {len(unets)} | {ok_u} / {len(unets)} |")
     for k, label in enumerate(["Temporal fusion transformer blocks against pytorch-forecasting", "TextJudge against torch",
-                               "Autoregressive forecaster against a hand-written torch forecaster", "Action-value agent against a hand-written dueling double-Q step", "Standardization, early stopping and save/load against a torch loop"]):
+                               "Autoregressive forecaster against a hand-written torch forecaster", "Standardization, early stopping and save/load against a torch loop", "Action-value agent against a hand-written dueling double-Q step"]):
         if len(sys.argv) > 4 + k:
             xs = json.loads(Path(sys.argv[4 + k]).read_text())
             out.append(f"| {label} | {len(xs)} | {sum(1 for m in xs if m['ok'])} / {len(xs)} |")
