@@ -45,6 +45,15 @@ Int64 output lane per input cell; it does not allocate or retain the matching
 substrings. That makes it the direct choice when extraction would only be used
 to compute a length.
 
+### Matches stay on character boundaries
+
+The pattern is matched over the bytes of the cell, so `\w` and the other
+classes know only ASCII letters. A match never starts or ends inside a UTF-8
+character: `.` and a negated class take a whole character, an empty match is
+reported only between characters, and every piece or replacement the call
+returns is valid UTF-8. For example `"café naïve"` has ten matches of `.`, and
+replacing `.` with `[$&]` gives `[c][a][f][é][ ][n][a][ï][v][e]`.
+
 ## Example 1: Count Every Digit Run Per Cell
 
 ```cpp

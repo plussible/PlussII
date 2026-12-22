@@ -232,3 +232,59 @@ TEST_CASE("Note regex accessor owns the canonical pattern operations", "[coden][
   REQUIRE(note.regex().findall(R"(\d+)").tokens().at(1) == "22");
   REQUIRE(note.regex().split("[,]").offsets().integers()[1] == 2);
 }
+
+TEST_CASE("Note regex matches stay on character boundaries", "[coden][regex_accessor][unicode]") {
+  const auto note = pluss::make_note({"caf\xC3\xA9 na\xC3\xAFve", "abc"});
+
+  // `.` takes a whole character, so no match cuts a UTF-8 sequence in half.
+  REQUIRE(note.regex().count(".").integers()[0] == 10);
+  const auto chars = note.regex().findall(".");
+  REQUIRE(chars.tokens().at(3) == "\xC3\xA9");
+  REQUIRE(chars.tokens().is_utf8_valid().bools()[3] == 1);
+  REQUIRE(note.regex().replace(".", "[$&]").at(0) == "[c][a][f][\xC3\xA9][ ][n][a][\xC3\xAF][v][e]");
+  REQUIRE(note.regex().replace("a*", "-").is_utf8_valid().bools()[0] == 1);
+  const auto parts = note.regex().split("a*");
+  for (std::int64_t i = 0; i < parts.tokens().numel(); ++i) {
+    REQUIRE(parts.tokens().is_utf8_valid().bools()[static_cast<std::size_t>(i)] == 1);
+  }
+  REQUIRE(note.regex().search("\xC3\xA9").bools()[0] == 1);
+}
+
+TEST_CASE("Note soundex and metaphone fold accents and skip words without ASCII letters", "[coden][nlp][unicode]") {
+  const auto note = pluss::make_note({"\xC3\xBC" "ber", "caf\xC3\xA9", "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E", "Robert"});
+  const auto sx = note.nlp().soundex();
+  REQUIRE(sx.at(0) == "U160");
+  REQUIRE(sx.at(1) == "C100");
+  REQUIRE(sx.at(2) == "");
+  REQUIRE(sx.at(3) == "R163");
+  const auto mp = note.nlp().metaphone();
+  for (std::int64_t i = 0; i < mp.numel(); ++i) {
+    REQUIRE(mp.is_utf8_valid().bools()[static_cast<std::size_t>(i)] == 1);
+  }
+  REQUIRE(mp.at(2) == "");
+}
+
+TEST_CASE("Note language and script cover the major scripts and Latin-script languages", "[coden][nlp][language]") {
+  const auto note = pluss::make_note({
+      "The weather is very nice today and we are going to the park.",
+      "Le temps est tr\xC3\xA8s beau aujourd'hui et nous allons au parc.",
+      "El tiempo es muy bueno hoy y vamos al parque con los ni\xC3\xB1os.",
+      "Das Wetter ist heute sehr sch\xC3\xB6n und wir gehen in den Park.",
+      "Me din de Kofi. Akwaaba! \xC6\x86te s\xC9\x9Bn? Me ho y\xC9\x9B.",
+      "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82 \xD0\xBC\xD0\xB8\xD1\x80",
+      "\xC5\x8B\xC9\x94 \xC9\x9B\xC5\x8B\xC9\x94",
+      "\xD8\xA7\xD9\x84\xD8\xB7\xD9\x82\xD8\xB3 \xD8\xAC\xD9\x85\xD9\x8A\xD9\x84",
+      "\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D \xD7\xA2\xD7\x95\xD7\x9C\xD7\x9D",
+      "\xE4\xBB\x8A\xE6\x97\xA5\xE3\x81\xAF\xE5\xA4\xA9\xE6\xB0\x97\xE3\x81\x8C\xE8\x89\xAF\xE3\x81\x84",
+      "\xE4\xBB\x8A\xE5\xA4\xA9\xE5\xA4\xA9\xE6\xB0\x94\xE5\xBE\x88\xE5\xA5\xBD",
+      "\xEC\x98\xA4\xEB\x8A\x98\xEC\x9D\x80 \xEB\x82\xA0\xEC\x94\xA8\xEA\xB0\x80 \xEC\xA2\x8B\xEB\x8B\xA4",
+      ""});
+  const std::vector<std::string> want_lang{"en", "fr", "es", "de", "ak", "ru", "unknown", "ar", "he", "ja", "zh", "ko", "unknown"};
+  const std::vector<std::string> want_script{"Latin", "Latin", "Latin", "Latin", "Latin", "Cyrillic", "Latin", "Arabic", "Hebrew",
+                                             "Hiragana", "Han", "Hangul", "Unknown"};
+  for (std::int64_t i = 0; i < note.numel(); ++i) {
+    INFO("cell " << i);
+    REQUIRE(std::string(note.nlp().language().at(i)) == want_lang[static_cast<std::size_t>(i)]);
+    REQUIRE(std::string(note.nlp().script().at(i)) == want_script[static_cast<std::size_t>(i)]);
+  }
+}

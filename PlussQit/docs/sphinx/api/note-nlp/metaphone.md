@@ -42,9 +42,10 @@ space. A cell with no word yields an empty string.
 
 The operation is shape-preserving and cell-independent, works on UTF-8 text
 (a bytes-mode `Note` is rejected with `Note::NlpAccessor::metaphone requires a
-UTF-8 text Note (not bytes)`), and returns a fresh UTF-8 `Note`. Non-ASCII
-letters are not decoded — run [`to_ascii`](to_ascii.md)
-first if the input has accents.
+UTF-8 text Note (not bytes)`), and returns a fresh UTF-8 `Note`. Accented
+letters are folded to their base letter first (`über` is coded as `uber`,
+`café` as `cafe`); a word with no ASCII letter or digit left, such as `日本語`,
+has no code and is skipped, so the result is always valid UTF-8.
 
 ## Example 1: Names
 

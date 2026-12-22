@@ -43,6 +43,15 @@ An invalid `pattern` throws `pluss::Error` before any cell is processed. The
 operation is shape-preserving, cell-independent, and returns a fresh `Note`;
 a cell with no match is copied through unchanged.
 
+### Matches stay on character boundaries
+
+The pattern is matched over the bytes of the cell, so `\w` and the other
+classes know only ASCII letters. A match never starts or ends inside a UTF-8
+character: `.` and a negated class take a whole character, an empty match is
+reported only between characters, and every piece or replacement the call
+returns is valid UTF-8. For example `"café naïve"` has ten matches of `.`, and
+replacing `.` with `[$&]` gives `[c][a][f][é][ ][n][a][ï][v][e]`.
+
 ## Example 1: Replace Every Match
 
 ```cpp

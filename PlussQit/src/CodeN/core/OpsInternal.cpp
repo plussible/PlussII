@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <map>
 #include <regex>
 #include <thread>
 #include <type_traits>
@@ -610,12 +611,84 @@ static void tokenize_punct_to(::std::string_view s, ::std::vector<::std::string>
   }
 }
 
-static void tokenize_regex_to(::std::string_view s, const ::std::regex& re, ::std::vector<::std::string>& out) {
-  ::std::string owned(s);
-  for (::std::sregex_iterator it(owned.begin(), owned.end(), re), end; it != end; ++it) {
-    if ((*it).size() > 1 && (*it)[1].matched) out.push_back((*it)[1].str());
-    else out.push_back((*it)[0].str());
+// A byte-oriented regex can match half of a multi-byte character (`.` takes one
+// byte, `a*` is empty between the two bytes of "é"). The scanner below keeps every
+// reported match on character boundaries: a match that ends inside a character is
+// extended to the end of that character, one that starts inside a character is
+// skipped, and after an empty match the scan moves on by one whole character.
+// `fn(match, position, length)` is called for each match, left to right.
+static inline bool utf8_continuation(unsigned char c) { return (c & 0xC0) == 0x80; }
+
+static ::std::size_t utf8_next_boundary(const ::std::string& s, ::std::size_t at) {
+  while (at < s.size() && utf8_continuation(static_cast<unsigned char>(s[at]))) ++at;
+  return at;
+}
+
+template <class Fn>
+static void regex_scan(const ::std::string& s, const ::std::regex& re, Fn&& fn) {
+  const ::std::size_t n = s.size();
+  ::std::size_t covered = 0;  // end of the last reported match, after extension
+  for (::std::sregex_iterator it(s.begin(), s.end(), re), end; it != end; ++it) {
+    const ::std::smatch& m = *it;
+    const ::std::size_t mpos = static_cast<::std::size_t>(m.position());
+    const ::std::size_t mlen = static_cast<::std::size_t>(m.length());
+    // Skip a match that starts inside a character, or inside the span an earlier
+    // match was extended over.
+    if (mpos < covered) continue;
+    if (mpos < n && utf8_continuation(static_cast<unsigned char>(s[mpos]))) continue;
+    const ::std::size_t mend = utf8_next_boundary(s, mpos + mlen);
+    fn(m, mpos, mend - mpos);
+    covered = mend;
   }
+}
+
+// Text of capture group `group` when it lies on character boundaries; the whole
+// match otherwise (or when the group did not take part).
+static ::std::string regex_group_text(const ::std::string& s, const ::std::smatch& m,
+                                      ::std::size_t mpos, ::std::size_t mlen, ::std::size_t group) {
+  if (group < m.size() && m[group].matched) {
+    const auto b = static_cast<::std::size_t>(m[group].first - s.begin());
+    const auto e = static_cast<::std::size_t>(m[group].second - s.begin());
+    const bool b_ok = b >= s.size() || !utf8_continuation(static_cast<unsigned char>(s[b]));
+    const bool e_ok = e >= s.size() || !utf8_continuation(static_cast<unsigned char>(s[e]));
+    if (b_ok && e_ok) return m[group].str();
+  }
+  return s.substr(mpos, mlen);
+}
+
+// Expands a replacement string for one match: $& (the whole match), $1..$99 (a
+// group, empty when it did not take part), $$ ($), $` (text before) and $' (text
+// after). The whole match is the character-aligned span [mpos, mpos + mlen).
+static void regex_expand_to(::std::string& out, const ::std::string& format, const ::std::string& cell,
+                            const ::std::smatch& m, ::std::size_t mpos, ::std::size_t mlen) {
+  for (::std::size_t i = 0; i < format.size(); ++i) {
+    const char c = format[i];
+    if (c != '$' || i + 1 >= format.size()) { out += c; continue; }
+    const char d = format[i + 1];
+    if (d == '$') { out += '$'; ++i; }
+    else if (d == '&') { out.append(cell, mpos, mlen); ++i; }
+    else if (d == '`') { out.append(cell, 0, mpos); ++i; }
+    else if (d == '\'') { out.append(cell, mpos + mlen, ::std::string::npos); ++i; }
+    else if (d >= '0' && d <= '9') {
+      ::std::size_t g = static_cast<::std::size_t>(d - '0');
+      ::std::size_t used = 1;
+      if (i + 2 < format.size() && format[i + 2] >= '0' && format[i + 2] <= '9') {
+        const ::std::size_t two = g * 10 + static_cast<::std::size_t>(format[i + 2] - '0');
+        if (two > 0 && two < m.size()) { g = two; used = 2; }
+      }
+      if (g > 0 && g < m.size() && m[g].matched) out += regex_group_text(cell, m, mpos, mlen, g);
+      i += used;
+    } else {
+      out += c;
+    }
+  }
+}
+
+static void tokenize_regex_to(::std::string_view s, const ::std::regex& re, ::std::vector<::std::string>& out) {
+  const ::std::string owned(s);
+  regex_scan(owned, re, [&](const ::std::smatch& m, ::std::size_t mpos, ::std::size_t mlen) {
+    out.push_back(regex_group_text(owned, m, mpos, mlen, m.size() > 1 ? 1 : 0));
+  });
 }
 
 // `regex_findall` accepts an optional flags bitmask: bit 0 (value 1) makes the
@@ -633,18 +706,18 @@ static ::std::regex make_findall_regex(::std::string_view pattern, ::std::int64_
 }
 
 static void regex_split_to(::std::string_view s, const ::std::regex& re, ::std::int64_t limit, ::std::vector<::std::string>& out) {
-  ::std::string owned(s);
-  ::std::size_t pos = 0;
+  const ::std::string owned(s);
+  ::std::size_t last = 0;
   ::std::int64_t splits = 0;
-  for (::std::sregex_iterator it(owned.begin(), owned.end(), re), end; it != end; ++it) {
-    if (limit >= 0 && splits >= limit) break;
-    const auto m = *it;
-    const ::std::size_t mpos = static_cast<::std::size_t>(m.position());
-    out.emplace_back(owned.substr(pos, mpos - pos));
-    pos = mpos + static_cast<::std::size_t>(m.length());
+  bool stop = false;
+  regex_scan(owned, re, [&](const ::std::smatch&, ::std::size_t mpos, ::std::size_t mlen) {
+    if (stop) return;
+    if (limit >= 0 && splits >= limit) { stop = true; return; }
+    out.emplace_back(owned.substr(last, mpos - last));
+    last = mpos + mlen;
     ++splits;
-  }
-  out.emplace_back(owned.substr(pos));
+  });
+  out.emplace_back(owned.substr(last));
 }
 
 static void split_delim_with_limit_to(::std::string_view s,
@@ -2609,58 +2682,149 @@ struct ScriptGuess {
   double confidence = 0.0;
 };
 
-static ScriptGuess detect_script_and_language(::std::string_view s) {
-  ::std::int64_t latin = 0;
-  ::std::int64_t cyrillic = 0;
-  ::std::int64_t greek = 0;
-  ::std::int64_t letters = 0;
+// Writing system of a letter, or an empty name for a non-letter / unsupported one.
+static const char* script_of_cp(::std::uint32_t cp) {
+  if (cp <= 0x7Fu) return ::std::isalpha(static_cast<int>(cp)) != 0 ? "Latin" : "";
+  if ((cp >= 0x00C0u && cp <= 0x02AFu && cp != 0x00D7u && cp != 0x00F7u) || (cp >= 0x1E00u && cp <= 0x1EFFu)) return "Latin";
+  if (cp >= 0x0370u && cp <= 0x03FFu) return "Greek";
+  if (cp >= 0x0400u && cp <= 0x052Fu) return "Cyrillic";
+  if (cp >= 0x0590u && cp <= 0x05FFu) return "Hebrew";
+  if ((cp >= 0x0600u && cp <= 0x06FFu) || (cp >= 0x0750u && cp <= 0x077Fu)) return "Arabic";
+  if (cp >= 0x0900u && cp <= 0x097Fu) return "Devanagari";
+  if (cp >= 0x0E00u && cp <= 0x0E7Fu) return "Thai";
+  if (cp >= 0x3040u && cp <= 0x309Fu) return "Hiragana";
+  if (cp >= 0x30A0u && cp <= 0x30FFu) return "Katakana";
+  if ((cp >= 0x3400u && cp <= 0x4DBFu) || (cp >= 0x4E00u && cp <= 0x9FFFu) || (cp >= 0xF900u && cp <= 0xFAFFu)) return "Han";
+  if ((cp >= 0xAC00u && cp <= 0xD7AFu) || (cp >= 0x1100u && cp <= 0x11FFu)) return "Hangul";
+  return "";
+}
 
+// Distinctive function words of the supported Latin-script languages (lowercase;
+// Latin-1 letters only). A cell is labelled with the language whose words occur
+// most often; a cell with no hit keeps the default label `en`.
+struct LatinCues { const char* lang; ::std::vector<::std::string_view> words; };
+static const ::std::vector<LatinCues>& latin_cues() {
+  static const ::std::vector<LatinCues> cues = {
+      {"en", {"the", "and", "is", "are", "was", "were", "of", "to", "in", "that", "it", "for", "with", "you", "this", "not", "have", "has", "be", "will", "would", "they", "she", "he", "we", "their", "from", "at", "by", "on", "an", "or", "now", "very"}},
+      {"fr", {"le", "la", "les", "des", "est", "une", "et", "que", "qui", "pas", "pour", "dans", "avec", "sur", "nous", "vous", "ils", "elle", "\xc3\xaatre", "tr\xc3\xa8s", "du", "au", "aux", "ce", "cette", "sont", "mais", "comme", "qu", "d", "l", "j", "n", "aujourd"}},
+      {"es", {"el", "los", "las", "del", "una", "que", "con", "por", "para", "est\xc3\xa1", "son", "pero", "como", "muy", "m\xc3\xa1s", "hoy", "nos", "sobre", "tambi\xc3\xa9n", "ella", "dijo", "cuando", "lo", "se", "es", "y"}},
+      {"de", {"der", "die", "das", "und", "ist", "nicht", "ein", "eine", "mit", "von", "zu", "den", "dem", "auf", "f\xc3\xbcr", "sie", "ich", "wir", "sind", "wird", "sehr", "heute", "dass", "bitte", "sagte", "wenn", "es", "im", "zum"}},
+      {"it", {"il", "lo", "gli", "che", "di", "\xc3\xa8", "un", "una", "per", "con", "non", "sono", "della", "del", "molto", "oggi", "anche", "ha", "hai", "sarebbe", "arrivati", "mandami", "favore", "bello", "andiamo", "prima", "dell", "i", "le", "la", "ogni", "hanno", "pi\xc3\xb9", "quanto", "si", "ho", "l", "settimana", "gli", "nuova"}},
+      {"pt", {"os", "as", "um", "uma", "que", "n\xc3\xa3o", "com", "para", "por", "\xc3\xa9", "s\xc3\xa3o", "mais", "muito", "voc\xc3\xaa", "est\xc3\xa1", "hoje", "ela", "disse", "antes", "do", "da", "dos", "das", "vamos", "ao", "favor", "envie", "me"}},
+      {"nl", {"het", "een", "van", "dat", "niet", "te", "op", "voor", "zijn", "ze", "met", "als", "aan", "is", "vandaag", "erg", "naar", "we", "gaan", "zei", "zouden", "stuur", "alsjeblieft", "je", "klaar", "bent", "mooi", "weer"}},
+      {"sv", {"och", "\xc3\xa4r", "det", "att", "en", "som", "p\xc3\xa5", "f\xc3\xb6r", "med", "inte", "han", "hon", "jag", "vi", "mycket", "idag", "g\xc3\xa5r", "sa", "skulle", "komma", "f\xc3\xb6re", "av", "fint", "v\xc3\xa4" "dret", "parken"}},
+      {"pl", {"nie", "na", "si\xc4\x99", "to", "jest", "\xc5\xbc" "e", "do", "jak", "ale", "dzisiaj", "bardzo", "idziemy", "powiedzia\xc5\x82" "a", "przyjad\xc4\x85", "przed", "pogoda", "co", "czy", "po", "od"}},
+      {"ak", {"wo", "mu", "ho", "din", "s\xc9\x9b", "y\xc9\x9b", "w\xc9\x94", "\xc9\x9by\xc9\x9b", "\xc9\x9bte", "s\xc9\x9bn", "medaase", "akwaaba", "mepaaky\xc9\x9bw", "nyinaa", "adwuma", "nsuo", "fie", "k\xc9\x94", "p\xc9\x9b", "y\xc9\x9bn", "w\xc9\x94n", "\xc9\x94", "\xc9\x9b"}},
+      {"tr", {"ve", "bir", "bu", "i\xc3\xa7in", "\xc3\xa7ok", "ile", "da", "ne", "gibi", "var", "bug\xc3\xbcn", "hava", "g\xc3\xbczel", "gidiyoruz", "s\xc3\xb6yledi", "ba\xc5\x9flamadan", "\xc3\xb6nce", "toplant\xc4\xb1"}},
+  };
+  return cues;
+}
+
+static ::std::string cue_fold(::std::string_view w) {
+  ::std::string out;
+  for (::std::size_t i = 0; i < w.size();) {
+    ::std::uint32_t cp = 0;
+    ::std::size_t len = 0;
+    decode_utf8_cp(w, i, cp, len);
+    if (cp < 0x80) out.push_back(static_cast<char>(::std::tolower(static_cast<int>(cp))));
+    else if (cp == 0x190u) out.append("\xc9\x9b");
+    else if (cp == 0x186u) out.append("\xc9\x94");
+    else if (cp >= 0xC0u && cp <= 0xDEu && cp != 0xD7u) { out.push_back(static_cast<char>(0xC3)); out.push_back(static_cast<char>(0x80 | ((cp + 0x20u) & 0x3Fu))); }
+    else out.append(w.substr(i, len));
+    i += len;
+  }
+  return out;
+}
+
+static ::std::string detect_latin_language(::std::string_view s) {
+  ::std::vector<::std::string> raw;
+  {
+    ::std::string cur;
+    for (::std::size_t i = 0; i < s.size();) {
+      ::std::uint32_t cp = 0;
+      ::std::size_t len = 0;
+      decode_utf8_cp(s, i, cp, len);
+      if (::std::string_view(script_of_cp(cp)) == "Latin") cur.append(s.substr(i, len));
+      else if (!cur.empty()) { raw.push_back(cue_fold(cur)); cur.clear(); }
+      i += len;
+    }
+    if (!cur.empty()) raw.push_back(cue_fold(cur));
+  }
+  ::std::vector<::std::int64_t> score(latin_cues().size(), 0);
+  for (const auto& w : raw) {
+    for (::std::size_t k = 0; k < latin_cues().size(); ++k)
+      for (const auto cue : latin_cues()[k].words) if (w == cue) { ++score[k]; break; }
+  }
+  // Letters that belong to one language only count more than a function word.
+  // \xC5\x8B (eng) is used by Ga, Ewe and others but not by Akan: it rules Akan out.
+  bool saw_eng = false;
+  for (::std::size_t i = 0; i < s.size();) {
+    ::std::uint32_t cp = 0;
+    ::std::size_t len = 0;
+    decode_utf8_cp(s, i, cp, len);
+    i += len;
+    const char* lang = nullptr;
+    if (cp == 0x14B || cp == 0x14A) saw_eng = true;
+    if (cp == 0xF1 || cp == 0xD1 || cp == 0xBF || cp == 0xA1) lang = "es";
+    else if (cp == 0xDF) lang = "de";
+    else if (cp == 0xE3 || cp == 0xF5 || cp == 0xC3 || cp == 0xD5) lang = "pt";
+    else if (cp == 0x142 || cp == 0x105 || cp == 0x119 || cp == 0x17C || cp == 0x17A || cp == 0x15B || cp == 0x107 || cp == 0x144) lang = "pl";
+    else if (cp == 0x11F || cp == 0x15F || cp == 0x131 || cp == 0x130) lang = "tr";
+    else if (cp == 0xE5 || cp == 0xC5) lang = "sv";
+    else if (cp == 0x25B || cp == 0x254 || cp == 0x190 || cp == 0x186) lang = "ak";
+    else if (cp == 0xE7 || cp == 0xE8 || cp == 0xEA || cp == 0xE0 || cp == 0xF9) lang = "fr";
+    if (lang == nullptr) continue;
+    for (::std::size_t k = 0; k < latin_cues().size(); ++k)
+      if (::std::string_view(latin_cues()[k].lang) == lang) score[k] += (::std::string_view(lang) == "ak" ? 3 : 2);
+  }
+  if (saw_eng) {
+    for (::std::size_t k = 0; k < score.size(); ++k) if (::std::string_view(latin_cues()[k].lang) == "ak") score[k] = 0;
+  }
+  ::std::size_t best = 0;
+  for (::std::size_t k = 1; k < score.size(); ++k) if (score[k] > score[best]) best = k;
+  if (score[best] > 0) return latin_cues()[best].lang;
+  return saw_eng ? "unknown" : "en";
+}
+
+static ScriptGuess detect_script_and_language(::std::string_view s) {
+  ::std::map<::std::string, ::std::int64_t> count;
+  ::std::int64_t letters = 0;
   for (::std::size_t i = 0; i < s.size();) {
     ::std::uint32_t cp = 0;
     ::std::size_t cp_len = 0;
     decode_utf8_cp(s, i, cp, cp_len);
     i += cp_len;
-
-    if (cp <= 0x7Fu) {
-      if (::std::isalpha(static_cast<unsigned char>(cp)) != 0) {
-        ++latin;
-        ++letters;
-      }
-      continue;
-    }
-    if ((cp >= 0x00C0u && cp <= 0x02AFu) || (cp >= 0x1E00u && cp <= 0x1EFFu)) {
-      ++latin;
-      ++letters;
-      continue;
-    }
-    if (cp >= 0x0370u && cp <= 0x03FFu) {
-      ++greek;
-      ++letters;
-      continue;
-    }
-    if (cp >= 0x0400u && cp <= 0x052Fu) {
-      ++cyrillic;
-      ++letters;
-      continue;
-    }
+    const char* name = script_of_cp(cp);
+    if (*name == '\0') continue;
+    ++count[name];
+    ++letters;
   }
-
   ScriptGuess g;
   if (letters == 0) return g;
-
-  if (cyrillic >= latin && cyrillic >= greek) {
-    g.script = "Cyrillic";
-    g.lang = "ru";
-    g.confidence = static_cast<double>(cyrillic) / static_cast<double>(letters);
-  } else if (greek >= latin && greek >= cyrillic) {
-    g.script = "Greek";
-    g.lang = "el";
-    g.confidence = static_cast<double>(greek) / static_cast<double>(letters);
-  } else {
-    g.script = "Latin";
-    g.lang = "en";
-    g.confidence = static_cast<double>(latin) / static_cast<double>(letters);
+  ::std::string best;
+  ::std::int64_t best_n = 0;
+  for (const auto& [name, n] : count) {
+    if (n > best_n) { best = name; best_n = n; }
   }
+  // Japanese text mixes kana with Han characters: the kana decide the script.
+  const ::std::int64_t kana = (count.count("Hiragana") ? count["Hiragana"] : 0) + (count.count("Katakana") ? count["Katakana"] : 0);
+  if (kana > 0 && (best == "Han" || best == "Hiragana" || best == "Katakana")) {
+    g.script = count["Hiragana"] >= count["Katakana"] ? "Hiragana" : "Katakana";
+    g.lang = "ja";
+    g.confidence = static_cast<double>(kana + (count.count("Han") ? count["Han"] : 0)) / static_cast<double>(letters);
+    return g;
+  }
+  g.script = best;
+  g.confidence = static_cast<double>(best_n) / static_cast<double>(letters);
+  if (best == "Latin") g.lang = detect_latin_language(s);
+  else if (best == "Cyrillic") g.lang = "ru";
+  else if (best == "Greek") g.lang = "el";
+  else if (best == "Arabic") g.lang = "ar";
+  else if (best == "Hebrew") g.lang = "he";
+  else if (best == "Devanagari") g.lang = "hi";
+  else if (best == "Thai") g.lang = "th";
+  else if (best == "Hangul") g.lang = "ko";
+  else if (best == "Han") g.lang = "zh";
   return g;
 }
 
@@ -2956,7 +3120,21 @@ static ::std::string phonetic_transform_text(::std::string_view s,
   ::std::string out;
   bool first = true;
   for (const auto& w : words) {
-    const ::std::string code = word_fn(w);
+    // Accented letters are folded to their base letter (über -> uber); a word
+    // with no ASCII letter or digit left (日本語) has no code and is skipped, so
+    // the result is always valid UTF-8.
+    ::std::string base;
+    bool all_ascii = true;
+    for (const char ch : w) if (static_cast<unsigned char>(ch) >= 0x80) { all_ascii = false; break; }
+    if (all_ascii) {
+      base = w;
+    } else {
+      for (const char ch : ::pluss::coden::native::cpu::strip_accents_full_utf8(w)) {
+        if (static_cast<unsigned char>(ch) < 0x80) base.push_back(ch);
+      }
+    }
+    if (base.empty()) continue;
+    const ::std::string code = word_fn(base);
     if (code.empty()) continue;
     if (!first) out.push_back(' ');
     first = false;
@@ -7147,9 +7325,27 @@ Note regex_search(const Note& x, ::std::string_view pattern) {
   require_text_note(*impl, "regex().search");
   NoteImpl::BoolStorage out(static_cast<::std::size_t>(impl->numel()));
   for (::std::int64_t i=0;i<impl->numel();++i) {
-    out[static_cast<::std::size_t>(i)] = ::std::regex_search(::std::string(impl->bytes_at(i)), re) ? 1 : 0;
+    const ::std::string cell(impl->bytes_at(i));
+    bool found = false;
+    regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { found = true; });
+    out[static_cast<::std::size_t>(i)] = found ? 1 : 0;
   }
   return note_from_bool_storage(::std::move(out), x.sizes_view());
+}
+
+Note regex_count(const Note& x, ::std::string_view pattern) {
+  PLUSS_CHECK(x.defined(), "regex().count: expected a defined Note");
+  const ::std::regex re{::std::string(pattern)};
+  const auto& impl = NoteAccess::impl(x);
+  require_text_note(*impl, "regex().count");
+  NoteImpl::Int64Storage out(static_cast<::std::size_t>(impl->numel()), 0);
+  for (::std::int64_t i=0;i<impl->numel();++i) {
+    const ::std::string cell(impl->bytes_at(i));
+    ::std::int64_t n = 0;
+    regex_scan(cell, re, [&](const ::std::smatch&, ::std::size_t, ::std::size_t) { ++n; });
+    out[static_cast<::std::size_t>(i)] = n;
+  }
+  return note_from_int64_storage(::std::move(out), x.sizes_view());
 }
 
 Note regex_replace(const Note& x, ::std::string_view pattern, ::std::string_view repl) {
@@ -7168,8 +7364,18 @@ Note regex_replace(const Note& x, ::std::string_view pattern, ::std::string_view
   ::std::vector<NoteImpl::OffLen> spans;
   spans.reserve(static_cast<::std::size_t>(impl->numel()));
 
+  const ::std::string format(repl);
   for (::std::int64_t i=0;i<impl->numel();++i) {
-    ::std::string out = ::std::regex_replace(::std::string(impl->bytes_at(i)), re, ::std::string(repl));
+    const ::std::string cell(impl->bytes_at(i));
+    ::std::string out;
+    ::std::size_t last = 0;
+    regex_scan(cell, re, [&](const ::std::smatch& m, ::std::size_t mpos, ::std::size_t mlen) {
+      out.append(cell, last, mpos - last);
+      // The replacement text expands $1, $&, $$ and the other ECMAScript forms.
+      regex_expand_to(out, format, cell, m, mpos, mlen);
+      last = mpos + mlen;
+    });
+    out.append(cell, last, ::std::string::npos);
     spans.push_back(arena->append(out));
   }
 

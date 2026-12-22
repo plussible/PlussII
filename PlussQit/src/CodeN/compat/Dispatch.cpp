@@ -292,10 +292,8 @@ static ::pluss::coden::Note default_int64_note(
               "CodeN measurement requires Text or Bytes storage");
   NoteImpl::Int64Storage out(static_cast<::std::size_t>(self.numel()), 0);
   const bool has_sub = (op == "count_substring" && args.size() == 1);
-  const bool has_re = (op == "count_regex" && args.size() == 1);
+  if (op == "count_regex" && args.size() == 1) return ops_internal::regex_count(self, as_str(args[0]));
   const ::std::string_view needle = has_sub ? as_str(args[0]) : ::std::string_view{};
-  ::std::regex re;
-  if (has_re) re = ::std::regex(::std::string(as_str(args[0])));
   if (op == "lengths_bytes") {
     const auto& spans = ops_internal::NoteAccess::impl(self)->spans();
     for (::std::int64_t i = 0; i < self.numel(); ++i)
@@ -322,13 +320,6 @@ static ::pluss::coden::Note default_int64_note(
         }
         out[static_cast<::std::size_t>(i)] = count;
       }
-    }
-  } else if (has_re) {
-    for (::std::int64_t i = 0; i < self.numel(); ++i) {
-      const auto s = self.at(i);
-      const ::std::string owned(s);
-      out[static_cast<::std::size_t>(i)] = static_cast<::std::int64_t>(
-          ::std::distance(::std::sregex_iterator(owned.begin(), owned.end(), re), ::std::sregex_iterator{}));
     }
   }
   return ops_internal::note_from_int64_storage(::std::move(out),

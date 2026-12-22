@@ -42,9 +42,10 @@ word that is a single letter codes as that letter plus `000`.
 
 The operation is shape-preserving and cell-independent, works on UTF-8 text
 (a bytes-mode `Note` is rejected with `Note::NlpAccessor::soundex requires a
-UTF-8 text Note (not bytes)`), and returns a fresh UTF-8 `Note`. Non-ASCII
-letters are not decoded — run [`to_ascii`](to_ascii.md)
-first if the input has accents.
+UTF-8 text Note (not bytes)`), and returns a fresh UTF-8 `Note`. Accented
+letters are folded to their base letter first (`über` is coded as `uber`,
+`café` as `cafe`); a word with no ASCII letter or digit left, such as `日本語`,
+has no code and is skipped, so the result is always valid UTF-8.
 
 ## Example 1: Similar Names Share A Code
 
@@ -134,7 +135,7 @@ Note(shape=[1], dim=1, numel=1, encoding=utf8)
 - [`Note::NlpAccessor::metaphone`](metaphone.md): a consonant-skeleton
   key that keeps more of the word's shape than a four-character Soundex code.
 - [`Note::NlpAccessor::to_ascii`](to_ascii.md): fold accents to
-  ASCII before coding.
+  ASCII explicitly.
 - [`Note::NlpAccessor::tokens`](tokens.md): the word split used per cell.
 
 <div class="pluss-inline-prev-next">

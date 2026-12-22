@@ -29,6 +29,14 @@ The difference from [`match`](match.md) is anchoring:
 A Bool `Note` with the receiver's shape, one native truth value per cell.
 Use `bools()` for a borrowed contiguous host view.
 
+### Characters
+
+The pattern is matched over the bytes of the cell, so `\w` and the other
+classes know only ASCII letters, and `.` takes one byte; `match` therefore does
+not accept a single multi-byte character for `.`. Use `search`, `count`,
+`findall` or `replace` when whole characters matter: they never start or end a
+match inside a character.
+
 ## Example 1: Unanchored — Match Anywhere
 
 ```cpp

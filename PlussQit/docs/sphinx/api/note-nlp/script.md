@@ -11,7 +11,9 @@ Note Note::NlpAccessor::script() const
 
 ## Detect The Dominant Writing System
 
-`script()` returns a shape-preserving Text Note naming the dominant supported script in each cell. Empty or script-free text yields `Unknown`.
+`script()` returns a shape-preserving Text Note naming the dominant script in each cell: `Latin`, `Cyrillic`, `Greek`, `Arabic`, `Hebrew`, `Devanagari`, `Thai`, `Hangul`, `Han`, `Hiragana` or `Katakana`. Text that mixes kana with Han characters is reported as `Hiragana` or `Katakana`, whichever has more letters. Empty text, or text with no letter of these scripts, yields `Unknown`.
+
+Latin-script text always reports `Latin`, including Akan (`Ɛte sɛn?`); use `language()` to tell Latin-script languages apart.
 
 Use `language()` when a language label is required; script detection is the more conservative choice for names and short fragments.
 
@@ -42,7 +44,25 @@ Note(shape=[4], dim=1, numel=4, encoding=utf8)
 
 The result is a shape-preserving Note, not a `TokenBatch`: there are no offsets to reconstruct, and the printed shape matches the receiver's shape exactly.
 
-## Example 2: Absence And Dtype Validation
+## Example 2: Other Writing Systems
+
+```cpp
+const auto text = pluss::note::make({
+    "今日はいい天気です", "你好", "مرحبا", "שלום", "안녕하세요", "नमस्ते", "สวัสดี"});
+std::cout << pluss::note::print(text.nlp().script()) << '\n';
+```
+
+### Output
+
+```text
+Note(shape=[7], dim=1, numel=7, encoding=utf8)
+["Hiragana", "Han", "Arabic", "Hebrew", "Hangul", "Devanagari", "Thai"]
+```
+
+The first cell mixes kana and Han characters and reports the kana script; the
+second has only Han characters.
+
+## Example 3: Absence And Dtype Validation
 
 ```cpp
 const auto absent = pluss::note::undefined().nlp().script();

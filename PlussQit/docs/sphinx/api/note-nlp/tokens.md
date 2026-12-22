@@ -19,8 +19,7 @@ no trailing `.` or `!`.
 
 ### What counts as a word
 
-The tokenizer is **ASCII-oriented**. A word is a run of ASCII letters and
-digits, with a few extensions:
+A word is a run of letters and digits, in any script, with a few extensions:
 
 - `_` is part of a word (`snake_case` is one token).
 - A single `-` or `'` **between** two alphanumeric characters stays inside
@@ -29,13 +28,12 @@ digits, with a few extensions:
 - URLs, email addresses, and common dotted abbreviations are recognized and
   kept whole rather than shattered on their `.` and `/`.
 
-Everything else — spaces, standalone punctuation, and **every byte outside
-ASCII** — is a separator. That last point matters: a non-ASCII letter breaks
-the word around it, so `"café2"` tokenizes to `caf`, `2` and `"über-cool"` to
-`ber-cool`. The regex accessor also uses ECMAScript byte-oriented matching; it
-can define an explicit boundary but does not add Unicode character classes.
-Normalize or transliterate the text first when an ASCII token vocabulary is
-acceptable.
+Everything else — spaces and standalone punctuation — is a separator. Letters
+outside ASCII belong to the word around them, so `"café2 über-cool"` tokenizes
+to `café2`, `über-cool`, and `"naïve 日本語 text"` to `naïve`, `日本語`, `text`.
+Text written without spaces, such as Japanese, stays one token per run.
+Transliterate the text first with [`to_ascii`](to_ascii.md) when an ASCII token
+vocabulary is needed.
 
 ### `flags`
 

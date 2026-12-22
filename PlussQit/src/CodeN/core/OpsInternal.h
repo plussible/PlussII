@@ -191,6 +191,7 @@ Note casefold(const Note& x, ::std::string_view locale = {});
 
 Note regex_match(const Note& x, ::std::string_view pattern);
 Note regex_search(const Note& x, ::std::string_view pattern);
+Note regex_count(const Note& x, ::std::string_view pattern);
 Note regex_replace(const Note& x, ::std::string_view pattern, ::std::string_view repl);
 Note regex_replace(const Note& x, ::std::string_view pattern, ::std::string_view repl,
                    ::std::int64_t flags);
