@@ -265,6 +265,49 @@ Every table below is numbered and titled; the text refers to them by number. Acc
 
 The one `MeritMethod` result (problem 18) is `-1.8716450` against `-1.8716781`, a relative difference of `1.8e-5`.
 
+## Second-order information (exact Hessian)
+
+Both solvers were also run with exact second derivatives, on the five Hock-Schittkowski problems that have curvature to supply (`hs_71` is left out here). `optima` is run with its quasi-Newton curvature (the default, as in every table above) and with `hessian_approximation = Exact`, which differentiates the Lagrangian automatically from the same objective and constraint callbacks, so the user writes nothing more. `fmincon` interior-point is run with the exact gradients (as in Table 3) and then with the Hessian of the Lagrangian written out by hand for each problem and passed through `HessianFcn`. `fmincon sqp` has no way to take a Hessian, so it has no column here; `optima SequentialQP` and `optima InternalProtocol` are the two algorithms that support exact curvature. Tolerances and starts are those of Table 1. The programs are `optima_vs_fmincon_hessian_bench.cpp` and `optima_vs_fmincon_hessian.m` (raw rows in `optima_vs_fmincon_hessian_darwin_arm64_2026-12-22.txt`).
+
+**Table 9. Accuracy: objective reached with and without exact second derivatives.**
+
+| case | optima algorithm | quasi-Newton objective | exact-curvature objective | fmincon without Hessian | fmincon with Hessian |
+|---|---|---:|---:|---:|---:|
+| hs_6 | SequentialQP | 8.701361582e-12 | 2.299040622e-23 | not available (`sqp` takes no Hessian) | not available |
+| hs_6 | InternalProtocol | 7.044725099e-27 | 0 | 1.722669586e-17 | 0 |
+| hs_12 | SequentialQP | -30 | -30 | not available (`sqp` takes no Hessian) | not available |
+| hs_12 | InternalProtocol | -29.99999972 | -29.99999968 | -29.999998 | -29.999998 |
+| hs_21 | SequentialQP | -99.96 | -99.96 | not available (`sqp` takes no Hessian) | not available |
+| hs_21 | InternalProtocol | -99.95999968 | -99.9599999 | -99.95999998 | -99.95999998 |
+| hs_26 | SequentialQP | 3.829499338e-13 | 1.972489548e-14 | not available (`sqp` takes no Hessian) | not available |
+| hs_26 | InternalProtocol | 2.253049122e-07 | 1.569557188e-16 | 1.673070752e-10 | 2.173929986e-12 |
+| hs_35 | SequentialQP | 0.1111111114 | 0.1111111425 | not available (`sqp` takes no Hessian) | not available |
+| hs_35 | InternalProtocol | 0.111111427 | 0.111111671 | 0.1111115111 | 0.1111111312 |
+
+**Table 10. Performance: iterations and function evaluations with and without exact second derivatives.**
+
+| case | optima algorithm | quasi-Newton iterations / evaluations | exact-curvature iterations / evaluations | fmincon without Hessian | fmincon with Hessian |
+|---|---|---|---|---|---|
+| hs_6 | SequentialQP | 9 / 15 | 6 / 11 | not available | not available |
+| hs_6 | InternalProtocol | 12 / 58 | 9 / 19 | 8 / 16 | 5 / 8 |
+| hs_12 | SequentialQP | 8 / 12 | 7 / 11 | not available | not available |
+| hs_12 | InternalProtocol | 7 / 13 | 8 / 18 | 8 / 12 | 8 / 10 |
+| hs_21 | SequentialQP | 2 / 4 | 1 / 2 | not available | not available |
+| hs_21 | InternalProtocol | 10 / 14 | 3 / 7 | 11 / 15 | 8 / 9 |
+| hs_26 | SequentialQP | 27 / 33 | 23 / 24 | not available | not available |
+| hs_26 | InternalProtocol | 12 / 35 | 23 / 26 | 20 / 74 | 19 / 20 |
+| hs_35 | SequentialQP | 6 / 7 | 1 / 2 | not available | not available |
+| hs_35 | InternalProtocol | 7 / 10 | 6 / 8 | 11 / 12 | 8 / 9 |
+
+What the second-order runs show:
+
+- Every run in Tables 9 and 10 converges, and each pair of columns reaches the same objective to the accuracy the solver's tolerance allows.
+- Exact curvature cuts the iterations of `optima SequentialQP` on `hs_6` from 9 to 6, on `hs_21` from 2 to 1, on `hs_35` from 6 to 1 and on `hs_26` from 27 to 23; on `hs_12` it saves one. The evaluations fall with them (`hs_26`: 33 to 24).
+- For `optima InternalProtocol` the effect is larger where the curvature matters: `hs_6` goes from 58 evaluations to 19, `hs_21` from 14 to 7, and `hs_26` reaches `1.6e-16` where the quasi-Newton run stopped at `2.3e-7` (see the weak spots), at the price of more iterations (23 against 12) and fewer evaluations (26 against 35).
+- `fmincon` shows the same direction with its own Hessian: `hs_6` 16 evaluations to 8, `hs_21` 15 to 9, `hs_26` 74 to 20. Its `hs_26` run with the Hessian ends with a constraint violation of `8.3e-7`, above the `1e-8` the other runs use; the `optima` exact-curvature runs end at `7e-9` or below.
+- Exact curvature does not always help `optima InternalProtocol`: on `hs_12` it takes 8 iterations and 18 evaluations against 7 and 13.
+- In wall time the exact-curvature runs of `optima` are not always faster (`hs_12`, `hs_26`), because building the Hessian costs more than the iterations it saves on problems this small; the table of times is not shown since these problems take a few milliseconds.
+
 ## What the numbers say
 
 **Accuracy (Tables 2, 3, 4 and 8).**

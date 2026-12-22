@@ -1,0 +1,30 @@
+{"lib":"pluss optima SequentialQP (quasi-Newton curvature)","case":"hs_6","ms":2.32708,"objective":8.701361582e-12,"iterations":9,"evals":15,"ok":1,"viol":6.57e-10}
+{"lib":"pluss optima SequentialQP (exact curvature)","case":"hs_6","ms":2.85625,"objective":2.299040622e-23,"iterations":6,"evals":11,"ok":1,"viol":9.48e-13}
+{"lib":"pluss optima InternalProtocol (quasi-Newton curvature)","case":"hs_6","ms":8.54629,"objective":7.044725099e-27,"iterations":12,"evals":58,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol (exact curvature)","case":"hs_6","ms":4.11717,"objective":0,"iterations":9,"evals":19,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP (quasi-Newton curvature)","case":"hs_12","ms":2.46321,"objective":-30,"iterations":8,"evals":12,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP (exact curvature)","case":"hs_12","ms":4.24296,"objective":-30,"iterations":7,"evals":11,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol (quasi-Newton curvature)","case":"hs_12","ms":3.74454,"objective":-29.99999972,"iterations":7,"evals":13,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol (exact curvature)","case":"hs_12","ms":6.72687,"objective":-29.99999968,"iterations":8,"evals":18,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP (quasi-Newton curvature)","case":"hs_21","ms":1.13538,"objective":-99.96,"iterations":2,"evals":4,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP (exact curvature)","case":"hs_21","ms":1.03100,"objective":-99.96,"iterations":1,"evals":2,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol (quasi-Newton curvature)","case":"hs_21","ms":5.58038,"objective":-99.95999968,"iterations":10,"evals":14,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol (exact curvature)","case":"hs_21","ms":2.91154,"objective":-99.9599999,"iterations":3,"evals":7,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP (quasi-Newton curvature)","case":"hs_26","ms":7.59233,"objective":3.829499338e-13,"iterations":27,"evals":33,"ok":1,"viol":8.76e-10}
+{"lib":"pluss optima SequentialQP (exact curvature)","case":"hs_26","ms":17.97188,"objective":1.972489548e-14,"iterations":23,"evals":24,"ok":1,"viol":6.73e-09}
+{"lib":"pluss optima InternalProtocol (quasi-Newton curvature)","case":"hs_26","ms":8.30479,"objective":2.253049122e-07,"iterations":12,"evals":35,"ok":1,"viol":3.14e-09}
+{"lib":"pluss optima InternalProtocol (exact curvature)","case":"hs_26","ms":18.86579,"objective":1.569557188e-16,"iterations":23,"evals":26,"ok":1,"viol":7.05e-09}
+{"lib":"pluss optima SequentialQP (quasi-Newton curvature)","case":"hs_35","ms":2.42254,"objective":0.1111111114,"iterations":6,"evals":7,"ok":1,"viol":0}
+{"lib":"pluss optima SequentialQP (exact curvature)","case":"hs_35","ms":2.05867,"objective":0.1111111425,"iterations":1,"evals":2,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol (quasi-Newton curvature)","case":"hs_35","ms":4.69733,"objective":0.111111427,"iterations":7,"evals":10,"ok":1,"viol":0}
+{"lib":"pluss optima InternalProtocol (exact curvature)","case":"hs_35","ms":7.55671,"objective":0.111111671,"iterations":6,"evals":8,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_6","ms":81.39767,"objective":1.722669586e-17,"iterations":8,"evals":16,"ok":1,"viol":3.34e-09}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_6","ms":54.95913,"objective":0,"iterations":5,"evals":8,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_12","ms":53.49158,"objective":-29.999998,"iterations":8,"evals":12,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_12","ms":35.14200,"objective":-29.999998,"iterations":8,"evals":10,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_21","ms":45.38183,"objective":-99.95999998,"iterations":11,"evals":15,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_21","ms":27.06233,"objective":-99.95999998,"iterations":8,"evals":9,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_26","ms":75.05246,"objective":1.673070752e-10,"iterations":20,"evals":74,"ok":1,"viol":3.55e-10}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_26","ms":21.52633,"objective":2.173929986e-12,"iterations":19,"evals":20,"ok":1,"viol":8.29e-07}
+{"lib":"matlab fmincon interior-point (gradient supplied)","case":"hs_35","ms":24.12263,"objective":0.1111115111,"iterations":11,"evals":12,"ok":1,"viol":0}
+{"lib":"matlab fmincon interior-point (gradient and Hessian supplied)","case":"hs_35","ms":15.10008,"objective":0.1111111312,"iterations":8,"evals":9,"ok":1,"viol":0}
