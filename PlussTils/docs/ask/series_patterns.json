@@ -1,0 +1,300 @@
+{
+ "version": 1,
+ "description": "Whole-sentence Series requests that pluss ask writes a program for. #l is a bracketed list, #n a number, #i an integer; {listN} and {nN} are the Nth list and number in the request. Each use must stay present in the linked API reference.",
+ "patterns": [
+  {
+   "rule": "sort_ascending",
+   "match": "sort #l(?: in)?(?: (?:ascending|increasing))?(?: order)?",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.sort(0, false);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sort",
+     "signature": "Series Series::sort(std::int64_t dim, bool descending) const"
+    }
+   ]
+  },
+  {
+   "rule": "sort_descending",
+   "match": "sort #l(?: in)?(?: (?:descending|decreasing))(?: order)?",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.sort(0, true);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sort",
+     "signature": "Series Series::sort(std::int64_t dim, bool descending) const"
+    }
+   ]
+  },
+  {
+   "rule": "sort_descending_words",
+   "match": "sort #l from (?:largest|biggest|highest) to (?:smallest|lowest)",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.sort(0, true);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sort",
+     "signature": "Series Series::sort(std::int64_t dim, bool descending) const"
+    }
+   ]
+  },
+  {
+   "rule": "diff",
+   "match": "(?:first |consecutive )?differences(?: between (?:neighbou?ring|consecutive|adjacent) (?:values|elements|numbers))?(?: (?:of|in|between))? #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.diff(1);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/diff",
+     "signature": "Series Series::diff(std::int64_t n) const"
+    }
+   ]
+  },
+  {
+   "rule": "argmax",
+   "match": "(?:index|position) of (?:the )?(?:largest|maximum|biggest|greatest|max)(?: value| element| number)?(?: in| of) #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.argmax();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/argmax",
+     "signature": "Series Series::argmax() const"
+    }
+   ]
+  },
+  {
+   "rule": "argmin",
+   "match": "(?:index|position) of (?:the )?(?:smallest|minimum|lowest|least|min)(?: value| element| number)?(?: in| of) #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.argmin();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/argmin",
+     "signature": "Series Series::argmin() const"
+    }
+   ]
+  },
+  {
+   "rule": "flip",
+   "match": "(?:reverse|flip)(?: the order of)?(?: the values of)? #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.flip(0);",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/flip",
+     "signature": "Series Series::flip(std::int64_t dim) const"
+    }
+   ]
+  },
+  {
+   "rule": "center",
+   "match": "(?:subtract|remove) the mean from (?:each|every)(?: value| element| number)?(?: of| in)? #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.sub({list1}.mean());",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sub",
+     "signature": "Series Series::sub(const Series& rhs) const"
+    },
+    {
+     "slug": "qit/api/series/mean",
+     "signature": "Series Series::mean() const"
+    }
+   ]
+  },
+  {
+   "rule": "dot",
+   "match": "(?:dot|inner) product of #l and #l",
+   "lists": 2,
+   "lines": [
+    "const auto result = {list1}.inner({list2});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/inner",
+     "signature": "Series Series::inner(const Series& other) const"
+    }
+   ]
+  },
+  {
+   "rule": "multiply",
+   "match": "(?:multiply|scale) (?:each value of |every value of )?#l by #n|#l times #n",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.mul(pluss::make_series({{n1}}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "divide",
+   "match": "divide (?:each value of |every value of )?#l by #n",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.div(pluss::make_series({{n1}}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/div",
+     "signature": "Series Series::div(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "add_number",
+   "match": "add #n to (?:each value of |every value of )?#l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.add(pluss::make_series({{n1}}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/add",
+     "signature": "Series Series::add(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "subtract_number",
+   "match": "subtract #n from (?:each value of |every value of )?#l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.sub(pluss::make_series({{n1}}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/sub",
+     "signature": "Series Series::sub(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "greater",
+   "match": "(?:the )?(?:values|numbers|elements) (?:of|in) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher|above) than #n",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.masked_select({list1}.gt({n1}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/masked_select",
+     "signature": "Series Series::masked_select(const Series& mask) const"
+    },
+    {
+     "slug": "qit/api/series/gt",
+     "signature": "Series Series::gt(double rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "less",
+   "match": "(?:the )?(?:values|numbers|elements) (?:of|in) #l (?:that are |which are )?(?:less|smaller|lower|fewer|below) than #n",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.masked_select({list1}.lt({n1}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/masked_select",
+     "signature": "Series Series::masked_select(const Series& mask) const"
+    },
+    {
+     "slug": "qit/api/series/lt",
+     "signature": "Series Series::lt(double rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "reshape",
+   "match": "reshape #l into #i rows and #i columns",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.reshape({{n1}, {n2}});",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/reshape",
+     "signature": "Series Series::reshape(pluss::RangeView<std::int64_t> new_sizes) const"
+    }
+   ]
+  },
+  {
+   "rule": "correlation",
+   "match": "(?:the )?correlation(?: coefficient)?(?: of| between) #l and #l",
+   "lists": 2,
+   "lines": [
+    "const auto result = {list1}.pile({{list2}}).corrcoef();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/corrcoef",
+     "signature": "Series Series::corrcoef() const"
+    },
+    {
+     "slug": "qit/api/series/pile",
+     "signature": "Series Series::pile(pluss::RangeView<Series> others,"
+    }
+   ]
+  },
+  {
+   "rule": "gradient_sum_squares",
+   "match": "(?:the )?gradient of (?:the )?sum of squares of #l(?: (?:with|using) (?:autograd|automatic differentiation))?",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.calc.grad([](const pluss::Series& z) { return z.square().sum(); });",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series-calc/grad",
+     "signature": "Series Series::CalcAccessor::grad(Fn&& fn) const"
+    },
+    {
+     "slug": "qit/api/series/square",
+     "signature": "Series Series::square() const"
+    },
+    {
+     "slug": "qit/api/series/sum",
+     "signature": "Series Series::sum() const"
+    }
+   ]
+  }
+ ]
+}

@@ -162,6 +162,52 @@ int main() {
     "description":"bad","usage":"bad","match":{"required":[["bad"]],"accepted":[]},
     "references":["https://plussible.org/docs"]
   })contract"), "reject contract path traversal");
+  // Whole-sentence requests: the pattern files shipped in the repository, with an index that documents every call they name.
+  {
+    std::map<std::string, std::string> signatures;
+    for (const char* name : {"series_patterns.json", "dataframe_patterns.json"}) {
+      fs::copy_file(fs::path(__FILE__).parent_path() / "../docs/ask" / name, docs / name, fs::copy_options::overwrite_existing);
+      const auto patterns = pluss_cli::ask::json_file(docs / name);
+      okay &= require(patterns && patterns->get("patterns"), "read pattern file");
+      for (const auto& rule : patterns->get("patterns")->array)
+        for (const auto& use : rule.get("uses")->array)
+          signatures[pluss_cli::ask::value(use, "slug")] += pluss_cli::ask::value(use, "signature") + "\n";
+    }
+    std::string pattern_index = "PLASKIDX1", rows;
+    for (const auto& [slug, text] : signatures) page_row(rows, slug, text);
+    u32(pattern_index, static_cast<std::uint32_t>(signatures.size()));
+    pattern_index += rows;
+    u32(pattern_index, 0);
+    std::ofstream(docs / "pattern-index.bin", std::ios::binary) << pattern_index;
+    pluss_cli::ask::SearchIndex wholes;
+    okay &= require(wholes.load(docs / "pattern-index.bin"), "load pattern index");
+    const auto series = [&](const std::string& question, const char* text) {
+      const auto written = pluss_cli::ask::compose_series(root, wholes, question);
+      return written && written->code.find(text) != std::string::npos;
+    };
+    const auto frame = [&](const std::string& question, const char* text) {
+      const auto written = pluss_cli::ask::compose_dataframe(root, wholes, question);
+      return written && written->code.find(text) != std::string::npos;
+    };
+    okay &= require(series("sort [5, 3, 9, 1] in ascending order", "input.sort(0, false)"), "sort ascending");
+    okay &= require(series("Sort [5, 3, 9, 1] in descending order please.", "input.sort(0, true)"), "sort descending");
+    okay &= require(series("dot product of [1, 2, 3] and [4, 5, 6]", "first.inner(second)"), "dot product of two lists");
+    okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
+    okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
+    okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "dot product of [1, 2, 3] and [4, 5, 6] and plot it"),
+                    "words the pattern does not account for are refused");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "dot product of [1, 2, 3]"), "a list is missing");
+    okay &= require(frame("from sales.csv keep rows where units is greater than 10 and save them", "query(\"units > 10\")"), "filter and save");
+    okay &= require(frame("from sales.csv keep rows where units is greater than 10 and save them", "save_csv(\"filtered.csv\")"), "default file to save to");
+    okay &= require(frame("from sales.csv sort by revenue descending and save it as out.csv", "sort(false).by(\"revenue\")") &&
+                    frame("from sales.csv sort by revenue descending and save it as out.csv", "save_csv(\"out.csv\")"), "sort and save under a name");
+    okay &= require(frame("from sales.csv group by city and sum units", "group().by({\"city\"}).sum(\"units\")"), "group and sum");
+    okay &= require(frame("from sales.csv compute the mean of the units column", "features(\"units\").mean()"), "column statistic");
+    okay &= require(frame("from prices.csv compute a 20 row rolling mean of close", "rolling(20)"), "rolling mean");
+    okay &= require(!pluss_cli::ask::compose_dataframe(root, wholes, "from sales.csv group by city and sum units and email it"),
+                    "a CSV request with extra words is refused");
+  }
   // Charts of a data file: the knowledge file shipped in the repository, with an index that documents every call it names.
   {
     const fs::path knowledge_file = fs::path(__FILE__).parent_path() / "../docs/ask/plot_knowledge.json";

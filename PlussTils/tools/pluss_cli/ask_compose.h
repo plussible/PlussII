@@ -51,7 +51,86 @@ inline bool accepts(const std::string& actual, const std::string& expected) {
   return actual == expected || (expected == "SeriesAny" && (actual == "Series1D" || actual == "SeriesScalar"));
 }
 
+// Whole-sentence Series requests (sort, differences, dot product, ...): series_patterns.json holds, for each, the words it
+// is recognised by and the lines it writes. A request that does not match one of them completely is left to the chain composer.
+inline std::optional<Program> compose_series_pattern(const fs::path& prefix, const SearchIndex& index, std::string question) {
+  const auto patterns = json_file(prefix / "share/pluss/docs/series_patterns.json");
+  if (!patterns || !patterns->get("version") || patterns->get("version")->scalar != "1") return std::nullopt;
+  const Json* rules = patterns->get("patterns");
+  if (!rules || rules->kind != Json::Kind::Array) return std::nullopt;
+  static const std::regex number(R"(^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$)");
+  std::vector<std::vector<std::string>> lists;
+  for (std::size_t open; (open = question.find('[')) != std::string::npos;) {
+    const auto close = question.find(']', open);
+    if (close == std::string::npos || lists.size() == 2) return std::nullopt;
+    std::vector<std::string> numbers;
+    std::stringstream input(question.substr(open + 1, close - open - 1));
+    std::string part;
+    while (std::getline(input, part, ',')) {
+      const auto first = part.find_first_not_of(" \t"), last = part.find_last_not_of(" \t");
+      if (first == std::string::npos) return std::nullopt;
+      part = part.substr(first, last - first + 1);
+      if (!std::regex_match(part, number) || numbers.size() == 128) return std::nullopt;
+      if (part.find('.') == std::string::npos && part.find_first_of("eE") == std::string::npos) part += ".0";
+      numbers.push_back(part);
+    }
+    if (numbers.empty()) return std::nullopt;
+    lists.push_back(std::move(numbers));
+    question.replace(open, close - open + 1, "#l");
+  }
+  if (lists.empty()) return std::nullopt;
+  std::string text = lower(question);
+  while (!text.empty() && (text.back() == '.' || text.back() == '?' || text.back() == '!' || text.back() == ' ')) text.pop_back();
+  while (!text.empty() && text.front() == ' ') text.erase(text.begin());
+  const auto swap_in = [](std::string& where, const std::string& token, const std::string& with) {
+    for (std::size_t at = 0; (at = where.find(token, at)) != std::string::npos; at += with.size()) where.replace(at, token.size(), with);
+  };
+  static const std::string lead =
+      R"((?:(?:please |can you |could you )?(?:(?:write|make|create) (?:me )?(?:a )?(?:program|code|script)(?: that| to)? )?)"
+      R"((?:(?:compute|calculate|find|show|print|give|get|return|do)(?:s|es)?(?: me)? )?(?:the )?)?)";
+  for (const Json& rule : rules->array) {
+    std::string expression = value(rule, "match");
+    swap_in(expression, "#n", R"(([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)))");
+    swap_in(expression, "#i", R"(([0-9]+))");
+    std::smatch found;
+    try {
+      if (!std::regex_match(text, found, std::regex(lead + "(?:" + expression + ")(?: please)?"))) continue;
+    } catch (const std::regex_error&) { continue; }
+    if (!rule.get("lists") || rule.get("lists")->scalar != std::to_string(lists.size())) continue;
+    std::vector<std::string> numbers;
+    for (std::size_t k = 1; k < found.size(); ++k) if (found[k].matched) numbers.push_back(found[k].str());
+    for (auto& each : numbers)
+      if (each.find('.') == std::string::npos && each.find_first_of("eE") == std::string::npos && value(rule, "match").find("#i") == std::string::npos) each += ".0";
+    const Json* uses = rule.get("uses");
+    const Json* lines = rule.get("lines");
+    if (!uses || !lines || uses->kind != Json::Kind::Array || lines->kind != Json::Kind::Array) return std::nullopt;
+    std::vector<std::string> sources;
+    for (const Json& use : uses->array) {
+      if (!documented(index, use)) return std::nullopt;
+      if (std::find(sources.begin(), sources.end(), value(use, "slug")) == sources.end()) sources.push_back(value(use, "slug"));
+    }
+    const std::vector<std::string> names = lists.size() == 1 ? std::vector<std::string>{"input"} : std::vector<std::string>{"first", "second"};
+    std::ostringstream code;
+    code << "#include <pluss/pluss.h>\n#include <iostream>\n\nint main() {\n";
+    for (std::size_t i = 0; i < lists.size(); ++i) {
+      code << "  const auto " << names[i] << " = pluss::make_series({";
+      for (std::size_t k = 0; k < lists[i].size(); ++k) code << (k ? ", " : "") << lists[i][k];
+      code << "});\n";
+    }
+    for (const Json& line : lines->array) {
+      std::string text_line = line.text();
+      for (std::size_t i = 0; i < names.size(); ++i) swap_in(text_line, "{list" + std::to_string(i + 1) + "}", names[i]);
+      for (std::size_t i = 0; i < numbers.size(); ++i) swap_in(text_line, "{n" + std::to_string(i + 1) + "}", numbers[i]);
+      code << "  " << text_line << "\n";
+    }
+    code << "}";
+    return Program{code.str(), sources};
+  }
+  return std::nullopt;
+}
+
 inline std::optional<Program> compose_series(const fs::path& prefix, const SearchIndex& index, std::string question) {
+  if (auto program = compose_series_pattern(prefix, index, question)) return program;
   const auto knowledge = json_file(prefix / "share/pluss/docs/series_knowledge.json");
   const auto cases = json_file(prefix / "share/pluss/docs/series_cases.json");
   if (!knowledge || !cases || value(*knowledge, "version") != "" ||
@@ -218,7 +297,72 @@ inline std::optional<Program> compose_series(const fs::path& prefix, const Searc
   return Program{code.str(), sources};
 }
 
+// Whole-sentence CSV requests (filter, sort, group, column statistics, ...), written from dataframe_patterns.json in the same
+// way as the Series ones. A request that does not match one of them completely is left to the dataflow composer.
+inline std::optional<Program> compose_dataframe_pattern(const fs::path& prefix, const SearchIndex& index, std::string question) {
+  const auto patterns = json_file(prefix / "share/pluss/docs/dataframe_patterns.json");
+  if (!patterns || !patterns->get("version") || patterns->get("version")->scalar != "1") return std::nullopt;
+  const Json* rules = patterns->get("patterns");
+  if (!rules || rules->kind != Json::Kind::Array) return std::nullopt;
+  while (!question.empty() && (question.back() == '.' || question.back() == '?' || question.back() == '!' || question.back() == ' ')) question.pop_back();
+  while (!question.empty() && question.front() == ' ') question.erase(question.begin());
+  const auto swap_in = [](std::string& where, const std::string& token, const std::string& with) {
+    for (std::size_t at = 0; (at = where.find(token, at)) != std::string::npos; at += with.size()) where.replace(at, token.size(), with);
+  };
+  static const std::string lead =
+      R"((?:(?:please |can you |could you )?(?:(?:write|make|create) (?:me )?(?:a )?(?:program|code|script)(?: that| to)? )?)"
+      R"((?:(?:compute|calculate|find|show|print|give|get|return|do)(?:s|es)?(?: me)? )?)?)";
+  for (const Json& rule : rules->array) {
+    // the captured groups follow the order the tokens appear in the pattern
+    const std::string match = value(rule, "match");
+    std::vector<char> kinds;
+    std::string expression;
+    for (std::size_t i = 0; i < match.size(); ++i) {
+      if (match[i] == '#' && i + 1 < match.size() && std::string("fcni").find(match[i + 1]) != std::string::npos) {
+        const char kind = match[++i];
+        kinds.push_back(kind);
+        expression += kind == 'f' ? R"(([A-Za-z0-9_./-]+\.csv))" : kind == 'c' ? R"(([A-Za-z_]\w*))"
+                      : kind == 'n' ? R"(([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)))" : R"(([0-9]+))";
+      } else expression += match[i];
+    }
+    std::smatch found;
+    try {
+      if (!std::regex_match(question, found, std::regex(lead + "(?:" + expression + ")(?: please)?", std::regex::icase))) continue;
+    } catch (const std::regex_error&) { continue; }
+    std::map<std::string, std::string> fill;
+    std::map<char, int> seen;
+    for (std::size_t k = 0; k < kinds.size(); ++k) {
+      const std::string name = std::string(1, kinds[k] == 'i' ? 'n' : kinds[k]) + std::to_string(++seen[kinds[k] == 'i' ? 'n' : kinds[k]]);
+      const std::string got = found[k + 1].matched ? found[k + 1].str() : std::string{};
+      fill[name] = got.empty() ? std::string{} : (kinds[k] == 'n' || kinds[k] == 'i') ? got : cpp_quote(got);
+      if (kinds[k] == 'c') fill["C" + name.substr(1)] = got;  // {C1}: the name as written, for text that is already inside quotes
+    }
+    if (const Json* defaults = rule.get("defaults"))
+      for (const auto& [name, text] : defaults->object) if (fill[name].empty()) fill[name] = cpp_quote(text.text());
+    const Json* uses = rule.get("uses");
+    const Json* lines = rule.get("lines");
+    if (!uses || !lines || uses->kind != Json::Kind::Array || lines->kind != Json::Kind::Array) return std::nullopt;
+    std::vector<std::string> sources;
+    for (const Json& use : uses->array) {
+      if (!documented(index, use)) return std::nullopt;
+      if (std::find(sources.begin(), sources.end(), value(use, "slug")) == sources.end()) sources.push_back(value(use, "slug"));
+    }
+    std::ostringstream code;
+    code << "#include <pluss/pluss.h>\n#include <iostream>\n\nint main() {\n  using pluss::table::DataFrame;\n";
+    for (const Json& line : lines->array) {
+      std::string text = line.text();
+      for (const auto& [name, with] : fill) swap_in(text, "{" + name + "}", with);
+      if (text.find("{f") != std::string::npos || text.find("{c") != std::string::npos || text.find("{n") != std::string::npos) return std::nullopt;
+      code << "  " << text << "\n";
+    }
+    code << "}";
+    return Program{code.str(), sources};
+  }
+  return std::nullopt;
+}
+
 inline std::optional<Program> compose_dataframe(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
+  if (auto program = compose_dataframe_pattern(prefix, index, question)) return program;
   const auto knowledge = json_file(prefix / "share/pluss/docs/dataframe_knowledge.json");
   if (!knowledge || !knowledge->get("version") || knowledge->get("version")->scalar != "1") return std::nullopt;
   const Json* checks = knowledge->get("checks");

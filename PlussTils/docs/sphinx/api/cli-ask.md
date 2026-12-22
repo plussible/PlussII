@@ -96,6 +96,96 @@ pluss ask --offline "Series [1, 4, 9] sum then square"
 It generates `input.sum().square()` and prints `result = 196`. A one-dimensional-only operation such as `cumsum(0)`
 cannot follow that full reduction; pluss ask declines the combination rather than emitting invalid code.
 
+## Ask for one operation in a sentence
+
+A request that is one whole sentence about a single operation is written as a program too. The operation is read from the
+words, so the sentence must say all of it: a list in square brackets where the data is a `Series`, or a CSV file name and
+the column names where it is a table. Words the request does not account for make `pluss ask` fall back to showing
+documentation. The phrasings are listed in `PlussTils/docs/ask/series_patterns.json` and `PlussTils/docs/ask/dataframe_patterns.json`,
+and each call is checked against the bundled API reference before it is used.
+
+| Data | Request | Calls it writes |
+|---|---|---|
+| `Series` | `sort [5, 3, 9, 1] in ascending order`, also `descending` | `sort` |
+| `Series` | `differences between neighbouring values of [1, 4, 9, 16]` | `diff` |
+| `Series` | `index of the largest value in [3, 8, 2, 6]`, also `smallest` | `argmax`, `argmin` |
+| `Series` | `reverse the order of [1, 2, 3, 4]` | `flip` |
+| `Series` | `subtract the mean from each value of [2, 4, 6, 8]` | `sub`, `mean` |
+| `Series` | `dot product of [1, 2, 3] and [4, 5, 6]` | `inner` |
+| `Series` | `multiply [1, 2, 3] by 10`, also `divide`, `add 3 to`, `subtract 3 from` | `mul`, `div`, `add`, `sub` |
+| `Series` | `values of [1, 5, 8, 12] that are greater than 4`, also `less than` | `masked_select`, `gt`, `lt` |
+| `Series` | `reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns` | `reshape` |
+| `Series` | `correlation of [1, 2, 3, 4] and [2, 4, 5, 9]` | `pile`, `corrcoef` |
+| `Series` | `gradient of the sum of squares of [1, 2, 3] with autograd` | `calc.grad` |
+| CSV | `load sales.csv and print it` | `load_csv` |
+| CSV | `from sales.csv keep rows where units is greater than 10 and save them`, also `less than`, `at least`, `at most` | `query`, `save_csv` |
+| CSV | `from sales.csv sort by revenue and save it as sorted.csv`, also `descending` | `sort`, `by`, `yield` |
+| CSV | `from sales.csv group by city and sum units`, also `average`, `maximum`, `minimum` | `group`, `by`, `sum`, `mean`, `max`, `min` |
+| CSV | `from sales.csv compute the mean of the units column`, also `sum`, `maximum`, `minimum`, `median` | `features`, `mean` and the others |
+| CSV | `from prices.csv compute a 20 row rolling mean of close` | `features`, `ts`, `rolling` |
+| CSV | `from sales.csv drop rows with missing values and save` | `dropnull`, `save_csv` |
+
+When a request names no file to save to, the program saves to `filtered.csv`, `sorted.csv` or `cleaned.csv`.
+
+### Example 1: a dot product
+
+```bash
+pluss ask --offline "dot product of [1, 2, 3] and [4, 5, 6]"
+```
+
+Output
+
+```text
+pluss ask composed this program from documented operations (no model request):
+
+#include <pluss/pluss.h>
+#include <iostream>
+
+int main() {
+  const auto first = pluss::make_series({1.0, 2.0, 3.0});
+  const auto second = pluss::make_series({4.0, 5.0, 6.0});
+  const auto result = first.inner(second);
+  std::cout << result << '\n';
+}
+
+Save as main.cpp, then run: pluss check main.cpp && pluss run main.cpp
+The program was not compiled by pluss ask.
+Docs: bundled with this PlussII download
+Sources:
+  https://plussible.org/docs/qit/api/series/inner
+```
+
+### Example 2: group and sum a column
+
+```bash
+pluss ask --offline "from sales.csv group by city and sum units"
+```
+
+Output
+
+```text
+pluss ask composed this program from documented operations (no model request):
+
+#include <pluss/pluss.h>
+#include <iostream>
+
+int main() {
+  using pluss::table::DataFrame;
+  auto data = DataFrame::load_csv("sales.csv");
+  auto grouped = data.group().by({"city"}).sum("units");
+  std::cout << grouped << '\n';
+}
+
+Save as main.cpp, then run: pluss check main.cpp && pluss run main.cpp
+The program was not compiled by pluss ask.
+Docs: bundled with this PlussII download
+Sources:
+  https://plussible.org/docs/mic/api/dataframe/load_csv
+  https://plussible.org/docs/mic/api/dataframe/group
+  https://plussible.org/docs/mic/api/dataframe-group/by
+  https://plussible.org/docs/mic/api/dataframe-group/sum
+```
+
 ## Compose a DataFrame workflow without a model
 
 ```bash

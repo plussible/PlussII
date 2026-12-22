@@ -948,6 +948,8 @@ templates = { "share/doc/plussii-cpp/installation.md" = "docs/plussii_install.md
   "${gen}/docs/ask-examples.bin",
   "PlussTils/docs/ask/series_knowledge.json",
   "PlussTils/docs/ask/series_cases.json",
+  "PlussTils/docs/ask/series_patterns.json",
+  "PlussTils/docs/ask/dataframe_patterns.json",
   "PlussTils/docs/ask/dataframe_knowledge.json",
   "PlussTils/docs/ask/dataframe_cases.json",
   "PlussTils/docs/ask/plot_knowledge.json",

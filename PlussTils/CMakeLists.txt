@@ -44,6 +44,8 @@ if(PLUSS_BUNDLE_DOCS AND Python3_Interpreter_FOUND AND EXISTS ${CMAKE_CURRENT_SO
         install(FILES ${CMAKE_BINARY_DIR}/docs/docs.pack ${CMAKE_BINARY_DIR}/docs/ask-index.json ${CMAKE_BINARY_DIR}/docs/ask-index.bin ${CMAKE_BINARY_DIR}/docs/ask-examples.bin
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/series_knowledge.json
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/series_cases.json
+                ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/series_patterns.json
+                ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/dataframe_patterns.json
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/dataframe_knowledge.json
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/dataframe_cases.json
                 ${CMAKE_CURRENT_SOURCE_DIR}/docs/ask/plot_knowledge.json
