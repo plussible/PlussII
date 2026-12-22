@@ -5,6 +5,7 @@ NodeV/parity (against torchvision).
 """
 
 import argparse
+import json
 import subprocess
 import sys
 import tempfile
@@ -97,6 +98,7 @@ def compare(description, builders, host_ops=()):
     parser.add_argument("runner", help="path of the parity runner")
     parser.add_argument("--device", choices=["cpu", "mps", "cuda"], default="cpu")
     parser.add_argument("--show", type=int, default=40, help="how many failures to list")
+    parser.add_argument("--json", help="a file to write the totals and the failures to")
     arguments = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         cases = Cases(folder, arguments.device, host_ops)
@@ -129,6 +131,8 @@ def compare(description, builders, host_ops=()):
                 totals[group][0] += 1
             else:
                 failures.append(f"{label}: {problem}")
+    if arguments.json:
+        Path(arguments.json).write_text(json.dumps({"device": arguments.device, "totals": totals, "failures": failures}, indent=1))
     for group, (agreed, total) in totals.items():
         print(f"{group:14} {agreed}/{total}")
     for failure in failures[:arguments.show]:

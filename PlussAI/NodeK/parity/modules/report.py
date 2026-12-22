@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Writes the NodeK parity report (Markdown) from the results module_parity.py saved with --json.
 
-    python report.py results.json ../../../reports/NODEK_PARITY.md [bench.json]
+    python report.py results.json ../../../reports/NODEK_PARITY.md [bench.json [spatial.json]]
 
 Every number in the tables comes from the results file; the prose around them is in this file.
 """
@@ -98,14 +98,49 @@ def performance(bench):
     return "\n".join(out)
 
 
-def build(results, findings, versions, bench=None):
+def spatial_section(data):
+    notes = {
+        "interpolate": ("`interpolate`", "nearest, nearest-exact, bilinear and bicubic resizing, with and without `align_corners` and `antialias`; up, down and mixed sizes; float32, float64 and uint8"),
+        "pad": ("`pad`", "constant, reflect, replicate and circular padding, with positive and negative amounts"),
+        "max_pool": ("max pooling", "kernels, strides, padding, dilation and ceil mode, with ties"),
+        "avg_pool": ("average pooling", "padding counted or not in the divisor, ceil mode, an explicit divisor, and TensorFlow's SAME padding"),
+        "adaptive_pool": ("adaptive pooling", "output sizes that do and do not divide the input"),
+        "conv": ("`conv2d`, value and input gradient", "strides, padding, dilation, groups and SAME padding"),
+        "conv_weight": ("`conv2d`, weight gradient", "the same settings"),
+        "conv_bias": ("`conv2d`, bias gradient", "the same settings"),
+        "transpose": ("`conv_transpose2d`, value and input gradient", "strides, padding, output padding, dilation and groups"),
+        "transpose_weight": ("`conv_transpose2d`, weight gradient", "the same settings"),
+        "group_norm": ("`group_norm`", "1, several and every channel as the group count, on 2-, 3- and 4-dimensional inputs"),
+        "batch_norm": ("`batch_norm`, training", "batch statistics"),
+        "batch_eval": ("`batch_norm`, evaluation", "stored running statistics"),
+        "grid_sample": ("`grid_sample`", "bilinear and nearest sampling, zeros and border padding, `align_corners`"),
+        "grid_points": ("`grid_sample`, gradient with respect to the sampling points", "bilinear sampling, zeros and border padding, `align_corners`"),
+    }
+    out = ["### Spatial functions\n"]
+    out.append("The functions that work on images are checked one case at a time against torch's: each case compares the value and the gradient "
+               "with respect to every input, in the dtype it names, on the CPU. @@REF[spatial] counts agreeing cases, not differences; "
+               "a case agrees at the tolerance of its dtype. The program is [`run_parity.py`](../NodeK/parity/run_parity.py).\n")
+    out.append("@@TABLE[spatial] Accuracy: spatial functions against torch, agreeing cases\n")
+    out.append("| function | what the cases vary | cases | agree with torch |")
+    out.append("|---|---|---|---|")
+    total = [0, 0]
+    for group, (agreed, count) in data["totals"].items():
+        name, what = notes.get(group, (group, ""))
+        out.append(f"| {name} | {what} | {count} | {agreed} / {count} |")
+        total[0] += agreed
+        total[1] += count
+    out.append(f"\nIn all, {total[0]} of {total[1]} cases agree.\n")
+    return "\n".join(out)
+
+
+def build(results, findings, versions, bench=None, spatial=None):
     out = [INTRO.format(**versions)]
     families = OrderedDict()
     for r in results:
         families.setdefault(r["family"], []).append(r)
 
     out.append("## Accuracy\n")
-    out.append("Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. @@REF[summary] counts the comparisons for each family, @@REF[fixed] lists what the comparison found and fixed, and the family tables after them (from @@REF[activation] to @@REF[optimizer]) give the numbers case by case.\n")
+    out.append("Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. @@REF[summary] counts the comparisons for each family, @@REF[fixed] lists what the comparison found and fixed, the family tables after them (from @@REF[activation] to @@REF[optimizer]) give the numbers case by case, and @@REF[spatial] counts the image functions.\n")
     out.append("### Summary\n")
     out.append("@@TABLE[summary] Accuracy: agreement with torch and TensorFlow, by family\n")
     out.append("| family | comparisons | agree with torch | agree with TensorFlow | differ from TensorFlow by convention | torch ~ TF agree | worst difference vs torch |")
@@ -159,6 +194,8 @@ def build(results, findings, versions, bench=None):
         for name, text in notes.items():
             out.append(f"*{name}, TensorFlow:* {text}.\n")
         out.append("")
+    if spatial is not None:
+        out.append(spatial_section(spatial))
     if bench is not None:
         out.append(performance(bench))
     return "\n".join(out)
@@ -173,6 +210,7 @@ if __name__ == "__main__":
     from findings import FINDINGS
     versions = {"torch": torch.__version__.split("+")[0], "tf": tensorflow.__version__, "numpy": numpy.__version__}
     bench = json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv) > 3 else None
+    spatial = json.loads(Path(sys.argv[4]).read_text()) if len(sys.argv) > 4 else None
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "parity"))
     from tables import number_tables
-    Path(sys.argv[2]).write_text(number_tables(build(results, FINDINGS, versions, bench)))
+    Path(sys.argv[2]).write_text(number_tables(build(results, FINDINGS, versions, bench, spatial)))

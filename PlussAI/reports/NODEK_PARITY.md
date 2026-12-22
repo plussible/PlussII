@@ -33,7 +33,7 @@ python3 PlussAI/NodeK/parity/modules/report.py results.json PlussAI/reports/NODE
 
 ## Accuracy
 
-Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. Table 2 counts the comparisons for each family, Table 3 lists what the comparison found and fixed, and the family tables after them (from Table 4 to Table 13) give the numbers case by case.
+Tables in this part say whether NodeK returns the same numbers as torch and TensorFlow. Table 2 counts the comparisons for each family, Table 3 lists what the comparison found and fixed, the family tables after them (from Table 4 to Table 13) give the numbers case by case, and Table 14 counts the image functions.
 
 ### Summary
 
@@ -753,11 +753,37 @@ Largest relative difference, per case and dtype. The gradient columns are the la
 *RMSprop centered with momentum, TensorFlow:* Keras and torch place epsilon differently around the square root of the running average; the difference shows only while the averages are small; Keras holds the learning rate and the momentum constants as float32, so a float64 run differs by about 1e-7 from the first step (the torch ~ TF column shows the same).
 
 
+### Spatial functions
+
+The functions that work on images are checked one case at a time against torch's: each case compares the value and the gradient with respect to every input, in the dtype it names, on the CPU. Table 14 counts agreeing cases, not differences; a case agrees at the tolerance of its dtype. The program is [`run_parity.py`](../NodeK/parity/run_parity.py).
+
+**Table 14. Accuracy: spatial functions against torch, agreeing cases**
+
+| function | what the cases vary | cases | agree with torch |
+|---|---|---|---|
+| `interpolate` | nearest, nearest-exact, bilinear and bicubic resizing, with and without `align_corners` and `antialias`; up, down and mixed sizes; float32, float64 and uint8 | 270 | 270 / 270 |
+| `pad` | constant, reflect, replicate and circular padding, with positive and negative amounts | 60 | 60 / 60 |
+| max pooling | kernels, strides, padding, dilation and ceil mode, with ties | 132 | 132 / 132 |
+| average pooling | padding counted or not in the divisor, ceil mode, an explicit divisor, and TensorFlow's SAME padding | 164 | 164 / 164 |
+| adaptive pooling | output sizes that do and do not divide the input | 78 | 78 / 78 |
+| `conv2d`, value and input gradient | strides, padding, dilation, groups and SAME padding | 64 | 64 / 64 |
+| `conv2d`, weight gradient | the same settings | 44 | 44 / 44 |
+| `conv2d`, bias gradient | the same settings | 22 | 22 / 22 |
+| `conv_transpose2d`, value and input gradient | strides, padding, output padding, dilation and groups | 32 | 32 / 32 |
+| `conv_transpose2d`, weight gradient | the same settings | 32 | 32 / 32 |
+| `group_norm` | 1, several and every channel as the group count, on 2-, 3- and 4-dimensional inputs | 19 | 19 / 19 |
+| `batch_norm`, training | batch statistics | 8 | 8 / 8 |
+| `batch_norm`, evaluation | stored running statistics | 8 | 8 / 8 |
+| `grid_sample` | bilinear and nearest sampling, zeros and border padding, `align_corners` | 64 | 64 / 64 |
+| `grid_sample`, gradient with respect to the sampling points | bilinear sampling, zeros and border padding, `align_corners` | 32 | 32 / 32 |
+
+In all, 1029 of 1029 cases agree.
+
 ## Performance
 
-Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 14 has the timings.
+Tables in this part say how long a call takes, not whether it is right. The numbers are medians on one machine on the day they were taken (float32, CPU, every library at its own default number of threads, TensorFlow's GPU hidden); they are not a claim about any other machine. The full method, the Ice training timings and what was changed because of them are in [SPEED_BENCHMARKS.md](SPEED_BENCHMARKS.md). Table 15 has the timings.
 
-**Table 14. Performance: time of one forward and backward call, in milliseconds**
+**Table 15. Performance: time of one forward and backward call, in milliseconds**
 
 | work | NodeK build (ms) | NodeK (ms) | torch (ms) | TensorFlow (ms) | torch / NodeK | TensorFlow / NodeK |
 |---|---|---|---|---|---|---|
