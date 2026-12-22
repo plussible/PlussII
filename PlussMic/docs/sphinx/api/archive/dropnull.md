@@ -8,7 +8,9 @@
 ## Signature
 
 ```cpp
-pluss::kindle::Archive pluss::kindle::Archive::dropnull() const
+pluss::kindle::Archive pluss::kindle::Archive::dropnull(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
+template <typename NameRange> pluss::kindle::Archive pluss::kindle::Archive::dropnull(const NameRange& keys, bool all = false) const
+pluss::kindle::Archive pluss::kindle::Archive::dropnull(const pluss::table::DataFrame::DropOptions& options) const
 ```
 
 ## What It Does
@@ -17,7 +19,11 @@ Removes, from every catalog, the records where any key holds a missing value, so
 
 ## Parameters
 
-None.
+| Parameter | Meaning |
+|---|---|
+| `keys` | The keys to look at, a braced list, a vector or any range of names; empty (default) means every key. |
+| `all` | False (default) removes a record when any key looked at holds the value; true removes it only when all of them do. |
+| `options` | A `DataFrame::DropOptions`: `features` (the keys), `all`, `axis` and `threshold` (the number of present values a record needs; default off). |
 
 ## Returns
 
@@ -25,7 +31,7 @@ An `Archive` of the same depth; each catalog is shortened on its own.
 
 ## Errors
 
-Raises `pluss::Error` when the archive was declared without a value.
+Raises `pluss::Error` when a named key is not in a catalog, and when the archive was declared without a value.
 
 ## Practical Examples
 
@@ -186,9 +192,169 @@ depth labels    | none
 
 ### Example 5
 
-An error: an archive declared without a value cannot be used.
+`keys` names the keys to look at: only `score` is tested.
 
 <!-- example: kindle/reference/archive/dropnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}), pluss::make_series({true, true, false}))}}),
+  });
+  std::cout << data.dropnull({"score"}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+`all` true removes a record only when every key looked at holds the value.
+
+<!-- example: kindle/reference/archive/dropnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}), pluss::make_series({true, true, false}))}}),
+  });
+  std::cout << data.dropnull({}, true) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a key that is not there.
+
+<!-- example: kindle/reference/archive/dropnull_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}), pluss::make_series({true, true, false}))}}),
+  });
+  try {
+    std::cout << data.dropnull({"price"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropnull: Archive::dropnull: unknown key 'price'
+```
+<!-- /example -->
+
+### Example 8
+
+The same choices as one `DropOptions` value, with `threshold`: a record needs that many present values.
+
+<!-- example: kindle/reference/archive/dropnull_8.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}), pluss::make_series({true, true, false}))}}),
+  });
+  pluss::table::DataFrame::DropOptions options;
+  options.features = {"score", "visits"};
+  options.threshold = 2;
+  std::cout << data.dropnull(options) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 1 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 9
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/dropnull_9.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 

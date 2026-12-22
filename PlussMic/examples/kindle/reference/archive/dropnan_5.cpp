@@ -3,13 +3,13 @@
 #include <iostream>
 
 using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
 int main() {
-  const Archive data;
-  try {
-    std::cout << data.dropnan() << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "dropnan: " << e.message() << "\n";
-  }
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropnan({"score"}) << "\n";
   return 0;
 }

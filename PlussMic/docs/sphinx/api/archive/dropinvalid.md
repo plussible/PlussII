@@ -8,7 +8,8 @@
 ## Signature
 
 ```cpp
-pluss::kindle::Archive pluss::kindle::Archive::dropinvalid() const
+pluss::kindle::Archive pluss::kindle::Archive::dropinvalid(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const
+template <typename NameRange> pluss::kindle::Archive pluss::kindle::Archive::dropinvalid(const NameRange& keys, bool all = false) const
 ```
 
 ## What It Does
@@ -17,7 +18,10 @@ Removes, from every catalog, the records where any key holds a missing value, a 
 
 ## Parameters
 
-None.
+| Parameter | Meaning |
+|---|---|
+| `keys` | The keys to look at, a braced list, a vector or any range of names; empty (default) means every key. |
+| `all` | False (default) removes a record when any key looked at holds the value; true removes it only when all of them do. |
 
 ## Returns
 
@@ -25,7 +29,7 @@ An `Archive` of the same depth; each catalog is shortened on its own.
 
 ## Errors
 
-Raises `pluss::Error` when the archive was declared without a value.
+Raises `pluss::Error` when a named key is not in a catalog, and when the archive was declared without a value.
 
 ## Practical Examples
 
@@ -186,9 +190,125 @@ depth labels    | none
 
 ### Example 5
 
-An error: an archive declared without a value cannot be used.
+`keys` names the keys to look at: only `score` is tested.
 
 <!-- example: kindle/reference/archive/dropinvalid_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropinvalid({"score"}) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 2 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+`all` true removes a record only when every key looked at holds the value.
+
+<!-- example: kindle/reference/archive/dropinvalid_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  std::cout << data.dropinvalid({}, true) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 1 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 2
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 7
+
+An error: a key that is not there.
+
+<!-- example: kindle/reference/archive/dropinvalid_7.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, std::numeric_limits<double>::quiet_NaN(), 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, std::numeric_limits<double>::quiet_NaN()}))}}),
+  });
+  try {
+    std::cout << data.dropinvalid({"price"}) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "dropinvalid: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+dropinvalid: Archive::dropinvalid: unknown key 'price'
+```
+<!-- /example -->
+
+### Example 8
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/dropinvalid_8.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 

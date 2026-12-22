@@ -149,9 +149,9 @@ no value
 - [`unique`](unique.md): whether the handle is the only one
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="catalogs.html">
+  <a class="prev-link" href="count_kinds.html">
     <span class="label">Previous</span>
-    <span class="title">catalogs</span>
+    <span class="title">count_kinds</span>
   </a>
   <a class="next-link" href="depth.html">
     <span class="label">Next</span>

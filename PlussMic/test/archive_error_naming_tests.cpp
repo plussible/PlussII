@@ -70,3 +70,56 @@ TEST_CASE("archive time-series and time-feature errors name the archive", "[arch
   names_archive_only(message_of([&] { (void)data.ts().sort(); }));
   names_archive_only(message_of([&] { (void)data.ts().resample("1D").sum(); }));
 }
+
+TEST_CASE("archive null and NaN methods take keys and all, as DataFrame does", "[archive][null]") {
+  const auto data = Archive({Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}), pluss::make_series({true, false, true}))},
+                                      {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}), pluss::make_series({true, true, false}))}})});
+  CHECK(data.dropnull().catalog(0).nentries() == 1);
+  CHECK(data.dropnull({"score"}).catalog(0).nentries() == 2);
+  CHECK(data.dropnull({}, true).catalog(0).nentries() == 3);
+  const std::vector<std::string_view> names{"visits"};
+  CHECK(data.dropnull(names).catalog(0).nentries() == 2);
+  CHECK(data.dropnan({"score"}).catalog(0).nentries() == 3);
+  names_archive_only(message_of([&] { (void)data.dropnull({"price"}); }));
+  pluss::table::DataFrame::DropOptions options;
+  options.features = {"score", "visits"};
+  options.threshold = 2;
+  CHECK(data.dropnull(options).catalog(0).nentries() == 1);
+}
+
+TEST_CASE("archive null predicates accept a policy and count kinds", "[archive][null]") {
+  const auto data = Archive({Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}})});
+  pluss::kindle::TabelizePolicy outer;
+  outer.align = pluss::kindle::Align::Outer;
+  CHECK(data.isabsent().catalog(0).keys({"visits"}).nentries() == 3);
+  CHECK(data.isnull(outer).catalog(0).keys({"visits"}).nentries() == 3);
+  CHECK(data.notnull(outer).catalog(0).keys({"score"}).nentries() == 3);
+  CHECK(data.fillabsent(pluss::mic::FillValue(0.0)).catalog(0).minentries() == 3);
+  CHECK(data.count_kinds().depth() == 1);
+  pluss::kindle::TabelizePolicy strict;
+  strict.align = pluss::kindle::Align::Strict;
+  names_archive_only(message_of([&] { (void)data.isabsent(strict); }));
+}
+
+TEST_CASE("archive tabelize pads across catalogs only when asked", "[archive][tabelize]") {
+  const auto data = Archive({Catalog({{"a", Stream(pluss::make_series({1.0, 2.0, 3.0}))}}), Catalog({{"a", Stream(pluss::make_series({4.0, 5.0}))}})});
+  const auto text = message_of([&] { (void)data.tabelize(); });
+  names_archive_only(text);
+  CHECK(text.find("Outer") != std::string::npos);
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  CHECK(data.tabelize(policy).ncases() == 3);
+  policy.align = pluss::kindle::Align::Inner;
+  CHECK(data.tabelize(policy).ncases() == 2);
+  policy.align = pluss::kindle::Align::Outer;
+  policy.fill = pluss::kindle::FillPolicy::Scalar;
+  policy.fill_scalar = pluss::mic::FillValue(0.0);
+  CHECK(data.tabelize(policy).ncases() == 3);
+}
+
+TEST_CASE("archive astype reads text as numbers like DataFrame, unreadable text becomes missing", "[archive][cast]") {
+  const auto data = Archive({Catalog({{"code", Stream(pluss::make_note({"12", "Accra"}))}})});
+  const auto converted = data.astype(pluss::codem::ScalarType::Int32);
+  CHECK(converted.catalog(0).keys({"code"}).nentries() == 2);
+  CHECK(converted.invalid().catalog(0).keys({"code"}).nentries() == 2);
+}

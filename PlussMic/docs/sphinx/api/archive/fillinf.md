@@ -230,9 +230,9 @@ fillinf: Archive: undefined handle. It has no value: it was declared without one
 - [`dropnull`](dropnull.md): a neighbour
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="ffill.html">
+  <a class="prev-link" href="fillabsent.html">
     <span class="label">Previous</span>
-    <span class="title">ffill</span>
+    <span class="title">fillabsent</span>
   </a>
   <a class="next-link" href="fillinvalid.html">
     <span class="label">Next</span>

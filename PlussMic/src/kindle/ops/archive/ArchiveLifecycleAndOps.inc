@@ -409,8 +409,8 @@ Archive Archive::fillnull(const pluss::Duration& value) const {
   return delegate_([&](const Catalog& catalog) { return catalog.fillnull(value); });
 }
 
-Archive Archive::dropnull() const {
-  return delegate_([](const Catalog& catalog) { return catalog.dropnull(); });
+Archive Archive::dropnull(pluss::msharp::RangeView::Of<std::string_view> keys, bool all) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.dropnull(keys, all); });
 }
 
 Archive Archive::ffill() const {
@@ -423,6 +423,30 @@ Archive Archive::bfill() const {
 
 Archive Archive::isnull() const {
   return delegate_([](const Catalog& catalog) { return catalog.isnull(); });
+}
+
+Archive Archive::dropnull(const pluss::table::DataFrame::DropOptions& options) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.dropnull(options); });
+}
+
+Archive Archive::isnull(const TabelizePolicy& policy) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.isnull(policy); });
+}
+
+Archive Archive::notnull(const TabelizePolicy& policy) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.notnull(policy); });
+}
+
+Archive Archive::isabsent(const TabelizePolicy& policy) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.isabsent(policy); });
+}
+
+Archive Archive::fillabsent(const pluss::mic::FillValue& value, const TabelizePolicy& policy) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.fillabsent(value, policy); });
+}
+
+Archive Archive::count_kinds() const {
+  return delegate_([](const Catalog& catalog) { return catalog.count_kinds(); });
 }
 
 Archive Archive::notnull() const {
@@ -457,24 +481,24 @@ Archive Archive::notinf() const {
   return delegate_([](const Catalog& catalog) { return catalog.notinf(); });
 }
 
-Archive Archive::dropnan() const {
-  return delegate_([](const Catalog& catalog) { return catalog.dropnan(); });
+Archive Archive::dropnan(pluss::msharp::RangeView::Of<std::string_view> keys, bool all) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.dropnan(keys, all); });
 }
 
-Archive Archive::dropinvalid() const {
-  return delegate_([](const Catalog& catalog) { return catalog.dropinvalid(); });
+Archive Archive::dropinvalid(pluss::msharp::RangeView::Of<std::string_view> keys, bool all) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.dropinvalid(keys, all); });
 }
 
-Archive Archive::dropinf() const {
-  return delegate_([](const Catalog& catalog) { return catalog.dropinf(); });
+Archive Archive::dropinf(pluss::msharp::RangeView::Of<std::string_view> keys, bool all) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.dropinf(keys, all); });
 }
 
-Archive Archive::dropposinf() const {
-  return delegate_([](const Catalog& catalog) { return catalog.dropposinf(); });
+Archive Archive::dropposinf(pluss::msharp::RangeView::Of<std::string_view> keys, bool all) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.dropposinf(keys, all); });
 }
 
-Archive Archive::dropneginf() const {
-  return delegate_([](const Catalog& catalog) { return catalog.dropneginf(); });
+Archive Archive::dropneginf(pluss::msharp::RangeView::Of<std::string_view> keys, bool all) const {
+  return delegate_([&](const Catalog& catalog) { return catalog.dropneginf(keys, all); });
 }
 
 Archive Archive::fillnan(const pluss::mic::FillValue& fill_value) const {
@@ -561,7 +585,48 @@ pluss::table::Atlas Archive::tabelize(const TabelizePolicy& policy) const {
                     return std::all_of(keys.begin(), keys.end(),
                                        [&](const std::string& key) { return !catalog.keys(key).has_label(); });
                   });
+  // Catalogs of different lengths: padding is opt-in. Strict refuses and says how to pad; Outer pads every catalog to the longest
+  // and Inner cuts every catalog to the shortest, by giving each catalog one helper key of that length that the catalog's own
+  // alignment and fill then act on, and dropping it again afterwards.
+  std::optional<std::int64_t> common_rows;
+  if (!direct_rectangular && !impl_ref_().catalogs_.empty()) {
+    std::int64_t lo = std::numeric_limits<std::int64_t>::max(), hi = 0;
+    bool differ = false;
+    for (const auto& c : impl_ref_().catalogs_) {
+      if (c.empty()) continue;
+      lo = std::min(lo, c.minentries());
+      hi = std::max(hi, c.maxentries());
+    }
+    for (const auto& c : impl_ref_().catalogs_)
+      if (!c.empty() && (c.minentries() != lo || c.maxentries() != hi)) differ = true;
+    if (differ && hi != lo) {
+      if (policy.align == Align::Strict || policy.align == Align::Left || policy.align == Align::Right) {
+        const bool ragged_inside = std::any_of(impl_ref_().catalogs_.begin(), impl_ref_().catalogs_.end(),
+                                               [](const Catalog& c) { return !c.empty() && c.minentries() != c.maxentries(); });
+        if (!ragged_inside) {
+          PLUSS_FAIL("Archive::tabelize: the catalogs have different record counts (" + std::to_string(lo) + " to " + std::to_string(hi) +
+                     "); padding is opt-in. Pass a TabelizePolicy with align Outer to pad every catalog to the longest (and a fill), or Inner to cut every catalog to the shortest.");
+        }
+      } else if (policy.align == Align::Outer) {
+        common_rows = hi;
+      } else if (policy.align == Align::Inner) {
+        common_rows = lo;
+      }
+    }
+  }
+  constexpr const char* pad_key = "__archive_rows__";
   for (const auto& c : impl_ref_().catalogs_) {
+    if (common_rows && !c.empty()) {
+      try {
+        auto padded = c.assign(pad_key, Stream(pluss::series::zeros({*common_rows}, pluss::codem::ScalarType::Float64),
+                                            pluss::series::zeros({*common_rows}, pluss::codem::ScalarType::Bool)));
+        auto frame = padded.tabelize(policy);
+        frames.push_back(frame.drop(std::vector<std::string_view>{pad_key}));
+      } catch (const pluss::Error& e) {
+        pluss::mic::rethrow_as(e, "Archive");
+      }
+      continue;
+    }
     if (direct_rectangular) {
       std::vector<std::pair<std::string, pluss::table::Shelf>> columns;
       columns.reserve(static_cast<std::size_t>(c.nkeys()));

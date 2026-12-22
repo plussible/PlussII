@@ -13,10 +13,6 @@ int main() {
   });
   pluss::kindle::TabelizePolicy policy;
   policy.align = pluss::kindle::Align::Outer;
-  try {
-    std::cout << data.tabelize(policy) << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "tabelize: " << e.message() << "\n";
-  }
+  std::cout << data.tabelize(policy) << "\n";
   return 0;
 }

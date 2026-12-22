@@ -3,13 +3,16 @@
 #include <iostream>
 
 using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
 
 int main() {
-  const Archive data;
-  try {
-    std::cout << data.isnull() << "\n";
-  } catch (const pluss::Error& e) {
-    std::cout << "isnull: " << e.message() << "\n";
-  }
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.isnull(policy) << "\n";
   return 0;
 }

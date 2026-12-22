@@ -161,8 +161,8 @@ catalogs: Archive: undefined handle. It has no value: it was declared without on
     <span class="label">Previous</span>
     <span class="title">catalog</span>
   </a>
-  <a class="next-link" href="defined.html">
+  <a class="next-link" href="count_kinds.html">
     <span class="label">Next</span>
-    <span class="title">defined</span>
+    <span class="title">count_kinds</span>
   </a>
 </div>

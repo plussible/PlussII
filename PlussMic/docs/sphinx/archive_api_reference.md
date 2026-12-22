@@ -67,6 +67,9 @@ api/archive/isinf
 api/archive/isnan
 api/archive/isneginf
 api/archive/isnull
+api/archive/isabsent
+api/archive/fillabsent
+api/archive/count_kinds
 api/archive/isposinf
 api/archive/keyaxis
 api/archive/keys

@@ -9,6 +9,7 @@
 
 ```cpp
 pluss::kindle::Archive pluss::kindle::Archive::isnull() const
+pluss::kindle::Archive pluss::kindle::Archive::isnull(const pluss::kindle::TabelizePolicy& policy) const
 ```
 
 ## What It Does
@@ -17,7 +18,9 @@ Marks the missing values (nulls). NaN and infinity are values, not missing cells
 
 ## Parameters
 
-None.
+| Parameter | Meaning |
+|---|---|
+| `policy` | A `TabelizePolicy`: how keys of different lengths line up before the test (`align`, `align_by`, `fill`, `fill_scalar`, `fills`); without it the keys are tested as they are. |
 
 ## Returns
 
@@ -194,9 +197,90 @@ score                    | Series       | Series[bool]     | 5       | [false, t
 
 ### Example 5
 
-An error: an archive declared without a value cannot be used.
+With a policy, keys of different lengths line up first: the entry `visits` does not have is neither missing nor present, so it is false here (use `isabsent` to find it).
 
 <!-- example: kindle/reference/archive/isnull_5.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.isnull(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Archive
+------------------------------------------------------------------------------------------------------------------------
+fact            | value
+------------------------------------------------------------------------------------------------------------------------
+depth           | 2 catalogs
+keys            | 2 each
+entries per key | 3 each
+key names       | the same in every catalog
+ptypes          | Series × 4
+depth labels    | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 6
+
+An error: the policy `Strict` refuses keys of different lengths.
+
+<!-- example: kindle/reference/archive/isnull_6.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0, 1.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy strict;
+  strict.align = pluss::kindle::Align::Strict;
+  try {
+    std::cout << data.isnull(strict) << "\n";
+  } catch (const pluss::Error& e) {
+    std::cout << "isnull: " << e.message() << "\n";
+  }
+  return 0;
+}
+```
+
+Output
+
+```text
+isnull: Archive::tabelize(strict): stream lengths differ; use inner/outer/left/right
+```
+<!-- /example -->
+
+### Example 7
+
+An error: an archive declared without a value cannot be used.
+
+<!-- example: kindle/reference/archive/isnull_7.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 

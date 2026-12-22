@@ -13,7 +13,7 @@ pluss::table::Atlas pluss::kindle::Archive::tabelize(const pluss::kindle::Tabeli
 
 ## What It Does
 
-Converts the archive to an `Atlas`: a stack of data frames of the same shape. The default policy is `Align::Strict`, so the conversion succeeds only when every catalog is rectangular and the catalogs agree; with a policy the keys of a catalog may differ in length, but every catalog must end with the same number of rows, because the frames of an Atlas share one row count; alignment and filling are explicit choices made through a `TabelizePolicy`, never a side effect.
+Converts the archive to an `Atlas`: a stack of data frames of the same shape. The default policy is `Align::Strict`, so the conversion succeeds only when every catalog is rectangular and the catalogs agree; padding is opt-in. With `Align::Outer` the keys of a catalog and the catalogs themselves are padded to the longest, with `Align::Inner` they are cut to the shortest, and the fill is the one the policy names; alignment and filling are explicit choices made through a `TabelizePolicy`, never a side effect.
 
 ## Parameters
 
@@ -348,7 +348,7 @@ tabelize: Archive::tabelize: the keys differ in length or labels, and padding is
 
 ### Example 8
 
-An error: the frames of an Atlas share one row count, so catalogs of different lengths cannot be converted, whatever the policy.
+Catalogs of different lengths: `Align::Outer` pads every catalog to the longest.
 
 <!-- example: kindle/reference/archive/tabelize_8.cpp -->
 ```cpp
@@ -367,8 +367,140 @@ int main() {
   });
   pluss::kindle::TabelizePolicy policy;
   policy.align = pluss::kindle::Align::Outer;
+  std::cout << data.tabelize(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 9
+
+Catalogs of different lengths: `Align::Inner` cuts every catalog to the shortest.
+
+<!-- example: kindle/reference/archive/tabelize_9.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Inner;
+  std::cout << data.tabelize(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 2 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 10
+
+Padding across catalogs with a chosen value.
+
+<!-- example: kindle/reference/archive/tabelize_10.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
+  pluss::kindle::TabelizePolicy policy;
+  policy.align = pluss::kindle::Align::Outer;
+  policy.fill = pluss::kindle::FillPolicy::Scalar;
+  policy.fill_scalar = pluss::mic::FillValue(0.0);
+  std::cout << data.tabelize(policy) << "\n";
+  return 0;
+}
+```
+
+Output
+
+```text
+========================================================================================================================
+Atlas
+------------------------------------------------------------------------------------------------------------------------
+fact          | value
+------------------------------------------------------------------------------------------------------------------------
+depth         | 2 frames
+cases         | 3 each
+features      | 2 each
+feature names | the same in every frame
+ptypes        | Series × 4
+depth labels  | none
+========================================================================================================================
+```
+<!-- /example -->
+
+### Example 11
+
+An error: catalogs of different lengths are not padded unless the policy says so.
+
+<!-- example: kindle/reference/archive/tabelize_11.cpp -->
+```cpp
+#include <pluss/pluss.h>
+
+#include <iostream>
+
+using pluss::kindle::Archive;
+using pluss::kindle::Catalog;
+using pluss::kindle::Stream;
+
+int main() {
+  const auto data = Archive({
+      Catalog({{"score", Stream(pluss::make_series({3.0, 1.0, 4.0}))}, {"visits", Stream(pluss::make_series({10.0, 20.0, 30.0}))}}),
+      Catalog({{"score", Stream(pluss::make_series({2.0, 7.0}))}, {"visits", Stream(pluss::make_series({40.0, 50.0}))}}),
+  });
   try {
-    std::cout << data.tabelize(policy) << "\n";
+    std::cout << data.tabelize() << "\n";
   } catch (const pluss::Error& e) {
     std::cout << "tabelize: " << e.message() << "\n";
   }
@@ -379,15 +511,15 @@ int main() {
 Output
 
 ```text
-tabelize: Archive: all frames must have identical row count (strict cube)
+tabelize: Archive::tabelize: the catalogs have different record counts (2 to 3); padding is opt-in. Pass a TabelizePolicy with align Outer to pad every catalog to the longest (and a fill), or Inner to cut every catalog to the shortest.
 ```
 <!-- /example -->
 
-### Example 9
+### Example 12
 
 An error: an archive declared without a value cannot be used.
 
-<!-- example: kindle/reference/archive/tabelize_9.cpp -->
+<!-- example: kindle/reference/archive/tabelize_12.cpp -->
 ```cpp
 #include <pluss/pluss.h>
 

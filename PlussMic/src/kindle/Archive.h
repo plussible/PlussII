@@ -198,10 +198,20 @@ public:
   }
   Archive fillnull(const pluss::Timeline& value) const;
   Archive fillnull(const pluss::Duration& value) const;
-  Archive dropnull() const;
+  Archive dropnull(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Archive dropnull(const NameRange& keys, bool all = false) const {
+    return pluss::detail::with_name_span(keys, [&](auto names) { return dropnull(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Archive dropnull(const pluss::table::DataFrame::DropOptions& options) const;
   Archive ffill() const;
   Archive bfill() const;
   Archive isnull() const;
+  Archive isnull(const TabelizePolicy& policy) const;
+  Archive notnull(const TabelizePolicy& policy) const;
+  Archive isabsent(const TabelizePolicy& policy = {.align = Align::Outer}) const;
+  Archive fillabsent(const pluss::mic::FillValue& value, const TabelizePolicy& policy = {.align = Align::Outer}) const;
+  Archive count_kinds() const;
   Archive notnull() const;
   Archive invalid() const;
   // NaN and infinity are values, not missing cells (see table/NonFinite.h): isnull / dropnull / fillnull never touch them and
@@ -212,11 +222,31 @@ public:
   Archive isposinf() const;
   Archive isneginf() const;
   Archive notinf() const;
-  Archive dropnan() const;
-  Archive dropinvalid() const;
-  Archive dropinf() const;
-  Archive dropposinf() const;
-  Archive dropneginf() const;
+  Archive dropnan(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Archive dropnan(const NameRange& keys, bool all = false) const {
+    return pluss::detail::with_name_span(keys, [&](auto names) { return dropnan(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Archive dropinvalid(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Archive dropinvalid(const NameRange& keys, bool all = false) const {
+    return pluss::detail::with_name_span(keys, [&](auto names) { return dropinvalid(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Archive dropinf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Archive dropinf(const NameRange& keys, bool all = false) const {
+    return pluss::detail::with_name_span(keys, [&](auto names) { return dropinf(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Archive dropposinf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Archive dropposinf(const NameRange& keys, bool all = false) const {
+    return pluss::detail::with_name_span(keys, [&](auto names) { return dropposinf(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
+  Archive dropneginf(pluss::msharp::RangeView::Of<std::string_view> keys = {}, bool all = false) const;
+  template <pluss::detail::StringViewNameRange NameRange>
+  Archive dropneginf(const NameRange& keys, bool all = false) const {
+    return pluss::detail::with_name_span(keys, [&](auto names) { return dropneginf(pluss::msharp::RangeView::Of<std::string_view>(names), all); });
+  }
   Archive fillnan(const pluss::mic::FillValue& value) const;
   Archive fillinvalid(const pluss::mic::FillValue& value) const;
   Archive fillinf(const pluss::mic::FillValue& value) const;

@@ -235,8 +235,8 @@ invalid: Archive: undefined handle. It has no value: it was declared without one
     <span class="label">Previous</span>
     <span class="title">head</span>
   </a>
-  <a class="next-link" href="isinf.html">
+  <a class="next-link" href="isabsent.html">
     <span class="label">Next</span>
-    <span class="title">isinf</span>
+    <span class="title">isabsent</span>
   </a>
 </div>

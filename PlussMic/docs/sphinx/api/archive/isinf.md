@@ -231,9 +231,9 @@ isinf: Archive: undefined handle. It has no value: it was declared without one, 
 - [`dropnan`](dropnan.md): a neighbour
 
 <div class="pluss-inline-prev-next">
-  <a class="prev-link" href="invalid.html">
+  <a class="prev-link" href="isabsent.html">
     <span class="label">Previous</span>
-    <span class="title">invalid</span>
+    <span class="title">isabsent</span>
   </a>
   <a class="next-link" href="isnan.html">
     <span class="label">Next</span>
