@@ -711,6 +711,9 @@ if(BUILD_TESTING)
             "-DPARENT_PREFIX_PATH=${CMAKE_PREFIX_PATH}"
             -P ${CMAKE_SOURCE_DIR}/cmake/RunSdkConsumerSmoke.cmake
     )
+    # The test stages the whole SDK first, which compiles every library; ctest's default of 1500 s ends it long before
+    # a clean build finishes. Build the pluss_sdk_stage target first (in parallel) and the test only installs and runs.
+    set_tests_properties(pluss_sdk_consumer_smoke PROPERTIES TIMEOUT 10800)
 endif()
 
 include(CPack)

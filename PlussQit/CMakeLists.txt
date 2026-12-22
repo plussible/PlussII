@@ -266,6 +266,7 @@ if(APPLE AND PLUSSQIT_ENABLE_MPS)
     src/CodeM/native/mps/Cast.mm
     src/CodeM/native/mps/Integer.mm
     src/CodeM/native/mps/Cum.mm
+    src/CodeM/native/mps/Decomp.mm
     src/CodeM/native/mps/Elementwise.mm
     src/CodeM/native/mps/Fourier.mm
     src/CodeM/native/mps/Gather.mm
@@ -275,6 +276,7 @@ if(APPLE AND PLUSSQIT_ENABLE_MPS)
     src/CodeM/native/mps/Reductions.mm
     src/CodeM/native/mps/Scatter.mm
     src/CodeM/native/mps/Sorting.mm
+    src/CodeM/native/mps/Special.mm
     src/CodeM/native/mps/Stochastic.mm
   )
 else()
@@ -286,6 +288,7 @@ else()
     src/CodeM/native/mps/CastStub.cpp
     src/CodeM/native/mps/IntegerStub.cpp
     src/CodeM/native/mps/CumStub.cpp
+    src/CodeM/native/mps/DecompStub.cpp
     src/CodeM/native/mps/ElementwiseStub.cpp
     src/CodeM/native/mps/FourierStub.cpp
     src/CodeM/native/mps/GatherStub.cpp
@@ -295,6 +298,7 @@ else()
     src/CodeM/native/mps/ReductionsStub.cpp
     src/CodeM/native/mps/ScatterStub.cpp
     src/CodeM/native/mps/SortingStub.cpp
+    src/CodeM/native/mps/SpecialStub.cpp
     src/CodeM/native/mps/StochasticStub.cpp
   )
 endif()

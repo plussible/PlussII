@@ -1,8 +1,10 @@
 name: SDK Smoke
 
-# Not on every push to main: these are long multi-system builds, and a work-in-progress commit that breaks one
-# sent a failure e-mail for every push. They run once a night, and on demand.
 on:
+  push:
+    branches:
+      - main
+      - master
   schedule:
     - cron: "23 3 * * *"
   workflow_dispatch:
@@ -15,6 +17,7 @@ concurrency:
 jobs:
   sdk-smoke:
     runs-on: macos-latest
+    timeout-minutes: 150
 
     steps:
       - name: Checkout
@@ -37,6 +40,11 @@ jobs:
 
       - name: Configure
         run: cmake -S . -B build
+
+      # The test stages the SDK, which compiles every library. ctest's own build runs one file at a time and its default time
+      # limit ends it first, so build the staged SDK here in parallel; the test then only installs it and builds the consumer.
+      - name: Build the SDK
+        run: cmake --build build --target pluss_sdk_stage --parallel 3
 
       - name: Run SDK Consumer Smoke Test
         run: ctest --test-dir build --output-on-failure -R pluss_sdk_consumer_smoke
