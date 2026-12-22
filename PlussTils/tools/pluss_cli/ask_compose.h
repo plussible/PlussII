@@ -371,7 +371,7 @@ inline std::optional<Program> compose_series_pattern(const fs::path& prefix, con
   return std::nullopt;
 }
 
-inline std::optional<Program> compose_series(const fs::path& prefix, const SearchIndex& index, std::string question) {
+inline std::optional<Program> compose_series_core(const fs::path& prefix, const SearchIndex& index, std::string question) {
   question = normalize_request(prefix, question);
   if (auto program = compose_series_pattern(prefix, index, question)) return program;
   const auto knowledge = json_file(prefix / "share/pluss/docs/series_knowledge.json");
@@ -542,6 +542,19 @@ inline std::optional<Program> compose_series(const fs::path& prefix, const Searc
 
 // Whole-sentence CSV requests (filter, sort, group, column statistics, ...), written from dataframe_patterns.json in the same
 // way as the Series ones. A request that does not match one of them completely is left to the dataflow composer.
+
+// A question about where something is asks for a position. A program that prints the value instead answers another question,
+// so a request that asks for a position gets a program that finds one, or none.
+inline std::optional<Program> compose_series(const fs::path& prefix, const SearchIndex& index, const std::string& question) {
+  auto program = compose_series_core(prefix, index, question);
+  if (!program) return program;
+  std::string lowered;
+  for (unsigned char ch : question) lowered += static_cast<char>(std::tolower(ch));
+  static const std::regex position(R"(\b(?:where (?:is|are)|which (?:index|position|element|entry)|what (?:index|position)|at which|position of|index of|indices of|indexes of)\b)");
+  if (std::regex_search(lowered, position) && program->code.find("arg") == std::string::npos) return std::nullopt;
+  return program;
+}
+
 inline std::optional<Program> compose_dataframe_pattern(const fs::path& prefix, const SearchIndex& index, std::string question) {
   const auto patterns = json_file(prefix / "share/pluss/docs/dataframe_patterns.json");
   if (!patterns || !patterns->get("version") || patterns->get("version")->scalar != "1") return std::nullopt;

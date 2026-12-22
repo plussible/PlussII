@@ -8,6 +8,14 @@
  ],
  "synonyms": [
   [
+   "\\bwhere (?:is|are) the (largest|smallest|biggest|highest|lowest|maximum|minimum|greatest|max|min)(?: value| number| element| entry)? ?(?:in|of)",
+   "index of the $1 value in"
+  ],
+  [
+   "\\bwhich (?:index|position) (?:holds|has|contains|is) the (largest|smallest|biggest|highest|lowest|maximum|minimum|greatest|max|min)(?: value| number| element| entry)? ?(?:in|of)",
+   "index of the $1 value in"
+  ],
+  [
    "\\b(?:on|in|over|within|for x in|for x on) \\[\\s*([+-]?[0-9.]+)\\s*,\\s*([+-]?[0-9.]+)\\s*\\]",
    "between $1 and $2"
   ],
@@ -202,6 +210,98 @@
   [
    "\\b(?:evolve|run|advance|simulate) (?:to|until|up to|through) t",
    "up to t"
+  ],
+  [
+   "\\b(?:the )?peak value\\b",
+   "largest value"
+  ],
+  [
+   "\\b(?:add together|adding together)\\b",
+   "sum"
+  ],
+  [
+   "\\bfrom low to high\\b",
+   "ascending"
+  ],
+  [
+   "\\bfrom high to low\\b",
+   "descending"
+  ],
+  [
+   "\\b(?:progressive|accumulated) total\\b",
+   "cumulative sum"
+  ],
+  [
+   "\\b(?:gaps|steps) between (?:adjacent|neighbouring|neighboring|consecutive|successive) (?:values|elements|numbers|entries)\\b",
+   "differences"
+  ],
+  [
+   "\\b(?:exceed|exceeds|exceeding)\\s+(?=[-+]?[0-9.])",
+   "greater than "
+  ],
+  [
+   "\\bscalar product\\b",
+   "dot product"
+  ],
+  [
+   "\\binvert the order of\\b",
+   "reverse"
+  ],
+  [
+   "\\b(?:the )?(?:quadratic mean)\\b",
+   "root mean square"
+  ],
+  [
+   "\\bcenter ((?:\\[[^\\]]*\\])) around zero",
+   "subtract the mean from $1"
+  ],
+  [
+   "\\bmultiply all (?:the )?(?:numbers|values|elements|entries) (?:in|of)\\b",
+   "product of"
+  ],
+  [
+   "\\bprint the (?:top|first) ([0-9]+) rows\\b",
+   "show the first $1 rows"
+  ],
+  [
+   "\\b(?:blanks|blank cells|empty cells|gaps)\\b",
+   "missing values"
+  ],
+  [
+   "\\bcall the (?:column|feature) ([a-z0-9_]+) ([a-z0-9_]+)",
+   "rename $1 to $2"
+  ],
+  [
+   "\\bhow many rows are there for each\\b",
+   "count per"
+  ],
+  [
+   "\\b(?:integrate|evolve) to t\\b",
+   "up to t"
+  ],
+  [
+   "\\barea (?:below|beneath) ",
+   "area under "
+  ],
+  [
+   "\\bfit y = a \\+ b ?x to\\b",
+   "best fit line through"
+  ],
+  [
+   "\\bfit a line to\\b",
+   "best fit line through"
+  ],
+  [
+   "\\bremove rows that have\\b",
+   "remove rows with"
+  ],
+  [
+   "\\bselect rows where\\b",
+   "keep rows where"
+  ],
+  [
+   "\\b(?:arrange|order)\\s+(?=\\[)",
+   "sort "
   ]
  ]
 }

@@ -482,7 +482,7 @@
   },
   {
    "rule": "count_greater",
-   "match": "(?:how many (?:values|numbers|elements|items|entries) (?:in|of) #l (?:are|is) (?:greater|larger|bigger|more|higher) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher) than #n|count (?:the )?(?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are )?(?:greater|larger|bigger|more|higher) than #n)",
+   "match": "(?:how many (?:values|numbers|elements|items|entries) (?:in|of) #l (?:are|is) (?:greater|larger|bigger|more|higher) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are |are |is )?(?:greater|larger|bigger|more|higher) than #n|count (?:the )?(?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are |are |is )?(?:greater|larger|bigger|more|higher) than #n)",
    "lists": 1,
    "lines": [
     "const auto result = {list1}.gt({n1}).sum();",
@@ -501,7 +501,7 @@
   },
   {
    "rule": "count_less",
-   "match": "(?:how many (?:values|numbers|elements|items|entries) (?:in|of) #l (?:are|is) (?:less|smaller|lower|fewer) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are )?(?:less|smaller|lower|fewer) than #n|count (?:the )?(?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are )?(?:less|smaller|lower|fewer) than #n)",
+   "match": "(?:how many (?:values|numbers|elements|items|entries) (?:in|of) #l (?:are|is) (?:less|smaller|lower|fewer) than #n|(?:the )?(?:count|number) of (?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are |are |is )?(?:less|smaller|lower|fewer) than #n|count (?:the )?(?:values|numbers|elements|items|entries) (?:in|of) #l (?:that are |which are |are |is )?(?:less|smaller|lower|fewer) than #n)",
    "lists": 1,
    "lines": [
     "const auto result = {list1}.lt({n1}).sum();",
@@ -812,7 +812,7 @@
   },
   {
    "rule": "european_call",
-   "match": "price an? european call(?: option)?,? (?:(?:with|using|by) black[- ]scholes,? )?spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
+   "match": "(?:(?:price|value) )?(?:an? )?european call(?: option)?,? (?:(?:with|using|by) black[- ]scholes,? )?(?:with |for |of )?spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -846,7 +846,7 @@
   },
   {
    "rule": "european_put",
-   "match": "price an? european put(?: option)?,? (?:(?:with|using|by) black[- ]scholes,? )?spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
+   "match": "(?:(?:price|value) )?(?:an? )?european put(?: option)?,? (?:(?:with|using|by) black[- ]scholes,? )?(?:with |for |of )?spot #n,? strike #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
    "lists": 0,
    "header": [
     "#include <pluss/ma.h>",
@@ -894,6 +894,153 @@
     {
      "slug": "qit/api/series/sum",
      "signature": "Series Series::sum() const"
+    }
+   ]
+  },
+  {
+   "rule": "european_call_strike_first",
+   "match": "(?:(?:price|value) )?(?:an? )?european call(?: option)?,? (?:(?:with|using|by) black[- ]scholes,? )?(?:with |for |of )?strike #n,? spot #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace fin = pluss::subsp::math::finance;",
+    "namespace mod = fin::module;"
+   ],
+   "lines": [
+    "mod::Field field{.instrument = fin::instrument::make(fin::pricing::Call, {n1}, {n5}),",
+    "                 .market = fin::market::make({n2}, {n3}, 0.0),",
+    "                 .model = fin::model::BlackScholes{.volatility = pluss::make_series({{n4}})},",
+    "                 .controls = {.engine = mod::Engine::Analytic}};",
+    "std::cout << std::setprecision(10) << \"price = \" << field.price().price.items<double>()[0] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/finance/instrument/make",
+     "signature": "instrument::Vanilla instrument::make(pricing::OptionType type, double strike, double maturity, pluss::Config cfg = f64_default());"
+    },
+    {
+     "slug": "ma/api/finance/field/Field/price",
+     "signature": "module::Field::Result module::Field::price(pluss::Config cfg = {}) const;"
+    },
+    {
+     "slug": "ma/api/finance/instrument/market_make",
+     "signature": "market::State market::make(double spot, double rate, double dividend_yield, pluss::Config cfg = f64_default());"
+    }
+   ]
+  },
+  {
+   "rule": "european_put_strike_first",
+   "match": "(?:(?:price|value) )?(?:an? )?european put(?: option)?,? (?:(?:with|using|by) black[- ]scholes,? )?(?:with |for |of )?strike #n,? spot #n,? (?:interest )?rate #n,? volatility #n,? maturity #n(?: years?)?",
+   "lists": 0,
+   "header": [
+    "#include <pluss/ma.h>",
+    "#include <iomanip>",
+    "#include <iostream>",
+    "",
+    "namespace fin = pluss::subsp::math::finance;",
+    "namespace mod = fin::module;"
+   ],
+   "lines": [
+    "mod::Field field{.instrument = fin::instrument::make(fin::pricing::Put, {n1}, {n5}),",
+    "                 .market = fin::market::make({n2}, {n3}, 0.0),",
+    "                 .model = fin::model::BlackScholes{.volatility = pluss::make_series({{n4}})},",
+    "                 .controls = {.engine = mod::Engine::Analytic}};",
+    "std::cout << std::setprecision(10) << \"price = \" << field.price().price.items<double>()[0] << \"\\n\";"
+   ],
+   "uses": [
+    {
+     "slug": "ma/api/finance/instrument/make",
+     "signature": "instrument::Vanilla instrument::make(pricing::OptionType type, double strike, double maturity, pluss::Config cfg = f64_default());"
+    },
+    {
+     "slug": "ma/api/finance/field/Field/price",
+     "signature": "module::Field::Result module::Field::price(pluss::Config cfg = {}) const;"
+    },
+    {
+     "slug": "ma/api/finance/instrument/market_make",
+     "signature": "market::State market::make(double spot, double rate, double dividend_yield, pluss::Config cfg = f64_default());"
+    }
+   ]
+  },
+  {
+   "rule": "product",
+   "match": "(?:the )?product of #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.prod();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/prod",
+     "signature": "Series Series::prod() const"
+    }
+   ]
+  },
+  {
+   "rule": "multiply_together",
+   "match": "multiply together #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.prod();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/prod",
+     "signature": "Series Series::prod() const"
+    }
+   ]
+  },
+  {
+   "rule": "mean_square",
+   "match": "(?:the )?mean square of #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.square().mean();",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/square",
+     "signature": "Series Series::square() const"
+    },
+    {
+     "slug": "qit/api/series/mean",
+     "signature": "Series Series::mean() const"
+    }
+   ]
+  },
+  {
+   "rule": "triple",
+   "match": "triple #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.mul(pluss::make_series({3.0}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
+    }
+   ]
+  },
+  {
+   "rule": "double",
+   "match": "(?:double|twice) #l",
+   "lists": 1,
+   "lines": [
+    "const auto result = {list1}.mul(pluss::make_series({2.0}));",
+    "std::cout << result << '\\n';"
+   ],
+   "uses": [
+    {
+     "slug": "qit/api/series/mul",
+     "signature": "Series Series::mul(const Series& rhs) const"
     }
    ]
   }

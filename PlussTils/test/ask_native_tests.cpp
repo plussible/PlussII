@@ -235,6 +235,10 @@ int main() {
     okay &= require(series("the leading 3 entries of [5, 4, 3, 2]", "slice(0, 0, 3)"), "leading entries");
     okay &= require(frame("from sales.csv what is the mean of revenue", ".mean()"), "csv question frame after the file name");
     okay &= require(frame("from sales.csv drop incomplete rows and save", "dropnull"), "incomplete rows");
+    okay &= require(series("where is the biggest value in [2, 9, 4]", "input.argmax()"), "where is the largest asks for its position");
+    okay &= require(series("which index holds the smallest value in [2, 9, 4]", "input.argmin()"), "which index holds the smallest");
+    okay &= require(!pluss_cli::ask::compose_series(root, wholes, "where is the mean of [2, 9, 4]"), "a question about a position is not answered with a value");
+    okay &= require(series("European call with strike 110, spot 100, rate 0.03, volatility 0.25, maturity 1", "Call, 110"), "keywords in any order");
     okay &= require(series("multiply [1, 2, 3] by 10", "make_series({10.0})"), "multiply by a number");
     okay &= require(series("reshape [1, 2, 3, 4, 5, 6] into 2 rows and 3 columns", "reshape({2, 3})"), "reshape keeps integers");
     okay &= require(series("write a program that finds the index of the largest value in [3, 8, 2, 6]", "input.argmax()"), "polite request");
