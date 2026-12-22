@@ -1,7 +1,7 @@
 // Septima (PlussMa) against Minimax (PlussAI) on many-parameter problems, with the MATLAB fmincon/fminunc rows produced by
 // septima_vs_fmincon.m from the same dumped data. Prints one JSON object per solve:
 //   {lib,case,ms,objective,iterations,evals,ok,viol,grad}
-// Cases: rosenbrock_<n> (unconstrained), simplex_ls_<n> (least squares on the probability simplex: sum x = 1, x >= 0),
+// Cases: sqrt_fit_<n> (NaN value and gradient for x < 0, same start and step as log_barrier), rosenbrock_<n> (unconstrained), simplex_ls_<n> (least squares on the probability simplex: sum x = 1, x >= 0),
 // log_barrier_<n> (the objective is NaN for x <= 0; starting at 2 with Adam step 3 the first step lands at -1, where the objective is NaN).
 //   septima_vs_minimax_bench run <dir>      dump <dir>
 #include <pluss/pluss.h>
@@ -118,12 +118,18 @@ int main(int argc, char **argv) {
     p.fd = [](const std::vector<double> &x) { double s = 0; for (double v : x) s += 0.5 * v * v - std::log(v); return s; };
     p.x0.assign(n, 2.0); probs.push_back(p);
   }
+  for (int n : {100, 1000}) {
+    Problem p; p.name = "sqrt_fit_" + std::to_string(n);
+    p.f = [](const Series &x) { return (x.sqrt() - 1.0).square().sum(); };   // minimum at x = 1; NaN value and gradient for x < 0
+    p.fd = [](const std::vector<double> &x) { double s = 0; for (double v : x) s += std::pow(std::sqrt(v) - 1.0, 2); return s; };
+    p.x0.assign(n, 2.0); probs.push_back(p);
+  }
   if (mode == "dump") return 0;
   for (auto &p : probs) {
     const bool big = p.x0.size() >= 1000;
     const std::int64_t iters = big ? 2000 : 1000;
     run_septima(p, "pluss septima L-BFGS", optim::SeptimaOptions::Optimizer::Lbfgs, 1.0, iters, true);
-    run_septima(p, "pluss septima Adam", optim::SeptimaOptions::Optimizer::Adam, p.name.rfind("log_", 0) == 0 ? 3.0 : 0.01, iters, false);
-    run_minimax(p, p.name.rfind("log_", 0) == 0 ? 3.0 : 0.01, iters);
+    run_septima(p, "pluss septima Adam", optim::SeptimaOptions::Optimizer::Adam, (p.name.rfind("log_", 0) == 0 || p.name.rfind("sqrt_", 0) == 0) ? 3.0 : 0.01, iters, false);
+    run_minimax(p, (p.name.rfind("log_", 0) == 0 || p.name.rfind("sqrt_", 0) == 0) ? 3.0 : 0.01, iters);
   }
 }
