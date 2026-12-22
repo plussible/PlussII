@@ -796,6 +796,13 @@ static Series reduce_broadcasted_sensitivity_to_like_(const Series& sens, const 
   return out;
 }
 
+// True when maybe_link_binary_op_ below would record the operation. Callers test it first so that nothing is built (the
+// saved output and the two rule closures copy several Series) for an operation that is not recorded: every operation
+// run by a reverse pass, and every operation on untracked values.
+static inline bool binary_link_wanted_(const Series& a, const Series& b) {
+  return series_tape::recording_enabled() && (series_tape::tracks_slope(a) || series_tape::tracks_slope(b));
+}
+
 // `lhs_rule` produces the gradient w.r.t. `a` and runs only when `a` tracks
 // slope; `rhs_rule` produces the gradient w.r.t. `b` and runs only when `b`
 // tracks slope. The `*_reads_*` flags say which operand's *data* each rule
@@ -938,6 +945,61 @@ static Series i64_index_vector_on_(std::span<const std::int64_t> values, Platfor
   return out.to(platform);
 }
 
+// The rank-0 constant the Series member arithmetic builds for a double operand (as scalar_to_series_ below).
+static inline Series bw_scalar_(double v, ScalarType dt, Platform platform) {
+  ScalarType use = scalar_operand_dtype(dt, v);
+  if (use == ScalarType::Bool) use = ScalarType::Float32;
+  return pluss::codem::factory::full({}, v, use).to(platform);
+}
+
+// Arithmetic used by the reverse rules. Each does what the Series member of the same name does -- the platform scope, the
+// platform check and then the operation itself -- but calls the operation directly instead of looking it up by name
+// through the compat layer on every use, which dominated the cost of a reverse pass over many small operations.
+static inline Series bw_mul(const Series& a, const Series& b) {
+  PlatformScope scope(a.platform());
+  require_same_platform(a, b, "mul");
+  return mul(a, b);
+}
+static inline Series bw_div(const Series& a, const Series& b) {
+  PlatformScope scope(a.platform());
+  require_same_platform(a, b, "div");
+  return div(a, b);
+}
+static inline Series bw_add(const Series& a, const Series& b) {
+  PlatformScope scope(a.platform());
+  require_same_platform(a, b, "add");
+  return add(a, b);
+}
+static inline Series bw_sub(const Series& a, const Series& b) {
+  PlatformScope scope(a.platform());
+  require_same_platform(a, b, "sub");
+  return sub(a, b);
+}
+static inline Series bw_mul(const Series& a, double s) { return bw_mul(a, bw_scalar_(s, a.scalar_type(), a.platform())); }
+static inline Series bw_div(const Series& a, double s) { return bw_div(a, bw_scalar_(s, a.scalar_type(), a.platform())); }
+static inline Series bw_add(const Series& a, double s) { return bw_add(a, bw_scalar_(s, a.scalar_type(), a.platform())); }
+static inline Series bw_sub(const Series& a, double s) { return bw_sub(a, bw_scalar_(s, a.scalar_type(), a.platform())); }
+static inline Series bw_neg(const Series& a) {
+  PlatformScope scope(a.platform());
+  return neg(a);
+}
+static inline Series bw_square(const Series& a) {
+  PlatformScope scope(a.platform());
+  return square(a);
+}
+// exp and sqrt of an integer or boolean give the default float type, as through the member.
+static inline Series bw_floating_(const Series& a) {
+  return (a.scalar_type() == ScalarType::Bool || dtype_of(a.scalar_type()).is_integral()) ? a.to(ScalarType::Float32) : a;
+}
+static inline Series bw_exp(const Series& a) {
+  PlatformScope scope(a.platform());
+  return exp(bw_floating_(a));
+}
+static inline Series bw_sqrt(const Series& a) {
+  PlatformScope scope(a.platform());
+  return sqrt(bw_floating_(a));
+}
+
 static Series conjugate_if_complex_(const Series& x);
 static Series mul_backward_product_(const Series& lhs, const Series& rhs);
 static Series div_lhs_backward_(const Series& out_sens, const Series& rhs);
@@ -963,7 +1025,7 @@ Series add(const Series& a, const Series& b) {
   auto aa = (a.scalar_type() == out_dt) ? a : a.to(out_dt);
   auto bb = (b.scalar_type() == out_dt) ? b : b.to(out_dt);
   auto out = binary_op_(native::cpu::BinaryOpId::Add, aa, bb);
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "add",
       [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Add, g, a, b, out);
@@ -981,7 +1043,7 @@ Series sub(const Series& a, const Series& b) {
   auto aa = (a.scalar_type() == out_dt) ? a : a.to(out_dt);
   auto bb = (b.scalar_type() == out_dt) ? b : b.to(out_dt);
   auto out = binary_op_(native::cpu::BinaryOpId::Sub, aa, bb);
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "sub",
       [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Sub, g, a, b, out);
@@ -1092,11 +1154,11 @@ static Series complex_angle_backward_(const Series& out_sens, const Series& inpu
 
 static Series mul_backward_product_(const Series& lhs, const Series& rhs) {
   require_same_platform(lhs, rhs, "mul(backprop)");
-  return lhs.mul(rhs);
+  return bw_mul(lhs, rhs);
 }
 
 static Series div_lhs_backward_(const Series& out_sens, const Series& rhs) {
-  return out_sens.div(conjugate_if_complex_(rhs));
+  return bw_div(out_sens, conjugate_if_complex_(rhs));
 }
 
 static Series div_rhs_backward_(
@@ -1104,7 +1166,7 @@ static Series div_rhs_backward_(
     const Series& lhs,
     const Series& rhs) {
   const Series conjugate_rhs = conjugate_if_complex_(rhs);
-  return out_sens.mul(conjugate_if_complex_(lhs)).div(conjugate_rhs.mul(conjugate_rhs)).neg();
+  return bw_neg(bw_div(bw_mul(out_sens, conjugate_if_complex_(lhs)), bw_mul(conjugate_rhs, conjugate_rhs)));
 }
 
 static Series pow_lhs_backward_(
@@ -1113,7 +1175,7 @@ static Series pow_lhs_backward_(
     const Series& rhs) {
   const Series zero = pluss::codem::factory::zeros({}, out_sens.scalar_type()).to(out_sens.platform());
   const Series one = pluss::codem::factory::ones({}, rhs.scalar_type()).to(rhs.platform());
-  const Series derivative = conjugate_if_complex_(rhs.mul(pow(lhs, rhs.sub(one))));
+  const Series derivative = conjugate_if_complex_(bw_mul(rhs, pow(lhs, bw_sub(rhs, one))));
   return where(rhs.eq(0.0), zero, out_sens.mul(derivative));
 }
 
@@ -1123,12 +1185,12 @@ static Series pow_rhs_backward_(
     const Series& rhs,
     const Series& output) {
   const Series zero = pluss::codem::factory::zeros({}, out_sens.scalar_type()).to(out_sens.platform());
-  const Series derivative = conjugate_if_complex_(output.mul(log(lhs)));
+  const Series derivative = conjugate_if_complex_(bw_mul(output, log(lhs)));
   const Series nonnegative_real_exp = complex_scalar_type_(rhs.scalar_type())
       ? logical_and(imag(rhs).eq(0.0), real(rhs).ge(0.0))
       : rhs.ge(0.0);
   const Series zero_base_nonnegative_exp = logical_and(lhs.eq(0.0), nonnegative_real_exp);
-  return out_sens.mul(where(zero_base_nonnegative_exp, zero, derivative));
+  return bw_mul(out_sens, where(zero_base_nonnegative_exp, zero, derivative));
 }
 
 static Series extrema_backward_(
@@ -1168,7 +1230,7 @@ Series mul(const Series& a, const Series& b) {
   auto aa = (a.scalar_type() == out_dt) ? a : a.to(out_dt);
   auto bb = (b.scalar_type() == out_dt) ? b : b.to(out_dt);
   auto out = binary_op_(native::cpu::BinaryOpId::Mul, aa, bb);
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "mul",
       [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Mul, g, a, b, out);
@@ -1191,7 +1253,7 @@ Series div(const Series& a, const Series& b) {
   auto aa = (a.scalar_type() == out_dt) ? a : a.to(out_dt);
   auto bb = (b.scalar_type() == out_dt) ? b : b.to(out_dt);
   auto out = binary_op_(native::cpu::BinaryOpId::Div, aa, bb);
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "div",
       [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Div, g, a, b, out);
@@ -1256,7 +1318,7 @@ Series pow(const Series& a, const Series& b) {
   } else {
     out = binary_op_(native::cpu::BinaryOpId::Pow, aa, bb);
   }
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "pow",
       [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Pow, g, a, b, out);
@@ -1280,7 +1342,7 @@ static Series scalar_like_(const Series& a, double s) {
 static Series generated_tanh_sensitivity_(const Series& out_sens, const Series& input) {
   const Series one = scalar_like_(input, 1.0);
   const Series y = tanh(input);
-  return out_sens.mul(conjugate_if_complex_(sub(one, mul(y, y))));
+  return bw_mul(out_sens, conjugate_if_complex_(sub(one, mul(y, y))));
 }
 
 static Series generated_sigmoid_sensitivity_(const Series& out_sens, const Series& input) {
@@ -1298,6 +1360,7 @@ static void maybe_link_unary_rule_(
     const Series& a,
     const char* op,
     autodiff_unary::Rule rule) {
+  if (!series_tape::recording_enabled() || !series_tape::tracks_slope(a)) return;
   maybe_link_unary_op_(out, a, op, [a, out = series_tape::SavedOutput(out), rule](const Series& out_sens) {
     return autodiff_unary::apply(rule, out_sens, a, out);
   });
@@ -5041,7 +5104,7 @@ Series maximum(const Series& a, const Series& b) {
     require_backend_dispatch_supported_(a.platform(), "maximum");
     native::cpu::maximum(aa, bb, out);
   }
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "maximum",
       [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Maximum, g, a, b, out);
@@ -5086,7 +5149,7 @@ Series minimum(const Series& a, const Series& b) {
     require_backend_dispatch_supported_(a.platform(), "minimum");
     native::cpu::minimum(aa, bb, out);
   }
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "minimum",
       [a, b, out = series_tape::SavedOutput(out)](const Series& g) {
         return autodiff_binary::apply_lhs(autodiff_binary::Rule::Minimum, g, a, b, out);
@@ -5108,7 +5171,7 @@ Series atan2(const Series& a, const Series& b) {
     const Series bb = b.contiguous().to(ScalarType::Float32);
     Series out = pluss::codem::factory::empty(SeriesIterator::broadcast_shape(aa.sizes(), bb.sizes()), ScalarType::Float32, Platform::MPS);
     native::mps::atan2(aa, bb, out);
-    maybe_link_binary_op_(
+    if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
         out, a, b, "atan2",
         [a, b](const Series& g) { return div(mul(g, b), add(square(a), square(b))); },
         [a, b](const Series& g) { return div(mul(neg(g), a), add(square(a), square(b))); });
@@ -5126,7 +5189,7 @@ Series atan2(const Series& a, const Series& b) {
     native::cpu::atan2(aa, bb, out);
   }
   // d/da atan2(a, b) = b / (a^2 + b^2);  d/db atan2(a, b) = -a / (a^2 + b^2).
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "atan2",
       [a, b](const Series& g) { return div(mul(g, b), add(square(a), square(b))); },
       [a, b](const Series& g) { return div(mul(neg(g), a), add(square(a), square(b))); });
@@ -5154,7 +5217,7 @@ Series hypot(const Series& a, const Series& b) {
     out = mul(hi, sqrt(add(scalar_like_(hi, 1.0), mul(ratio, ratio))));
     out = where(is_zero, scalar_like_(out, 0.0), out);
   }
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "hypot",
       [a, out = series_tape::SavedOutput(out)](const Series& g) {
         const Series safe = where(eq(out, scalar_like_(out, 0.0)), scalar_like_(out, 1.0), out);
@@ -5180,7 +5243,7 @@ Series logaddexp(const Series& a, const Series& b) {
     const Series m = maximum(a, b);
     out = where(isinf(m), m, add(m, log1p(exp(neg(abs(sub(a, b)))))));
   }
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "logaddexp",
       [a, b](const Series& g) { return mul(g, sigmoid(sub(a, b))); },
       [a, b](const Series& g) { return mul(g, sigmoid(sub(b, a))); });
@@ -5200,7 +5263,7 @@ Series logaddexp2(const Series& a, const Series& b) {
     const Series ln2 = scalar_like_(m, kLn2);
     out = where(isinf(m), m, add(m, div(log1p(exp2(neg(abs(sub(a, b))))), ln2)));
   }
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, "logaddexp2",
       [a, b](const Series& g) { return mul(g, sigmoid(mul(sub(a, b), scalar_like_(a, kLn2)))); },
       [a, b](const Series& g) { return mul(g, sigmoid(mul(sub(b, a), scalar_like_(a, kLn2)))); });
@@ -5222,7 +5285,7 @@ Series xlogy(const Series& a, const Series& b) {
 static void link_fmod_remainder_backward_(const Series& out, const Series& a,
                                           const Series& b, const char* op,
                                           bool truncated) {
-  maybe_link_binary_op_(
+  if (binary_link_wanted_(a, b)) maybe_link_binary_op_(
       out, a, b, op,
       [](const Series& g) { return g; },
       [a, b, truncated](const Series& g) {
